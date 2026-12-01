@@ -7,6 +7,8 @@ import {
   resultTokenCreatedAt,
 } from '@/lib/photobooth/result-photo'
 import PhotoSaver from './PhotoSaver'
+import PolicyLinks from './PolicyLinks'
+import { findPolicy, readPolicyIds } from '@/lib/booth/programs/housing-policy'
 import { BOOTH_LANGS, boothText, parseBoothLang } from '@/lib/booth/i18n'
 
 // 부스 [이미지 저장] QR 을 폰으로 찍으면 열리는 페이지 — 손님이 자기 사진을 갤러리에 저장한다
@@ -23,7 +25,7 @@ export default async function BoothPhotoPage({
 }: {
   params: Promise<{ token: string }>
   /** ?lang= — 부스 화면 언어(부스가 [이미지 저장] QR 주소에 붙인다, 없으면 한국어) */
-  searchParams: Promise<{ lang?: string | string[]; plain?: string | string[] }>
+  searchParams: Promise<{ lang?: string | string[]; plain?: string | string[]; hp?: string | string[] }>
 }) {
   const { token } = await params
   if (!isResultToken(token)) notFound()
@@ -31,6 +33,9 @@ export default async function BoothPhotoPage({
   const lang = parseBoothLang(query.lang)
   // 포토부스 프로그램 14종(?plain=1)은 매장 브랜드 표기 없이
   const plain = query.plain === '1'
+  // HOME FIT! 주거 처방전(?hp=정책 id) — 정책별 공식 안내 버튼(사진 보관이 끝나도 보인다)
+  const policies = readPolicyIds(query.hp).map((id) => findPolicy(id)!)
+  const policyLinks = policies.length ? <PolicyLinks policies={policies} /> : null
   const t = boothText(lang)
   const expiredDesc = t.photoExpiredDesc(RESULT_PHOTO_TTL_HOURS)
 
@@ -44,6 +49,7 @@ export default async function BoothPhotoPage({
           <br />
           {expiredDesc[1]}
         </p>
+        {policyLinks}
       </div>
     )
   }
@@ -58,6 +64,8 @@ export default async function BoothPhotoPage({
       plain={plain}
       expiresAt={expiresAt}
       lang={lang}
-    />
+    >
+      {policyLinks}
+    </PhotoSaver>
   )
 }

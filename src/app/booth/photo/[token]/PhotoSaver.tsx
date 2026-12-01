@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Download, Check, Loader2 } from 'lucide-react'
 import { RESULT_PHOTO_TTL_HOURS } from '@/lib/photobooth/result-photo'
 import { BOOTH_LANGS, boothText, type BoothLang } from '@/lib/booth/i18n'
@@ -14,6 +14,8 @@ interface Props {
   lang: BoothLang
   /** 포토부스 프로그램 사진 — 매장 브랜드 표기 없이 */
   plain?: boolean
+  /** 사진 아래 덧붙임(HOME FIT! 주거 처방전의 정책 안내) — 사진을 못 찾아도 보인다 */
+  children?: ReactNode
 }
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'failed'
@@ -37,7 +39,7 @@ function formatExpiry(ts: number, htmlLang: string) {
   }).format(new Date(ts))
 }
 
-export default function PhotoSaver({ imageUrl, downloadUrl, fileName, expiresAt, lang, plain = false }: Props) {
+export default function PhotoSaver({ imageUrl, downloadUrl, fileName, expiresAt, lang, plain = false, children }: Props) {
   const t = boothText(lang)
   const htmlLang = BOOTH_LANGS.find((l) => l.id === lang)?.htmlLang ?? 'ko'
   const [loaded, setLoaded] = useState(false)
@@ -148,6 +150,7 @@ export default function PhotoSaver({ imageUrl, downloadUrl, fileName, expiresAt,
           </p>
         </>
       )}
+      {children}
     </div>
   )
 }

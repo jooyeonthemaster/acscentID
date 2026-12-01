@@ -160,3 +160,7 @@
 ## 연말 시상식 「2027 정미년 새해 이야기」 3종 (2026-11-17)
 
 관상 FACE!(`nh-face`) · 사주 SAJU!(`nh-saju`) · 손금 PALM!(`nh-palm`) — 새 종류 `kind: 'reading'`: 촬영(+ 생년월일) → AI 는 글만 → 찍은 사진 + 글을 기기 안에서 4×6 두 가지로 합성(그림 생성 없음). 행사 모드(STORE ADMIN '연말 시상식 · …'), 이용권 기본 없음, 고객 데모 `/booth-demo/nh` 와 영업용 랜딩 「행사 맞춤 프로그램」에서 연다. 자세한 내용 [nh-awards-demo.md](nh-awards-demo.md).
+
+## 주거복지대전 로봇 부스 HOME FIT! 나의 주거 처방전 (2026-12-02)
+
+사주(`nh-saju`) 대신 「주거 성향 · 주거복지 정책 처방」(발주처 요청 2026-12-01, kind `policy`, id `housing-policy`, 행사 모드 · 데모 랜딩 제외). 질문 4개 → 촬영 → 미래의 내 집 합성 사진 + 규칙이 고른 정책 3개 처방전 4×6 · QR(정책별 공식 안내). 자세한 내용 [housing-policy-booth.md](housing-policy-booth.md).

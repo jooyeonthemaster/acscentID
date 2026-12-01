@@ -112,6 +112,15 @@ export const BOOTH_MODES: BoothMode[] = [
     storeEvents: false,
     program: p.id,
   })),
+  // 주거복지대전(2026-12-16 · 양재 aT센터) 로봇 부스 — 사주 대신 HOME FIT! 주거 처방(발주처 요청 2026-12-01). 행사장 부스에서 '이 부스만'으로 고른다. docs/housing-policy-booth.md
+  ...PROGRAMS.filter((p) => p.kind === 'policy').map((p): BoothMode => ({
+    id: p.id,
+    label: `주거복지대전 · ${p.wordmark} ${p.name}`,
+    note: '2026.12.16 · 양재 aT센터 · 질문 4개 + 내 집 합성 사진 + 정책 처방 · 4×6 인화 · QR',
+    brandLine: `${p.wordmark} · HOUSING WELFARE`,
+    storeEvents: false,
+    program: p.id,
+  })),
   // 프로그램 모드 — 행사 전용 프로그램(event)은 위에 행사 모드로 따로 둔다
   // 특정 고객 전용(site — 펀그라운드 QUEST! · MVP!)은 운영 모드에 넣지 않는다 — 데모 주소(/booth?mode=quest&demo=1&site=funground)로만 연다
   ...PROGRAMS.filter((p) => !p.event && !p.site).map((p): BoothMode => ({

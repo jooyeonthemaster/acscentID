@@ -22,6 +22,8 @@ export const PROGRAM_IDS = [
   'dream',
   // 연말 시상식(2026-12-15) 「2027 정미년 새해 이야기」 — 관상 · 사주 · 손금. AI 는 글만, 4×6 은 기기 안 합성(kind 'reading', docs/nh-awards-demo.md)
   'nh-face', 'nh-saju', 'nh-palm',
+  // 주거복지대전(2026-12-16) 로봇 부스 — 사주(nh-saju) 대신 「주거 성향 · 주거복지 정책 처방」(발주처 요청 2026-12-01, kind 'policy', docs/housing-policy-booth.md)
+  'housing-policy',
 ] as const
 export type ProgramId = (typeof PROGRAM_IDS)[number]
 
@@ -30,8 +32,9 @@ export type ProgramId = (typeof PROGRAM_IDS)[number]
  * strip: 한 컷 → 지금 + AI 세 장 = 2×6 사진 네 컷(4×6 한 장에 사진 둘, 프린터 2인치 자르기) — ANSAN 타임캡슐
  * reading: 한 컷(+ 생년월일) → AI 가 새해 이야기 글 → 찍은 사진 + 글을 기기 안에서 4×6 으로 합성(그림 생성 없음) — 연말 시상식 관상 · 사주 · 손금
  * studio: 네 컷 연속 촬영 → 프레임 고르기 → 4×6 세로 한 장에 2×2(AI 없음, 기기 안 합성) — CHEESE! 스튜디오
+ * policy: 문항 4개 → 한 컷 → 「미래의 내 집」 합성 사진 + 규칙이 고른 주거복지 정책 처방전(AI 는 글 두 줄) → 4×6 · QR(정책별 공식 안내) — 주거복지대전 HOME FIT!
  */
-export type ProgramKind = 'photo' | 'mv' | 'movie' | 'strip' | 'reading' | 'studio'
+export type ProgramKind = 'photo' | 'mv' | 'movie' | 'strip' | 'reading' | 'studio' | 'policy'
 
 export interface ProgramOption {
   id: string
@@ -769,6 +772,21 @@ export const PROGRAMS: ProgramDef[] = [
     creative: '손금에서 착안한 재미로 보는 창작 이야기예요. 실제 손금 선을 읽지 않아요',
     intro: '/assets/kiosk-expansion/palm.webp', script: '2027 丁未年', designs: ['WHITE · 컬러', 'BLACK · 흑백'],
     card: { tag: 'PALM!', desc: '얼굴 옆에 손바닥을 펴고 한 컷 — 손을 펼친 모양에서 착안한 새해 덕담을 사진과 함께 4×6 으로.', color: '#3b4a7a', badges: ['AI 글', '사진 그대로', '4×6 인화'] },
+  },
+  // ───── 주거복지대전(2026-12-16 · 양재 aT센터) 로봇 부스 — 사주 대신 주거 처방(event: 운영 모드는 modes.ts 행사 항목, 데모 랜딩에는 넣지 않음) ─────
+  // 문항 · 정책 · 처방 규칙은 housing-policy.ts, 흐름 PolicyFlow.tsx, 인화 policy-print.ts. 화면 · 인화 크기는 로봇 부스에서 쓰려던 nh-saju 와 같다(1280×720 · 4×6)
+  {
+    id: 'housing-policy', kind: 'policy', event: true, name: '나의 주거 처방전', wordmark: 'HOME FIT!',
+    headline: '나에게 맞는 집,\n나에게 맞는 주거복지', lead: '네 가지 질문에 답하고 한 컷 찍으면, 미래의 내 집 사진과 맞춤 주거복지 정책 처방전을 4×6 사진으로 뽑아 드려요',
+    steps: ['질문 4개', '촬영', '주거 처방전'], startCta: '주거 처방 받기',
+    capture: { title: '미래의 내 집에 들어갈\n사진을 찍어요', hint: '얼굴과 어깨가 가이드 안에 들어오게 서 주세요', people: 1, shots: 1 },
+    options: { title: '', sub: '', cta: '', groups: [] },
+    generating: { title: '미래의 내 집을\n짓고 있어요', sub: '사진을 내 집 장면에 넣고, 답에 맞는 주거복지 정책을 고르고 있어요', stages: ['정책 고르기', '내 집 사진 만드는 중', '처방전 완성'] },
+    result: { title: '나의 주거 처방전', sub: '인화할 디자인을 골라 주세요' },
+    save: { title: '주거 처방전을 가져가세요', sub: '4×6 사진으로 인화하고, QR로 정책 안내를 휴대폰에 받아요' },
+    creative: 'AI가 만든 합성 사진이에요. 정책은 고른 답에 맞춘 참고 안내이고, 자세한 자격은 마이홈포털에서 확인하세요',
+    intro: '/assets/booth-programs/housing-policy.webp', script: 'Find your home fit', designs: ['처방전', '우리 집'],
+    card: { tag: 'HOME FIT!', desc: '질문 네 개와 한 컷으로, 미래의 내 집 사진과 맞춤 주거복지 정책 처방전을 4×6 으로. QR 로 정책 공식 안내까지.', color: '#1f6f5c', badges: ['AI 합성', '정책 처방', '4×6 인화', 'QR'] },
   },
 ]
 
