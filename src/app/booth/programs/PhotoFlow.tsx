@@ -13,6 +13,7 @@ import { loadCanvasFonts } from './fonts'
 import { loadPrintArt, renderProgramPrint, type PrintInput } from './print-designs'
 import { savePhoto, type SavedLink } from './save'
 import { POLICY_CONSENT } from '@/lib/booth/programs/housing-policy'
+import { consentLine } from '@/lib/booth/programs/consent-line'
 import { PrintCard, QrCard, usePrint, useSavedLink } from './SavePanel'
 import { Creative, Modal, OptionGroups, PanelHead, Progress, Split, Stages, useElapsed, usePlain } from './ui'
 import { loadImage } from './video'
@@ -297,8 +298,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
             </div>
           )}
           {consentRows ? (
-            // 주거복지대전 — 따로 누르는 「동의하고 촬영」(아래 버튼 줄). 받는 곳 · 쓰는 곳 · 보관 안내 상자는 화면에서 뺐다(2026-12-02 사용자 지시) — 문구는 consent 데이터 · 검수본에 그대로
-            null
+            // 주거복지대전 — 따로 누르는 「동의하고 촬영」(아래 버튼 줄). 오후에 뺀 받는 곳 · 쓰는 곳 · 보관 상자 대신 버튼 바로 위에 한 줄(2026-12-02 사용자 결정 — 검수본과 맞춤, consent-line.ts)
+            <p className="pg-consent-line" aria-label="사진 동의 안내">{consentLine(consentRows)}</p>
           ) : program.kind === 'reading' ? (video ? null :
             // 새해 이야기(관상 · 사주 · 손금) — 그림은 만들지 않고 글만 AI 가 쓴다. 사주는 사진을 AI 에 보내지 않는다(카드에만)
             <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 새해 이야기 만들기에 동의한 것으로 봐요. {program.reading?.birth ? '사진은 새해 카드에만 들어가고 AI에 보내지 않아요.' : '찍은 사진은 이야기를 쓰는 데만 쓰고 저장하지 않아요.'} 결과 카드는 QR로 받을 때만 7일 보관해요.</span></p>

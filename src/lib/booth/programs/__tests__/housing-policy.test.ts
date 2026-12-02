@@ -11,6 +11,7 @@ import {
 import { buildHomeScenePrompt, sceneOf } from '../housing-policy-scene'
 import { buildProgramPrompt } from '../prompts'
 import { findProgram, PROGRAMS } from '../catalog'
+import { consentLine } from '../consent-line'
 import { BOOTH_MODES } from '../../modes'
 import { passRequiredFor } from '../../pass-policy'
 import { BOOTH_DEMOS } from '../../demo'
@@ -300,6 +301,17 @@ test('주거복지대전 사진 프로그램은 작은 설명 글 없이(quiet) 
     assert.equal(p.quiet, true, id)
     if (id !== 'housing-policy') assert.ok(p.consent?.length === 3, `${id} 동의 세 줄`)
   }
+})
+
+test('주거복지대전 촬영 화면 동의 안내 한 줄 — consent 데이터에서, 해외 AI · 받는 곳 · 7일 보관(검수본과 같게)', () => {
+  const homefit = consentLine(POLICY_CONSENT)!
+  for (const word of ['해외 AI', 'OpenRouter(미국)', 'Seedream(중국)', 'Google Gemini(미국)', '7일']) assert.ok(homefit.includes(word), word)
+  for (const id of ['housing-movein', 'housing-2046', 'housing-family']) {
+    const line = consentLine(findProgram(id)!.consent)!
+    for (const word of ['해외 AI', 'OpenRouter(미국)', 'Google Gemini(미국)', '7일']) assert.ok(line.includes(word), `${id} ${word}`)
+    assert.ok(!line.includes('Seedream'), `${id} 는 Gemini 만`)
+  }
+  assert.equal(consentLine(undefined), null)
 })
 
 test('주거복지대전 데모 사이트 — 5종 · 운영계획 순서 · 노트북 웹캠 주소 · 카드 그림 파일', async () => {
