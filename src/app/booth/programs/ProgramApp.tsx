@@ -67,7 +67,9 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   const later = program.id === 'later'
   // CHEESE! 스튜디오도 늘 영상판 — 화면 · CSS 는 CheeseFlow.tsx · cheese.css(data-cheese, 밝은 스튜디오 톤)
   const cheese = program.kind === 'studio'
-  const plan = later || cheese || lab === 'video' ? VIDEO_PLANS[program.id] : undefined
+  // 매장 · 행사 기기(데모 아님)는 영상 계획이 있으면 늘 영상판(2026-12-02 사용자 지시 — 기기 앱은 주소에 &lab 을 못 붙인다).
+  // 데모 랜딩은 기본판 · 영상판 카드가 따로라 주소(&lab=video)를 따른다. 기기에서 기본판이 필요하면 주소에 &lab=basic
+  const plan = later || cheese || lab === 'video' || (!demo && lab !== 'basic') ? VIDEO_PLANS[program.id] : undefined
   const [flowView, setFlowView] = useState<{ step: string; overlay: StageArt | null }>({ step: '', overlay: null })
   const report = useCallback((step: string, overlay: StageArt | null) => setFlowView((v) => (v.step === step && v.overlay?.art === overlay?.art && v.overlay?.title === overlay?.title ? v : { step, overlay })), [])
   useEffect(() => { if (plan) preloadVideoPlan(plan) }, [plan])
