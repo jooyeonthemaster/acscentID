@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   allAnswerCombos, buildPolicyPrompt, HOME_TYPES, HOUSING_POLICIES, LOCAL_ADVICE, localPolicyText, parsePolicyText, POLICY_CHECKED,
-  POLICY_NOTICE, POLICY_QUESTIONS, policyTextProblem, prescribe, PRESCRIPTION_SIZE, readPolicyAnswers, readPolicyIds, type PolicyAnswers,
+  POLICY_NOTICE, POLICY_PRIVACY, POLICY_QUESTIONS, policyTextProblem, prescribe, PRESCRIPTION_SIZE, readPolicyAnswers, readPolicyIds, TEXT_MAX, type PolicyAnswers,
 } from '../housing-policy'
 import { buildHomeScenePrompt, sceneOf } from '../housing-policy-scene'
 import { buildProgramPrompt } from '../prompts'
@@ -21,7 +21,7 @@ const a = (age: string, household: string, concern: string, style = 'quiet') => 
 
 test('모든 답 조합이 정책을 2~3개(겹침 없이, 표에 있는 것만) 돌려준다', () => {
   const combos = allAnswerCombos()
-  assert.equal(combos.length, 3 * 5 * 5 * 6)
+  assert.equal(combos.length, 3 * 6 * 5 * 6)
   const used = new Map<string, number>()
   for (const combo of combos) {
     const ids = prescribe(combo)
@@ -38,29 +38,41 @@ test('주거 성향(집에서 좋아하는 시간)은 정책을 바꾸지 않는
 })
 
 test('처방 규칙 — 대표 조합', () => {
-  // 청년 혼자 · 전세사기 → 보증 · 피해 지원이 먼저, 청년 전세자금
-  assert.deepEqual(prescribe(a('youth', 'single', 'jeonse')), ['jeonse-guarantee', 'jeonse-victim', 'youth-rent'])
-  // 청년 혼자 · 주거비 → 청년월세가 먼저
+  // 청년 혼자 · 전세사기 → 보증 · 피해 지원 · 청년 전세자금(가구 정책을 끼우지 않는다)
+  assert.deepEqual(prescribe(a('youth', 'single', 'jeonse')), ['jeonse-guarantee', 'jeonse-victim', 'youth-beotimmok'])
+  // 청년 혼자 · 집세 → 청년월세가 먼저
   assert.equal(prescribe(a('youth', 'single', 'cost'))[0], 'youth-rent')
-  // 부모와 함께 사는 청년에게는 청년월세(부모와 따로 사는 청년)를 고르지 않는다
-  for (const concern of ['jeonse', 'cost', 'repair', 'buy', 'find']) assert.ok(!prescribe(a('youth', 'family', concern)).includes('youth-rent'))
-  // 신혼 · 주거비 → 신혼부부 전세자금
+  // 신혼 · 집세 → 신혼부부 전세자금 / 신혼 · 내 집 → 신혼희망타운
   assert.ok(prescribe(a('middle', 'newlywed', 'cost')).includes('newlywed-jeonse'))
-  // 신혼 · 내 집 마련 → 신혼희망타운
   assert.ok(prescribe(a('youth', 'newlywed', 'buy')).includes('newlywed-hope'))
-  // 어르신 · 집수리 → 수선유지급여 + 고령자 복지주택
-  assert.deepEqual(prescribe(a('senior', 'single', 'repair')).slice(0, 2), ['benefit-repair', 'senior-housing'])
-  // 어르신은 어떤 고민이어도 고령자 복지주택이 들어간다
-  for (const h of ['single', 'newlywed', 'family', 'other']) for (const c of ['jeonse', 'cost', 'repair', 'buy', 'find'])
-    if (h !== 'newlywed') assert.ok(prescribe(a('senior', h, c)).includes('senior-housing'), `${h} ${c}`)
-  // 아이와 함께 · 내 집 마련 → 신생아 특례 디딤돌
-  assert.equal(prescribe(a('middle', 'kids', 'buy'))[0], 'newborn-didimdol')
-  // 어르신 · 청년 전용 정책은 엇갈리지 않는다
+  // 어르신 · 집수리 → 수선유지급여 + 고령자복지주택 + 고령자 매입임대
+  assert.deepEqual(prescribe(a('senior', 'single', 'repair')), ['benefit-repair', 'senior-housing', 'senior-buy-rental'])
+  // 아기와 함께 · 내 집 → 신생아 특례 디딤돌 / 자녀와 함께(큰 아이) · 내 집 → 일반 디딤돌
+  assert.equal(prescribe(a('middle', 'baby', 'buy'))[0], 'newborn-didimdol')
+  assert.equal(prescribe(a('middle', 'kids', 'buy'))[0], 'didimdol')
+  // 중장년 혼자 · 내 집 → 디딤돌 + 주택청약종합저축
+  assert.deepEqual(prescribe(a('middle', 'single', 'buy')).slice(0, 2), ['didimdol', 'housing-subscription'])
+})
+
+test('처방 규칙 — 대상이 어긋나는 정책은 어떤 조합에서도 고르지 않는다', () => {
   for (const combo of allAnswerCombos()) {
     const ids = prescribe(combo)
-    if (combo.age !== 'youth') for (const id of ['youth-rent', 'youth-beotimmok', 'youth-dream', 'youth-buy-rental']) assert.ok(!ids.includes(id), `${JSON.stringify(combo)} ${id}`)
-    if (combo.age !== 'senior') assert.ok(!ids.includes('senior-housing'), JSON.stringify(combo))
-    if (combo.household !== 'newlywed') for (const id of ['newlywed-jeonse', 'newlywed-hope']) assert.ok(!ids.includes(id), `${JSON.stringify(combo)} ${id}`)
+    const at = JSON.stringify(combo)
+    const alone = combo.household === 'single' || combo.household === 'other'
+    // 청년월세 — 집세가 부담되는, 따로 사는 청년에게만(2026 신청 마감 · 행사 당일 안내는 검수 회신에 따른다)
+    if (ids.includes('youth-rent')) assert.ok(combo.age === 'youth' && alone && combo.concern === 'cost', at)
+    if (combo.age !== 'youth') for (const id of ['youth-rent', 'youth-beotimmok', 'youth-dream', 'youth-buy-rental']) assert.ok(!ids.includes(id), `${at} ${id}`)
+    if (combo.age !== 'senior') for (const id of ['senior-housing', 'senior-buy-rental']) assert.ok(!ids.includes(id), `${at} ${id}`)
+    if (combo.household !== 'newlywed') for (const id of ['newlywed-jeonse', 'newlywed-hope']) assert.ok(!ids.includes(id), `${at} ${id}`)
+    // 신생아 특례는 최근 출산(아기와 함께) · 어르신 아님에만
+    for (const id of ['newborn-beotimmok', 'newborn-didimdol']) if (ids.includes(id)) assert.ok(combo.household === 'baby' && combo.age !== 'senior', `${at} ${id}`)
+    if (ids.includes('newlywed-buy-rental')) assert.ok(combo.household === 'newlywed' || (combo.household === 'baby' && combo.age !== 'senior'), at)
+    // 신혼 · 아기 가구가 아닌 청년의 내 집 마련은 청년 주택드림 청약통장부터(디딤돌은 만 30세 미만 단독 · 미혼 세대주 제외)
+    if (combo.age === 'youth' && combo.concern === 'buy' && !['newlywed', 'baby'].includes(combo.household)) assert.equal(ids[0], 'youth-dream', at)
+    // 어르신은 전세 고민이 아니면 고령자복지주택이 들어간다
+    if (combo.age === 'senior' && combo.concern !== 'jeonse') assert.ok(ids.includes('senior-housing'), at)
+    // 전세 고민은 보증 · 피해 지원이 앞 둘
+    if (combo.concern === 'jeonse') assert.deepEqual(ids.slice(0, 2), ['jeonse-guarantee', 'jeonse-victim'], at)
   }
 })
 
@@ -79,32 +91,71 @@ test('모든 정책에 출처 · 확인 날짜 · 공식 주소가 있고, 카�
     // 카드 한 줄은 두 줄 안에 들어가게 짧게
     assert.ok(p.oneLine.length <= 36, `${p.id} 한 줄 ${p.oneLine.length}자`)
   }
+  // 손님이 누르는 주소는 손님용 안내(공모 기사 아님 — 12-02 검토)
+  assert.ok(!HOUSING_POLICIES.some((p) => p.url.includes('policyNewsView')), '정책브리핑 기사로 연결하지 않는다')
 })
 
 test('미리 쓴 문장 · 안내는 금지어 검사를 통과한다', () => {
   for (const combo of allAnswerCombos().filter((_, i) => i % 7 === 0)) assert.equal(policyTextProblem(localPolicyText(combo)), null, JSON.stringify(combo))
-  for (const advice of Object.values(LOCAL_ADVICE)) assert.equal(policyTextProblem({ typeLine: '창가에서 쉬는 집이 잘 어울려요', advice }), null, advice)
+  for (const advice of Object.values(LOCAL_ADVICE)) {
+    assert.equal(policyTextProblem({ typeLine: '창가에서 쉬는 집이 잘 어울려요', advice }), null, advice)
+    assert.ok(advice.length <= TEXT_MAX.advice, `${advice} ${advice.length}자`)
+  }
   for (const t of Object.values(HOME_TYPES)) assert.equal(policyTextProblem({ typeLine: t.tagline, advice: LOCAL_ADVICE.cost }), null, t.tagline)
   assert.match(POLICY_NOTICE, /대상이 될 수 있/)
   assert.match(POLICY_NOTICE, /마이홈포털/)
+  // 실제 동작과 같은 개인정보 안내(12-02 검토): 결과 사진은 QR 을 찍든 안 찍든 7일 보관, 사진은 외부 AI 로 보낸다
+  assert.match(POLICY_PRIVACY, /7일 보관/)
+  assert.match(POLICY_PRIVACY, /외부 AI/)
+  assert.doesNotMatch(POLICY_PRIVACY, /QR로 받을 때만|저장하지 않아요\. 결과/)
 })
 
-test('AI 글 금지어 — 숫자 · 자격 단정 · 정책 이름 · 기관 · 평가 · 상표', () => {
+test('AI 글 금지어 — 숫자 · 자격 단정 · 정책 이름 · 기관 · 평가 · 상표 · 운세(12-02 검토의 우회 표현 포함)', () => {
   const ok = { typeLine: '이웃과 차 한잔 나누는 집이 어울려요', advice: '보증금을 지키는 방법과 상담 창구를 미리 확인해 보세요.' }
   assert.deepEqual(parsePolicyText(ok), ok)
+  const T = String.fromCharCode(77, 66, 84, 73)
   const bad: [string, RegExp][] = [
     ['연 2% 낮은 금리로 빌릴 수 있는지 확인해 보세요.', /숫자/],
-    ['이 지원은 꼭 받을 수 있어요. 지금 신청해 보세요.', /단정/],
-    ['당신은 지원 대상이에요. 바로 확인해 보세요.', /단정/],
+    ['최대 일억까지 빌려주는 제도를 알아보세요.', /숫자/],
+    ['만 서른넷까지 쓸 수 있는 지원을 알아보세요.', /숫자/],
+    ['낮은 이자로 빌려주는 제도를 알아보세요.', /숫자/],
+    ['이 지원은 꼭 받을 수 있어요. 지금 확인해 보세요.', /단정/],
+    ['지원 대상자예요. 바로 확인해 보세요.', /단정/],
+    ['여러 지원에 해당되세요. 하나씩 확인해 보세요.', /단정/],
+    ['월세 도움을 받아 보실 수 있어요. 확인해 보세요.', /단정/],
+    ['넉넉한 지원을 누리실 거예요. 알아보세요.', /단정/],
+    ['집세 부담이 확 줄어드는 방법을 알아보세요.', /단정/],
     ['버팀목 대출부터 차근차근 확인해 보세요.', /정책 이름/],
+    ['버 팀 목 같은 대출을 확인해 보세요.', /정책 이름/],
+    ['두 사람을 위한 공공 임대 주택을 알아보세요.', /정책 이름/],
+    ['주거 급여가 맞는지 확인해 보세요.', /정책 이름/],
+    ['반환 보증부터 꼭 알아보세요.', /정책 이름/],
+    ['청년 월세 도움을 알아보세요.', /정책 이름/],
     ['국토부가 마련한 지원을 하나씩 확인해 보세요.', /기관/],
+    ['lh · hug 의 지원을 확인해 보세요.', /기관/],
+    ['주택도시기금 상품을 알아보세요.', /기관/],
+    ['토지주택공사의 집을 알아보세요.', /기관/],
+    ['나라에서 주는 도움을 알아보세요.', /기관/],
+    ['민주당과 국민의힘이 함께 만든 지원을 알아보세요.', /기관/],
     ['가장 좋은 지원부터 골라서 확인해 보세요.', /평가/],
-    ['다른 지원보다 유리한 조건인지 확인해 보세요.', /평가/],
+    ['든든하고 알찬 지원을 확인해 보세요.', /평가/],
+    ['다른 것보다 더 나은 조건을 확인해 보세요.', /평가/],
+    ['혜택이 큰 지원부터 확인해 보세요.', /평가/],
   ]
   for (const [advice, why] of bad) assert.throws(() => parsePolicyText({ typeLine: ok.typeLine, advice }), why, advice)
-  assert.throws(() => parsePolicyText({ typeLine: 'MBTI 로 보면 ENFP 같은 집', advice: ok.advice }), /상표/)
-  assert.throws(() => parsePolicyText({ typeLine: '따뜻한 성향이 느껴지는 분', advice: ok.advice }), /성격/)
+  assert.throws(() => parsePolicyText({ typeLine: `${T} 로 보면 ENFP 같은 집`, advice: ok.advice }), /상표/)
+  assert.throws(() => parsePolicyText({ typeLine: `${T.split('').join(' ')} 같은 우리 집`, advice: ok.advice }), /상표/)
+  assert.throws(() => parsePolicyText({ typeLine: '복이 들어오는 길한 집', advice: ok.advice }), /운세/)
+  assert.throws(() => parsePolicyText({ typeLine: '따뜻한 마음씨가 느껴지는 분', advice: ok.advice }), /성격/)
   assert.throws(() => parsePolicyText({ typeLine: '짧음', advice: ok.advice }), /typeLine/)
+  // 정상 문장은 막지 않는다(12-02 검토의 오탐)
+  const good: [string, string][] = [
+    ['조용한 성향이 머무는 집이에요', '계약 전에 확정일자를 챙기고 상담 창구를 알아보세요.'],
+    ['창가에서 쉬는 이 원룸 같은 집', '조건을 비교하며 반드시 마이홈포털에서 확인해 보세요.'],
+    ['동네의 일원이 되는 우리 집', '전문 상담 받으세요. 집세 지원 제도도 알아보세요.'],
+    ['든든한 우리 집이에요', '회사원도 쓸 수 있는 전세 자금 제도를 알아보세요.'],
+  ]
+  for (const [typeLine, advice] of good) assert.doesNotThrow(() => parsePolicyText({ typeLine, advice }), `${typeLine} / ${advice}`)
 })
 
 test('AI 지시문 — 정책은 한 줄만 주고 이름은 주지 않는다 · 금지 규칙이 들어 있다', () => {
@@ -118,21 +169,16 @@ test('AI 지시문 — 정책은 한 줄만 주고 이름은 주지 않는다 ·
   for (const rule of ['숫자를 쓰지 않는다', '받을 수 있어요', '평가하거나 비교하지', '정책 이름 · 기관 이름을 쓰지 않는다']) assert.ok(prompt.includes(rule), rule)
 })
 
-test('「MBTI」라는 말은 이 프로그램의 화면 · 인화물 · 코드 어디에도 없다', () => {
+test('성격 유형 검사 상표 낱말은 이 프로그램의 화면 · 인화물 · 코드 · 문서 어디에도 그대로 없다', () => {
+  const word = new RegExp(String.fromCharCode(77, 66, 84, 73), 'i')
   const files = [
     'src/lib/booth/programs/housing-policy.ts', 'src/lib/booth/programs/housing-policy-scene.ts', 'src/app/booth/programs/PolicyFlow.tsx',
     'src/app/booth/programs/policy-print.ts', 'src/app/api/photobooth/housing-policy/route.ts', 'src/app/api/photobooth/home-scene/route.ts',
-    'src/app/booth/photo/[token]/PolicyLinks.tsx',
+    'src/app/booth/photo/[token]/PolicyLinks.tsx', 'src/lib/booth/programs/__tests__/housing-policy.test.ts', 'docs/housing-policy-booth.md',
   ]
-  for (const f of files) {
-    const text = readFileSync(join(process.cwd(), f), 'utf8')
-    // 금지어 표(정규식) 한 줄만 예외 — 그 말을 걸러 내는 검사 자체
-    const lines = text.split('\n').filter((l) => /MBTI/i.test(l) && !l.includes('POLICY_FORBIDDEN') && !l.includes('/MBTI|'))
-    assert.deepEqual(lines, [], f)
-  }
-  const program = findProgram('housing-policy')!
-  assert.doesNotMatch(JSON.stringify(program), /MBTI/i)
-  assert.doesNotMatch(JSON.stringify(POLICY_QUESTIONS), /MBTI/i)
+  for (const f of files) assert.doesNotMatch(readFileSync(join(process.cwd(), f), 'utf8'), word, f)
+  assert.doesNotMatch(JSON.stringify(findProgram('housing-policy')), word)
+  assert.doesNotMatch(JSON.stringify(POLICY_QUESTIONS), word)
 })
 
 test('선택지 · 유형 그림 파일이 모두 있다', () => {
@@ -176,6 +222,7 @@ test('합성 장면 — 가구 · 나이대로 고르고, 옆 부스(MOVE IN! ·
   assert.equal(sceneOf({ age: 'middle', household: 'newlywed' }), 'newlywed')
   assert.equal(sceneOf({ age: 'senior', household: 'single' }), 'senior')
   assert.equal(sceneOf({ age: 'senior', household: 'kids' }), 'kids')
+  assert.equal(sceneOf({ age: 'middle', household: 'baby' }), 'baby')
   const movein = PROGRAMS.find((p) => p.id === 'housing-movein')!
   const future = PROGRAMS.find((p) => p.id === 'housing-2046')!
   const moveinPrompt = buildProgramPrompt(movein, { home: 'first', prop: 'box' }, 1)

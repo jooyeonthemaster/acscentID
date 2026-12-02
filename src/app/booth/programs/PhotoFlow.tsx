@@ -12,6 +12,7 @@ import { toRequestJpeg, useAlbum, type FlowCtx } from './flow'
 import { loadCanvasFonts } from './fonts'
 import { loadPrintArt, renderProgramPrint, type PrintInput } from './print-designs'
 import { savePhoto, type SavedLink } from './save'
+import { POLICY_PRIVACY } from '@/lib/booth/programs/housing-policy'
 import { PrintCard, QrCard, usePrint, useSavedLink } from './SavePanel'
 import { Creative, Modal, OptionGroups, PanelHead, Progress, Split, Stages, useElapsed, usePlain } from './ui'
 import { loadImage } from './video'
@@ -294,7 +295,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
           )}
           {program.kind === 'policy' ? (
             // 주거 처방(HOME FIT!) — 체크 상자 없이 안내만(새해 이야기와 같은 방식). 답 · 사진은 결과를 만드는 데만, 저장하지 않는다
-            <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 내 집 사진 합성에 동의한 것으로 봐요. 고른 답과 사진은 결과를 만드는 데만 쓰고 저장하지 않아요. 결과 사진은 QR로 받을 때만 7일 보관해요.</span></p>
+            <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 내 집 사진 합성에 동의한 것으로 봐요. {POLICY_PRIVACY}.</span></p>
           ) : program.kind === 'reading' ? (video ? null :
             // 새해 이야기(관상 · 사주 · 손금) — 그림은 만들지 않고 글만 AI 가 쓴다. 사주는 사진을 AI 에 보내지 않는다(카드에만)
             <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 새해 이야기 만들기에 동의한 것으로 봐요. {program.reading?.birth ? '사진은 새해 카드에만 들어가고 AI에 보내지 않아요.' : '찍은 사진은 이야기를 쓰는 데만 쓰고 저장하지 않아요.'} 결과 카드는 QR로 받을 때만 7일 보관해요.</span></p>

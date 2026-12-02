@@ -4,7 +4,7 @@ import { IdolError, readIdolTicket } from '@/lib/booth/idol-generate'
 import { DEMO_TICKET_OWNER, takeDemoGeneration } from '@/lib/booth/demo-server'
 import { PORTRAIT_ATTEMPTS, PORTRAIT_USES } from '@/lib/booth/programs/portrait'
 import { readPolicyAnswers } from '@/lib/booth/programs/housing-policy'
-import { buildHomeScenePrompt, scenePeople, sceneOf } from '@/lib/booth/programs/housing-policy-scene'
+import { buildHomeScenePrompt, scenePeople } from '@/lib/booth/programs/housing-policy-scene'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -21,9 +21,9 @@ const made = new Map<string, number>()
  * POST /api/photobooth/home-scene  { ticket, answers: { age, household, concern, style }, photo: 'data:image/jpeg;base64,…'(긴 변 1024), people?: 기기가 센 얼굴 수 }
  * → { image: 'data:image/jpeg;base64,…'(가로 3:2) }
  *
- * 부스는 촬영 직후 이 요청을 보낸다. 실패하면 부스는 찍은 사진으로 카드를 만든다(손님을 막지 않는다 — 새해 관상 초상과 같은 방식).
+ * 부스는 손님이 「이 사진으로」를 누르면 이 요청을 보낸다(다시 찍을 때마다 보내지 않는다). 실패하면 부스는 찍은 사진으로 카드를 만든다(손님을 막지 않는다 — 새해 관상 초상과 같은 방식).
  * 표는 사진 프로그램과 같은 생성 표 — 서명 · 기한만 확인하고 횟수는 여기서 따로 센다(표 하나로 2장). 데모 표는 데모 상한을 같이 쓴다.
- * 손님 사진 · 답은 생성에만 쓰고 저장 · 기록하지 않는다(로그는 장면 이름 · 인원 · 모델 · 시간 · 비용만).
+ * 손님 사진 · 답은 생성에만 쓰고 저장 · 기록하지 않는다(로그는 인원 · 모델 · 시간 · 비용만 — 장면 이름도 남기지 않는다: 나이대 · 가구를 짐작할 수 있어서).
  */
 export async function POST(request: NextRequest) {
   try {
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     const people = scenePeople(body?.people)
     const result = await generateWithModels({
       key: { value: sceneKey(), title: "AC'SCENT photobooth housing-policy" }, log: 'home-scene',
-      attempts: PORTRAIT_ATTEMPTS, prompt: buildHomeScenePrompt(answers, people), photos: [photo], label: `${sceneOf(answers)} ${people}명`, aspect: '3:2',
+      attempts: PORTRAIT_ATTEMPTS, prompt: buildHomeScenePrompt(answers, people), photos: [photo], label: `${people}명`, aspect: '3:2',
     })
     return NextResponse.json({ image: result.image }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {

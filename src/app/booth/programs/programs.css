@@ -928,7 +928,7 @@ canvas.pg-cam-video { transform: none; }
 .hp-progress li { flex: 1; height: 8px; border-radius: 4px; background: var(--pg-line); }
 .hp-progress li[data-state='done'], .hp-progress li[data-state='active'] { background: var(--pg-accent); }
 .hp-progress li[data-state='active'] { opacity: 0.55; }
-.hp-privacy { margin: auto 0 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--pg-accent) 8%, transparent); font-size: 15px; font-weight: 600; line-height: 1.45; color: var(--pg-muted); }
+.hp-privacy { margin: auto 0 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--pg-accent) 8%, transparent); font-size: 18px; font-weight: 600; line-height: 1.45; color: var(--pg-ink); }
 
 /* 생성 대기 */
 .hp-wait { display: grid; justify-items: start; gap: 2px; }
@@ -946,5 +946,7 @@ canvas.pg-cam-video { transform: none; }
 .hp-policies { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; counter-reset: hp; }
 .hp-policies li { display: flex; align-items: center; gap: 10px; font-size: 19px; counter-increment: hp; }
 .hp-policies li::before { content: counter(hp); display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--pg-accent); color: #fff; font-size: 16px; font-weight: 800; }
-.hp-notice { margin: 0; font-size: 14px; font-weight: 600; color: var(--pg-muted); line-height: 1.4; }
+.hp-notice { margin: 0; font-size: 17px; font-weight: 600; color: var(--pg-muted); line-height: 1.4; }
 .hp-result .pg-design img { width: 80px; height: 120px; }
+.pg[data-program='housing-policy'] .pg-consent--note { font-size: 17px; line-height: 1.5; }
+.pg[data-program='housing-policy'] .pg-creative { font-size: 17px; }

@@ -6,9 +6,10 @@
 
 import type { AgeBand, Concern, HomeStyle, Household, PolicyAnswers } from './housing-policy'
 
-export type HomeScene = 'studio' | 'newlywed' | 'kids' | 'generations' | 'senior' | 'apartment'
+export type HomeScene = 'studio' | 'newlywed' | 'baby' | 'kids' | 'generations' | 'senior' | 'apartment'
 
 export function sceneOf(a: Pick<PolicyAnswers, 'age' | 'household'>): HomeScene {
+  if (a.household === 'baby') return 'baby'
   if (a.household === 'kids') return 'kids'
   if (a.household === 'newlywed') return 'newlywed'
   if (a.age === 'senior') return 'senior'
@@ -20,7 +21,8 @@ export function sceneOf(a: Pick<PolicyAnswers, 'age' | 'household'>): HomeScene 
 const SCENE: Record<HomeScene, string> = {
   studio: 'a bright, well-organized compact studio home of a young adult: a cushioned window seat under a large window full of soft morning sun, a small dining table for one, an open shelf of books and a few houseplants, light oak and white tones',
   newlywed: "a newlywed couple's warm, cozy living room: a soft linen sofa, a round wooden dining table set for two with two mugs, a pendant lamp, a few blank picture frames on a low shelf, gentle late-afternoon window light",
-  kids: 'a cheerful, safe family living room: a low sofa, a soft play rug with wooden blocks and picture books, a small reading tent in the corner, rounded furniture edges, big windows with afternoon light',
+  baby: 'a calm, sunny family living room made safe for a baby: a soft play mat with a few baby toys, a white crib by the wall, rounded furniture edges, sheer curtains and gentle morning light',
+  kids: 'a cheerful family living room with children: a low sofa, bookshelves full of picture books, a small desk for homework by the window, a soft rug, big windows with afternoon light',
   generations: 'a calm, roomy multi-generation family home: a long wooden dining table with chairs for several people, a bright living area beyond it, a large window with a green tree outside, warm daylight',
   senior: 'a bright, well-kept barrier-free home with nothing left to fix: wide clear floor with no thresholds, a sturdy handrail along the wall, a comfortable armchair with a side table by a sunny window, potted orchids, clean light walls',
   apartment: 'a calm, tidy apartment living room: a comfortable sofa, a balcony door with potted plants and a view of a green park, a reading lamp and a low wooden table, soft afternoon daylight',

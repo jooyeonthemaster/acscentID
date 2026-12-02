@@ -184,14 +184,18 @@ export async function generateParsed<T>(opts: {
   parse: (responseText: string) => T
   /** 기본 텍스트 모델(OPENROUTER_TEXT_MODEL) 대신 — 짧은 글을 빨리 받아야 하는 곳(포토부스 새해 이야기)만 */
   model?: string
+  /** 전체 기한 · 한 번 시도에 남아 있어야 할 최소 시간(기본 88초 · 10초) — 손님이 미리 쓴 문장으로 넘어간 뒤에도 뒤에서 계속 부르지 않게 짧게 줄 때만 */
+  deadlineMs?: number
+  minAttemptMs?: number
 }): Promise<T> {
   const model = getModelWithConfig({ maxOutputTokens: MAX_OUTPUT_TOKENS, temperature: opts.temperature, model: opts.model })
-  const deadline = Date.now() + DEADLINE_MS
+  const deadline = Date.now() + (opts.deadlineMs ?? DEADLINE_MS)
+  const minAttempt = opts.minAttemptMs ?? MIN_ATTEMPT_MS
   let lastError = ''
   let lastInvalid = false
   for (let i = 0; i < 3; i += 1) {
     const left = deadline - Date.now()
-    if (left < MIN_ATTEMPT_MS) break
+    if (left < minAttempt) break
     const text = lastInvalid ? `${opts.prompt}\n\n# 직전 출력의 오류 (반드시 고칠 것)\n${lastError}\n위 오류를 고쳐 완전한 JSON 하나만 다시 출력하십시오.` : opts.prompt
     const parts: Part[] = [{ text }]
     if (opts.image) parts.push({ inlineData: { mimeType: 'image/jpeg', data: opts.image.includes(',') ? opts.image.split(',')[1] : opts.image } })

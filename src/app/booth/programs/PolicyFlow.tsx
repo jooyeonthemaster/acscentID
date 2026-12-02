@@ -3,7 +3,7 @@
 
 // HOME FIT! 나의 주거 처방전(주거복지대전 로봇 부스, kind 'policy') — 「2027 새해 이야기」(ReadingFlow)의 사주 흐름에서 생년월일 단계를 문항 4개로 바꾼 모양.
 //   질문 4개(한 화면에 하나, 누르면 다음) → 촬영(PhotoFlow CaptureStep) → 생성 → 결과(디자인 2종) → 저장(SaveStep — QR · 4×6 인화)
-// 생성 = 촬영 직후 「미래의 내 집」 합성 사진을 만들기 시작(/api/photobooth/home-scene, 보통 15~30초) + 규칙이 고른 정책 · AI 글 두 줄(/api/photobooth/housing-policy, 10초 상한)
+// 생성 = 「이 사진으로」를 누르면 「미래의 내 집」 합성 사진을 만들기 시작(/api/photobooth/home-scene, 보통 15~30초 · 다시 찍을 때마다 보내지 않는다) + 규칙이 고른 정책 · AI 글 두 줄(/api/photobooth/housing-policy, 10초 상한)
 //   → 사진을 폰 저장소에 올려 QR 주소(사진 + 정책별 공식 안내 버튼, /booth/photo/<token>?plain=1&hp=…)를 받고 → 기기 안에서 4×6 두 가지 합성(policy-print.ts).
 // 합성 사진을 못 받으면 찍은 사진으로, 올리기를 못 하면 QR 대신 마이홈포털 주소로 — 손님을 막지 않는다.
 // 답은 결과를 만드는 데만 쓰고 저장하지 않는다(폰 주소에는 정책 id 만 들어간다).
@@ -41,8 +41,15 @@ async function readShot(url: string): Promise<Read> {
   } catch { return { focus: null } }
 }
 
-/** 「미래의 내 집」 합성 사진 — 실패해도 null(찍은 사진으로 카드를 만든다) */
-async function requestScene(ctx: FlowCtx, answers: PolicyAnswers, shot: Shot, reading: Promise<Read>): Promise<string | null> {
+/** 합성 사진을 기다리는 화면 쪽 상한 — 서버 시도(30초 + 25초)보다 조금 길게. 넘으면 찍은 사진으로 */
+const SCENE_WAIT_MS = 62_000
+
+/** 「미래의 내 집」 합성 사진 — 실패 · 시간 초과면 null(찍은 사진으로 카드를 만든다) */
+function requestScene(ctx: FlowCtx, answers: PolicyAnswers, shot: Shot, reading: Promise<Read>): Promise<string | null> {
+  const late = new Promise<null>((resolve) => window.setTimeout(() => { console.warn('[home-scene] 화면 대기 상한'); resolve(null) }, SCENE_WAIT_MS))
+  return Promise.race([fetchScene(ctx, answers, shot, reading), late])
+}
+async function fetchScene(ctx: FlowCtx, answers: PolicyAnswers, shot: Shot, reading: Promise<Read>): Promise<string | null> {
   try {
     const [ticket, read] = await Promise.all([ctx.getTicket(), reading.catch(() => null)])
     const res = await fetch('/api/photobooth/home-scene', {
@@ -120,23 +127,32 @@ export function PolicyFlow({ ctx }: { ctx: FlowCtx }) {
     setShots((list) => list.map((s, j) => (j === i ? shot : s)))
     const url = shot ? shotUrl(shot) : null
     setShotUrls((list) => list.map((s, j) => (j === i ? url : s)))
-    const read = url ? readShot(url) : null
-    setReading(read)
-    // 촬영이 끝나자마자 합성 사진을 만들기 시작한다(다시 찍으면 새로)
-    setScene(shot && read && complete(answers) ? requestScene(ctx, answers, shot, read) : null)
+    setReading(url ? readShot(url) : null)
+    setScene(null)
   }
-  const restart = () => { setMade(null); setShot(0, null); setAnswers({}); setQ(0); setStep('ask') }
+  /** 「이 사진으로」 — 이때 합성 사진을 만들기 시작한다(다시 찍을 때마다 보내면 표의 사진 횟수 · 비용만 쓴다) */
+  const confirmShot = () => {
+    const shot = shots[0]
+    if (shot && complete(answers)) setScene(requestScene(ctx, answers, shot, reading ?? readShot(shotUrls[0]!)))
+    setStep('generating')
+  }
+  /** 이전 질문 · 처음으로 — 누른 뒤 다음 질문으로 넘어가려던 타이머를 먼저 지운다(빨리 누르면 앞 질문으로 다시 넘어가던 것) */
+  const back = () => {
+    if (advance.current) { window.clearTimeout(advance.current); advance.current = null }
+    if (q === 0) ctx.requestHome()
+    else setQ(q - 1)
+  }
 
   return (
     <>
       {step === 'ask' && (
         <AskStep
           index={q} answers={answers} onChoose={choose}
-          onBack={() => (q === 0 ? ctx.requestHome() : setQ(q - 1))}
+          onBack={back}
         />
       )}
       {step === 'capture' && (
-        <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={() => setStep('generating')} />
+        <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={confirmShot} />
       )}
       {step === 'generating' && shots[0] && complete(answers) && (
         <Generate
@@ -166,7 +182,8 @@ export function PolicyFlow({ ctx }: { ctx: FlowCtx }) {
           </div>
           <p className="hp-notice">{POLICY_NOTICE}</p>
           <div className="pg-actions">
-            <button type="button" className="pg-btn pg-btn--line" onClick={restart}><Camera size={20} />처음부터</button>
+            {/* 처음부터 = 다음 손님 — 표(이용권)를 새로 받는다(ctx.home). 같은 표로 이어 하면 횟수가 모자랐다 */}
+            <button type="button" className="pg-btn pg-btn--line" onClick={ctx.requestHome}><Camera size={20} />처음부터</button>
             <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>
           </div>
         </Split>

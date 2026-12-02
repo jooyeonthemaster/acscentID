@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { buildPolicyPrompt, localPolicyText, parsePolicyText, prescribe, readPolicyAnswers, type PolicyText } from '@/lib/booth/programs/housing-policy'
-import { IdolError, spendIdolTicket } from '@/lib/booth/idol-generate'
+import { IdolError, readIdolTicket } from '@/lib/booth/idol-generate'
 import { extractJsonObject, generateParsed } from '@/lib/kiosk/program-core'
 
 export const runtime = 'nodejs'
@@ -16,6 +16,9 @@ const MODEL = process.env.BOOTH_POLICY_MODEL || 'google/gemini-3.5-flash-lite'
 const PER_MINUTE = 20
 const PER_DAY = 1500
 let minuteStart = 0, minuteCount = 0, dayStart = 0, dayCount = 0
+/** 표 하나로 받을 수 있는 처방 글 수 — 다시 찍기 · 다시 만들기를 해도 막히지 않게(글은 건당 $0.0003 남짓). 합성 사진 횟수(home-scene)와 따로 센다 */
+const TEXT_USES = 4
+const used = new Map<string, number>()
 
 /**
  * 포토부스 「HOME FIT! 나의 주거 처방전」(주거복지대전) — 부스 전용, 비로그인
@@ -32,7 +35,11 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => null)
     const answers = readPolicyAnswers(body?.answers)
     if (!answers) return NextResponse.json({ error: '네 가지 질문에 모두 답해 주세요.' }, { status: 400 })
-    spendIdolTicket(body?.ticket)
+    const { payload } = readIdolTicket(body?.ticket)
+    const n = used.get(payload) ?? 0
+    if (n >= TEXT_USES) throw new IdolError('이번 이용권으로 만들 수 있는 횟수를 다 썼어요. 처음부터 다시 해 주세요.', 429)
+    used.set(payload, n + 1)
+    if (used.size > 2000) for (const key of [...used.keys()].slice(0, 1000)) used.delete(key)
 
     const policies = prescribe(answers)
     const local = localPolicyText(answers)
@@ -47,6 +54,8 @@ export async function POST(request: NextRequest) {
     const started = Date.now()
     const ai = generateParsed<PolicyText>({
       requestId, prompt: buildPolicyPrompt(answers), temperature: 0.7, lang: 'ko', model: MODEL,
+      // 10초 창 안에서만 다시 받는다 — 미리 쓴 문장으로 넘어간 뒤 뒤에서 계속 부르지 않게
+      deadlineMs: AI_WAIT_MS + 500, minAttemptMs: 1_500,
       parse: (text) => parsePolicyText(extractJsonObject(text)),
     })
     const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), AI_WAIT_MS))
