@@ -59,15 +59,15 @@ export interface BoothMode {
 export const BOOTH_MODES: BoothMode[] = [
   {
     id: 'wow',
-    label: "AC'SCENT WOW 매장",
-    note: '상시 운영 · 최애·포토카드 촬영',
+    label: '기본 포토부스',
+    note: '최애·포토카드 촬영 · 4×6 인화',
     brandLine: "AC'SCENT WOW · 4X6 PHOTO BOOTH",
     storeEvents: true,
   },
   {
     id: 'kwave-2026',
-    label: 'K-WAVE 댄스 페스티벌',
-    note: '2026.10.3~10.4 · 이태원로 세계문화마을',
+    label: 'IDOL! AI 아이돌 포토',
+    note: 'K-POP 무대 메이크업 · AI 아이돌 사진 · 4×6 인화 · QR',
     brandLine: "K-WAVE · AI IDOL PHOTO",
     storeEvents: false,
     attract: {
@@ -96,8 +96,8 @@ export const BOOTH_MODES: BoothMode[] = [
   // 모드 id = 프로그램 id 라 BoothScreen 이 그대로 프로그램 화면을 고른다. 이용권 없이(pass-policy), 인쇄는 2×6 사진 둘(2인치 자르기)
   {
     id: 'ansan-2026',
-    label: 'ANSAN 안산사이언스밸리 과학축제',
-    note: '2026.11.7~11.8 · 한양대 ERICA · AI 포토존 미래 타임캡슐 · 1~4인 · 2×6 사진 네 컷',
+    label: 'LATER! 미래로 가는 타임캡슐',
+    note: 'AI 미래 네 컷 · 1~4인 · 2×6 사진 네 컷',
     brandLine: 'ANSAN · AI PHOTO ZONE',
     storeEvents: false,
     program: 'ansan-2026',
@@ -106,8 +106,8 @@ export const BOOTH_MODES: BoothMode[] = [
   // 모드 id = 프로그램 id 라 BoothScreen 이 그대로 프로그램 화면을 고른다. 이용권 없이(pass-policy). docs/nh-awards-demo.md
   ...PROGRAMS.filter((p) => p.kind === 'reading').map((p): BoothMode => ({
     id: p.id,
-    label: `연말 시상식 · ${p.wordmark} ${p.name}`,
-    note: '2026.12.15 · 상암 · 사진 + AI 새해 이야기(글) · 4×6 인화 · QR',
+    label: `${p.wordmark} ${p.name}`,
+    note: `사진 + AI 새해 이야기(글)${p.id === 'nh-face' || p.id === 'nh-saju' ? ' · 영상판' : ''} · 4×6 인화 · QR`,
     brandLine: `${p.wordmark} · NEW YEAR PHOTO`,
     storeEvents: false,
     program: p.id,
@@ -115,8 +115,8 @@ export const BOOTH_MODES: BoothMode[] = [
   // 주거복지대전(2026-12-16 · 양재 aT센터) 로봇 부스 — 사주 대신 HOME FIT! 주거 처방(발주처 요청 2026-12-01). 행사장 부스에서 '이 부스만'으로 고른다. docs/housing-policy-booth.md
   ...PROGRAMS.filter((p) => p.kind === 'policy' || p.kind === 'family').map((p): BoothMode => ({
     id: p.id,
-    label: `주거복지대전 · ${p.wordmark} ${p.name}`,
-    note: p.kind === 'family' ? '2026.12.16 · 양재 aT센터 · 1~4명 한 컷 → 10년 뒤 가족사진 · 4×6 인화 · QR' : '2026.12.16 · 양재 aT센터 · 질문 4개 + 내 집 합성 사진 + 정책 처방 · 4×6 인화 · QR',
+    label: `${p.wordmark} ${p.name}`,
+    note: p.kind === 'family' ? '1~4명 한 컷 → 10년 뒤 가족사진 · 4×6 인화 · QR' : '질문 4개 + 내 집 합성 사진 + 정책 처방 · 4×6 인화 · QR',
     brandLine: `${p.wordmark} · HOUSING WELFARE`,
     storeEvents: false,
     program: p.id,
