@@ -25,6 +25,7 @@ import { MovieFlow } from './MovieFlow'
 import { StripFlow } from './StripFlow'
 import { ReadingFlow } from './ReadingFlow'
 import { PolicyFlow } from './PolicyFlow'
+import { FamilyFlow } from './FamilyFlow'
 import { Modal, PlainText, QuietText, Wordmark, BookCover } from './ui'
 import { AsvStart, AsvTopBar } from './AsvParts'
 import { FgeStart, FgeTopBar, useFgEditorial } from './funground-editorial'
@@ -167,8 +168,8 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
           ? <AsvTopBar program={program} flow={screen === 'flow'} step={step} onHome={requestHome} onHelp={() => setHelp(true)} />
           : fge ? <FgeTopBar step={screen === 'start' ? 1 : screen === 'pass' ? 2 : step} onHome={requestHome} />
             : <TopBar program={program} screen={screen} step={step} onHome={requestHome} onHelp={() => setHelp(true)} />}
-        <main className="pg-body"><PlainText.Provider value={Boolean(plan)}><QuietText.Provider value={program.kind === 'policy'}>
-          {screen === 'start' && (later ? <LaterStart program={program} onStart={start} /> : cheese ? <CheeseStart program={program} onStart={start} /> : program.kind === 'strip' ? <AsvStart program={program} onStart={start} /> : fge ? <FgeStart program={program} art={fge} onStart={start} /> : <StartScreen program={program} onStart={start} plain={Boolean(plan)} quiet={program.kind === 'policy'} />)}
+        <main className="pg-body"><PlainText.Provider value={Boolean(plan)}><QuietText.Provider value={Boolean(program.quiet)}>
+          {screen === 'start' && (later ? <LaterStart program={program} onStart={start} /> : cheese ? <CheeseStart program={program} onStart={start} /> : program.kind === 'strip' ? <AsvStart program={program} onStart={start} /> : fge ? <FgeStart program={program} art={fge} onStart={start} /> : <StartScreen program={program} onStart={start} plain={Boolean(plan)} quiet={Boolean(program.quiet)} />)}
           {screen === 'pass' && <PassScreen onBack={home} onTicket={(t) => { ticketRef.current = t; setScreen('flow') }} />}
           {screen === 'flow' && (
             cheese ? <CheeseFlow key={session} ctx={ctx} />
@@ -178,6 +179,7 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
                 : program.kind === 'strip' ? <StripFlow key={session} ctx={ctx} />
                   : program.kind === 'reading' ? <ReadingFlow key={session} ctx={ctx} />
                   : program.kind === 'policy' ? <PolicyFlow key={session} ctx={ctx} />
+                  : program.kind === 'family' ? <FamilyFlow key={session} ctx={ctx} />
                   : <MovieFlow key={session} ctx={ctx} />
           )}
         </QuietText.Provider></PlainText.Provider></main>
@@ -200,8 +202,8 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
             <ul className="pg-help">
               <li><Camera size={22} />화면의 가이드 안에 얼굴이 들어오게 서 주세요. 타이머가 끝나면 찍혀요.</li>
               <li><ImageIcon size={22} />카메라가 안 되면 휴대폰 사진으로도 할 수 있어요.</li>
-              <li><Sparkles size={22} />{program.kind === 'studio' ? '네 컷을 이어서 찍어요(컷마다 카운트다운). 다 찍으면 프레임을 고르고 4×6 사진으로 뽑아요.' : program.kind === 'strip' ? '미래 사진 세 장은 보통 30~40초 걸려요. 4명까지 함께 찍을 수 있고, 아기는 안고 찍어도 돼요.' : program.kind === 'photo' ? 'AI 사진은 보통 20~40초 걸려요. 실패해도 찍은 사진과 옵션은 그대로예요.' : program.kind === 'policy' ? '내 집 사진은 보통 20~40초 걸려요. 사진을 못 만들면 찍은 사진으로 처방전을 만들어 드려요.' : program.kind === 'reading' ? (program.id === 'nh-face' ? '초상과 새해 이야기는 보통 10~20초면 나와요. 초상을 못 그리면 찍은 사진을 옛 사진 빛깔로 넣어 드려요.' : '새해 이야기는 보통 5~10초면 나와요. 사진은 그대로 새해 카드에 들어가요(AI가 그림을 새로 그리지 않아요).') : '영상은 길이만큼 시간이 걸려요. 완성되면 QR로 휴대폰에 받아요.'}</li>
-              <li><CircleHelp size={22} />{program.kind === 'strip' || program.kind === 'reading' || program.kind === 'policy' ? '문제가 계속되면 부스 운영 스태프에게 말씀해 주세요.' : '문제가 계속되면 매장 직원에게 말씀해 주세요.'}</li>
+              <li><Sparkles size={22} />{program.kind === 'studio' ? '네 컷을 이어서 찍어요(컷마다 카운트다운). 다 찍으면 프레임을 고르고 4×6 사진으로 뽑아요.' : program.kind === 'strip' ? '미래 사진 세 장은 보통 30~40초 걸려요. 4명까지 함께 찍을 수 있고, 아기는 안고 찍어도 돼요.' : program.kind === 'photo' ? 'AI 사진은 보통 20~40초 걸려요. 실패해도 찍은 사진과 옵션은 그대로예요.' : program.kind === 'policy' ? '내 집 사진은 보통 20~40초 걸려요. 사진을 못 만들면 찍은 사진으로 처방전을 만들어 드려요.' : program.kind === 'family' ? '10년 뒤 가족사진은 보통 30~40초 걸려요. 4명까지 함께 찍을 수 있고, 아기는 안고 찍어도 돼요.' : program.kind === 'reading' ? (program.id === 'nh-face' ? '초상과 새해 이야기는 보통 10~20초면 나와요. 초상을 못 그리면 찍은 사진을 옛 사진 빛깔로 넣어 드려요.' : '새해 이야기는 보통 5~10초면 나와요. 사진은 그대로 새해 카드에 들어가요(AI가 그림을 새로 그리지 않아요).') : '영상은 길이만큼 시간이 걸려요. 완성되면 QR로 휴대폰에 받아요.'}</li>
+              <li><CircleHelp size={22} />{program.kind === 'strip' || program.kind === 'reading' || program.kind === 'policy' || program.kind === 'family' ? '문제가 계속되면 부스 운영 스태프에게 말씀해 주세요.' : '문제가 계속되면 매장 직원에게 말씀해 주세요.'}</li>
             </ul>
             <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setHelp(false)}>닫기</button>
           </Modal>

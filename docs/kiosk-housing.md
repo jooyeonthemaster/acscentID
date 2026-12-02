@@ -38,3 +38,6 @@
 - NEXT!: 관상 사진 뒤 AI 분석(`/api/kiosk/experience/career`, `src/lib/kiosk/career-ai.ts` — 직업은 규칙이 고르고 AI 는 풀이만, 이목구비 언급 금지) + 영수증 인쇄(탐색해 볼 직업 · AI 분석 · 작은 첫 도전 · QR). 사진 안내 문구를 '기기 안에서만'에서 'AI 분석에만 쓰고 저장하지 않아요'로.
 - ROOM!: 결과물 '레시피 인쇄 + 향수 10ml 증정품' — 영수증 안내를 "레시피대로 향수 10ml를 만들어 드려요(증정)"로.
 - 전시(TOUCH! · VISION!)의 'LED 화면 공유'는 연결 전시(`/kiosk-display/<room>`)를 쓴다 — 운영에는 `supabase/migrations/20261014_kiosk_exhibit_rooms.sql` 적용이 필요하다(미적용이면 503, VISION! 은 전시 확인 전에는 결과로 못 간다).
+
+## 주거복지대전 기준 정리 (2026-12-02)
+운영계획(안)(11-27)에서 키오스크는 ROOM! 2대만. 사용자 지시(작은 설명 글 빼기 · 스크롤 없이)에 맞춰 ROOM! 만 바꿨다 — 자세한 내용 [housing-policy-booth.md](housing-policy-booth.md) 「주거복지대전 행사 5종 · 데모 사이트」.

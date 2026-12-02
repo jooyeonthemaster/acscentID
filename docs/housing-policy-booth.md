@@ -66,3 +66,20 @@
 - 검수 회신 반영(12/5 발송) → 12/10 완성 · 12/12 실제 프린터 4×6 시험 인화 · 12/14 1차 설치.
 - 워드마크(가칭 HOME FIT!) · 기관 로고 자리 · 시작 화면 소개 그림(지금은 가상 인물 예시 카드) 확정.
 - 운영 키: 부스 공통 키 그대로 쓸지, PJ-2612-08 용 `B2B_` 키를 만들어 `OPENROUTER_HOUSING_API_KEY` 로 넣을지. 운영 Vercel 의 부스 키 상태는 확인 못 함.
+
+## 주거복지대전 행사 5종 · 데모 사이트 (2026-12-02)
+
+사용자 지시: 「이 행사에 들어가는 프로그램들을 다 바꾸고, 하나의 별도 데모 사이트에서 썸네일을 눌러 노트북으로 체험하게」. 구성은 운영계획(안)(2026-11-27, `~/B2B프로젝트/PJ-2612-08_…/주거복지FESTA_AI체험존_견적(26-252)/`) 그대로 5종 — 확정 제안서(10-26)의 TOUCH! · VISION! · NEXT! · TIME! · COVER! 는 들어가지 않는다.
+
+| 배치 | 프로그램 | id | 바꾼 것 |
+|---|---|---|---|
+| AI 로봇 부스 | HOME FIT! 나의 주거 처방전 | `housing-policy` | 위 v3 |
+| 포토부스 1 | MOVE IN! 입주 기념사진 | `housing-movein` | 작은 설명 글 · 선택지 작은 설명 빼기(`quiet`), 「동의하고 촬영」(받는 곳 OpenRouter(미국) → Google Gemini(미국)) |
+| 포토부스 2 | 2046! 미래 도시 주민 | `housing-2046` | 같음 |
+| 포토부스 3 | **미래가족 상상**(새로) | `housing-family` | 아래 |
+| 키오스크 2대 | ROOM! 우리 집 향 처방 | `studio-housing-scent` | 아래 |
+
+- 공통(포토부스): `ProgramDef.quiet`(작은 설명 글 숨김 — `QuietText`, 그룹 이름 · 단계 · 버튼은 둔다) · `ProgramDef.consent`(동의 세 줄 + 「동의하고 촬영」, 타이머 고르기 숨김). 모든 단계 1280×720 안에서 스크롤 없이 — 실제 AI 로 끝까지 돌려 패널 scrollHeight · 무대 밖 요소 0(MOVE IN! · 2046! · 미래가족 2명).
+- **미래가족 상상**: 운영계획 「가족 촬영 → AI 가 10년 뒤 모습(에이징)으로 가족사진 · 리터칭 → 인화 + QR」(사용자 결정 2026-12-02: 기존 FAMILY! `future-family`(성인 두 명 → 상상 속 가족)가 아니라 운영계획대로 새로). 새 kind `family` · `FamilyFlow.tsx` — 촬영(1~4명, 아기는 안고) → ANSAN · LATER! 의 나이 들기 엔진(`/api/photobooth/timecapsule`, program `housing-family` · years [10] · 장면 `home` = 우리 집 거실, `timecapsule-prompt.ts` HOME_SCENE — 과학관 · 미래 도시 아님) → 못 받으면 같은 표로 한 번 더 → 4×6 두 가지(`family-print.ts` ① 앨범 — 큰 2036 사진 + 작은 2026 사진 ② 우리 집 액자 — 지붕 있는 집 속 2036 사진) · 저장 화면 QR. 5명 이상 · 얼굴을 못 나누면 다시 찍기 안내(서버 422, 표 안 씀). 키는 `OPENROUTER_HOUSING_API_KEY` → 없으면 부스 공통 키. Gemini 3 Pro Image 한 장(약 $0.13) · 화면 기준 19~24초(가상 인물 시험). 창작 이미지 안내는 원판에 늘.
+- **ROOM!**(키오스크, `HousingModes.tsx` · `expansion.css` 의 `[data-expansion='housing-scent']` 만 — 다른 키오스크 체험은 그대로): 머리말 · 「1 / 7」 · 선택지 작은 설명 · 시작 소개 문장 · 대기 설명 · 넣은 이유 빼기, 「두 개까지 고를 수 있어요」 같은 고르는 방법은 크게 둠, 선택지 다섯 개 이상은 세 칸, 결과는 한 화면(결과 그림 · 조향 레시피 · 휴대폰/인쇄 — 풀이 전문은 영수증 · 휴대폰 카드). 노트북 1440×900 에서 시작~결과 모든 단계 스크롤 없음.
+- **데모 사이트** `/booth-demo/housing`(noindex, 로케일 라우팅 밖) — 운영계획 배치 순서의 카드 5장(기기 정면 그림 속 첫 화면 · 부스는 4×6 견본), 누르면 새 탭에서 `/booth?mode=…&demo=1&camera=webcam` · `/kiosk?mode=studio-housing-scent&demo=1`. 워터마크 없는 판 `/booth-demo/housing/clean?k=…`(관리자 비밀번호로 만든 서명, 연말 시상식과 같은 규칙). 목록 `src/lib/booth/housing-demo.ts`, 카드 그림 `public/assets/booth-demo/housing/`(첫 화면 960×540 · 600×1067, 견본은 AI 가상 인물 시험 원판 — HOME FIT! 은 QR 가림).

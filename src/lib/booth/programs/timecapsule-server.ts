@@ -14,7 +14,7 @@ import sharp from 'sharp'
 import { askBoothVision, generateBoothImage, IdolError } from '../idol-generate'
 import { LATER_PROGRAM_ID, STRIP_MAX_PEOPLE, STRIP_STEPS, stripRetakeCopy, type StripRetake, type StripYears } from './timecapsule-strip'
 import { buildFaceReferences, createFaceReferences } from './timecapsule-faces'
-import { buildStepPrompt } from './timecapsule-prompt'
+import { buildStepPrompt, type StripScene } from './timecapsule-prompt'
 
 export { buildStepPrompt } from './timecapsule-prompt'
 
@@ -123,6 +123,8 @@ const VISION_DOWN = 'AI 서버가 잠시 응답하지 않아요. [다시 만들�
  * 따로 두려면 OPENROUTER_LATER_API_KEY. ANSAN 은 undefined — 부스 전용 키(idol-generate.ts) 그대로
  */
 export function stripKey(program: unknown): string | undefined {
+  // 주거복지대전 미래가족 상상 — 주거복지대전 전용 키가 있으면 그것, 없으면 부스 공통 키(HOME FIT! 합성 사진과 같다)
+  if (program === 'housing-family') return process.env.OPENROUTER_HOUSING_API_KEY || undefined
   if (program !== LATER_PROGRAM_ID) return undefined
   return process.env.OPENROUTER_LATER_API_KEY || process.env.OPENROUTER_API_KEY || undefined
 }
@@ -210,11 +212,11 @@ export async function planStrip(photo: string, key?: string): Promise<StripPlan>
 }
 
 /** 고른 햇수만큼 동시에 — 못 만든 칸은 null(부스가 그 칸만 다시 부탁한다) */
-export async function generateSteps(plan: StripPlan, steps: StripYears[], key?: string): Promise<(string | null)[]> {
+export async function generateSteps(plan: StripPlan, steps: StripYears[], key?: string, variant: StripScene = 'festival'): Promise<(string | null)[]> {
   const people = requirePeople(plan.people)
   requireReferences(people, plan.faces)
   return Promise.all(steps.map((years) =>
-    generateBoothImage(buildStepPrompt(years, people, true), plan.photo, plan.faces, {
+    generateBoothImage(buildStepPrompt(years, people, true, variant), plan.photo, plan.faces, {
       aspectRatio: '3:2', imageSize: '1K', timeouts: STEP_TIMEOUTS, key,
       // 단체는 같은 모델로 재시도해 여러 얼굴 참고를 다루는 생성 품질을 유지한다.
       retryModel: people.length > 1 ? 'primary' : 'fast',

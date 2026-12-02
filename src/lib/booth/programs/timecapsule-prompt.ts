@@ -20,6 +20,16 @@ const SCENES: Record<StripYears, { scene: string; clothes: string }> = {
   },
 }
 
+/**
+ * 장면 묶음 — festival: ANSAN · LATER!(과학관 · 미래 도시 · 우주 정거장, 위 SCENES),
+ * home: 주거복지대전 「미래가족 상상」(housing-family) — 10년 뒤 우리 집 거실 가족사진(이삿날 · 미래 도시가 아닌 평범한 집, MOVE IN! · 2046! 과 다르게)
+ */
+export type StripScene = 'festival' | 'home'
+const HOME_SCENE = {
+  scene: 'together in the warm, sunlit living room of their own Korean apartment home in the year 2036 — a comfortable sofa, light wood floor, a big window with a green park and apartment buildings outside, houseplants and a few blank picture frames on the shelf; an everyday family photo at home, nothing futuristic',
+  clothes: 'comfortable everyday home clothes in soft colors',
+}
+
 /** 성장·노화는 각 사람의 고유 얼굴에 적용한다. 일반적인 턱선·코·얼굴 폭으로 바꾸라고 지시하지 않는다. */
 function stage(age: number): string {
   const decade = `${Math.floor(age / 10) * 10}s`
@@ -45,12 +55,12 @@ function noun(p: Presentation, age: number): string {
 const ageNow = (age: number) => (age === 0 ? 'a baby under one year old' : age <= 3 ? `a ${age}-year-old toddler` : `about ${age} years old`)
 
 /** withRefs: 검증된 얼굴 이미지를 people과 같은 순서로 붙였을 때만 true. */
-export function buildStepPrompt(years: StripYears, people: StripPerson[] | null, withRefs: boolean): string {
-  const { scene, clothes } = SCENES[years]
+export function buildStepPrompt(years: StripYears, people: StripPerson[] | null, withRefs: boolean, variant: StripScene = 'festival'): string {
+  const { scene, clothes } = variant === 'home' ? HOME_SCENE : SCENES[years]
   const n = people?.length ?? 0
   const hasRefs = withRefs && n > 0
   const lines: string[] = [
-    `Make one realistic "time capsule" photograph of the SAME real ${n === 1 ? 'person' : 'people'} from IMAGE 1, about ${years} years older. Preserve each person's individual identity throughout the age transformation. This is a fun creative imagining for a family science festival, not a prediction.`,
+    `Make one realistic "time capsule" photograph of the SAME real ${n === 1 ? 'person' : 'people'} from IMAGE 1, about ${years} years older. Preserve each person's individual identity throughout the age transformation. This is a fun creative imagining for a family ${variant === 'home' ? 'event' : 'science festival'}, not a prediction.`,
     '',
     'IDENTITY FIRST — the highest priority:',
     '- Every output person must be recognizable as that specific person from the input, including when several people look related. Read and preserve each identity independently. Never blend, average, swap, duplicate or invent faces; never substitute a generic attractive face or a celebrity.',

@@ -968,3 +968,28 @@ canvas.pg-cam-video { transform: none; }
 .pg-consent-box div { display: grid; grid-template-columns: 78px 1fr; gap: 10px; align-items: baseline; }
 .pg-consent-box dt { font-size: 17px; font-weight: 800; color: var(--pg-accent); }
 .pg-consent-box dd { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.4; color: var(--pg-ink); word-break: keep-all; }
+
+/* ── 미래가족 상상 FAMILY!(주거복지대전, kind 'family') — 벽돌색 한 색 · HOME FIT! 과 같은 한 화면 규칙 ── */
+.pg[data-program='housing-family'] {
+  --pg-bg: #f7f1ea; --pg-ink: #2b211c; --pg-muted: #6b5d54; --pg-accent: #b5562f; --pg-on-accent: #fff;
+  --pg-surface: #fffaf4; --pg-line: #e6d6c8; --pg-radius: 18px;
+  --pg-display: 'Pretendard', 'Apple SD Gothic Neo', sans-serif; --pg-display-weight: 900;
+  --pg-bg-image: radial-gradient(circle at 94% 4%, rgba(181, 86, 47, 0.12), transparent 26%), linear-gradient(180deg, transparent 88%, rgba(181, 86, 47, 0.07) 88%);
+  --pg-photo-border: 10px solid #fff; --pg-photo-shadow: 0 16px 34px rgba(43, 33, 28, 0.18);
+}
+.pg[data-program='housing-family'] .pg-wordmark { font-style: italic; letter-spacing: -0.03em; padding-right: 0.06em; }
+.pg[data-program='housing-family'] .pg-wordmark--xl { font-size: 104px; }
+.pg[data-program='housing-family'] .pg-script { color: #b5562f; text-shadow: 0 0 10px #fff; }
+.pg[data-program='housing-family'] .pg-panel,
+.pg[data-program='housing-movein'] .pg-panel,
+.pg[data-program='housing-2046'] .pg-panel { overflow: hidden; }
+.pg[data-program='housing-family'] .pg-start .pg-panel,
+.pg[data-program='housing-movein'] .pg-start .pg-panel,
+.pg[data-program='housing-2046'] .pg-start .pg-panel { justify-content: center; gap: 18px; }
+.hf-future { margin: 0; border-radius: 14px; overflow: hidden; border: 6px solid #fff; box-shadow: 0 10px 24px rgba(43, 33, 28, 0.16); aspect-ratio: 3 / 2; }
+.hf-future img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hf-result .pg-design img { width: 72px; height: 108px; }
+.hf-result .pg-design { padding: 6px; }
+/* 주거복지대전 사진 프로그램 — 선택지 작은 설명(큰 창 · 공원 뷰 등)도 뺀다(이름만) */
+.pg[data-program='housing-movein'] .pg-opt-label small,
+.pg[data-program='housing-2046'] .pg-opt-label small { display: none; }

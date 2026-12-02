@@ -12,6 +12,7 @@ export const maxDuration = 120
  * ANSAN 타임캡슐(2026 안산사이언스밸리 과학축제 AI 포토존) — 부스 전용, 비로그인
  * POST /api/photobooth/timecapsule  { ticket, photo: 'data:image/jpeg;base64,…'(가로 3:2), years?: [10, 20, 30], program?: 'later' }
  * program 'later'(LATER! 일반판)는 사이트 기본 키로 만든다(stripKey) — ANSAN 은 부스 전용 키
+ * program 'housing-family'(주거복지대전 미래가족 상상)는 years [10] 한 장 · 우리 집 거실 장면(timecapsule-prompt.ts HOME_SCENE)
  * → { people, images: [{ years, image: 'data:image/jpeg;base64,…' | null }] }  (못 만든 칸은 null — 부스가 그 칸만 다시 부탁)
  *
  * 사람 읽기(나이·얼굴 자리) → 사람마다 얼굴 클로즈업 → 고른 햇수를 동시에 생성(src/lib/booth/programs/timecapsule-server.ts).
@@ -36,9 +37,12 @@ export async function POST(request: NextRequest) {
     const key = stripKey(body?.program)
     const plan = await planStrip(photo, key)
     if (spendIdolTicket(body?.ticket) === DEMO_TICKET_OWNER) await takeDemoGeneration()
-    const images = await generateSteps(plan, years, key)
+    // 주거복지대전 미래가족 상상 — 10년 뒤 한 장, 우리 집 거실 장면
+    const family = body?.program === 'housing-family'
+    const images = await generateSteps(plan, family ? years.filter((y) => y === 10) : years, key, family ? 'home' : 'festival')
     if (images.every((image) => !image)) throw new IdolError('AI 사진을 만들지 못했어요.', 502)
-    const response: StripResponse = { people: plan.people?.length ?? 0, images: years.map((y, i) => ({ years: y, image: images[i] })) }
+    const made = family ? years.filter((y) => y === 10) : years
+    const response: StripResponse = { people: plan.people?.length ?? 0, images: made.map((y, i) => ({ years: y, image: images[i] })) }
     return NextResponse.json(response, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     if (error instanceof StripRetakeError) {

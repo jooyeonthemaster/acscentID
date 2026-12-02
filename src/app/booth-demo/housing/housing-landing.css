@@ -1,0 +1,5 @@
+/* 주거복지대전 데모 랜딩 — 연말 시상식 랜딩(nh-landing.css) 위에 2×2 카드(썸네일을 크게) */
+.nh-landing .hd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  .nh-landing .hd-grid { grid-template-columns: minmax(0, 1fr); }
+}

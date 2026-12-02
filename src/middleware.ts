@@ -72,6 +72,9 @@ export function middleware(request: NextRequest) {
     // 연말 시상식 AI 체험존 데모(랜딩 · 서명판) — src/lib/nh-awards/demo.ts
     pathname === '/booth-demo/nh' ||
     pathname.startsWith('/booth-demo/nh/') ||
+    // 주거복지대전 AI 체험존 데모(랜딩 · 서명판) — src/lib/booth/housing-demo.ts
+    pathname === '/booth-demo/housing' ||
+    pathname.startsWith('/booth-demo/housing/') ||
     pathname.startsWith('/kiosk-display/') ||
     pathname === '/coupon/claim' ||
     pathname === '/coupon/register' ||

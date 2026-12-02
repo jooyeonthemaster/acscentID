@@ -72,7 +72,8 @@ export function OptionGroups({ groups, choices, onChange, disabled, art = false 
   /** 영상판 — 옵션의 art 그림을 타일에 얹는다 */
   art?: boolean
 }) {
-  const plain = usePlain()
+  // 그룹 이름(우리 집 · 손에 들 것)은 설명이 아니라 제목이라 설명만 숨기는 프로그램(QuietText)에서도 둔다 — 영상판만 뺀다
+  const plain = useContext(PlainText)
   return (
     <div className="pg-groups">
       {groups.map((group) => (

@@ -24,6 +24,8 @@ export const PROGRAM_IDS = [
   'nh-face', 'nh-saju', 'nh-palm',
   // 주거복지대전(2026-12-16) 로봇 부스 — 사주(nh-saju) 대신 「주거 성향 · 주거복지 정책 처방」(발주처 요청 2026-12-01, kind 'policy', docs/housing-policy-booth.md)
   'housing-policy',
+  // 주거복지대전 「미래가족 상상」(운영계획(안) 2026-11-27) — 가족이 한 컷 → 나이 들기 엔진(ANSAN · LATER!)으로 10년 뒤 우리 집 가족사진 한 장 → 4×6 · QR(kind 'family')
+  'housing-family',
 ] as const
 export type ProgramId = (typeof PROGRAM_IDS)[number]
 
@@ -33,8 +35,9 @@ export type ProgramId = (typeof PROGRAM_IDS)[number]
  * reading: 한 컷(+ 생년월일) → AI 가 새해 이야기 글 → 찍은 사진 + 글을 기기 안에서 4×6 으로 합성(그림 생성 없음) — 연말 시상식 관상 · 사주 · 손금
  * studio: 네 컷 연속 촬영 → 프레임 고르기 → 4×6 세로 한 장에 2×2(AI 없음, 기기 안 합성) — CHEESE! 스튜디오
  * policy: 문항 4개 → 한 컷 → 「미래의 내 집」 합성 사진 + 규칙이 고른 주거복지 정책 처방전(AI 는 글 두 줄) → 4×6 · QR(정책별 공식 안내) — 주거복지대전 HOME FIT!
+ * family: 1~4명 한 컷 → 10년 뒤 우리 집 가족사진 한 장(나이 들기 엔진 /api/photobooth/timecapsule years [10]) → 4×6 · QR — 주거복지대전 미래가족 상상
  */
-export type ProgramKind = 'photo' | 'mv' | 'movie' | 'strip' | 'reading' | 'studio' | 'policy'
+export type ProgramKind = 'photo' | 'mv' | 'movie' | 'strip' | 'reading' | 'studio' | 'policy' | 'family'
 
 export interface ProgramOption {
   id: string
@@ -104,6 +107,10 @@ export interface ProgramDef {
   site?: 'funground'
   /** reading 흐름 — subject: 무엇을 찍나(손금은 얼굴 옆에 손바닥), birth: 촬영 전에 생년월일(사주) */
   reading?: { subject: 'face' | 'palm'; birth?: boolean }
+  /** 작은 설명 글(머리말 · 소개 문장 · 안내 · 도움말)을 그리지 않는다 — 주거복지대전 프로그램(2026-12-02 사용자 지시: 작은 글씨 설명은 다 빼고 한 화면에) */
+  quiet?: boolean
+  /** 촬영 전 동의 — 버튼 「동의하고 촬영」 위에 받는 곳 · 쓰는 곳 · 보관(체크 상자 대신). HOME FIT! 은 housing-policy.ts POLICY_CONSENT */
+  consent?: [label: string, text: string][]
 }
 
 const intro = (id: ProgramId) => `/assets/booth-programs/${id}.webp`
@@ -112,6 +119,16 @@ const housingArt = (program: 'movein' | 'cover' | '2046', group: string, option:
 
 /** 키오스크 캐리커처(DRAW!)와 같은 그림 — 워드마크 · 시작 그림 · 스타일 예시(src/app/kiosk/experience/draw) */
 const DRAW_ART = '/assets/kiosk-experiences'
+
+/**
+ * 부스 AI 사진(generateBoothImage — Gemini 3 Pro Image → 2.5 Flash Image, AI 코멘트도 Gemini)으로 사진을 보내는 프로그램의 동의 문구.
+ * 나라는 회사 나라(OpenRouter 엔드포인트 Google Vertex). 모델을 바꾸면 같이 바꾼다
+ */
+const geminiConsent = (use: string): [string, string][] => [
+  ['받는 곳', 'OpenRouter(미국)를 거쳐 Google Gemini(미국)'],
+  ['쓰는 곳', use],
+  ['보관', '휴대폰으로 받을 결과 사진만 7일, 그 뒤 지워져요'],
+]
 
 /** 사진 프로그램의 기본 시간 */
 const PHOTO_STAGES: [string, string, string] = ['사진 확인', '스타일 생성 중', '마무리']
@@ -514,7 +531,7 @@ export const PROGRAMS: ProgramDef[] = [
     card: { tag: 'REPLAY!', desc: '휴대폰으로 사진 5~20장을 올리고 순서·음악·제목을 고르면 추억 영상이 되고, QR로 받아요.', color: '#6b4a2b', badges: ['휴대폰 업로드', '영상', 'QR 다운로드'] },
   },
   {
-    id: 'housing-movein', kind: 'photo', name: '입주 기념사진', wordmark: 'MOVE IN!',
+    id: 'housing-movein', kind: 'photo', quiet: true, consent: geminiConsent('입주 기념사진 한 장과 사진 한 줄 코멘트 만들기'), name: '입주 기념사진', wordmark: 'MOVE IN!',
     headline: '우리 집 첫날을\n한 장에 남겨요', lead: '혼자도, 가족·친구와 함께도 — 새 집 입주 기념사진을 찍어 드려요',
     steps: ['함께 촬영', '우리 집 고르기', '기념 인화'], startCta: '입주 사진 찍기',
     capture: { title: '모두 정면을 봐 주세요', hint: '혼자도, 가족·친구와 함께도 좋아요(최대 4명). 모든 얼굴이 화면에 들어오게 서 주세요', people: 1, shots: 1, group: true },
@@ -567,7 +584,7 @@ export const PROGRAMS: ProgramDef[] = [
     card: { tag: 'COVER!', desc: '북유럽·모던·플랜테리어·모던 한옥 — 꿈꾸는 집 속 주인공이 되어 인테리어 매거진 표지를 찍어요.', color: '#c2412d', badges: ['AI 생성', '매거진 표지', '4×6 인화'] },
   },
   {
-    id: 'housing-2046', kind: 'photo', name: '2046 미래 도시 주민', wordmark: '2046!',
+    id: 'housing-2046', kind: 'photo', quiet: true, consent: geminiConsent('미래 도시 주민 사진 한 장과 한 줄 코멘트 만들기'), name: '2046 미래 도시 주민', wordmark: '2046!',
     headline: '20년 뒤,\n나는 어떤 도시에 살까', lead: '숲이 된 빌딩, 바다 위 마을 — 미래 도시의 주민이 되어 보세요',
     steps: ['촬영', '미래 도시', '주민 카드'], startCta: '미래 도시로 이사 가기',
     capture: { title: '미래 주민 사진을\n찍어 볼게요', hint: '얼굴과 어깨가 가이드 안에 들어오게 서 주세요', people: 1, shots: 1 },
@@ -776,7 +793,7 @@ export const PROGRAMS: ProgramDef[] = [
   // ───── 주거복지대전(2026-12-16 · 양재 aT센터) 로봇 부스 — 사주 대신 주거 처방(event: 운영 모드는 modes.ts 행사 항목, 데모 랜딩에는 넣지 않음) ─────
   // 문항 · 정책 · 처방 규칙은 housing-policy.ts, 흐름 PolicyFlow.tsx, 인화 policy-print.ts. 화면 · 인화 크기는 로봇 부스에서 쓰려던 nh-saju 와 같다(1280×720 · 4×6)
   {
-    id: 'housing-policy', kind: 'policy', event: true, name: '나의 주거 처방전', wordmark: 'HOME FIT!',
+    id: 'housing-policy', kind: 'policy', event: true, quiet: true, name: '나의 주거 처방전', wordmark: 'HOME FIT!',
     headline: '나에게 맞는 집,\n나에게 맞는 주거복지', lead: '네 가지 질문에 답하고 한 컷 찍으면, 미래의 내 집 사진과 맞춤 주거복지 정책 처방전을 4×6 사진으로 뽑아 드려요',
     steps: ['질문 4개', '촬영', '주거 처방전'], startCta: '주거 처방 받기',
     capture: { title: '미래의 내 집에 들어갈\n사진을 찍어요', hint: '얼굴과 어깨가 가이드 안에 들어오게 서 주세요', people: 1, shots: 1 },
@@ -787,6 +804,22 @@ export const PROGRAMS: ProgramDef[] = [
     creative: 'AI가 만든 합성 사진이에요. 정책은 고른 답에 맞춘 참고 안내이고, 자세한 자격은 마이홈포털에서 확인하세요',
     intro: '/assets/booth-programs/housing-policy.webp', script: 'Find your home fit', designs: ['처방전', '우리 집'],
     card: { tag: 'HOME FIT!', desc: '질문 네 개와 한 컷으로, 미래의 내 집 사진과 맞춤 주거복지 정책 처방전을 4×6 으로. QR 로 정책 공식 안내까지.', color: '#1f6f5c', badges: ['AI 합성', '정책 처방', '4×6 인화', 'QR'] },
+  },
+  // ───── 주거복지대전 미래가족 상상(운영계획(안) 2026-11-27) — 가족이 함께 한 컷 → 10년 뒤 우리 집 거실 가족사진(나이 들기 엔진) → 4×6 · QR ─────
+  // 흐름 FamilyFlow.tsx, 인화 family-print.ts, 생성 /api/photobooth/timecapsule(program 'housing-family' · years [10] · 장면 home). 기존 FAMILY!(future-family — 성인 두 명 → 상상 속 가족)와 다른 프로그램
+  {
+    id: 'housing-family', kind: 'family', event: true, quiet: true, name: '미래가족 상상', wordmark: 'FAMILY!',
+    consent: geminiConsent('10년 뒤 가족사진 한 장 만들기(사람마다 얼굴 자리 · 나이 읽기 포함)'),
+    headline: '10년 뒤 우리 가족,\n우리 집에서 만나요', lead: '함께 한 컷 찍으면 AI가 10년 뒤 우리 가족을 우리 집 거실 사진으로 만들어 4×6으로 뽑아 드려요',
+    steps: ['함께 촬영', '10년 뒤로', '가족사진 인화'], startCta: '10년 뒤로 가 보기',
+    capture: { title: '모두 화면 안에\n들어와 주세요', hint: '혼자도, 가족 · 친구와 함께도 좋아요(최대 4명). 아기는 안고 찍어도 돼요', people: 1, shots: 1, group: true },
+    options: { title: '', sub: '', cta: '', groups: [] },
+    generating: { title: '10년 뒤로\n가는 중이에요', sub: '', stages: ['얼굴 확인', '10년 뒤 우리 집', '사진 완성'] },
+    result: { title: '10년 뒤 우리 가족', sub: '' },
+    save: { title: '가족사진을 가져가세요', sub: '' },
+    creative: 'AI가 만든 재미로 보는 상상 사진이에요. 실제 미래 모습과는 달라요',
+    intro: '/assets/booth-programs/housing-family.webp', script: 'See you in 2036', designs: ['앨범', '우리 집 액자'],
+    card: { tag: 'FAMILY!', desc: '가족이 함께 한 컷 찍으면 10년 뒤 우리 가족을 우리 집 거실 사진으로 — 모두 같은 햇수만큼 나이 들어요.', color: '#b5562f', badges: ['AI 생성', '1~4인', '4×6 인화'] },
   },
 ]
 

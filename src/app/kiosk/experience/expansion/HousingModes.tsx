@@ -20,7 +20,7 @@ import type { ExperienceResult, Question } from '@/lib/kiosk/expansion/types'
 import { useAiJob } from './ai-client'
 import { AiImage, AiWait, type AiWaitArt } from './AiStep'
 import { PhotoStep } from './PhotoStep'
-import { ChoiceTile, ExpansionFrame, ExpansionStart, PrimaryButton, ResultPanel, TakeActions } from './shared'
+import { ChoiceTile, ExpansionFrame, ExpansionStart, PrimaryButton, ResultPanel, TakeActions, RecipePanel } from './shared'
 
 export type HousingId = 'housing-scent' | 'housing-mate' | 'housing-home'
 
@@ -84,13 +84,22 @@ function QuizMode({ id, questions, start, build, request, resultTitle, art, wait
   if (page === 'ai') return <AiWait id={id} art={wait} state={ai.state} onRetry={() => analyze(answers)} onSkip={() => { ai.skip(); setPage('result') }} onBack={() => { ai.reset(); setPage('quiz') }} />
   if (page === 'quiz') {
     const last = step === questions.length - 1
-    return <ExpansionFrame title={q.title} subtitle={q.note ?? `${step + 1} / ${questions.length}`} onBack={() => (step ? setStep(step - 1) : setPage('start'))}
+    // ROOM!(주거복지대전): 「1 / 7」 같은 작은 글은 빼고(진행 막대가 있다), 「두 개까지」 같은 고르는 방법만 둔다
+    return <ExpansionFrame title={q.title} subtitle={q.note ?? (id === 'housing-scent' ? undefined : `${step + 1} / ${questions.length}`)} onBack={() => (step ? setStep(step - 1) : setPage('start'))}
       actions={<PrimaryButton disabled={!answered(q, answers[q.key])} onClick={() => (last ? analyze(answers) : setStep(step + 1))}>{last ? `${resultTitle} 보기` : '다음'} <ArrowRight size={22} /></PrimaryButton>}>
       <div className="ex-progress" aria-label={`총 ${questions.length}문항 중 ${step + 1}번째`}>{questions.map((_, i) => <span key={i} data-done={i <= step || undefined} />)}</div>
       <QuestionPage key={q.key} question={q} art={(option) => art(q.key, option)} value={answers[q.key]} onChange={(value) => { setAnswers((a) => ({ ...a, [q.key]: value })); ai.reset() }} />
     </ExpansionFrame>
   }
   const result = build(answers, done?.analysis ?? null)
+  // ROOM!(주거복지대전) — 결과는 한 화면(스크롤 없이): 결과 그림 · 조향 레시피 · 인쇄/휴대폰. 풀이 전문은 영수증 · 휴대폰 카드에 그대로
+  if (id === 'housing-scent') return <ExpansionFrame title={result.title} onBack={() => setPage('quiz')} screen={120} actions={<TakeActions result={result} />}>
+    <div className="ex-room-result">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {result.art && <img className="ex-room-art" src={result.art.src} alt="" />}
+      {result.recipe && <RecipePanel recipe={result.recipe} />}
+    </div>
+  </ExpansionFrame>
   return <ExpansionFrame title={result.title} subtitle={done?.analysis ? '답변을 AI가 함께 보고 풀어 썼어요.' : '답변으로 골랐어요(AI 풀이 없이).'} onBack={() => setPage('quiz')} screen={120} actions={<TakeActions result={result} />}>
     <ResultPanel result={result} />
     <div className="ex-stack" style={{ marginTop: 16 }}><PrimaryButton secondary onClick={() => { setStep(0); setPage('quiz') }}><RefreshCw size={20} />답 바꿔 보기</PrimaryButton></div>

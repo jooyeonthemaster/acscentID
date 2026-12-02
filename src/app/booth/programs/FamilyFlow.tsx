@@ -1,0 +1,179 @@
+'use client'
+/* eslint-disable @next/next/no-img-element -- 찍은 사진 · 합성한 data: 원판(최적화할 원격 그림이 아니다) */
+
+// 주거복지대전 「미래가족 상상」(kind 'family', 운영계획(안) 2026-11-27) — 가족이 함께 한 컷 → 10년 뒤 우리 집 거실 가족사진 → 4×6 · QR.
+//   촬영(PhotoFlow CaptureStep · 1~4명 · 「동의하고 촬영」) → 생성 → 결과(디자인 2종) → 저장(SaveStep — QR · 4×6 인화)
+// 생성 = ANSAN · LATER! 의 나이 들기 엔진(/api/photobooth/timecapsule — 사람 읽기 · 사람마다 얼굴 참고 · 모두 같은 햇수만큼)에
+//   program 'housing-family' · years [10] 을 보내 우리 집 거실 장면 한 장(timecapsule-prompt.ts HOME_SCENE). 못 받으면 같은 표로 한 번 더.
+// 5명 이상 · 얼굴을 나눌 수 없으면 서버가 422 로 다시 찍기 이유를 준다(표를 쓰지 않는다).
+
+import { AlertTriangle, Camera, Check, RefreshCw, RotateCcw } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { stripRetakeCopy, type StripResponse, type StripRetake } from '@/lib/booth/programs/timecapsule-strip'
+import { toRequestJpeg, type FlowCtx } from './flow'
+import { CaptureStep, SaveStep } from './PhotoFlow'
+import { loadFamilyPrintAssets, renderFamilyPrint } from './family-print'
+import { Modal, PanelHead, Split, Stages, useElapsed } from './ui'
+import { loadImage } from './video'
+
+type Step = 'capture' | 'generating' | 'result' | 'save'
+type Shot = HTMLCanvasElement | HTMLImageElement
+const shotUrl = (shot: Shot) => (shot instanceof HTMLCanvasElement ? shot.toDataURL('image/jpeg', 0.88) : shot.src)
+
+interface Made { prints: [string, string]; future: string }
+class Retake extends Error { constructor(public title: string, public tip?: string) { super(title) } }
+
+export function FamilyFlow({ ctx }: { ctx: FlowCtx }) {
+  const { program } = ctx
+  const [step, setStep] = useState<Step>('capture')
+  const [shots, setShots] = useState<(Shot | null)[]>([null])
+  const [shotUrls, setShotUrls] = useState<(string | null)[]>([null])
+  const [made, setMade] = useState<Made | null>(null)
+  const [design, setDesign] = useState<0 | 1>(0)
+  const [retake, setRetake] = useState<{ title: string; tip?: string } | null>(null)
+  useEffect(() => { void loadFamilyPrintAssets() }, [])
+
+  const { setStep: showStep, setDirty } = ctx
+  useEffect(() => { showStep(step === 'capture' ? 1 : step === 'generating' ? 2 : 3) }, [step, showStep])
+  useEffect(() => { setDirty(step === 'capture' ? shots.some(Boolean) : step !== 'save') }, [step, shots, setDirty])
+
+  const setShot = (i: number, shot: Shot | null) => {
+    setShots((list) => list.map((s, j) => (j === i ? shot : s)))
+    setShotUrls((list) => list.map((s, j) => (j === i ? (shot ? shotUrl(shot) : null) : s)))
+  }
+
+  return (
+    <>
+      {step === 'capture' && (
+        <>
+          <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={() => setStep('generating')} />
+          {retake && (
+            <Modal label="다시 찍어 주세요" onClose={() => setRetake(null)}>
+              <h3>{retake.title}</h3>
+              {retake.tip && <p>{retake.tip}</p>}
+              <div className="pg-actions">
+                <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setRetake(null)}><RotateCcw size={20} />다시 찍기</button>
+              </div>
+            </Modal>
+          )}
+        </>
+      )}
+      {step === 'generating' && shots[0] && (
+        <Generate
+          ctx={ctx} shot={shots[0]} shotUrl={shotUrls[0]!}
+          onDone={(m) => { setMade(m); setDesign(0); setStep('result'); ctx.onResult() }}
+          onRetake={(r) => { setShot(0, null); setRetake(r); setStep('capture') }}
+          onBack={() => { setShot(0, null); setStep('capture') }}
+        />
+      )}
+      {step === 'result' && made && (
+        <Split className="pg-result hf-result" visual={<div className="pg-print-preview"><img src={made.prints[design]} alt="인화될 10년 뒤 가족사진" width={600} height={900} /></div>}>
+          <PanelHead title={program.result.title} />
+          <figure className="hf-future"><img src={made.future} alt="10년 뒤 우리 가족" /></figure>
+          <div className="pg-designs" role="radiogroup" aria-label="디자인">
+            {made.prints.map((src, i) => (
+              <button key={i} type="button" role="radio" aria-checked={design === i} className="pg-design" onClick={() => setDesign(i as 0 | 1)}>
+                <img src={src} alt="" width={120} height={180} />
+                <span>{program.designs[i]}</span>
+                {design === i && <i aria-hidden="true"><Check size={16} strokeWidth={3} /></i>}
+              </button>
+            ))}
+          </div>
+          <div className="pg-actions">
+            <button type="button" className="pg-btn pg-btn--line" onClick={ctx.requestHome}><Camera size={20} />처음부터</button>
+            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>
+          </div>
+        </Split>
+      )}
+      {step === 'save' && made && <SaveStep ctx={ctx} image={made.prints[design]} />}
+    </>
+  )
+}
+
+function Generate({ ctx, shot, shotUrl, onDone, onRetake, onBack }: {
+  ctx: FlowCtx
+  shot: Shot
+  shotUrl: string
+  onDone: (m: Made) => void
+  onRetake: (r: { title: string; tip?: string }) => void
+  onBack: () => void
+}) {
+  const { program } = ctx
+  const [stage, setStage] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const elapsed = useElapsed(!error)
+  const doneRef = useRef(onDone)
+  doneRef.current = onDone
+  const retakeRef = useRef(onRetake)
+  retakeRef.current = onRetake
+
+  useEffect(() => {
+    const abort = new AbortController()
+    ctx.setBusy(true)
+    setError(null); setStage(0)
+    const ask = async (photo: string): Promise<string | null> => {
+      const ticket = await ctx.getTicket()
+      const res = await fetch('/api/photobooth/timecapsule', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abort.signal,
+        body: JSON.stringify({ ticket, photo, years: [10], program: program.id }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.status === 422) {
+        const reason = (data as { retake?: StripRetake }).retake
+        const copy = reason?.reason ? stripRetakeCopy(reason) : { title: data.error || '다시 찍어 주세요.' }
+        throw new Retake(copy.title, 'tip' in copy ? (copy as { tip?: string }).tip : undefined)
+      }
+      if (!res.ok || !Array.isArray(data.images)) throw new Error(data.error || `AI 사진을 만들지 못했어요 (${res.status}).`)
+      return (data as StripResponse).images[0]?.image ?? null
+    }
+    ;(async () => {
+      try {
+        const photo = toRequestJpeg(shot, 2048)
+        const t = window.setTimeout(() => setStage(1), 4500)
+        // 못 받으면 같은 표로 한 번 더(표 하나로 2번)
+        const future = (await ask(photo).finally(() => window.clearTimeout(t))) ?? (await ask(photo))
+        if (!future) throw new Error('AI 사진을 만들지 못했어요. 다시 만들어 볼까요?')
+        if (abort.signal.aborted) return
+        setStage(2)
+        const [futureImg, nowImg] = await Promise.all([loadImage(future), loadImage(shotUrl), loadFamilyPrintAssets()])
+        const input = { future: futureImg, now: nowImg, notice: program.creative ?? '' }
+        const prints: [string, string] = [renderFamilyPrint(program, 0, input), renderFamilyPrint(program, 1, input)]
+        if (!abort.signal.aborted) doneRef.current({ prints, future })
+      } catch (cause) {
+        if (abort.signal.aborted) return
+        if (cause instanceof Retake) { retakeRef.current({ title: cause.title, tip: cause.tip }); return }
+        setError(cause instanceof Error ? cause.message : 'AI 사진을 만들지 못했어요.')
+      } finally {
+        ctx.setBusy(false)
+      }
+    })()
+    return () => { abort.abort(); ctx.setBusy(false) }
+    // 다시 만들기(attempt)마다 새로
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt])
+
+  if (error) {
+    return (
+      <Split className="pg-generating pg-generating--error" visual={<figure className="pg-photo-frame"><img src={shotUrl} alt="촬영한 사진" /></figure>}>
+        <div className="pg-error-icon" aria-hidden="true"><AlertTriangle size={44} /></div>
+        <PanelHead title="잠시 문제가 생겼어요" />
+        <p className="pg-error-text" role="alert">{error}</p>
+        <div className="pg-stack">
+          <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setAttempt((n) => n + 1)}><RefreshCw size={20} />다시 만들기</button>
+          <button type="button" className="pg-btn pg-btn--line pg-btn--wide" onClick={onBack}><RotateCcw size={20} />다시 촬영</button>
+          <button type="button" className="pg-btn pg-btn--line pg-btn--wide" onClick={ctx.home}>체험 마치기</button>
+        </div>
+      </Split>
+    )
+  }
+  return (
+    <Split className="pg-generating hp-generating" visual={<div className="pg-scan"><figure className="pg-photo-frame"><img src={shotUrl} alt="촬영한 사진" /></figure><i aria-hidden="true" /></div>}>
+      <PanelHead title={program.generating.title} />
+      <div className="hp-wait" role="status" aria-live="polite">
+        <p className="hp-elapsed">{elapsed}<span>초</span></p>
+      </div>
+      <Stages labels={program.generating.stages} active={stage} />
+    </Split>
+  )
+}

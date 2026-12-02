@@ -272,3 +272,44 @@ test('행사 이름 · 기관 로고를 인화물 코드에 넣지 않았다', (
   const imgs = readdirSync(join(process.cwd(), 'public/assets/booth-programs')).filter((f) => statSync(join(process.cwd(), 'public/assets/booth-programs', f)).isFile())
   assert.ok(!imgs.some((f) => /molit|lh-|hug-|logo/i.test(f) && f.includes('housing')))
 })
+
+// ───────────────────────── 주거복지대전 행사 5종(운영계획(안) 2026-11-27) · 데모 사이트 ─────────────────────────
+
+test('미래가족 상상(housing-family) — 행사 모드 · 이용권 없음 · 동의 · 10년 뒤 우리 집 장면', async () => {
+  const { buildStepPrompt } = await import('../timecapsule-prompt')
+  const program = findProgram('housing-family')!
+  assert.equal(program.kind, 'family')
+  assert.equal(program.event, true)
+  assert.equal(program.capture.group, true)
+  assert.ok(BOOTH_MODES.some((m) => m.id === 'housing-family' && m.label.startsWith('주거복지대전')))
+  assert.equal(passRequiredFor('housing-family'), false)
+  const consent = (program.consent ?? []).map(([k, v]) => `${k} ${v}`).join(' ')
+  for (const word of ['OpenRouter', 'Google Gemini', '7일']) assert.ok(consent.includes(word), word)
+  const people = [{ box: [0, 0, 1, 1], age: 40, presentation: 'woman', look: 'green cardigan' }] as unknown as Parameters<typeof buildStepPrompt>[1]
+  const home = buildStepPrompt(10, people, true, 'home')
+  assert.match(home, /living room of their own Korean apartment/)
+  assert.doesNotMatch(home, /science museum|science festival/)
+  // ANSAN · LATER! 는 그대로(과학관 장면)
+  assert.match(buildStepPrompt(10, people, true), /science museum/)
+  assert.ok(existsSync(join(process.cwd(), 'public', program.intro)), '시작 화면 그림')
+})
+
+test('주거복지대전 사진 프로그램은 작은 설명 글 없이(quiet) · 「동의하고 촬영」', () => {
+  for (const id of ['housing-policy', 'housing-movein', 'housing-2046', 'housing-family']) {
+    const p = findProgram(id)!
+    assert.equal(p.quiet, true, id)
+    if (id !== 'housing-policy') assert.ok(p.consent?.length === 3, `${id} 동의 세 줄`)
+  }
+})
+
+test('주거복지대전 데모 사이트 — 5종 · 운영계획 순서 · 노트북 웹캠 주소 · 카드 그림 파일', async () => {
+  const { HOUSING_DEMOS, housingDemoHref } = await import('../../housing-demo')
+  assert.deepEqual(HOUSING_DEMOS.map((d) => d.mode), ['housing-policy', 'housing-movein', 'housing-2046', 'housing-family', 'studio-housing-scent'])
+  for (const d of HOUSING_DEMOS) {
+    const href = housingDemoHref(d)
+    if (d.device === 'booth') assert.match(href, /^\/booth\?mode=[\w-]+&demo=1&camera=webcam$/, href)
+    else assert.match(href, /^\/kiosk\?mode=studio-housing-scent&demo=1$/, href)
+    for (const f of [d.screen, d.print].filter(Boolean) as string[]) assert.ok(existsSync(join(process.cwd(), 'public', f)), f)
+  }
+  assert.match(housingDemoHref(HOUSING_DEMOS[0], 'k123'), /demo=clean&k=k123&camera=webcam/)
+})

@@ -275,3 +275,27 @@
 .ex-nh-taste dd i[data-on] { background: var(--kx-ink); }
 .ex-nh-taste span { font-family: var(--nh-serif, serif); font-size: 20px; text-align: right; color: var(--kx-ink); }
 /* SIP! 실험용 게임판(?lab=game)의 화면은 sip-game.css — SipGameMode.tsx 가 직접 싣는다 */
+
+/* ── ROOM! 우리 집 향 처방(주거복지대전, 2026-12-02 사용자 지시) — 작은 설명 글 없이 · 스크롤 없이 한 화면 ── */
+[data-expansion='housing-scent'] .ex-eyebrow,
+[data-expansion='housing-scent'] .ex-start-top,
+[data-expansion='housing-scent'] .ex-start-copy,
+[data-expansion='housing-scent'] .ex-start-steps,
+[data-expansion='housing-scent'] .ex-start-foot,
+[data-expansion='housing-scent'] .ex-choice-text small,
+[data-expansion='housing-scent'] .ex-art-wait p,
+[data-expansion='housing-scent'] .ex-note,
+[data-expansion='housing-scent'] .ex-recipe-why { display: none; }
+[data-expansion='housing-scent'] .ex-subtitle { font-size: 18px; font-weight: 800; color: var(--kx-accent); }
+[data-expansion='housing-scent'] .ex-body { overflow: hidden; }
+/* 선택지가 다섯 개 이상이면 세 줄 대신 세 칸으로(스크롤 없이) */
+[data-expansion='housing-scent'] .ex-grid:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+[data-expansion='housing-scent'] .ex-grid:has(> :nth-child(5)) .ex-choice-art { aspect-ratio: 1 / 1; }
+[data-expansion='housing-scent'] .ex-grid:has(> :nth-child(5)) .ex-choice--art .ex-choice-text { min-height: 52px; padding: 9px 10px; }
+[data-expansion='housing-scent'] .ex-grid:has(> :nth-child(5)) .ex-choice--art b { font-size: 15px; }
+[data-expansion='housing-scent'] .ex-choice--art b { font-size: 17px; }
+.ex-room-result { display: grid; gap: 14px; }
+.ex-room-art { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; }
+.ex-room-result .ex-recipe h3 { font-size: 22px; }
+.ex-room-result .ex-recipe-name b { font-size: 18px; }
+.ex-room-result .ex-recipe-amount b { font-size: 20px; }

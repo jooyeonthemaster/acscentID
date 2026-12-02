@@ -176,7 +176,9 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
   const [count, setCount] = useState<number | null>(null)
   const [flash, setFlash] = useState(false)
   // 새해 이야기(reading)는 체크 상자 없이 「촬영하기」를 누르면 동의한 것으로 본다(안내 문구만 둔다, 2026-11-17 사용자 지시 — ANSAN 과 같은 방식)
-  const [consent, setConsent] = useState(program.kind === 'reading' || program.kind === 'policy')
+  /** 「동의하고 촬영」 — 받는 곳 · 쓰는 곳 · 보관(주거복지대전 프로그램). HOME FIT! 은 정책 처방 쪽 문구 */
+  const consentRows = program.kind === 'policy' ? POLICY_CONSENT : program.consent
+  const [consent, setConsent] = useState(program.kind === 'reading' || Boolean(consentRows))
   const [phone, setPhone] = useState(false)
   const [faceWarning, setFaceWarning] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -286,17 +288,17 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
       {error && <p className="pg-error-text" role="alert">{error}</p>}
       {!done ? (
         <>
-          {!video && program.kind !== 'policy' && (
+          {!video && !consentRows && (
             <div className="pg-timer" role="radiogroup" aria-label="타이머">
               {([3, 5] as const).map((s) => (
                 <button key={s} type="button" role="radio" aria-checked={delay === s} disabled={count !== null} onClick={() => setDelay(s)}><Timer size={18} />{s}초 타이머</button>
               ))}
             </div>
           )}
-          {program.kind === 'policy' ? (
-            // 주거 처방(HOME FIT!, 2026-12-02 검토) — 「촬영하기 = 동의」가 아니라 따로 누르는 「동의하고 촬영」. 버튼 위에 받는 곳 · 쓰는 곳 · 보관을 짧게
+          {consentRows ? (
+            // 주거복지대전(2026-12-02 검토) — 「촬영하기 = 동의」가 아니라 따로 누르는 「동의하고 촬영」. 버튼 위에 받는 곳 · 쓰는 곳 · 보관을 짧게
             <dl className="pg-consent-box" aria-label="사진 동의 안내">
-              {POLICY_CONSENT.map(([label, text]) => <div key={label}><dt>{label}</dt><dd>{text}</dd></div>)}
+              {consentRows.map(([label, text]) => <div key={label}><dt>{label}</dt><dd>{text}</dd></div>)}
             </dl>
           ) : program.kind === 'reading' ? (video ? null :
             // 새해 이야기(관상 · 사주 · 손금) — 그림은 만들지 않고 글만 AI 가 쓴다. 사주는 사진을 AI 에 보내지 않는다(카드에만)
@@ -319,7 +321,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
             </div>
           ) : <>
             <button type="button" className="pg-btn pg-btn--accent pg-btn--shoot" onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consent}>
-              <Camera size={30} />{count !== null ? `${count || '찰칵'}…` : program.kind === 'policy' ? '동의하고 촬영' : (program.capture.people === 2 && need === 1) || program.capture.group ? '함께 촬영하기' : '촬영하기'}
+              <Camera size={30} />{count !== null ? `${count || '찰칵'}…` : consentRows ? '동의하고 촬영' : (program.capture.people === 2 && need === 1) || program.capture.group ? '함께 촬영하기' : '촬영하기'}
             </button>
             <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null || !consent}>
               <ImagePlus size={20} />{need > 1 ? '사진 두 장 가져오기' : '휴대폰 사진 가져오기'}

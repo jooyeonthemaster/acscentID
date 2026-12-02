@@ -115,7 +115,7 @@ function MetricChart({ result }: { result: ExperienceResult }) {
 }
 
 /** 조향 레시피 칸 — 향료 셋(번호 · 이름 · 비율 막대 · 용량 · 넣은 이유) + 베이스 */
-function RecipePanel({ recipe }: { recipe: ScentRecipe }) {
+export function RecipePanel({ recipe }: { recipe: ScentRecipe }) {
   return <section className="ex-panel ex-recipe" aria-label="조향 레시피">
     <p className="ex-eyebrow">SCENT RECIPE · {recipe.product}{recipe.ai ? '' : ' · 기본 레시피'}</p>
     <h3>{recipe.name}</h3>

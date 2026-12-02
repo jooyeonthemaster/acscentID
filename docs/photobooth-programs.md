@@ -164,3 +164,4 @@
 ## 주거복지대전 로봇 부스 HOME FIT! 나의 주거 처방전 (2026-12-02)
 
 사주(`nh-saju`) 대신 「주거 성향 · 주거복지 정책 처방」(발주처 요청 2026-12-01, kind `policy`, id `housing-policy`, 행사 모드 · 데모 랜딩 제외). 질문 4개 → 촬영 → 미래의 내 집 합성 사진 + 규칙이 고른 정책 3개 처방전 4×6 · QR(정책별 공식 안내). 자세한 내용 [housing-policy-booth.md](housing-policy-booth.md).
+- 2026-12-02: 주거복지대전 「미래가족 상상」(`housing-family`, kind `family`)을 새로 — 10년 뒤 우리 집 가족사진. MOVE IN! · 2046! 은 `quiet` · 「동의하고 촬영」. 행사 데모 사이트 `/booth-demo/housing`. [housing-policy-booth.md](housing-policy-booth.md)
