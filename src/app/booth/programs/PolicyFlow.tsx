@@ -96,8 +96,6 @@ export function PolicyFlow({ ctx }: { ctx: FlowCtx }) {
   const [scene, setScene] = useState<Promise<string | null> | null>(null)
   const [made, setMade] = useState<Made | null>(null)
   const [design, setDesign] = useState<0 | 1>(0)
-  const advance = useRef<number | null>(null)
-  useEffect(() => () => { if (advance.current) window.clearTimeout(advance.current) }, [])
 
   // 사진 읽는 도구 · 글꼴 · 그림을 미리 받아 둔다(첫 손님도 기다리지 않게)
   useEffect(() => {
@@ -112,16 +110,11 @@ export function PolicyFlow({ ctx }: { ctx: FlowCtx }) {
   useEffect(() => { setDirty(step === 'ask' ? Object.keys(answers).length > 0 : step === 'capture' ? true : step !== 'save') }, [step, answers, setDirty])
 
   const complete = (a: Partial<PolicyAnswers>): a is PolicyAnswers => POLICY_QUESTIONS.every((x) => typeof a[x.key] === 'string')
-  const choose = (key: QuestionKey, id: string) => {
-    const next = { ...answers, [key]: id }
-    setAnswers(next)
-    // 누른 것이 보이게 잠깐(체크) 두었다가 다음 질문으로
-    if (advance.current) window.clearTimeout(advance.current)
-    advance.current = window.setTimeout(() => {
-      advance.current = null
-      if (q < POLICY_QUESTIONS.length - 1) setQ(q + 1)
-      else if (complete(next)) setStep('capture')
-    }, 260)
+  // 고르면 표시만, 넘어가기는 오른쪽 아래 「다음」(2026-12-02 사용자 지시 — 다음 버튼은 늘 같은 자리)
+  const choose = (key: QuestionKey, id: string) => setAnswers((a) => ({ ...a, [key]: id }))
+  const forward = () => {
+    if (q < POLICY_QUESTIONS.length - 1) setQ(q + 1)
+    else if (complete(answers)) setStep('capture')
   }
   const setShot = (i: number, shot: Shot | null) => {
     setShots((list) => list.map((s, j) => (j === i ? shot : s)))
@@ -136,9 +129,8 @@ export function PolicyFlow({ ctx }: { ctx: FlowCtx }) {
     if (shot && complete(answers)) setScene(requestScene(ctx, answers, shot, reading ?? readShot(shotUrls[0]!)))
     setStep('generating')
   }
-  /** 이전 질문 · 처음으로 — 누른 뒤 다음 질문으로 넘어가려던 타이머를 먼저 지운다(빨리 누르면 앞 질문으로 다시 넘어가던 것) */
+  /** 이전 질문 · 처음으로 */
   const back = () => {
-    if (advance.current) { window.clearTimeout(advance.current); advance.current = null }
     if (q === 0) ctx.requestHome()
     else setQ(q - 1)
   }
@@ -148,7 +140,7 @@ export function PolicyFlow({ ctx }: { ctx: FlowCtx }) {
       {step === 'ask' && (
         <AskStep
           index={q} answers={answers} onChoose={choose}
-          onBack={back}
+          onBack={back} onNext={forward}
         />
       )}
       {step === 'capture' && (
@@ -207,11 +199,12 @@ function SavePolicy({ ctx, made, image }: { ctx: FlowCtx; made: Made; image: str
 
 // ───────────────────────── 질문(한 화면에 하나) ─────────────────────────
 
-function AskStep({ index, answers, onChoose, onBack }: {
+function AskStep({ index, answers, onChoose, onBack, onNext }: {
   index: number
   answers: Partial<PolicyAnswers>
   onChoose: (key: QuestionKey, id: string) => void
   onBack: () => void
+  onNext: () => void
 }) {
   const question = POLICY_QUESTIONS[index]
   const picked = answers[question.key]
@@ -234,13 +227,16 @@ function AskStep({ index, answers, onChoose, onBack }: {
         </div>
       }
     >
-      <p className="hp-count"><b>{index + 1}</b><span>/ {POLICY_QUESTIONS.length}</span></p>
       <PanelHead title={question.title} sub={question.sub} />
-      <ol className="hp-progress" aria-hidden="true">
-        {POLICY_QUESTIONS.map((x, i) => <li key={x.key} data-state={i < index ? 'done' : i === index ? 'active' : 'todo'} />)}
-      </ol>
+      <div className="hp-progress-row">
+        <ol className="hp-progress" aria-hidden="true">
+          {POLICY_QUESTIONS.map((x, i) => <li key={x.key} data-state={i < index ? 'done' : i === index ? 'active' : 'todo'} />)}
+        </ol>
+        <p className="hp-count"><b>{index + 1}</b><span>/ {POLICY_QUESTIONS.length}</span></p>
+      </div>
       <div className="pg-actions">
-        <button type="button" className="pg-btn pg-btn--line pg-btn--grow" onClick={onBack}><ArrowLeft size={20} />{index === 0 ? '처음으로' : '이전 질문'}</button>
+        <button type="button" className="pg-btn pg-btn--line" onClick={onBack}><ArrowLeft size={20} />{index === 0 ? '처음으로' : '이전'}</button>
+        <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" disabled={!picked} onClick={onNext}>{index === POLICY_QUESTIONS.length - 1 ? '촬영하러 가기' : '다음'}<span aria-hidden="true">→</span></button>
       </div>
     </Split>
   )

@@ -299,3 +299,8 @@
 .ex-room-result .ex-recipe h3 { font-size: 22px; }
 .ex-room-result .ex-recipe-name b { font-size: 18px; }
 .ex-room-result .ex-recipe-amount b { font-size: 20px; }
+/* ROOM! 고정 배치(2026-12-02 사용자 지시) — 앞으로 가는 버튼은 늘 오른쪽 아래 같은 크기, 뒤로 · 보조는 왼쪽 */
+[data-expansion='housing-scent'] .ex-actions { justify-content: flex-end; }
+[data-expansion='housing-scent'] .ex-actions > * { flex: 0 0 calc(50% - 5px); min-height: 64px; }
+[data-expansion='housing-scent'] .ex-start { display: flex; flex-direction: column; }
+[data-expansion='housing-scent'] .ex-start > .ex-button { margin-top: auto; align-self: flex-end; width: calc(50% - 5px); min-height: 64px; font-size: 20px; }

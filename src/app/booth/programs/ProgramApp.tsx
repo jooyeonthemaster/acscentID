@@ -160,7 +160,7 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   }
 
   return (
-    <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-site={fge ? 'funground' : undefined} data-video={plan && !later && !cheese ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-scene={cheese && scene ? scene : undefined} data-arrived={plan && scene && arrived === scene ? '' : undefined}>
+    <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-quiet={program.quiet ? '' : undefined} data-site={fge ? 'funground' : undefined} data-video={plan && !later && !cheese ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-scene={cheese && scene ? scene : undefined} data-arrived={plan && scene && arrived === scene ? '' : undefined}>
       <div className="pg-stage" style={{ '--pg-scale': scale } as CSSProperties}>
         {plan && scene && <VideoStage plan={plan} scene={scene} overlay={flowView.overlay} onArrive={setArrived} />}
         {/* ANSAN(띠지 kind)은 축제 공식 웹사이트 디자인(AsvParts · asv.css) */}

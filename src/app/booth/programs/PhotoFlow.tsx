@@ -117,9 +117,10 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
           <Creative text={program.creative} />
           <div className="pg-actions">
             <button type="button" className="pg-btn pg-btn--line" onClick={() => { setResult(null); shots.forEach((_, i) => setShot(i, null)); setStep('capture') }}><Camera size={20} />다시 촬영</button>
-            <button type="button" className="pg-btn pg-btn--line" onClick={() => setStep('options')}><Sparkles size={20} />스타일 변경</button>
+            {!program.quiet && <button type="button" className="pg-btn pg-btn--line" onClick={() => setStep('options')}><Sparkles size={20} />스타일 변경</button>}
+            {program.quiet && <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>}
           </div>
-          <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>
+          {!program.quiet && <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>}
         </Split>
       )}
       {step === 'save' && result && <SaveStep ctx={ctx} image={result.prints[design]} printNow={fge ? printNow : false} />}
@@ -296,10 +297,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
             </div>
           )}
           {consentRows ? (
-            // 주거복지대전(2026-12-02 검토) — 「촬영하기 = 동의」가 아니라 따로 누르는 「동의하고 촬영」. 버튼 위에 받는 곳 · 쓰는 곳 · 보관을 짧게
-            <dl className="pg-consent-box" aria-label="사진 동의 안내">
-              {consentRows.map(([label, text]) => <div key={label}><dt>{label}</dt><dd>{text}</dd></div>)}
-            </dl>
+            // 주거복지대전 — 따로 누르는 「동의하고 촬영」(아래 버튼 줄). 받는 곳 · 쓰는 곳 · 보관 안내 상자는 화면에서 뺐다(2026-12-02 사용자 지시) — 문구는 consent 데이터 · 검수본에 그대로
+            null
           ) : program.kind === 'reading' ? (video ? null :
             // 새해 이야기(관상 · 사주 · 손금) — 그림은 만들지 않고 글만 AI 가 쓴다. 사주는 사진을 AI 에 보내지 않는다(카드에만)
             <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 새해 이야기 만들기에 동의한 것으로 봐요. {program.reading?.birth ? '사진은 새해 카드에만 들어가고 AI에 보내지 않아요.' : '찍은 사진은 이야기를 쓰는 데만 쓰고 저장하지 않아요.'} 결과 카드는 QR로 받을 때만 7일 보관해요.</span></p>
@@ -318,6 +317,12 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
               <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consent}>
                 <Camera size={22} />{count !== null ? `${count || '찰칵'}…` : '촬영하기'}
               </button>
+            </div>
+          ) : consentRows ? (
+            // 주거복지대전 — 버튼 줄은 늘 패널 맨 아래, 앞으로 가는 버튼은 오른쪽
+            <div className="pg-actions">
+              <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null}><ImagePlus size={20} />휴대폰 사진</button>
+              <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={shoot} disabled={count !== null || camera.state !== 'ready'}><Camera size={24} />{count !== null ? `${count || '찰칵'}…` : '동의하고 촬영'}</button>
             </div>
           ) : <>
             <button type="button" className="pg-btn pg-btn--accent pg-btn--shoot" onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consent}>

@@ -993,3 +993,29 @@ canvas.pg-cam-video { transform: none; }
 /* 주거복지대전 사진 프로그램 — 선택지 작은 설명(큰 창 · 공원 뷰 등)도 뺀다(이름만) */
 .pg[data-program='housing-movein'] .pg-opt-label small,
 .pg[data-program='housing-2046'] .pg-opt-label small { display: none; }
+
+/* ── 주거복지대전 프로그램(data-quiet) 고정 배치(2026-12-02 사용자 지시: 상자 크기 · 위치가 움직이지 않게, 다음 버튼은 오른쪽 아래 고정) ──
+   오른쪽 패널: 늘 같은 크기 · 같은 안쪽 여백, 제목은 늘 맨 위. 버튼 줄은 늘 패널 맨 아래 한 줄 — 뒤로 · 보조 버튼은 왼쪽, 앞으로 가는 버튼은 오른쪽(300×64 같은 크기) */
+.pg[data-quiet] .pg-split { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); padding: 4px 24px 22px; }
+.pg[data-quiet] .pg-panel { display: flex; flex-direction: column; justify-content: flex-start; gap: 14px; padding: 24px 24px 22px; overflow: hidden; }
+.pg[data-quiet] .pg-start .pg-panel { justify-content: flex-start; gap: 18px; }
+.pg[data-quiet] .pg-panel > .pg-actions { margin-top: auto; display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; }
+/* 앞으로 가는 버튼 260×64 — 패널 안쪽 폭(455)에 보조 버튼 하나가 늘 같이 들어가게. 보조 버튼은 줄어들 수 있다 */
+.pg[data-quiet] .pg-panel > .pg-actions > .pg-btn { min-height: 64px; flex: 0 1 auto; min-width: 0; padding: 0 16px; font-size: 17px; overflow: hidden; }
+.pg[data-quiet] .pg-panel > .pg-actions > .pg-btn--accent { flex: 0 0 260px; margin-left: auto; padding: 0 14px; font-size: 21px; }
+/* 버튼이 하나뿐인 화면(시작 · 저장) — 같은 자리 · 같은 크기 */
+.pg[data-quiet] .pg-panel > .pg-btn--hero,
+.pg[data-quiet] .pg-panel > .pg-btn--wide.pg-btn--accent { margin-top: auto; align-self: flex-end; width: 260px; min-height: 64px; padding: 0 14px; font-size: 21px; }
+/* 질문 — 진행 막대와 1 / 4 를 한 줄에(제목은 다른 화면과 같은 높이) */
+.hp-progress-row { display: flex; align-items: center; gap: 14px; }
+.hp-progress-row .hp-progress { flex: 1; margin: 0; }
+.hp-progress-row .hp-count b { font-size: 34px; }
+.hp-progress-row .hp-count span { font-size: 18px; }
+/* HOME FIT! 결과 — 버튼 줄이 늘 같은 자리에 오게 조금 줄인다 */
+.hp-result .pg-panel { gap: 10px; }
+.hp-result .hp-advice { padding: 12px 14px; }
+.hp-result .hp-advice p { font-size: 19px; }
+.hp-result .hp-policies li { font-size: 17px; }
+.hp-result .hp-policies li::before { width: 26px; height: 26px; font-size: 14px; }
+.hp-result .pg-design img, .hf-result .pg-design img { width: 54px; height: 81px; }
+.hp-result .pg-design, .hf-result .pg-design { padding: 5px; gap: 4px; font-size: 14px; }
