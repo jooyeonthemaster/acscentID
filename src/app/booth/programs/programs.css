@@ -136,7 +136,7 @@
 .pg-cam { position: relative; margin: 0; overflow: hidden; border-radius: calc(var(--pg-radius) + 4px); background: #1d1d20; display: grid; place-items: center; color: #e7e7ea; min-height: 0; height: 100%; width: 100%; box-shadow: var(--pg-photo-shadow); border: var(--pg-photo-border); }
 .pg-cam > img { width: 100%; height: 100%; object-fit: cover; }
 .pg-cam-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-canvas.pg-cam-video { transform: none; }
+canvas.pg-cam-video { transform: none; } /* DSLR 라이브뷰는 use-camera 가 이미 거울로 그린다 */
 .pg-cam figcaption { position: absolute; left: 12px; top: 12px; padding: 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 14px; font-weight: 800; }
 .pg-cam-note { position: relative; display: grid; justify-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 700; color: #cfcfd4; }
 .pg-cam-ready { position: absolute; left: 14px; top: 14px; margin: 0; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 13px; font-weight: 700; }

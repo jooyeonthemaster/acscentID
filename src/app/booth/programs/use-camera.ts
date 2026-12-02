@@ -18,7 +18,7 @@ export interface CameraHandle {
   source: 'webcam' | 'dslr' | null
   stream: MediaStream | null
   retry: () => void
-  /** 지금 장면을 캔버스로 — 웹캠은 미리보기처럼 거울 방향(손님이 본 그대로), DSLR 은 그대로 */
+  /** 지금 장면을 캔버스로 — 웹캠 · DSLR 모두 미리보기처럼 거울 방향(손님이 본 그대로) */
   still: () => Promise<HTMLCanvasElement>
 }
 
@@ -60,8 +60,11 @@ export function useCamera({ enabled, audio = false, allowDslr = true }: { enable
             const frame = await fetchDslrFrame().catch(() => null)
             const canvas = liveRef.current
             if (frame && canvas && alive) {
+              // 라이브뷰도 거울처럼(2026-12-03 사용자 지시) — 웹캠 미리보기 · 매장 기본 화면(BoothClient bth-mirror)과 같은 방향
               canvas.width = frame.width; canvas.height = frame.height
-              canvas.getContext('2d')!.drawImage(frame, 0, 0)
+              const ctx = canvas.getContext('2d')!
+              ctx.setTransform(-1, 0, 0, 1, frame.width, 0)
+              ctx.drawImage(frame, 0, 0)
               frame.close()
             }
             raf = window.setTimeout(loop, 60) as unknown as number
@@ -122,7 +125,10 @@ export function useCamera({ enabled, audio = false, allowDslr = true }: { enable
     if (source === 'dslr') {
       const bitmap = await captureDslrStill(2400)
       canvas.width = bitmap.width; canvas.height = bitmap.height
-      canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
+      // 찍힌 사진도 라이브뷰와 같은 거울 방향 — 매장 기본 화면(BoothClient mirroredJpeg)과 같다
+      const ctx = canvas.getContext('2d')!
+      ctx.translate(canvas.width, 0); ctx.scale(-1, 1)
+      ctx.drawImage(bitmap, 0, 0)
       bitmap.close()
       return canvas
     }
