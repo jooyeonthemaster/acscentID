@@ -107,7 +107,7 @@ export const BOOTH_MODES: BoothMode[] = [
   ...PROGRAMS.filter((p) => p.kind === 'reading').map((p): BoothMode => ({
     id: p.id,
     label: `${p.wordmark} ${p.name}`,
-    note: `사진 + AI 새해 이야기(글)${p.id === 'nh-face' || p.id === 'nh-saju' ? ' · 영상판' : ''} · 4×6 인화 · QR`,
+    note: `사진 + AI 새해 이야기(글) · 4×6 인화 · QR`,
     brandLine: `${p.wordmark} · NEW YEAR PHOTO`,
     storeEvents: false,
     program: p.id,
@@ -132,6 +132,10 @@ export const BOOTH_MODES: BoothMode[] = [
     program: p.id,
   })),
 ]
+
+/** 기기에서 영상판(길잡이 인물 영상 위에서 도는 화면)으로 도는 모드 — 관리자 목록에 「영상판」 배지.
+ *  src/app/booth/programs/video-stage.tsx 의 VIDEO_PLANS 와 같은 목록(그 파일은 화면 전용이라 여기서 싣지 않는다) */
+export const BOOTH_VIDEO_MODE_IDS: readonly string[] = ['nh-face', 'nh-saju', 'later', 'cheese']
 
 export const DEFAULT_BOOTH_MODE = BOOTH_MODES[0]
 export const BOOTH_MODE_IDS = BOOTH_MODES.map((m) => m.id)

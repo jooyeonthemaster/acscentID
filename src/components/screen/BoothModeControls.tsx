@@ -7,7 +7,7 @@
 // 목록은 src/lib/booth/modes.ts. 이용권 번호(모드별 필요 여부)는 모든 부스 공통.
 // (CSS 이름이 kiosk-mode-controls 인 것은 예전에 키오스크 운영 모드 부품과 같이 쓰던 이름이라서다)
 import { useState } from 'react'
-import { BOOTH_MODES, findBoothMode } from '@/lib/booth/modes'
+import { BOOTH_MODES, BOOTH_VIDEO_MODE_IDS, findBoothMode } from '@/lib/booth/modes'
 import { BOOTH_PASS_OFF, passRequiredFor } from '@/lib/booth/pass-policy'
 import { writeDeviceBoothMode } from '@/lib/booth/device-mode'
 import type { DeviceSettings } from '@/lib/screen-backgrounds/types'
@@ -73,7 +73,7 @@ export function BoothModeControls({ value, sharedMode, deviceMode, pass, onSave,
     <section className="kmc" aria-label="운영 모드">
       <div className="kmc-head">
         <b>운영 모드</b>
-        <span>지금 이 부스: <strong>{current.label}</strong> · {deviceMode ? '이 부스만 따로 고름' : '모든 부스 공통을 따름'}</span>
+        <span>지금 이 부스: <strong>{current.label}{BOOTH_VIDEO_MODE_IDS.includes(current.id) ? ' (영상판)' : ''}</strong> · {deviceMode ? '이 부스만 따로 고름' : '모든 부스 공통을 따름'}</span>
       </div>
       <div className="kmc-row kmc-row--wide">
         <span>적용 범위</span>
@@ -96,7 +96,7 @@ export function BoothModeControls({ value, sharedMode, deviceMode, pass, onSave,
         {BOOTH_MODES.map(mode => (
           <button key={mode.id} type="button" role="radio" aria-checked={chosen.id === mode.id} disabled={disabled || !!saving}
             onClick={() => void pick(mode.id)}>
-            <b>{mode.label}{saving === mode.id ? ' · 저장 중…' : ''}</b>
+            <b>{BOOTH_VIDEO_MODE_IDS.includes(mode.id) && <i className="kmc-video">▶ 영상판</i>}{mode.label}{saving === mode.id ? ' · 저장 중…' : ''}</b>
             <span>{mode.note}</span>
             <em>{mode.program ? '프로그램 전용 화면' : mode.stageMakeup ? 'K-POP 무대 메이크업 룩' : '기존 촬영 그대로'}{mode.defaultBackground ? ' · 전용 배경' : ''}</em>
           </button>
