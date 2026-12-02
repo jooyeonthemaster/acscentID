@@ -12,7 +12,7 @@ import { AlertTriangle, ArrowLeft, Armchair, Briefcase, Building2, Camera, Check
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  HOME_TYPES, POLICY_NOTICE, POLICY_PRIVACY, POLICY_QUESTIONS, findPolicy, localPolicyText, prescribe,
+  HOME_TYPES, POLICY_QUESTIONS, findPolicy, localPolicyText, prescribe,
   type HousingPolicy, type PolicyAnswers, type PolicyText, type QuestionKey,
 } from '@/lib/booth/programs/housing-policy'
 import { PHOTO_PLANS } from '@/lib/kiosk/expansion/photo'
@@ -163,10 +163,15 @@ export function PolicyFlow({ ctx }: { ctx: FlowCtx }) {
       )}
       {step === 'result' && made && (
         <Split className="pg-result hp-result" visual={<div className="pg-print-preview"><img src={made.prints[design]} alt="인화될 주거 처방전" width={600} height={900} /></div>}>
-          <PanelHead title={program.result.title} eyebrow={made.engine === 'ai' ? 'AI가 쓴 처방 한마디' : '미리 써 둔 처방 한마디'} />
+          <PanelHead title={program.result.title} />
+          {/* 처방 한마디를 제목(AI가 쓴 · 미리 써 둔) 바로 아래에 그대로(2026-12-02 검토) */}
+          <section className="hp-advice" aria-label="처방 한마디">
+            <small>{made.engine === 'ai' ? 'AI가 쓴 처방 한마디' : '미리 써 둔 처방 한마디'}</small>
+            <p>{made.text.advice}</p>
+          </section>
           <div className="hp-type">
             <img src={HOME_TYPES[answers.style!].image} alt="" />
-            <p><small>주거 성향 유형</small><b>{HOME_TYPES[answers.style!].name}</b></p>
+            <p><b>{HOME_TYPES[answers.style!].name}</b><span>{made.text.typeLine}</span></p>
           </div>
           <ol className="hp-policies">
             {made.policies.map((p) => <li key={p.id}><b>{p.name}</b></li>)}
@@ -180,7 +185,6 @@ export function PolicyFlow({ ctx }: { ctx: FlowCtx }) {
               </button>
             ))}
           </div>
-          <p className="hp-notice">{POLICY_NOTICE}</p>
           <div className="pg-actions">
             {/* 처음부터 = 다음 손님 — 표(이용권)를 새로 받는다(ctx.home). 같은 표로 이어 하면 횟수가 모자랐다 */}
             <button type="button" className="pg-btn pg-btn--line" onClick={ctx.requestHome}><Camera size={20} />처음부터</button>
@@ -235,7 +239,6 @@ function AskStep({ index, answers, onChoose, onBack }: {
       <ol className="hp-progress" aria-hidden="true">
         {POLICY_QUESTIONS.map((x, i) => <li key={x.key} data-state={i < index ? 'done' : i === index ? 'active' : 'todo'} />)}
       </ol>
-      <p className="hp-privacy">{POLICY_PRIVACY}</p>
       <div className="pg-actions">
         <button type="button" className="pg-btn pg-btn--line pg-btn--grow" onClick={onBack}><ArrowLeft size={20} />{index === 0 ? '처음으로' : '이전 질문'}</button>
       </div>
@@ -329,7 +332,6 @@ function Generate({ ctx, answers, shot, shotUrl, reading, scene, onDone, onBack 
       <PanelHead title={program.generating.title} sub={program.generating.sub} />
       <div className="hp-wait" role="status" aria-live="polite">
         <p className="hp-elapsed">{elapsed}<span>초</span></p>
-        <p>보통 20~40초 걸려요</p>
       </div>
       <Stages labels={program.generating.stages} active={stage} />
       <Creative text={program.creative} />

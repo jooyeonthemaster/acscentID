@@ -35,6 +35,8 @@ export interface HousingPolicy {
   checked: string
   /** 검수 때 같이 볼 주의점 · 확인 필요 */
   caution?: string
+  /** 휴대폰 안내 페이지 카드에만 덧붙이는 한 줄(인화물에는 넣지 않는다) */
+  phoneNote?: string
 }
 
 const MYHOME = 'https://www.myhome.go.kr/hws/portal'
@@ -49,6 +51,7 @@ export const HOUSING_POLICIES: HousingPolicy[] = [
     target: '부모와 따로 사는 무주택 청년', oneLine: '부모와 따로 사는 청년의 월세 일부를 지원해요',
     url: `${MYHOME}/cont/selectYouthPolicyYouthMonthlySupView.do`, source: 'https://www.korea.kr/briefing/pressReleaseView.do?newsId=156749557',
     basis: '국토교통부 보도자료(2026-03-18) 「30일부터 청년월세 지원사업 신청하세요!」 — 계속사업으로 전환, 매년 신규 모집',
+    phoneNote: '2026년 신청은 마감됐어요 · 다음 모집은 마이홈포털 공지에서 확인하세요',
     checked: C, caution: '2026년 신규 신청은 3/30~5/29 로 마감(하반기 추가 모집은 공식 출처에서 확인 안 됨). 2026-09-21 주거안정플랜에서 나이 · 소득 기준 완화 예정 발표 → 카드에 나이 · 기간 · 신청 시기를 쓰지 않는다. 「집세가 부담돼요」를 고른 청년(혼자 · 그 밖)에게만 안내',
   },
   {
@@ -85,7 +88,7 @@ export const HOUSING_POLICIES: HousingPolicy[] = [
   // ───── 전세 안전 ─────
   {
     id: 'jeonse-guarantee', name: '전세보증금반환보증', operator: 'HUG 주택도시보증공사',
-    target: '전세 계약을 한 세입자(가입 조건 있음)', oneLine: '전세가 끝날 때 보증금 반환을 HUG가 책임지는 보증이에요',
+    target: '전세 계약을 한 세입자(가입 조건 있음)', oneLine: '보증금을 돌려받지 못할 때를 대비하는 보증이에요',
     url: 'https://www.khug.or.kr/hug/web/ig/dr/igdr000001.jsp', source: 'https://www.khug.or.kr/hug/web/ig/dr/igdr000001.jsp',
     basis: 'HUG 상품개요 「’26.7.1. 이후 신규 … 신청 건에 적용」 문구', checked: C,
     caution: 'HUG 메뉴 이름은 줄임말 「전세반환보증」. 거주 · 전입신고 · 확정일자 등 가입 조건이 있어 「누구나」로 쓰지 않는다',
@@ -129,7 +132,7 @@ export const HOUSING_POLICIES: HousingPolicy[] = [
   },
   {
     id: 'housing-subscription', name: '주택청약종합저축', operator: '주택도시기금',
-    target: '개인 또는 외국인 거주자', oneLine: '국민주택 · 민영주택 청약을 위해 가입하는 저축이에요',
+    target: '청약을 준비하는 개인(외국인 거주자 포함)', oneLine: '국민주택 · 민영주택 청약을 위해 가입하는 저축이에요',
     url: `${NHUF}/FP07/FP0701/FP07010101.jsp`, source: `${NHUF}/FP07/FP0701/FP07010301.jsp`,
     basis: '상품 페이지 「민영주택 및 국민주택을 공급받기 위하여 가입하는 저축상품」(상품기준일 2023.08.30) · 청년 주택드림 청약통장 페이지(상품기준일 2026.11.30)의 주택청약상품 목록', checked: C,
     caution: '확인 필요 — 상품 페이지 기준일이 2023.08.30 이라 2026년 운영은 기금 청약상품 목록으로만 확인. 청년에게는 청년 주택드림 청약통장을 안내',
@@ -205,6 +208,16 @@ export const MYHOME_PORTAL = {
 export const POLICY_NOTICE = '대상이 될 수 있는 정책이에요 · 자세한 자격은 마이홈포털에서 확인하세요'
 /** 합성 사진 · 답 안내(시작 · 촬영 · 결과 화면) */
 export const POLICY_PRIVACY = '고른 답은 결과를 만드는 데만 쓰고 저장하지 않아요. 사진은 합성을 위해 외부 AI 서비스로 보내고, 휴대폰으로 받을 수 있게 결과 사진만 7일 보관해요(그 뒤에는 열 수 없고 지워져요)'
+/**
+ * 촬영 전 동의(「동의하고 촬영」 버튼 위에 그대로) — 사진을 받는 곳(서비스 · 회사 나라) · 쓰는 목적 · 보관.
+ * 받는 곳은 OpenRouter 모델 엔드포인트로 확인(2026-12-02): Seedream 5.0 Flash = 제공자 「Seed」(ByteDance), 예비 Gemini 2.5 Flash Image = Google(Vertex).
+ * 나라는 회사 나라다(실제 처리 지역은 확인하지 못함 — 검수본에 적는다). 모델을 바꾸면 이 문구도 바꾼다(home-scene 라우트 · portrait.ts PORTRAIT_ATTEMPTS)
+ */
+export const POLICY_CONSENT: [label: string, text: string][] = [
+  ['받는 곳', 'OpenRouter(미국)를 거쳐 ByteDance Seedream(중국), 안 되면 Google Gemini(미국)'],
+  ['쓰는 곳', '미래의 내 집 합성 사진 한 장 만들기 — 고른 답은 저장하지 않아요'],
+  ['보관', '휴대폰으로 받을 결과 사진만 7일, 그 뒤 지워져요'],
+]
 
 // ───────────────────────── 문항(4개 — 한 화면에 하나, 누르면 다음) ─────────────────────────
 
@@ -221,6 +234,7 @@ export interface PolicyChoice { id: string; label: string; sub?: string; /** 타
 export interface PolicyQuestion { key: QuestionKey; title: string; sub: string; choices: PolicyChoice[] }
 
 const ART = '/assets/kiosk-expansion/housing'
+const STYLE_ART = (id: string) => `/assets/booth-programs/housing/booth-housing-policy-style-${id}.webp`
 export const POLICY_QUESTIONS: PolicyQuestion[] = [
   { key: 'age', title: '나이대를 골라 주세요', sub: '생년월일은 묻지 않아요', choices: [
     { id: 'youth', label: '청년', sub: '만 19~34세', icon: 'sprout' },
@@ -243,13 +257,14 @@ export const POLICY_QUESTIONS: PolicyQuestion[] = [
     { id: 'buy', label: '내 집을 갖고 싶어요', sub: '내 집 마련', icon: 'key' },
     { id: 'find', label: '살 집을 찾고 있어요', sub: '공공임대', icon: 'building' },
   ] },
+  // 그림은 다른 문항과 같은 화풍(아이소메트릭 3D 방 · 미색 바탕), 한국 아파트 · 동네, 사람 없음 — public/assets/booth-programs/housing/booth-housing-policy-style-<id>.webp(2026-12-02)
   { key: 'style', title: '집에서 가장\n좋아하는 시간은요?', sub: '고른 것으로 주거 성향 유형을 알려 드려요', choices: [
-    { id: 'lounge', label: '이웃과 차 한잔', image: `${ART}/housing-mate-lounge.webp` },
-    { id: 'garden', label: '화분 · 텃밭 가꾸기', image: `${ART}/housing-mate-garden.webp` },
-    { id: 'smart', label: '편리한 기기로 척척', image: `${ART}/housing-mate-smart.webp` },
-    { id: 'maker', label: '뚝딱 고치고 만들기', image: `${ART}/housing-mate-maker.webp` },
-    { id: 'quiet', label: '창밖 보며 쉬기', image: `${ART}/housing-mate-quiet.webp` },
-    { id: 'family', label: '가족과 북적북적', image: `${ART}/housing-mate-family.webp` },
+    { id: 'lounge', label: '이웃과 차 한잔', image: STYLE_ART('lounge') },
+    { id: 'garden', label: '화분 · 텃밭 가꾸기', image: STYLE_ART('garden') },
+    { id: 'smart', label: '편리한 기기로 척척', image: STYLE_ART('smart') },
+    { id: 'maker', label: '뚝딱 고치고 만들기', image: STYLE_ART('maker') },
+    { id: 'quiet', label: '창밖 보며 쉬기', image: STYLE_ART('quiet') },
+    { id: 'family', label: '여럿이 북적북적', image: STYLE_ART('family') },
   ] },
 ]
 
@@ -275,14 +290,17 @@ export function allAnswerCombos(): PolicyAnswers[] {
 
 // ───────────────────────── 주거 성향 유형(6종) ─────────────────────────
 
-/** MATE! 6종과 같은 이름 · 한 줄(시험이 MATE_PROFILES 와 같은지 본다) */
+/**
+ * 주거 성향 6종 — 키오스크 MATE! 에서 시작했지만, 어느 가구가 골라도 어색하지 않게 가구 형태(혼자살이 · 육아)를 뺀 이름 · 한 줄로 바꿨다(2026-12-02 검토).
+ * 그림은 4번 문항과 같은 그림(카드 · 결과 화면의 동그란 유형 그림)
+ */
 export const HOME_TYPES: Record<HomeStyle, { name: string; tagline: string; image: string }> = {
-  lounge: { name: '공유 라운지 사교형', tagline: '함께 밥 먹을 때 집이 완성되는 사람', image: `${ART}/housing-mate-lounge.webp` },
-  garden: { name: '텃밭 돌봄형', tagline: '흙을 만지며 동네를 가꾸는 사람', image: `${ART}/housing-mate-garden.webp` },
-  smart: { name: '스마트 혼자살이형', tagline: '작아도 똑똑한 내 공간을 아끼는 사람', image: `${ART}/housing-mate-smart.webp` },
-  maker: { name: '동네 메이커형', tagline: '고치고 만들며 이웃을 돕는 사람', image: `${ART}/housing-mate-maker.webp` },
-  quiet: { name: '조용한 숲세권형', tagline: '자연 가까이 쉼을 아는 사람', image: `${ART}/housing-mate-quiet.webp` },
-  family: { name: '품앗이 육아형', tagline: '아이도 이웃도 함께 키우는 사람', image: `${ART}/housing-mate-family.webp` },
+  lounge: { name: '공유 라운지 사교형', tagline: '함께 밥 먹을 때 집이 완성되는 사람', image: STYLE_ART('lounge') },
+  garden: { name: '텃밭 돌봄형', tagline: '흙을 만지며 동네를 가꾸는 사람', image: STYLE_ART('garden') },
+  smart: { name: '스마트 살림형', tagline: '작아도 똑똑한 내 공간을 아끼는 사람', image: STYLE_ART('smart') },
+  maker: { name: '동네 메이커형', tagline: '고치고 만들며 이웃을 돕는 사람', image: STYLE_ART('maker') },
+  quiet: { name: '조용한 숲세권형', tagline: '자연 가까이 쉼을 아는 사람', image: STYLE_ART('quiet') },
+  family: { name: '북적북적 이웃형', tagline: '사람 냄새 나는 집을 좋아하는 사람', image: STYLE_ART('family') },
 }
 
 // ───────────────────────── 처방 규칙 — 규칙이 정책 3개를 고른다(AI 는 고르지 않는다) ─────────────────────────
@@ -307,8 +325,9 @@ export function prescribe(a: PolicyAnswers): string[] {
   const rental = senior ? 'senior-housing' : newly || baby ? 'newlywed-buy-rental' : youth && alone ? 'youth-buy-rental' : youth ? 'happy-house' : 'national-rental'
   /** 가구에 맞는 내 집 마련 — 신혼 · 아기 가구가 아닌 청년은 청약통장부터 */
   const youthSaver = youth && !newly && !baby
+  // 혼자 · 그 밖 청년은 디딤돌(만 30세 미만 단독 · 미혼 세대주 제외) 대신 행복주택(2026-12-02 검토)
   const buy = youthSaver
-    ? ['youth-dream', 'didimdol', rental]
+    ? (alone ? ['youth-dream', 'happy-house', rental] : ['youth-dream', 'didimdol', rental])
     : [baby ? 'newborn-didimdol' : 'didimdol', newly ? 'newlywed-hope' : 'housing-subscription', 'didimdol', rental]
 
   const byConcern: Record<Concern, (string | null)[]> = {

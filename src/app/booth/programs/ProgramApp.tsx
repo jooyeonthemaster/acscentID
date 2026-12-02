@@ -25,7 +25,7 @@ import { MovieFlow } from './MovieFlow'
 import { StripFlow } from './StripFlow'
 import { ReadingFlow } from './ReadingFlow'
 import { PolicyFlow } from './PolicyFlow'
-import { Modal, PlainText, Wordmark, BookCover } from './ui'
+import { Modal, PlainText, QuietText, Wordmark, BookCover } from './ui'
 import { AsvStart, AsvTopBar } from './AsvParts'
 import { FgeStart, FgeTopBar, useFgEditorial } from './funground-editorial'
 import { preloadVideoPlan, useLab, VIDEO_PLANS, VideoStage, type StageArt } from './video-stage'
@@ -167,8 +167,8 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
           ? <AsvTopBar program={program} flow={screen === 'flow'} step={step} onHome={requestHome} onHelp={() => setHelp(true)} />
           : fge ? <FgeTopBar step={screen === 'start' ? 1 : screen === 'pass' ? 2 : step} onHome={requestHome} />
             : <TopBar program={program} screen={screen} step={step} onHome={requestHome} onHelp={() => setHelp(true)} />}
-        <main className="pg-body"><PlainText.Provider value={Boolean(plan)}>
-          {screen === 'start' && (later ? <LaterStart program={program} onStart={start} /> : cheese ? <CheeseStart program={program} onStart={start} /> : program.kind === 'strip' ? <AsvStart program={program} onStart={start} /> : fge ? <FgeStart program={program} art={fge} onStart={start} /> : <StartScreen program={program} onStart={start} plain={Boolean(plan)} />)}
+        <main className="pg-body"><PlainText.Provider value={Boolean(plan)}><QuietText.Provider value={program.kind === 'policy'}>
+          {screen === 'start' && (later ? <LaterStart program={program} onStart={start} /> : cheese ? <CheeseStart program={program} onStart={start} /> : program.kind === 'strip' ? <AsvStart program={program} onStart={start} /> : fge ? <FgeStart program={program} art={fge} onStart={start} /> : <StartScreen program={program} onStart={start} plain={Boolean(plan)} quiet={program.kind === 'policy'} />)}
           {screen === 'pass' && <PassScreen onBack={home} onTicket={(t) => { ticketRef.current = t; setScreen('flow') }} />}
           {screen === 'flow' && (
             cheese ? <CheeseFlow key={session} ctx={ctx} />
@@ -180,7 +180,7 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
                   : program.kind === 'policy' ? <PolicyFlow key={session} ctx={ctx} />
                   : <MovieFlow key={session} ctx={ctx} />
           )}
-        </PlainText.Provider></main>
+        </QuietText.Provider></PlainText.Provider></main>
         {!demo && screen === 'start' && <AdminHold onOpen={() => setAdmin(true)} />}
 
         {confirmExit && (
@@ -242,8 +242,9 @@ function TopBar({ program, screen, step, onHome, onHelp }: { program: ProgramDef
   )
 }
 
-/** plain — 영상판: 이름 · 워드마크 · 제목 · 시작 버튼만(소개 문장 · 단계 · 안내 없음, 2026-11-18 사용자 지시) */
-function StartScreen({ program, onStart, plain = false }: { program: ProgramDef; onStart: () => void; plain?: boolean }) {
+/** plain — 영상판: 이름 · 워드마크 · 제목 · 시작 버튼만(소개 문장 · 단계 · 안내 없음, 2026-11-18 사용자 지시).
+ *  quiet — HOME FIT!: 작은 설명 글(머리말 · 소개 문장 · 안내)만 빼고 단계는 둔다(책 표지 없음, 2026-12-02 사용자 지시) */
+function StartScreen({ program, onStart, plain = false, quiet = false }: { program: ProgramDef; onStart: () => void; plain?: boolean; quiet?: boolean }) {
   return (
     <div className="pg-split pg-start">
       <div className="pg-visual">
@@ -255,15 +256,15 @@ function StartScreen({ program, onStart, plain = false }: { program: ProgramDef;
         <p className="pg-script" aria-hidden="true">{program.script}</p>
       </div>
       <div className="pg-panel">
-        {!plain && <p className="pg-kicker">{program.name}</p>}
+        {!plain && !quiet && <p className="pg-kicker">{program.name}</p>}
         <Wordmark program={program} size="xl" />
         <h1 className="pg-headline">{program.headline.split('\n').map((l, i) => <span key={i}>{l}</span>)}</h1>
         {!plain && <>
-          <p className="pg-lead">{program.lead}</p>
+          {!quiet && <p className="pg-lead">{program.lead}</p>}
           <ol className="pg-flow-steps">
             {program.steps.map((s, i) => <li key={s}><i>{i + 1}</i><span>{s}</span></li>)}
           </ol>
-          {program.creative && <p className="pg-creative">{program.creative}</p>}
+          {program.creative && !quiet && <p className="pg-creative">{program.creative}</p>}
         </>}
         <button type="button" className="pg-btn pg-btn--accent pg-btn--hero" onClick={onStart}>{program.startCta}<span aria-hidden="true">→</span></button>
       </div>

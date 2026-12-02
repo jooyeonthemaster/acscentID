@@ -950,3 +950,21 @@ canvas.pg-cam-video { transform: none; }
 .hp-result .pg-design img { width: 80px; height: 120px; }
 .pg[data-program='housing-policy'] .pg-consent--note { font-size: 17px; line-height: 1.5; }
 .pg[data-program='housing-policy'] .pg-creative { font-size: 17px; }
+
+/* HOME FIT! v3(2026-12-02 사용자 지시 — 작은 설명 글 없이, 스크롤 없이 한 화면에) */
+.pg[data-program='housing-policy'] .pg-panel { overflow: hidden; }
+.pg[data-program='housing-policy'] .pg-start .pg-panel { justify-content: center; gap: 18px; }
+.pg[data-program='housing-policy'] .pg-start .pg-btn--hero { margin-top: 8px; }
+.hp-advice { display: grid; gap: 6px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--pg-accent) 9%, var(--pg-surface)); border-left: 6px solid var(--pg-accent); }
+.hp-advice small { font-size: 15px; font-weight: 800; color: var(--pg-accent); }
+.hp-advice p { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.4; color: var(--pg-ink); word-break: keep-all; }
+.hp-type img { width: 64px; height: 64px; }
+.hp-type p { gap: 0; }
+.hp-type b { font-size: 24px; }
+.hp-type span { font-size: 17px; font-weight: 600; color: var(--pg-muted); }
+.hp-result .pg-design img { width: 72px; height: 108px; }
+.hp-result .pg-design { padding: 6px; }
+.pg-consent-box { display: grid; gap: 8px; margin: 0; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--pg-accent) 8%, var(--pg-surface)); border: 2px solid color-mix(in srgb, var(--pg-accent) 30%, transparent); }
+.pg-consent-box div { display: grid; grid-template-columns: 78px 1fr; gap: 10px; align-items: baseline; }
+.pg-consent-box dt { font-size: 17px; font-weight: 800; color: var(--pg-accent); }
+.pg-consent-box dd { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.4; color: var(--pg-ink); word-break: keep-all; }

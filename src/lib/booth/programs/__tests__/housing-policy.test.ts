@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   allAnswerCombos, buildPolicyPrompt, HOME_TYPES, HOUSING_POLICIES, LOCAL_ADVICE, localPolicyText, parsePolicyText, POLICY_CHECKED,
-  POLICY_NOTICE, POLICY_PRIVACY, POLICY_QUESTIONS, policyTextProblem, prescribe, PRESCRIPTION_SIZE, readPolicyAnswers, readPolicyIds, TEXT_MAX, type PolicyAnswers,
+  POLICY_CONSENT, POLICY_NOTICE, POLICY_PRIVACY, POLICY_QUESTIONS, policyTextProblem, prescribe, PRESCRIPTION_SIZE, readPolicyAnswers, readPolicyIds, TEXT_MAX, type PolicyAnswers,
 } from '../housing-policy'
 import { buildHomeScenePrompt, sceneOf } from '../housing-policy-scene'
 import { buildProgramPrompt } from '../prompts'
@@ -14,7 +14,6 @@ import { findProgram, PROGRAMS } from '../catalog'
 import { BOOTH_MODES } from '../../modes'
 import { passRequiredFor } from '../../pass-policy'
 import { BOOTH_DEMOS } from '../../demo'
-import { MATE_PROFILES } from '../../../kiosk/expansion/housing'
 
 const OFFICIAL = /^https:\/\/(www\.myhome\.go\.kr|nhuf\.molit\.go\.kr|www\.khug\.or\.kr|www\.lh\.or\.kr|www\.molit\.go\.kr|www\.bokjiro\.go\.kr|www\.korea\.kr)\//
 const a = (age: string, household: string, concern: string, style = 'quiet') => ({ age, household, concern, style }) as PolicyAnswers
@@ -50,6 +49,9 @@ test('처방 규칙 — 대표 조합', () => {
   // 아기와 함께 · 내 집 → 신생아 특례 디딤돌 / 자녀와 함께(큰 아이) · 내 집 → 일반 디딤돌
   assert.equal(prescribe(a('middle', 'baby', 'buy'))[0], 'newborn-didimdol')
   assert.equal(prescribe(a('middle', 'kids', 'buy'))[0], 'didimdol')
+  // 청년 혼자 · 그 밖 · 내 집 → 청약통장 · 행복주택 · 청년매입임대(디딤돌 아님 — 12-02 검토)
+  assert.deepEqual(prescribe(a('youth', 'single', 'buy')), ['youth-dream', 'happy-house', 'youth-buy-rental'])
+  assert.deepEqual(prescribe(a('youth', 'other', 'buy')), ['youth-dream', 'happy-house', 'youth-buy-rental'])
   // 중장년 혼자 · 내 집 → 디딤돌 + 주택청약종합저축
   assert.deepEqual(prescribe(a('middle', 'single', 'buy')).slice(0, 2), ['didimdol', 'housing-subscription'])
 })
@@ -108,6 +110,15 @@ test('미리 쓴 문장 · 안내는 금지어 검사를 통과한다', () => {
   assert.match(POLICY_PRIVACY, /7일 보관/)
   assert.match(POLICY_PRIVACY, /외부 AI/)
   assert.doesNotMatch(POLICY_PRIVACY, /QR로 받을 때만|저장하지 않아요\. 결과/)
+  // 동의 — 받는 곳(서비스 · 나라) · 쓰는 곳 · 보관 7일(12-02 검토)
+  const consent = POLICY_CONSENT.map(([k, v]) => `${k} ${v}`).join(' ')
+  for (const word of ['OpenRouter', '미국', 'Seedream', 'Gemini', '7일', '합성']) assert.ok(consent.includes(word), word)
+  // 청년월세 — 폰 카드에만 신청 마감 안내(인화물 한 줄은 그대로)
+  const youthRent = HOUSING_POLICIES.find((p) => p.id === 'youth-rent')!
+  assert.match(youthRent.phoneNote ?? '', /2026년 신청은 마감/)
+  assert.doesNotMatch(youthRent.oneLine, /마감/)
+  // 전세보증금반환보증 — 「책임지는」 같은 단정 대신 대비하는 보증
+  assert.doesNotMatch(HOUSING_POLICIES.find((p) => p.id === 'jeonse-guarantee')!.oneLine, /책임/)
 })
 
 test('AI 글 금지어 — 숫자 · 자격 단정 · 정책 이름 · 기관 · 평가 · 상표 · 운세(12-02 검토의 우회 표현 포함)', () => {
@@ -194,12 +205,12 @@ test('선택지 · 유형 그림 파일이 모두 있다', () => {
   assert.ok(existsSync(join(pub, findProgram('housing-policy')!.intro)), '시작 화면 그림')
 })
 
-test('주거 성향 유형 6종은 키오스크 MATE! 와 같은 이름 · 한 줄', () => {
-  for (const [id, t] of Object.entries(HOME_TYPES)) {
-    const mate = MATE_PROFILES[id as keyof typeof MATE_PROFILES]
-    assert.equal(t.name, mate.name)
-    assert.equal(t.tagline, mate.tagline)
+test('주거 성향 유형 6종 — 가구 형태가 들어간 이름이 없다(어느 가구가 골라도 어색하지 않게, 12-02 검토)', () => {
+  for (const t of Object.values(HOME_TYPES)) {
+    assert.doesNotMatch(`${t.name} ${t.tagline}`, /혼자|1인|육아|아이|아기|신혼|부부|자녀|가족/, t.name)
+    assert.match(t.image, /booth-housing-policy-style-/)
   }
+  assert.equal(new Set(Object.values(HOME_TYPES).map((t) => t.name)).size, 6)
 })
 
 test('문항은 4개를 넘지 않고, 개인을 알아볼 수 있는 것은 묻지 않는다', () => {

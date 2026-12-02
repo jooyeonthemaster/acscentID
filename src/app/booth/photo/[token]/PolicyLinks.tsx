@@ -17,6 +17,7 @@ export default function PolicyLinks({ policies }: { policies: HousingPolicy[] })
             <p className="mt-1 text-xl font-bold leading-snug break-keep">{p.name}</p>
             <p className="mt-1 text-[17px] text-white/90 leading-relaxed break-keep">{p.oneLine}</p>
             <p className="mt-1 text-[16px] text-white/70 break-keep">대상: {p.target}</p>
+            {p.phoneNote && <p className="mt-2 rounded-xl bg-amber-300/15 px-3 py-2 text-[16px] font-bold text-amber-200 break-keep">{p.phoneNote}</p>}
             <a href={p.url} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center justify-center gap-2 rounded-full bg-emerald-600 px-4 py-3 text-lg font-bold text-white">
               공식 안내 보기 <ExternalLink className="w-4 h-4" aria-hidden="true" />
             </a>

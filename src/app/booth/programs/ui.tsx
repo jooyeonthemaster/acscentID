@@ -14,7 +14,7 @@ export function Wordmark({ program, size = 'lg' }: { program: ProgramDef; size?:
 
 /** 왼쪽 큰 사진 · 오른쪽 선택. 영상판이면 오른쪽 패널이 옛 책 한 권 — 표지가 장면마다 덮였다 열린다(book-panel.css) */
 export function Split({ visual, children, className }: { visual: ReactNode; children: ReactNode; className?: string }) {
-  const book = usePlain()
+  const book = useContext(PlainText)
   return (
     <div className={`pg-split${className ? ` ${className}` : ''}`}>
       <div className="pg-visual">{visual}</div>
@@ -39,7 +39,13 @@ export function BookCover() {
 
 /** 영상판(&lab=video) — 제목 아래 설명 · 머리말 · 안내 같은 작은 설명 글을 그리지 않는다(2026-11-18 사용자 지시). ProgramApp 이 감싼다 */
 export const PlainText = createContext(false)
-export const usePlain = () => useContext(PlainText)
+/** 설명 글만 숨기는 프로그램(HOME FIT! — 2026-12-02 사용자 지시: 작은 글씨 설명은 다 뺀다). 책 표지 같은 영상판 장식은 켜지 않는다 */
+export const QuietText = createContext(false)
+export function usePlain() {
+  const plain = useContext(PlainText)
+  const quiet = useContext(QuietText)
+  return plain || quiet
+}
 
 export function PanelHead({ title, sub, eyebrow }: { title: string; sub?: string; eyebrow?: ReactNode }) {
   const plain = usePlain()

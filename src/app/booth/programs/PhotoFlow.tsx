@@ -12,7 +12,7 @@ import { toRequestJpeg, useAlbum, type FlowCtx } from './flow'
 import { loadCanvasFonts } from './fonts'
 import { loadPrintArt, renderProgramPrint, type PrintInput } from './print-designs'
 import { savePhoto, type SavedLink } from './save'
-import { POLICY_PRIVACY } from '@/lib/booth/programs/housing-policy'
+import { POLICY_CONSENT } from '@/lib/booth/programs/housing-policy'
 import { PrintCard, QrCard, usePrint, useSavedLink } from './SavePanel'
 import { Creative, Modal, OptionGroups, PanelHead, Progress, Split, Stages, useElapsed, usePlain } from './ui'
 import { loadImage } from './video'
@@ -286,7 +286,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
       {error && <p className="pg-error-text" role="alert">{error}</p>}
       {!done ? (
         <>
-          {!video && (
+          {!video && program.kind !== 'policy' && (
             <div className="pg-timer" role="radiogroup" aria-label="타이머">
               {([3, 5] as const).map((s) => (
                 <button key={s} type="button" role="radio" aria-checked={delay === s} disabled={count !== null} onClick={() => setDelay(s)}><Timer size={18} />{s}초 타이머</button>
@@ -294,8 +294,10 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
             </div>
           )}
           {program.kind === 'policy' ? (
-            // 주거 처방(HOME FIT!) — 체크 상자 없이 안내만(새해 이야기와 같은 방식). 답 · 사진은 결과를 만드는 데만, 저장하지 않는다
-            <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 내 집 사진 합성에 동의한 것으로 봐요. {POLICY_PRIVACY}.</span></p>
+            // 주거 처방(HOME FIT!, 2026-12-02 검토) — 「촬영하기 = 동의」가 아니라 따로 누르는 「동의하고 촬영」. 버튼 위에 받는 곳 · 쓰는 곳 · 보관을 짧게
+            <dl className="pg-consent-box" aria-label="사진 동의 안내">
+              {POLICY_CONSENT.map(([label, text]) => <div key={label}><dt>{label}</dt><dd>{text}</dd></div>)}
+            </dl>
           ) : program.kind === 'reading' ? (video ? null :
             // 새해 이야기(관상 · 사주 · 손금) — 그림은 만들지 않고 글만 AI 가 쓴다. 사주는 사진을 AI 에 보내지 않는다(카드에만)
             <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 새해 이야기 만들기에 동의한 것으로 봐요. {program.reading?.birth ? '사진은 새해 카드에만 들어가고 AI에 보내지 않아요.' : '찍은 사진은 이야기를 쓰는 데만 쓰고 저장하지 않아요.'} 결과 카드는 QR로 받을 때만 7일 보관해요.</span></p>
@@ -317,7 +319,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
             </div>
           ) : <>
             <button type="button" className="pg-btn pg-btn--accent pg-btn--shoot" onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consent}>
-              <Camera size={30} />{count !== null ? `${count || '찰칵'}…` : (program.capture.people === 2 && need === 1) || program.capture.group ? '함께 촬영하기' : '촬영하기'}
+              <Camera size={30} />{count !== null ? `${count || '찰칵'}…` : program.kind === 'policy' ? '동의하고 촬영' : (program.capture.people === 2 && need === 1) || program.capture.group ? '함께 촬영하기' : '촬영하기'}
             </button>
             <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null || !consent}>
               <ImagePlus size={20} />{need > 1 ? '사진 두 장 가져오기' : '휴대폰 사진 가져오기'}
