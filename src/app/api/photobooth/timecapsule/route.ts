@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     readIdolTicket(body?.ticket)
     const key = stripKey(body?.program)
     const plan = await planStrip(photo, key)
-    if (spendIdolTicket(body?.ticket) === DEMO_TICKET_OWNER) await takeDemoGeneration()
+    if (spendIdolTicket(body?.ticket) === DEMO_TICKET_OWNER) await takeDemoGeneration(typeof body?.program === 'string' ? body.program : undefined)
     // 주거복지대전 미래가족 상상 — 10년 뒤 한 장, 우리 집 거실 장면
     const family = body?.program === 'housing-family'
     const images = await generateSteps(plan, family ? years.filter((y) => y === 10) : years, key, family ? 'home' : 'festival')

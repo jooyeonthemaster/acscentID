@@ -21,13 +21,15 @@ export interface HousingDemo {
   screen: string
   /** 부스 카드 출구의 4×6 견본(AI 가상 인물) */
   print?: string
+  /** 코드로 그린 부스 대신 쓰는 기기 사진 — 첫 화면을 기기 화면에 합성해 둔 것(HOME FIT! 로봇 부스, 2026-12-02 사용자 지시) */
+  photo?: string
   mode: string
 }
 
 const shot = (name: string) => `/assets/booth-demo/housing/${name}.webp`
 
 export const HOUSING_DEMOS: HousingDemo[] = [
-  { key: 'homefit', device: 'booth', place: 'AI 로봇 부스', tag: 'HOME FIT!', name: '나의 주거 처방전', desc: '질문 네 개에 답하고 한 컷 찍으면, 미래의 내 집 사진과 나에게 맞춘 주거복지 정책 세 가지를 4×6 처방전으로 뽑아 드려요. QR로 정책별 공식 안내를 열어요.', time: '2~3분', output: '4×6 처방전 · QR', color: '#1f6f5c', screen: shot('homefit'), print: shot('print-homefit'), mode: 'housing-policy' },
+  { key: 'homefit', device: 'booth', place: 'AI 로봇 부스', tag: 'HOME FIT!', name: '나의 주거 처방전', desc: '질문 네 개에 답하고 한 컷 찍으면, 미래의 내 집 사진과 나에게 맞춘 주거복지 정책 세 가지를 4×6 처방전으로 뽑아 드려요. QR로 정책별 공식 안내를 열어요.', time: '2~3분', output: '4×6 처방전 · QR', color: '#1f6f5c', screen: shot('homefit'), print: shot('print-homefit'), photo: shot('homefit-robot-v2'), mode: 'housing-policy' },
   { key: 'movein', device: 'booth', place: '포토부스 1', tag: 'MOVE IN!', name: '입주 기념사진', desc: '혼자도, 가족 · 친구와 함께도(최대 4명) — 새 아파트 · 마당 있는 집 · 첫 원룸 중 우리 집을 고르면 입주 기념사진과 AI 한 줄 축하를 4×6으로.', time: '2~3분', output: '4×6 인화 · QR', color: '#2f6f9f', screen: shot('movein'), print: shot('print-movein'), mode: 'housing-movein' },
   { key: '2046', device: 'booth', place: '포토부스 2', tag: '2046!', name: '2046 미래 도시 주민', desc: '수직 숲 도시 · 바다 위 마을 · 스마트 마을 중 하나를 고르면 20년 뒤 미래 도시의 주민이 된 나를 주민 카드로 뽑아 드려요.', time: '2~3분', output: '4×6 주민 카드 · QR', color: '#1d8a78', screen: shot('2046'), print: shot('print-2046'), mode: 'housing-2046' },
   { key: 'family', device: 'booth', place: '포토부스 3', tag: 'FAMILY!', name: '미래가족 상상', desc: '가족이 함께 한 컷 찍으면 AI가 10년 뒤 우리 가족을 우리 집 거실 사진으로 만들어 드려요. 모두 같은 햇수만큼 나이 들어요.', time: '2~3분', output: '4×6 가족사진 · QR', color: '#b5562f', screen: shot('family'), print: shot('print-family'), mode: 'housing-family' },

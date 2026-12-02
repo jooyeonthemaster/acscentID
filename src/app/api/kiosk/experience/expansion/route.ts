@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { kioskEnabled } from '@/lib/kiosk/access'
 import { buildAiPrompt, readAiRequest, validateAiAnalysis, type AiAnalysis } from '@/lib/kiosk/expansion/ai'
 import { extractJsonObject, generateParsed } from '@/lib/kiosk/program-core'
-import { takeKioskUsage } from '@/lib/kiosk/usage-cap'
+import { kioskUsagePool, takeKioskUsage } from '@/lib/kiosk/usage-cap'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -31,7 +31,8 @@ export async function POST(request: NextRequest) {
   if (now - dayStart > 86_400_000) { dayStart = now; dayCount = 0 }
   if (minuteCount >= PER_MINUTE || dayCount >= PER_DAY) return NextResponse.json({ error: '잠시 후 다시 시도해 주세요.' }, { status: 429 })
   // 하루 상한(서버 저장, 인스턴스와 상관없이) — src/lib/kiosk/usage-cap.ts
-  const capped = await takeKioskUsage(request, 'analysis')
+  // 주거복지대전 ROOM!(housing-scent)은 데모 몫 하루 상한을 세지 않는다(2026-12-02 사용자 지시) — 운영(main) 몫은 그대로
+  const capped = req.id === 'housing-scent' && kioskUsagePool(request) === 'demo' ? null : await takeKioskUsage(request, 'analysis')
   if (capped) return capped
   minuteCount++
   dayCount++

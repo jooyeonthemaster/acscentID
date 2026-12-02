@@ -5,7 +5,6 @@
 
 import { ArrowUpRight, Camera, Clock, Printer } from 'lucide-react'
 import type { CSSProperties } from 'react'
-import { DemoCleanLinkMaker } from '@/components/demo/DemoCleanLinkMaker'
 import { HOUSING_DEMOS, housingDemoHref, type HousingDemo } from '@/lib/booth/housing-demo'
 import { Kiosk } from '@/app/kiosk-demo/KioskDemoLanding'
 import { Booth } from '@/app/booth-demo/BoothDemoLanding'
@@ -18,7 +17,6 @@ const NOTES = [
   '노트북 크롬으로 열면 노트북 카메라로 끝까지 해 볼 수 있어요. 카메라 권한을 물으면 허용해 주세요.',
   '포토부스는 가로 화면, 키오스크는 세로 화면을 창 크기에 맞춰 보여 드려요. 전체 화면(F11 · ⌃⌘F)이면 가장 크게 보여요.',
   '데모의 「인쇄하기」는 인쇄 미리보기예요. 현장에서는 포토부스는 4×6 사진이, 키오스크는 영수증이 바로 나와요.',
-  '데모 화면에는 DEMO 워터마크가 보여요. 현장 기기와 인화물에는 나오지 않아요.',
 ]
 
 function Card({ demo, cleanKey }: { demo: HousingDemo; cleanKey?: string }) {
@@ -26,7 +24,19 @@ function Card({ demo, cleanKey }: { demo: HousingDemo; cleanKey?: string }) {
   return (
     <li className="nh-card" data-device={demo.device} style={{ '--nh-tone': demo.color } as CSSProperties}>
       <a className="nh-card-shot" href={href} target="_blank" rel="noopener" aria-label={`${demo.name} 데모 열기`}>
-        {demo.device === 'kiosk' ? (
+        {demo.photo ? (
+          // 로봇 부스 — AI로 그린 로봇 정면 사진의 얼굴 화면에 실제 첫 화면을 합성(public/assets/booth-demo/housing/homefit-robot-v2.webp)
+          <span className="nh-device hd-robot">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={demo.photo} alt={`${demo.name} — 로봇 부스 화면`} width={640} height={1157} decoding="async" />
+            {demo.print && (
+              <span className="hd-robot-print" aria-hidden="true">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={demo.print} alt="" width={600} height={900} loading="lazy" decoding="async" />
+              </span>
+            )}
+          </span>
+        ) : demo.device === 'kiosk' ? (
           <Kiosk className="nh-device">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={demo.screen} alt={`${demo.name} 첫 화면`} width={600} height={1067} decoding="async" />
@@ -53,10 +63,10 @@ function Card({ demo, cleanKey }: { demo: HousingDemo; cleanKey?: string }) {
   )
 }
 
-export function HousingLanding({ cleanKey, cleanRejected = false }: { cleanKey?: string; cleanRejected?: boolean }) {
+// 주거 데모는 워터마크가 없다(src/lib/no-watermark.ts) — 예전 워터마크 없는 링크(/booth-demo/housing/clean)도 같은 화면
+export function HousingLanding({ cleanKey }: { cleanKey?: string; cleanRejected?: boolean }) {
   return (
     <main className="nh-landing">
-      {cleanRejected && <p className="nh-alert" role="alert">워터마크 없는 링크가 맞지 않거나 기간이 지났어요. 워터마크가 있는 데모로 보여 드려요.</p>}
       <header className="nh-hero">
         <p className="nh-kicker">2026. 12. 16 · 양재 aT센터 제2전시장 3층 AI 체험존</p>
         <h1>AI 체험 프로그램 5종을<br />직접 해 보세요</h1>
@@ -75,12 +85,9 @@ export function HousingLanding({ cleanKey, cleanRejected = false }: { cleanKey?:
 
       <section className="nh-section nh-notes">
         <h2><Camera size={20} />확인하실 때</h2>
-        <ul>{(cleanKey ? NOTES.filter((n) => !n.includes('워터마크')) : NOTES).map((n) => <li key={n}>{n}</li>)}</ul>
+        <ul>{NOTES.map((n) => <li key={n}>{n}</li>)}</ul>
       </section>
 
-      <footer className="nh-foot">
-        <DemoCleanLinkMaker paths={[['주거복지대전 AI 체험존 데모', '/booth-demo/housing/clean']]} />
-      </footer>
     </main>
   )
 }

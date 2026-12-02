@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
     const owner = spendIdolTicket(body?.ticket)
     const demo = owner === DEMO_TICKET_OWNER
     if (program.site && !demo) return NextResponse.json({ error: '데모에서만 쓰는 프로그램이에요.' }, { status: 403 })
-    if (demo) await takeDemoGeneration()
+    if (demo) await takeDemoGeneration(program.id)
     const funground = demo && (program.site === 'funground' || body?.site === 'funground') && Boolean(FUNGROUND_PRIMARY[program.id])
     if (funground) {
       const prompt = `${buildProgramPrompt(program, choices, photos.length, people)}\n\n${fungroundRules(program.id)}`

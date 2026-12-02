@@ -10,10 +10,13 @@ import { createPortal } from 'react-dom'
 import { KIOSK_DEMO_PARAM } from '@/lib/kiosk/demo'
 import { isKioskShell } from '@/lib/kiosk/kiosk-bridge'
 import { useCleanDemo } from '@/lib/use-clean-demo'
+import { noWatermarkHere } from '@/lib/no-watermark'
 import './kiosk-watermark.css'
 
 const subscribeNever = () => () => {}
 function marked() {
+  // 주거복지대전 ROOM! 데모는 늘 워터마크 없이(src/lib/no-watermark.ts)
+  if (noWatermarkHere()) return false
   const demo = new URLSearchParams(window.location.search).get(KIOSK_DEMO_PARAM)
   // 데모 주소(demo=1 · demo=clean)는 어디서 열든 깐다 — demo=clean 은 서명이 확인되면 아래 useCleanDemo 가 걷는다
   if (demo !== null) return true

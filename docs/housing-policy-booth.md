@@ -85,3 +85,18 @@
 - **데모 사이트** `/booth-demo/housing`(noindex, 로케일 라우팅 밖) — 운영계획 배치 순서의 카드 5장(기기 정면 그림 속 첫 화면 · 부스는 4×6 견본), 누르면 새 탭에서 `/booth?mode=…&demo=1&camera=webcam` · `/kiosk?mode=studio-housing-scent&demo=1`. 워터마크 없는 판 `/booth-demo/housing/clean?k=…`(관리자 비밀번호로 만든 서명, 연말 시상식과 같은 규칙). 목록 `src/lib/booth/housing-demo.ts`, 카드 그림 `public/assets/booth-demo/housing/`(첫 화면 960×540 · 600×1067, 견본은 AI 가상 인물 시험 원판 — HOME FIT! 은 QR 가림).
 - **고정 배치**(2026-12-02 사용자 지시: 상자 크기 · 위치가 움직이지 않게, 다음 버튼은 오른쪽 아래 고정): 주거복지대전 포토부스 4종(루트 `data-quiet`)은 오른쪽 패널이 늘 같은 크기 · 같은 여백, 제목은 늘 맨 위(같은 높이), 버튼 줄은 늘 패널 맨 아래 한 줄 — 뒤로 · 보조는 왼쪽, 앞으로 가는 버튼은 오른쪽 아래 260×64. HOME FIT! 질문은 누르면 바로 넘어가지 않고 「다음」, 「1 / 4」는 진행 막대 옆. MOVE IN! · 2046! 결과의 「스타일 변경」은 뺐다(버튼 줄이 패널보다 넓어져 다음 버튼이 밀렸다). 시험이 단계마다 버튼 · 제목 자리를 재어 4종 모든 단계에서 같은 값(x 971 · y 611 · 260×64, 제목 y 93). ROOM! 은 앞으로 가는 버튼을 키오스크 아래 오른쪽 반 칸에.
 - **동의 안내 상자 뺌**(같은 날 사용자 지시): 촬영 화면의 받는 곳 · 쓰는 곳 · 보관 상자는 화면에서 뺐다. 버튼은 「동의하고 촬영」 그대로, 문구는 `consent` · `POLICY_CONSENT` 데이터와 검수본에 남아 있다(검수본 v3 9장은 아직 「화면에 보여 준다」로 적혀 있음 — 고쳐야 함).
+
+### 데모 상한 없음 (2026-12-02 사용자 지시)
+- 주거복지대전 4종(HOME FIT! · MOVE IN! · 2046! · 미래가족 상상)은 데모 표로 만들어도 부스 데모 상한(1분 3장 · 하루 40장, `src/lib/booth/demo-server.ts` `UNCAPPED_DEMO_PROGRAMS`)을 세지도 막지도 않는다. 다른 데모 프로그램은 그대로 센다.
+- ROOM!(`housing-scent`)도 키오스크 데모 몫 하루 분석 상한(`takeKioskUsage`)을 건너뛴다. 운영(main) 몫과 라우트의 분당 상한은 그대로다.
+- 비용은 키의 월 한도로만 묶인다. 미래가족 상상은 Gemini 3 Pro Image라서 장당 가장 비싸다.
+
+### 데모 사이트 HOME FIT! 카드 — 로봇 부스 사진 (2026-12-02 사용자 지시)
+- 코드로 그린 포토부스 대신 로봇 부스 사진(`public/assets/booth-demo/housing/homefit-robot-v2.webp`)을 쓴다. 사용자가 준 현장 로봇 사진을 참고로 Gemini 3 Pro Image(R&D 키)가 정면 사진을 그렸고, 얼굴 화면에는 실제 첫 화면(`homefit.webp`)을 합성했다. 배경은 카드 색 `#e9e5dc`로 바꿨다.
+- 화면이 읽히도록 머리부터 보여 주고, 몸은 아래로 흐려진다. 높이는 옆 부스 그림(427px)과 같다. 4×6 견본은 오른쪽 아래에 둔다(`HousingDemo.photo`, `housing-landing.css` `.hd-robot`).
+- 첫 화면이 바뀌면 이 사진도 다시 합성해야 한다. 화면 안쪽 영역은 원본 그림(896×1200) 기준 x 295~604 · y 306~476(16:9, 얇은 테두리를 남긴다)이다. 그림은 실물 사진(은색 각진 머리 · 타원 카메라 · 양옆 세로 조명 · 회색 한복)을 참고해 다시 그렸다.
+
+### 워터마크 없음 (2026-12-02 사용자 지시)
+- 주거복지대전 데모 5종은 `demo=1`로 열어도 DEMO 워터마크를 깔지 않는다. 대상은 `/booth?mode=housing-policy|housing-movein|housing-2046|housing-family`와 `/kiosk?mode=studio-housing-scent`다(`src/lib/no-watermark.ts`, `BoothWatermark` · `KioskWatermark`가 주소의 mode로 확인한다).
+- 랜딩에서 워터마크 안내와 「워터마크 없는 링크」 만들기를 뺐다. 예전에 나눠 준 `/booth-demo/housing/clean?k=…` 링크도 같은 화면이 열린다.
+- 다른 데모(housing-cover · 다른 키오스크 체험 등)는 그대로 워터마크가 깔린다.
