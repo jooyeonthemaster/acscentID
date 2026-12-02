@@ -6,7 +6,7 @@ import { PHOTO_PLANS } from '@/lib/kiosk/expansion/photo'
 import { expansionReceipt } from '@/lib/kiosk/expansion/receipt'
 import { EXPANSION_META, type ExpansionId, type ExperienceResult } from '@/lib/kiosk/expansion/types'
 import { NO_PHOTO_IDS } from '@/lib/kiosk/expansion/housing'
-import { FAMILY_KO, noteAmount, noteDetail, noteGrams, noteLabel, RECIPE_COUNTER, type ScentRecipe } from '@/lib/kiosk/expansion/recipe'
+import { FAMILY_KO, noteAmount, noteDetail, noteGrams, noteLabel, recipeBase, recipeCounter, type ScentRecipe } from '@/lib/kiosk/expansion/recipe'
 import { KxReceiptSheet, KxSaveSheet, useKx, useKxScreen } from '../kx'
 import type { KxShareFile } from '../kx-share'
 import type { KxReceipt } from '../kx-receipt'
@@ -125,8 +125,8 @@ export function RecipePanel({ recipe }: { recipe: ScentRecipe }) {
       <span className="ex-recipe-bar" aria-hidden="true"><i style={{ width: `${n.ratio}%` }} /></span>
       <span className="ex-recipe-why">{n.reason}</span>
     </li>)}</ul>
-    <p className="ex-recipe-base">+ 퍼퓸 베이스 {recipe.baseMl}ml</p>
-    <p className="ex-note">{RECIPE_COUNTER}</p>
+    <p className="ex-recipe-base">+ {recipeBase(recipe)} {recipe.baseMl}ml</p>
+    <p className="ex-note">{recipeCounter(recipe)}</p>
   </section>
 }
 
@@ -174,7 +174,7 @@ export async function renderExperienceCard(id: ExpansionId, result: ExperienceRe
     { text: result.tags.map(x => '#'+x).join('  '), size: 23, weight: 600, color: meta.color, gap: 24 },
     ...(result.recipe ? [
       { text: `조향 레시피 · ${result.recipe.name}`, size: 32, weight: 800, color: meta.color, gap: 10 },
-      { text: [...result.recipe.notes.map(n => `${noteLabel(n)}   ${noteAmount(n)}\n   ${n.reason}`), `퍼퓸 베이스   ${result.recipe.baseMl}ml`, `${result.recipe.product}${result.recipe.ai ? '' : ' · 기본 레시피'}`].join('\n'), size: 26, weight: 600, color: '#302E32', gap: 28 },
+      { text: [...result.recipe.notes.map(n => `${noteLabel(n)}   ${noteAmount(n)}\n   ${n.reason}`), `${recipeBase(result.recipe)}   ${result.recipe.baseMl}ml`, `${result.recipe.product}${result.recipe.ai ? '' : ' · 기본 레시피'}`].join('\n'), size: 26, weight: 600, color: '#302E32', gap: 28 },
     ] : []),
     ...(result.metrics ?? []).map(m => ({ text: `${m.label}   ${m.value} / ${m.max}`, size: 26, weight: 600, color: '#302E32', gap: 10 })),
     ...result.sections.flatMap(s => [

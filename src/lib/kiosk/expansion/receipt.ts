@@ -5,7 +5,7 @@
 import type { KxReceipt, KxReceiptBlock } from '@/app/kiosk/experience/kx-receipt'
 import { NO_PHOTO_IDS } from './housing'
 import { RECEIPT_ROOM_ART } from './housing-art'
-import { noteDetail, noteGrams, RECIPE_COUNTER } from './recipe'
+import { noteDetail, noteGrams, recipeBase, recipeCounter } from './recipe'
 import { EXPANSION_META, type ExpansionId, type ExperienceResult } from './types'
 import { eventBrandFor } from '../../nh-awards/brand'
 
@@ -29,7 +29,7 @@ export function expansionReceipt(id: ExpansionId, result: ExperienceResult, art:
   const blocks: KxReceiptBlock[] = recipe ? [{
     kind: 'recipe', label: `조향 레시피 · ${recipe.product}${recipe.ai ? '' : ' · 기본'}`, name: recipe.name,
     notes: recipe.notes.map((n) => ({ no: n.no, name: n.name, grams: noteGrams(n), detail: noteDetail(n) })),
-    base: `+ 퍼퓸 베이스 ${recipe.baseMl}ml`, note: RECIPE_COUNTER,
+    base: `+ ${recipeBase(recipe)} ${recipe.baseMl}ml`, note: recipeCounter(recipe),
   }] : []
   // 따를 와인(시상식 소믈리에)은 맨 위 번호 상자가 그림을 대신한다 — 영수증을 짧게(줄 선 손님이 빨리 받게)
   blocks.push(...(result.pour ? [] : [picture]), { kind: 'text', text: result.summary })

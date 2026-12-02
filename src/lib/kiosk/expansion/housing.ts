@@ -146,7 +146,7 @@ export function scentResult(a: Answers, recipe: ScentRecipe): ExperienceResult {
 }
 
 /** AI 를 건너뛰었을 때의 기본 레시피 */
-export const scentRuleRecipe = (a: Answers) => ruleRecipe(scentRanked(a), '우리 집 기본 블렌드', '답해 주신 우리 집 환경에서 가장 잘 맞는 향료 셋을 골라 섞은 기본 레시피예요.')
+export const scentRuleRecipe = (a: Answers) => ruleRecipe(scentRanked(a), '우리 집 기본 블렌드', '답해 주신 우리 집 환경에서 가장 잘 맞는 향료 셋을 골라 섞은 기본 레시피예요.', 'roomSpray')
 
 // ───────────────────────── 2. 우리 집 성향 향수 ─────────────────────────
 

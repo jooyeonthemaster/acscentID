@@ -8,7 +8,7 @@ import {
 } from '../housing'
 import { buildImagePrompt, readImageParams } from '../image-prompts'
 import { expansionReceipt } from '../receipt'
-import { normalizeId, preferIds, rankPerfumes, toRecipe, validateRecipe } from '../recipe'
+import { normalizeId, preferIds, rankPerfumes, recipeBase, recipeCounter, recipeSteps, toRecipe, validateRecipe } from '../recipe'
 
 const scent = (patch: Answers = {}): Answers => ({ home: 'studio', with: 'alone', light: 'dim', worry: ['damp'], stay: 'bed', mood: 'rest', avoid: ['none'], ...patch })
 const ids = new Set(perfumes.map((p) => p.id))
@@ -77,7 +77,7 @@ test('AI 요청 — 레시피는 주거복지대전 3종만, 주향 후보는 �
 
 test('향 처방 결과 · 영수증 — 레시피 상자가 머리 바로 아래(향료 · 비율 · 용량 · 베이스 · 조향 안내), 계열 점수 줄은 빼고 절은 둘까지', () => {
   const prefer = preferIds(scentRanked(scent()))
-  const recipe = toRecipe(validateRecipe(goodRaw(prefer), prefer), true)
+  const recipe = toRecipe(validateRecipe(goodRaw(prefer), prefer), true, 'roomSpray')
   const result = scentResult(scent(), recipe)
   assert.equal(result.title, '햇살 드는 오후')
   assert.equal(result.metrics?.length, 6)
@@ -92,11 +92,28 @@ test('향 처방 결과 · 영수증 — 레시피 상자가 머리 바로 아�
   assert.deepEqual(box.notes.map((n) => [n.grams, n.detail]), [['1.20g', '60% · 1.20ml'], ['0.80g', '40% · 0.80ml']])
   assert.match(result.art?.src ?? '', /housing-scent-stay-bed\.webp$/)
   assert.ok(receipt.blocks.some((b) => b.kind === 'image' && /housing-receipt-room/.test(b.src)), '영수증은 결과 그림 대신 선화')
-  assert.equal(box.base, '+ 퍼퓸 베이스 8ml')
+  // ROOM! 은 현장에서 룸스프레이로 만들어 준다(2026-12-02 견적 · 운영계획) — 향수 · 퍼퓸 낱말이 나오면 안 된다
+  assert.equal(box.base, '+ 룸스프레이 베이스 8ml')
   assert.match(box.note, /조향 스태프/)
+  assert.match(box.note, /룸스프레이 10ml/)
+  assert.ok(!/향수|퍼퓸/.test(`${box.label} ${box.base} ${box.note}`), box.label)
   assert.match(receipt.foot ?? '', /입력한 내용은 저장하지 않아요/)
   const rule = expansionReceipt('housing-scent', scentResult(scent(), scentRuleRecipe(scent())))
   assert.ok(rule.blocks[0].kind === 'recipe' && /기본/.test(rule.blocks[0].label))
+  assert.ok(rule.blocks[0].kind === 'recipe' && rule.blocks[0].base === '+ 룸스프레이 베이스 8ml' && /룸스프레이 10ml/.test(rule.blocks[0].note))
+})
+
+test('레시피 제품 — ROOM! 만 룸스프레이, 성향 향수(MATE!) · 예전 결과(base 없음)는 퍼퓸', () => {
+  const mate = mateRuleRecipe(MATE_TYPES[0])
+  assert.equal(mate.product, '퍼퓸 10ml')
+  assert.equal(recipeBase(mate), '퍼퓸 베이스')
+  assert.match(recipeCounter(mate), /향수 10ml/)
+  const room = scentRuleRecipe(scent())
+  assert.equal(room.product, '룸스프레이 10ml')
+  assert.equal(recipeBase(room), '룸스프레이 베이스')
+  const old = { ...room, base: undefined, item: undefined }
+  assert.equal(recipeBase(old), '퍼퓸 베이스')
+  assert.match(recipeSteps(room)[1], /룸스프레이 베이스/)
 })
 
 test('성향 향수 — 성향은 여섯 중 하나, 잘 맞는 이웃은 다른 성향, 영수증은 레시피 상자 다음 AI 분석·잘 맞는 이웃', () => {

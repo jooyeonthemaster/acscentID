@@ -116,7 +116,7 @@ export function ScentMode() {
     start={{ headline: '우리 집에 꼭 맞는 향을 처방해 드려요', description: '사는 집과 햇빛, 작은 고민, 원하는 분위기를 알려 주시면 AI가 향료 30종 중 둘을 골라 우리 집 조향 레시피를 짜 드려요. 사진은 찍지 않아요.', steps: ['질문 일곱 개', 'AI 블렌딩', '레시피 인쇄'] }}
     request={(answers) => ({ answers: scentSummary(answers), candidates: [], context: '손님의 주거 환경에 맞춘 홈 프래그런스 블렌드를 짠다. 결과는 조향 레시피 영수증으로 인쇄된다.', recipe: { prefer: preferIds(scentRanked(answers)) } })}
     build={(answers, analysis) => {
-      const recipe = analysis?.recipe ? toRecipe(analysis.recipe, true) : scentRuleRecipe(answers)
+      const recipe = analysis?.recipe ? toRecipe(analysis.recipe, true, 'roomSpray') : scentRuleRecipe(answers)
       const result = scentResult(answers, recipe)
       return analysis ? applyAiAnalysis(result, analysis) : result
     }}

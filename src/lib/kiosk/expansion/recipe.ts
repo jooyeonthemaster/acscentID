@@ -12,8 +12,16 @@ export type Family = (typeof FAMILIES)[number]
 export const FAMILY_KO: Record<Family, string> = { citrus: '시트러스', floral: '플로럴', woody: '우디', musky: '머스크', fruity: '프루티', spicy: '스파이시' }
 export type FamilyWeights = Partial<Record<Family, number>>
 
-/** 레시피를 짜는 제품 — 퍼퓸 10ml(향료 2ml + 퍼퓸 베이스 8ml, 매장 키오스크 기본 제품과 같은 구성) */
-export const RECIPE_PRODUCT = { label: '퍼퓸 10ml', fragranceMl: 2, baseMl: 8 } as const
+/** 레시피를 짜는 제품 — 10ml(향료 2ml + 베이스 8ml, 매장 키오스크 기본 제품과 같은 구성)
+ *  ROOM!(우리 집 향 처방)은 현장에서 룸스프레이로 만들어 준다(2026-12-02 견적 26-252 · 운영계획(안) — 「룸스프레이 10ml 증정」).
+ *  성향 향수(MATE!) · MY HOME! 은 퍼퓸 그대로. */
+export const RECIPE_PRODUCTS = {
+  perfume: { label: '퍼퓸 10ml', item: '향수 10ml', base: '퍼퓸 베이스', fragranceMl: 2, baseMl: 8 },
+  roomSpray: { label: '룸스프레이 10ml', item: '룸스프레이 10ml', base: '룸스프레이 베이스', fragranceMl: 2, baseMl: 8 },
+} as const
+export type RecipeProduct = keyof typeof RECIPE_PRODUCTS
+/** 예전 이름 — 퍼퓸 10ml */
+export const RECIPE_PRODUCT = RECIPE_PRODUCTS.perfume
 /** 계량 환산 — 2026-10-22 사용자: "그람수와 미리수가 같게" → 1ml = 1g(매장 키오스크 기본 제품의 0.9 비중과 다르다) */
 const DENSITY = 1
 /** AI 에 넘기는 주향 후보 수 — 규칙 순위 위에서부터 */
@@ -40,6 +48,10 @@ export interface ScentRecipe {
   notes: RecipeNote[]
   product: string
   baseMl: number
+  /** 베이스 이름(퍼퓸 베이스 · 룸스프레이 베이스) — 예전 결과에는 없을 수 있어 recipeBase() 로 읽는다 */
+  base?: string
+  /** 조향 스태프가 만들어 줄 것(향수 10ml · 룸스프레이 10ml) */
+  item?: string
   /** AI 가 짠 레시피인지 — 아니면 규칙 기본 레시피 */
   ai: boolean
 }
@@ -111,17 +123,18 @@ export function validateRecipe(value: unknown, prefer: string[]): RawRecipe {
   return { name, story, notes }
 }
 
-export function toRecipe(raw: RawRecipe, ai: boolean): ScentRecipe {
-  return { name: raw.name, story: raw.story, notes: raw.notes.map((n) => note(n.id, n.ratio, n.reason)), product: RECIPE_PRODUCT.label, baseMl: RECIPE_PRODUCT.baseMl, ai }
+export function toRecipe(raw: RawRecipe, ai: boolean, kind: RecipeProduct = 'perfume'): ScentRecipe {
+  const p = RECIPE_PRODUCTS[kind]
+  return { name: raw.name, story: raw.story, notes: raw.notes.map((n) => note(n.id, n.ratio, n.reason)), product: p.label, baseMl: p.baseMl, base: p.base, item: p.item, ai }
 }
 
 /** AI 없이 — 규칙 1위를 주향, 다른 계열 중 가장 높은 것을 보조로 60/40 */
-export function ruleRecipe(ranked: Perfume[], name: string, story: string): ScentRecipe {
+export function ruleRecipe(ranked: Perfume[], name: string, story: string, kind: RecipeProduct = 'perfume'): ScentRecipe {
   const second = ranked.slice(1).find((p) => familyOf(p) !== familyOf(ranked[0])) ?? ranked[1]
   const picked: Perfume[] = [ranked[0], second]
   const ratios = [60, 40]
   const reasons = ['주향 — 답변과 가장 잘 맞는 향', '보조 — 분위기를 넓혀 주는 향']
-  return toRecipe({ name, story, notes: picked.map((p, i) => ({ id: p.id, ratio: ratios[i], reason: reasons[i] })) }, false)
+  return toRecipe({ name, story, notes: picked.map((p, i) => ({ id: p.id, ratio: ratios[i], reason: reasons[i] })) }, false, kind)
 }
 
 /** 화면·카드·영수증 공용 한 줄 — 'No.07 로즈' / '50% · 1.0ml (0.9g)' */
@@ -130,6 +143,8 @@ export const noteLabel = (n: RecipeNote) => `No.${n.no} ${n.name}`
 export const noteGrams = (n: RecipeNote) => `${n.g.toFixed(2)}g`
 export const noteDetail = (n: RecipeNote) => `${n.ratio}% · ${n.ml.toFixed(2)}ml`
 export const noteAmount = (n: RecipeNote) => `${noteGrams(n)} (${noteDetail(n)})`
-export const RECIPE_STEPS = ['레시피의 향료를 순서대로 계량해요.', '퍼퓸 베이스와 섞은 뒤 가볍게 흔들어요.', '서늘하고 어두운 곳에서 하루 이상 숙성하면 더 잘 어우러져요.']
-/** 2026-10-26 주거복지대전 제안서: 결과물은 '레시피 인쇄 + 향수 10ml 증정품' */
-export const RECIPE_COUNTER = '이 영수증을 조향 스태프에게 보여 주시면 레시피대로 향수 10ml를 만들어 드려요(증정).'
+/** 베이스 이름 — 예전 결과(base 없음)는 퍼퓸 베이스 */
+export const recipeBase = (r: Pick<ScentRecipe, 'base'>) => r.base ?? RECIPE_PRODUCTS.perfume.base
+export const recipeSteps = (r: Pick<ScentRecipe, 'base'>) => ['레시피의 향료를 순서대로 계량해요.', `${recipeBase(r)}와 섞은 뒤 가볍게 흔들어요.`, '서늘하고 어두운 곳에서 하루 이상 숙성하면 더 잘 어우러져요.']
+/** 2026-10-26 주거복지대전 제안서: 결과물은 '레시피 인쇄 + 10ml 증정품' — ROOM! 은 룸스프레이(2026-12-02) */
+export const recipeCounter = (r: Pick<ScentRecipe, 'item'>) => `이 영수증을 조향 스태프에게 보여 주시면 레시피대로 ${r.item ?? RECIPE_PRODUCTS.perfume.item}를 만들어 드려요(증정).`
