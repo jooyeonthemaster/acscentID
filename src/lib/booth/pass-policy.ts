@@ -15,7 +15,12 @@ const PASS_SETTINGS_MAX = Math.max(64, BOOTH_MODES.length * 2)
 /** 기기 설정의 pass 값 — 모드 id → 이용권 필요 여부 */
 export type BoothPassSettings = Record<string, boolean>
 
+/** 이용권 번호 단계 전체 끄기(2026-12-02 사용자 지시: 「모두, 카운터에서 받은 번호 입력하는 단계 없애줘」) — 어느 모드든 번호 없이 바로 촬영.
+ *  저장된 모드별 값(pass)은 지우지 않고 무시만 한다. 되살리려면 false 로(스토어 어드민의 모드별 버튼도 다시 보인다) */
+export const BOOTH_PASS_OFF = true
+
 export function passRequiredFor(modeId: string, pass?: BoothPassSettings | null): boolean {
+  if (BOOTH_PASS_OFF) return false
   return pass?.[modeId] ?? !PASS_FREE_BY_DEFAULT.has(modeId)
 }
 

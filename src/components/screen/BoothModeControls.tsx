@@ -8,7 +8,7 @@
 // (CSS 이름이 kiosk-mode-controls 인 것은 예전에 키오스크 운영 모드 부품과 같이 쓰던 이름이라서다)
 import { useState } from 'react'
 import { BOOTH_MODES, findBoothMode } from '@/lib/booth/modes'
-import { passRequiredFor } from '@/lib/booth/pass-policy'
+import { BOOTH_PASS_OFF, passRequiredFor } from '@/lib/booth/pass-policy'
 import { writeDeviceBoothMode } from '@/lib/booth/device-mode'
 import type { DeviceSettings } from '@/lib/screen-backgrounds/types'
 import './kiosk-mode-controls.css'
@@ -103,7 +103,7 @@ export function BoothModeControls({ value, sharedMode, deviceMode, pass, onSave,
         ))}
       </div>
       {done && <p className="kmc-done" role="status">{done}</p>}
-      <div className="kmc-saju" aria-label="이용권 번호">
+      {!BOOTH_PASS_OFF && <div className="kmc-saju" aria-label="이용권 번호">
         <b>이용권 번호 <small>모든 부스 공통</small></b>
         {BOOTH_MODES.map(mode => {
           const required = passRequiredFor(mode.id, pass)
@@ -121,7 +121,7 @@ export function BoothModeControls({ value, sharedMode, deviceMode, pass, onSave,
             </div>
           )
         })}
-      </div>
+      </div>}
       {error && <p className="kmc-error" role="alert">{error}</p>}
     </section>
   )
