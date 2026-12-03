@@ -26,6 +26,8 @@ export const PROGRAM_IDS = [
   'housing-policy',
   // 주거복지대전 「미래가족 상상」(운영계획(안) 2026-11-27) — 가족이 한 컷 → 나이 들기 엔진(ANSAN · LATER!)으로 10년 뒤 우리 집 가족사진 한 장 → 4×6 · QR(kind 'family')
   'housing-family',
+  // 주거복지대전 로봇 부스 새 안(2026-12-03) 「로봇 AI 주거복지 토정비결」 — 띠 · 명당 터로 올해 우리 집 괘 · 집 운 + HOME FIT! 정책 처방(kind 'tojeong', docs/housing-tojeong-booth.md)
+  'housing-tojeong',
 ] as const
 export type ProgramId = (typeof PROGRAM_IDS)[number]
 
@@ -36,8 +38,9 @@ export type ProgramId = (typeof PROGRAM_IDS)[number]
  * studio: 네 컷 연속 촬영 → 프레임 고르기 → 4×6 세로 한 장에 2×2(AI 없음, 기기 안 합성) — CHEESE! 스튜디오
  * policy: 문항 4개 → 한 컷 → 「미래의 내 집」 합성 사진 + 규칙이 고른 주거복지 정책 처방전(AI 는 글 두 줄) → 4×6 · QR(정책별 공식 안내) — 주거복지대전 HOME FIT!
  * family: 1~4명 한 컷 → 10년 뒤 우리 집 가족사진 한 장(나이 들기 엔진 /api/photobooth/timecapsule years [10]) → 4×6 · QR — 주거복지대전 미래가족 상상
+ * tojeong: 문항 5개(띠 · 나이대 · 가구 · 고민 · 명당 터) → 한 컷 → 「명당 우리 집」 합성 사진 + 괘사 · 집 운(AI 글) + HOME FIT! 규칙이 고른 정책 → 4×6 · QR — 주거복지대전 로봇 AI 주거복지 토정비결
  */
-export type ProgramKind = 'photo' | 'mv' | 'movie' | 'strip' | 'reading' | 'studio' | 'policy' | 'family'
+export type ProgramKind = 'photo' | 'mv' | 'movie' | 'strip' | 'reading' | 'studio' | 'policy' | 'family' | 'tojeong'
 
 export interface ProgramOption {
   id: string
@@ -804,6 +807,27 @@ export const PROGRAMS: ProgramDef[] = [
     creative: 'AI가 만든 합성 사진이에요. 정책은 고른 답에 맞춘 참고 안내이고, 자세한 자격은 마이홈포털에서 확인하세요',
     intro: '/assets/booth-programs/housing-policy.webp', script: 'Find your home fit', designs: ['처방전', '우리 집'],
     card: { tag: 'HOME FIT!', desc: '질문 네 개와 한 컷으로, 미래의 내 집 사진과 맞춤 주거복지 정책 처방전을 4×6 으로. QR 로 정책 공식 안내까지.', color: '#1f6f5c', badges: ['AI 합성', '정책 처방', '4×6 인화', 'QR'] },
+  },
+  // ───── 주거복지대전 로봇 부스 새 안(2026-12-03) — 「로봇 AI 주거복지 토정비결」: 배산임수 같은 풍수 낱말로 사주 느낌, 정책은 HOME FIT! 규칙 그대로 ─────
+  // 문항 · 괘 · 글 검사는 housing-tojeong.ts, 장면 housing-tojeong-scene.ts, 흐름 TojeongFlow.tsx, 인화 tojeong-print.ts. 화면 · 인화 크기는 HOME FIT! 과 같다(1280×720 · 4×6)
+  {
+    id: 'housing-tojeong', kind: 'tojeong', event: true, quiet: true, name: '로봇 AI 주거복지 토정비결', wordmark: '土亭秘訣',
+    // 받는 곳은 HOME FIT! 과 같은 모델(portrait.ts PORTRAIT_ATTEMPTS — Seedream 5.0 Flash → Gemini 2.5 Flash Image). 모델을 바꾸면 같이 바꾼다
+    consent: [
+      ['받는 곳', 'OpenRouter(미국)를 거쳐 ByteDance Seedream(중국), 안 되면 Google Gemini(미국)'],
+      ['쓰는 곳', '명당 우리 집 합성 사진 한 장 만들기 — 고른 답은 저장하지 않아요'],
+      ['보관', '휴대폰으로 받을 결과 사진만 7일, 그 뒤 지워져요'],
+    ],
+    headline: '2027 정미년,\n우리 집 운을 풀어 드려요', lead: '띠와 살고 싶은 명당을 고르고 한 컷 찍으면, 명당 우리 집 사진과 올해 집 운, 나에게 맞춘 주거복지 정책을 4×6 사진으로 뽑아 드려요',
+    steps: ['질문 5개', '촬영', '토정비결'], startCta: '토정비결 보기',
+    capture: { title: '명당 우리 집에 들어갈\n사진을 찍어요', hint: '얼굴과 어깨가 가이드 안에 들어오게 서 주세요', people: 1, shots: 1 },
+    options: { title: '', sub: '', cta: '', groups: [] },
+    generating: { title: '올해 우리 집 운을\n풀고 있어요', sub: '명당에 우리 집을 짓고, 괘를 풀고, 답에 맞는 주거복지 정책을 고르고 있어요', stages: ['괘 짓기', '명당 우리 집 짓는 중', '토정비결 완성'] },
+    result: { title: '2027 우리 집 토정비결', sub: '인화할 디자인을 골라 주세요' },
+    save: { title: '토정비결을 가져가세요', sub: '4×6 사진으로 인화하고, QR로 정책 안내를 휴대폰에 받아요' },
+    creative: '옛 토정비결 형식을 빌려 재미로 보는 풀이예요. 정책은 고른 답에 맞춘 참고 안내이고, 자세한 자격은 마이홈포털에서 확인하세요',
+    intro: '/assets/booth-programs/housing-tojeong.webp', script: '2027 丁未年', designs: ['목판본', '산가지 괘'],
+    card: { tag: '土亭秘訣', desc: '띠와 살고 싶은 명당을 고르고 한 컷 — 명당 우리 집 사진, 올해 우리 집 괘와 운, 맞춤 주거복지 정책을 4×6 으로. QR 로 정책 공식 안내까지.', color: '#9b2d24', badges: ['AI 합성', '토정비결', '정책 처방', '4×6 인화', 'QR'] },
   },
   // ───── 주거복지대전 미래가족 상상(운영계획(안) 2026-11-27) — 가족이 함께 한 컷 → 10년 뒤 우리 집 거실 가족사진(나이 들기 엔진) → 4×6 · QR ─────
   // 흐름 FamilyFlow.tsx, 인화 family-print.ts, 생성 /api/photobooth/timecapsule(program 'housing-family' · years [10] · 장면 home). 기존 FAMILY!(future-family — 성인 두 명 → 상상 속 가족)와 다른 프로그램

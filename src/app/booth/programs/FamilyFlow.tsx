@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 import { stripRetakeCopy, type StripResponse, type StripRetake } from '@/lib/booth/programs/timecapsule-strip'
 import { toRequestJpeg, type FlowCtx } from './flow'
 import { CaptureStep, SaveStep } from './PhotoFlow'
-import { loadFamilyPrintAssets, renderFamilyPrint } from './family-print'
+import { FAMILY_LATER_YEAR, FAMILY_NOW_YEAR, loadFamilyPrintAssets, renderFamilyPrint } from './family-print'
 import { Modal, PanelHead, Split, Stages, useElapsed } from './ui'
 import { loadImage } from './video'
 
@@ -67,15 +67,27 @@ export function FamilyFlow({ ctx }: { ctx: FlowCtx }) {
         />
       )}
       {step === 'result' && made && (
-        <Split className="pg-result hf-result" visual={<div className="pg-print-preview"><img src={made.prints[design]} alt="인화될 10년 뒤 가족사진" width={600} height={900} /></div>}>
+        // 목업 family-result — 왼쪽 펼친 옛 앨범(10년 뒤 큰 사진 · 오늘 작은 사진 · 한 줄 · 창작 안내), 오른쪽 디자인 두 장(앨범 · 우리 집 액자)
+        <Split
+          className="pg-result hf-result"
+          visual={
+            <div className="hf-album">
+              <div className="hf-book">
+                <figure className="hf-photo hf-photo--future"><img src={made.future} alt="10년 뒤 우리 가족" /><figcaption>10년 뒤 우리 가족, {FAMILY_LATER_YEAR}</figcaption></figure>
+                {shotUrls[0] && <figure className="hf-photo hf-photo--now"><img src={shotUrls[0]} alt="오늘 찍은 사진" /><figcaption>오늘의 우리, {FAMILY_NOW_YEAR}</figcaption></figure>}
+                <p className="hf-note">10년 뒤에도<br />우리 집에서 함께해요<b>{FAMILY_NOW_YEAR} → {FAMILY_LATER_YEAR}</b></p>
+              </div>
+              {program.creative && <p className="hf-notice">{program.creative}</p>}
+            </div>
+          }
+        >
           <PanelHead title={program.result.title} />
-          <figure className="hf-future"><img src={made.future} alt="10년 뒤 우리 가족" /></figure>
           <div className="pg-designs" role="radiogroup" aria-label="디자인">
             {made.prints.map((src, i) => (
               <button key={i} type="button" role="radio" aria-checked={design === i} className="pg-design" onClick={() => setDesign(i as 0 | 1)}>
-                <img src={src} alt="" width={120} height={180} />
+                <img src={src} alt="" width={152} height={228} />
                 <span>{program.designs[i]}</span>
-                {design === i && <i aria-hidden="true"><Check size={16} strokeWidth={3} /></i>}
+                {design === i && <i aria-hidden="true"><Check size={20} strokeWidth={3} /></i>}
               </button>
             ))}
           </div>
@@ -172,6 +184,7 @@ function Generate({ ctx, shot, shotUrl, onDone, onRetake, onBack }: {
       <PanelHead title={program.generating.title} />
       <div className="hp-wait" role="status" aria-live="polite">
         <p className="hp-elapsed">{elapsed}<span>초</span></p>
+        <p className="hf-gen-years">{FAMILY_NOW_YEAR} → {FAMILY_LATER_YEAR}, 우리 가족을 만나러 가요</p>
       </div>
       <Stages labels={program.generating.stages} active={stage} />
     </Split>

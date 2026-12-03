@@ -66,7 +66,8 @@ export function ExpansionFrame({ title, subtitle, onBack, children, actions, bus
 /** 사진을 쓰지 않는 체험(주거복지 내비게이터·성향 테스트) — 시작·도움말 문구와 사진 도구 미리 받기가 다르다 */
 const noPhoto = (id: string) => (NO_PHOTO_IDS as readonly string[]).includes(id)
 
-export function ExpansionStart({ id, headline, description, onStart, steps }: { id: ExpansionId; headline?: string; description?: string; onStart: () => void; steps?: [string, string, string] }) {
+/** panel — 그림과 시작 버튼을 한 판(.ex-start-panel)에 함께 담는다(ROOM! 2026-12-03 목업). 없으면 예전 그대로 그림 · 설명 · 단계 · 버튼 차례 */
+export function ExpansionStart({ id, headline, description, onStart, steps, panel }: { id: ExpansionId; headline?: string; description?: string; onStart: () => void; steps?: [string, string, string]; panel?: boolean }) {
   useKxScreen('start')
   const meta = EXPANSION_META[id]
   // 손님이 없는 첫 화면에서 사진을 읽을 도구를 천천히 받아 둔다(손님이 시작하면 멈추고, 필요한 순간에 이어 받는다)
@@ -76,18 +77,20 @@ export function ExpansionStart({ id, headline, description, onStart, steps }: { 
     const stops = [preloadVision(plan.subject === 'hand' ? 'hand' : 'faces'), ...(plan.outfit ? [preloadVision('hair')] : [])]
     return () => stops.forEach((stop) => stop())
   }, [id])
+  const hero = <div className="ex-hero">
+    {/* Artwork contains no interface text; every control is a real element. */}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={meta.hero} alt="" fetchPriority="high" />
+  </div>
+  const start = <PrimaryButton onClick={onStart}>체험 시작하기 <ArrowRight size={25} /></PrimaryButton>
   return <section className="ex-start" data-page="start" data-housing={id.startsWith('housing-') || undefined}>
     <header className="ex-start-top"><span>{meta.category} · INTERACTIVE EXPERIENCE</span><span>한국어</span></header>
     <h1 className="ex-wordmark" data-long={meta.tag.length > 6}>{meta.tag}</h1>
     <h2>{headline ?? meta.name}</h2>
-    <div className="ex-hero">
-      {/* Artwork contains no interface text; every control is a real element. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={meta.hero} alt="" fetchPriority="high" />
-    </div>
+    {panel ? <div className="ex-start-panel">{hero}{start}</div> : hero}
     <p className="ex-start-copy">{description ?? meta.note}</p>
     <div className="ex-start-steps">{(steps ?? ['사진 한 장', 'AI 분석', '바로 인쇄']).map((step, i) => <span key={step}>{`0${i + 1}. ${step}`}</span>)}</div>
-    <PrimaryButton onClick={onStart}>체험 시작하기 <ArrowRight size={25} /></PrimaryButton>
+    {!panel && start}
     <p className="ex-start-foot">화면을 터치해 나만의 이야기를 찾아보세요</p>
   </section>
 }

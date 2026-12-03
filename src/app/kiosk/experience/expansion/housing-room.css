@@ -1,0 +1,232 @@
+/* ═══ ROOM! 우리 집 향 처방(주거복지대전 키오스크, housing-scent) — 2026-12-03 목업 design-review/housing-mockups-20261203/type-v3/room-*
+   향 연구실 + 집 안 인테리어: 아이보리 바탕 · 세이지 · 딥 네이비 · 유리 판과 부드러운 빛. 처방전은 약방 라벨처럼.
+   글꼴 — 워드마크 · 숫자 hz-cormorant(Cormorant Garamond) · 한글 제목 hz-maru(마루부리) · 그 밖의 글 · 버튼 Pretendard(--font-heading-serif).
+   @font-face 는 src/app/booth/programs/housing-fonts.css(HousingModes.tsx 가 싣는다).
+   모든 규칙은 ROOM! 뿌리(.kx-root[data-expansion='housing-scent']) 아래에만 — 다른 체험은 그대로.
+   --kx-accent 는 ExperienceApp 이 체험 색으로 줄 안(style)에 넣으므로 !important 로 네이비. 560×996 안에서 스크롤 없이.
+   이 파일은 expansion.css 보다 먼저 실릴 수 있어(동적 불러오기) 색 변수 묶음은 .kx-root 를 두 번 써서 우선한다. */
+
+.kx-root.kx-root[data-expansion='housing-scent'] {
+  --room-ivory: #f6f3ec;
+  --room-paper: #fbf9f4;
+  --room-sage: #7c9a7e;
+  --room-sage-deep: #5e7d61;
+  --room-sage-soft: #c3d1c1;
+  --room-sage-pale: #dfe6db;
+  --room-navy: #1f3a5f;
+  --room-ink: #24303d;
+  --room-wordmark: 'hz-cormorant', 'Cormorant Garamond', 'Times New Roman', serif;
+  --room-head: 'hz-maru', var(--font-heading-serif), serif;
+  --room-ui: var(--font-heading-serif), 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', sans-serif;
+  --kx-accent: #1f3a5f !important;
+  --kx-bg: var(--room-ivory);
+  --kx-paper: var(--room-paper);
+  --kx-ink: var(--room-ink);
+  --kx-soft: #66707a;
+  --kx-line: var(--room-sage-soft);
+  --kx-accent-soft: #e6ebf1;
+  --kx-frame: transparent;
+  /* 아이보리 바탕에 창가 빛(오른쪽 위) · 세이지 잎 그늘(왼쪽 아래) */
+  background:
+    radial-gradient(120% 60% at 100% 0%, rgba(255, 250, 238, .95), transparent 60%),
+    radial-gradient(70% 45% at 0% 100%, rgba(124, 154, 126, .2), transparent 70%),
+    radial-gradient(60% 40% at 100% 80%, rgba(124, 154, 126, .12), transparent 70%),
+    linear-gradient(172deg, #fbf9f3 0%, var(--room-ivory) 48%, #eeefe7 100%);
+  color: var(--room-ink);
+  font-family: var(--room-ui);
+}
+/* 창살 그림자 같은 아주 옅은 빛 줄 */
+.kx-root[data-expansion='housing-scent'] .kx-stage::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background: repeating-linear-gradient(118deg, transparent 0 70px, rgba(255, 255, 255, .28) 70px 120px, transparent 120px 230px);
+  mask-image: linear-gradient(180deg, #000, transparent 65%);
+}
+.kx-root[data-expansion='housing-scent'] .ex-shell { position: relative; z-index: 1; }
+
+/* ── 버튼 — 둥근 알약 · Pretendard 700 · 네이비(앞으로) / 세이지(보조) ── */
+.kx-root[data-expansion='housing-scent'] .ex-button {
+  border-radius: 999px; border: 0; background: var(--room-navy); color: #fff;
+  font-family: var(--room-ui); font-weight: 700; font-size: 20px; letter-spacing: -.01em;
+  box-shadow: 0 10px 22px rgba(31, 58, 95, .24), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.kx-root[data-expansion='housing-scent'] .ex-button--secondary {
+  background: var(--room-sage-soft); color: var(--room-navy); border: 1.5px solid var(--room-navy);
+  box-shadow: 0 8px 18px rgba(31, 58, 95, .1);
+}
+.kx-root[data-expansion='housing-scent'] .ex-button:disabled { opacity: .3; box-shadow: none; }
+
+/* ── 첫 화면 — 큰 약방 라벨 워드마크 · 마루부리 제목 · 세이지 판에 그림과 시작 버튼 ── */
+.kx-root[data-expansion='housing-scent'] .ex-start { gap: 0; padding: 58px 30px 34px; overflow: hidden; }
+.kx-root[data-expansion='housing-scent'] .ex-start .ex-wordmark {
+  align-self: center; text-align: center; border: 0; padding: 0 0 0 .07em;
+  font-family: var(--room-wordmark); font-weight: 600; font-size: 108px; line-height: .95;
+  letter-spacing: .07em; color: var(--room-navy);
+}
+.kx-root[data-expansion='housing-scent'] .ex-start h2 {
+  align-self: center; text-align: center; max-width: 11em; margin: 26px auto 0; text-wrap: balance;
+  font-family: var(--room-head); font-weight: 600; font-size: 31px; line-height: 1.45; letter-spacing: -.02em; color: var(--room-ink);
+}
+.kx-root[data-expansion='housing-scent'] .ex-start-panel {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 22px; margin-top: 34px; padding: 18px 18px 22px;
+  border-radius: 30px; border: 1px solid rgba(255, 255, 255, .85);
+  background: linear-gradient(180deg, rgba(220, 228, 216, .92), rgba(226, 230, 222, .9));
+  box-shadow: 0 22px 44px rgba(52, 66, 56, .16), inset 0 1px 0 #fff;
+}
+/* 그림은 세이지 매트 안에 */
+.kx-root[data-expansion='housing-scent'] .ex-start .ex-hero {
+  flex: 1 1 auto; min-height: 0; max-height: none; padding: 12px; border-radius: 24px;
+  background: var(--room-sage-soft); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5);
+}
+.kx-root[data-expansion='housing-scent'] .ex-start .ex-hero img { border-radius: 16px; mix-blend-mode: normal; }
+.kx-root[data-expansion='housing-scent'] .ex-start-panel > .ex-button { flex-shrink: 0; margin: 0 6px; width: auto; align-self: stretch; min-height: 74px; font-size: 23px; }
+
+/* ── 고르기 · 결과 화면 틀 ── */
+.kx-root[data-expansion='housing-scent'] .ex-frame {
+  padding: 0 24px 24px;
+  /* 머리 띠 뒤 세이지 줄(목업) — 머리 위 8px · 머리 68px · 아래 14px */
+  background: linear-gradient(180deg, #b9c9b8 0 90px, transparent 90px);
+}
+/* 머리 — 네이비 띠 · 흰 워드마크 · 흰 동그라미 아이콘 */
+.kx-root[data-expansion='housing-scent'] .ex-top {
+  position: relative; margin: 8px -16px 0; min-height: 68px; padding: 8px 12px 8px 14px; border: 0; border-radius: 16px;
+  background: var(--room-navy); color: #fff; box-shadow: 0 8px 20px rgba(31, 58, 95, .22);
+}
+.kx-root[data-expansion='housing-scent'] .ex-mark {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); padding-left: .05em;
+  font-family: var(--room-wordmark); font-weight: 600; font-size: 36px; letter-spacing: .07em; color: #fff;
+}
+.kx-root[data-expansion='housing-scent'] .ex-top .ex-nav { color: #fff; font-family: var(--room-ui); font-weight: 600; font-size: 16px; }
+.kx-root[data-expansion='housing-scent'] .ex-top-tools { gap: 8px; }
+.kx-root[data-expansion='housing-scent'] .ex-top-tools .ex-nav { justify-content: center; min-width: 48px; width: 48px; height: 48px; border-radius: 50%; background: #fbf8f2; color: var(--room-navy); }
+.kx-root[data-expansion='housing-scent'] .ex-body { padding: 40px 0 10px; }
+
+/* 문항 제목 — 마루부리 600 가운데 · 고르는 방법(두 개까지)은 작은 세이지 글 */
+.kx-root[data-expansion='housing-scent'] .ex-heading { margin-bottom: 22px; text-align: center; }
+.kx-root[data-expansion='housing-scent'] .ex-title {
+  font-family: var(--room-head); font-weight: 600; font-size: 29px; line-height: 1.4; letter-spacing: -.02em; color: var(--room-navy);
+}
+.kx-root[data-expansion='housing-scent'] .ex-subtitle { margin-top: 6px; font-family: var(--room-ui); font-size: 16px; font-weight: 600; color: var(--room-sage-deep); }
+/* 진행 막대 — 지난 칸 네이비 · 남은 칸 세이지 */
+.kx-root[data-expansion='housing-scent'] .ex-progress { gap: 5px; margin: 0 6px 32px; }
+.kx-root[data-expansion='housing-scent'] .ex-progress span { height: 9px; background: var(--room-sage-soft); }
+.kx-root[data-expansion='housing-scent'] .ex-progress span[data-done] { background: var(--room-navy); }
+
+/* 그림 카드 — 상아 종이 · 세이지 테 · 그림은 안쪽 둥근 사진, 글자는 가운데. 고르면 네이비 테 + 체크 */
+.kx-root[data-expansion='housing-scent'] .ex-question { margin-bottom: 0; }
+.kx-root[data-expansion='housing-scent'] .ex-grid { gap: 20px 18px; padding: 0 4px; }
+.kx-root[data-expansion='housing-scent'] .ex-choice--art {
+  padding: 10px 10px 0; border: 2px solid var(--room-sage-soft); border-radius: 22px;
+  background: linear-gradient(180deg, #fdfbf7, var(--room-paper)); box-shadow: 0 6px 16px rgba(60, 72, 62, .08);
+}
+/* 그림 높이는 228px 까지 — 넓은 세로 화면(안드로이드 622×996)에서도 두 줄 + 「두 개까지」 글이 스크롤 없이 든다 */
+.kx-root[data-expansion='housing-scent'] .ex-choice-art { max-height: 228px; aspect-ratio: 1 / 1.04; border-radius: 15px; background: var(--room-sage-pale); }
+.kx-root[data-expansion='housing-scent'] .ex-choice--art .ex-choice-text { align-items: center; text-align: center; min-height: 58px; padding: 10px 4px 12px; background: none; }
+.kx-root[data-expansion='housing-scent'] .ex-choice--art b { font-family: var(--room-ui); font-weight: 500; font-size: 18px; color: var(--room-ink); letter-spacing: -.02em; }
+/* 체크 — 그림 오른쪽 위 모서리를 카드 색 테로 파낸 동그라미 */
+.kx-root[data-expansion='housing-scent'] .ex-choice--art .ex-choice-check {
+  top: 6px; right: 6px; width: 30px; height: 30px; background: #fff; border: 2px solid var(--room-sage-soft);
+  box-shadow: 0 0 0 5px var(--room-paper);
+}
+.kx-root[data-expansion='housing-scent'] .ex-choice--art[data-selected] {
+  border-color: var(--room-navy); background: linear-gradient(180deg, #fdfbf7, var(--room-paper));
+  box-shadow: 0 0 0 1.5px var(--room-navy), 0 12px 24px rgba(31, 58, 95, .18);
+}
+.kx-root[data-expansion='housing-scent'] .ex-choice--art[data-selected] .ex-choice-text { background: none; }
+.kx-root[data-expansion='housing-scent'] .ex-choice--art[data-selected] b { font-weight: 700; color: var(--room-navy); }
+.kx-root[data-expansion='housing-scent'] .ex-choice--art[data-selected] .ex-choice-check { background: var(--room-navy); border-color: var(--room-navy); color: #fff; }
+/* 선택지 다섯 · 여섯 개 — 세 칸 */
+.kx-root[data-expansion='housing-scent'] .ex-grid:has(> :nth-child(5)) { gap: 12px; padding: 0; }
+.kx-root[data-expansion='housing-scent'] .ex-grid:has(> :nth-child(5)) .ex-choice--art { padding: 8px 8px 0; border-radius: 18px; }
+.kx-root[data-expansion='housing-scent'] .ex-grid:has(> :nth-child(5)) .ex-choice-art { aspect-ratio: 1 / 1; border-radius: 12px; }
+.kx-root[data-expansion='housing-scent'] .ex-grid:has(> :nth-child(5)) .ex-choice--art .ex-choice-text { min-height: 62px; padding: 8px 2px 10px; }
+.kx-root[data-expansion='housing-scent'] .ex-grid:has(> :nth-child(5)) .ex-choice--art b { font-size: 15.5px; line-height: 1.35; }
+.kx-root[data-expansion='housing-scent'] .ex-grid:has(> :nth-child(5)) .ex-choice--art .ex-choice-check { width: 26px; height: 26px; top: 4px; right: 4px; box-shadow: 0 0 0 4px var(--room-paper); }
+.kx-root[data-expansion='housing-scent'] .ex-alert { border-radius: 14px; font-family: var(--room-ui); }
+
+/* 바닥 버튼 줄 — 선 없이 바탕 그대로 */
+.kx-root[data-expansion='housing-scent'] .ex-actions { padding-top: 12px; border-top: 0; background: none; gap: 14px; }
+.kx-root[data-expansion='housing-scent'] .ex-actions > * { flex: 0 0 calc(50% - 7px); min-height: 66px; }
+/* 버튼 하나(블렌딩 대기의 「기다리지 않고 …」) — 오른쪽 그대로, 글이 한 줄에 들도록 폭만 늘린다 */
+.kx-root[data-expansion='housing-scent'] .ex-actions > .ex-button--secondary:only-child { flex: 0 1 auto; width: auto; padding: 14px 30px; font-size: 18px; }
+
+/* ── 결과 — 밝은 머리(이전은 알약 테) · 향 이름은 큰 마루부리 Light · 유리 판 위에 그림과 처방전 ── */
+.kx-root[data-expansion='housing-scent'] .ex-frame:has(.ex-room-result) { background: none; }
+.kx-root[data-expansion='housing-scent'] .ex-frame:has(.ex-room-result) .ex-top {
+  margin: 8px -8px 0; background: none; color: var(--room-navy); box-shadow: none; border-radius: 0;
+  border-bottom: 1px solid rgba(124, 154, 126, .45);
+}
+.kx-root[data-expansion='housing-scent'] .ex-frame:has(.ex-room-result) .ex-mark { color: var(--room-navy); }
+.kx-root[data-expansion='housing-scent'] .ex-frame:has(.ex-room-result) .ex-top .ex-nav { color: var(--room-navy); background: none; }
+.kx-root[data-expansion='housing-scent'] .ex-frame:has(.ex-room-result) .ex-top > .ex-nav:first-child { min-height: 42px; padding: 0 16px; border: 1.5px solid var(--room-navy); border-radius: 999px; }
+.kx-root[data-expansion='housing-scent'] .ex-frame:has(.ex-room-result) .ex-top > .ex-nav:first-child svg { display: none; }
+.kx-root[data-expansion='housing-scent'] .ex-frame:has(.ex-room-result) .ex-body { padding-top: 22px; }
+.kx-root[data-expansion='housing-scent'] .ex-frame:has(.ex-room-result) .ex-heading { margin-bottom: 18px; }
+.kx-root[data-expansion='housing-scent'] .ex-frame:has(.ex-room-result) .ex-title { font-weight: 300; font-size: 40px; line-height: 1.25; letter-spacing: -.01em; }
+
+.kx-root[data-expansion='housing-scent'] .ex-room-result {
+  display: grid; gap: 14px; margin: 0 10px; padding: 14px; border-radius: 24px;
+  border: 1.5px solid rgba(255, 255, 255, .9);
+  background: linear-gradient(160deg, rgba(255, 255, 255, .62), rgba(236, 240, 233, .5));
+  box-shadow: 0 24px 46px rgba(52, 66, 56, .14), inset 0 1px 0 #fff, inset 0 0 0 1px rgba(124, 154, 126, .18);
+  backdrop-filter: blur(6px);
+}
+.kx-root[data-expansion='housing-scent'] .ex-room-art { aspect-ratio: 1.95 / 1; border-radius: 14px; box-shadow: 0 6px 14px rgba(0, 0, 0, .08); }
+
+/* 처방전 — 모서리를 오목하게 판 종이 · 안쪽 가는 테 */
+.kx-root[data-expansion='housing-scent'] .ex-room-rx {
+  --rx-paper: #f8f6f0; --rx-cut: 14px;
+  position: relative; padding: 20px 26px 18px; color: var(--room-ink);
+  background:
+    radial-gradient(circle at 0 0, transparent var(--rx-cut), var(--rx-paper) calc(var(--rx-cut) + .5px)) top left / 51% 51% no-repeat,
+    radial-gradient(circle at 100% 0, transparent var(--rx-cut), var(--rx-paper) calc(var(--rx-cut) + .5px)) top right / 51% 51% no-repeat,
+    radial-gradient(circle at 0 100%, transparent var(--rx-cut), var(--rx-paper) calc(var(--rx-cut) + .5px)) bottom left / 51% 51% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent var(--rx-cut), var(--rx-paper) calc(var(--rx-cut) + .5px)) bottom right / 51% 51% no-repeat;
+  filter: drop-shadow(0 4px 10px rgba(60, 60, 50, .1));
+}
+.kx-root[data-expansion='housing-scent'] .ex-room-rx::before {
+  content: ''; position: absolute; inset: 9px; border: 1px solid #c9c3b6; border-radius: 3px; pointer-events: none;
+}
+.kx-root[data-expansion='housing-scent'] .ex-room-rx h3 {
+  margin: 0 0 4px; padding-bottom: 12px; border-bottom: 1px solid #d9d4c9; text-align: center;
+  font-family: var(--room-head); font-weight: 600; font-size: 21px; letter-spacing: -.01em; color: var(--room-ink);
+}
+.kx-root[data-expansion='housing-scent'] .ex-room-rx ul { display: grid; }
+.kx-root[data-expansion='housing-scent'] .ex-room-rx li {
+  display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 6px 12px; padding: 14px 0 16px;
+}
+.kx-root[data-expansion='housing-scent'] .ex-room-rx li + li { border-top: 1px solid #e2ddd2; }
+.kx-root[data-expansion='housing-scent'] .ex-room-rx-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kx-root[data-expansion='housing-scent'] .ex-room-rx-name b { font-family: var(--room-ui); font-weight: 600; font-size: 20px; letter-spacing: -.02em; }
+.kx-root[data-expansion='housing-scent'] .ex-room-rx-name em,
+.kx-root[data-expansion='housing-scent'] .ex-room-rx-g,
+.kx-root[data-expansion='housing-scent'] .ex-room-rx-bar span,
+.kx-root[data-expansion='housing-scent'] .ex-room-rx-base em {
+  font-family: var(--room-wordmark); font-variant-numeric: lining-nums; letter-spacing: 0;
+}
+.kx-root[data-expansion='housing-scent'] .ex-room-rx-name em { font-weight: 600; font-size: 26px; line-height: 1; color: var(--room-sage-deep); margin-right: 2px; }
+.kx-root[data-expansion='housing-scent'] .ex-room-rx-name small { font-size: 14px; font-weight: 500; color: #7d7468; }
+.kx-root[data-expansion='housing-scent'] .ex-room-rx-g { font-weight: 600; font-size: 44px; line-height: .9; color: var(--room-sage); }
+/* 비율 막대 — 오목한 홈에 네이비 알약, 숫자는 끝 안쪽 */
+.kx-root[data-expansion='housing-scent'] .ex-room-rx-bar {
+  grid-column: 1 / -1; display: block; height: 30px; margin-top: 6px; border-radius: 99px;
+  background: #ebe8e1; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .12);
+}
+.kx-root[data-expansion='housing-scent'] .ex-room-rx-bar i {
+  display: flex; align-items: center; justify-content: flex-end; height: 100%; min-width: 64px; padding-right: 14px; border-radius: inherit;
+  background: linear-gradient(180deg, #2b4a73, var(--room-navy) 60%); box-shadow: 0 3px 10px rgba(31, 58, 95, .35);
+}
+.kx-root[data-expansion='housing-scent'] .ex-room-rx-bar span { font-weight: 600; font-size: 18px; color: #fff; }
+.kx-root[data-expansion='housing-scent'] .ex-room-rx-base {
+  margin-top: 2px; padding-top: 14px; border-top: 1px solid #d9d4c9; text-align: center;
+  font-family: var(--room-ui); font-weight: 500; font-size: 18px; color: var(--room-ink);
+}
+.kx-root[data-expansion='housing-scent'] .ex-room-rx-base em { font-weight: 600; font-size: 22px; margin-left: 2px; }
+
+/* ── 블렌딩 기다리는 화면 · 창 — 같은 글꼴과 색 ── */
+.kx-root[data-expansion='housing-scent'] .ex-art-wait img { border-radius: 26px; border: 12px solid var(--room-sage-pale); box-shadow: 0 18px 36px rgba(52, 66, 56, .16); max-width: 400px; }
+.kx-root[data-expansion='housing-scent'] .ex-art-wait h2 { font-family: var(--room-head); font-weight: 600; font-size: 27px; color: var(--room-navy); }
+.kx-root[data-expansion='housing-scent'] .ex-art-dots i { background: var(--room-sage-soft); }
+.kx-root[data-expansion='housing-scent'] .ex-art-dots i[data-on] { background: var(--room-navy); }
+.kx-root[data-expansion='housing-scent'] .ex-dialog { border-radius: 24px; background: var(--room-ivory); }
+.kx-root[data-expansion='housing-scent'] .ex-dialog h2 { font-family: var(--room-head); font-weight: 600; color: var(--room-navy); }
+.kx-root[data-expansion='housing-scent'] .ex-dialog .ex-button { flex: none; }

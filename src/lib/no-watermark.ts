@@ -2,7 +2,7 @@
 // 주거복지대전 AI 체험존 5종(2026-12-02 사용자 지시: 주거 데모는 워터마크 없이) — 포토부스 4종(/booth?mode=…) · ROOM! 키오스크(/kiosk?mode=…)
 
 export const NO_WATERMARK_MODES: ReadonlySet<string> = new Set([
-  'housing-policy', 'housing-movein', 'housing-2046', 'housing-family', // 포토부스(src/lib/booth/housing-demo.ts)
+  'housing-policy', 'housing-movein', 'housing-2046', 'housing-family', 'housing-tojeong', // 포토부스(src/lib/booth/housing-demo.ts)
   'studio-housing-scent', // ROOM! 키오스크
 ])
 

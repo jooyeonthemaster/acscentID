@@ -1,0 +1,25 @@
+/* 주거복지대전 5종 글꼴(2026-12-03 「폰트가 너무 다 구리다」 → 목업 design-review/housing-mockups-20261203/type-v3 · 글꼴견본).
+   모두 저장소 public/fonts 의 원본 파일 — next/font 판은 한글을 글자 묶음별로 나눠 받아 캔버스(인화)에서 기본 글꼴이 섞인다.
+   인화(캔버스)는 같은 파일을 housing-fonts.ts 가 FontFace 로 받는다 — 이름(hz-*)을 두 곳에서 같게 둔다.
+   프로그램별 짝: 토정비결 A — hz-chiron(한자 목판 명조) · hz-songmyung(한글 제목) · hz-gowun(본문 · 버튼)
+                 MOVE IN! — hz-syne(워드마크) · hz-suit(한글) · hz-cormorant-i(영문 꾸밈)
+                 2046! — hz-wanted(워드마크 · 한글) · hz-orbit(주민 카드 칸)
+                 FAMILY! — hz-bodoni(워드마크 · 연도) · hz-gowun(한글 제목 · 본문) · hz-pen(사진 손글씨) · Pretendard(버튼)
+                 ROOM! — hz-cormorant(워드마크 · 숫자) · hz-maru(한글 제목) · Pretendard(UI) */
+@font-face { font-family: 'hz-chiron'; src: url('/fonts/housing/chiron-sung-hk-tojeong.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: 'hz-songmyung'; src: url('/fonts/brush/song-myung.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'hz-gowun'; src: url('/fonts/card/gowun-batang-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'hz-gowun'; src: url('/fonts/card/gowun-batang-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'hz-syne'; src: url('/fonts/syne/Syne-Variable.woff2') format('woff2'); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: 'hz-suit'; src: url('/fonts/ui/suit/400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'hz-suit'; src: url('/fonts/ui/suit/700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'hz-cormorant'; src: url('/fonts/cormorant-garamond/CormorantGaramond-latin.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: 'hz-cormorant-i'; src: url('/fonts/cormorant-garamond/CormorantGaramond-italic-latin.woff2') format('woff2'); font-weight: 300 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'hz-wanted'; src: url('/fonts/wanted-sans/WantedSansVariable.woff2') format('woff2'); font-weight: 400 1000; font-display: swap; }
+@font-face { font-family: 'hz-orbit'; src: url('/fonts/ui/orbit/400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'hz-bodoni'; src: url('/fonts/bodoni-moda/BodoniModa-latin.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'hz-pen'; src: url('/fonts/ui/nanum-pen/400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'hz-maru'; src: url('/fonts/housing/maruburi-light.woff2') format('woff2'); font-weight: 300; font-display: swap; }
+@font-face { font-family: 'hz-maru'; src: url('/fonts/housing/maruburi-regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'hz-maru'; src: url('/fonts/housing/maruburi-semibold.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'hz-maru'; src: url('/fonts/housing/maruburi-bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }

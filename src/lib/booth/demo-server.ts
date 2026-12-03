@@ -9,8 +9,8 @@ import { IdolError, issueIdolTicket, readIdolTicket } from './idol-generate'
 export const DEMO_TICKET_OWNER = 'demo'
 export const DEMO_DAILY_LIMIT = 40
 const DEMO_PER_MINUTE = 3
-/** 데모 상한(1분 3장 · 하루 40장)을 세지 않는 프로그램 — 주거복지대전 4종(2026-12-02 사용자 지시). 비용은 키의 월 한도로만 묶인다 */
-const UNCAPPED_DEMO_PROGRAMS: ReadonlySet<string> = new Set(['housing-policy', 'housing-movein', 'housing-2046', 'housing-family'])
+/** 데모 상한(1분 3장 · 하루 40장)을 세지 않는 프로그램 — 주거복지대전 4종(2026-12-02 사용자 지시) + 로봇 부스 새 안 토정비결(2026-12-03). 비용은 키의 월 한도로만 묶인다 */
+const UNCAPPED_DEMO_PROGRAMS: ReadonlySet<string> = new Set(['housing-policy', 'housing-movein', 'housing-2046', 'housing-family', 'housing-tojeong'])
 
 const BUCKET = 'screen-background-settings'
 const usagePath = (day: string) => `booth-demo/usage-${day}.json`

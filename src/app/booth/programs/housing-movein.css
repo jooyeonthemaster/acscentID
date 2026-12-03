@@ -1,0 +1,249 @@
+/* MOVE IN! 입주 기념사진(housing-movein) 화면 — 2026-12-03 개편(목업 design-review/housing-mockups-20261203/type-v3/movein-*.jpg). 글꼴은 housing-fonts.css. programs.css 의 같은 프로그램 규칙보다 뒤에 불러와 덮는다(ProgramApp.tsx).
+   이삿날 알림 카드 — 따뜻한 흰색 · 옅은 참나무, 하늘색 #2F6FB0 · 해 노랑 #F2B33D, 손으로 그린 선(집 · 문 · 열쇠). 꽃가루 없이 담백하게, 둥근 카드 · 알약 버튼.
+   글꼴: 워드마크 hz-syne 800(하늘색, 「!」만 노랑) · 한글 전부 hz-suit(제목 · 버튼 700, 본문 400) · 작은 영어 꾸밈 hz-cormorant-i.
+   화면 마크업(PhotoFlow · ProgramApp)은 다른 프로그램과 같이 쓰므로 고치지 않고 CSS 만으로 맞춘다 — 시작 화면은 오른쪽 패널을 큰 크림 카드로 펴고 사진 · 글 · 버튼을 그 위에 놓는다.
+   앞으로 가는 버튼은 모든 화면에서 같은 자리(무대 x 971 · y 611 · 260×64, programs.css data-quiet 고정 배치). */
+
+.pg[data-program='housing-movein'] {
+  --mi-blue: #2f6fb0;
+  --mi-blue-soft: #4f86c6;
+  --mi-yellow: #f2b33d;
+  --mi-navy: #1d3a66;
+  --mi-cream: #fffbf3;
+  --mi-tan: #e2c7a0;
+  --mi-brown: #9a6a38;
+  --pg-bg: #faf3e8; --pg-ink: var(--mi-navy); --pg-muted: #5d7391; --pg-accent: var(--mi-blue); --pg-on-accent: #fff;
+  --pg-surface: var(--mi-cream); --pg-line: #e6d6bd; --pg-radius: 18px;
+  --pg-head: 'hz-suit', 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
+  --pg-display: 'hz-syne', 'Pretendard', sans-serif; --pg-display-weight: 800;
+  --pg-photo-border: none; --pg-photo-shadow: 0 14px 30px rgba(110, 72, 30, 0.22);
+  font-family: 'hz-suit', 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
+
+  /* 손으로 그린 선 그림(집 · 문 · 열쇠 · 실 꼬임 · 햇살 선) */
+  --mi-house: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 132' fill='none' stroke='%234f86c6' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 66 Q44 36 80 8 Q117 37 155 63'/%3E%3Cpath d='M15 71 L80 20 L146 68'/%3E%3Cpath d='M112 34 L113 12 L128 13 L127 46'/%3E%3Cpath d='M24 62 Q23 94 24 125 M137 61 Q138 93 137 125'/%3E%3Cpath d='M10 125 Q80 122 152 126'/%3E%3Cpath d='M46 125 L46 86 Q46 80 52 80 L67 80 Q73 80 73 86 L73 125'/%3E%3Cpath d='M66 104 l.1 0' stroke-width='5'/%3E%3Cpath d='M92 79 L123 78 L123 105 L92 106 Z M107.5 78.5 L107.5 105.5 M92 92 L123 91.5'/%3E%3C/svg%3E");
+  --mi-door: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 162' fill='none' stroke='%23f2b33d' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 156 L10 16 L76 6 L76 156'/%3E%3Cpath d='M76 6 L98 18 L98 150 L76 156'/%3E%3Cpath d='M20 156 L20 26 L66 18 L66 156'/%3E%3Cpath d='M27 40 L59 35 L59 76 L27 79 Z M27 92 L59 90 L59 140 L27 141 Z'/%3E%3Cpath d='M60 85 l.1 0' stroke-width='6'/%3E%3Cpath d='M2 158 L106 158'/%3E%3C/svg%3E");
+  --mi-key: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 130 84' fill='none' stroke='%23f2b33d' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='24' cy='26' r='16'/%3E%3Ccircle cx='24' cy='26' r='5'/%3E%3Ccircle cx='42' cy='22' r='10'/%3E%3Cpath d='M37 36 L116 72'/%3E%3Cpath d='M93 62 L88 73 M103 66 L99 77 M113 71 L110 79'/%3E%3C/svg%3E");
+  --mi-swirl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 130 232' fill='none' stroke='%23fff6e6' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M124 14 Q84 18 66 46 Q52 72 74 78 Q96 80 90 58 Q82 36 52 54 Q18 78 14 140 Q12 190 26 226'/%3E%3C/svg%3E");
+  --mi-rays: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 200' fill='none' stroke='%23f2b33d' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M112 6 Q96 70 30 128'/%3E%3Cpath d='M102 96 Q84 130 48 150'/%3E%3Cpath d='M70 170 L42 184 M96 162 L76 174'/%3E%3C/svg%3E");
+  /* 나뭇결 — 시작 화면 참나무 바탕 · 액자 테 · 다른 화면의 옅은 결 */
+  --mi-wood: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1280' height='720'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0022 .042' numOctaves='4' seed='11'/%3E%3CfeColorMatrix values='.34 0 0 0 .66 .32 0 0 0 .47 .26 0 0 0 .27 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='1280' height='720' filter='url(%23w)'/%3E%3C/svg%3E");
+  --mi-oak: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .08' numOctaves='3' seed='5'/%3E%3CfeColorMatrix values='.3 0 0 0 .75 .3 0 0 0 .58 .26 0 0 0 .38 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='600' height='400' filter='url(%23w)'/%3E%3C/svg%3E");
+  --mi-wood-pale: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1280' height='720'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.002 .05' numOctaves='3' seed='3'/%3E%3CfeColorMatrix values='.09 0 0 0 .935 .09 0 0 0 .895 .09 0 0 0 .83 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='1280' height='720' filter='url(%23w)'/%3E%3C/svg%3E");
+  /* 찢은 종이 가장자리(시작 화면 예시 사진) */
+  --mi-ragged: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='420' viewBox='0 0 600 420' preserveAspectRatio='none'%3E%3Cfilter id='r'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.11' numOctaves='2' seed='4'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='12' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3Crect x='7' y='7' width='586' height='406' filter='url(%23r)'/%3E%3C/svg%3E");
+  /* 진행 화면 바탕에 옅게 흩어진 선 그림(목업 결과 화면) */
+  --mi-scatter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1280' height='720' fill='none' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cdefs%3E%3Cg id='h'%3E%3Cpath d='M5 66 L80 8 L155 63 M15 71 L80 20 L146 68 M112 34 L113 12 L128 13 L127 46 M24 62 L24 125 M137 61 L137 125 M10 125 L152 126 M46 125 L46 86 Q46 80 52 80 L67 80 Q73 80 73 86 L73 125 M92 79 L123 78 L123 105 L92 106 Z M107.5 78.5 L107.5 105.5 M92 92 L123 91.5'/%3E%3C/g%3E%3Cg id='d'%3E%3Cpath d='M10 156 L10 16 L76 6 L76 156 M76 6 L98 18 L98 150 L76 156 M20 156 L20 26 L66 18 L66 156 M27 40 L59 35 L59 76 L27 79 Z M27 92 L59 90 L59 140 L27 141 Z'/%3E%3C/g%3E%3Cg id='k'%3E%3Ccircle cx='24' cy='26' r='16'/%3E%3Ccircle cx='24' cy='26' r='5'/%3E%3Cpath d='M37 36 L116 72 M93 62 L88 73 M103 66 L99 77'/%3E%3C/g%3E%3C/defs%3E%3Cg stroke='%237fa8d6' opacity='.5'%3E%3Cuse href='%23h' transform='translate(-40 250) scale(.9)'/%3E%3Cuse href='%23h' transform='translate(600 560) scale(.85)'/%3E%3Cuse href='%23h' transform='translate(1200 330) scale(.7)'/%3E%3C/g%3E%3Cg stroke='%23f2b33d' opacity='.5'%3E%3Cuse href='%23d' transform='translate(610 150) scale(.8)'/%3E%3Cuse href='%23k' transform='translate(-10 470) scale(.9)'/%3E%3Cuse href='%23k' transform='translate(640 380) scale(.7)'/%3E%3Cuse href='%23d' transform='translate(30 600) scale(.6)'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* ── 무대 바탕 — 시작은 참나무 책상, 나머지는 따뜻한 흰 바탕 + 옅은 나뭇결 + 흩어진 선 그림 + 아래 마루 ── */
+.pg[data-program='housing-movein'] .pg-stage {
+  background:
+    linear-gradient(180deg, transparent calc(100% - 24px), #e8cda6 calc(100% - 24px), #dfc095),
+    var(--mi-scatter) 0 0 / 1280px 720px no-repeat,
+    radial-gradient(ellipse 60% 50% at 96% 0%, rgba(205, 222, 240, 0.7), transparent 70%),
+    var(--mi-wood-pale) 0 0 / cover;
+}
+.pg[data-program='housing-movein'] .pg-stage:has(.pg-start) {
+  background:
+    var(--mi-house) 178px 82px / 158px 130px no-repeat,
+    var(--mi-swirl) 58px 136px / 92px 164px no-repeat,
+    var(--mi-door) 1012px 84px / 104px 152px no-repeat,
+    var(--mi-key) 1118px 128px / 92px 60px no-repeat,
+    var(--mi-rays) 1180px 400px / 84px 140px no-repeat,
+    var(--mi-rays) 990px 650px / 70px 116px no-repeat,
+    radial-gradient(ellipse 55% 60% at 8% 0%, rgba(255, 244, 220, 0.55), transparent 70%),
+    var(--mi-wood) 0 0 / cover;
+}
+
+/* ── 제목줄 — 처음으로 · 도움말은 크림 알약, 워드마크는 Syne(「!」만 노랑) ── */
+.pg[data-program='housing-movein'] .pg-icon-btn {
+  min-height: 50px; padding: 0 18px 0 14px; border-radius: 999px; background: var(--mi-cream); border: 2px solid #cfdcea;
+  color: var(--mi-navy); font-size: 16px; font-weight: 700; box-shadow: 0 2px 6px rgba(80, 60, 30, 0.08);
+}
+.pg[data-program='housing-movein'] .pg-top > .pg-icon-btn:last-child { margin-left: auto; }
+/* 「MOVE IN!」의 「!」만 노랑 — 글자 칸 오른쪽 끝 0.38em(Syne 800 의 「!」 폭)만 노랑으로 칠한다 */
+.pg[data-program='housing-movein'] .pg-wordmark {
+  display: inline-block; font-family: 'hz-syne', 'Pretendard', sans-serif; font-weight: 800; line-height: 1; letter-spacing: -0.01em;
+  color: transparent; -webkit-text-fill-color: transparent;
+  background: linear-gradient(90deg, var(--mi-blue) calc(100% - 0.38em), var(--mi-yellow) calc(100% - 0.38em)); -webkit-background-clip: text; background-clip: text;
+}
+.pg[data-program='housing-movein'] .pg-wordmark--sm { font-size: 29px; }
+.pg[data-program='housing-movein'] .pg-top-mid { position: relative; align-self: stretch; align-items: center; gap: 12px; padding: 0 0 14px 6px; }
+.pg[data-program='housing-movein'] .pg-top-name { font-size: 17px; font-weight: 700; color: var(--mi-navy); letter-spacing: -0.02em; }
+.pg[data-program='housing-movein'] .pg-top-mid::after {
+  content: 'Welcome home'; position: absolute; left: 8px; bottom: 3px;
+  font-family: 'hz-cormorant-i', Georgia, serif; font-weight: 500; font-size: 19px; line-height: 1; color: var(--mi-brown); letter-spacing: 0.01em;
+}
+/* 단계 — 선으로 잇고 지금 단계만 파란 알약 */
+.pg[data-program='housing-movein'] .pg-dots { gap: 26px; }
+.pg[data-program='housing-movein'] .pg-dots li { position: relative; height: 40px; padding: 0 14px 0 8px; gap: 8px; font-size: 15px; font-weight: 700; color: #6a84a6; letter-spacing: -0.02em; }
+.pg[data-program='housing-movein'] .pg-dots li + li::before { content: ''; position: absolute; right: calc(100% + 2px); top: 50%; width: 22px; height: 2px; border-radius: 2px; background: #9fbcdc; }
+.pg[data-program='housing-movein'] .pg-dots li i { width: 26px; height: 26px; font-size: 14px; font-weight: 700; border-width: 2px; }
+.pg[data-program='housing-movein'] .pg-dots li[data-state='done'] { color: var(--mi-blue); }
+.pg[data-program='housing-movein'] .pg-dots li[data-state='active'] { background: var(--mi-blue); color: #fff; box-shadow: 0 3px 8px rgba(47, 111, 176, 0.3); }
+
+/* ── 공통 — 크림 카드 패널 · 알약 버튼 ── */
+.pg[data-program='housing-movein'] .pg-panel {
+  border: 1px solid transparent; border-radius: 28px; background: var(--mi-cream);
+  box-shadow: 0 0 0 1px rgba(214, 190, 152, 0.55), 0 16px 36px rgba(140, 96, 40, 0.14);
+}
+.pg[data-program='housing-movein'] .pg-head h2 { font-family: 'hz-suit', sans-serif; font-size: 32px; font-weight: 700; letter-spacing: -0.035em; color: var(--mi-navy); line-height: 1.25; }
+.pg[data-program='housing-movein'] .pg-btn { border-radius: 999px; font-weight: 700; letter-spacing: -0.02em; }
+.pg[data-program='housing-movein'] .pg-btn--accent { background: var(--mi-blue); box-shadow: 0 4px 0 #24598f, 0 10px 18px rgba(47, 111, 176, 0.22); }
+.pg[data-program='housing-movein'] .pg-btn--line { background: #fffaf0; border: 2px solid var(--mi-tan); color: var(--mi-navy); }
+.pg[data-program='housing-movein'] .pg-btn:disabled { box-shadow: none; }
+/* 버튼 끝 화살표 — SUIT 의 →는 꺾쇠처럼 보여 Pretendard 로 */
+.pg[data-program='housing-movein'] .pg-btn > span[aria-hidden='true'] { font-family: 'Pretendard', sans-serif; font-weight: 700; }
+
+/* 사진 칸(카메라 · 찍은 사진 · 만드는 중) — 둥근 참나무 액자 */
+.pg[data-program='housing-movein'] .pg-cam,
+.pg[data-program='housing-movein'] .pg-photo-frame {
+  border: 14px solid transparent; border-radius: 30px;
+  background: linear-gradient(#26292e, #26292e) padding-box, var(--mi-oak) 0 0 / 1280px 720px border-box;
+  box-shadow: inset 0 0 0 2px rgba(150, 100, 50, 0.35), 0 16px 32px rgba(120, 80, 30, 0.22), 0 0 0 1px rgba(170, 120, 60, 0.35);
+}
+.pg[data-program='housing-movein'] .pg-cam > img,
+.pg[data-program='housing-movein'] .pg-photo-frame img { border-radius: 16px; }
+.pg[data-program='housing-movein'] .pg-cam-ready { background: rgba(255, 251, 243, 0.92); color: var(--mi-navy); font-size: 14px; }
+.pg[data-program='housing-movein'] .pg-guide--group { border-color: rgba(255, 251, 243, 0.85); border-radius: 22px; }
+.pg[data-program='housing-movein'] .pg-cam-retake { border-radius: 999px; background: rgba(255, 251, 243, 0.94); color: var(--mi-navy); }
+.pg[data-program='housing-movein'] .pg-count { color: #fff; text-shadow: 0 6px 30px rgba(29, 58, 102, 0.5); font-size: 200px; }
+.pg[data-program='housing-movein'] .pg-scan > i { border-radius: 30px; }
+
+/* 촬영 — 동의 한 줄은 옅은 하늘색 쪽지 */
+.pg[data-program='housing-movein'] .pg-panel > .pg-consent-line { background: #eef4fb; border-left-color: var(--mi-blue); color: var(--mi-navy); font-weight: 400; font-size: 17px; }
+.pg[data-program='housing-movein'] .pg-warn { border-radius: 14px; background: #fff4d9; color: #6b4a00; }
+
+/* ── 시작 — 참나무 책상 위 크림 카드: 왼쪽 찢은 종이 예시 사진, 오른쪽 제목 · 세 단계, 노란 알약 버튼이 카드 아래로 걸친다 ── */
+.pg[data-program='housing-movein'] .pg-stage:has(.pg-start) .pg-top { z-index: 1; }
+.pg[data-program='housing-movein'] .pg-stage:has(.pg-start) .pg-body { z-index: 2; }
+/* 위 가운데 크림 구름 — 큰 워드마크와 「입주 기념사진」(제목줄 가운데 칸을 그대로 쓴다) */
+.pg[data-program='housing-movein'] .pg-stage:has(.pg-start) .pg-top-mid {
+  position: absolute; left: 356px; top: 0; width: 568px; height: 214px; padding: 0 0 18px;
+  flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: #fdf7ec; border-radius: 0 0 270px 300px / 0 0 190px 210px; box-shadow: 0 6px 18px rgba(110, 70, 20, 0.14);
+}
+.pg[data-program='housing-movein'] .pg-stage:has(.pg-start) .pg-top-mid::after { content: none; }
+.pg[data-program='housing-movein'] .pg-stage:has(.pg-start) .pg-wordmark--sm { font-size: 62px; }
+.pg[data-program='housing-movein'] .pg-stage:has(.pg-start) .pg-top-name { font-size: 31px; font-weight: 700; color: #3577bb; letter-spacing: -0.03em; }
+/* 위 양쪽 모서리의 크림 쪽 — 처음으로 · 도움말이 그 안에 */
+.pg[data-program='housing-movein'] .pg-stage:has(.pg-start) .pg-top::before,
+.pg[data-program='housing-movein'] .pg-stage:has(.pg-start) .pg-top::after {
+  content: ''; position: absolute; top: 0; z-index: -1; width: 152px; height: 70px; background: #fdf7ec; box-shadow: 0 4px 12px rgba(110, 70, 20, 0.12);
+}
+.pg[data-program='housing-movein'] .pg-stage:has(.pg-start) .pg-top::before { left: 0; border-radius: 0 0 26px 0; }
+.pg[data-program='housing-movein'] .pg-stage:has(.pg-start) .pg-top::after { right: 0; border-radius: 0 0 0 26px; }
+
+.pg[data-program='housing-movein'] .pg-start { position: relative; display: block; padding: 0; }
+/* 크림 카드(= 패널) — 참나무 턱 테두리. 무대 x 80~1250 · y 206~640 */
+.pg[data-program='housing-movein'] .pg-start .pg-panel {
+  position: absolute; left: 80px; top: 142px; width: 1170px; height: 434px; padding: 0; overflow: visible; display: block;
+  border: 14px solid transparent; border-radius: 34px;
+  background: linear-gradient(170deg, #fffaf0, #fdf3e3) padding-box, var(--mi-oak) 0 0 / 1280px 720px border-box;
+  box-shadow: inset 0 0 0 2px rgba(160, 110, 50, 0.25), 0 18px 34px rgba(90, 55, 15, 0.3), 0 0 0 1px rgba(150, 100, 45, 0.4);
+}
+.pg[data-program='housing-movein'] .pg-start .pg-wordmark--xl { display: none; }
+.pg[data-program='housing-movein'] .pg-start .pg-headline {
+  position: absolute; left: 556px; top: 46px; width: 570px; margin: 0; text-align: center;
+  font-family: 'hz-suit', sans-serif; font-size: 52px; font-weight: 700; line-height: 1.24; letter-spacing: -0.04em; color: var(--mi-navy);
+}
+.pg[data-program='housing-movein'] .pg-start .pg-flow-steps { position: absolute; left: 600px; top: 214px; width: 486px; margin: 0; gap: 14px; }
+.pg[data-program='housing-movein'] .pg-start .pg-flow-steps li {
+  gap: 10px; padding: 16px 6px 14px; border-radius: 20px; border: 2px solid #f7dc9e; background: #fffefa;
+  box-shadow: 0 5px 0 var(--mi-yellow), 0 10px 16px rgba(150, 100, 30, 0.14); font-size: 18px; font-weight: 700; letter-spacing: -0.03em; color: var(--mi-navy);
+}
+.pg[data-program='housing-movein'] .pg-start .pg-flow-steps i { width: 36px; height: 36px; background: #3d7fc4; font-size: 18px; font-weight: 700; }
+/* 노란 알약 — 무대 x 971 · y 611(카드 아래 턱에 걸친다) */
+.pg[data-program='housing-movein'] .pg-start .pg-panel > .pg-btn--hero {
+  position: absolute; left: 877px; top: 391px; width: 260px; min-height: 64px; height: 64px; margin: 0; padding: 0 14px;
+  background: var(--mi-yellow); color: var(--mi-navy); font-size: 23px; font-weight: 700; letter-spacing: -0.03em;
+  box-shadow: 0 5px 0 #d39526, 0 12px 20px rgba(110, 70, 10, 0.3);
+}
+/* 예시 사진 — 참나무 액자 안 찢은 흰 종이 위 사진. 무대 x 128~628 · y 184~556 */
+.pg[data-program='housing-movein'] .pg-start .pg-visual { position: absolute; left: 128px; top: 120px; width: 500px; height: 372px; padding: 0; z-index: 1; transform: rotate(-0.8deg); }
+.pg[data-program='housing-movein'] .pg-start .pg-intro {
+  border: 13px solid transparent; border-radius: 6px;
+  background: linear-gradient(#ecd3ad, #e4c69b) padding-box, var(--mi-oak) 0 0 / 1280px 720px border-box;
+  box-shadow: inset 0 0 0 2px rgba(130, 85, 35, 0.28), 0 16px 30px rgba(80, 45, 10, 0.35);
+}
+.pg[data-program='housing-movein'] .pg-start .pg-intro::before {
+  content: ''; position: absolute; inset: 4px; background: #fffdf8;
+  -webkit-mask: var(--mi-ragged) 0 0 / 100% 100% no-repeat; mask: var(--mi-ragged) 0 0 / 100% 100% no-repeat;
+}
+.pg[data-program='housing-movein'] .pg-start .pg-intro img { position: absolute; inset: 16px; width: calc(100% - 32px); height: calc(100% - 32px); object-position: center 30%; }
+.pg[data-program='housing-movein'] .pg-start .pg-intro figcaption { left: 24px; top: 24px; z-index: 1; background: rgba(255, 251, 243, 0.9); color: var(--mi-navy); font-size: 13px; }
+.pg[data-program='housing-movein'] .pg-start .pg-script {
+  left: 38px; bottom: 34px; z-index: 2; transform: none; font-family: 'hz-cormorant-i', Georgia, serif; font-weight: 500; font-size: 36px;
+  color: #6e4220; text-shadow: 0 0 8px rgba(255, 250, 240, 0.95), 0 0 2px rgba(255, 250, 240, 0.9);
+}
+
+/* ── 고르기 — 집은 참나무 테 사진 타일, 소품은 하늘색 테 알약 ── */
+.pg[data-program='housing-movein'] .pg-group legend { margin-bottom: 8px; font-size: 16px; font-weight: 700; color: #557192; letter-spacing: -0.02em; }
+.pg[data-program='housing-movein'] .pg-groups { gap: 16px; }
+.pg[data-program='housing-movein'] .pg-group-items { gap: 12px; }
+.pg[data-program='housing-movein'] .pg-group--tiles .pg-opt {
+  padding: 0 0 9px; gap: 8px; border: 4px solid #e2bf92; border-radius: 20px; background: #f6e4cb;
+  box-shadow: 0 4px 10px rgba(140, 95, 40, 0.16);
+}
+.pg[data-program='housing-movein'] .pg-group--tiles .pg-opt-img { border-radius: 15px 15px 0 0; aspect-ratio: 4 / 3; }
+.pg[data-program='housing-movein'] .pg-group--tiles .pg-opt-label { padding: 0 10px; font-size: 17px; font-weight: 700; letter-spacing: -0.03em; color: var(--mi-navy); }
+.pg[data-program='housing-movein'] .pg-group--tiles .pg-opt[aria-checked='true'] { border-color: var(--mi-blue); background: #f6e4cb; box-shadow: 0 0 0 3px rgba(47, 111, 176, 0.22), 0 4px 10px rgba(47, 111, 176, 0.2); }
+.pg[data-program='housing-movein'] .pg-opt-check { width: 28px; height: 28px; top: 7px; right: 7px; background: var(--mi-blue); border: 2px solid #fff; }
+.pg[data-program='housing-movein'] .pg-group--chips .pg-opt {
+  min-height: 70px; padding: 8px 10px; gap: 10px; border: 2px solid #a9c4e2; border-radius: 22px; background: #fff;
+  font-size: 17px; font-weight: 700; letter-spacing: -0.03em; color: var(--mi-navy); word-break: keep-all; line-height: 1.2;
+}
+.pg[data-program='housing-movein'] .pg-group--chips .pg-opt-label { font-size: 17px; }
+.pg[data-program='housing-movein'] .pg-group--chips .pg-opt-img { width: 48px; height: 48px; border-radius: 12px; background: #fdf1e2; }
+.pg.pg[data-program='housing-movein'] .pg-group--chips .pg-opt--art[aria-checked='true'] { background: #e6eff9; color: var(--mi-navy); border: 3px solid var(--mi-blue); padding: 7px 9px; box-shadow: 0 0 0 3px rgba(47, 111, 176, 0.14); }
+
+/* ── 만드는 중 ── */
+.pg[data-program='housing-movein'] .pg-progress-track { stroke: #f0e2cc; }
+.pg[data-program='housing-movein'] .pg-progress span { font-size: 16px; font-weight: 400; color: #5d7391; }
+.pg[data-program='housing-movein'] .pg-stages li { font-size: 15px; font-weight: 700; }
+.pg[data-program='housing-movein'] .pg-head p { font-size: 18px; font-weight: 400; color: #4f6585; }
+
+/* ── 결과 — 가운데 맞춘 축하 글 · 따옴표 한 줄, 디자인 두 장은 크림 카드(고른 것은 파란 테 · 모서리 체크) ── */
+.pg[data-program='housing-movein'] .pg-print-preview img { border-radius: 4px; border: 10px solid #fff; box-shadow: 0 18px 40px rgba(110, 70, 25, 0.28), 0 0 0 1px rgba(160, 120, 70, 0.25); }
+.pg[data-program='housing-movein'] .pg-result .pg-panel { padding-top: 30px; }
+.pg[data-program='housing-movein'] .pg-result .pg-head { text-align: center; }
+.pg[data-program='housing-movein'] .pg-result .pg-head h2 { font-size: 40px; }
+.pg[data-program='housing-movein'] .pg-comment {
+  margin: 0 0 4px; padding: 0 8px; background: none; text-align: center; word-break: keep-all;
+  font-size: 19px; font-weight: 400; line-height: 1.45; letter-spacing: -0.02em; color: var(--mi-navy); text-wrap: balance;
+}
+.pg[data-program='housing-movein'] .pg-comment span { color: var(--mi-blue); font-size: 22px; font-weight: 700; }
+.pg[data-program='housing-movein'] .pg-designs { gap: 18px; padding: 0 6px; }
+.pg[data-program='housing-movein'] .pg-design {
+  gap: 0; padding: 0; overflow: visible; border: 2px solid #ecd9bb; border-radius: 22px;
+  background: linear-gradient(#fbecd4, #fbecd4) top / 100% calc(100% - 46px) no-repeat, #fffdf8;
+  font-size: 18px; font-weight: 700; letter-spacing: -0.03em; color: #6b4a23; box-shadow: 0 6px 14px rgba(140, 95, 40, 0.12);
+}
+.pg[data-program='housing-movein'] .pg-design img { width: 124px; height: 186px; margin: 14px 0 12px; border-radius: 3px; box-shadow: 0 5px 12px rgba(90, 60, 20, 0.25); }
+.pg[data-program='housing-movein'] .pg-design span { display: grid; place-items: center; width: 100%; height: 46px; }
+.pg[data-program='housing-movein'] .pg-design[aria-checked='true'] { border: 3px solid var(--mi-blue); color: var(--mi-blue); box-shadow: 0 0 0 3px rgba(47, 111, 176, 0.16), 0 6px 14px rgba(47, 111, 176, 0.16); }
+.pg[data-program='housing-movein'] .pg-design i { right: -10px; top: -10px; width: 30px; height: 30px; background: var(--mi-blue); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(29, 58, 102, 0.3); }
+
+/* ── 저장 ── */
+.pg[data-program='housing-movein'] .pg-card { border: 2px solid #ecd9bb; border-radius: 22px; background: #fffdf8; }
+.pg[data-program='housing-movein'] .pg-qr-code { border-radius: 14px; }
+.pg[data-program='housing-movein'] .pg-qr-text b,
+.pg[data-program='housing-movein'] .pg-print b { font-weight: 700; color: var(--mi-navy); letter-spacing: -0.02em; }
+.pg[data-program='housing-movein'] .pg-print svg { color: var(--mi-blue); }
+
+/* 확인 창 · 도움말 */
+.pg[data-program='housing-movein'] .pg-modal-card { border-radius: 28px; background: var(--mi-cream); font-family: 'hz-suit', sans-serif; }
+.pg[data-program='housing-movein'] .pg-modal-card h3 { font-weight: 700; letter-spacing: -0.03em; color: var(--mi-navy); }
+
+/* 촬영 · 저장 패널의 빈 가운데 — 손으로 그린 집 · 문 · 열쇠를 옅게(글 · 버튼 뒤) */
+.pg[data-program='housing-movein'] .pg-capture-step .pg-panel,
+.pg[data-program='housing-movein'] .pg-save .pg-panel { isolation: isolate; }
+.pg[data-program='housing-movein'] .pg-capture-step .pg-panel::before,
+.pg[data-program='housing-movein'] .pg-save .pg-panel::before {
+  content: ''; position: absolute; left: 50%; z-index: -1; width: 330px; height: 170px; transform: translateX(-50%); pointer-events: none; opacity: 0.6;
+  background: var(--mi-house) 0 26px / 172px 142px no-repeat, var(--mi-door) 196px 6px / 104px 156px no-repeat, var(--mi-key) 252px 112px / 78px 50px no-repeat;
+}
+.pg[data-program='housing-movein'] .pg-capture-step .pg-panel::before { top: 168px; }
+.pg[data-program='housing-movein'] .pg-save .pg-panel::before { top: 372px; }
+/* 만드는 중 — 「처음으로」는 패널 맨 아래(버튼 줄 자리)로 */
+.pg[data-program='housing-movein'] .pg-generating .pg-panel > .pg-btn--wide.pg-btn--line { margin-top: auto; min-height: 64px; }

@@ -13,14 +13,17 @@ import {
   SCENT_QUESTIONS, scentRanked, scentResult, scentRuleRecipe, scentSummary, type Answers, type HomeScene, type HomeStyle, type MateType,
 } from '@/lib/kiosk/expansion/housing'
 import { choiceArt, sceneArt, styleArt, WAIT_ART } from '@/lib/kiosk/expansion/housing-art'
-import { PREFER_COUNT, preferIds, toRecipe } from '@/lib/kiosk/expansion/recipe'
+import { FAMILY_KO, noteGrams, PREFER_COUNT, preferIds, recipeBase, toRecipe, type ScentRecipe } from '@/lib/kiosk/expansion/recipe'
 import { IMAGE_LABEL, type ImageParams } from '@/lib/kiosk/expansion/image-prompts'
 import { PHOTO_PLANS, readingLine, type PhotoReading } from '@/lib/kiosk/expansion/photo'
 import type { ExperienceResult, Question } from '@/lib/kiosk/expansion/types'
 import { useAiJob } from './ai-client'
 import { AiImage, AiWait, type AiWaitArt } from './AiStep'
 import { PhotoStep } from './PhotoStep'
-import { ChoiceTile, ExpansionFrame, ExpansionStart, PrimaryButton, ResultPanel, TakeActions, RecipePanel } from './shared'
+import { ChoiceTile, ExpansionFrame, ExpansionStart, PrimaryButton, ResultPanel, TakeActions } from './shared'
+// ROOM! 글꼴(hz-cormorant · hz-maru) — 포토부스 주거복지 5종과 같은 @font-face 를 그대로 쓴다(복사하지 않는다)
+import '@/app/booth/programs/housing-fonts.css'
+import './housing-room.css'
 
 export type HousingId = 'housing-scent' | 'housing-mate' | 'housing-home'
 
@@ -41,6 +44,20 @@ function QuestionPage({ question: q, value, onChange, art }: { question: Questio
   return <section className="ex-question" data-question={q.key}>
     <div className="ex-grid">{q.options?.map((option) => <ChoiceTile key={option.id} label={option.label} note={option.note} image={art?.(option.id)} selected={q.type === 'multi' ? selected.includes(option.id) : value === option.id} onClick={() => choose(option.id)} />)}</div>
     {limit && <p className="ex-alert" role="alert" style={{ marginTop: 12 }}>{q.max}개까지 고를 수 있어요. 고른 카드를 다시 누르면 해제돼요.</p>}
+  </section>
+}
+
+/** ROOM! 결과의 조향 처방전 — 「룸스프레이 10ml 레시피」 · 향료마다 번호 · 이름 · 계열 / 그램 / 비율 막대 · 베이스(2026-12-03 목업) */
+function RoomRecipe({ recipe }: { recipe: ScentRecipe }) {
+  return <section className="ex-room-rx" aria-label={`${recipe.product} 레시피`}>
+    <h3>{recipe.product} 레시피</h3>
+    <ul>{recipe.notes.map((n) => <li key={n.id} aria-label={`${n.no}번 ${n.name} ${noteGrams(n)} ${n.ratio}%`}>
+      <span className="ex-room-rx-name"><b><em>No.{n.no}</em> {n.name}</b><small>{FAMILY_KO[n.family]}</small></span>
+      <strong className="ex-room-rx-g">{noteGrams(n)}</strong>
+      {/* 비율 막대 — 숫자(%)는 막대 끝 안쪽에 */}
+      <span className="ex-room-rx-bar" aria-hidden="true"><i style={{ width: `${n.ratio}%` }}><span>{n.ratio}%</span></i></span>
+    </li>)}</ul>
+    <p className="ex-room-rx-base">+ {recipeBase(recipe)} <em>{recipe.baseMl}ml</em></p>
   </section>
 }
 
@@ -80,7 +97,7 @@ function QuizMode({ id, questions, start, build, request, resultTitle, art, wait
     void ai.run({ analysis: { id, photo: null, facts: '', ...made } }).then((finished) => { if (finished) setPage('result') })
   }
 
-  if (page === 'start') return <ExpansionStart id={id} headline={start.headline} description={start.description} steps={start.steps} onStart={() => { setAnswers({}); setStep(0); ai.reset(); setPage('quiz') }} />
+  if (page === 'start') return <ExpansionStart id={id} panel={id === 'housing-scent'} headline={start.headline} description={start.description} steps={start.steps} onStart={() => { setAnswers({}); setStep(0); ai.reset(); setPage('quiz') }} />
   if (page === 'ai') return <AiWait id={id} art={wait} state={ai.state} onRetry={() => analyze(answers)} onSkip={() => { ai.skip(); setPage('result') }} onBack={() => { ai.reset(); setPage('quiz') }} />
   if (page === 'quiz') {
     const last = step === questions.length - 1
@@ -94,10 +111,11 @@ function QuizMode({ id, questions, start, build, request, resultTitle, art, wait
   const result = build(answers, done?.analysis ?? null)
   // ROOM!(주거복지대전) — 결과는 한 화면(스크롤 없이): 결과 그림 · 조향 레시피 · 인쇄/휴대폰. 풀이 전문은 영수증 · 휴대폰 카드에 그대로
   if (id === 'housing-scent') return <ExpansionFrame title={result.title} onBack={() => setPage('quiz')} screen={120} actions={<TakeActions result={result} />}>
+    {/* 유리 판 하나에 결과 그림과 처방전을 함께(목업의 약장 유리 선반) */}
     <div className="ex-room-result">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {result.art && <img className="ex-room-art" src={result.art.src} alt="" />}
-      {result.recipe && <RecipePanel recipe={result.recipe} />}
+      {result.recipe && <RoomRecipe recipe={result.recipe} />}
     </div>
   </ExpansionFrame>
   return <ExpansionFrame title={result.title} subtitle={done?.analysis ? '답변을 AI가 함께 보고 풀어 썼어요.' : '답변으로 골랐어요(AI 풀이 없이).'} onBack={() => setPage('quiz')} screen={120} actions={<TakeActions result={result} />}>
