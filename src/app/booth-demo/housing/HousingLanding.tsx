@@ -25,7 +25,7 @@ function Card({ demo, cleanKey }: { demo: HousingDemo; cleanKey?: string }) {
     <li className="nh-card" data-device={demo.device} style={{ '--nh-tone': demo.color } as CSSProperties}>
       <a className="nh-card-shot" href={href} target="_blank" rel="noopener" aria-label={`${demo.name} 데모 열기`}>
         {demo.photo ? (
-          // 로봇 부스 — AI로 그린 로봇 정면 사진의 얼굴 화면에 실제 첫 화면을 합성(public/assets/booth-demo/housing/homefit-robot-v2.webp)
+          // 로봇 부스 — AI로 그린 로봇 정면 사진의 얼굴 화면에 실제 첫 화면을 합성(public/assets/booth-demo/housing/tojeong-robot.webp — 12-03 토정비결로 바꿈)
           <span className="nh-device hd-robot">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={demo.photo} alt={`${demo.name} — 로봇 부스 화면`} width={640} height={1157} decoding="async" />

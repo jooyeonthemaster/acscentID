@@ -4,7 +4,7 @@
   .nh-landing .hd-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* HOME FIT! 로봇 부스 카드 — 기기 사진(얼굴 화면에 첫 화면 합성). 화면이 읽히게 머리부터 보이고 몸은 아래로 흐려진다. 높이는 옆 부스 그림(270×427)과 같게 */
+/* 로봇 부스 카드(12-03 토정비결) — 기기 사진(얼굴 화면에 첫 화면 합성). 화면이 읽히게 머리부터 보이고 몸은 아래로 흐려진다. 높이는 옆 부스 그림(270×427)과 같게 */
 .nh-card .hd-robot { position: relative; display: block; width: min(80%, 414px); aspect-ratio: 414 / 427; overflow: hidden; }
 .nh-card .hd-robot > img { display: block; width: 100%; height: auto; -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent 100%); mask-image: linear-gradient(180deg, #000 72%, transparent 100%); }
 .nh-card .hd-robot-print { position: absolute; right: 1%; bottom: 3%; display: block; width: 23%; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 4px; box-shadow: 0 8px 18px rgba(8, 10, 18, 0.25); transform: rotate(4deg); }

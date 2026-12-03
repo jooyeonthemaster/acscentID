@@ -96,6 +96,11 @@
 - 화면이 읽히도록 머리부터 보여 주고, 몸은 아래로 흐려진다. 높이는 옆 부스 그림(427px)과 같다. 4×6 견본은 오른쪽 아래에 둔다(`HousingDemo.photo`, `housing-landing.css` `.hd-robot`).
 - 첫 화면이 바뀌면 이 사진도 다시 합성해야 한다. 화면 안쪽 영역은 원본 그림(896×1200) 기준 x 295~604 · y 306~476(16:9, 얇은 테두리를 남긴다)이다. 그림은 실물 사진(은색 각진 머리 · 타원 카메라 · 양옆 세로 조명 · 회색 한복)을 참고해 다시 그렸다.
 
+### 데모 사이트 카드 — 토정비결로 · 새 디자인 그림 (2026-12-03 사용자 결정)
+- 로봇 부스 카드를 HOME FIT! 대신 「로봇 AI 주거복지 토정비결」(`housing-tojeong`, [housing-tojeong-booth.md](housing-tojeong-booth.md))로 바꿨다. HOME FIT! 은 카드에서만 빠지고 `/booth?mode=housing-policy&demo=1` 로 그대로 열린다.
+- 디자인 · 글꼴 개편(c1404af) 뒤 카드 그림을 다시 만들었다: 첫 화면은 운영 화면 캡처(1280×720 → 960×540, ROOM! 560×996 → 600×1067), 4×6 견본은 AI 가상 인물 시험 원판(토정비결 목판본은 QR 을 「QR」 상자로 가림).
+- 로봇 사진 `tojeong-robot.webp` 는 `homefit-robot-v2.webp` 의 얼굴 화면 자리(640×1157 판 기준 x 157~484 · y 212~393, 원본 robot2-bg 896×1200 을 1.06배 해 (156, 112)에서 자른 것)에 토정비결 첫 화면을 붙였다. HOME FIT! 그림 파일은 지우지 않았다.
+
 ### 워터마크 없음 (2026-12-02 사용자 지시)
 - 주거복지대전 데모 5종은 `demo=1`로 열어도 DEMO 워터마크를 깔지 않는다. 대상은 `/booth?mode=housing-policy|housing-movein|housing-2046|housing-family`와 `/kiosk?mode=studio-housing-scent`다(`src/lib/no-watermark.ts`, `BoothWatermark` · `KioskWatermark`가 주소의 mode로 확인한다).
 - 랜딩에서 워터마크 안내와 「워터마크 없는 링크」 만들기를 뺐다. 예전에 나눠 준 `/booth-demo/housing/clean?k=…` 링크도 같은 화면이 열린다.
