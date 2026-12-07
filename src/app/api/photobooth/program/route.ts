@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { findProgram, validChoices } from '@/lib/booth/programs/catalog'
 import { buildProgramPrompt, programImageOptions, fungroundRules } from '@/lib/booth/programs/prompts'
-import { FUNGROUND_PRIMARY, generateFungroundImage, generateWithModels, type ImageModelKey } from '@/lib/booth/image-models'
+import sharp from 'sharp'
+import { FUNGROUND_PRIMARY, generateFungroundImage } from '@/lib/booth/image-models'
 import { generateBoothImage, IdolError, spendIdolTicket } from '@/lib/booth/idol-generate'
 import { DEMO_TICKET_OWNER, takeDemoGeneration } from '@/lib/booth/demo-server'
 import { buildCommentPrompt, fallbackComment, hasComment, parseComment } from '@/lib/booth/programs/comment'
@@ -12,15 +13,12 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 120
 
 /**
- * 첫 모델을 Seedream 5.0 Flash 로 부르는 프로그램(나머지는 부스 공통 Gemini 3 Pro Image → 2.5 Flash).
- * 2026-12-07 MOVE IN! 비교 시험(지시문 그대로 · 가상 인물 9장 · 얼굴 22개, design-review/movein-model-test-20261207): ArcFace 평균
- * Seedream 0.889(최저 0.829, 2세 0.843) · GPT Image 2.6 0.821 · Gemini 3 Pro 0.721(최저 0.577), 14초 · $0.018 — 사용자 결정으로 바꿨다.
- * 실패 · 시간 초과면 Gemini 2.5 Flash Image(부스 공통 예비 모델). 키는 토정비결 합성과 같은 주거복지 키 → 없으면 부스 공통 키
+ * 그림을 새로 만들지 않는 프로그램 — 부스가 기기 안에서 만든 사진(MOVE IN!: 찍은 사람을 오려 고른 집 배경에 얹은 것, movein-composite.ts)을
+ * 그대로 인화 원판으로 쓰고 한 줄 축하만 쓴다. 2026-12-07 사용자 결정(1안): AI 가 얼굴을 다시 그리면 조금씩 달라진다.
+ * (같은 날 앞서 Seedream 5.0 Flash 로 바꿨던 것 — 비교 design-review/movein-model-test-20261207 — 을 대신한다)
  */
-const SEEDREAM_ATTEMPTS: Partial<Record<string, [ImageModelKey, number][]>> = {
-  'housing-movein': [['seedream-5-flash', 45_000], ['gemini-2.5-flash-image', 45_000]],
-}
-const housingKey = () => process.env.OPENROUTER_HOUSING_API_KEY || process.env.OPENROUTER_ITAEWONPHOTOBOOTH_API_KEY || process.env.OPENROUTER_PHOTOBOOTH_API_KEY || ''
+const COMPOSITE_PROGRAMS = new Set(['housing-movein'])
+const isJpegLike = (v: string) => /^data:image\/(jpeg|png|webp);base64,/.test(v) && v.length <= 3_000_000
 
 /**
  * 포토부스 프로그램(런웨이·한복·웨딩 등 사진 12종) AI 사진 — 부스 전용, 비로그인
@@ -59,14 +57,14 @@ export async function POST(request: NextRequest) {
       const made = await generateFungroundImage(program.id, prompt, photos, `${program.id} ${Object.values(choices).join('/')} 얼굴${people ?? '-'}`)
       return NextResponse.json({ image: made.image }, { headers: { 'Cache-Control': 'no-store' } })
     }
-    const seedream = SEEDREAM_ATTEMPTS[program.id]
-    if (seedream && !housingKey()) throw new IdolError('AI 사진 키가 아직 설정되지 않았어요.', 503)
-    const image = seedream
-      ? (await generateWithModels({
-          key: { value: housingKey(), title: `AC'SCENT photobooth ${program.id}` }, log: program.id, attempts: seedream,
-          prompt: buildProgramPrompt(program, choices, photos.length, people), photos, label: `${Object.values(choices).join('/')} 얼굴${people ?? '-'}`,
-        })).image
-      : await generateBoothImage(buildProgramPrompt(program, choices, photos.length, people), photos[0], photos.slice(1), programImageOptions(program, people))
+    let image: string
+    if (COMPOSITE_PROGRAMS.has(program.id)) {
+      if (!isJpegLike(photos[0])) throw new IdolError('사진 형식이 올바르지 않아요.', 400)
+      // 받은 사진을 인화 원판 크기(긴 변 1800 이하) JPEG 로만 다듬는다 — 사람 · 배경은 바꾸지 않는다
+      const jpeg = await sharp(Buffer.from(photos[0].slice(photos[0].indexOf(',') + 1), 'base64')).rotate()
+        .resize({ width: 1800, height: 1800, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer()
+      image = `data:image/jpeg;base64,${jpeg.toString('base64')}`
+    } else image = await generateBoothImage(buildProgramPrompt(program, choices, photos.length, people), photos[0], photos.slice(1), programImageOptions(program, people))
     const comment = hasComment(program) ? await writeComment(program, choices, image) : undefined
     return NextResponse.json({ image, ...(comment ? { comment } : {}) }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {

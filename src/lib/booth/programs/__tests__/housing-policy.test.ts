@@ -309,10 +309,12 @@ test('주거복지대전 촬영 화면 동의 안내 한 줄 — consent 데이�
   for (const id of ['housing-movein', 'housing-2046', 'housing-family']) {
     const line = consentLine(findProgram(id)!.consent)!
     for (const word of ['해외 AI', 'OpenRouter(미국)', 'Google Gemini(미국)', '7일']) assert.ok(line.includes(word), `${id} ${word}`)
-    // MOVE IN! 은 2026-12-07부터 Seedream 이 먼저(program 라우트 SEEDREAM_ATTEMPTS) — 나머지는 Gemini 만
-    assert.equal(line.includes('Seedream'), id === 'housing-movein', `${id} 받는 곳`)
+    assert.ok(!line.includes('Seedream'), `${id} 는 Gemini 만`)
   }
-  assert.match(readFileSync(join(process.cwd(), 'src/app/api/photobooth/program/route.ts'), 'utf8'), /'housing-movein': \[\['seedream-5-flash', \d+_000\], \['gemini-2\.5-flash-image'/)
+  // MOVE IN!(2026-12-07 사용자 결정 1안) — 그림을 새로 만들지 않고 기기 안에서 사람을 오려 집 배경에 얹는다
+  assert.match(readFileSync(join(process.cwd(), 'src/app/api/photobooth/program/route.ts'), 'utf8'), /const COMPOSITE_PROGRAMS = new Set\(\['housing-movein'\]\)/)
+  assert.match(readFileSync(join(process.cwd(), 'src/app/booth/programs/PhotoFlow.tsx'), 'utf8'), /program\.id === 'housing-movein'\s*\n\s*\? \[await composeMoveIn\(/)
+  for (const home of ['apartment', 'house', 'first']) assert.ok(existsSync(join(process.cwd(), `public/assets/booth-programs/housing/booth-housing-movein-bg-${home}.webp`)), home)
   assert.equal(consentLine(undefined), null)
 })
 

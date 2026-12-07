@@ -109,7 +109,14 @@
 - 데모 주소는 발주처에 보낸 운영계획(안)에 링크로 들어가 있어 바꾸지 않았다(`/booth-demo/housing`, `mode=housing-tojeong`).
 - 영업용 데모 랜딩(`/booth-demo`, `BoothDemoLanding.tsx`)의 「주거복지 · 공공 행사」 묶음(10-26 제안서 — MOVE IN! · 2046! · 과거로의 여행)은 이 행사 구성과 따로라 그대로 뒀다.
 
-### MOVE IN! 이미지 모델 → Seedream · 촬영 버튼 「촬영하기」 (2026-12-07)
+### MOVE IN! — AI 그림 대신 오려 붙이기 (2026-12-07 저녁, 사용자 결정 1안)
+- Seedream 으로 바꾼 뒤에도 사용자가 운영에서 실제 얼굴로 찍어 보고 「얼굴이 조금 변형된다」 → **찍은 사진에서 사람만 오려 미리 만든 집 배경에 얹는다**(AI 가 사람을 다시 그리지 않음 — 얼굴은 찍은 사진 픽셀 그대로).
+- `src/app/booth/programs/movein-composite.ts` `composeMoveIn(photo, home)` — 기기 안에서: 펀그라운드 웹캠 오리기(`cutoutWebcamPerson`, MediaPipe + MODNet, 자체 호스팅) → 배경 `booth-housing-movein-bg-<apartment|house|first>.webp`(1200×1800, Gemini 3 Pro Image · R&D 키 $0.41, 「우리 집 고르기」 그림과 같은 장면 · 사람 없음)을 3px 흐려 깔고 → 사람을 가로 88% · 세로 60% 안으로 아래에 붙여 얹고 밝기 · 색을 배경 쪽으로 조금 당기고 부드러운 그림자. 결과는 인화 틀 비율에 맞춘 1200×1500(2:3 이면 아래에 선 사람이 잘렸다). 오리기가 실패하면 찍은 사진을 그대로.
+- 흐름: `PhotoFlow` 생성 단계가 MOVE IN! 이면 합성한 사진을 보내고, `program` 라우트는 `COMPOSITE_PROGRAMS` 라 그림을 만들지 않고 받은 사진을 인화 원판(JPEG)으로 다듬어 한 줄 축하만 쓴다. 촬영 화면에서 오리기 모델 · 배경을 미리 받는다(`preloadMoveIn`). 로컬 기준 오리기 2~5초 · 서버 3~5초.
+- 「손에 들 것」(열쇠 · 꽃다발 · 상자)은 손에 쥐게 못 그린다 — 인화물 날짜 옆 그림 · 한 줄 축하에만 쓴다(사진 위 둥근 스티커는 시험에서 얼굴을 가려 뺐다).
+- 동의 문구 데이터: 사진 그림은 외부로 보내지 않고, 한 줄 축하만 Gemini(화면에는 내지 않음).
+
+### MOVE IN! 이미지 모델 → Seedream · 촬영 버튼 「촬영하기」 (2026-12-07 — 위 오려 붙이기로 대신함)
 - 사용자: 「얼굴이 원본과 너무 다르다」 → MOVE IN! 지시문 그대로 3모델 비교(가상 인물 9장 · 얼굴 22개, 2세~70대 · 1~4인, `design-review/movein-model-test-20261207/`). ArcFace 평균 Seedream 5.0 Flash 0.889(최저 0.829, 2세 0.843) · GPT Image 2.6 Sunburst 0.821 · Gemini 3 Pro Image 0.721(최저 0.577). 장면 · 소품도 Seedream 이 제대로 바꿨다. 사용자 결정으로 MOVE IN! 만 Seedream(45초) → Gemini 2.5 Flash Image(45초)로 — `src/app/api/photobooth/program/route.ts` `SEEDREAM_ATTEMPTS`, 키는 토정비결 합성과 같은 `OPENROUTER_HOUSING_API_KEY` → 부스 공통 키. 로컬 실제 생성 15초 · $0.018. 동의 문구 데이터도 Seedream 으로(화면에는 내지 않음).
 - 같은 날 사용자 「동의 문구는 싹다 삭제해도 돼」 — 주거복지대전 포토부스 촬영 버튼 「동의하고 촬영」 → 「촬영하기」(여럿이 찍는 프로그램은 「함께 촬영하기」). 체크 상자 · 타이머 없이 바로 찍는 방식은 그대로.
 - FAMILY!(나이 들기)는 따로 비교했다(`design-review/family-model-test-20261207/` — 6입력, 1차 7모델 · 확인 3모델 × 3회). ArcFace 평균은 Nano Banana 2.1 0.749 · GPT Image 2.6 0.749 · Gemini 3 Pro 0.663 이라 Nano Banana 2.1 로 바꿔 배포했으나(6e94406), 같은 날 사용자가 운영에서 실제 얼굴로 찍어 보고 「얼굴이 더 이상해졌다」 — **원래 모델(Gemini 3 Pro Image)로 되돌렸다**. 가상 인물 점수와 실제 손님 얼굴 체감이 다를 수 있다.

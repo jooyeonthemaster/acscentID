@@ -132,12 +132,6 @@ const geminiConsent = (use: string): [string, string][] => [
   ['쓰는 곳', use],
   ['보관', '휴대폰으로 받을 결과 사진만 7일, 그 뒤 지워져요'],
 ]
-/** Seedream 5.0 Flash → 안 되면 Gemini 2.5 Flash Image 로 보내는 프로그램(MOVE IN! — program 라우트 SEEDREAM_ATTEMPTS, 2026-12-07). 화면에는 내지 않는 기록용 */
-const seedreamConsent = (use: string): [string, string][] => [
-  ['받는 곳', 'OpenRouter(미국)를 거쳐 ByteDance Seedream(중국), 안 되면 Google Gemini(미국)'],
-  ['쓰는 곳', use],
-  ['보관', '휴대폰으로 받을 결과 사진만 7일, 그 뒤 지워져요'],
-]
 
 /** 사진 프로그램의 기본 시간 */
 const PHOTO_STAGES: [string, string, string] = ['사진 확인', '스타일 생성 중', '마무리']
@@ -540,7 +534,7 @@ export const PROGRAMS: ProgramDef[] = [
     card: { tag: 'REPLAY!', desc: '휴대폰으로 사진 5~20장을 올리고 순서·음악·제목을 고르면 추억 영상이 되고, QR로 받아요.', color: '#6b4a2b', badges: ['휴대폰 업로드', '영상', 'QR 다운로드'] },
   },
   {
-    id: 'housing-movein', kind: 'photo', quiet: true, consent: seedreamConsent('입주 기념사진 한 장과 사진 한 줄 코멘트 만들기'), name: '입주 기념사진', wordmark: 'MOVE IN!',
+    id: 'housing-movein', kind: 'photo', quiet: true, consent: geminiConsent('사진 한 줄 축하 코멘트 만들기(사람은 기기 안에서 오려 우리 집 배경에 얹어요 — 2026-12-07)'), name: '입주 기념사진', wordmark: 'MOVE IN!',
     headline: '우리 집 첫날을\n한 장에 남겨요', lead: '혼자도, 가족·친구와 함께도 — 새 집 입주 기념사진을 찍어 드려요',
     steps: ['함께 촬영', '우리 집 고르기', '기념 인화'], startCta: '입주 사진 찍기',
     capture: { title: '모두 정면을 봐 주세요', hint: '혼자도, 가족·친구와 함께도 좋아요(최대 4명). 모든 얼굴이 화면에 들어오게 서 주세요', people: 1, shots: 1, group: true },

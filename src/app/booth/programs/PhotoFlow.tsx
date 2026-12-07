@@ -12,6 +12,7 @@ import { toRequestJpeg, useAlbum, type FlowCtx } from './flow'
 import { loadCanvasFonts } from './fonts'
 import { loadPrintArt, renderProgramPrint, type PrintInput } from './print-designs'
 import { savePhoto, type SavedLink } from './save'
+import { composeMoveIn, preloadMoveIn } from './movein-composite'
 import { POLICY_CONSENT } from '@/lib/booth/programs/housing-policy'
 import { PrintCard, QrCard, usePrint, useSavedLink } from './SavePanel'
 import { Creative, Modal, OptionGroups, PanelHead, Progress, Split, Stages, useElapsed, usePlain } from './ui'
@@ -35,6 +36,8 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
   const [design, setDesign] = useState<0 | 1>(0)
   // 펀그라운드 데모(DREAM!)의 에디토리얼 화면(funground-editorial.tsx) — 아니면 null, 아래 화면은 모두 예전 그대로
   const fge = useFgEditorial(program)
+  // MOVE IN! 은 기기 안에서 사람을 오려 집 배경에 얹는다(movein-composite.ts) — 오리기 모델 · 배경을 미리 받아 둔다
+  useEffect(() => { if (program.id === 'housing-movein') preloadMoveIn() }, [program.id])
   /** 에디토리얼 결과 화면의 「인쇄하기」로 저장 화면에 왔는가 — 오자마자 인쇄(펀그라운드 브라우저는 인쇄 미리보기 창) */
   const [printNow, setPrintNow] = useState(false)
 
@@ -420,7 +423,11 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
     setError(null); setStage(0)
     ;(async () => {
       try {
-        const photos = shots.map((s) => toRequestJpeg(s))
+        // MOVE IN!(2026-12-07 사용자 결정 1안) — AI 가 사람을 다시 그리지 않게, 찍은 사진에서 사람만 오려 고른 집 배경에 얹은 사진을 보낸다.
+        //   서버는 그림을 새로 만들지 않고 이 사진으로 한 줄 축하만 쓴다(program 라우트 COMPOSITE_PROGRAMS)
+        const photos = program.id === 'housing-movein'
+          ? [await composeMoveIn(toRequestJpeg(shots[0], 2000), choices.home)] // 오릴 사진은 크게(부스 DSLR 은 해상도가 넉넉하다)
+          : shots.map((s) => toRequestJpeg(s))
         // 여럿 프로그램은 얼굴 수도 보낸다 — DRAW! 캐리커처는 혼자면 세로, 여럿이면 가로 그림(촬영 때 센 결과가 남아 있어 바로 나온다, 못 세면 -1)
         const people = program.capture.group ? await countFaces(shots[0]) : undefined
         setStage(1)
