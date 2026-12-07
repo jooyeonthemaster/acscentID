@@ -539,17 +539,16 @@ export const PROGRAMS: ProgramDef[] = [
     steps: ['함께 촬영', '우리 집 고르기', '기념 인화'], startCta: '입주 사진 찍기',
     capture: { title: '모두 정면을 봐 주세요', hint: '혼자도, 가족·친구와 함께도 좋아요(최대 4명). 모든 얼굴이 화면에 들어오게 서 주세요', people: 1, shots: 1, group: true },
     options: {
-      title: '어떤 집에 입주할까요?', sub: '새 집과 손에 들 소품을 골라 주세요', cta: '이 집으로 입주하기',
+      title: '어떤 집에 입주할까요?', sub: '입주할 우리 집을 골라 주세요', cta: '이 집으로 입주하기',
       groups: [
         { id: 'home', label: '우리 집', look: 'tiles', options: [
           { id: 'apartment', image: housingArt('movein', 'home', 'apartment'), label: '새 아파트 거실', sub: '큰 창 · 공원 뷰', swatch: 'linear-gradient(160deg,#e9f1f7,#a9c8de 55%,#7fb37a)', prompt: 'standing together in the bright, newly finished living room of a Korean apartment on move-in day: clean light wood floors, a big window with a green park view, a few taped cardboard moving boxes on the floor' },
           { id: 'house', image: housingArt('movein', 'home', 'house'), label: '마당 있는 집', sub: '잔디 마당 · 현관', swatch: 'linear-gradient(160deg,#f6efe2,#d9b98c 55%,#7aa86a)', prompt: 'standing together in front of the wooden front door of a small new two-story house with a lawn yard and a little flower bed on move-in day, a few moving boxes on the porch, clear blue sky' },
           { id: 'first', image: housingArt('movein', 'home', 'first'), label: '첫 독립 원룸', sub: '햇살 드는 내 방', swatch: 'linear-gradient(160deg,#fff4dc,#f2cf8f 60%,#c7a07a)', prompt: 'standing together in a sunny, newly furnished small studio apartment on move-in day: a loft bed, a desk by the window, potted plants, a few half-opened moving boxes' },
-        ] },
-        { id: 'prop', label: '손에 들 것', look: 'chips', options: [
-          { id: 'key', image: housingArt('movein', 'prop', 'key'), label: '새 집 열쇠', prompt: 'one person proudly holds up a set of new house keys tied with a small red ribbon' },
-          { id: 'flower', image: housingArt('movein', 'prop', 'flower'), label: '집들이 꽃다발', prompt: 'one person holds a bright housewarming flower bouquet' },
-          { id: 'box', image: housingArt('movein', 'prop', 'box'), label: '이삿짐 상자', prompt: 'one person carries a cardboard moving box' },
+          // 2026-12-07 사용자: 「손에 들 것」을 빼고 주거 형태를 더 다양하게 — 한옥 · 전원주택 · 도심 빌라(그림 · 배경 Gemini 3 Pro Image · R&D 키)
+          { id: 'hanok', image: housingArt('movein', 'home', 'hanok'), label: '한옥', sub: '대청마루 · 마당', swatch: 'linear-gradient(160deg,#f3e6d0,#c9a27a 55%,#6f8a9c)', prompt: 'standing together in the stone-paved courtyard of a newly renovated Korean hanok on move-in day: a wooden daecheong-maru porch, curved dark tiled roof, paper-lattice doors, a few moving boxes on the maru' },
+          { id: 'country', image: housingArt('movein', 'home', 'country'), label: '전원주택', sub: '텃밭 · 산 풍경', swatch: 'linear-gradient(160deg,#eef5e6,#a9c98a 55%,#5f8a5a)', prompt: 'standing together in the front yard of a small new country house in a peaceful Korean village on move-in day: a vegetable garden and flower beds, a low wooden fence, green mountains behind' },
+          { id: 'villa', image: housingArt('movein', 'home', 'villa'), label: '도심 빌라', sub: '아늑한 골목', swatch: 'linear-gradient(160deg,#f6e6dc,#c98f6f 55%,#8a6a5a)', prompt: 'standing together at the entrance of a cozy, newly renovated low-rise brick villa in a quiet Seoul alley on move-in day: potted plants and flowers along the steps, a few moving boxes, warm sunlight' },
         ] },
       ],
     },
@@ -557,7 +556,7 @@ export const PROGRAMS: ProgramDef[] = [
     result: { title: '입주를 축하해요!', sub: '마음에 드는 기념 디자인을 골라 주세요' },
     save: { title: '우리 집 첫날을 간직하세요', sub: 'QR로 받거나 바로 인쇄할 수 있어요' },
     intro: intro('housing-movein'), script: 'Welcome Home', designs: ['입주 기념 액자', '우리 집 프레임'],
-    card: { tag: 'MOVE IN!', desc: '혼자도 가족·친구와 함께도 — 새 아파트·마당 있는 집·첫 원룸에 입주하는 기념사진을 4×6으로 뽑아 줘요.', color: '#2f6f9f', badges: ['AI 생성', '1~4인', '4×6 인화'] },
+    card: { tag: 'MOVE IN!', desc: '혼자도 가족·친구와 함께도 — 새 아파트 · 마당 있는 집 · 원룸 · 한옥 · 전원주택 · 빌라 중 우리 집을 골라, 얼굴 그대로 입주 기념사진을 4×6으로 뽑아 줘요.', color: '#2f6f9f', badges: ['1~4인', '얼굴 그대로', '4×6 인화'] },
   },
   {
     id: 'housing-cover', kind: 'photo', name: '드림하우스 매거진', wordmark: 'COVER!',

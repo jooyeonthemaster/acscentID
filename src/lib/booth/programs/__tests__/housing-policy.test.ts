@@ -237,7 +237,7 @@ test('합성 장면 — 가구 · 나이대로 고르고, 옆 부스(MOVE IN! ·
   assert.equal(sceneOf({ age: 'middle', household: 'baby' }), 'baby')
   const movein = PROGRAMS.find((p) => p.id === 'housing-movein')!
   const future = PROGRAMS.find((p) => p.id === 'housing-2046')!
-  const moveinPrompt = buildProgramPrompt(movein, { home: 'first', prop: 'box' }, 1)
+  const moveinPrompt = buildProgramPrompt(movein, { home: 'first' }, 1)
   const futurePrompt = buildProgramPrompt(future, { city: 'forest', time: 'day' }, 1)
   for (const combo of allAnswerCombos().filter((_, i) => i % 11 === 0)) {
     const prompt = buildHomeScenePrompt(combo, 1)
@@ -314,7 +314,13 @@ test('주거복지대전 촬영 화면 동의 안내 한 줄 — consent 데이�
   // MOVE IN!(2026-12-07 사용자 결정 1안) — 그림을 새로 만들지 않고 기기 안에서 사람을 오려 집 배경에 얹는다
   assert.match(readFileSync(join(process.cwd(), 'src/app/api/photobooth/program/route.ts'), 'utf8'), /const COMPOSITE_PROGRAMS = new Set\(\['housing-movein'\]\)/)
   assert.match(readFileSync(join(process.cwd(), 'src/app/booth/programs/PhotoFlow.tsx'), 'utf8'), /program\.id === 'housing-movein'\s*\n\s*\? \[await composeMoveIn\(/)
-  for (const home of ['apartment', 'house', 'first']) assert.ok(existsSync(join(process.cwd(), `public/assets/booth-programs/housing/booth-housing-movein-bg-${home}.webp`)), home)
+  // 2026-12-07 「손에 들 것」 삭제 · 집 6가지 — 고르기 그림과 오려 붙일 배경이 모두 있다
+  const movein = findProgram('housing-movein')!
+  assert.deepEqual(movein.options.groups.map((g) => g.id), ['home'])
+  const homes = movein.options.groups[0].options.map((o) => o.id)
+  assert.deepEqual(homes, ['apartment', 'house', 'first', 'hanok', 'country', 'villa'])
+  for (const home of homes) for (const kind of ['home', 'bg']) assert.ok(existsSync(join(process.cwd(), `public/assets/booth-programs/housing/booth-housing-movein-${kind}-${home}.webp`)), `${kind} ${home}`)
+  assert.match(readFileSync(join(process.cwd(), 'src/app/booth/programs/movein-composite.ts'), 'utf8'), new RegExp(`const HOMES = \\[${homes.map((h) => `'${h}'`).join(', ')}\\]`))
   assert.equal(consentLine(undefined), null)
 })
 

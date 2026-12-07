@@ -181,6 +181,9 @@
 .pg[data-program='housing-movein'] .pg-group legend { margin-bottom: 8px; font-size: 16px; font-weight: 700; color: #557192; letter-spacing: -0.02em; }
 .pg[data-program='housing-movein'] .pg-groups { gap: 16px; }
 .pg[data-program='housing-movein'] .pg-group-items { gap: 12px; }
+/* 집 6가지(2026-12-07 — 「손에 들 것」을 빼고 한옥 · 전원주택 · 도심 빌라 추가) — 3칸 × 2줄, 이름은 낱말 단위로 줄바꿈 */
+.pg[data-program='housing-movein'] .pg-group--tiles .pg-group-items { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pg[data-program='housing-movein'] .pg-group--tiles .pg-opt-label { word-break: keep-all; }
 .pg[data-program='housing-movein'] .pg-group--tiles .pg-opt {
   padding: 0 0 9px; gap: 8px; border: 4px solid #e2bf92; border-radius: 20px; background: #f6e4cb;
   box-shadow: 0 4px 10px rgba(140, 95, 40, 0.16);

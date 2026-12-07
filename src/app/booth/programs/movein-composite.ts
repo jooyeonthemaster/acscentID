@@ -5,8 +5,7 @@
 //   - 오리기: 펀그라운드 웹캠 오리기(cutoutWebcamPerson — MediaPipe 자리 + MODNet 경계, 모델 · WASM 자체 호스팅)
 //   - 배경: booth-housing-movein-bg-<home>.webp(1200×1800 원판을 1200×1500 으로 잘라 씀, 2026-12-07 Gemini 3 Pro Image · R&D 키 — 「우리 집 고르기」 그림과 같은 장면, 사람 없음)
 //   - 어울리게: 배경을 살짝 흐리고(얕은 심도), 사람 밝기 · 색을 배경 쪽으로 조금 당기고, 부드러운 그림자
-//   - 손에 들 것(열쇠 · 꽃다발 · 상자)은 손에 쥐게 못 그린다 — 인화물 날짜 옆 그림(movein-print.ts)과 AI 한 줄 축하에만 쓴다
-//     (사진 위 둥근 스티커는 시험에서 얼굴을 가려 뺐다)
+//   - 「손에 들 것」 질문은 2026-12-07 사용자 지시로 뺐다(손에 쥐게 못 그린다). 집은 6가지(한옥 · 전원주택 · 도심 빌라 추가)
 // 오리기가 실패하면 찍은 사진을 그대로 배경 대신 쓴다(손님을 막지 않는다).
 
 import { cutoutWebcamPerson, warmupWebcamCutout } from '@/lib/funground/cutout'
@@ -16,7 +15,7 @@ export const MOVEIN_W = 1200
 export const MOVEIN_H = 1500
 
 const BG = (home: string) => `/assets/booth-programs/housing/booth-housing-movein-bg-${home}.webp`
-const HOMES = ['apartment', 'house', 'first']
+const HOMES = ['apartment', 'house', 'first', 'hanok', 'country', 'villa']
 
 /** 촬영 화면에서 미리 — 오리기 모델 · 배경 그림을 받아 둔다(첫 손님도 기다리지 않게) */
 export function preloadMoveIn(): void {

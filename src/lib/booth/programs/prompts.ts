@@ -167,7 +167,7 @@ export function buildProgramPrompt(program: ProgramDef, choices: Record<string, 
       return [
         `EDIT IMAGE 1 into a joyful move-in day commemorative photo of the SAME real people, ${c('home')}.`,
         identityGroup(), '',
-        `PROP: ${c('prop')}. Everyone smiles naturally like on a happy moving day; casual comfortable clothes.`,
+        'Everyone smiles naturally like on a happy moving day; casual comfortable clothes.',
         photo('framed from the knees or waist up so every face is clearly visible, bright natural daylight, warm and hopeful mood'), NO_TEXT,
       ].join('\n')
     case 'housing-cover':
