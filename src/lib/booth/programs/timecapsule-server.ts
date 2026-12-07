@@ -211,21 +211,13 @@ export async function planStrip(photo: string, key?: string): Promise<StripPlan>
   return { people, photo: main, faces }
 }
 
-/**
- * 주거복지대전 미래가족 상상(우리 집 거실 'home') 첫 모델 — 2026-12-07 비교 시험(운영 준비 단계 그대로 · 6입력 × 3회 · 얼굴 33개,
- * design-review/family-model-test-20261207): ArcFace 평균 Nano Banana 2.1 0.749(최저 0.576, 얼굴마다 Gemini 3 Pro 보다 높고 회차 사이 고름, 11초 · $0.044)
- * · GPT Image 2.6 0.749(어린아이 가장 낮음 · 최대 86초) · Gemini 3 Pro 0.663(최저 0.505) — 사용자 결정. ANSAN · LATER! 축제 판은 그대로
- */
-// 같은 날 어른 나이 듦을 강조하는 문장을 더해 봤으나(2회) 나이 듦은 눈에 띄게 늘지 않고 유사도만 0.749 → 0.722 로 내려 넣지 않았다
-const HOME_MODEL = 'google/gemini-nano-banana-2.1'
-
 /** 고른 햇수만큼 동시에 — 못 만든 칸은 null(부스가 그 칸만 다시 부탁한다) */
 export async function generateSteps(plan: StripPlan, steps: StripYears[], key?: string, variant: StripScene = 'festival'): Promise<(string | null)[]> {
   const people = requirePeople(plan.people)
   requireReferences(people, plan.faces)
   return Promise.all(steps.map((years) =>
     generateBoothImage(buildStepPrompt(years, people, true, variant), plan.photo, plan.faces, {
-      aspectRatio: '3:2', imageSize: '1K', timeouts: STEP_TIMEOUTS, key, ...(variant === 'home' ? { model: HOME_MODEL } : {}),
+      aspectRatio: '3:2', imageSize: '1K', timeouts: STEP_TIMEOUTS, key,
       // 단체는 같은 모델로 재시도해 여러 얼굴 참고를 다루는 생성 품질을 유지한다.
       retryModel: people.length > 1 ? 'primary' : 'fast',
     })
