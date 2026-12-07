@@ -555,7 +555,7 @@ export const PROGRAMS: ProgramDef[] = [
     generating: { title: '새 집에\n입주하는 중이에요', sub: '모두의 얼굴 그대로, 우리 집 첫날을 만들고 있어요', stages: ['사진 확인', '새 집 꾸미는 중', '기념사진 마무리'] },
     result: { title: '입주를 축하해요!', sub: '마음에 드는 기념 디자인을 골라 주세요' },
     save: { title: '우리 집 첫날을 간직하세요', sub: 'QR로 받거나 바로 인쇄할 수 있어요' },
-    intro: intro('housing-movein'), script: 'Welcome Home', designs: ['입주 기념 액자', '표지'], // 2026-12-07 A안 — ② 우리 집 프레임 → 위 쪽빛 띠 표지
+    intro: intro('housing-movein'), script: 'Welcome Home', designs: ['우리 집 잡지', '입주 증명서'], // 2026-12-08 인화 다시 디자인(movein-print.ts)
     card: { tag: 'MOVE IN!', desc: '혼자도 가족·친구와 함께도 — 새 아파트 · 마당 있는 집 · 원룸 · 한옥 · 전원주택 · 빌라 중 우리 집을 골라, 얼굴 그대로 입주 기념사진을 4×6으로 뽑아 줘요.', color: '#2e6a96', badges: ['1~4인', '얼굴 그대로', '4×6 인화'] },
   },
   {
@@ -840,7 +840,7 @@ export const PROGRAMS: ProgramDef[] = [
     result: { title: '10년 뒤 우리 가족', sub: '' },
     save: { title: '가족사진을 가져가세요', sub: '' },
     creative: 'AI가 만든 재미로 보는 상상 사진이에요. 실제 미래 모습과는 달라요',
-    intro: '/assets/booth-programs/housing-family.webp', script: 'See you in 2036', designs: ['앨범', '표지'], // 2026-12-07 A안 — ② 우리 집 액자 → 위 테라코타 띠 표지
+    intro: '/assets/booth-programs/housing-family.webp', script: 'See you in 2036', designs: ['밀착 인화', '2036 표지'], // 2026-12-08 인화 다시 디자인(family-print.ts)
     card: { tag: 'FAMILY!', desc: '가족이 함께 한 컷 찍으면 10년 뒤 우리 가족을 우리 집 거실 사진으로 — 모두 같은 햇수만큼 나이 들어요.', color: '#b5562f', badges: ['AI 생성', '1~4인', '4×6 인화'] },
   },
 ]

@@ -158,7 +158,7 @@ function Generate({ ctx, shot, shotUrl, onDone, onRetake, onBack }: {
         const blended = await blendAdultFaces(aiImg, nowImg, heads)
         const future = blended ? blended.toDataURL('image/jpeg', 0.92) : made
         const futureImg = blended ? await loadImage(future) : aiImg
-        const input = { future: futureImg, now: nowImg, notice: program.creative ?? '' }
+        const input = { future: futureImg, now: nowImg, notice: program.creative ?? '', heads } // heads: 오늘 사진을 3:2 로 자를 때 얼굴 가운데(2026-12-08)
         const prints: [string, string] = [renderFamilyPrint(program, 0, input), renderFamilyPrint(program, 1, input)]
         if (!abort.signal.aborted) doneRef.current({ prints, future })
       } catch (cause) {

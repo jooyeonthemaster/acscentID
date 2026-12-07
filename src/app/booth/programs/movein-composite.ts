@@ -3,16 +3,19 @@
 // MOVE IN!(주거복지대전 입주 기념사진) — 찍은 사진에서 사람만 오려 미리 만든 「우리 집」 배경에 얹는다(기기 안, 외부 AI 그림 없음).
 // 2026-12-07 사용자 결정(1안): AI 가 얼굴을 다시 그리면 조금씩 달라져서, 얼굴은 찍은 사진 픽셀 그대로 쓰고 배경만 바꾼다.
 //   - 오리기: 펀그라운드 웹캠 오리기(cutoutWebcamPerson — MediaPipe 자리 + MODNet 경계, 모델 · WASM 자체 호스팅)
-//   - 배경: booth-housing-movein-bg-<home>.webp(1200×1800 원판을 1200×1500 으로 잘라 씀, 2026-12-07 Gemini 3 Pro Image · R&D 키 — 「우리 집 고르기」 그림과 같은 장면, 사람 없음)
+//   - 배경: booth-housing-movein-bg-<home>.webp(1200×1800 원판 그대로 — 12-07 에는 1200×1500 으로 잘라 썼다, 2026-12-07 Gemini 3 Pro Image · R&D 키 — 「우리 집 고르기」 그림과 같은 장면, 사람 없음)
 //   - 어울리게: 배경을 살짝 흐리고(얕은 심도), 사람 밝기 · 색을 배경 쪽으로 조금 당기고, 부드러운 그림자
 //   - 「손에 들 것」 질문은 2026-12-07 사용자 지시로 뺐다(손에 쥐게 못 그린다). 집은 6가지(한옥 · 전원주택 · 도심 빌라 추가)
 // 오리기가 실패하면 찍은 사진을 그대로 배경 대신 쓴다(손님을 막지 않는다).
 
 import { cutoutWebcamPerson, warmupWebcamCutout } from '@/lib/funground/cutout'
+import { fingerprint, setMoveInLayers } from './movein-layers'
 
-// 인화 틀(movein-print.ts — 사진 칸 가로:세로 0.8 · 0.89, 위 30% 기준으로 잘라 넣음)에 맞춘 비율 — 2:3 이면 아래에 선 사람이 잘렸다
+// 2026-12-08 인화 다시 디자인 — ① 우리 집 잡지가 원판 전체(4×6 1200×1800)에 풀블리드로 깔아서 합성도 1200×1800(배경 원본 그대로).
+//   사람은 예전처럼 아래에 붙이고 세로 60% 안 — 위 40%(하늘 · 천장 · 벽)는 제호 자리. 사람 층은 movein-layers.ts 로 인화에 넘긴다.
+//   (예전 1200×1500 은 액자 사진 칸 비율이었다. 합성 사진은 인화 원판 말고는 쓰는 곳이 없다 — QR 은 고른 인화 원판을 저장)
 export const MOVEIN_W = 1200
-export const MOVEIN_H = 1500
+export const MOVEIN_H = 1800
 
 const BG = (home: string) => `/assets/booth-programs/housing/booth-housing-movein-bg-${home}.webp`
 const HOMES = ['apartment', 'house', 'first', 'hanok', 'country', 'villa']
@@ -43,9 +46,19 @@ function meanColor(canvas: HTMLCanvasElement, x = 0, y = 0, w = canvas.width, h 
   for (let i = 0; i < d.length; i += 16) { if (d[i + 3] < 200) continue; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++ }
   return n ? [r / n, g / n, b / n] : [128, 128, 128]
 }
+/** 알파 > 0.5 인 곳의 상자(4px 간격으로 훑는다) */
+function alphaBox(canvas: HTMLCanvasElement): { x0: number; y0: number; x1: number; y1: number } {
+  const d = canvas.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, canvas.width, canvas.height).data
+  let x0 = canvas.width, y0 = canvas.height, x1 = 0, y1 = 0
+  for (let y = 0; y < canvas.height; y += 4) for (let x = 0; x < canvas.width; x += 4) {
+    if (d[(y * canvas.width + x) * 4 + 3] < 128) continue
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y
+  }
+  return x1 > x0 ? { x0, y0, x1: x1 + 4, y1: y1 + 4 } : { x0: 0, y0: 0, x1: canvas.width, y1: canvas.height }
+}
 const luma = ([r, g, b]: [number, number, number]) => 0.299 * r + 0.587 * g + 0.114 * b
 
-/** 찍은 사진(data URL) + 고른 집 → 1200×1500 JPEG data URL */
+/** 찍은 사진(data URL) + 고른 집 → 1200×1800 JPEG data URL. 오린 사람 층은 setMoveInLayers 로 인화에 남긴다 */
 export async function composeMoveIn(photo: string, home: string): Promise<string> {
   const W = MOVEIN_W, H = MOVEIN_H
   const [shot, bg] = await Promise.all([load(photo), load(BG(HOMES.includes(home) ? home : 'apartment'))])
@@ -58,6 +71,7 @@ export async function composeMoveIn(photo: string, home: string): Promise<string
   b.filter = 'blur(3px)'; drawCover(b, bg, -8, -8, W + 16, H + 16, 0.35); b.filter = 'none'
   ctx.drawImage(bgc, 0, 0)
 
+  setMoveInLayers(null)
   let person: HTMLCanvasElement | null = null
   try {
     const cut = await cutoutWebcamPerson(shot)
@@ -92,6 +106,13 @@ export async function composeMoveIn(photo: string, home: string): Promise<string
     const fade = ctx.createLinearGradient(0, H - 160, 0, H)
     fade.addColorStop(0, 'rgba(20,16,12,0)'); fade.addColorStop(1, 'rgba(20,16,12,0.18)')
     ctx.fillStyle = fade; ctx.fillRect(0, H - 160, W, 160)
+    // 인화용 사람 층(그림자 없이, 아래 그늘은 사람에만) — ① 잡지 표지에서 머리를 제호 앞으로, ② 증명서에서 사람 중심 자르기
+    const front = document.createElement('canvas'); front.width = W; front.height = H
+    const f = front.getContext('2d', { willReadFrequently: true })!
+    f.drawImage(tinted, px, py, pw, ph)
+    f.globalCompositeOperation = 'source-atop'; f.fillStyle = fade; f.fillRect(0, H - 160, W, 160)
+    f.globalCompositeOperation = 'source-over'
+    setMoveInLayers({ front, box: alphaBox(front), print: fingerprint(out) })
   }
 
   return out.toDataURL('image/jpeg', 0.9)

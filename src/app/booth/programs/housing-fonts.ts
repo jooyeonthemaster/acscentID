@@ -38,9 +38,9 @@ const F: Record<string, Face[]> = {
 /** 프로그램 → 인화에 쓰는 글꼴 묶음 */
 const BY_PROGRAM: Record<string, (keyof typeof F)[]> = {
   'housing-tojeong': ['chiron', 'songmyung', 'gowun'],
-  'housing-movein': ['cormorant', 'cormorantItalic', 'maru', 'pretendard'], // 2026-12-07 A안 「에디토리얼」(housing-print-kit.ts)
+  'housing-movein': ['bodoni', 'maru', 'pretendard'], // 2026-12-08 우리 집 잡지(Bodoni 제호) · 입주 증명서(마루부리) — housing-print-kit.ts
   'housing-2046': ['wanted', 'orbit'],
-  'housing-family': ['cormorant', 'cormorantItalic', 'maru', 'pretendard'], // 2026-12-07 A안 「에디토리얼」
+  'housing-family': ['wanted', 'bodoni', 'pen', 'pretendard'], // 2026-12-08 밀착 인화(손글씨 펜) · 2036 표지(Wanted Sans 로고 · 제목)
   room: ['cormorant', 'maru', 'pretendard'],
 }
 
