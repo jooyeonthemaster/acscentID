@@ -68,6 +68,9 @@ import { PC_PHOTO_NOTE } from '@/lib/kiosk/pc'
 import { PcHubBack, PcHubFooter, usePcHub } from '../pc/PcHub'
 import { ColorShareSheet } from '../pc/ColorShareSheet'
 import { drawColorCard } from '../pc/color-card'
+import { drawFgColorCard } from '../pc/fg-color-card'
+import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
+import { isFungroundSite } from '@/lib/funground/demo'
 import '../pc/color-pc.css'
 import { SajuChartView, SajuOnePageView, SajuPrescriptionView, SajuPurposeView, SajuReadingView } from '../SajuReport'
 import { PerfumerApp } from '../perfumer/PerfumerApp'
@@ -315,6 +318,10 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
   // 제품이 정해진 모드(행사)는 손님이 고르지 않는다 — 그 제품 기준으로 레시피를 찍는다
   const productType: ProductType = kioskMode.fixedProduct ?? chosenProduct
   const programTheme = kioskProgramTheme(kioskMode.id)
+  // 펀그라운드 A안 노트북판 퍼스널 컬러 — 손님이 사진을 확정하고 「분석 시작」을 누른 뒤에만 카드 앞 AI 캐릭터 스티커를 만들기 시작한다(src/lib/funground/fg-sticker.ts).
+  //   확인 화면에서 「다시 하기」로 버린 사진은 AI 로 보내지 않는다(2026-12-07 검토 — 예전엔 찍자마자 보냈다)
+  const photoConfirmed = step === 'analyzing' || step === 'result'
+  useEffect(() => { if (pc && photo && photoConfirmed && programTheme === 'color' && isFungroundSite()) void fgSticker(photo, 'ai') }, [pc, photo, photoConfirmed, programTheme])
   // 문서 언어 — 화면 낭독기·자동 번역·글꼴 선택이 화면 언어를 따르게(키오스크 경로는 로케일 레이아웃 밖이라 비어 있었다)
   const htmlLang = KIOSK_LANGS.find((l) => l.id === lang)?.htmlLang ?? 'ko'
   useEffect(() => {
@@ -2433,7 +2440,10 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
           open={sharing}
           lang={lang}
           cacheKey={`${lang}|${result.colorDiagnosis.typeId}|${result.colorDiagnosis.title}|${name.trim()}|${photo?.length ?? 0}`}
-          build={() => drawColorCard({ result, px, ui: pu, name: name.trim(), photo, date: new Intl.DateTimeFormat(KIOSK_LANGS.find((l) => l.id === lang)?.htmlLang ?? 'ko', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date()) })}
+          build={async () => (isFungroundSite()
+            // 펀그라운드 데모(주소 site=funground) — 4×6 「AI 퍼스널 컬러 카드」(FORTUNE! 카드와 같은 틀 + 앞에 AI 캐릭터 스티커, 2026-11-26)
+            ? drawFgColorCard({ result, px, photo, sticker: await fgStickerWithin(photo, 'ai') })
+            : drawColorCard({ result, px, ui: pu, name: name.trim(), photo, date: new Intl.DateTimeFormat(KIOSK_LANGS.find((l) => l.id === lang)?.htmlLang ?? 'ko', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date()) }))}
           label={px.color.receipt.title}
           closeLabel={t.close}
           onClose={() => setSharing(false)}

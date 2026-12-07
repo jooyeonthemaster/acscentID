@@ -187,13 +187,15 @@ export async function generateParsed<T>(opts: {
   /** 전체 기한 · 한 번 시도에 남아 있어야 할 최소 시간(기본 88초 · 10초) — 손님이 미리 쓴 문장으로 넘어간 뒤에도 뒤에서 계속 부르지 않게 짧게 줄 때만 */
   deadlineMs?: number
   minAttemptMs?: number
+  /** 최대 시도 횟수(기본 3) — 규칙을 어기면 한 번만 다시 받고 미리 쓴 문장으로 넘어가는 곳(펀그라운드 NEXT!)은 2 */
+  attempts?: number
 }): Promise<T> {
   const model = getModelWithConfig({ maxOutputTokens: MAX_OUTPUT_TOKENS, temperature: opts.temperature, model: opts.model })
   const deadline = Date.now() + (opts.deadlineMs ?? DEADLINE_MS)
   const minAttempt = opts.minAttemptMs ?? MIN_ATTEMPT_MS
   let lastError = ''
   let lastInvalid = false
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < (opts.attempts ?? 3); i += 1) {
     const left = deadline - Date.now()
     if (left < minAttempt) break
     const text = lastInvalid ? `${opts.prompt}\n\n# 직전 출력의 오류 (반드시 고칠 것)\n${lastError}\n위 오류를 고쳐 완전한 JSON 하나만 다시 출력하십시오.` : opts.prompt

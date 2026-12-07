@@ -17,6 +17,8 @@ let minuteStart = 0, minuteCount = 0, dayStart = 0, dayCount = 0
  * 미래 직업 탐색(NEXT!)의 AI 분석(키오스크 전용, 비로그인)
  * POST /api/kiosk/experience/career { lang, photo?, interests[], mbti?, answers[], careers[], traits[] } → { analysis }
  * 사진은 분석에만 쓰고 저장하지 않는다. 실패하면 오류 — 화면은 AI 풀이 없이 규칙 결과로 넘어간다.
+ * 펀그라운드 데모(본문 site: 'funground') — 청소년 지시문 · 사진 받지 않음 · 금지 표현(career-ai.ts FG_CAREER_RULES)에 걸리면 한 번만 다시 받고,
+ * 또 걸리면 fallback: 'rules' 로 실패 — 화면은 규칙표 풀이(src/lib/funground/career-combos.ts)를 보인다.
  */
 export async function POST(request: NextRequest) {
   if (!kioskEnabled(request)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -38,10 +40,11 @@ export async function POST(request: NextRequest) {
     const analysis = await generateParsed<CareerAiAnalysis>({
       requestId, prompt: buildCareerPrompt(req), image: req.photo ?? undefined, temperature: 0.7, lang: req.lang,
       parse: (text) => validateCareerAi(extractJsonObject(text), req),
+      ...(req.funground ? { attempts: 2 } : {}),
     })
     return NextResponse.json({ success: true, analysis })
   } catch (error) {
-    console.error(`[${requestId}] AI 분석 실패:`, error instanceof Error ? error.message : error)
-    return NextResponse.json({ error: 'AI 분석을 받지 못했어요.' }, { status: 502 })
+    console.error(`[${requestId}] AI 분석 실패${req.funground ? '(펀그라운드 — 규칙표 풀이로 대신)' : ''}:`, error instanceof Error ? error.message : error)
+    return NextResponse.json({ error: 'AI 분석을 받지 못했어요.', ...(req.funground ? { fallback: 'rules' } : {}) }, { status: 502 })
   }
 }

@@ -10,7 +10,8 @@ import {
   type FgChartView, type FgSajuReading, type FgTopic,
 } from './saju-reading'
 
-export const FG_FORTUNE_MODEL = 'google/gemini-2.5-flash'
+// 2026-12-07: google/gemini-2.5-flash 가 오픈라우터에서 내려가(404) AI 포춘 · 미래 신문이 늘 미리 쓴 글로 대신했다 — 저장소 표준 글 모델로
+export const FG_FORTUNE_MODEL = 'google/gemini-3-flash-preview'
 export const FG_FORTUNE_URL = 'https://openrouter.ai/api/v1/chat/completions'
 /** 펀그라운드 전용 키 — 다른 키로 대신하지 않는다(없으면 기기 안 풀이) */
 export const FG_FORTUNE_KEY_ENV = 'OPENROUTER_FUNGROUND_API_KEY'
@@ -42,7 +43,7 @@ ${chartFacts(chart, view, local)}
 
 # 쓰는 규칙
 - 이 풀이는 「재미로 보는 풀이」입니다. 단정하거나 예언하지 말고 「~할 수 있어요」 「~해 보세요」처럼 부드럽게 씁니다.
-- 말투: 초등 고학년도 읽을 수 있는 쉬운 해요체. 어려운 명리 용어는 쓰지 말고, 쓰면 바로 풀어 줍니다.
+- 말투: 초등 고학년도 읽을 수 있는 쉬운 해요체. 모든 문장을 「~해요」 「~이에요」 「~돼요」로 끝내고 「~합니다」 「~습니다」 「~입니다」로 끝내지 않습니다. 읽는 사람을 「당신」이라고 부르지 않습니다(주어를 빼거나 「나」로). 어려운 명리 용어는 쓰지 말고, 쓰면 바로 풀어 줍니다.
 - 다룰 주제: 나의 일간(성격의 바탕), 오행의 많고 적음, 힘이 되는 기운, ${FG_YEAR}년 흐름, 공부 · 친구 · 진로 · 꿈 · 마음, 행운의 색 · 물건 · 습관.
 - 절대 쓰지 않는 것: 향 · 향수 · 향기 처방, 연애 · 이성 친구 · 결혼, 돈 · 재물 · 용돈, 외모 · 얼굴 · 몸, 점수 · 순위 · 등수, 사고 · 병 · 불운 같은 겁주는 말, 특정 학교 · 직업을 정해 주는 말.
 - 진로는 「관심을 가져 보세요」처럼 탐색을 권하는 말로만 씁니다.
@@ -74,7 +75,8 @@ function cardOf(value: unknown, path: string): { title: string; text: string } {
 
 function str(value: unknown, path: string, max: number): string {
   if (typeof value !== 'string' || !value.trim()) throw new Error(`${path} 가 비었습니다`)
-  const text = value.trim()
+  // 「당신은 · 당신의 …」 — 청소년 화면에 어색한 호칭이라 지운다(프롬프트로도 막는다, 2026-12-07 검토)
+  const text = value.trim().replace(/당신(?:은|는|이|가|의|에게|도)?\s*/g, '').trim()
   if (text.length > max) throw new Error(`${path} 가 너무 깁니다(${text.length}자)`)
   const bad = fgForbiddenWord(text)
   if (bad) throw new Error(`${path} 에 쓰지 않는 말(${bad})이 있습니다`)

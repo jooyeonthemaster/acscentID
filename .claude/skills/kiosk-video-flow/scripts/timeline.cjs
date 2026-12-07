@@ -32,13 +32,24 @@ const visible = sc.visible ?? 'video[data-on]', movePat = new RegExp(sc.move ?? 
 
 ;(async () => {
   const { chromium } = loadPlaywright()
-  const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] })
+  const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
   const [w, h] = sc.viewport ?? [560, 996]
   const p = await b.newPage({ viewport: { width: w, height: h } })
+  // 개발 서버 HMR 을 끊는다 — 다른 세션이 파일을 고칠 때마다 페이지가 새로 고쳐져 기록이 끊겼다(2026-12-07)
+  await p.addInitScript(() => {
+    const W = window.WebSocket
+    const Fake = function (u, pr) {
+      if (String(u).includes('webpack-hmr')) return { readyState: 0, send() {}, close() {}, addEventListener() {}, removeEventListener() {} }
+      return new W(u, pr)
+    }
+    Fake.prototype = W.prototype
+    Object.assign(Fake, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 })
+    window.WebSocket = Fake
+  })
   p.on('framenavigated', (f) => { if (f === p.mainFrame()) console.log('NAV', f.url()) })
   p.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 300)))
   p.on('console', async (m) => { if (m.type() !== 'error') return; const a = await Promise.all(m.args().map((x) => x.jsonValue().catch(() => '?'))); console.log('CONSOLE', JSON.stringify(a).slice(0, 400)) })
-  await p.goto(sc.url, { waitUntil: 'networkidle', timeout: 90000 })
+  await p.goto(sc.url, { waitUntil: sc.waitUntil ?? 'networkidle', timeout: 180000 })
   await p.evaluate((sel) => {
     window.__log = []
     const t0 = performance.now()
@@ -75,7 +86,7 @@ const visible = sc.visible ?? 'video[data-on]', movePat = new RegExp(sc.move ?? 
   let prev = ''; const seq = []
   for (const r of log) if (r.top !== prev) { seq.push(`${r.t}:${r.top}@${r.ct}`); prev = r.top }
   console.log('차례', seq.join('  '))
-  const blank = log.filter((r) => r.t > 1500 && r.ready < 2).length
+  const blank = log.filter((r) => r.t > (sc.blankAfter ?? 1500) && r.ready < 2).length
   console.log(`프레임 ${log.length} · 빈 프레임 ${blank}`)
   if (failed) { console.log('중단', failed); process.exit(1) }
   process.exit(blank ? 2 : 0)

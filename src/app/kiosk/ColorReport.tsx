@@ -15,6 +15,7 @@ import type { ProgramUiText } from '@/lib/kiosk/program-ui-i18n'
 import type { ColorAnalysisResult } from '@/types/analysis'
 import { Brief } from './SajuReport'
 import { useReveal } from './useReveal'
+import { isFungroundSite } from '@/lib/funground/demo'
 import './saju-report.css'
 import './programs.css'
 import './color-archive.css'
@@ -105,6 +106,8 @@ export function ColorReportView({ result, photo, px, ui, name, pc = false }: {
   pc?: boolean
 }) {
   const tx = px.color
+  // 펀그라운드(청소년 체험기)는 화면 말투가 해요체 — 이 안내만 펀그라운드에서 해요체로(2026-12-07 검토). 결과 화면은 손님이 찍은 뒤라 브라우저에서만 그린다
+  const disclaimer = typeof window !== 'undefined' && isFungroundSite() ? 'AI가 사진 한 장으로 본 참고용 진단이에요. 조명과 화장에 따라 달라질 수 있어요.' : tx.disclaimer
   const u = ui.color
   const d = result.colorDiagnosis
   const type = personalColorType(d.typeId)
@@ -298,7 +301,7 @@ export function ColorReportView({ result, photo, px, ui, name, pc = false }: {
           <li key={key}><Icon size={22} strokeWidth={1.5} aria-hidden="true" /><b>{tx.observe[key]}</b><span>{d.observation[key]}</span></li>
         ))}
       </ul>
-      <p className="xpr-note">{tx.disclaimer}</p>
+      <p className="xpr-note">{disclaimer}</p>
       <button type="button" className="clr2-more clr2-more--box" onClick={() => styleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
         <span>{u.moreStyle}</span><ArrowDown size={18} strokeWidth={1.8} aria-hidden="true" />
       </button>
@@ -330,7 +333,7 @@ export function ColorReportView({ result, photo, px, ui, name, pc = false }: {
           {result.keywords.map((k) => <span key={k} className="sjr-chip">#{k}</span>)}
         </div>
       )}
-      <p className="xpr-note">{tx.disclaimer}</p>
+      <p className="xpr-note">{disclaimer}</p>
     </div>
   )
 

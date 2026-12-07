@@ -11,7 +11,9 @@ import { useCamera } from './use-camera'
 import { toRequestJpeg, useAlbum, type FlowCtx } from './flow'
 import { loadCanvasFonts } from './fonts'
 import { loadPrintArt, renderProgramPrint, type PrintInput } from './print-designs'
-import { savePhoto, type SavedLink } from './save'
+import { renderDreamPrints } from './dream-print'
+import { fgStickerWithin } from '@/lib/funground/fg-sticker'
+import { photoKeepLabel, savePhoto, type SavedLink } from './save'
 import { composeMoveIn, preloadMoveIn } from './movein-composite'
 import { POLICY_CONSENT } from '@/lib/booth/programs/housing-policy'
 import { PrintCard, QrCard, usePrint, useSavedLink } from './SavePanel'
@@ -38,6 +40,9 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
   const fge = useFgEditorial(program)
   // MOVE IN! 은 기기 안에서 사람을 오려 집 배경에 얹는다(movein-composite.ts) — 오리기 모델 · 배경을 미리 받아 둔다
   useEffect(() => { if (program.id === 'housing-movein') preloadMoveIn() }, [program.id])
+  // 펀그라운드 영상판(DREAM!) — 단계가 바뀌면 길잡이 장면을 옮긴다(ProgramApp 의 FgVideo)
+  const onStep = ctx.onStep
+  useEffect(() => { onStep?.(step) }, [onStep, step])
   /** 에디토리얼 결과 화면의 「인쇄하기」로 저장 화면에 왔는가 — 오자마자 인쇄(펀그라운드 브라우저는 인쇄 미리보기 창) */
   const [printNow, setPrintNow] = useState(false)
 
@@ -309,7 +314,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
           ) : (
             <label className="pg-consent">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} disabled={count !== null} />
-              <span><span>사진 촬영과 AI 사진 생성에 동의해요.</span> 찍은 사진은 생성에만 쓰고, 저장을 누른 결과만 7일 보관해요.</span>
+              <span><span>사진 촬영과 AI 사진 생성에 동의해요.</span> 찍은 사진은 생성에만 쓰고, 저장을 누른 결과만 {photoKeepLabel()} 보관해요.</span>
             </label>
           )}
           {video ? (
@@ -428,6 +433,9 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
         const photos = program.id === 'housing-movein'
           ? [await composeMoveIn(toRequestJpeg(shots[0], 2000), choices.home)] // 오릴 사진은 크게(부스 DSLR 은 해상도가 넉넉하다)
           : shots.map((s) => toRequestJpeg(s))
+        // DREAM!(펀그라운드 A안) — 인화물 앞에 붙일 AI 캐릭터 스티커를 꿈 사진과 함께 만든다(src/lib/funground/fg-sticker.ts, 실패하면 오린 사진)
+        const dreamCard = program.id === 'dream' && isFungroundSite()
+        const sticker = dreamCard ? fgStickerWithin(photos[0], 'ai', 90_000) : Promise.resolve(null)
         // 여럿 프로그램은 얼굴 수도 보낸다 — DRAW! 캐리커처는 혼자면 세로, 여럿이면 가로 그림(촬영 때 센 결과가 남아 있어 바로 나온다, 못 세면 -1)
         const people = program.capture.group ? await countFaces(shots[0]) : undefined
         setStage(1)
@@ -445,7 +453,10 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
         // 코멘트(주거복지대전 제안서 '코멘트 및 사진 인쇄') — 있으면 결과 화면과 인화물에
         const comment = typeof data.comment === 'string' ? data.comment : undefined
         const input: PrintInput = { result: image, original, choices, labels, comment }
-        const prints: [string, string] = [renderProgramPrint(program, 0, input), renderProgramPrint(program, 1, input)]
+        // DREAM! 은 FORTUNE! 카드와 같은 틀(dream-print.ts, 2026-11-26) — 나머지 프로그램은 예전 그대로
+        const prints: [string, string] = dreamCard
+          ? await renderDreamPrints({ ...input, sticker: await sticker })
+          : [renderProgramPrint(program, 0, input), renderProgramPrint(program, 1, input)]
         if (!abort.signal.aborted) doneRef.current({ image, prints, comment })
       } catch (cause) {
         if (abort.signal.aborted) return

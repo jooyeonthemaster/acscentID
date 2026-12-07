@@ -24,6 +24,7 @@ import {
   preloadGarmentModel, prepareGarment, releaseGarment, setGarmentDownloadFast, warmGarmentEngine, type GarmentPrep,
 } from '@/lib/kiosk/garment-recolor'
 import type { PersonalColorTypeId } from '@/types/analysis'
+import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
 import { drawColorPrint } from './color-print'
 import './fg-color.css'
 
@@ -256,6 +257,9 @@ export function FungroundColor() {
     return () => { alive = false }
   }, [phase, garmentReady, typeId])
 
+  // 결과를 보는 동안 카드 앞 스티커(오린 사진)를 미리 만들어 둔다
+  useEffect(() => { if (phase === 'result' && photo) void fgSticker(photo, 'cutout') }, [phase, photo])
+
   // ── 인쇄 카드 — 지금 고른 색으로 칠한 사진으로 그린다(옷 그림은 위와 같은 캐시라 다시 계산하지 않는다). 그리는 동안은 단추를 잠근다 ──
   const cardKey = `${selected}${garmentReady ? ':clothes' : ':cape'}`
   const cardDone = Boolean(cards[cardKey])
@@ -268,7 +272,10 @@ export function FungroundColor() {
       const prep = prepRef.current
       const overlayUrl = garmentReady && prep ? await prep.render(selected).catch(() => null) : null
       if (!alive) return
-      const image = await drawColorPrint({ text, photo, overlay: overlayUrl, picked, tone: ACCENT, date: new Date() })
+      // 카드 앞 스티커 — 찍은 사진에서 사람만 오린 것(기기 안, src/lib/funground/fg-sticker.ts). 같은 사진은 한 번만 오린다
+      const sticker = await fgStickerWithin(photo, 'cutout', 20_000)
+      if (!alive) return
+      const image = await drawColorPrint({ text, photo, overlay: overlayUrl, picked, tone: ACCENT, date: new Date(), sticker })
       if (!alive) return
       const card: FgPrintable = { image, label: '퍼스널 컬러 카드', fileName: 'funground-color', printer: 'photo' }
       setCards((prev) => ({ ...prev, [cardKey]: card }))

@@ -4,6 +4,7 @@
 고객이 링크에서 각 안의 프로그램을 직접 눌러 본다. 설치 기기는 32인치 **가로** 터치스크린 1대(카메라 · 4×6 포토 프린터 · 영수증 프린터 · PC). 2026-11-14 처음엔 세로로 만들었다가 같은 날 사용자 지시로 **모든 화면을 가로**로 바꿨다(1920×1080 기준, 부스 프로그램은 1280×720 기준).
 
 ## 주소
+> **2026-12-07 사용자 지시: B안(기기 안 처리형)은 없애고 A안만** — 랜딩은 A안 한 판(탭 · 비교 단추 없음, 견적 26-260), 시작 화면의 「B안 시작 화면 보기」 단추 없음(옛 주소 `plan=b` 도 A안), `FUNGROUND_PROGRAMS` 에서 B안 4종 삭제. B안 화면 코드(`/booth-demo/funground/color` · `/career` · `/saju?engine=local` · `/news?engine=local`)는 남아 주소로만 열린다. 아래 B안 기록은 그때까지의 내용.
 - 랜딩 `/booth-demo/funground` — A안 / B안 탭(`#a` · `#b`), 카드마다 단계(1단계 · 12월 / 2단계 · 1월)와 제작 구분(기존 프로그램 · 기존 · 고쳐 씀 · 새로 제작).
 - 워터마크 없는 판 `/booth-demo/funground/clean?k=…` — 랜딩 바닥글 「관리자 · 워터마크 없는 링크」에서 관리자 비밀번호 6자리 + 기간(7 · 30 · 90일)으로 만든다(포토부스 · 키오스크 데모와 같은 서명, `src/lib/demo-clean.ts`). 여기서 연 화면은 모두 `demo=clean&k=…`.
 - 시작 화면(프로그램 고르기) `/booth-demo/funground/start?plan=a|b&demo=1` — 설치 기기의 첫 화면. 고른 프로그램을 같은 16:9 화면 칸에 띄운다(iframe). 「프로그램 고르기」 단추는 화면 칸 위 빈 띠에(없으면 왼쪽 아래).
@@ -96,6 +97,78 @@ QR 받기 업로드는 우리 서버 저장소라 AI 비용이 없다. COLOR! ·
   - A안 COLOR! · NEXT!(노트북 가로판 `/kiosk/pc/color|career?…&site=funground`): `FgPcFrame` 이 `html[data-site='funground']` 를 걸고 위 막대를 얹는다(`src/app/kiosk/pc/funground-editorial.css`). 프로그램 화면(KioskClassic)은 고치지 않았다 — 그래서 A안 COLOR! 결과 단추는 「처음으로 + 인쇄하기」(인쇄 창에 QR 있음). NEXT! 는 `CareerMode` 에 펀그라운드일 때만 관상 사진 · 「QR로 받기」.
 - 사진(개발 때 한 번 만든 것, `public/assets/booth-programs/funground-editorial/`): Seedream 5.0 Flash($0.018/장, 펀그라운드 키) 22장 $0.396 — color-hero 1, next-hero · next-strip 2, fortune-hero · fortune-sky 2, news-hero + news-dream-* 8 = 9, dream-hero + 직업 6 + 다시 만든 수의사 1 = 8. 가상의 고등학생 나이 인물, 글자 없는 사진(時日月年 칸 · 「별내 미래 신문」은 코드로 그린다). 시작 화면 타일의 `fortune-tile` · `news-tile` 은 첫 화면 왼쪽(코드로 그린 글자 포함)을 뜬 그림(비용 0).
 - 목업과 다르게 한 곳(이유): FORTUNE! 해 · 달 · 날 화면을 한 화면 휠 셋으로 합침(목업대로, 화면 수가 하나 줄었다) · 휠 시작값 올해−14년 1월 1일 / 촬영 · 결과 사진 칸은 실제로 찍히는 비율 그대로(COLOR! 3:4 38%, FORTUNE! 4:5, FUTURE NEWS! 16:9, DREAM! 2:3) / 질문 화면에 「이전 · 다음」(여러 개 고르기 · 고친 답 때문) / FUTURE NEWS! 꿈 카드 8장(목업 3장) / DREAM! 직업 고르기 아래 줄은 「인원」 대신 지금의 「장면」 / A안 COLOR! 결과 팔레트는 추천 8색 + 피할 4색.
+
+## 인화물 공통 틀 · 아바타 스티커 (2026-11-26, 사용자 지시)
+「별내 신문(FUTURE NEWS!)을 빼고 모든 출력물을 FORTUNE! 포춘 카드의 디자인 기조로, 아바타 캐릭터가 결과물 앞에 스티커처럼」.
+- 틀 `src/lib/funground/fg-card.ts`(`FgCard`): 머리(FUN GROUND · 별내 · 날짜 / 강조색 라벨 + 선 / Anton 큰 제목 / 한 줄) · 왼쪽 사진 + 라벨 · 오른쪽 칸(카드마다) · 01 02 03 번호 줄 · 한 줄(행운 · 첫 도전 · 키워드) · 끝(강조색 라벨). 글꼴은 틀이 직접 받는다(Pretendard · Black Han Sans 파일, Anton next/font) — 노트북판 · 부스 화면에도 같은 글자.
+- 카드: FORTUNE!(A · B, `saju-card.ts`) · COLOR! B(`color/color-print.ts`) · COLOR! A 노트북판(`src/app/kiosk/pc/fg-color-card.ts`, 주소 site=funground 일 때만 — 다른 노트북판은 예전 `color-card.ts`) · NEXT! A · B(`career/career-print.ts`, A 는 `CareerMode` 의 fgTheme) · DREAM! 2종(`src/app/booth/programs/dream-print.ts` — 포스터 · 명함, 직업마다 하는 일 · 필요한 힘 · 한 걸음 표. 예전 `print-designs.ts` 의 dream 디자인은 지웠다). 별내 신문은 그대로.
+- 스티커 `src/lib/funground/fg-sticker.ts`: A안 = 찍은 사진(긴 변 1024)을 `/api/funground/avatar` 에 보내 귀여운 꼬마 캐릭터(흰 바탕)를 받고 → 가장자리에 이어진 흰 바탕만 지움 → 흰 테두리 + 옅은 회색 선(다이컷 스티커). 실패하면 오린 사진으로. B안 = `cutoutWebcamPerson` 으로 사람만 오림(외부 호출 없음). 카드 오른쪽 아래에 6° 기울여 그림자와 함께 붙이고, 그 자리를 지나는 줄 글은 스티커 앞에서 끝낸다(줄마다 스티커 왼쪽 끝을 재서). 사진을 찍은 때 미리 시작하고 같은 사진은 한 번만 만든다(최근 4장만 들고 있음).
+- `/api/funground/avatar`: 펀그라운드 키만 · `google/gemini-2.5-flash-image` 45초 → 실패면 Seedream 30초 · 하루 상한은 키오스크 그림 몫(`takeKioskUsage 'image'`, 데모 화면이면 demo 몫 40). 2026-11-26 실측 장당 $0.039 · 7~8초(가상 아이 사진 3번 — 모자 · 빠진 앞니까지 살림). 사진은 저장 · 기록하지 않는다.
+- A안 FORTUNE! 화면 문구를 바꿨다 — 「사진은 AI에 보내지 않아요」 → 「사진은 카드 캐릭터를 그릴 때만 AI에 보내고 저장하지 않아요」(풀이 요청은 여전히 생일만). A안 1회 비용에 캐릭터 $0.039 가 더해진다(DREAM! 은 꿈 사진 $0.018 + 캐릭터 $0.039).
+- 아직: 실제 아이 얼굴 · 여럿(DREAM! 1~4명)일 때 캐릭터 닮음 시험, 노트북판 COLOR! · NEXT! · DREAM! 는 카드 그림만 따로 그려 확인했고 화면 흐름 끝까지는 안 돌렸다.
+
+## 영상판 — 길잡이 인물 영상 (2026-12-05, 사용자 지시 · 초안)
+납품 6종(견적 26-260 · 11-26 보냄)을 모두 「영상판」으로 — 길잡이 인물 영상 위에서 프로그램을 진행한다. 짜임은 `.claude/skills/kiosk-video-flow`(장면마다 4초 조각 hi · idle-1 · idle-2, 장면 사이 8초 이동, 모든 조각의 첫 · 끝 프레임 = 장면 그림). 흐름 · AI 생성 · 4×6 인화물은 그대로, 바뀐 것은 화면뿐.
+- **한 세계**: 펀그라운드 별내 건물 — 모든 프로그램이 같은 복도(흰 벽 · 가는 검정 선 · 끝에 통창)의 스튜디오 문 앞에서 시작하고, 문 안에서 프로그램 강조색 빛이 샌다. 창밖은 늘 해 진 직후의 파란 밤(기기 랩핑 A안 갤럭시). 화풍은 CHEESE! · 사주 영상판과 같은 3D 애니메이션, 길잡이는 20~30대 「선배」, 말투는 짧은 해요체. 글자 · 로고 · 국기 · 패치 없음.
+- **길잡이**(캐릭터 시트 `design-review/funground-video/sheets/00-<이름>-sheet.jpg`, 11/16 에디토리얼 이후 유아틱하지 않게):
+
+| 프로그램 | 길잡이 | 장면(흐름 단계) |
+|---|---|---|
+| CHEESE! | 포토그래퍼 온유(기존 영상 그대로) | **hall 복도의 스튜디오 문(새로)** → camera → monitor/screen → print → hall |
+| COLOR! | 컬러리스트 서하(세로판 설정을 3D 로 다시 — 옛 세로 영상 · 그림은 못 씀) | door(attract) → desk(info) → window(capture) → drape(analyzing) → mirror(result) |
+| NEXT! | 진로 탐험가 나래(준비 중 카드 모습) | gate(시작) → map(career-ask) → badge(career-face) → scope(career-ai) → doors(career-result) |
+| FORTUNE! | 천문대 해설사 이루(새로 — 포비 대신) | dome(intro) → lens(photo) → dial(date · hour) → sky(loading) → card(result) |
+| FUTURE NEWS! | 2046 기자 미르(새로) | lobby(intro) → studio(camera · review) → desk(dream · like · wish) → press(making) → front(result) |
+| DREAM! | 스타일리스트 하람(새로) | closet(시작) → camera(capture) → rack(options) → fitting(generating) → wall(result · save) |
+
+- **화면 붙이는 법**: `src/components/funground/FgVideo.tsx`(+ `fg-video.css`) — 에디토리얼 화면은 모두 위 막대 아래 왼쪽 45% 가 그림 칸이라, 영상 층이 그 칸을 덮는다(누르기는 아래로 지나감). 재생기는 부스 영상판 `VideoStage` 그대로. 카메라 · 결과 장면(pip)에서는 길잡이가 도착 인사(1.8초)를 한 뒤 왼쪽 아래 작은 창으로 줄어 그림 칸의 카메라 · 사진이 보인다. 장면에 도착하면 길잡이 한 줄(이름 띠 + 대사)이 아래에서 뜬다.
+  - FORTUNE! · FUTURE NEWS!: `FgStage` 의 `video` 로(단계마다 같은 FgStage 라 영상이 끊기지 않는다).
+  - COLOR! · NEXT!(노트북판 /kiosk/pc): `FgPcFrame` 이 화면의 `data-program-step`(KioskClassic) · `data-page`(CareerMode)를 읽어 장면을 고른다 — 두 프로그램 코드는 고치지 않았다.
+  - DREAM!(부스): `PhotoFlow` 가 `ctx.onStep` 으로 단계를 알리고 `ProgramApp` 이 FgVideo 를 깐다. CHEESE! 는 `video-stage.tsx` 의 `CHEESE_FG`(시작 장면만 hall).
+- **주소 · 스위치**: 주소는 그대로이고 펀그라운드 화면은 **늘 영상판**(설치 기기는 주소에 &lab 을 못 붙인다 — dcce6fd). `&lab=basic` 이면 예전 에디토리얼 화면(비교 · 비상용). CHEESE! 를 A안 6번(1단계)으로 시작 화면 · 랜딩 목록에 넣었다(`a-cheese`, 타일 그림은 복도 장면).
+- 영상 `public/assets/funground-video/<프로그램>/`(README), CHEESE! 복도 조각은 `public/assets/booth-programs/cheese-video/`. 원본 · 도구 `design-review/funground-video`(tools/fg-sheets · fg-art · make-specs · run-rest · publish · movesheet · seams, timeline/ 시나리오).
+- **조각 · 비용(2026-12-05, 펀그라운드 키 STUDIO_FUNGROUND_DONGJU)**: Wan 3.0 1080p 16:9 — 4초 조각 $0.60, 8초 이동 $0.96(목록 단가 초당 $0.20 보다 낮게 청구). 그림은 Gemini 3 Pro Image 장당 약 $0.14.
+
+| 프로그램 | 조각(장면 × 3 + 이동) | 영상 비용(다시 만든 것 포함) |
+|---|---|---|
+| CHEESE! | 5(복도 3 + 이동 2 — 나머지는 기존 온유) | $3.72 |
+| COLOR! | 22(5 × 3 + 7) | $16.68(이동 1 다시) + 중립 조명판 19개 $13.92 |
+| NEXT! | 21(5 × 3 + 6) | $16.68(이동 2 다시) |
+| FORTUNE! | 21(5 × 3 + 6) | $16.68(이동 2 다시) |
+| FUTURE NEWS! | 21(5 × 3 + 6) | $14.76 |
+| DREAM! | 22(5 × 3 + 7) | $15.72 |
+| 합계 | 112 | 영상 $98.16 + 그림(시트 5 · 장면 36장) 약 $7.0 = **약 $103.8**(키 사용량 기준) — 키 12월 한도 $250 중 $146.2 남음(COLOR! 중립 조명판 다시 만든 $14.5 포함) |
+
+  동시 요청 8개에서 오픈라우터 402(in_flight_budget_exhausted)가 46번 나 동시 3개로 다시 돌렸다(tools/run-rest.sh) — 영상 만드는 데 약 1시간 반(00:52 ~ 02:27).
+- **이음매(평균 차이 /255, 실제 Chrome — check-video.cjs)**: 장면 안 · 떠날 때 1.4~3.8, 도착(이동 → 인사) 3.2~5.0 — 모두 5 미만. 5 를 넘은 이동 4개(sky>card 5.9 · dial>lens 6.0 · doors>gate 5.8 · badge>map 5.4)는 다시 만들었다. COLOR! door>desk 는 초록 조명판에서 두 번 다 6.3 이었는데 중립 조명판으로 다시 만들며 3.5(COLOR! 도착 3.5~4.1).
+- **이동 out · in**: 0.5초 간격 밀착 인화(tools/movesheet.sh)로 재서 `FgVideo.tsx` 표에 넣었다(대개 out 2~4초 · in 4~5.5초).
+- **실제 화면 검사(timeline.cjs, 개발 서버, 가짜 카메라)**: 누른 뒤 이동 영상까지 — CHEESE! 1.3초 · COLOR! 1.45초(중립 조명판) · NEXT! 0.3~2.0초 · FORTUNE! 0.3~1.95초(처음으로 → 복도까지 한 바퀴) · FUTURE NEWS! 1.7초(「이 사진으로」는 사람 오리기 처리 때문에 3.9초) · DREAM! 0.8초. 빈 프레임 0(첫 화면이 뜬 뒤부터 셈 — scenario `blankAfter`). NEXT! 첫 회차에 빈 프레임 2(0.03초 — 그 아래 장면 그림이 같은 그림이라 눈에는 안 보임)가 한 번 나왔다.
+  - 가짜 카메라에는 사람이 없어 FUTURE NEWS! 는 「사람을 찾지 못했어요」로 촬영에 되돌아가고(영상도 desk → studio 로 되돌아감, 정상), COLOR! · DREAM! 은 AI 결과까지는 돌리지 않았다 — 조판기 · 1면 · 결과 장면은 이음매 수치로만 확인.
+- **고친 것(12/05 사용자 확인)**
+  - COLOR! 방 조명이 형광 초록이었다(강조색 라임을 방 조명 전체로 그림 — 퍼스널 컬러 공간에 색 조명은 「조명이 색을 왜곡한다」로 읽힌다). 전체 색 보정은 초록이 방 안쪽에만 있어 복도 · 창이 보라로 틀어지고 천 견본 색까지 바뀌어 버렸다 → 방 장면 4개(desk · window · drape · mirror)를 중립 백색 조명(약 5000K, 라임은 가는 LED 선 하나)으로 다시 그리고 그 장면을 쓰는 조각 19개를 다시 만들었다(복도 문 장면 door 은 다른 프로그램처럼 문 안 강조색 빛 그대로). 옛 그림 · 조각 design-review/funground-video/_v1/color-lime*.
+  - 노트북판(COLOR! · NEXT!)의 무입력 팝업 「처음 화면으로 돌아갑니다」가 영상 층 뒤에 깔렸다 — 화면 뿌리가 고정 위치라 팝업 z-index 로는 못 올라온다. 팝업(`role=alertdialog|dialog` · `aria-modal` · `.kx-sheet`)이 있는 동안 영상 층을 숨긴다(`fg-video.css`, `html:has(...)`). 다섯 화면에서 평소 보임 · 팝업 때 숨음 확인(tools/dialog-check.sh).
+  - NEXT! 만 질문 여덟 화면에서 영상이 작았다(12/07 사용자 지적) — 질문 화면은 왼쪽 위에 큰 질문 제목 · 아래 사진 띠라 영상이 아래 작은 칸에만 들어갔다. 영상판일 때만(`FgPcFrame` 이 html 에 `data-fgv`) 왼쪽 45% 칸 전체를 영상 자리로 비우고 진행 막대 · 질문 제목(한 줄 44px) · 설명 · 고르는 칸을 오른쪽 한 칸에 쌓았다(`kiosk/pc/funground-editorial.css` 끝). 질문 1~7(타일 · MBTI · 넓은 보기 셋) · 관상 촬영까지 눌러 확인. 예전 판(`&lab=basic`)은 그대로.
+  - 시작 화면 타일 — 「AI 미래 직업 탐색」만 이름이 두 줄로 접혀 NEXT! 사진 칸만 작았다(12/07 사용자 지적). 타일 이름을 한 줄 44px 로(`start/start.css`) — 여섯 타일 사진 칸 287px 로 같음.
+  - 시작 화면 타일 그림을 여섯 길잡이의 복도 문 장면으로(12/07 사용자 지시) — 영상 첫 장면 그림(hall · door · gate · dome · lobby · closet)을 타일 비율 1100×754 로 떠 880px webp(`public/assets/funground-video/tiles/<프로그램>.webp`, 비용 0). 예전 에디토리얼 실사 사진은 각 프로그램 첫 화면(`&lab=basic`)에만 남았다.
+  - 영상이 다음 장면에 도착한 뒤에 그 단계 화면(설명 · 단추 · 카메라)이 떠오른다(12/07 사용자 지시, 6종). FgVideo 가 옮기는 동안 html 에 `data-fgv-moving` 을 달고 `fg-video.css` 가 화면 본문(FgStage `.fg-body` · 노트북판 `.ksk-stage` · `.kx-page|.kx-start` · 부스 `.pg-body`)을 숨겨 누를 수 없게, 도착하면 0.35초에 나타난다. 위 막대(처음으로)는 그대로. 페이지를 처음 열 때는 숨기지 않는다. 영상이 안 오면 9초 뒤 연다. CHEESE! 는 cheese.css 가 원래 같은 규칙.
+  - 「찍으면 살짝 잘리며 사진이 커진다」(12/07 사용자 지적) — 격자 무늬 가짜 카메라(walk.cjs `FAKECAM=1`, 얼굴이 필요하면 `FAKECAM_IMG=<그림 주소>`)로 미리보기 · 찍은 사진을 6종 모두 비교: FORTUNE! · FUTURE NEWS! · DREAM! · CHEESE! 는 같음. COLOR! · NEXT! 만 달랐다 — 가운데 3:4 를 찍는데 카메라 칸이 왼쪽 칸 전체(약 0.88) · 위쪽 35% 기준이라 찍은 사진이 확대되고 내려갔다. 카메라 · 찍은 사진 칸을 3:4 로 왼쪽 칸 가운데, 가운데 기준으로(`kiosk/pc/funground-editorial.css` 끝) — 고친 뒤 같음 확인. (크롬 기본 가짜 카메라는 해상도가 중간에 바뀌어 이 비교에 쓰면 안 된다.)
+- **12/07 검토 반영(어사이드 검토 · 수정 지시서 `펀그라운드_영상판_수정프롬프트_1207.md`)**
+  - AI 포춘 · 미래 신문이 늘 미리 쓴 글이었다 — `google/gemini-2.5-flash` 가 오픈라우터에서 내려가(404) `reason: 'OpenRouter 404'` 로 대신했다. `FG_FORTUNE_MODEL`(신문도 같은 값)을 `google/gemini-3-flash-preview` 로 — 포춘 9초 · 신문 3.8초에 실제 AI 글. 포춘 프롬프트에 「~합니다 · ~습니다 금지 · 「당신」 금지」를 분명히 하고 받은 글에서 「당신은 · 당신의」를 지운다(`saju-fortune.ts`).
+  - COLOR! 결과 뒤 페이지가 처음으로 돌아가던 것은 개발 서버 다시 그리기(다른 세션의 파일 수정) — HMR 을 끊고 돌리면 결과 뒤 80초 동안 다시 열리지 않았다. 코드 문제 아님. 시험 도구(walk.cjs · timeline.cjs)는 늘 HMR 을 끊는다.
+  - 영상 층 겹침 검사 `design-review/funground-video/tools/walk.cjs` 의 `overlap:<이름>` — 영상 칸(작은 창이면 작은 창)과 보이는 단추 · 제목 · 입력 · 고르는 칸의 겹침을 잰다. 6종 모든 단계 겹침 0 확인(CHEESE! 는 FgVideo 가 아니라 제외). 이 검사로 검토에 없던 FUTURE NEWS! 질문 세 화면 · FORTUNE! 생일 · 시간 화면 · FORTUNE! 결과 단추 겹침도 찾아 고쳤다.
+  - 영상판 배치: DREAM! 직업 고르기(오른쪽 칸, `.pg[data-fgv]`) · FUTURE NEWS! 질문(오른쪽 칸 「질문 → 카드 4×2 → 이전/다음」, 1면 사진 · 고른 대답 요약은 숨김) · FORTUNE! 생일 · 시간(질문 칸을 오른쪽 위로, 왼쪽 45% 비움) · FORTUNE! 결과(단추는 오른쪽 칸만) · COLOR! 분석 오류 상자(오른쪽 칸, 대사 「잠깐 연결이 끊겼어요. 다시 해 볼까요?」 — `FgVideo` stepLines). 영상판 표시: FgStage `.fg-stage[data-fgv]` · 부스 `.pg[data-fgv]` · 노트북판 `html[data-fgv]`.
+  - 영상 칸 폭: 이동 영상이 도는 동안에는 바꾸지 않고 도착한 뒤에 맞춘다. 작은 창은 6종 같은 크기(1920 무대 384×288). 45% 로 못 맞춘 곳(사진 비율 때문): FORTUNE! 사진 787(4:5) · 결과 사진 칸, FUTURE NEWS! 촬영 · 결과(16:9 · 1면 57%), DREAM! 촬영(60%) · 결과(2:3). 생일 · 시간은 768 → 864 로 맞췄다.
+  - 시작 화면에서 연 6종 모두 `from=start` — 「처음으로」 · 무입력이 시작 화면으로 돌아온다(`fgReturnToStart` — FgStage · FgPcFrame(첫 단계를 본 뒤 다른 단계 → 다시 첫 단계면) · ProgramApp home). 「프로그램 고르기」 겹침 단추는 뺐다.
+  - 무입력 · 처음으로 6종 같게(`src/components/funground/FgDialogs.tsx` · `fg-dialogs.css`): 30초 조용(결과 80초) → 10초 안내창 「계속 이용하고 계신가요?」 → 처음으로, 첫 화면이 아니면 「처음으로」에 확인 창 「체험을 마칠까요?」. FORTUNE! · NEWS! 는 FgStage `idle`, COLOR! · NEXT! 는 키오스크 안내창을 숨기고 공통 안내창(시간 · 닫힘은 키오스크 로직), 부스는 펀그라운드일 때 30초 · 10초 · 늘 확인. 떠 있는 동안 영상 층 숨음 확인.
+  - 영상이 늦을 때: 옮기는 동안 보이는 영상이 1.5초 넘게 안 나아가면 도착한 것으로 치고 다음 장면 그림(`.fgv-late`)을 덮어 글 · 단추를 띄운다(이동 영상 6초 지연 시험: 누른 뒤 약 3.5초에 열림). 영상이 끝내 안 오면 9초.
+  - NEWS! 결과 부제가 7px 로 줄던 것 — `.fnw-headline · .fnw-subhead { flex-shrink: 0 }`.
+  - COLOR! 캐릭터 AI 요청은 「분석 시작」 뒤에만(확인 화면 · 다시 하기로 버린 사진은 안 보냄 — 실측: 확인 화면 46.4초엔 없고 누른 49.5초에 요청). FORTUNE!(「이 사진으로」 뒤) · DREAM!(생성 때)은 원래 그랬다.
+  - 문구: NEWS! 「얼굴이 네모 칸 안에」, COLOR! 결과 안내 해요체(펀그라운드만, `ColorReport.tsx`).
+  - (에이전트) CHEESE! 도 `site=funground` 일 때 「FUN GROUND Editorial」 — FgeTopBar(도움말 없음), 흰 패널 · 1px 검정 선 · 모서리 4px · 블러 · 그림자 없음, 강조색 노랑 #FFC21A(`FG_ACCENT.cheese`, 후보 민트 #00BFA6). 규칙은 cheese.css `.pg[data-cheese][data-site='funground']` 아래만 — 다른 행사 CHEESE! 는 픽셀 비교로 같음. 첫인사 「오늘 멋진 네 컷 남겨 드릴게요!」(펀그라운드만).
+  - (에이전트) 부스 CHEESE! · DREAM! 도 펀그라운드에서 저장하면 결과 사진 24시간 보관 — `savePhoto` 가 `site: 'funground'` 를 보내고 `/api/photobooth/result` 가 24시간 토큰(29자, 9번째 `d`)을 만든다. 만료 · 청소 · 폰 페이지 · 인화물 QR 옆 글자 · 동의 문구가 토큰을 따른다(`src/lib/photobooth/result-photo.ts`). 다른 행사 7일 그대로. DREAM! 인쇄 미리보기 「24시간 동안 받을 수 있어요」 확인.
+  - (에이전트) NEXT!: 얼굴을 못 찾으면 「관상 없이 계속」(찍은 사진은 카드에, 관상 단서만 빼고 풀이). AI 풀이(펀그라운드 요청만) — 사진은 AI 풀이에 보내지 않고 관상은 「재미로 보는 인상」 문장만, 해요체만 · 「당신」 · 외모 · 옷 · 표정 묘사 · 외모 평가 · 점수 · 순위 · 연애 · 돈 · 재능 단정 금지(career-ai.ts), 어기면 한 번 더 · 또 어기면 규칙표 풀이. 결과 풀이 칸은 늘 「재미로 보는 풀이」. 질문 안내 「골라 주세요」. 아바타 스티커는 사진 확정 뒤에만.
+  - 실제 화면 검사(12/07, HMR 끊고): 누른 뒤 이동까지 FORTUNE! 1.5~1.8초 · COLOR! 1.85~1.9초 · DREAM! 1.9초 · NEWS! 1.9초 · CHEESE! 1.9~2.0초(5번 중 1번은 서버 부하 때 영상 늦음) · NEXT! 0.3초(3번 중 1번 8초 — 이동 영상이 늦게 재생, 늦음 처리로 글은 1.5초 뒤 열림). 빈 프레임 0.
+- 남은 일: 실제 기기(32인치 포텐터치)에서 보기, 대사 문구 확인, 길잡이 목소리(지금은 글자만), 시작 화면 타일 그림을 길잡이 그림으로 바꿀지, 나래 얼굴이 온유와 닮은 점 · 남자 길잡이 셋 얼굴이 비슷한 점(사용자 확인 — 이대로).
 
 ## 문구 원칙
 외모 평가 · 점수 · 순위 없음. 퍼스널 컬러는 「어울리는 색」만. 사주 · 미래 직업은 「재미로 보는 풀이」를 화면에 늘 보인다. 연애 · 재물 같은 말은 빼거나 순화.

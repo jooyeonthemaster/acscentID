@@ -1,0 +1,50 @@
+/* 펀그라운드 영상판 층(FgVideo.tsx) — 위 막대 아래 왼쪽 45% 그림 칸을 덮는다. 누르기는 아래 화면으로 지나간다.
+   pip: 카메라 · 결과 장면에서 길잡이가 인사한 뒤 왼쪽 아래 작은 창으로 줄어든다(그림 칸의 카메라 · 사진이 보이게). */
+.fgv { position: absolute; left: 0; top: 8.889%; width: 45%; height: 91.111%; z-index: 40; pointer-events: none; }
+.fgv[data-mode='fixed'] { position: fixed; top: 97px; width: 45vw; height: auto; bottom: 0; }
+
+.fgv-win {
+  position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; overflow: hidden; background: #0b1230;
+  transition: width .55s cubic-bezier(.3, .7, .2, 1), height .55s cubic-bezier(.3, .7, .2, 1), left .55s cubic-bezier(.3, .7, .2, 1), bottom .55s cubic-bezier(.3, .7, .2, 1), border-radius .55s;
+}
+/* 영상은 16:9 — 칸(세로로 긴 편)에 꽉 채우되 왼쪽에 붙여 길잡이(가로 25% 자리)가 칸 가운데쯤 오게 */
+.fgv .vs { background: #0b1230; }
+.fgv .vs-v { object-position: 0% 50%; }
+
+/* 작은 창 — 칸 폭과 상관없이 6종 같은 크기(1920 무대 384×288, 4:3 — 2026-12-07) */
+.fgv[data-pip] .fgv-win {
+  left: 24px; bottom: 24px; width: 384px; height: 288px;
+  border: 2px solid #111111; border-radius: 6px; box-shadow: 0 10px 30px rgba(0, 0, 0, .28);
+}
+.fgv[data-pip] .vs-v { object-position: 18% 40%; }
+
+/* 대사 — 도착한 뒤 아래에서 떠오른다(에디토리얼: 흰 바탕 · 검정 선 · 강조색 이름) */
+.fgv .fgv-line {
+  position: absolute; left: 28px; right: 28px; bottom: 28px; margin: 0; padding: 18px 22px 20px;
+  border: 1px solid #111111; border-radius: 4px; background: rgba(255, 255, 255, .94); color: #111111;
+  font: 700 30px/1.4 'FG Pretendard', Pretendard, 'Apple SD Gothic Neo', sans-serif; letter-spacing: -0.02em; word-break: keep-all;
+  animation: fgv-line .45s .1s cubic-bezier(.2, .7, .2, 1) both;
+}
+.fgv[data-mode='fixed'] .fgv-line { font-size: 1.55vw; }
+.fgv-who { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.fgv-who b { padding: 2px 10px; background: var(--fg-accent, #111111); color: var(--fg-on-accent, #ffffff); font-size: .8em; font-weight: 900; }
+.fgv-who i { color: #6b6b6b; font: 800 .62em/1 var(--fge-display, Impact), sans-serif; font-style: normal; letter-spacing: .08em; }
+@keyframes fgv-line { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* 부스 무대(1280×720 — DREAM!)는 1920 무대의 2/3 크기 */
+.pg .fgv-line { left: 18px; right: 18px; bottom: 18px; padding: 12px 15px 13px; font-size: 20px; }
+.pg .fgv[data-pip] .fgv-win { left: 16px; bottom: 16px; width: 256px; height: 192px; }
+.fgv[data-mode='fixed'][data-pip] .fgv-win { left: 1.25vw; bottom: 1.25vw; width: 20vw; height: 15vw; }
+
+/* 팝업(무입력 「처음 화면으로 돌아갑니다」 · 확인 창 · 시트)이 떠 있는 동안은 영상 층을 숨긴다 — 노트북판은 화면 뿌리가 고정 위치라
+   팝업 z-index 를 올려도 영상 층(고정) 위로 못 온다(2026-12-05 사용자 지적: 팝업이 영상 뒤에 있었다) */
+html:has([role='alertdialog'], [role='dialog'], [aria-modal='true'], .kx-sheet) .fgv { visibility: hidden; }
+
+/* 영상이 다음 장면에 도착한 뒤에 그 단계 화면(설명 · 단추 · 카메라)이 떠오른다(2026-12-07 사용자 지시 — 6종 모두. CHEESE! 는 cheese.css 가 이미 같은 규칙).
+   옮기는 동안은 바로 숨기고 누를 수 없게, 도착하면 0.35초에 걸쳐 나타난다. 위 막대(처음으로)는 그대로 누를 수 있다 */
+:is(.fg-stage > .fg-body, .ksk-root[data-layout='pc'] .ksk-stage, .kx-root[data-layout='pc'] :is(.kx-page, .kx-start), .pg[data-site='funground'] > .pg-stage > .pg-body) { transition: opacity .35s ease; }
+html[data-fgv-moving] :is(.fg-stage > .fg-body, .ksk-root[data-layout='pc'] .ksk-stage, .kx-root[data-layout='pc'] :is(.kx-page, .kx-start), .pg[data-site='funground'] > .pg-stage > .pg-body) { opacity: 0; pointer-events: none; transition: none; }
+
+/* 영상이 늦을 때 덮는 다음 장면 그림(FgVideo lateFor) — 영상과 같은 자리 · 같은 자르기 */
+.fgv-late { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; object-position: 0% 50%; pointer-events: none; }
+.fgv[data-pip] .fgv-late { object-position: 18% 40%; }

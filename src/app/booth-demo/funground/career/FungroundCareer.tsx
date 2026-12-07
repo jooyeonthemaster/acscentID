@@ -29,6 +29,7 @@ import { CAREER_INTERESTS, MBTI_TYPES, CAREER_QUESTIONS, mbtiLetters, type Caree
 import { CAREER_TEXT } from '@/app/kiosk/experience/career/text'
 import { FG_CAREER_EXTRA_QUESTION, FG_CAREER_QUESTION_COUNT, FG_CAREER_TOTAL, exploreFgCareers } from '@/lib/funground/career'
 import { pickCareerCombo } from '@/lib/funground/career-combos'
+import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
 import { drawCareerPrint } from './career-print'
 import './fg-career.css'
 
@@ -191,7 +192,9 @@ export function FungroundCareer() {
   useEffect(() => {
     if (!result || !combo) return
     let alive = true
-    drawCareerPrint({
+    // 카드 앞 스티커 — 찍은 사진에서 사람만 오린 것(기기 안, src/lib/funground/fg-sticker.ts)
+    fgStickerWithin(photo, 'cutout', 20_000).then((sticker) => drawCareerPrint({
+      sticker,
       photo,
       tags: result.axes.slice(0, 2).map((axis) => t.axes[axis]),
       mbti,
@@ -199,11 +202,14 @@ export function FungroundCareer() {
       careers: result.careers.map((id) => ({ name: t.careers[id].name, desc: t.careers[id].desc })),
       first: t.careers[result.careers[0]].first,
       date: new Date(),
-    })
+    }))
       .then((image) => { if (alive) setPrintable({ image, label: '미래 직업 탐색 카드', fileName: 'funground-career', printer: 'photo' }) })
       .catch((cause) => console.warn('[funground-career] 카드를 그리지 못했어요:', cause))
     return () => { alive = false }
   }, [result, combo, mbti, photo])
+
+  // 질문에 답하는 동안 카드 앞 스티커(오린 사진)를 미리 만들어 둔다
+  useEffect(() => { if (photo && step === 'ask') void fgSticker(photo, 'cutout') }, [photo, step])
 
   const startShot = () => { setShotError(null); setCount(3) }
   const retake = () => { setPhoto(null); setShotError(null) }

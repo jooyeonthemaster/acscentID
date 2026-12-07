@@ -10,6 +10,9 @@ import {
   isResultToken,
   resultPhotoPagePath,
   resultPhotoPath,
+  resultRetentionForSite,
+  resultTokenCreatedAt,
+  RESULT_PHOTO_SHORT_TTL_HOURS,
 } from '@/lib/photobooth/result-photo'
 
 export const runtime = 'nodejs'
@@ -37,8 +40,9 @@ function validTicket(ticket: unknown) {
  * POST /api/photobooth/result  { shotId, imageBase64 } → { token, path }
  * 영업용 데모(/booth-demo)는 촬영 기록 대신 데모 표로: { demoTicket, imageBase64 } — 매장 통계에 남기지 않는다.
  * 포토부스 프로그램 14종은 생성 표로: { ticket, imageBase64 }.
+ * site: 'funground' — 펀그라운드 별내 화면(주소 site=funground)에서 올린 결과는 24시간만 보관(토큰에 표시가 들어간다).
  *
- * 손님이 [폰으로 받기]를 누른 사진과 인화물 QR(행사 모드)용 사진을 7일 보관한다 (src/lib/photobooth/result-photo.ts).
+ * 손님이 [폰으로 받기]를 누른 사진과 인화물 QR(행사 모드)용 사진을 7일(펀그라운드 24시간) 보관한다 (src/lib/photobooth/result-photo.ts).
  */
 export async function POST(request: NextRequest) {
   try {
@@ -86,7 +90,7 @@ export async function POST(request: NextRequest) {
       shot = data
     }
 
-    const token = createResultToken()
+    const token = createResultToken(Date.now(), resultRetentionForSite(body?.site))
     const { error: uploadError } = await serviceClient.storage
       .from(RESULT_PHOTO_BUCKET)
       .upload(resultPhotoPath(token), buffer, {
@@ -117,19 +121,34 @@ export async function POST(request: NextRequest) {
   }
 }
 
-/** 보관 기간이 지난 사진 정리 — 별도 스케줄러 없이 새 업로드가 올 때마다 오래된 것부터 지운다 */
+const CLEANUP_PAGE = 200
+/** 한 번에 훑는 최대 장수 — 24시간 파일이 아직 남은 7일 파일들 뒤에 있어도 지워지게 몇 쪽 더 본다 */
+const CLEANUP_MAX_PAGES = 5
+
+/**
+ * 보관 기간이 지난 사진 정리 — 별도 스케줄러 없이 새 업로드가 올 때마다 오래된 것부터 지운다.
+ * 7일 파일과 24시간(펀그라운드) 파일이 한 폴더에 섞여 있다: 오래된 순으로 훑다가 24시간이 안 된 파일에 닿으면 멈춘다
+ * (그보다 새 파일은 어느 쪽이든 아직 만료 전).
+ */
 async function removeExpired(serviceClient: ReturnType<typeof createServiceRoleClient>) {
   try {
-    const { data: files, error } = await serviceClient.storage
-      .from(RESULT_PHOTO_BUCKET)
-      .list(RESULT_PHOTO_DIR, { limit: 200, sortBy: { column: 'created_at', order: 'asc' } })
-    if (error || !files) return
-    const expired = files
-      .map((file) => file.name.replace(/\.jpg$/, ''))
-      .filter((token) => isResultToken(token) && isResultExpired(token))
-      .map((token) => resultPhotoPath(token))
+    const bucket = serviceClient.storage.from(RESULT_PHOTO_BUCKET)
+    const expired: string[] = []
+    const shortCutoff = Date.now() - RESULT_PHOTO_SHORT_TTL_HOURS * 60 * 60 * 1000
+    for (let page = 0; page < CLEANUP_MAX_PAGES; page++) {
+      const { data: files, error } = await bucket.list(RESULT_PHOTO_DIR, {
+        limit: CLEANUP_PAGE,
+        offset: page * CLEANUP_PAGE,
+        sortBy: { column: 'created_at', order: 'asc' },
+      })
+      if (error || !files) break
+      const tokens = files.map((file) => file.name.replace(/\.jpg$/, '')).filter(isResultToken)
+      expired.push(...tokens.filter((token) => isResultExpired(token)).map((token) => resultPhotoPath(token)))
+      const newest = tokens.length ? resultTokenCreatedAt(tokens[tokens.length - 1]) : 0
+      if (files.length < CLEANUP_PAGE || newest > shortCutoff) break
+    }
     if (expired.length === 0) return
-    const { error: removeError } = await serviceClient.storage.from(RESULT_PHOTO_BUCKET).remove(expired)
+    const { error: removeError } = await bucket.remove(expired)
     if (removeError) console.error('Photobooth result cleanup failed:', removeError)
   } catch (error) {
     // 정리는 다음 업로드 때 다시 시도하면 된다 — 손님 흐름을 막지 않는다

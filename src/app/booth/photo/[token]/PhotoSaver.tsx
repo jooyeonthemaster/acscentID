@@ -10,6 +10,8 @@ interface Props {
   downloadUrl: string
   fileName: string
   expiresAt: number
+  /** 이 사진의 보관 시간 — 7일(기본) · 펀그라운드 24시간(토큰에 표시, result-photo.ts) */
+  ttlHours?: number
   /** 부스 화면 언어(QR 주소 ?lang=) */
   lang: BoothLang
   /** 포토부스 프로그램 사진 — 매장 브랜드 표기 없이 */
@@ -39,7 +41,7 @@ function formatExpiry(ts: number, htmlLang: string) {
   }).format(new Date(ts))
 }
 
-export default function PhotoSaver({ imageUrl, downloadUrl, fileName, expiresAt, lang, plain = false, children }: Props) {
+export default function PhotoSaver({ imageUrl, downloadUrl, fileName, expiresAt, ttlHours = RESULT_PHOTO_TTL_HOURS, lang, plain = false, children }: Props) {
   const t = boothText(lang)
   const htmlLang = BOOTH_LANGS.find((l) => l.id === lang)?.htmlLang ?? 'ko'
   const [loaded, setLoaded] = useState(false)
@@ -144,7 +146,7 @@ export default function PhotoSaver({ imageUrl, downloadUrl, fileName, expiresAt,
           </p>
 
           <p className="mt-6 text-sm text-white/70 leading-relaxed break-keep">
-            {t.photoPrivacy(RESULT_PHOTO_TTL_HOURS)}
+            {t.photoPrivacy(ttlHours)}
             <br />
             {t.photoUntil(formatExpiry(expiresAt, htmlLang))}
           </p>

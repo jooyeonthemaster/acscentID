@@ -189,3 +189,26 @@ export async function generateWithModels({ key, log, attempts, prompt, photos, l
   }
   throw new IdolError('AI 사진을 만들지 못했어요.', 502)
 }
+
+/**
+ * 펀그라운드 A안 결과 카드의 아바타 스티커(2026-11-26) — 찍은 사진 → 귀여운 캐릭터 그림 한 장(흰 바탕, 화면이 바탕을 지우고 흰 테두리를 두른다).
+ * 캐릭터 · 캐리커처는 Seedream 이 약해(위 시험) Gemini 2.5 Flash Image 먼저 → 실패면 Seedream. 키는 펀그라운드 키만.
+ */
+export async function generateFungroundAvatar(photo: string, label: string): Promise<GeneratedImage> {
+  if (!fungroundImageConfigured()) throw new IdolError('펀그라운드 데모용 AI 키가 아직 설정되지 않았어요.', 503)
+  return generateWithModels({
+    key: { value: fungroundKey(), title: "AC'SCENT funground avatar" }, log: 'funground-avatar',
+    attempts: [['gemini-2.5-flash-image', 45_000], ['seedream-5-flash', 30_000]], prompt: FUNGROUND_AVATAR_PROMPT, photos: [photo], label,
+  })
+}
+
+const FUNGROUND_AVATAR_PROMPT = [
+  'Turn the person (or people) in this photo into ONE cute sticker character illustration.',
+  'Style: adorable chibi cartoon character — big head, small body, full body from head to shoes, standing in a cheerful friendly pose (a small wave or a peace sign).',
+  'Keep each person clearly recognizable: the same hairstyle and hair color, face shape, eye shape, skin tone, glasses if any, and the same clothes and colors as in the photo.',
+  'Keep the same age — children must stay children. Friendly, wholesome, suitable for kids.',
+  'If there are several people, draw all of them side by side, the same number of people as in the photo.',
+  'Clean flat vector illustration with bold smooth dark outlines and soft simple cel shading, bright cheerful colors.',
+  'Background: completely plain pure white (#FFFFFF), nothing else — no ground, no shadow under the feet, no text, no letters, no border, no frame, no sticker outline.',
+  'Center the character with generous empty white margin on every side.',
+].join(' ')

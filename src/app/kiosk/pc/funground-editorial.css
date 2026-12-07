@@ -657,3 +657,42 @@ html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-clu
 html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-clue-sheet h3 { color: #111111; }
 html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .kx-sheet-card .kx-btn { min-height: 64px; border-radius: 4px; }
 html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .kx-idle-card { border: 2px solid #111111; border-radius: 4px; box-shadow: none; }
+
+/* ── 영상판(2026-12-05 · FgVideo — html[data-fgv]) NEXT! 질문: 왼쪽 45% 칸 전체를 길잡이 영상 자리로 비우고,
+      진행 막대 · 질문 제목 · 설명 · 고르는 칸을 오른쪽 한 칸에 위에서 아래로(다른 프로그램처럼 영상이 왼쪽 칸을 꽉 채우게 — 사용자 지적 「NEXT! 만 그림이 작다」) ── */
+html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] [data-page='career-ask'] {
+  grid-template-columns: var(--fgpc-left) var(--fgpc-gap) auto minmax(0, 1fr) var(--fgpc-pad);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'strip . steps steps .'
+    'strip . title title .'
+    'strip . desc desc .'
+    'strip . opts opts .'
+    'strip . mnote mnote .'
+    'strip . pill next .';
+}
+html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] [data-page='career-ask']::after { background: none; border-top: 0; }
+html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] [data-page='career-ask'] > .kx-steps { padding: 26px 96px 18px 0; border-bottom: 0; }
+html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] [data-page='career-ask'] .crr-count { margin: 0; font-size: 32px; }
+html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] [data-page='career-ask'] .kx-title {
+  padding: 8px 0 0; border-right: 0; font-size: 44px; line-height: 1.15; text-wrap: wrap;
+}
+html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] [data-page='career-ask'] .kx-title span { display: inline; }
+html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] [data-page='career-ask'] .kx-title span + span::before { content: ' '; }
+html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] [data-page='career-ask'] .kx-title::after { width: 180px; height: 8px; margin-top: 14px; }
+html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] [data-page='career-ask'] .kx-desc { padding: 12px 0 0; border-right: 0; font-size: 21px; }
+html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] [data-page='career-ask'] :is(.crr-tiles, .crr-mbti, .crr-options) { margin-top: 20px; }
+
+/* ── 카메라 칸 = 찍히는 범위(2026-12-07 사용자 지적 「찍으면 살짝 잘리면서 사진이 커진다」) ──
+   COLOR! · NEXT! 는 가운데 3:4 를 찍는데(KioskClassic capturePhoto · kx.tsx KX_PHOTO_RATIO), 카메라 칸이 왼쪽 칸 전체(약 0.88) · 위쪽 35% 기준이라
+   찍은 사진을 같은 칸에 채우면 확대되고 내려갔다. 카메라 · 찍은 사진 칸을 3:4 로 왼쪽 칸 가운데에, 가운데 기준으로 — 미리보기가 곧 찍히는 범위 */
+html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-capture .pg-cam { width: auto !important; height: 100% !important; aspect-ratio: 3 / 4; margin: 0 auto; }
+html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-capture .pg-cam > :is(video, img) { object-position: 50% 50%; }
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] [data-page='career-face'] :is(.kx-cam, .crr-scan) { width: auto; height: 100%; aspect-ratio: 3 / 4; margin: 0 auto; }
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] [data-page='career-face'] .kx-cam > :is(video, img) { object-position: 50% 50%; }
+
+/* 무입력 안내창 — 펀그라운드는 6종 공통 안내창(FgIdleDialog, FgPcFrame)을 대신 보인다. 키오스크 창은 숨기되 남겨 둔다(시간 · 닫힘 로직, 영상 층 숨김 표시 role=alertdialog) */
+html[data-site='funground'] :is(.ksk-root[data-layout='pc'] .pg-idle, .kx-root[data-layout='pc'] .kx-idle) { visibility: hidden; }
+
+/* 영상판(html[data-fgv]) COLOR! 분석 오류 — 오류 상자를 오른쪽 칸 가운데에(검토: 왼쪽 절반과 「처음으로」가 영상 밑에 숨었다, 2026-12-07) */
+html[data-site='funground'][data-fgv] .ksk-root[data-layout='pc'] .pg-error-wrap { padding-left: calc(var(--fgpc-left) + var(--fgpc-gap)); padding-right: var(--fgpc-pad); }

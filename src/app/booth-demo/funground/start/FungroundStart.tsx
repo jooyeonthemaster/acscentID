@@ -4,12 +4,11 @@
 // 고른 프로그램은 이 화면 위, 같은 16:9 화면 칸에 띄워 연다(iframe — 부스 프로그램 · 노트북판 진단 · 펀그라운드 전용 화면 모두 가로).
 // 위 왼쪽 「프로그램 고르기」로 돌아온다. 펀그라운드 전용 화면은 제 「처음으로」를 누르면 이 화면으로 돌아온다(postMessage 'fg:home').
 
-import { ArrowLeft } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { FG_H, FG_W, FgStage, fgAccentVars, useFgScale, useSearch, type FgProgramKey } from '@/components/funground/FgStage'
+import { FG_ACCENT, FG_H, FG_W, FgStage, fgAccentVars, useFgScale, useSearch, type FgProgramKey } from '@/components/funground/FgStage'
 import { DEMO_CLEAN_KEY_PARAM, DEMO_CLEAN_VALUE } from '@/lib/demo-clean'
 import {
-  PLAN_INFO, fungroundPlanPrograms, fungroundStartHref, fungroundTargetHref,
+  PLAN_INFO, fungroundPlanPrograms, fungroundTargetHref,
   type FungroundPlan, type FungroundProgram, type FungroundTarget,
 } from '@/lib/funground/demo'
 import './start.css'
@@ -18,17 +17,21 @@ interface Opened { program: FungroundProgram; target: FungroundTarget; src: stri
 
 function readQuery(search: string) {
   const q = new URLSearchParams(search)
-  const plan: FungroundPlan = q.get('plan') === 'b' ? 'b' : 'a'
+  // A안만(2026-12-07 — B안을 뺐다). 옛 주소 plan=b 도 A안으로
+  const plan: FungroundPlan = 'a'
   const key = q.get('demo') === DEMO_CLEAN_VALUE ? q.get(DEMO_CLEAN_KEY_PARAM) ?? undefined : undefined
   return { plan, cleanKey: key }
 }
 
 /** 프로그램 → 에디토리얼 강조색 키(a-color → color …) */
-const fgKeyOf = (p: FungroundProgram): FgProgramKey => (p.key.split('-')[1] === 'later' ? 'start' : (p.key.split('-')[1] as FgProgramKey))
+const fgKeyOf = (p: FungroundProgram): FgProgramKey => {
+  const k = p.key.split('-')[1]
+  // LATER! · CHEESE!(2026-12-05 추가 — 강조색 없는 네 컷)은 검정
+  return k in FG_ACCENT ? (k as FgProgramKey) : 'start'
+}
 
-/** 타일 사진 — 보통은 그 프로그램 첫 화면의 사진, FORTUNE! · FUTURE NEWS! 는 코드로 얹은 글자까지 보이게 첫 화면 왼쪽을 뜬 그림 */
-const TILE_PHOTO: Partial<Record<FgProgramKey, string>> = { news: 'news-tile', fortune: 'fortune-tile' }
-const tilePhoto = (fg: FgProgramKey) => `/assets/booth-programs/funground-editorial/${TILE_PHOTO[fg] ?? `${fg}-hero`}.webp`
+/** 타일 그림 — 영상판 길잡이가 그 프로그램 스튜디오 문 앞에 선 복도 장면(2026-12-07, 같은 복도 · 같은 구도). 영상 첫 장면 그림을 타일 비율로 뜬 것 */
+const tilePhoto = (p: FungroundProgram) => `/assets/funground-video/tiles/${p.key.split('-')[1]}.webp`
 
 /** 시작 화면 타일 아래 한 줄 — AI 표기 규칙: B안은 테마 포토(AI 인물 인식) · 퍼스널 컬러(AI 인식 기반)만 'AI' */
 const kindLine = (p: FungroundProgram) => p.badges[0]
@@ -58,15 +61,13 @@ export function FungroundStart() {
   if (!state) return null
   const open = (program: FungroundProgram, target: FungroundTarget) => {
     const src = fungroundTargetHref(target, state.cleanKey)
-    // 전용 화면은 시작 화면에서 열렸음을 알린다(처음으로 → 시작 화면)
-    setOpened({ program, target, src: target.kind === 'screen' ? `${src}&from=start` : src })
+    // 모든 프로그램에 시작 화면에서 열렸음을 알린다(처음으로 · 무입력 → 시작 화면) — 전용 화면(FgStage) · 노트북판(FgPcFrame) · 부스(ProgramApp) 모두(2026-12-07)
+    setOpened({ program, target, src: `${src}&from=start` })
   }
 
   // 모든 프로그램을 시작 화면과 같은 자리 · 크기(16:9 화면 칸)에
   const frame: CSSProperties = { width: FG_W * scale, height: FG_H * scale, left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }
-  // 「프로그램 고르기」 — 화면 칸 위에 빈 띠가 있으면(16:10 노트북 등) 그 띠에, 없으면 화면 칸 왼쪽 아래 구석에(프로그램의 「처음으로」를 가리지 않게)
-  const gap = typeof window === 'undefined' ? 0 : (window.innerHeight - FG_H * scale) / 2
-  const back: CSSProperties = gap >= 44 ? { top: Math.max(2, gap / 2 - 20), left: `max(8px, calc(50% - ${(FG_W * scale) / 2}px))` } : { bottom: 8, left: 8 }
+
 
   return (
     <>
@@ -75,9 +76,6 @@ export function FungroundStart() {
           <div className="fge-labelrow"><span className="fge-label">{PLAN_INFO[state.plan].title}</span></div>
           <h1 className="fge-head fge-head--xl">오늘은 뭐 하고<br /><u>놀아 볼까?</u></h1>
           <p className="fge-lead">하고 싶은 체험을 눌러 주세요</p>
-          <a className="fgs-switch" href={fungroundStartHref(state.plan === 'a' ? 'b' : 'a', state.cleanKey)}>
-            {state.plan === 'a' ? 'B안' : 'A안'} 시작 화면 보기<span aria-hidden="true">→</span>
-          </a>
         </section>
         <ul className="fgs-grid" data-count={programs.length}>
           {programs.map((p) => {
@@ -87,7 +85,7 @@ export function FungroundStart() {
                 <button type="button" className="fgs-tile" onClick={() => open(p, p.targets[0])}>
                   <span className="fgs-photo fge-grain">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={tilePhoto(fg)} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
+                    <img src={tilePhoto(p)} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
                   </span>
                   <span className="fgs-text">
                     <span className="fgs-tag">{p.tag}</span>
@@ -110,12 +108,7 @@ export function FungroundStart() {
             style={frame}
             allow="camera; microphone; fullscreen; clipboard-write"
           />
-          {/* 펀그라운드 전용 화면은 제 「처음으로」가 이 화면으로 돌아온다 — 머리의 로고를 가리지 않게 단추를 따로 두지 않는다 */}
-          {opened.target.kind !== 'screen' && (
-            <button type="button" className="fgs-back" style={back} onClick={close}>
-              <ArrowLeft size={20} strokeWidth={2.6} aria-hidden="true" />프로그램 고르기
-            </button>
-          )}
+          {/* 「프로그램 고르기」 겹침 단추는 뺐다(2026-12-07 — 영상 칸 · 대사판 · 작은 창을 가렸다). 6종 모두 제 「처음으로」 · 무입력이 이 화면으로 돌아온다(fg:home) */}
         </div>
       )}
     </>

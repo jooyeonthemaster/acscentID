@@ -18,6 +18,9 @@ import { kxText } from '../kx-i18n'
 import { canvasBlob, drawCover, fillLines, fontsReady, kxFontFamily, loadImage, makeCanvas, roundRect, wrapLines } from '../kx-canvas'
 import { PC_PHOTO_NOTE } from '@/lib/kiosk/pc'
 import { useDemoLink, useFungroundLink } from '../../pc/demo-link'
+import { drawCareerPrint } from '@/app/booth-demo/funground/career/career-print'
+import { pickCareerCombo } from '@/lib/funground/career-combos'
+import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
 import { loadVision, photoCanvas, preloadVision } from '../kx-vision'
 import { CAREERS, CAREER_INTERESTS, CAREER_QUESTIONS, CAREER_TOTAL, MBTI_TYPES, exploreCareers, mbtiLetters, type CareerAxis, type CareerInterest, type CareerResult, type FaceTrait, type MbtiType } from './data'
 import { readFace, type FaceReading } from './face'
@@ -30,6 +33,11 @@ const ICONS: Record<string, IconType> = {
   megaphone: Megaphone, ear: Ear, bulb: Lightbulb, gift: Gift, hammer: Hammer, heart: HeartHandshake, spark: Sparkles, flask: FlaskConical, cap: GraduationCap,
 }
 const axisArt = (axis: CareerAxis) => `/assets/kiosk-experiences/career-${axis}.webp`
+/** 펀그라운드 데모 — 얼굴을 못 찾았을 때 방금 찍은 사진으로 관상 단서 없이 넘어가는 단추(2026-12-07 사용자 지시) */
+const FG_NO_FACE_CONTINUE = '관상 없이 계속'
+const FG_FACE_FAIL: [string, string] = ['얼굴을 찾지 못했어요.', `정면을 보고 다시 찍거나 「${FG_NO_FACE_CONTINUE}」을 눌러 주세요.`]
+/** 펀그라운드 결과 풀이 칸 머리 — AI 풀이든 규칙표 풀이든 늘 보인다 */
+const FG_READING_LABEL = '재미로 보는 풀이'
 
 /**
  * 저장용 탐색 가이드 한 장 — AI 풀이가 있으면 직업 셋 위에 함께 싣는다(휴대폰으로 받는 결과가 화면 결과와 같게).
@@ -232,8 +240,10 @@ export default function CareerMode() {
   // 노트북 — 결과 그림에 관상 사진이 들어가므로 '저장하지 않아요' 안내를 바꾼다
   const t = useMemo(() => {
     const base = kxText(CAREER_TEXT, lang)
-    return pc ? { ...base, facePrivacy: PC_PHOTO_NOTE[lang] } : base
-  }, [lang, pc])
+    if (!pc) return base
+    // 펀그라운드 — 얼굴을 못 찾으면 [관상 없이 계속] 단추가 나온다(안내 문구를 단추 이름에 맞춘다)
+    return { ...base, facePrivacy: PC_PHOTO_NOTE[lang], ...(fgTheme && lang === 'ko' ? { faceFail: FG_FACE_FAIL } : {}) }
+  }, [lang, pc, fgTheme])
   const [step, setStep] = useState<'start' | 'ask' | 'face' | 'ai' | 'result'>('start')
   /** 0 = 활동 고르기(여러 개) · 1 = MBTI · 2~6 = 상황 질문 */
   const [index, setIndex] = useState(0)
@@ -247,6 +257,8 @@ export default function CareerMode() {
   const [facePhoto, setFacePhoto] = useState<string | null>(null)
   const [traits, setTraits] = useState<FaceTrait[]>([])
   const [noFace, setNoFace] = useState(false)
+  /** 얼굴을 못 찾은 사진 — 펀그라운드는 [관상 없이 계속]을 누르면 이 사진을 결과 카드 사진으로 쓴다(다시 찍으면 버린다) */
+  const [missShot, setMissShot] = useState<string | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
   const [cluesOpen, setCluesOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -269,10 +281,33 @@ export default function CareerMode() {
 
   const result = useMemo(() => (step === 'result' ? exploreCareers(picks, answers.map((a) => a ?? 0), mbti, traits) : null), [step, picks, answers, mbti, traits])
   const clueTags = useMemo(() => [...(mbti ? [mbti] : []), ...(traits[0] ? [t.traits[traits[0]][0]] : [])], [mbti, traits, t])
+  // 펀그라운드 A안 — 카드 앞 AI 캐릭터 스티커(src/lib/funground/fg-sticker.ts → /api/funground/avatar)는 사진이 확정된 뒤에만 만들기 시작한다:
+  // 관상 읽기가 끝나 AI 풀이로 넘어갔거나 [관상 없이 계속]을 눌렀을 때(step 'ai' · 'result'). 얼굴을 못 찾아 다시 찍은 사진은 보내지 않는다
+  const stickerReady = step === 'ai' || step === 'result'
+  useEffect(() => { if (fgTheme && facePhoto && stickerReady) void fgSticker(facePhoto, 'ai') }, [fgTheme, facePhoto, stickerReady])
   const build = useCallback(async (): Promise<KxShareFile[]> => {
     if (!result) throw new Error('결과가 없습니다')
+    if (fgTheme) {
+      // 펀그라운드 데모(노트북판) — 4×6 「AI 미래 직업 탐색 카드」(FORTUNE! 카드와 같은 틀, 2026-11-26). AI 풀이가 없으면 B안의 축 조합 풀이로
+      const combo = pickCareerCombo(result.axes)
+      const top = result.careers[0]
+      const image = await drawCareerPrint({
+        ai: true,
+        photo: facePhoto,
+        sticker: await fgStickerWithin(facePhoto, 'ai'),
+        tags: result.axes.slice(0, 2).map((axis) => t.axes[axis]),
+        mbti,
+        combo: analysis
+          ? { title: analysis.headline, axes: `${t.axes[result.axes[0]]} × ${t.axes[result.axes[1]]}`, body: [analysis.insight, ...analysis.tips] }
+          : { title: combo.title, axes: `${t.axes[combo.primary]} × ${t.axes[combo.secondary]}`, body: combo.body },
+        careers: result.careers.map((id) => ({ name: t.careers[id].name, desc: t.careers[id].desc })),
+        first: t.careers[top].first,
+        date: new Date(),
+      })
+      return [{ name: 'funground-career.jpg', type: 'image/jpeg', label: 'AI 미래 직업 탐색 카드', blob: await (await fetch(image)).blob() }]
+    }
     return [{ name: 'career-guide.jpg', type: 'image/jpeg', label: t.cardLabel, blob: await drawGuideCard(t, result, clueTags, analysis, pc ? facePhoto : null) }]
-  }, [result, t, clueTags, analysis, pc, facePhoto])
+  }, [result, t, clueTags, analysis, pc, facePhoto, fgTheme, mbti])
 
   /** AI 분석 — 규칙이 고른 직업 셋과 답·관상 사진(있으면)을 보내 풀이를 받는다. 실패하거나 건너뛰면 풀이 없이 결과로 */
   const analyze = useCallback(async (photo: string | null, faceTraits: FaceTrait[]) => {
@@ -281,7 +316,8 @@ export default function CareerMode() {
     setStep('ai')
     const r = exploreCareers(picks, answers.map((a) => a ?? 0), mbti, faceTraits)
     try {
-      const small = photo ? (await photoCanvas(photo, 768)).toDataURL('image/jpeg', 0.85) : null
+      // 펀그라운드 — 사진은 AI 풀이에 보내지 않고(사진 속 외모 · 옷 · 표정을 말하지 않게), 관상은 기기가 읽은 인상의 풀이 문장만 「재미로 보는 인상」으로 보낸다
+      const small = photo && !fgTheme ? (await photoCanvas(photo, 768)).toDataURL('image/jpeg', 0.85) : null
       const res = await fetch('/api/kiosk/experience/career', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(100_000),
         body: JSON.stringify({
@@ -289,7 +325,8 @@ export default function CareerMode() {
           interests: picks.map((id) => t.interests[id]),
           answers: CAREER_QUESTIONS.map((_, i) => ({ label: t.questions[i].title.join(' '), value: answers[i] === null ? '' : t.questions[i].options[answers[i]!] })),
           careers: r.careers.map((id) => ({ name: t.careers[id].name, desc: t.careers[id].desc })),
-          traits: faceTraits.map((trait) => t.traits[trait][0]),
+          traits: faceTraits.map((trait) => t.traits[trait][fgTheme ? 1 : 0]),
+          ...(fgTheme ? { site: 'funground' } : {}),
         }),
       })
       const data = await res.json().catch(() => null)
@@ -298,7 +335,7 @@ export default function CareerMode() {
       console.error('[kiosk] 직업 탐색 AI 분석 실패:', error)
     }
     if (run === aiRun.current) setStep('result')
-  }, [picks, answers, mbti, lang, t])
+  }, [picks, answers, mbti, lang, t, fgTheme])
 
   /** 관상 — 찍은 사진에서 인상을 읽는다. 읽는 동안 특징점이 찍히는 것을 잠깐 보여 준 뒤 AI 분석으로 */
   const read = useCallback(async (photo: string) => {
@@ -306,8 +343,9 @@ export default function CareerMode() {
     setReading(null)
     try {
       const found = await readFace(await photoCanvas(photo, 960))
-      if (!found) { setNoFace(true); setShot(null); return }
+      if (!found) { setNoFace(true); setMissShot(photo); setShot(null); return }
       setNoFace(false)
+      setMissShot(null)
       setReading(found)
       setTraits(found.traits)
       setFacePhoto(photo)
@@ -315,6 +353,7 @@ export default function CareerMode() {
     } catch (error) {
       console.error('[kiosk] 얼굴을 읽지 못했습니다:', error)
       setNoFace(true)
+      setMissShot(photo)
       setShot(null)
     }
   }, [analyze])
@@ -346,7 +385,7 @@ export default function CareerMode() {
     const question = kind === 'question' ? CAREER_QUESTIONS[at] : null
     const text = kind === 'question' ? t.questions[at] : null
     const answered = kind === 'interests' ? picks.length > 0 : kind === 'mbti' ? true : answers[at] !== null
-    const next = () => { if (index >= lastAsk) { setNoFace(false); setStep('face') } else setIndex(index + 1) }
+    const next = () => { if (index >= lastAsk) { setNoFace(false); setMissShot(null); setStep('face') } else setIndex(index + 1) }
     return (
       <KxPage name="career-ask">
         {top}
@@ -435,6 +474,11 @@ export default function CareerMode() {
           {(!pc || cam.state === 'error') && (
             <button type="button" className="kx-btn" disabled={Boolean(shot) || cam.countdown !== null} onClick={() => { setTraits([]); setFacePhoto(null); void analyze(null, []) }}>{t.faceSkip}</button>
           )}
+          {/* 펀그라운드 — 얼굴을 한 번 못 찾으면: 방금 찍은 사진을 결과 카드 사진으로 쓰고 관상 단서만 빼고 풀이로 */}
+          {fgTheme && noFace && missShot && !shot && cam.state !== 'error' && (
+            <button type="button" className="kx-btn crr-noface-go" disabled={cam.countdown !== null}
+              onClick={() => { const photo = missShot; setNoFace(false); setMissShot(null); setTraits([]); setFacePhoto(photo); void analyze(photo, []) }}>{FG_NO_FACE_CONTINUE}</button>
+          )}
           <button type="button" className="kx-btn kx-btn--primary" disabled={Boolean(shot) || cam.state !== 'ready' || cam.countdown !== null} onClick={() => cam.shoot((photo) => void read(photo))}>
             <ScanFace size={26} strokeWidth={2} aria-hidden="true" />{t.faceShoot}
           </button>
@@ -493,14 +537,17 @@ export default function CareerMode() {
       </p>
     </>
   )
+  // 펀그라운드 — 풀이 칸은 늘 보인다: AI 풀이가 없으면(실패 · 금지 표현 · 기다리지 않음) 규칙표 풀이(career-combos.ts, 인쇄 카드와 같은 글)로. 머리는 「재미로 보는 풀이」
+  const fgCombo = fgTheme ? pickCareerCombo(result.axes) : null
+  const shown = analysis ?? (fgCombo ? { headline: fgCombo.title, insight: fgCombo.body.join(' '), photo: [], tips: [] } : null)
   const aiPart = (
     <>
-      {analysis && (
-        <section className="crr-ai" aria-label={t.aiTitle}>
-          <em><Sparkles size={16} strokeWidth={2} aria-hidden="true" />{t.aiTitle}</em>
-          <b>{analysis.headline}</b>
-          <p>{analysis.insight}</p>
-          {analysis.photo.length + analysis.tips.length > 0 && <ul>{[...analysis.photo, ...analysis.tips].map((line, i) => <li key={i}>{line}</li>)}</ul>}
+      {shown && (
+        <section className="crr-ai" aria-label={fgTheme ? FG_READING_LABEL : t.aiTitle}>
+          <em><Sparkles size={16} strokeWidth={2} aria-hidden="true" />{fgTheme ? FG_READING_LABEL : t.aiTitle}</em>
+          <b>{shown.headline}</b>
+          <p>{shown.insight}</p>
+          {shown.photo.length + shown.tips.length > 0 && <ul>{[...shown.photo, ...shown.tips].map((line, i) => <li key={i}>{line}</li>)}</ul>}
         </section>
       )}
     </>

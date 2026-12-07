@@ -9,6 +9,8 @@ import { Home } from 'lucide-react'
 import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { BoothWatermark } from '@/components/photobooth/BoothWatermark'
 import { anton } from '@/app/booth/programs/fonts'
+import { FgVideo, type FgVideoProgram } from './FgVideo'
+import { FG_IDLE_RESULT_MS, FG_IDLE_SILENT_MS, FgConfirmHome, FgIdleDialog, useFgIdle } from './FgDialogs'
 import './funground.css'
 import './editorial.css'
 
@@ -17,13 +19,15 @@ import './editorial.css'
  * 프로그램마다 형광 강조색 하나. FgStage 에 program 을 넘기면 이 테마(위 막대: FUN GROUND · 01 02 03 · 처음으로)로 그린다.
  * 넘기지 않으면 예전 틀(LATER! · THEME! 처럼 데모 목록 밖 화면).
  */
-export type FgProgramKey = 'color' | 'next' | 'fortune' | 'news' | 'dream' | 'start'
+export type FgProgramKey = 'color' | 'next' | 'fortune' | 'news' | 'dream' | 'cheese' | 'start'
 export const FG_ACCENT: Record<FgProgramKey, { accent: string; on: string }> = {
   color: { accent: '#C8FF2E', on: '#111111' },
   next: { accent: '#2E6BFF', on: '#FFFFFF' },
   fortune: { accent: '#FF7A1A', on: '#111111' },
   news: { accent: '#FF2E4D', on: '#FFFFFF' },
   dream: { accent: '#8B5CF6', on: '#FFFFFF' },
+  // CHEESE! 네 컷(부스 화면 — cheese.css 의 펀그라운드 규칙이 같은 노랑을 쓴다, 2026-12-07)
+  cheese: { accent: '#FFC21A', on: '#111111' },
   start: { accent: '#111111', on: '#FFFFFF' },
 }
 /** 위 막대의 단계 — 시작 · 하기 · 결과 세 묶음(실제 화면이 더 많으면 묶어서 보인다) */
@@ -65,10 +69,17 @@ export function useIsDemo() {
  */
 export function useFgHome(reset: () => void) {
   return useCallback(() => {
-    const fromStart = new URLSearchParams(window.location.search).get('from') === 'start'
-    if (fromStart && window.parent !== window) window.parent.postMessage('fg:home', window.location.origin)
-    else reset()
+    if (!fgReturnToStart()) reset()
   }, [reset])
+}
+
+/** 시작 화면(iframe 바깥, 주소 from=start)으로 돌아간다 — 돌아갔으면 true. 노트북판(FgPcFrame) · 부스(ProgramApp)도 쓴다(2026-12-07) */
+export function fgReturnToStart(): boolean {
+  if (typeof window === 'undefined') return false
+  const fromStart = new URLSearchParams(window.location.search).get('from') === 'start'
+  if (!fromStart || window.parent === window) return false
+  window.parent.postMessage('fg:home', window.location.origin)
+  return true
 }
 
 /** 펀그라운드 로고 자리 — 실제 로고를 받으면 그림으로 바꾼다 */
@@ -99,7 +110,7 @@ export function FgTopBar({ step, onHome, homeLabel = '처음으로' }: { step?: 
   )
 }
 
-export function FgStage({ children, onHome, homeLabel = '처음으로', tone, className, program, step }: {
+export function FgStage({ children, onHome, homeLabel = '처음으로', tone, className, program, step, video, idle }: {
   children: ReactNode
   /** 처음으로 단추 — 없으면 단추를 숨긴다 */
   onHome?: () => void
@@ -111,10 +122,18 @@ export function FgStage({ children, onHome, homeLabel = '처음으로', tone, cl
   program?: FgProgramKey
   /** 위 막대의 지금 단계(1 시작 · 2 하기 · 3 결과) */
   step?: FgStep
+  /** 영상판(FgVideo) — 화면 단계 이름을 넘기면 왼쪽 그림 칸에 길잡이 영상을 깐다 */
+  video?: { program: FgVideoProgram; step: string; match?: string }
+  /** 무입력 안내(6종 공통, FgDialogs) — active 동안 30초(결과 80초) 손이 없으면 10초 안내창 뒤 onHome. 에디토리얼 화면만 */
+  idle?: { active: boolean; result?: boolean; busy?: boolean }
 }) {
   const scale = useFgScale()
   const demo = useIsDemo()
   const editorial = Boolean(program)
+  // 처음으로 확인 · 무입력 안내(2026-12-07 — 6종 같은 모양 · 시간). 첫 화면(step 1)에서는 확인 없이
+  const [confirm, setConfirm] = useState(false)
+  const askHome = onHome && editorial && step && step > 1 ? () => setConfirm(true) : onHome
+  const { prompt, stay } = useFgIdle(Boolean(editorial && onHome && idle?.active && !confirm), idle?.result ? FG_IDLE_RESULT_MS : FG_IDLE_SILENT_MS)
   const style: CSSProperties = {
     width: FG_W, height: FG_H, transform: `translate(-50%, -50%) scale(${scale || 0.0001})`,
     ...(tone ? { ['--fg-tone' as string]: tone } : {}),
@@ -122,9 +141,9 @@ export function FgStage({ children, onHome, homeLabel = '처음으로', tone, cl
   }
   return (
     <div className={`fg-viewport${editorial ? ` fge-viewport ${anton.variable}` : ''}`}>
-      <div className={`fg-stage${className ? ` ${className}` : ''}`} data-theme={editorial ? 'editorial' : undefined} data-program={program} style={style}>
+      <div className={`fg-stage${className ? ` ${className}` : ''}`} data-theme={editorial ? 'editorial' : undefined} data-program={program} data-fgv={video ? '' : undefined} style={style}>
         {editorial ? (
-          <FgTopBar step={step} onHome={onHome} homeLabel={homeLabel} />
+          <FgTopBar step={step} onHome={askHome} homeLabel={homeLabel} />
         ) : (
           <header className="fg-head">
             <FgLogo />
@@ -136,6 +155,9 @@ export function FgStage({ children, onHome, homeLabel = '처음으로', tone, cl
           </header>
         )}
         <div className="fg-body">{children}</div>
+        {confirm && onHome && <FgConfirmHome busy={idle?.busy} onStay={() => setConfirm(false)} onHome={() => { setConfirm(false); onHome() }} />}
+        {prompt && onHome && <FgIdleDialog onStay={stay} onHome={() => { stay(); onHome() }} />}
+        {video && <FgVideo mode="stage" program={video.program} step={video.step} match={video.match ?? '.fg-body .fge-split:not(.fgsj-ask) > :first-child, .fg-body .fgsj-result > :first-child, .fg-body .fnw-result > :first-child'} />}
       </div>
       {demo && <BoothWatermark />}
     </div>

@@ -11,3 +11,5 @@
 
 이동: move-camera(라운지→카메라) · move-monitor · move-print · move-lounge(봉투 건네고 배웅 → 라운지). 모두 1920×1080 · 30fps · 소리 없음.
 원본 · 도구 · spec 은 저장소 밖 `design-review/cheese-art`(Wan 3.0 1080p, R&D 키). 자세한 기록은 docs/photobooth-programs.md 「CHEESE!」.
+
+펀그라운드 별내판(2026-12-05, `video-stage.tsx` CHEESE_FG — 주소 site=funground): 첫 장면이 펀그라운드 건물 복도의 스튜디오 문 앞(`hall.webp` · hi-hall · idle-hall-1|2), 이동 `move-hall-camera`(복도 → 카메라) · `move-print-hall`(인화 데스크 → 복도). 원본 design-review/funground-video/cheese(펀그라운드 키).

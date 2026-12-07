@@ -1,10 +1,10 @@
 import { notFound } from 'next/navigation'
 import {
-  RESULT_PHOTO_TTL_HOURS,
   isResultExpired,
   isResultToken,
   resultPhotoImagePath,
-  resultTokenCreatedAt,
+  resultTokenExpiresAt,
+  resultTokenTtlHours,
 } from '@/lib/photobooth/result-photo'
 import PhotoSaver from './PhotoSaver'
 import PolicyLinks from './PolicyLinks'
@@ -37,7 +37,9 @@ export default async function BoothPhotoPage({
   const policies = readPolicyIds(query.hp).map((id) => findPolicy(id)!)
   const policyLinks = policies.length ? <PolicyLinks policies={policies} /> : null
   const t = boothText(lang)
-  const expiredDesc = t.photoExpiredDesc(RESULT_PHOTO_TTL_HOURS)
+  // 보관 기간은 토큰마다 — 7일, 펀그라운드에서 올린 것은 24시간(src/lib/photobooth/result-photo.ts)
+  const ttlHours = resultTokenTtlHours(token)
+  const expiredDesc = t.photoExpiredDesc(ttlHours)
 
   if (isResultExpired(token)) {
     return (
@@ -54,7 +56,7 @@ export default async function BoothPhotoPage({
     )
   }
 
-  const expiresAt = resultTokenCreatedAt(token) + RESULT_PHOTO_TTL_HOURS * 60 * 60 * 1000
+  const expiresAt = resultTokenExpiresAt(token)
 
   return (
     <PhotoSaver
@@ -63,6 +65,7 @@ export default async function BoothPhotoPage({
       fileName={plain ? `photobooth-${token.slice(-6)}.jpg` : `acscent-wow-${token.slice(-6)}.jpg`}
       plain={plain}
       expiresAt={expiresAt}
+      ttlHours={ttlHours}
       lang={lang}
     >
       {policyLinks}

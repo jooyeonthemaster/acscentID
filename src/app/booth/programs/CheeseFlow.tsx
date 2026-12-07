@@ -7,14 +7,15 @@
 // 인화물 · 프레임은 cheese-print.ts. 저장 · 인쇄는 LATER! 와 같은 순서(폰 저장 주소를 받으면 QR 을 넣어 다시 그려 인쇄, 15초 안에 못 받으면 QR 없이).
 
 import { ArrowRight, Camera, CameraOff, Check, Home, ImagePlus, Printer, RefreshCw, RotateCcw } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
+import { isFungroundSite } from '@/lib/funground/demo'
 import { CHEESE_FRAMES, cheeseThumb, crop34, renderCheese, type CheeseFrame } from './cheese-print'
 import { loadCanvasFonts } from './fonts'
 import { useCamera } from './use-camera'
 import type { FlowCtx } from './flow'
 import { PhoneSheet } from './PhotoFlow'
-import { savePhoto } from './save'
+import { photoKeepLabel, savePhoto } from './save'
 import { PrintCard, QrCard, usePrint, useSavedLink } from './SavePanel'
 import { makeStripQr, type StripQr } from './strip-print'
 import './cheese.css'
@@ -51,12 +52,16 @@ function Panel({ say, mark, children, actions, className, wide = false }: { say?
   )
 }
 
-/** 시작 화면 — 라운지의 온유(영상) 옆에 워드마크 · 제목 · 시작 버튼 */
+const subscribeNever = () => () => {}
+
+/** 시작 화면 — 라운지의 온유(영상) 옆에 워드마크 · 제목 · 시작 버튼.
+ *  인사 둘째 줄은 펀그라운드 별내(주소 site=funground — 9~19세 청소년 시설, 2026-12-07)만 「오늘 멋진 네 컷 남겨 드릴게요!」, 다른 행사는 그대로 */
 export function CheeseStart({ program, onStart }: { program: ProgramDef; onStart: () => void }) {
+  const fgSite = useSyncExternalStore(subscribeNever, isFungroundSite, () => false)
   return (
     <Panel
       className="ch-start" mark="PHOTO STUDIO · 4 CUTS"
-      say={"안녕하세요, 치즈 스튜디오예요.\n오늘 예쁘게 찍어 드릴게요!"}
+      say={fgSite ? '안녕하세요, 치즈 스튜디오예요.\n오늘 멋진 네 컷 남겨 드릴게요!' : '안녕하세요, 치즈 스튜디오예요.\n오늘 예쁘게 찍어 드릴게요!'}
       actions={<button type="button" className="pg-btn ch-go" onClick={onStart}><span>{program.startCta}</span><ArrowRight size={22} aria-hidden="true" /></button>}
     >
       <span className="ch-wordmark">{program.wordmark}</span>
@@ -156,7 +161,7 @@ function ShootStep({ ctx, shots, onShots, onNext }: { ctx: FlowCtx; shots: HTMLC
       ))}
     </ol>
   )
-  const consent = <p className="ch-consent"><b>촬영 버튼을 누르면 동의한 것으로 봐요.</b> 사진 촬영 · 인화(만 14세 미만은 보호자 확인). 완성 사진만 휴대폰 저장용으로 7일 보관해요.</p>
+  const consent = <p className="ch-consent"><b>촬영 버튼을 누르면 동의한 것으로 봐요.</b> 사진 촬영 · 인화(만 14세 미만은 보호자 확인). 완성 사진만 휴대폰 저장용으로 {photoKeepLabel()} 보관해요.</p>
 
   if (camera.state === 'error' && !done) {
     return (

@@ -165,3 +165,25 @@
 .fgsj-foot { margin-top: 28px; }
 
 .fgsj-ractions { grid-column: 1 / -1; }
+
+/* ── 영상판(FgStage data-fgv, 2026-12-07 겹침 검사) ──
+   생일 · 시간: 왼쪽 질문 칸(제목 · 안내)이 영상 밑에 숨었다 → 왼쪽 45% 는 영상 자리, 질문 칸은 오른쪽 맨 위, 휠 · 단추는 그 아래(칸 폭도 다른 화면과 같은 45%) */
+.fg-stage[data-fgv] .fgsj .fgsj-ask, .fg-stage[data-fgv].fgsj .fgsj-ask { grid-template-columns: 45% minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.fg-stage[data-fgv] .fgsj-ask > .fgsj-askside { grid-column: 2; grid-row: 1; gap: 10px; overflow: visible; padding: 30px 80px 0 72px; border-right: 0; }
+.fg-stage[data-fgv] .fgsj-ask > .fge-panel { grid-column: 2; grid-row: 2; gap: 18px; padding-top: 20px; padding-bottom: 24px; }
+.fg-stage[data-fgv] .fgsj-askhead { font-size: 60px !important; white-space: normal; }
+.fg-stage[data-fgv] .fgsj-askhead::after { height: 10px; margin-top: 12px; }
+.fg-stage[data-fgv] .fgsj-askside .fge-lead { font-size: 30px; }
+.fg-stage[data-fgv] .fgsj-sky { display: none; }
+.fg-stage[data-fgv] .fgsj-seg > button { min-height: 88px; }
+/* 결과: 아래 단추 줄이 사진 칸 아래까지 걸쳐 작은 창과 겹쳤다 → 단추는 오른쪽 칸에만, 사진은 두 줄에 걸쳐 */
+.fg-stage[data-fgv] .fgsj-result > .fgsj-rphoto { grid-row: 1 / -1; }
+.fg-stage[data-fgv] .fgsj-ractions { grid-column: 2; }
+/* 영상판 생일 · 시간 — 질문 칸을 위로 올린 만큼 세로를 줄인다(984px 안) */
+.fg-stage[data-fgv] .fgsj-ask > .fgsj-askside { padding-top: 22px; }
+.fg-stage[data-fgv] .fgsj-askside .fge-lead { display: none; }
+.fg-stage[data-fgv] .fgsj-askhead { font-size: 54px !important; }
+.fg-stage[data-fgv] .fgsj-ask > .fge-panel { gap: 14px; padding-top: 14px; padding-bottom: 18px; }
+.fg-stage[data-fgv] .fgsj-seg > button { min-height: 80px; }
+.fg-stage[data-fgv] .fgsj-ask .fgsj-error { min-height: 0; }
+.fg-stage[data-fgv] .fgsj-hour { min-height: 128px; }

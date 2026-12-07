@@ -197,3 +197,101 @@
 .pg[data-cheese] :is(p, li) { text-wrap: pretty; }
 /* 짧은 안내 두세 줄(인쇄 · QR 카드)은 줄 길이를 고르게 — 문장 끝에서 나뉘도록 */
 .pg[data-cheese] .ch-save-cards p { text-wrap: balance; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   펀그라운드 별내 데모(주소 site=funground, 2026-12-07) — 「FUN GROUND Editorial」
+   ProgramApp 이 펀그라운드 주소일 때만 .pg 에 data-site="funground" 를 단다(funground-editorial.tsx FGE_ART.cheese — 위 막대도 FgeTopBar).
+   아래 규칙은 모두 .pg[data-cheese][data-site='funground'] 아래에서만 — 다른 행사의 CHEESE!(주소에 site 없음)는 위 규칙 그대로.
+   영상 · 패널 위치 · 흐름은 그대로, 겉모양만: 흰 바탕 · #111 글자 · 1px #111 선 · 모서리 4px · 그림자 · 유리(블러) 없음 ·
+   단추 검정(흰 글자) / 흰 바탕 2px 테두리 · 강조색 노랑 #FFC21A 하나(그 위 글자 검정).
+   글꼴: 영문 제목 Anton(--pgf-display) · 한글 제목 Black Han Sans(--pgf-head) · 본문 Pretendard(--pgf-text) — funground-editorial.css 변수
+   ═══════════════════════════════════════════════════════════════════════════ */
+.pg[data-cheese][data-site='funground'] {
+  --pgf-accent: #ffc21a;
+  --pgf-on-accent: #111111;
+  --ch-ink: #111111;
+  --ch-muted: #6b6b6b;
+  --ch-line: #111111;
+  --ch-glass: #ffffff;
+  --pg-ink: #111111;
+  --pg-muted: #6b6b6b;
+  --pg-accent: #111111;
+  --pg-line: #111111;
+  --pg-radius: 4px;
+}
+
+/* ── 패널 — 흰 종이 · 1px 검정 선 · 그림자 · 블러 없음 ── */
+.pg[data-cheese][data-site='funground'] .ch-panel { border-radius: 4px; background: #ffffff; border: 1px solid #111111; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.pg[data-cheese][data-site='funground'] .ch-mark { gap: 12px; font: 400 17px/1 var(--pgf-display); letter-spacing: 0.06em; color: #111111; }
+.pg[data-cheese][data-site='funground'] .ch-mark::before { content: ''; flex: none; width: 12px; height: 12px; background: var(--pgf-accent); }
+.pg[data-cheese][data-site='funground'] .ch-mark::after { background: #111111; }
+
+/* ── 단추 — 주 단추 검정, 보조 흰 바탕 2px 테두리 ── */
+.pg[data-cheese][data-site='funground'] .ch-actions .pg-btn { min-height: 64px; height: 64px; border-radius: 4px; font: 900 22px/1 var(--pgf-text); letter-spacing: -0.02em; }
+.pg[data-cheese][data-site='funground'] .ch-go { background: #111111; color: #ffffff; border: 0; }
+.pg[data-cheese][data-site='funground'] .ch-go:disabled { opacity: 1; background: var(--pgf-off); color: #ffffff; }
+.pg[data-cheese][data-site='funground'] .ch-line { background: #ffffff; border: 2px solid #111111; color: #111111; font-size: 19px; font-weight: 800; }
+.pg[data-cheese][data-site='funground'] .ch-line:disabled { background: #ffffff; border-color: var(--pgf-off); color: var(--pgf-off); }
+
+/* ── 온유의 말(자막) — 노랑 이름표 + 흰 칸 · 1px 검정 선 ── */
+.pg[data-cheese][data-site='funground'] .ch-say { gap: 0; }
+.pg[data-cheese][data-site='funground'] .ch-say-who { padding: 6px 12px 5px; border-radius: 0; background: var(--pgf-accent); color: #111111; font: 900 12px/1 var(--pgf-text); letter-spacing: 0.12em; }
+.pg[data-cheese][data-site='funground'] .ch-say-text { padding: 10px 20px 11px; border-radius: 4px; border: 1px solid #111111; background: #ffffff; color: #111111; font: 700 22px/1.42 var(--pgf-text); letter-spacing: -0.02em; }
+
+/* ── 시작 ── */
+.pg[data-cheese][data-site='funground'] .ch-wordmark { font-family: var(--pgf-display); font-weight: 400; font-stretch: normal; font-size: 132px; line-height: 0.92; letter-spacing: 0; color: #111111; }
+.pg[data-cheese][data-site='funground'] .ch-headline { gap: 2px; font: 400 38px/1.22 var(--pgf-head); letter-spacing: -0.02em; color: #111111; }
+.pg[data-cheese][data-site='funground'] .ch-headline span:last-child { justify-self: start; padding-bottom: 4px; background: linear-gradient(var(--pgf-accent), var(--pgf-accent)) left bottom / 100% 8px no-repeat; }
+.pg[data-cheese][data-site='funground'] .ch-steps { gap: 0; margin-top: 8px; border-bottom: 1px solid #111111; }
+.pg[data-cheese][data-site='funground'] .ch-steps li { align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid #111111; font: 700 19px/1.2 var(--pgf-text); color: #111111; }
+.pg[data-cheese][data-site='funground'] .ch-steps b { min-width: 30px; font: 400 24px/1 var(--pgf-display); letter-spacing: 0; color: #111111; }
+
+/* ── 네 컷 촬영 ── */
+.pg[data-cheese][data-site='funground'] .ch-cam { border-radius: 4px; border: 1px solid #111111; }
+.pg[data-cheese][data-site='funground'] .ch-cam--off { background: #f2f2f2; color: var(--pgf-soft); }
+/* 뷰파인더 모서리 — 노랑 괄호 넷(DREAM! 얼굴 자리와 같은 모양) */
+.pg[data-cheese][data-site='funground'] .ch-corners {
+  --c: var(--pgf-accent);
+  background:
+    linear-gradient(var(--c), var(--c)) left top / 34px 5px, linear-gradient(var(--c), var(--c)) left top / 5px 34px,
+    linear-gradient(var(--c), var(--c)) right top / 34px 5px, linear-gradient(var(--c), var(--c)) right top / 5px 34px,
+    linear-gradient(var(--c), var(--c)) left bottom / 34px 5px, linear-gradient(var(--c), var(--c)) left bottom / 5px 34px,
+    linear-gradient(var(--c), var(--c)) right bottom / 34px 5px, linear-gradient(var(--c), var(--c)) right bottom / 5px 34px;
+  background-repeat: no-repeat;
+}
+.pg[data-cheese][data-site='funground'] .ch-count { border-radius: 4px; border: 0; background: var(--pgf-accent); color: #111111; backdrop-filter: none; -webkit-backdrop-filter: none; font: 400 96px/1 var(--pgf-display); }
+.pg[data-cheese][data-site='funground'] .ch-four-cell { border-radius: 0; }
+.pg[data-cheese][data-site='funground'] .ch-slots li { border-radius: 4px; border: 1px solid #111111; background: #ffffff; }
+.pg[data-cheese][data-site='funground'] .ch-slots li b { font: 400 36px/1 var(--pgf-display); color: var(--pgf-off); }
+.pg[data-cheese][data-site='funground'] .ch-slots li[data-now] { border: 1px solid #111111; }
+.pg[data-cheese][data-site='funground'] .ch-slots li[data-now]::after { content: ''; position: absolute; inset: 0; z-index: 1; border: 4px solid var(--pgf-accent); pointer-events: none; }
+.pg[data-cheese][data-site='funground'] .ch-consent { padding-top: 12px; border-top: 1px solid #111111; font-size: 13px; color: var(--pgf-soft); }
+.pg[data-cheese][data-site='funground'] .ch-consent b { color: #111111; font-weight: 800; }
+.pg[data-cheese][data-site='funground'] .ch-warn { border-radius: 4px; border: 1px solid #111111; background: #ffffff; color: #111111; }
+
+/* ── 프레임 고르기 — 모니터 화면 속 앱(위치 · 크기는 그대로) ── */
+.pg[data-cheese][data-site='funground'] .ch-app { border-radius: 0; background: #ffffff; color: #111111; }
+.pg[data-cheese][data-site='funground'] .ch-app-bar { border-bottom: 1px solid #111111; background: #ffffff; color: var(--pgf-soft); font: 700 12px/1 var(--pgf-text); }
+.pg[data-cheese][data-site='funground'] .ch-app-dots { display: none; }
+.pg[data-cheese][data-site='funground'] .ch-app-bar b { font: 400 18px/1 var(--pgf-display); letter-spacing: 0.01em; color: #111111; }
+.pg[data-cheese][data-site='funground'] .ch-app-say { background: #111111; color: #ffffff; font: 700 15px/1 var(--pgf-text); }
+.pg[data-cheese][data-site='funground'] .ch-app-say b { font: 400 15px/1 var(--pgf-display); letter-spacing: 0.08em; color: var(--pgf-accent); }
+.pg[data-cheese][data-site='funground'] .ch-app-sheet { border-radius: 0; border: 1px solid #111111; box-shadow: none; }
+.pg[data-cheese][data-site='funground'] .ch-sheet-wait { border-radius: 0; background: #f2f2f2; }
+.pg[data-cheese][data-site='funground'] .ch-app-sec h3 { font: 800 13px/1 var(--pgf-text); letter-spacing: 0.04em; color: var(--pgf-soft); }
+.pg[data-cheese][data-site='funground'] .ch-app-sec h3 b { font: 400 22px/1 var(--pgf-head); letter-spacing: -0.01em; color: #111111; }
+.pg[data-cheese][data-site='funground'] .ch-frame-grid button { border-radius: 0; }
+.pg[data-cheese][data-site='funground'] .ch-thumb { border-radius: 0; border: 1px solid #111111; background: #f2f2f2; box-shadow: none; }
+.pg[data-cheese][data-site='funground'] .ch-frame-grid button[aria-checked='true'] .ch-thumb { box-shadow: none; outline: 4px solid var(--pgf-accent); outline-offset: -1px; }
+.pg[data-cheese][data-site='funground'] .ch-frame-grid button i { right: -6px; top: -6px; width: 24px; height: 24px; border-radius: 0; background: var(--pgf-accent); color: #111111; }
+.pg[data-cheese][data-site='funground'] .ch-screen .ch-copies { gap: 3px; padding: 3px; border: 2px solid #111111; border-radius: 4px; background: #ffffff; }
+.pg[data-cheese][data-site='funground'] .ch-screen .ch-copies button { border-radius: 2px; font: 800 16px/1 var(--pgf-text); color: #111111; }
+.pg[data-cheese][data-site='funground'] .ch-screen .ch-copies button[aria-checked='true'] { background: #111111; color: #ffffff; }
+.pg[data-cheese][data-site='funground'] .ch-screen .ch-app-foot .pg-btn { min-height: 56px; height: 56px; border-radius: 4px; font: 900 18px/1 var(--pgf-text); letter-spacing: -0.02em; }
+
+/* ── 인화 ── */
+.pg[data-cheese][data-site='funground'] .ch-sheet img { border-radius: 0; border: 1px solid #111111; box-shadow: none; }
+.pg[data-cheese][data-site='funground'] .ch-save-cards .pg-card { border: 1px solid #111111; border-radius: 4px; background: #ffffff; }
+/* QR — 칸은 위(.ch-save-cards .pg-qr-code 150px) 그대로, 에디토리얼 공통 규칙의 170px 그림이 칸 밖으로 나가지 않게 */
+.pg[data-cheese][data-site='funground'] .ch-save-cards .pg-qr-code { border-radius: 0; }
+.pg[data-cheese][data-site='funground'] .ch-save-cards .pg-qr-code img { width: 142px; height: 142px; }

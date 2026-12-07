@@ -28,7 +28,7 @@ export interface FgeArt {
   chipLabels?: Record<string, string>
 }
 
-/** 에디토리얼 테마가 있는 프로그램 — 펀그라운드 데모에 들어간 부스 프로그램은 DREAM! 하나(2026-11-14) */
+/** 에디토리얼 테마가 있는 프로그램 — 펀그라운드 데모에 들어간 부스 프로그램 DREAM!(2026-11-14) · CHEESE!(2026-12-07) */
 const FGE_ART: Partial<Record<ProgramId, FgeArt>> = {
   dream: {
     hero: `${ART}/dream-hero.webp`,
@@ -46,6 +46,17 @@ const FGE_ART: Partial<Record<ProgramId, FgeArt>> = {
       'game-dev': `${ART}/dream-gamedev.webp`,
     },
     chipLabels: { moment: '장면' },
+  },
+  // CHEESE!(네 컷 · 늘 영상판, 2026-12-07) — 여기서는 위 막대(FgeTopBar)와 .pg 의 data-site 만 쓴다(ProgramApp).
+  // 시작 · 촬영 · 프레임 · 인화 화면은 CheeseFlow 그대로이고, 모양은 cheese.css 의 .pg[data-cheese][data-site='funground'] 규칙. 아래 글은 그 화면과 같은 말
+  cheese: {
+    hero: '/assets/booth-programs/cheese-video/hall.webp',
+    headline: '오늘의 우리를 네 컷에 담아요',
+    lead: '포토그래퍼 온유와 네 컷을 찍고 프레임을 골라요',
+    startCta: '촬영 시작하기',
+    resultTitle: '네 컷 완성',
+    cardGroup: '',
+    cards: {},
   },
 }
 

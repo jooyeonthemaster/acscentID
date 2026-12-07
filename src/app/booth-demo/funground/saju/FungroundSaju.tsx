@@ -10,7 +10,8 @@
 //   위 막대 단계: 시작 = 01 · 사진 ~ 계산 = 02 · 결과 = 03. 목업처럼 해 · 달 · 날은 한 화면의 숫자 휠 셋으로 고른다(고르는 값 · 날짜 검사는 그대로).
 //   사진(public/assets/booth-programs/funground-editorial/fortune-*.webp)은 개발 때 한 번 만든 그림 — 실행 중 생성하지 않는다.
 // 사진(2026-11-14 사용자 결정: 모든 프로그램에 촬영): 노트북 웹캠(useCamera, DSLR 안 씀)으로 찍어 이 기기 안에서만 결과 화면 · 4×6 사주 카드에 쓴다.
-//   AI 에는 보내지 않는다(engine=ai 요청은 생일만). 카메라가 안 될 때만 「사진 없이 계속」(카드는 일간 한자로 채운다).
+//   카메라가 안 될 때만 「사진 없이 계속」(카드는 일간 한자로 채운다).
+//   카드 앞 아바타 스티커(2026-11-26): A안은 사진을 /api/funground/avatar 에 보내 캐릭터로 그린다(풀이 요청은 여전히 생일만) · B안은 이 기기에서 사람만 오린다.
 // 인쇄: 결과가 나오면 4×6 카드(src/lib/funground/saju-card.ts)를 그려 FgResultButtons(미리보기 · QR 창)에 넘긴다.
 // 결과는 「재미로 보는 풀이」 — 외모 · 점수 · 순위 · 연애 · 돈 · 향 이야기는 없다.
 
@@ -18,20 +19,19 @@ import { Camera, CameraOff, Check, ChevronDown, Loader2, RefreshCw } from 'lucid
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { useCamera } from '@/app/booth/programs/use-camera'
 import { FgResultButtons, type FgPrintable } from '@/components/funground/FgResultSheet'
+import { useFgVideoOn } from '@/components/funground/FgVideo'
 import { FgStage, useFgHome } from '@/components/funground/FgStage'
 import {
   FG_ELEMENT_HANJA, FG_ELEMENT_WORD, FG_ELEMENTS, FG_HOURS, FG_TOPICS, FG_YEAR, FG_YEAR_GANJI,
   fgLocalSaju, fgSajuChart, type FgBirth, type FgSajuResult,
 } from '@/lib/funground/saju-reading'
 import { SAJU_PHOTO_ASPECT, renderSajuCard } from '@/lib/funground/saju-card'
+import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
 import './fg-saju.css'
 
 type Engine = 'local' | 'ai'
 type Step = 'intro' | 'photo' | 'date' | 'hour' | 'loading' | 'result'
 
-/** 아무도 누르지 않으면 처음으로 — 입력 중 2분 · 결과 1분 30초 */
-const IDLE_ASK_MS = 120_000
-const IDLE_RESULT_MS = 90_000
 /** 계산 화면을 잠깐 보여 준다(기기 안 계산은 순식간이라 넘어간 줄 모른다) */
 const LOCAL_LOADING_MS = 1_600
 const AI_MIN_LOADING_MS = 1_200
@@ -47,18 +47,6 @@ const WHEEL_ROW = 160
 const HERO = '/assets/booth-programs/funground-editorial/fortune-hero.webp'
 const SKY = '/assets/booth-programs/funground-editorial/fortune-sky.webp'
 const PILLAR_WORDS = ['時', '日', '月', '年'] as const
-
-/** 아무 입력이 없으면 ms 뒤 onIdle — 누를 때마다 다시 센다 */
-function useIdle(active: boolean, ms: number, onIdle: () => void) {
-  useEffect(() => {
-    if (!active) return
-    let timer = window.setTimeout(onIdle, ms)
-    const poke = () => { window.clearTimeout(timer); timer = window.setTimeout(onIdle, ms) }
-    window.addEventListener('pointerdown', poke)
-    window.addEventListener('wheel', poke, { passive: true })
-    return () => { window.clearTimeout(timer); window.removeEventListener('pointerdown', poke); window.removeEventListener('wheel', poke) }
-  }, [active, ms, onIdle])
-}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -179,6 +167,8 @@ function Wheel({ label, items, value, onChange }: { label: string; items: WheelI
 export function FungroundSaju() {
   const engine = useSyncExternalStore(noSubscribe, readEngine, () => null)
   const [step, setStep] = useState<Step>('intro')
+  // 영상판(2026-12-05) — 왼쪽 그림 칸에 길잡이 영상(FgVideo). 주소 &lab=basic 이면 예전 화면
+  const fgv = useFgVideoOn() ? { program: 'fortune' as const, step } : undefined
   const [year, setYear] = useState(() => todayParts().y - YEAR_START_AGE)
   const [calendar, setCalendar] = useState<'solar' | 'lunar'>('solar')
   const [leap, setLeap] = useState(false)
@@ -189,7 +179,7 @@ export function FungroundSaju() {
   const [result, setResult] = useState<FgSajuResult | null>(null)
   /** AI 풀이 대신 미리 쓴 풀이를 보여 줄 때 한 줄 */
   const [notice, setNotice] = useState<string | null>(null)
-  /** 이 기기에서 찍은 사진(4:5 data URL) — AI 에 보내지 않는다. null 이면 아직 · 사진 없이 */
+  /** 이 기기에서 찍은 사진(4:5 data URL) — A안은 캐릭터 스티커를 그릴 때만 AI 에 보낸다. null 이면 아직 · 사진 없이 */
   const [photo, setPhoto] = useState<string | null>(null)
   /** 사진 단계에서 방금 찍어 확인 중인 사진 */
   const [shot, setShot] = useState<string | null>(null)
@@ -217,7 +207,8 @@ export function FungroundSaju() {
     setCard(null)
   }, [])
   const home = useFgHome(reset)
-  useIdle(step !== 'intro' && step !== 'loading' && count === null, step === 'result' ? IDLE_RESULT_MS : IDLE_ASK_MS, home)
+  // 무입력(2026-12-07 — 6종 같은 안내창 · 시간, FgStage idle): 찍는 중 · 계산 중에는 세지 않는다
+  const fgIdle = { active: step !== 'intro' && step !== 'loading' && count === null, result: step === 'result' }
 
   // 사진 — 사진 단계에서만 카메라를 켠다(넘어가면 끈다). 노트북 웹캠 · DSLR 은 찾지 않는다
   const { state: camState, error: camError, retry: camRetry, videoRef: camVideoRef, still: takeStill } = useCamera({ enabled: step === 'photo', allowDslr: false })
@@ -241,15 +232,20 @@ export function FungroundSaju() {
     return () => window.clearTimeout(t)
   }, [count, capture])
 
-  // 결과가 나오면 4×6 사주 카드를 그려 둔다(인쇄하기 단추는 그동안 잠깐 꺼져 있다)
+  // 사진을 고르면 카드 앞에 붙일 아바타 스티커를 미리 만들기 시작한다(A안 AI 캐릭터 · B안 오린 사진 — src/lib/funground/fg-sticker.ts)
+  const stickerKind = engine === 'ai' ? 'ai' : 'cutout'
+  useEffect(() => { if (photo && engine) void fgSticker(photo, stickerKind) }, [photo, engine, stickerKind])
+
+  // 결과가 나오면 4×6 사주 카드를 그려 둔다(인쇄하기 단추는 그동안 잠깐 꺼져 있다 — 스티커를 기다린다)
   useEffect(() => {
     if (!result) return
     let alive = true
-    renderSajuCard({ result, photo, calendar })
+    fgStickerWithin(photo, stickerKind)
+      .then((sticker) => renderSajuCard({ result, photo, calendar, sticker }))
       .then((image) => { if (alive) setCard({ of: result, image }) })
       .catch((cause) => console.warn('[funground-saju] 카드를 그리지 못했어요:', cause))
     return () => { alive = false }
-  }, [result, photo, calendar])
+  }, [result, photo, calendar, stickerKind])
   const printable = useMemo<FgPrintable | null>(() => (card && card.of === result
     ? { image: card.image, label: engine === 'ai' ? 'AI 포춘 카드' : '포춘 카드', fileName: engine === 'ai' ? 'funground-fortune' : 'funground-saju', printer: 'photo' }
     : null), [card, result, engine])
@@ -333,7 +329,7 @@ export function FungroundSaju() {
   // ───────── 시작(01) ─────────
   if (step === 'intro') {
     return (
-      <FgStage className="fgsj" program="fortune" step={1} onHome={home}>
+      <FgStage className="fgsj" program="fortune" video={fgv} idle={fgIdle} step={1} onHome={home}>
         <div className="fge-split">
           <PillarHero />
           <section className="fge-panel fgsj-intro">
@@ -343,7 +339,7 @@ export function FungroundSaju() {
             <p className="fge-lead">공부 · 친구 · 진로 · 꿈 이야기로 풀어 줘요</p>
             <button type="button" className="fge-btn fge-btn--wide" onClick={() => setStep('photo')}>시작하기<Arrow /></button>
             <p className="fgsj-fine">
-              {ai ? '생일은 저장하지 않고, 사진은 AI에 보내지 않아요.' : '재미로 보는 풀이예요 · 생일과 사진은 이 기기에서만 써요.'}
+              {ai ? '생일과 사진은 저장하지 않아요. 사진은 카드 캐릭터를 그릴 때만 AI에 보내요.' : '재미로 보는 풀이예요 · 생일과 사진은 이 기기에서만 써요.'}
             </p>
           </section>
         </div>
@@ -356,7 +352,7 @@ export function FungroundSaju() {
   if (step === 'photo') {
     const counting = count !== null
     return (
-      <FgStage className="fgsj" program="fortune" step={2} onHome={home}>
+      <FgStage className="fgsj" program="fortune" video={fgv} idle={fgIdle} step={2} onHome={home}>
         <div className="fge-split fgsj-shot">
           <div className="fge-cam">
             {shot ? (
@@ -393,7 +389,7 @@ export function FungroundSaju() {
               <p className="fge-count fgsj-count" data-idle={!counting || undefined} aria-live="polite">{count ?? 3}</p>
             )}
             {shotError && <p className="fgsj-error" role="alert">{shotError}</p>}
-            <p className="fgsj-fine">{ai ? '사진은 AI에 보내지 않고 이 기기에서 카드에만 써요.' : '사진은 이 기기에서 결과 화면과 카드에만 써요.'}</p>
+            <p className="fgsj-fine">{ai ? '사진은 카드 캐릭터를 그릴 때만 AI에 보내고 저장하지 않아요.' : '사진은 이 기기에서 결과 화면과 카드에만 써요.'}</p>
             {shot ? (
               <div className="fgsj-nav">
                 <button type="button" className="fge-btn fge-btn--ghost" onClick={() => { setShot(null); setShotError(null) }}>다시 찍기</button>
@@ -421,7 +417,7 @@ export function FungroundSaju() {
   // ───────── 생일(02) — 해 · 달 · 날 숫자 휠 + 양력 · 음력 · 윤달 ─────────
   if (step === 'date') {
     return (
-      <FgStage className="fgsj" program="fortune" step={2} onHome={home}>
+      <FgStage className="fgsj" program="fortune" video={fgv} idle={fgIdle} step={2} onHome={home}>
         <div className="fge-split fgsj-ask">
           <AskSide tag="02 / 생일" head={'생일을\n알려 주세요'} lead="태어난 시간은 몰라도 괜찮아요" />
           <section className="fge-panel fgsj-pad">
@@ -451,7 +447,7 @@ export function FungroundSaju() {
   // ───────── 태어난 시(02) ─────────
   if (step === 'hour') {
     return (
-      <FgStage className="fgsj" program="fortune" step={2} onHome={home}>
+      <FgStage className="fgsj" program="fortune" video={fgv} idle={fgIdle} step={2} onHome={home}>
         <div className="fge-split fgsj-ask">
           <AskSide tag="02 / 태어난 시" head={'몇 시쯤\n태어났어요?'} lead="모르면 건너뛰어도 괜찮아요" />
           <section className="fge-panel fgsj-pad">
@@ -478,7 +474,7 @@ export function FungroundSaju() {
   // ───────── 계산 중(02) ─────────
   if (step === 'loading' || !result) {
     return (
-      <FgStage className="fgsj" program="fortune" step={2}>
+      <FgStage className="fgsj" program="fortune" video={fgv} idle={fgIdle} step={2}>
         <div className="fge-split">
           <PillarHero busy />
           <section className="fge-panel fgsj-wait">
@@ -510,7 +506,7 @@ export function FungroundSaju() {
     ...FG_TOPICS.map((t) => ({ key: t.key, label: t.label, title: reading.topics[t.key].title })),
   ]
   return (
-    <FgStage className="fgsj fgsj--result" program="fortune" step={3} onHome={home}>
+    <FgStage className="fgsj fgsj--result" program="fortune" video={fgv} idle={fgIdle} step={3} onHome={home}>
       <div className="fgsj-result">
         <figure className="fgsj-rphoto">
           {photo ? (

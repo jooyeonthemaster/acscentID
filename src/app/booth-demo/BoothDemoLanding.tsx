@@ -26,7 +26,7 @@ const GROUPS: { id: BoothDemo['group']; label: string; en: string[]; title: stri
   { id: 'video', label: 'Video', en: ['Roll the film.'], title: '영상 프로그램', short: '영상', note: '15초 뮤직비디오와 사진 5~20장으로 만드는 추억 영상(부스에서 편집해 QR로 받는 편집 영상), 그리고 길잡이 인물이 영상 속에서 안내하는 영상판 포토 프로그램 — 나중 박사의 타임캡슐(LATER!) · 치즈 스튜디오(CHEESE!)' },
   { id: 'idol', label: 'AI Idol', en: ['Be the idol.'], title: 'AI 아이돌 포토', short: 'AI 아이돌', note: '한 컷을 찍으면 내 얼굴 그대로 K-POP 아이돌 컨셉 사진을 만들어 4×6으로 인화합니다' },
   { id: 'event', label: 'Custom events', en: ['Made for one event.'], title: '행사 맞춤 프로그램', short: '행사 맞춤', note: '행사 하나를 위해 만든 프로그램 — 과학축제 AI 포토존(2×6 사진 네 컷), 연말 시상식 새해 이야기(관상 · 사주 · 손금 + 4×6 인화)' },
-  { id: 'funground', label: 'Permanent', en: ['Always on.'], title: '상설 체험기 · 펀그라운드 별내', short: '펀그라운드', note: '청소년 공공시설 32인치 가로 터치 체험기 견적 데모 — A안은 AI가 사진을 테마 속 모습으로 바꾸고, B안은 외부 AI 없이 기기 안에서 처리합니다' },
+  { id: 'funground', label: 'Permanent', en: ['Always on.'], title: '상설 체험기 · 펀그라운드 별내', short: '펀그라운드', note: '청소년 공공시설 32인치 가로 터치 체험기 견적 데모 — 퍼스널 컬러 · 미래 직업 · 포춘 · 미래 신문 · 꿈의 직업 · 네 컷, 길잡이 영상과 함께 진행합니다' },
 ]
 const BASE_COUNT = BOOTH_DEMOS.filter((demo) => !demo.variantOf).length
 

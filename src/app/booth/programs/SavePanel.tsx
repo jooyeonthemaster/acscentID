@@ -7,12 +7,12 @@
 import { AlertTriangle, Clock, Loader2, Printer, QrCode, RotateCcw, Smartphone } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
-import { RESULT_PHOTO_TTL_HOURS } from '@/lib/photobooth/result-photo'
+import { formatResultKeep, resultTokenTtlHours } from '@/lib/photobooth/result-photo'
 import { linkAlive, type SavedLink } from './save'
 import { useCountdown } from './flow'
 import { formatTime, usePlain } from './ui'
 
-/** 화면에 QR 을 보여 두는 시간 — 파일 보관(7일)과 다르다 */
+/** 화면에 QR 을 보여 두는 시간 — 파일 보관(7일 · 펀그라운드 24시간)과 다르다 */
 export const QR_SCREEN_SECONDS = 120
 
 export type PrintState = 'idle' | 'sending' | 'sent' | 'failed'
@@ -83,7 +83,7 @@ export function QrCard({ state, label = '휴대폰으로 저장', progress }: {
         ) : (
           <>
             {!plain && <p>휴대폰 카메라로 QR을 찍으면 바로 저장할 수 있어요.</p>}
-            {!plain && <p className="pg-qr-time"><Clock size={16} aria-hidden="true" />화면 표시 {formatTime(left)} · 파일은 {RESULT_PHOTO_TTL_HOURS / 24}일 동안 받을 수 있어요</p>}
+            {!plain && <p className="pg-qr-time"><Clock size={16} aria-hidden="true" />화면 표시 {formatTime(left)} · 파일은 {formatResultKeep(resultTokenTtlHours(state.link.token))} 동안 받을 수 있어요</p>}
           </>
         )}
       </div>

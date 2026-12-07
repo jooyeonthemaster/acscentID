@@ -8,7 +8,7 @@
 // 데모: 이용권·통계·관리자 없이, 데모 표(1분 3장·하루 40장 — 모든 데모 생성이 함께 센다)로만 생성·저장한다. 기기 설정을 바꾸지 않는다.
 
 import { Camera, CircleHelp, Home, Image as ImageIcon, Loader2, Lock, Sparkles, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { findProgram, type ProgramDef, type ProgramId } from '@/lib/booth/programs/catalog'
 import { boothPassRequired, requestFreeIdolTicket } from '@/lib/booth/pass-policy'
 import { requestDemoTicket } from '@/lib/booth/demo'
@@ -20,6 +20,10 @@ import { FONT_VARS } from './fonts'
 import { logProgramShot, markProgramShot } from './save'
 import type { FlowCtx } from './flow'
 import { PhotoFlow } from './PhotoFlow'
+import { FgVideo, useFgVideoOn } from '@/components/funground/FgVideo'
+import { fgReturnToStart } from '@/components/funground/FgStage'
+import { FG_IDLE_RESULT_MS, FG_IDLE_SILENT_MS, FG_IDLE_WARN_S } from '@/components/funground/FgDialogs'
+import { isFungroundSite } from '@/lib/funground/demo'
 import { MvFlow } from './MvFlow'
 import { MovieFlow } from './MovieFlow'
 import { StripFlow } from './StripFlow'
@@ -30,7 +34,7 @@ import { TojeongFlow } from './TojeongFlow'
 import { Modal, PlainText, QuietText, Wordmark, BookCover } from './ui'
 import { AsvStart, AsvTopBar } from './AsvParts'
 import { FgeStart, FgeTopBar, useFgEditorial } from './funground-editorial'
-import { preloadVideoPlan, useLab, VIDEO_PLANS, VideoStage, type StageArt } from './video-stage'
+import { CHEESE_FG, preloadVideoPlan, useLab, VIDEO_PLANS, VideoStage, type StageArt } from './video-stage'
 import { LaterFlow, LaterStart } from './LaterFlow'
 import { CheeseFlow, CheeseStart } from './CheeseFlow'
 import './programs.css'
@@ -62,6 +66,8 @@ function useStageScale() {
   return scale
 }
 
+const subscribeNever = () => () => {}
+
 export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   const program = findProgram(id)!
   const scale = useStageScale()
@@ -75,7 +81,11 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   const cheese = program.kind === 'studio'
   // 매장 · 행사 기기(데모 아님)는 영상 계획이 있으면 늘 영상판(2026-12-02 사용자 지시 — 기기 앱은 주소에 &lab 을 못 붙인다).
   // 데모 랜딩은 기본판 · 영상판 카드가 따로라 주소(&lab=video)를 따른다. 기기에서 기본판이 필요하면 주소에 &lab=basic
-  const plan = later || cheese || lab === 'video' || (!demo && lab !== 'basic') ? VIDEO_PLANS[program.id] : undefined
+  // 펀그라운드 별내(주소 site=funground, 2026-12-05) — DREAM! 은 FgVideo(왼쪽 그림 칸 영상), CHEESE! 는 복도 장면을 붙인 계획(CHEESE_FG)
+  const fgSite = useSyncExternalStore(subscribeNever, isFungroundSite, () => false)
+  const fgVideo = useFgVideoOn() && fge !== null && program.id === 'dream'
+  const [fgStep, setFgStep] = useState('capture')
+  const plan = later || cheese || lab === 'video' || (!demo && lab !== 'basic') ? (cheese && fgSite ? CHEESE_FG : VIDEO_PLANS[program.id]) : undefined
   const [flowView, setFlowView] = useState<{ step: string; overlay: StageArt | null }>({ step: '', overlay: null })
   const report = useCallback((step: string, overlay: StageArt | null) => setFlowView((v) => (v.step === step && v.overlay?.art === overlay?.art && v.overlay?.title === overlay?.title ? v : { step, overlay })), [])
   useEffect(() => { if (plan) preloadVideoPlan(plan) }, [plan])
@@ -107,11 +117,14 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
     setScreen('start'); setSession((n) => n + 1); setStep(1); setFlowView({ step: '', overlay: null })
     setBusy(false); setDirty(false); setConfirmExit(false); setIdlePrompt(false); setHelp(false)
     ticketRef.current = null; shotRef.current = null
-  }, [])
+    // 펀그라운드 시작 화면(주소 from=start, iframe)에서 연 DREAM! · CHEESE! — 처음으로 · 무입력이면 시작 화면으로(2026-12-07)
+    if (fgSite) fgReturnToStart()
+  }, [fgSite])
   const requestHome = useCallback(() => {
-    if (dirty || busy) setConfirmExit(true)
+    // 펀그라운드는 6종 공통 — 첫 화면이 아니면 늘 확인 창(2026-12-07)
+    if (dirty || busy || (fgSite && screen !== 'start')) setConfirmExit(true)
     else home()
-  }, [dirty, busy, home])
+  }, [dirty, busy, home, fgSite, screen])
 
   // 매장 운영 모드가 다른 것으로 바뀌면(STORE ADMIN) 손님이 없을 때 새로고침 — BoothScreen 이 다시 고른다
   useEffect(() => {
@@ -136,7 +149,8 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
 
   const ctx = useMemo<FlowCtx>(() => ({
     program, demo, getTicket, home, requestHome, setBusy, setDirty, setStep, onResult, markShot, report: plan ? report : undefined,
-  }), [program, demo, getTicket, home, requestHome, onResult, markShot, plan, report])
+    onStep: fgVideo ? setFgStep : undefined,
+  }), [program, demo, getTicket, home, requestHome, onResult, markShot, plan, report, fgVideo])
   const scene = !plan ? null : screen === 'flow' ? plan.steps[flowView.step] ?? plan.firstFlow : plan.start
   // 영상이 끝내 도착을 못 알리면(영상을 못 받음 등) 화면이 갇히지 않게 — 가장 긴 이동(8초 영상 + 마저 틀기)보다 넉넉히 기다린 뒤 연다
   useEffect(() => {
@@ -153,14 +167,17 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
     window.addEventListener('keydown', touch)
     return () => { window.removeEventListener('pointerdown', touch); window.removeEventListener('keydown', touch) }
   }, [])
+  // 펀그라운드는 6종 공통 시간(src/components/funground/FgDialogs.tsx — 30초 조용 · 결과 80초 → 10초 안내, 2026-12-07)
+  const fgResult = fgSite && ['result', 'save'].includes(fgVideo ? fgStep : flowView.step)
+  const idleMs = fgSite ? (fgResult ? FG_IDLE_RESULT_MS : FG_IDLE_SILENT_MS) : IDLE_MS
   useEffect(() => {
     if (screen === 'start' || busy || idlePrompt || admin) return
     lastInput.current = Date.now()
     const timer = window.setInterval(() => {
-      if (Date.now() - lastInput.current > IDLE_MS) setIdlePrompt(true)
+      if (Date.now() - lastInput.current > idleMs) setIdlePrompt(true)
     }, 1000)
     return () => window.clearInterval(timer)
-  }, [screen, busy, idlePrompt, admin])
+  }, [screen, busy, idlePrompt, admin, idleMs])
 
   const start = () => {
     if (passRequired) setScreen('pass')
@@ -168,9 +185,10 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   }
 
   return (
-    <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-quiet={program.quiet ? '' : undefined} data-site={fge ? 'funground' : undefined} data-video={plan && !later && !cheese ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-scene={cheese && scene ? scene : undefined} data-arrived={plan && scene && arrived === scene ? '' : undefined}>
+    <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-quiet={program.quiet ? '' : undefined} data-site={fge ? 'funground' : undefined} data-fgv={fgVideo ? '' : undefined} data-video={plan && !later && !cheese ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-scene={cheese && scene ? scene : undefined} data-arrived={plan && scene && arrived === scene ? '' : undefined}>
       <div className="pg-stage" style={{ '--pg-scale': scale } as CSSProperties}>
         {plan && scene && <VideoStage plan={plan} scene={scene} overlay={flowView.overlay} onArrive={setArrived} />}
+        {fgVideo && <FgVideo mode="stage" program="dream" step={screen === 'flow' ? fgStep : 'start'} match=".pg-body :is(.pgf-split, .pg-split) > :first-child" />}
         {/* ANSAN(띠지 kind)은 축제 공식 웹사이트 디자인(AsvParts · asv.css) */}
         {program.kind === 'strip' && !later
           ? <AsvTopBar program={program} flow={screen === 'flow'} step={step} onHome={requestHome} onHelp={() => setHelp(true)} />
@@ -204,7 +222,7 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
             </div>
           </Modal>
         )}
-        {idlePrompt && <IdlePrompt onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} />}
+        {idlePrompt && <IdlePrompt seconds={fgSite ? FG_IDLE_WARN_S : IDLE_PROMPT_S} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} />}
         {help && (
           <Modal label="도움말" onClose={() => setHelp(false)}>
             <h3>도움말</h3>
@@ -329,21 +347,21 @@ function PassScreen({ onBack, onTicket }: { onBack: () => void; onTicket: (ticke
   )
 }
 
-function IdlePrompt({ onStay, onHome }: { onStay: () => void; onHome: () => void }) {
-  const [left, setLeft] = useState(IDLE_PROMPT_S)
+function IdlePrompt({ onStay, onHome, seconds }: { onStay: () => void; onHome: () => void; seconds: number }) {
+  const [left, setLeft] = useState(seconds)
   useEffect(() => {
     const started = Date.now()
     const timer = window.setInterval(() => {
-      const next = IDLE_PROMPT_S - Math.floor((Date.now() - started) / 1000)
+      const next = seconds - Math.floor((Date.now() - started) / 1000)
       setLeft(next)
       if (next <= 0) { window.clearInterval(timer); onHome() }
     }, 250)
     return () => window.clearInterval(timer)
-  }, [onHome])
+  }, [onHome, seconds])
   return (
     <Modal label="계속 이용하고 계신가요?">
       <h3>계속 이용하고 계신가요?</h3>
-      <div className="pg-idle-ring" style={{ '--left': left / IDLE_PROMPT_S } as CSSProperties}><b>{Math.max(0, left)}</b></div>
+      <div className="pg-idle-ring" style={{ '--left': left / seconds } as CSSProperties}><b>{Math.max(0, left)}</b></div>
       <p>{Math.max(0, left)}초 뒤 처음 화면으로 돌아가요.</p>
       <div className="pg-stack">
         <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={onStay}>계속 이용하기</button>

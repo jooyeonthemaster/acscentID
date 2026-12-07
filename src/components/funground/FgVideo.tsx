@@ -1,0 +1,250 @@
+'use client'
+
+// 펀그라운드 별내 영상판(2026-12-05) — 길잡이 인물 영상을 화면 왼쪽 칸(45%)에 깐다. 다섯 프로그램(COLOR! · NEXT! · FORTUNE! · FUTURE NEWS! · DREAM!) 공통.
+//   CHEESE! 는 부스 영상판(video-stage.tsx CHEESE) 그대로 — 펀그라운드에서는 복도 장면(hall)만 더 붙인다(CHEESE_FG).
+// 한 세계: 펀그라운드 별내 건물 — 모든 프로그램이 같은 복도의 스튜디오 문 앞에서 시작하고, 창밖은 늘 파란 밤(기기 랩핑 A안 갤럭시).
+// 재생기는 부스 영상판의 VideoStage(조각 hi · idle-1|2 · 이동 move-<떠남>-<도착>, kiosk-video-flow 스킬) 그대로. 그림 · 영상 원본 design-review/funground-video.
+// 화면 칸: 에디토리얼 화면은 모두 왼쪽 45% 가 그림 칸(.fge-hero · 노트북판 grid 왼쪽 · 부스 .pgf-split)이다 — 이 층이 그 칸을 덮는다(누르기는 아래로 지나감).
+//   카메라 · 사진 · 결과처럼 그 칸이 일을 하는 장면(pip)에서는 길잡이가 도착해 인사한 뒤 왼쪽 아래 작은 창으로 줄어든다.
+// 켜고 끄기: 펀그라운드 화면은 늘 영상판(설치 기기는 주소에 &lab 을 못 붙인다 — dcce6fd), 주소에 &lab=basic 이면 예전 에디토리얼 화면.
+
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { VideoStage, preloadVideoPlan, useLab, type Move, type VideoPlan } from '@/app/booth/programs/video-stage'
+import './fg-video.css'
+
+export type FgVideoProgram = 'color' | 'next' | 'fortune' | 'news' | 'dream'
+
+interface FgGuide {
+  name: string
+  role: string
+  plan: VideoPlan
+  /** 그림 칸이 일을 하는 장면(카메라 · 결과) — 도착 인사 뒤 작은 창으로 */
+  pip: string[]
+  /** 장면마다 한 줄(도착한 뒤 뜬다) */
+  lines: Record<string, string>
+  /** 단계마다 한 줄 — 같은 장면이라도 이 단계면 장면 대사 대신(분석 오류 등) */
+  stepLines?: Record<string, string>
+}
+
+const base = (p: FgVideoProgram) => `/assets/funground-video/${p}`
+/** 이동 영상 — out · in 은 0.5초 간격 밀착 인화로 잰 값(README) */
+const mv = (src: string, out: number, inn: number): Move => ({ src, out, in: inn, len: 8 })
+/** 장면 차례 → 앞으로 이동 · 처음으로 · 되돌아가기 */
+function moves(route: string[], m: Record<string, [number, number]>, back: [string, string][]) {
+  const pairs: [string, string][] = [...route.slice(1).map((s, i) => [route[i], s] as [string, string]), [route[route.length - 1], route[0]], ...back]
+  return Object.fromEntries(pairs.map(([a, b]) => {
+    const [o, i] = m[`${a}>${b}`] ?? [3, 5]
+    return [`${a}>${b}`, mv(`move-${a}-${b}`, o, i)]
+  }))
+}
+const pics = (route: string[]) => Object.fromEntries(route.map((s) => [s, s]))
+
+export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
+  color: {
+    name: '서하', role: 'COLORIST',
+    plan: {
+      base: base('color'), start: 'door', firstFlow: 'desk', idles: 2,
+      // KioskClassic data-program-step
+      // error — 분석 실패 상자(FgPcFrame 이 알린다): 드레이프 자리에 머물고 대사만 바꾼다
+      steps: { attract: 'door', info: 'desk', capture: 'window', analyzing: 'drape', error: 'drape', result: 'mirror' },
+      pics: pics(['door', 'desk', 'window', 'drape', 'mirror']),
+      moves: moves(['door', 'desk', 'window', 'drape', 'mirror'], { 'door>desk': [2.5, 5], 'desk>window': [3, 5], 'window>drape': [3, 5], 'drape>mirror': [3, 4.5], 'mirror>door': [3.5, 4.5], 'drape>window': [3, 4.5], 'mirror>window': [2.5, 5] }, [['drape', 'window'], ['mirror', 'window']]),
+    },
+    pip: ['window', 'mirror'],
+    lines: {
+      door: '어서 와요. 오늘 나한테 어울리는 색, 같이 찾아봐요.',
+      desk: '먼저 몇 가지만 알려 줘요.',
+      window: '빛이 고른 창가예요. 정면을 보고 서 볼래요?',
+      drape: '천을 대 보면서 얼굴빛을 읽는 중이에요.',
+      mirror: '찾았어요. 이 색들이 제일 잘 어울려요.',
+    },
+    stepLines: { error: '잠깐 연결이 끊겼어요. 다시 해 볼까요?' },
+  },
+  next: {
+    name: '나래', role: 'CAREER EXPLORER',
+    plan: {
+      base: base('next'), start: 'gate', firstFlow: 'map', idles: 2,
+      // CareerMode data-page(없으면 시작)
+      steps: { start: 'gate', 'career-ask': 'map', 'career-face': 'badge', 'career-ai': 'scope', 'career-result': 'doors' },
+      pics: pics(['gate', 'map', 'badge', 'scope', 'doors']),
+      moves: moves(['gate', 'map', 'badge', 'scope', 'doors'], { 'gate>map': [2.5, 4.5], 'map>badge': [2.5, 5], 'badge>scope': [2, 4.5], 'scope>doors': [4, 5.5], 'doors>gate': [2.5, 5], 'badge>map': [3, 5] }, [['badge', 'map']]),
+    },
+    pip: ['badge', 'doors'],
+    lines: {
+      gate: '어서 와요. 오늘은 미래 직업 탐험이에요.',
+      map: '질문 여덟 개, 끌리는 쪽으로 골라 봐요.',
+      badge: '탐험대 사진 한 장 찍을게요.',
+      scope: '답을 모아서 가 볼 만한 길을 찾는 중이에요.',
+      doors: '이 문들, 한 번 열어 볼 만해요.',
+    },
+  },
+  fortune: {
+    name: '이루', role: 'STAR GUIDE',
+    plan: {
+      base: base('fortune'), start: 'dome', firstFlow: 'lens', idles: 2,
+      // FungroundSaju step
+      steps: { intro: 'dome', photo: 'lens', date: 'dial', hour: 'dial', loading: 'sky', result: 'card' },
+      pics: pics(['dome', 'lens', 'dial', 'sky', 'card']),
+      moves: moves(['dome', 'lens', 'dial', 'sky', 'card'], { 'dome>lens': [3, 4.5], 'lens>dial': [3, 5], 'dial>sky': [3.5, 4.5], 'sky>card': [3, 5.5], 'card>dome': [4, 5.5], 'dial>lens': [3, 4.5] }, [['dial', 'lens']]),
+    },
+    pip: ['lens', 'card'],
+    lines: {
+      dome: '어서 와요. 오늘 밤하늘로 나를 읽어 봐요.',
+      lens: '카드에 들어갈 사진 한 장, 렌즈를 봐요.',
+      dial: '태어난 날을 별 달력에 맞춰 볼게요.',
+      sky: '별자리를 따라 풀이를 쓰는 중이에요.',
+      card: '다 됐어요. 재미로 보는 오늘의 풀이예요.',
+    },
+  },
+  news: {
+    name: '미르', role: 'REPORTER · 2046',
+    plan: {
+      base: base('news'), start: 'lobby', firstFlow: 'studio', idles: 2,
+      // FungroundNews step
+      steps: { intro: 'lobby', camera: 'studio', review: 'studio', dream: 'desk', like: 'desk', wish: 'desk', making: 'press', result: 'front' },
+      pics: pics(['lobby', 'studio', 'desk', 'press', 'front']),
+      moves: moves(['lobby', 'studio', 'desk', 'press', 'front'], { 'lobby>studio': [3, 5], 'studio>desk': [2.5, 4.5], 'desk>press': [2.5, 5.5], 'press>front': [3, 5], 'front>lobby': [2, 4.5], 'desk>studio': [4, 4.5] }, [['desk', 'studio']]),
+    },
+    pip: ['studio', 'front'],
+    lines: {
+      lobby: '2046 별내 신문, 이번 호 1면 주인공을 찾고 있어요.',
+      studio: '1면에 실릴 사진, 정면으로 한 장 갈게요.',
+      desk: '인터뷰 시작할게요. 편하게 골라 줘요.',
+      press: '기사 쓰는 중이에요. 곧 인쇄 들어가요.',
+      front: '나왔어요. 이번 호 1면이에요.',
+    },
+  },
+  dream: {
+    name: '하람', role: 'STYLIST',
+    plan: {
+      base: base('dream'), start: 'closet', firstFlow: 'camera', idles: 2,
+      // PhotoFlow step(시작 화면은 start)
+      steps: { start: 'closet', capture: 'camera', options: 'rack', generating: 'fitting', result: 'wall', save: 'wall' },
+      pics: pics(['closet', 'camera', 'rack', 'fitting', 'wall']),
+      moves: moves(['closet', 'camera', 'rack', 'fitting', 'wall'], { 'closet>camera': [4, 5], 'camera>rack': [3.5, 4.5], 'rack>fitting': [3.5, 5], 'fitting>wall': [3, 5], 'wall>closet': [3, 5], 'rack>camera': [4, 5], 'wall>rack': [2, 4] }, [['rack', 'camera'], ['wall', 'rack']]),
+    },
+    pip: ['camera', 'wall'],
+    lines: {
+      closet: '어서 와요. 꿈의 직업 옷, 골라 입어 볼까요?',
+      camera: '옷을 맞추려면 사진부터 한 장 찍을게요.',
+      rack: '어떤 일을 해 보고 싶어요? 하나 골라요.',
+      fitting: '옷 맞추는 중이에요. 조금만 기다려요.',
+      wall: '완성. 꿈의 직업 포스터예요.',
+    },
+  },
+}
+
+/** 영상판인가 — 펀그라운드 화면은 기본이 영상판, 주소 &lab=basic 이면 예전 화면 */
+export function useFgVideoOn(): boolean {
+  return useLab() !== 'basic'
+}
+
+/** 도착 인사가 보일 만큼 기다린 뒤 작은 창으로 */
+const PIP_AFTER_MS = 1800
+/** 대사판 이름 띠 — FgStage FG_ACCENT 와 같은 값(FgStage 가 이 파일을 싣기 때문에 여기서 따로 적는다) */
+const ACCENT: Record<FgVideoProgram, [string, string]> = {
+  color: ['#C8FF2E', '#111111'], next: ['#2E6BFF', '#FFFFFF'], fortune: ['#FF7A1A', '#111111'], news: ['#FF2E4D', '#FFFFFF'], dream: ['#8B5CF6', '#FFFFFF'],
+}
+
+/**
+ * 영상 층 — mode 'stage': 1920×1080(또는 1280×720) 무대 안 절대 위치(위 막대 아래 왼쪽 45%) · 'fixed': 창 기준(노트북판, top 은 위 막대 높이 px).
+ * step 은 그 프로그램 화면의 단계 이름(plan.steps 의 키) — 모르는 단계면 앞 장면에 머문다.
+ */
+export function FgVideo({ program, step, mode, top, match }: {
+  program: FgVideoProgram; step: string; mode: 'stage' | 'fixed'; top?: number
+  /** 그림 칸 요소(CSS 선택자) — 찾으면 영상 층 너비를 그 요소 오른쪽 끝에 맞춘다(단계마다 칸 너비가 달라 오른쪽 글을 덮지 않게). 못 찾으면 45% */
+  match?: string
+}) {
+  const guide = FG_GUIDES[program]
+  const plan = guide.plan
+  const [scene, setScene] = useState(plan.steps[step] ?? plan.start)
+  const mapped = plan.steps[step]
+  if (mapped && mapped !== scene) setScene(mapped)
+  // 처음 연 장면은 도착한 것으로 — 페이지를 열자마자 화면 글이 숨지 않게(첫 인사 조각이 그려지면 onArrive 가 같은 값을 다시 단다)
+  const [arrived, setArrived] = useState<string | null>(() => plan.steps[step] ?? plan.start)
+  /** 작은 창으로 줄어든 장면 — 그 장면에 머무는 동안만 작은 창 */
+  const [pipFor, setPipFor] = useState<string | null>(null)
+  useEffect(() => { preloadVideoPlan(plan) }, [plan])
+  // 영상이 도착을 못 알려도(못 받음 등) 갇히지 않게
+  useEffect(() => {
+    if (arrived === scene) return
+    const t = window.setTimeout(() => setArrived(scene), 9000)
+    return () => window.clearTimeout(t)
+  }, [scene, arrived])
+  const here = arrived === scene
+  const hereRef = useRef(here)
+  useEffect(() => { hereRef.current = here }, [here])
+  // 영상이 늦게 올 때(2026-12-07): 옮기는 동안 화면에 보이는 영상이 1.5초 넘게 한 프레임도 안 나아가면(받는 중 · 멈춤) 도착한 것으로 치고
+  // 다음 장면 그림을 덮어 화면 글 · 단추를 띄운다. 영상이 실제로 그 장면에 도착하면(onArrive) 그림을 걷는다
+  const [lateFor, setLateFor] = useState<string | null>(null)
+  const winRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (here) return
+    let lastSrc = '', lastT = -1, still = 0
+    const iv = window.setInterval(() => {
+      const vids = [...(winRef.current?.querySelectorAll<HTMLVideoElement>('video.vs-film[data-on]') ?? [])]
+      const top = vids[vids.length - 1]
+      const src = top ? top.currentSrc || top.src : ''
+      const t = top ? top.currentTime : -1
+      still = top && src === lastSrc && Math.abs(t - lastT) < 0.01 ? still + 250 : top ? 0 : still + 250
+      lastSrc = src; lastT = t
+      if (still >= 1500) { window.clearInterval(iv); setLateFor(scene); setArrived(scene) }
+    }, 250)
+    return () => window.clearInterval(iv)
+  }, [here, scene])
+  const onArrive = useCallback((s: string) => { setArrived(s); setLateFor((v) => (v === s ? null : v)) }, [])
+
+  // 장면을 옮기는 동안(이동 영상) html 에 표시 — 화면 글 · 단추는 영상이 다음 장면에 도착한 뒤에 떠오른다(2026-12-07 사용자 지시, fg-video.css)
+  useEffect(() => {
+    const root = document.documentElement
+    root.toggleAttribute('data-fgv-moving', !here)
+    return () => root.removeAttribute('data-fgv-moving')
+  }, [here])
+  const wantPip = guide.pip.includes(scene)
+  useEffect(() => {
+    if (!wantPip || !here) return
+    const t = window.setTimeout(() => setPipFor(scene), PIP_AFTER_MS)
+    return () => window.clearTimeout(t)
+  }, [wantPip, here, scene])
+  const pip = wantPip && here && pipFor === scene
+
+  // 그림 칸 맞추기 — 화면이 바뀔 때마다(0.4초 간격) 그 요소의 오른쪽 끝을 무대 좌표로 잰다(무대는 transform · zoom 으로 줄어 있다).
+  //   맞는 요소가 여럿이면 가장 오른쪽 끝, 크기 0(display: contents)은 뺀다
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState<number | null>(null)
+  useEffect(() => {
+    if (!match) return
+    const measure = () => {
+      const root = rootRef.current, parent = root?.offsetParent as HTMLElement | null
+      // 이동 영상이 도는 동안에는 칸 폭을 바꾸지 않는다 — 누르는 순간 폭이 바뀌면 걷는 영상의 잘린 자리가 튄다(2026-12-07). 도착한 뒤에 맞춘다
+      if (!root || !hereRef.current) return
+      const pr = mode === 'fixed' || !parent ? { left: 0, width: window.innerWidth } : parent.getBoundingClientRect()
+      const unit = mode === 'fixed' || !parent ? 1 : pr.width / parent.offsetWidth
+      const rs = [...document.querySelectorAll(match)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0)
+      const w = rs.length ? Math.round((Math.max(...rs.map((r) => r.right)) - pr.left) / unit) : null
+      const next = w && w >= 40 ? w : null
+      setWidth((v) => (v === next ? v : next))
+    }
+    measure()
+    const t = window.setInterval(measure, 400)
+    return () => window.clearInterval(t)
+  }, [match, mode, here])
+
+  const line = guide.stepLines?.[step] ?? guide.lines[scene]
+  const style = { ...(mode === 'fixed' ? { top } : {}), ...(width ? { width } : {}), '--fg-accent': ACCENT[program][0], '--fg-on-accent': ACCENT[program][1] } as CSSProperties
+  return (
+    <div className="fgv" ref={rootRef} data-mode={mode} data-program={program} data-scene={scene} data-pip={pip || undefined} data-arrived={here || undefined} style={style} aria-hidden="true">
+      <div className="fgv-win" ref={winRef}>
+        <VideoStage plan={plan} scene={scene} overlay={null} onArrive={onArrive} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {lateFor === scene && <img className="fgv-late" src={`${plan.base}/${plan.pics[scene]}.webp`} alt="" draggable={false} />}
+      </div>
+      {here && !pip && line && (
+        <p className="fgv-line" key={`${scene}:${line}`}>
+          <span className="fgv-who"><b>{guide.name}</b><i>{guide.role}</i></span>
+          {line}
+        </p>
+      )}
+    </div>
+  )
+}

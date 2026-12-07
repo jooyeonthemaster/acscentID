@@ -130,6 +130,22 @@ const CHEESE: VideoPlan = {
 
 export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'nh-face': FACE, 'nh-saju': SAJU, later: LATER, cheese: CHEESE }
 
+/**
+ * CHEESE! 펀그라운드 별내판(주소 site=funground, 2026-12-05) — 온유 조각은 그대로, 처음 장면만 펀그라운드 건물 복도의 스튜디오 문 앞(hall)으로.
+ * 복도 → 카메라(move-hall-camera) · 인화 데스크 → 복도(move-print-hall). 라운지(lounge)는 쓰지 않는다. 원본 design-review/funground-video/cheese
+ */
+export const CHEESE_FG: VideoPlan = {
+  ...CHEESE,
+  start: 'hall',
+  pics: { ...CHEESE.pics, hall: 'hall' },
+  moves: {
+    ...CHEESE.moves,
+    'hall>camera': { src: 'move-hall-camera', out: 2.5, in: 5, len: 8 },
+    'print>hall': { src: 'move-print-hall', out: 3.5, in: 5.5, len: 8 },
+  },
+  via: { ...CHEESE.via, 'screen>hall': 'monitor' },
+}
+
 /** 주소의 &lab= 값(서버 렌더에서는 null) */
 export function useLab(): string | null {
   return useSyncExternalStore(() => () => undefined, () => new URLSearchParams(window.location.search).get('lab'), () => null)

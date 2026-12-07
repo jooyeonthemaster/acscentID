@@ -26,6 +26,8 @@ export interface FlowCtx {
   markShot: (patch: { printed?: boolean; downloaded?: boolean }) => void
   /** 영상판(&lab=video, video-stage.tsx) — 흐름 단계와 결과 그림을 알린다(장면 · 족자에 그릴 초상). 영상판이 아니면 없다 */
   report?: (step: string, overlay: StageArt | null) => void
+  /** 펀그라운드 영상판(FgVideo, 2026-12-05) — 흐름 단계만 알린다(report 와 달리 흐름 화면 모양은 그대로). 없으면 아무것도 안 함 */
+  onStep?: (step: string) => void
 }
 
 export interface AlbumPhoto { name: string; url: string; token: string }

@@ -10,7 +10,7 @@
 import QRCode from 'qrcode'
 import type { StripFrameDef } from '@/lib/booth/programs/strip-frames'
 import { ASV_SIGN, STRIP_NOW_YEAR, STRIP_STEPS, type StripSign } from '@/lib/booth/programs/timecapsule-strip'
-import { RESULT_PHOTO_TTL_HOURS } from '@/lib/photobooth/result-photo'
+import { formatResultKeep, RESULT_PHOTO_TTL_HOURS, resultTokenFromUrl, resultTokenTtlHours } from '@/lib/photobooth/result-photo'
 import { bricolage, jetbrains } from './fonts'
 import { A, G, P, cover, rect, text, today, type Pic } from './print-designs'
 
@@ -66,18 +66,26 @@ const cellY = (i: number) => TOP + i * (CELL_H + GAP)
 export interface StripQr {
   size: number
   dark: (row: number, col: number) => boolean
+  /** 이 주소의 사진 보관 시간 — QR 옆 「N일 보관」 글자(7일 · 펀그라운드 24시간). 없으면 7일 */
+  keepHours?: number
 }
 
 export function makeStripQr(url: string): StripQr {
   const { modules } = QRCode.create(url, { errorCorrectionLevel: 'M' })
-  return { size: modules.size, dark: (row, col) => !!modules.get(row, col) }
+  const token = resultTokenFromUrl(url)
+  return { size: modules.size, dark: (row, col) => !!modules.get(row, col), keepHours: token ? resultTokenTtlHours(token) : RESULT_PHOTO_TTL_HOURS }
+}
+
+/** QR 옆 보관 기간 글자 — '7일' · '24시간' */
+export function qrKeepLabel(qr: StripQr): string {
+  return formatResultKeep(qr.keepHours ?? RESULT_PHOTO_TTL_HOURS)
 }
 
 /** QR 칸 영역 최대(px) — 폰 저장 주소(74자)는 버전 5(37칸)라 칸당 3px(300dpi 에서 약 0.25mm) · 111px(약 9.4mm) */
 const QR_MAX = 112
 /** QR 칸 아래 끝 — 위아래 약 6~7mm 여백(용지 여분 확대에 잘리지 않게) 안 */
 const QR_BOTTOM = 1728
-const QR_CAPTION = `휴대폰으로 사진 받기 · ${RESULT_PHOTO_TTL_HOURS / 24}일 보관 →`
+const qrCaption = (qr: StripQr) => `휴대폰으로 사진 받기 · ${qrKeepLabel(qr)} 보관 →`
 
 /** 오른쪽 아래 QR — 칸의 오른쪽·아래 끝을 (right, bottom)에 맞추고, 둘레 2칸은 밝은 판(조용한 여백). 판의 자리를 돌려준다 */
 export function qrBlock(ctx: Ctx, qr: StripQr, right: number, bottom: number, radius = 0) {
@@ -170,9 +178,9 @@ export function renderStrip(design: 0 | 1, input: StripInput, qr: StripQr | null
   line(ctx, SIDE, fy, box ? box.x - 14 : STRIP_W - SIDE, fy, theme.line, 2)
   text(ctx, sign.foot, SIDE, fy + 38, `800 23px ${K}`, theme.ink, 'left', (c) => { c.letterSpacing = '-0.5px' })
   text(ctx, sign.footSub, SIDE, fy + 66, `600 15px ${K}`, theme.sub, 'left')
-  if (box) {
+  if (box && qr) {
     text(ctx, 'SCAN', SIDE, fy + 93, `500 13px ${M()}`, theme.volt, 'left', (c) => { c.letterSpacing = '1.5px' })
-    text(ctx, QR_CAPTION, SIDE + 46, fy + 93, `700 14px ${K}`, theme.volt, 'left')
+    text(ctx, qrCaption(qr), SIDE + 46, fy + 93, `700 14px ${K}`, theme.volt, 'left')
   } else {
     text(ctx, `SEALED ${today()}`, STRIP_W - SIDE, fy + 93, `500 13px ${M()}`, theme.volt, 'right', (c) => { c.letterSpacing = '1.5px' })
   }
@@ -233,7 +241,7 @@ export function renderFrameStrip(def: StripFrameDef, overlay: Pic, input: StripI
     const cx = Math.round((80 + box.x - 12) / 2)
     text(ctx, sign.frameFoot, cx, 1652, `700 21px ${G()}`, foot)
     text(ctx, today(), cx, 1690, `22px ${A()}`, footSub, 'center', (c) => { c.letterSpacing = '6px' })
-    text(ctx, QR_CAPTION, cx, 1720, `700 14px ${G()}`, footSub)
+    text(ctx, qrCaption(qr), cx, 1720, `700 14px ${G()}`, footSub)
     return canvas
   }
   text(ctx, 'LATER!', STRIP_W / 2, 1562, `italic 900 78px ${P()}`, title)

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { FgResultButtons, type FgPrintable } from '@/components/funground/FgResultSheet'
+import { useFgVideoOn } from '@/components/funground/FgVideo'
 import { FgStage, useFgHome, type FgStep } from '@/components/funground/FgStage'
 import { useCamera } from '@/app/booth/programs/use-camera'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
@@ -40,7 +41,6 @@ type QuestionKey = 'dream' | 'like' | 'wish'
 
 /** 찍는 사진 비율(가로 16:9) — 미리보기에 보인 만큼만 찍는다(LATER! 과 같음) */
 const SHOT_ASPECT = 16 / 9
-const IDLE_SECONDS = 90
 /** 인물 면적이 이보다 작으면 사람을 못 찾은 것으로 본다 */
 const MIN_COVERAGE = 0.02
 /** 만드는 중 화면을 최소 이만큼은 보여 준다(너무 빨리 지나가면 무엇을 했는지 모른다) */
@@ -211,6 +211,8 @@ function Question<Id extends string>({ q: key, options, photos, icons, value, on
 export function FungroundNews() {
   const engine = useSyncExternalStore(noSubscribe, readEngine, () => null)
   const [step, setStep] = useState<Step>('intro')
+  // 영상판(2026-12-05) — 왼쪽 그림 칸에 길잡이 영상(FgVideo). 주소 &lab=basic 이면 예전 화면
+  const fgv = useFgVideoOn() ? { program: 'news' as const, step } : undefined
   const [dream, setDream] = useState<NewsDreamId | null>(null)
   const [like, setLike] = useState<NewsLikeId | null>(null)
   const [wish, setWish] = useState<NewsWishId | null>(null)
@@ -282,14 +284,8 @@ export function FungroundNews() {
     if (step === 'camera') warmupWebcamCutout().catch(() => undefined)
   }, [step])
 
-  // 무입력이면 처음으로 — 찍는 중 · 만드는 중에는 세지 않는다
-  useEffect(() => {
-    if (step === 'intro' || step === 'making' || count !== null) return
-    let timer = window.setTimeout(home, IDLE_SECONDS * 1000)
-    const poke = () => { window.clearTimeout(timer); timer = window.setTimeout(home, IDLE_SECONDS * 1000) }
-    window.addEventListener('pointerdown', poke)
-    return () => { window.clearTimeout(timer); window.removeEventListener('pointerdown', poke) }
-  }, [step, count, home])
+  // 무입력(2026-12-07 — 6종 같은 안내창 · 시간, FgStage idle): 찍는 중 · 만드는 중에는 세지 않는다
+  const fgIdle = { active: step !== 'intro' && step !== 'making' && count === null, result: step === 'result', busy: step === 'making' }
 
   // 3-2-1 → 찍기
   const capture = useCallback(async () => {
@@ -411,7 +407,7 @@ export function FungroundNews() {
   )
 
   return (
-    <FgStage onHome={home} program="news" step={TOP_STEP[step]} className="fnw">
+    <FgStage onHome={home} program="news" video={fgv} idle={fgIdle} step={TOP_STEP[step]} className="fnw">
       {step === 'intro' && (
         <section className="fge-split fnw-intro">
           <div className="fge-hero fnw-table" aria-hidden="true">
@@ -453,7 +449,7 @@ export function FungroundNews() {
           <div className="fge-panel fnw-panel">
             <span className="fge-steplabel">02 / 촬영</span>
             <h2 className="fge-head">1면에 실릴 <u>사진</u></h2>
-            <p className="fge-lead">1~4명 · 얼굴이 괄호 안에</p>
+            <p className="fge-lead">1~4명 · 얼굴이 네모 칸 안에</p>
             <p className="fge-count fnw-count" data-idle={count === null || undefined} aria-live="polite">{count ?? 3}</p>
             {error && <p className="fnw-error" role="alert">{error}</p>}
             <button type="button" className="fge-btn fge-btn--wide" disabled={camState !== 'ready' || count !== null} onClick={() => { setError(null); setCount(3) }}>

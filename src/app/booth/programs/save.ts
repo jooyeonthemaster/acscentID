@@ -1,6 +1,9 @@
 // 프로그램 결과 저장(부스) — 사진은 /api/photobooth/result, 영상은 /api/photobooth/media 로 업로드 주소를 받아 저장소에 바로.
-// 둘 다 7일 보관, QR 은 폰에서 여는 페이지 주소. 촬영 통계(/api/photobooth/shot, mode 'program')는 매장에서만 남긴다.
+// 둘 다 7일 보관(펀그라운드 별내 화면 site=funground 의 사진은 24시간 — 서버가 site 표시로 고른다), QR 은 폰에서 여는 페이지 주소.
+// 촬영 통계(/api/photobooth/shot, mode 'program')는 매장에서만 남긴다.
 import QRCode from 'qrcode'
+import { FUNGROUND_SITE, isFungroundSite } from '@/lib/funground/demo'
+import { formatResultKeep, RESULT_PHOTO_SHORT_TTL_HOURS, RESULT_PHOTO_TTL_HOURS } from '@/lib/photobooth/result-photo'
 
 export interface SavedLink {
   /** 폰에서 여는 전체 주소(QR) */
@@ -20,11 +23,21 @@ export async function makeScreenQr(url: string): Promise<string> {
   return QRCode.toDataURL(url, { width: 520, margin: 1, errorCorrectionLevel: 'M' })
 }
 
-/** 사진(JPEG data URL) 올리기 → 폰 저장 페이지 */
+/** 이 화면에서 올리는 사진의 보관 시간 — 펀그라운드 24시간, 그 밖 7일(동의 문구용. 실제 기간은 서버가 정해 토큰에 넣는다) */
+export function photoKeepHours(): number {
+  return isFungroundSite() ? RESULT_PHOTO_SHORT_TTL_HOURS : RESULT_PHOTO_TTL_HOURS
+}
+
+/** 동의 문구의 보관 기간 — '24시간'(펀그라운드) · '7일' */
+export function photoKeepLabel(): string {
+  return formatResultKeep(photoKeepHours())
+}
+
+/** 사진(JPEG data URL) 올리기 → 폰 저장 페이지. 펀그라운드 화면이면 site 표시를 붙여 24시간 보관으로 */
 export async function savePhoto(ticket: string, jpeg: string): Promise<SavedLink> {
   const res = await fetch('/api/photobooth/result', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ticket, imageBase64: jpeg }),
+    body: JSON.stringify({ ticket, imageBase64: jpeg, ...(isFungroundSite() ? { site: FUNGROUND_SITE } : {}) }),
   })
   if (!res.ok) throw await readError(res, '사진을 올리지 못했어요.')
   const data = await res.json()

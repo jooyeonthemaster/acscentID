@@ -16,7 +16,8 @@
 .fgs-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .fgs-text { display: flex; flex-direction: column; gap: 6px; padding: 22px 28px 26px; border-top: 1px solid #111111; }
 .fgs-tag { align-self: flex-start; padding: 6px 14px 2px; background: var(--fg-accent); color: var(--fg-on-accent); font-family: var(--fge-display); font-size: 48px; line-height: 1; }
-.fgs-tile b { font: 400 54px/1.15 var(--fge-head); letter-spacing: -0.02em; }
+/* 이름은 늘 한 줄 — 「AI 미래 직업 탐색」만 두 줄로 접혀 그 타일 사진만 작아졌다(2026-12-07 사용자 지적). 가장 긴 이름이 한 칸(약 354px)에 드는 44px */
+.fgs-tile b { font: 400 44px/1.15 var(--fge-head); letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fgs-kind { color: #6b6b6b; font: 700 30px/1.2 var(--fge-text); }
 .fgs-grid[data-count='5'] > li:first-child .fgs-tag { font-size: 72px; }
 .fgs-grid[data-count='5'] > li:first-child .fgs-tile b { font-size: 72px; }

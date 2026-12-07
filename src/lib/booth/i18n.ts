@@ -25,6 +25,9 @@ export const isBoothLang = isKioskLang
 type Named = { name: string; desc: string }
 type PassError = { title: string; message: string }
 
+/** 사진 보관 기간 — 하루를 넘는 날 단위면 '며칠', 아니면 시간(펀그라운드 24시간 · 2026-12-07). 168시간은 예전 글자 그대로 */
+const keepFor = (h: number, days: (d: number) => string, hours: (h: number) => string) => (h > 24 && h % 24 === 0 ? days(h / 24) : hours(h))
+
 const ko = {
   // ── 공통 ──
   langMenuLabel: '언어 선택',
@@ -270,7 +273,7 @@ const ko = {
 
   // ── 손님 폰: 내 사진 저장(/booth/photo) ──
   photoExpiredTitle: '사진 보관 기간이 지났어요',
-  photoExpiredDesc: (h: number) => ['부스 사진은 개인정보 보호를 위해', `촬영 후 ${h / 24}일이 지나면 자동으로 삭제돼요.`],
+  photoExpiredDesc: (h: number) => ['부스 사진은 개인정보 보호를 위해', `촬영 후 ${keepFor(h, (d) => `${d}일`, (x) => `${x}시간`)}이 지나면 자동으로 삭제돼요.`],
   photoNotFound: '사진을 찾을 수 없어요',
   photoNotFoundDesc: '보관 기간이 지났거나 삭제된 사진이에요.',
   photoAlt: '포토부스에서 찍은 내 사진',
@@ -278,7 +281,7 @@ const ko = {
   photoSave: '사진 저장하기',
   photoSaveFailed: '저장하지 못했어요. 사진을 길게 눌러 저장해 주세요.',
   photoSaveHint: '저장이 안 되면 사진을 길게 눌러 ‘사진 앱에 저장’을 눌러 주세요.',
-  photoPrivacy: (h: number) => `개인정보 보호를 위해 ${h / 24}일 뒤 자동으로 삭제돼요.`,
+  photoPrivacy: (h: number) => `개인정보 보호를 위해 ${keepFor(h, (d) => `${d}일`, (x) => `${x}시간`)} 뒤 자동으로 삭제돼요.`,
   photoUntil: (date: string) => `${date}까지 받을 수 있어요.`,
 
   // ── 손님 폰: 포토카드 안내(/booth/card) ──
@@ -527,7 +530,7 @@ const en: BoothText = {
   upDoneDesc: ['Please continue shooting on the booth screen.', 'You can close this page.'],
 
   photoExpiredTitle: 'This photo is no longer available',
-  photoExpiredDesc: (h: number) => ['To protect your privacy, booth photos', `are automatically deleted ${h / 24} days after shooting.`],
+  photoExpiredDesc: (h: number) => ['To protect your privacy, booth photos', `are automatically deleted ${keepFor(h, (d) => `${d} days`, (x) => `${x} hours`)} after shooting.`],
   photoNotFound: "We couldn't find the photo",
   photoNotFoundDesc: 'It has expired or been deleted.',
   photoAlt: 'My photo from the photo booth',
@@ -535,7 +538,7 @@ const en: BoothText = {
   photoSave: 'Save photo',
   photoSaveFailed: "Couldn't save. Press and hold the photo to save it.",
   photoSaveHint: 'If saving doesn’t work, press and hold the photo and choose “Save to Photos”.',
-  photoPrivacy: (h: number) => `For your privacy, it is automatically deleted after ${h / 24} days.`,
+  photoPrivacy: (h: number) => `For your privacy, it is automatically deleted after ${keepFor(h, (d) => `${d} days`, (x) => `${x} hours`)}.`,
   photoUntil: (date: string) => `Available until ${date}.`,
 
   cardUse: ['This card can be used at the ', 'store photo booth', '.'],
@@ -779,7 +782,7 @@ const ja: BoothText = {
   upDoneDesc: ['ブース画面で撮影を続けてください。', 'このページは閉じても大丈夫です。'],
 
   photoExpiredTitle: '写真の保管期間が過ぎました',
-  photoExpiredDesc: (h: number) => ['ブースの写真は個人情報保護のため、', `撮影から${h / 24}日後に自動で削除されます。`],
+  photoExpiredDesc: (h: number) => ['ブースの写真は個人情報保護のため、', `撮影から${keepFor(h, (d) => `${d}日`, (x) => `${x}時間`)}後に自動で削除されます。`],
   photoNotFound: '写真が見つかりません',
   photoNotFoundDesc: '保管期間が過ぎたか、削除された写真です。',
   photoAlt: 'フォトブースで撮った私の写真',
@@ -787,7 +790,7 @@ const ja: BoothText = {
   photoSave: '写真を保存',
   photoSaveFailed: '保存できませんでした。写真を長押しして保存してください。',
   photoSaveHint: '保存できない場合は、写真を長押しして「写真に保存」を選んでください。',
-  photoPrivacy: (h: number) => `個人情報保護のため、${h / 24}日後に自動で削除されます。`,
+  photoPrivacy: (h: number) => `個人情報保護のため、${keepFor(h, (d) => `${d}日`, (x) => `${x}時間`)}後に自動で削除されます。`,
   photoUntil: (date: string) => `${date}まで受け取れます。`,
 
   cardUse: ['このカードは', '店舗のフォトブース', 'で使えます。'],
@@ -1031,7 +1034,7 @@ const zhHans: BoothText = {
   upDoneDesc: ['请在拍照亭屏幕上继续拍摄。', '可以关闭此页面了。'],
 
   photoExpiredTitle: '照片已过保存期限',
-  photoExpiredDesc: (h: number) => ['为保护个人信息，拍照亭照片', `会在拍摄 ${h / 24} 天后自动删除。`],
+  photoExpiredDesc: (h: number) => ['为保护个人信息，拍照亭照片', `会在拍摄 ${keepFor(h, (d) => `${d} 天`, (x) => `${x} 小时`)}后自动删除。`],
   photoNotFound: '找不到照片',
   photoNotFoundDesc: '照片已过保存期限或已被删除。',
   photoAlt: '我在拍照亭拍的照片',
@@ -1039,7 +1042,7 @@ const zhHans: BoothText = {
   photoSave: '保存照片',
   photoSaveFailed: '保存失败，请长按照片保存。',
   photoSaveHint: '如果无法保存，请长按照片并选择“存储到照片”。',
-  photoPrivacy: (h: number) => `为保护个人信息，照片将在 ${h / 24} 天后自动删除。`,
+  photoPrivacy: (h: number) => `为保护个人信息，照片将在 ${keepFor(h, (d) => `${d} 天`, (x) => `${x} 小时`)}后自动删除。`,
   photoUntil: (date: string) => `可在 ${date} 前下载。`,
 
   cardUse: ['这张小卡可以在', '店内拍照亭', '使用。'],
@@ -1283,7 +1286,7 @@ const zhHant: BoothText = {
   upDoneDesc: ['請在拍貼機螢幕上繼續拍攝。', '可以關閉這個頁面了。'],
 
   photoExpiredTitle: '照片已超過保存期限',
-  photoExpiredDesc: (h: number) => ['為保護個人資料，拍貼機照片', `會在拍攝 ${h / 24} 天後自動刪除。`],
+  photoExpiredDesc: (h: number) => ['為保護個人資料，拍貼機照片', `會在拍攝 ${keepFor(h, (d) => `${d} 天`, (x) => `${x} 小時`)}後自動刪除。`],
   photoNotFound: '找不到照片',
   photoNotFoundDesc: '照片已超過保存期限或已被刪除。',
   photoAlt: '我在拍貼機拍的照片',
@@ -1291,7 +1294,7 @@ const zhHant: BoothText = {
   photoSave: '儲存照片',
   photoSaveFailed: '儲存失敗，請長按照片儲存。',
   photoSaveHint: '如果無法儲存，請長按照片並選擇「儲存到照片」。',
-  photoPrivacy: (h: number) => `為保護個人資料，照片會在 ${h / 24} 天後自動刪除。`,
+  photoPrivacy: (h: number) => `為保護個人資料，照片會在 ${keepFor(h, (d) => `${d} 天`, (x) => `${x} 小時`)}後自動刪除。`,
   photoUntil: (date: string) => `可在 ${date} 前下載。`,
 
   cardUse: ['這張小卡可以在', '店內拍貼機', '使用。'],

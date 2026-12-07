@@ -4,10 +4,9 @@
 // 여백은 ANSAN 실물 시험(strip-print.ts 머리말 — 드라이버가 원판을 3~4% 키워 찍어 위아래 약 6~7mm · 좌우 약 4mm 가 잘린다)에 맞췄다.
 // 프레임 8종(CHEESE_FRAMES)은 그림 파일 없이 색 · 선 · 글자로만 그린다(행사장 인터넷이 약해도 바로).
 
-import { RESULT_PHOTO_TTL_HOURS } from '@/lib/photobooth/result-photo'
 import { bricolage, jetbrains } from './fonts'
 import { photoClip, rect, text, today, type Pic } from './print-designs'
-import { qrBlock, type StripQr } from './strip-print'
+import { qrBlock, qrKeepLabel, type StripQr } from './strip-print'
 
 export const CHEESE_W = 1200
 export const CHEESE_H = 1800
@@ -86,7 +85,7 @@ export function renderCheese(frame: CheeseFrame, shots: Pic[], qr: StripQr | nul
   if (qr) {
     const box = qrBlock(ctx, qr, CHEESE_W - SIDE - 8, FOOT, 6)
     text(ctx, '휴대폰으로 사진 받기', box.x - 18, box.y + box.size / 2 - 4, `700 21px ${K}`, frame.ink, 'right')
-    text(ctx, `${RESULT_PHOTO_TTL_HOURS / 24}일 보관 →`, box.x - 18, box.y + box.size / 2 + 26, `500 19px ${K}`, frame.sub, 'right')
+    text(ctx, `${qrKeepLabel(qr)} 보관 →`, box.x - 18, box.y + box.size / 2 + 26, `500 19px ${K}`, frame.sub, 'right')
   } else {
     text(ctx, 'Say cheese!', CHEESE_W - SIDE - 4, BAND_Y + 104, `italic 600 34px ${D()}`, frame.sub, 'right')
   }
