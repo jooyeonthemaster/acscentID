@@ -555,8 +555,8 @@ export const PROGRAMS: ProgramDef[] = [
     generating: { title: '새 집에\n입주하는 중이에요', sub: '모두의 얼굴 그대로, 우리 집 첫날을 만들고 있어요', stages: ['사진 확인', '새 집 꾸미는 중', '기념사진 마무리'] },
     result: { title: '입주를 축하해요!', sub: '마음에 드는 기념 디자인을 골라 주세요' },
     save: { title: '우리 집 첫날을 간직하세요', sub: 'QR로 받거나 바로 인쇄할 수 있어요' },
-    intro: intro('housing-movein'), script: 'Welcome Home', designs: ['입주 기념 액자', '우리 집 프레임'],
-    card: { tag: 'MOVE IN!', desc: '혼자도 가족·친구와 함께도 — 새 아파트 · 마당 있는 집 · 원룸 · 한옥 · 전원주택 · 빌라 중 우리 집을 골라, 얼굴 그대로 입주 기념사진을 4×6으로 뽑아 줘요.', color: '#2f6f9f', badges: ['1~4인', '얼굴 그대로', '4×6 인화'] },
+    intro: intro('housing-movein'), script: 'Welcome Home', designs: ['입주 기념 액자', '표지'], // 2026-12-07 A안 — ② 우리 집 프레임 → 위 쪽빛 띠 표지
+    card: { tag: 'MOVE IN!', desc: '혼자도 가족·친구와 함께도 — 새 아파트 · 마당 있는 집 · 원룸 · 한옥 · 전원주택 · 빌라 중 우리 집을 골라, 얼굴 그대로 입주 기념사진을 4×6으로 뽑아 줘요.', color: '#2e6a96', badges: ['1~4인', '얼굴 그대로', '4×6 인화'] },
   },
   {
     id: 'housing-cover', kind: 'photo', name: '드림하우스 매거진', wordmark: 'COVER!',
@@ -825,7 +825,7 @@ export const PROGRAMS: ProgramDef[] = [
     result: { title: '2027 우리 집 토정비결', sub: '인화할 디자인을 골라 주세요' },
     save: { title: '토정비결을 가져가세요', sub: '4×6 사진으로 인화하고, QR로 휴대폰에도 저장해요' },
     intro: '/assets/booth-programs/housing-tojeong.webp', script: '2027 丁未年', designs: ['목판본', '산가지 괘'], // 부스는 목판본만(12-07) — 산가지 괘는 고르기 화면 없이 코드만
-    card: { tag: '土亭秘訣', desc: '띠와 살고 싶은 명당을 고르고 한 컷 — 명당 우리 집 사진, 올해 우리 집 괘와 운, 띠 그림과 새해 덕담을 4×6 토정비결로.', color: '#9b2d24', badges: ['AI 합성', '토정비결', '4×6 인화', 'QR'] },
+    card: { tag: '土亭秘訣', desc: '띠와 살고 싶은 명당을 고르고 한 컷 — 명당 우리 집 사진, 올해 우리 집 괘와 운, 띠 그림과 새해 덕담을 4×6 토정비결로.', color: '#a33a2c', badges: ['AI 합성', '토정비결', '4×6 인화', 'QR'] },
   },
   // ───── 주거복지대전 미래가족 상상(운영계획(안) 2026-11-27) — 가족이 함께 한 컷 → 10년 뒤 우리 집 거실 가족사진(나이 들기 엔진) → 4×6 · QR ─────
   // 흐름 FamilyFlow.tsx, 인화 family-print.ts, 생성 /api/photobooth/timecapsule(program 'housing-family' · years [10] · 장면 home). 기존 FAMILY!(future-family — 성인 두 명 → 상상 속 가족)와 다른 프로그램
@@ -840,7 +840,7 @@ export const PROGRAMS: ProgramDef[] = [
     result: { title: '10년 뒤 우리 가족', sub: '' },
     save: { title: '가족사진을 가져가세요', sub: '' },
     creative: 'AI가 만든 재미로 보는 상상 사진이에요. 실제 미래 모습과는 달라요',
-    intro: '/assets/booth-programs/housing-family.webp', script: 'See you in 2036', designs: ['앨범', '우리 집 액자'],
+    intro: '/assets/booth-programs/housing-family.webp', script: 'See you in 2036', designs: ['앨범', '표지'], // 2026-12-07 A안 — ② 우리 집 액자 → 위 테라코타 띠 표지
     card: { tag: 'FAMILY!', desc: '가족이 함께 한 컷 찍으면 10년 뒤 우리 가족을 우리 집 거실 사진으로 — 모두 같은 햇수만큼 나이 들어요.', color: '#b5562f', badges: ['AI 생성', '1~4인', '4×6 인화'] },
   },
 ]

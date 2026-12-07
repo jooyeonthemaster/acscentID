@@ -1,202 +1,67 @@
-/* 주거복지 AI 토정비결(housing-tojeong) 화면 — A안 「옛 책 토정비결」(2026-12-03 승인 목업 design-review/housing-mockups-20261203/type-v3/tojeong-A-*.jpg).
-   펼친 옛 책 한 벌: 한지 미색(섬유 결) · 먹 #1E1A16 · 인주 #B3261E · 바랜 쪽빛 실 #2E3A59.
-   화면 전체를 먹 겹줄 광곽이 두르고, 왼쪽(선택지 · 사진)과 오른쪽(질문 · 버튼) 사이 접힘에 판심 계선 · 어미, 왼쪽 끝에 다섯 바늘 실 매듭.
-   선택지는 괘 표의 칸처럼(가는 먹줄 칸 · 칸 사이 계선), 고르면 붉은 도장처럼. 버튼은 모서리 없는 네모(먹 · 인주).
-   글꼴(housing-fonts.css) — 한자 hz-chiron · 한글 제목 · 읽기 hz-songmyung · 본문 · 선택지 · 버튼 hz-gowun.
-   배치는 HOME FIT!(hp-* · data-quiet 고정 배치) 그대로 — 패널 크기 · 안쪽 여백은 바꾸지 않는다(앞으로 버튼 971, 611 · 260×64).
-   hp-* 바탕 규칙은 programs.css(HOME FIT! 과 같이 씀) — 여기서는 이 프로그램 안에서만 덮는다. */
+/* 주거복지 AI 토정비결(housing-tojeong) 화면 — 2026-12-07 A안 「에디토리얼」로 통일(공통 틀은 housing-theme.css).
+   여기에는 프로그램 색(인주 #A33A2C) · 체험존 번호 · 고유 요소만 둔다: 워드마크 · 띠 열둘의 목판 한자(hz-chiron), 질문 선택지 칸(HOME FIT! 의 hp-*),
+   진행 칸, 괘사(한자 · 읽기), 결과의 띠 칸.
+   예전 「옛 책」 꾸밈(한지 섬유 결 · 왼쪽 실 매듭 · 화면 전체 먹 겹줄 광곽 · 판심 · 丁未 도장 · 송명 · 고운바탕, 2026-12-03)은 뺐다 — 인화물은 목판본 그대로.
+   배치는 HOME FIT!(hp-* · data-quiet 고정 배치) 그대로 — 앞으로 버튼 971, 611 · 260×64. */
+
 .pg[data-program='housing-tojeong'] {
-  --tj-paper: #f2e8d5; --tj-paper-hi: #f7f0e1; --tj-ink: #1e1a16; --tj-red: #b3261e; --tj-indigo: #2e3a59; --tj-mute: #5e5347;
-  --pg-bg: var(--tj-paper); --pg-ink: var(--tj-ink); --pg-muted: var(--tj-mute); --pg-accent: var(--tj-red); --pg-on-accent: #fbf4e6;
-  --pg-surface: var(--tj-paper-hi); --pg-line: var(--tj-ink); --pg-radius: 0px;
-  --pg-display: 'hz-chiron', 'Noto Serif KR', serif; --pg-display-weight: 900;
-  --pg-head: 'hz-songmyung', 'Noto Serif KR', serif;
-  --pg-photo-border: none; --pg-photo-shadow: none;
-  font-family: 'hz-gowun', 'Noto Serif KR', serif;
+  --ha-accent: #a33a2c; --ha-bang: 0em;
+  --ha-index: 'AI 체험존 · 01 / 04'; --ha-label: '01 — 주거복지 AI 토정비결';
+  --tj-ink: var(--ha-ink); --tj-red: var(--ha-accent); --tj-paper: var(--ha-paper);
 }
 
-/* ── 한지 바탕(섬유 결 · 티끌) · 왼쪽 실 매듭 ── */
-.pg[data-program='housing-tojeong'] .pg-stage {
-  background-color: var(--tj-paper);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M163 202Q164 216 166 230' stroke='%237a5c36' stroke-opacity='0.16' stroke-width='1.1'/%3E%3Cpath d='M285 34Q295 38 298 38' stroke='%237a5c36' stroke-opacity='0.22' stroke-width='1.4'/%3E%3Cpath d='M235 222Q241 217 245 222' stroke='%237a5c36' stroke-opacity='0.13' stroke-width='0.6'/%3E%3Cpath d='M167 159Q168 172 165 185' stroke='%237a5c36' stroke-opacity='0.15' stroke-width='0.8'/%3E%3Cpath d='M359 358Q349 366 343 379' stroke='%237a5c36' stroke-opacity='0.11' stroke-width='1.2'/%3E%3Cpath d='M144 305Q140 301 129 307' stroke='%237a5c36' stroke-opacity='0.21' stroke-width='1.0'/%3E%3Cpath d='M353 143Q354 144 350 150' stroke='%237a5c36' stroke-opacity='0.14' stroke-width='1.4'/%3E%3Cpath d='M273 42Q274 47 284 46' stroke='%237a5c36' stroke-opacity='0.17' stroke-width='1.0'/%3E%3Cpath d='M69 263Q63 267 65 272' stroke='%237a5c36' stroke-opacity='0.13' stroke-width='1.4'/%3E%3Cpath d='M289 109Q299 121 311 126' stroke='%237a5c36' stroke-opacity='0.11' stroke-width='1.4'/%3E%3Cpath d='M77 93Q81 99 89 114' stroke='%237a5c36' stroke-opacity='0.17' stroke-width='0.8'/%3E%3Cpath d='M216 134Q208 136 200 136' stroke='%23fffaf0' stroke-opacity='0.40' stroke-width='0.7'/%3E%3Cpath d='M327 294Q334 302 337 301' stroke='%237a5c36' stroke-opacity='0.21' stroke-width='1.3'/%3E%3Cpath d='M217 152Q226 150 226 153' stroke='%23fffaf0' stroke-opacity='0.41' stroke-width='1.3'/%3E%3Cpath d='M215 106Q207 107 208 113' stroke='%237a5c36' stroke-opacity='0.20' stroke-width='1.1'/%3E%3Cpath d='M101 330Q104 330 112 331' stroke='%237a5c36' stroke-opacity='0.12' stroke-width='0.9'/%3E%3Cpath d='M206 47Q204 51 192 52' stroke='%237a5c36' stroke-opacity='0.17' stroke-width='0.7'/%3E%3Cpath d='M13 6Q9 13 -4 29' stroke='%237a5c36' stroke-opacity='0.16' stroke-width='1.2'/%3E%3Cpath d='M115 360Q117 368 114 367' stroke='%23fffaf0' stroke-opacity='0.53' stroke-width='1.2'/%3E%3Cpath d='M329 127Q322 129 308 134' stroke='%23fffaf0' stroke-opacity='0.57' stroke-width='1.1'/%3E%3Cpath d='M225 138Q217 148 218 156' stroke='%23fffaf0' stroke-opacity='0.57' stroke-width='1.2'/%3E%3Cpath d='M140 265Q145 270 144 284' stroke='%23fffaf0' stroke-opacity='0.36' stroke-width='1.1'/%3E%3Cpath d='M173 83Q174 98 173 106' stroke='%237a5c36' stroke-opacity='0.10' stroke-width='0.8'/%3E%3Cpath d='M244 73Q241 74 234 76' stroke='%23fffaf0' stroke-opacity='0.43' stroke-width='1.1'/%3E%3Cpath d='M71 155Q63 157 47 162' stroke='%237a5c36' stroke-opacity='0.14' stroke-width='0.7'/%3E%3Cpath d='M179 301Q175 310 162 322' stroke='%237a5c36' stroke-opacity='0.15' stroke-width='0.8'/%3E%3Cpath d='M77 149Q75 163 77 170' stroke='%23fffaf0' stroke-opacity='0.46' stroke-width='0.7'/%3E%3Cpath d='M11 314Q10 315 7 320' stroke='%23fffaf0' stroke-opacity='0.35' stroke-width='0.7'/%3E%3Cpath d='M164 9Q170 13 183 26' stroke='%237a5c36' stroke-opacity='0.15' stroke-width='1.1'/%3E%3Cpath d='M236 291Q225 303 220 315' stroke='%237a5c36' stroke-opacity='0.10' stroke-width='1.0'/%3E%3Cpath d='M257 64Q262 70 263 76' stroke='%237a5c36' stroke-opacity='0.19' stroke-width='0.9'/%3E%3Cpath d='M285 326Q283 323 277 328' stroke='%237a5c36' stroke-opacity='0.18' stroke-width='1.3'/%3E%3Cpath d='M136 205Q129 212 114 221' stroke='%237a5c36' stroke-opacity='0.12' stroke-width='1.2'/%3E%3Cpath d='M295 231Q308 243 313 245' stroke='%23fffaf0' stroke-opacity='0.48' stroke-width='1.2'/%3E%3Cpath d='M115 328Q117 339 128 351' stroke='%237a5c36' stroke-opacity='0.19' stroke-width='1.0'/%3E%3Cpath d='M10 291Q4 292 4 296' stroke='%23fffaf0' stroke-opacity='0.39' stroke-width='0.7'/%3E%3Cpath d='M186 260Q183 271 171 282' stroke='%23fffaf0' stroke-opacity='0.37' stroke-width='0.8'/%3E%3Cpath d='M190 104Q185 119 180 126' stroke='%237a5c36' stroke-opacity='0.14' stroke-width='0.9'/%3E%3Cpath d='M304 324Q304 327 294 329' stroke='%237a5c36' stroke-opacity='0.12' stroke-width='1.0'/%3E%3Cpath d='M181 218Q178 217 175 219' stroke='%23fffaf0' stroke-opacity='0.49' stroke-width='1.0'/%3E%3Cpath d='M249 24Q256 37 254 42' stroke='%237a5c36' stroke-opacity='0.16' stroke-width='0.7'/%3E%3Cpath d='M156 294Q155 304 158 321' stroke='%237a5c36' stroke-opacity='0.21' stroke-width='0.7'/%3E%3Cpath d='M281 8Q286 10 289 15' stroke='%237a5c36' stroke-opacity='0.17' stroke-width='0.7'/%3E%3Cpath d='M263 44Q267 51 276 57' stroke='%237a5c36' stroke-opacity='0.15' stroke-width='0.9'/%3E%3Cpath d='M191 58Q190 63 186 67' stroke='%23fffaf0' stroke-opacity='0.50' stroke-width='1.3'/%3E%3Cpath d='M84 267Q70 269 59 274' stroke='%23fffaf0' stroke-opacity='0.40' stroke-width='1.4'/%3E%3Cpath d='M320 48Q313 49 312 57' stroke='%23fffaf0' stroke-opacity='0.46' stroke-width='1.2'/%3E%3Cpath d='M45 145Q54 147 68 146' stroke='%23fffaf0' stroke-opacity='0.59' stroke-width='0.7'/%3E%3Cpath d='M182 273Q174 276 172 288' stroke='%237a5c36' stroke-opacity='0.10' stroke-width='1.0'/%3E%3Cpath d='M185 205Q186 211 193 210' stroke='%23fffaf0' stroke-opacity='0.58' stroke-width='0.7'/%3E%3Cpath d='M22 343Q14 348 10 354' stroke='%237a5c36' stroke-opacity='0.15' stroke-width='1.1'/%3E%3Cpath d='M5 252Q15 262 27 267' stroke='%237a5c36' stroke-opacity='0.12' stroke-width='0.7'/%3E%3Cpath d='M185 6Q175 17 162 22' stroke='%237a5c36' stroke-opacity='0.15' stroke-width='1.1'/%3E%3Cpath d='M182 354Q194 365 199 372' stroke='%23fffaf0' stroke-opacity='0.55' stroke-width='0.9'/%3E%3Cpath d='M323 317Q317 323 306 332' stroke='%23fffaf0' stroke-opacity='0.37' stroke-width='0.9'/%3E%3Cpath d='M169 4Q167 8 163 17' stroke='%23fffaf0' stroke-opacity='0.52' stroke-width='0.9'/%3E%3Cpath d='M238 205Q246 215 244 223' stroke='%23fffaf0' stroke-opacity='0.54' stroke-width='1.4'/%3E%3Cpath d='M8 222Q15 226 25 239' stroke='%237a5c36' stroke-opacity='0.15' stroke-width='0.7'/%3E%3Cpath d='M90 326Q95 336 90 345' stroke='%23fffaf0' stroke-opacity='0.51' stroke-width='1.2'/%3E%3Cpath d='M27 215Q44 213 51 219' stroke='%237a5c36' stroke-opacity='0.12' stroke-width='1.0'/%3E%3Cpath d='M220 21Q224 36 227 49' stroke='%237a5c36' stroke-opacity='0.13' stroke-width='1.1'/%3E%3Cpath d='M202 102Q204 109 216 121' stroke='%237a5c36' stroke-opacity='0.12' stroke-width='1.2'/%3E%3Cpath d='M140 323Q157 329 164 327' stroke='%237a5c36' stroke-opacity='0.21' stroke-width='0.9'/%3E%3Cpath d='M172 350Q176 358 171 362' stroke='%237a5c36' stroke-opacity='0.22' stroke-width='1.3'/%3E%3Cpath d='M217 41Q216 47 220 62' stroke='%237a5c36' stroke-opacity='0.11' stroke-width='1.0'/%3E%3Cpath d='M240 164Q238 173 237 176' stroke='%237a5c36' stroke-opacity='0.22' stroke-width='1.4'/%3E%3Cpath d='M264 86Q263 89 256 89' stroke='%237a5c36' stroke-opacity='0.13' stroke-width='1.1'/%3E%3Cpath d='M203 213Q193 218 188 228' stroke='%23fffaf0' stroke-opacity='0.58' stroke-width='1.3'/%3E%3Cpath d='M14 22Q17 24 17 34' stroke='%237a5c36' stroke-opacity='0.11' stroke-width='0.7'/%3E%3Cpath d='M243 198Q247 205 252 218' stroke='%237a5c36' stroke-opacity='0.19' stroke-width='1.3'/%3E%3Cpath d='M27 43Q25 52 17 67' stroke='%237a5c36' stroke-opacity='0.13' stroke-width='1.2'/%3E%3Cpath d='M133 235Q141 250 148 261' stroke='%23fffaf0' stroke-opacity='0.46' stroke-width='0.9'/%3E%3Cpath d='M35 315Q39 316 43 317' stroke='%237a5c36' stroke-opacity='0.14' stroke-width='1.2'/%3E%3Cpath d='M27 77Q36 82 49 82' stroke='%237a5c36' stroke-opacity='0.13' stroke-width='0.7'/%3E%3Cpath d='M129 261Q138 265 143 267' stroke='%23fffaf0' stroke-opacity='0.58' stroke-width='1.3'/%3E%3Cpath d='M158 289Q160 299 165 300' stroke='%23fffaf0' stroke-opacity='0.41' stroke-width='0.9'/%3E%3Cpath d='M132 131Q131 139 137 145' stroke='%23fffaf0' stroke-opacity='0.49' stroke-width='1.3'/%3E%3Cpath d='M203 64Q189 63 180 72' stroke='%237a5c36' stroke-opacity='0.17' stroke-width='1.1'/%3E%3Cpath d='M348 234Q361 240 373 239' stroke='%237a5c36' stroke-opacity='0.11' stroke-width='1.2'/%3E%3Cpath d='M324 30Q336 37 343 40' stroke='%237a5c36' stroke-opacity='0.13' stroke-width='1.2'/%3E%3Cpath d='M188 275Q196 284 195 289' stroke='%237a5c36' stroke-opacity='0.16' stroke-width='1.2'/%3E%3Cpath d='M255 329Q250 337 241 338' stroke='%23fffaf0' stroke-opacity='0.56' stroke-width='1.3'/%3E%3Cpath d='M345 230Q342 237 333 245' stroke='%237a5c36' stroke-opacity='0.12' stroke-width='1.2'/%3E%3Cpath d='M357 135Q360 136 365 141' stroke='%23fffaf0' stroke-opacity='0.36' stroke-width='0.8'/%3E%3Cpath d='M41 233Q47 239 62 246' stroke='%237a5c36' stroke-opacity='0.21' stroke-width='0.6'/%3E%3Cpath d='M39 66Q45 71 47 74' stroke='%237a5c36' stroke-opacity='0.12' stroke-width='0.8'/%3E%3Cpath d='M62 273Q64 279 60 286' stroke='%237a5c36' stroke-opacity='0.21' stroke-width='1.3'/%3E%3Cpath d='M123 197Q121 207 125 226' stroke='%23fffaf0' stroke-opacity='0.55' stroke-width='0.9'/%3E%3Cpath d='M190 186Q185 183 177 186' stroke='%237a5c36' stroke-opacity='0.16' stroke-width='0.9'/%3E%3Cpath d='M287 257Q292 260 305 267' stroke='%237a5c36' stroke-opacity='0.20' stroke-width='1.0'/%3E%3Cpath d='M229 358Q225 366 228 370' stroke='%237a5c36' stroke-opacity='0.20' stroke-width='1.3'/%3E%3Cpath d='M296 30Q288 34 288 39' stroke='%237a5c36' stroke-opacity='0.21' stroke-width='1.1'/%3E%3Cpath d='M309 109Q316 117 315 133' stroke='%23fffaf0' stroke-opacity='0.40' stroke-width='1.0'/%3E%3Cpath d='M189 57Q195 63 204 78' stroke='%237a5c36' stroke-opacity='0.16' stroke-width='1.2'/%3E%3Cpath d='M129 247Q131 256 132 255' stroke='%23fffaf0' stroke-opacity='0.51' stroke-width='0.6'/%3E%3Cpath d='M136 256Q134 256 133 267' stroke='%23fffaf0' stroke-opacity='0.55' stroke-width='0.8'/%3E%3Cpath d='M222 105Q219 110 220 119' stroke='%237a5c36' stroke-opacity='0.18' stroke-width='0.8'/%3E%3Cpath d='M72 263Q66 267 58 266' stroke='%237a5c36' stroke-opacity='0.20' stroke-width='0.7'/%3E%3Cpath d='M51 34Q41 42 37 52' stroke='%23fffaf0' stroke-opacity='0.50' stroke-width='0.7'/%3E%3Cpath d='M82 57Q79 65 84 65' stroke='%237a5c36' stroke-opacity='0.16' stroke-width='1.1'/%3E%3Cpath d='M276 296Q279 297 284 309' stroke='%237a5c36' stroke-opacity='0.18' stroke-width='1.4'/%3E%3Cpath d='M284 238Q293 237 305 239' stroke='%237a5c36' stroke-opacity='0.11' stroke-width='0.9'/%3E%3Cpath d='M183 284Q176 299 175 308' stroke='%23fffaf0' stroke-opacity='0.49' stroke-width='0.9'/%3E%3Cpath d='M180 51Q169 54 157 52' stroke='%23fffaf0' stroke-opacity='0.40' stroke-width='1.4'/%3E%3Cpath d='M226 71Q229 76 232 77' stroke='%237a5c36' stroke-opacity='0.21' stroke-width='0.9'/%3E%3Cpath d='M167 45Q184 51 193 57' stroke='%237a5c36' stroke-opacity='0.17' stroke-width='0.8'/%3E%3Cpath d='M327 357Q320 373 319 381' stroke='%237a5c36' stroke-opacity='0.21' stroke-width='0.8'/%3E%3Cpath d='M206 299Q201 300 205 309' stroke='%237a5c36' stroke-opacity='0.22' stroke-width='1.4'/%3E%3Cpath d='M237 111Q228 120 222 127' stroke='%23fffaf0' stroke-opacity='0.35' stroke-width='0.8'/%3E%3Cpath d='M168 51Q164 59 165 66' stroke='%237a5c36' stroke-opacity='0.17' stroke-width='0.9'/%3E%3Cpath d='M231 14Q246 19 251 23' stroke='%237a5c36' stroke-opacity='0.15' stroke-width='1.1'/%3E%3Cpath d='M248 273Q254 288 249 297' stroke='%23fffaf0' stroke-opacity='0.45' stroke-width='0.9'/%3E%3Cpath d='M204 326Q202 339 202 344' stroke='%237a5c36' stroke-opacity='0.11' stroke-width='1.2'/%3E%3Cpath d='M324 264Q315 272 310 278' stroke='%237a5c36' stroke-opacity='0.11' stroke-width='1.0'/%3E%3Cpath d='M181 143Q179 143 177 149' stroke='%237a5c36' stroke-opacity='0.15' stroke-width='0.8'/%3E%3Cpath d='M25 328Q21 340 10 353' stroke='%23fffaf0' stroke-opacity='0.41' stroke-width='1.2'/%3E%3Cpath d='M204 325Q197 328 197 330' stroke='%23fffaf0' stroke-opacity='0.35' stroke-width='0.8'/%3E%3Cpath d='M108 117Q107 117 101 119' stroke='%237a5c36' stroke-opacity='0.17' stroke-width='0.6'/%3E%3Cpath d='M11 323Q16 335 11 337' stroke='%237a5c36' stroke-opacity='0.12' stroke-width='0.8'/%3E%3Cpath d='M332 323Q326 325 323 328' stroke='%237a5c36' stroke-opacity='0.21' stroke-width='1.4'/%3E%3Cpath d='M73 228Q63 226 63 232' stroke='%23fffaf0' stroke-opacity='0.43' stroke-width='1.3'/%3E%3Cpath d='M313 257Q315 260 308 264' stroke='%237a5c36' stroke-opacity='0.13' stroke-width='0.8'/%3E%3Cpath d='M256 71Q261 77 263 78' stroke='%237a5c36' stroke-opacity='0.18' stroke-width='1.3'/%3E%3Cpath d='M212 82Q208 82 199 85' stroke='%237a5c36' stroke-opacity='0.11' stroke-width='1.4'/%3E%3Cpath d='M159 190Q169 189 177 193' stroke='%237a5c36' stroke-opacity='0.20' stroke-width='0.7'/%3E%3Cpath d='M103 272Q107 273 110 281' stroke='%23fffaf0' stroke-opacity='0.60' stroke-width='0.6'/%3E%3Cpath d='M166 270Q159 269 151 274' stroke='%237a5c36' stroke-opacity='0.18' stroke-width='0.9'/%3E%3Cpath d='M237 282Q240 293 237 300' stroke='%237a5c36' stroke-opacity='0.21' stroke-width='0.7'/%3E%3Cpath d='M281 59Q288 69 296 73' stroke='%23fffaf0' stroke-opacity='0.55' stroke-width='0.8'/%3E%3Cpath d='M176 80Q171 91 176 100' stroke='%23fffaf0' stroke-opacity='0.49' stroke-width='1.3'/%3E%3Cpath d='M65 55Q64 57 65 61' stroke='%237a5c36' stroke-opacity='0.20' stroke-width='0.7'/%3E%3Cpath d='M327 205Q316 207 312 216' stroke='%237a5c36' stroke-opacity='0.11' stroke-width='0.9'/%3E%3Cpath d='M224 189Q218 198 220 201' stroke='%237a5c36' stroke-opacity='0.13' stroke-width='0.7'/%3E%3Cpath d='M249 299Q260 300 273 304' stroke='%237a5c36' stroke-opacity='0.22' stroke-width='0.6'/%3E%3Cpath d='M176 274Q189 283 203 287' stroke='%237a5c36' stroke-opacity='0.13' stroke-width='1.3'/%3E%3Cpath d='M51 141Q48 143 54 154' stroke='%23fffaf0' stroke-opacity='0.54' stroke-width='1.2'/%3E%3Cpath d='M83 91Q89 102 97 104' stroke='%237a5c36' stroke-opacity='0.14' stroke-width='1.4'/%3E%3Cpath d='M220 14Q212 20 213 28' stroke='%237a5c36' stroke-opacity='0.20' stroke-width='1.1'/%3E%3Cpath d='M319 167Q311 173 306 174' stroke='%237a5c36' stroke-opacity='0.14' stroke-width='0.7'/%3E%3Cpath d='M198 59Q202 60 206 66' stroke='%237a5c36' stroke-opacity='0.22' stroke-width='1.1'/%3E%3Cpath d='M311 74Q320 74 325 77' stroke='%237a5c36' stroke-opacity='0.10' stroke-width='0.7'/%3E%3Cpath d='M94 141Q83 151 77 163' stroke='%237a5c36' stroke-opacity='0.21' stroke-width='0.9'/%3E%3Cpath d='M276 260Q288 260 303 262' stroke='%237a5c36' stroke-opacity='0.21' stroke-width='0.9'/%3E%3Cpath d='M277 187Q276 186 280 194' stroke='%237a5c36' stroke-opacity='0.17' stroke-width='0.6'/%3E%3Cpath d='M112 153Q123 154 130 161' stroke='%23fffaf0' stroke-opacity='0.52' stroke-width='0.7'/%3E%3Cpath d='M74 101Q76 116 81 123' stroke='%237a5c36' stroke-opacity='0.14' stroke-width='0.9'/%3E%3Cpath d='M78 15Q77 21 75 21' stroke='%23fffaf0' stroke-opacity='0.42' stroke-width='1.1'/%3E%3Cpath d='M331 78Q330 91 320 97' stroke='%237a5c36' stroke-opacity='0.18' stroke-width='0.7'/%3E%3Cpath d='M154 141Q154 145 157 148' stroke='%237a5c36' stroke-opacity='0.12' stroke-width='0.9'/%3E%3Cpath d='M171 60Q175 66 187 75' stroke='%237a5c36' stroke-opacity='0.12' stroke-width='1.1'/%3E%3C/g%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4 0 0 0 0 0.3 0 0 0 0 0.18 0 0 0 0.12 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse 70% 60% at 50% 45%, rgba(255, 251, 240, 0.55), transparent 75%),
-    linear-gradient(90deg, rgba(120, 92, 56, 0.13), transparent 40px);
-  background-size: 360px 360px, 240px 240px, cover, cover;
-}
-/* 다섯 바늘 실 매듭(오침안정) — 무대 왼쪽 끝 */
-.pg[data-program='housing-tojeong'] .pg-stage::after {
-  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 20px; z-index: 4; pointer-events: none;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='720' viewBox='0 0 20 720'%3E%3Cg stroke='%232e3a59' stroke-width='3.6' stroke-linecap='round'%3E%3Cpath d='M11 0V720'/%3E%3Cpath d='M0 68H11M0 76H11M0 212H11M0 220H11M0 356H11M0 364H11M0 500H11M0 508H11M0 644H11M0 652H11'/%3E%3C/g%3E%3Cg stroke='%23a9b3d2' stroke-width='1' stroke-dasharray='3 4'%3E%3Cpath d='M11.4 0V720M0 67.4H11M0 75.4H11M0 211.4H11M0 219.4H11M0 355.4H11M0 363.4H11M0 499.4H11M0 507.4H11M0 643.4H11M0 651.4H11'/%3E%3C/g%3E%3Cg fill='%231e1a16' opacity='0.6'%3E%3Ccircle cx='11' cy='72' r='2.6'/%3E%3Ccircle cx='11' cy='216' r='2.6'/%3E%3Ccircle cx='11' cy='360' r='2.6'/%3E%3Ccircle cx='11' cy='504' r='2.6'/%3E%3Ccircle cx='11' cy='648' r='2.6'/%3E%3C/g%3E%3C/svg%3E") no-repeat 0 0 / 20px 720px;
-}
+/* 워드마크 — 土亭秘訣 은 목판 한자 */
+.pg[data-program='housing-tojeong'] .pg-wordmark { font-family: 'hz-chiron', 'Noto Serif KR', serif; font-weight: 900; letter-spacing: 0.02em; }
+.pg[data-program='housing-tojeong'] .pg-wordmark--sm { font-size: 30px; }
+.pg[data-program='housing-tojeong'] .pg-wordmark--xl { font-size: 84px; }
 
-/* ── 제목줄 — 판 머리(土亭秘訣 · 이름), 단계는 네모 칸 ── */
-.pg[data-program='housing-tojeong'] .pg-top { padding: 0 18px 0 30px; }
-.pg[data-program='housing-tojeong'] .pg-icon-btn { font-family: 'hz-gowun', serif; font-size: 17px; font-weight: 700; }
-.pg[data-program='housing-tojeong'] .pg-top-mid { align-items: baseline; gap: 12px; }
-.pg[data-program='housing-tojeong'] .pg-wordmark { font-family: 'hz-chiron', 'Noto Serif KR', serif; font-weight: 900; color: var(--tj-ink); letter-spacing: 0.02em; line-height: 1; }
-.pg[data-program='housing-tojeong'] .pg-wordmark--sm { font-size: 31px; }
-.pg[data-program='housing-tojeong'] .pg-top-name { font-family: 'hz-songmyung', serif; font-size: 18px; font-weight: 400; color: var(--tj-ink); }
-.pg[data-program='housing-tojeong'] .pg-dots { gap: 4px; }
-.pg[data-program='housing-tojeong'] .pg-dots li { height: 38px; padding: 0 11px; border-radius: 0; font-family: 'hz-gowun', serif; font-size: 17px; font-weight: 700; color: var(--tj-mute); }
-.pg[data-program='housing-tojeong'] .pg-dots li i { width: 24px; height: 24px; border-radius: 0; border-width: 1.5px; font-size: 15px; font-weight: 700; }
-.pg[data-program='housing-tojeong'] .pg-dots li[data-state='active'] { background: var(--tj-red); color: var(--pg-on-accent); box-shadow: inset 0 0 0 3px var(--tj-red), inset 0 0 0 4px rgba(251, 244, 230, 0.7); }
-.pg[data-program='housing-tojeong'] .pg-dots li[data-state='done'] { color: var(--tj-red); }
-
-/* ── 광곽(화면 전체 먹 겹줄) · 판심(접힘 계선 두 줄 + 어미) ── */
-.pg[data-program='housing-tojeong'] .pg-split { position: relative; }
-.pg[data-program='housing-tojeong'] .pg-split::before {
-  content: ''; position: absolute; left: 18px; right: 10px; top: 0; bottom: 8px; pointer-events: none;
-  border: 3.5px solid var(--tj-ink); outline: 1.2px solid var(--tj-ink); outline-offset: -10px;
-}
-.pg[data-program='housing-tojeong'] .pg-split::after {
-  content: ''; position: absolute; left: 733px; width: 16px; top: 10px; bottom: 18px; pointer-events: none;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='52' viewBox='0 0 16 52'%3E%3Cpath d='M0 0Q8 7 16 0V7L8 23L0 7Z' fill='%231e1a16'/%3E%3Cpath d='M0 52Q8 45 16 52V45L8 29L0 45Z' fill='%231e1a16'/%3E%3C/svg%3E") no-repeat center 34% / 16px 52px,
-    linear-gradient(var(--tj-ink), var(--tj-ink)) no-repeat 2px 0 / 1.2px 100%,
-    linear-gradient(var(--tj-ink), var(--tj-ink)) no-repeat 13px 0 / 1.2px 100%;
-}
-/* 왼쪽 쪽(선택지 · 사진)이 광곽 안쪽 줄에 닿지 않게 */
-.pg[data-program='housing-tojeong'] .pg-visual { padding: 16px 10px 12px 16px; }
-/* 오른쪽 쪽 — 상자 없이 종이 위에(크기 · 안쪽 여백은 그대로) */
-.pg[data-program='housing-tojeong'] .pg-panel { overflow: hidden; background: transparent; border-color: transparent; border-radius: 0; }
-
-/* ── 글 ── */
-.pg[data-program='housing-tojeong'] .pg-head h2 { font-family: 'hz-songmyung', serif; font-weight: 400; letter-spacing: -0.01em; color: var(--tj-ink); }
-.pg[data-program='housing-tojeong'] .pg-head p { font-size: 18px; }
-.pg[data-program='housing-tojeong'] .pg-creative { font-size: 17px; border-radius: 0; }
-
-/* ── 버튼 — 모서리 없는 네모: 앞으로는 인주(안쪽 가는 종이줄 = 도장 테), 뒤로는 먹 테 ── */
-.pg[data-program='housing-tojeong'] .pg-btn { border-radius: 0; font-family: 'hz-gowun', serif; font-weight: 700; letter-spacing: 0; }
-.pg[data-program='housing-tojeong'] .pg-btn--accent { background: var(--tj-red); color: var(--pg-on-accent); border-color: var(--tj-red); box-shadow: inset 0 0 0 4px var(--tj-red), inset 0 0 0 5.5px rgba(251, 244, 230, 0.55); }
-.pg[data-program='housing-tojeong'] .pg-btn--line { background: var(--tj-paper-hi); color: var(--tj-ink); border-color: var(--tj-ink); }
-.pg[data-program='housing-tojeong'] .pg-btn:disabled { opacity: 0.38; }
-.pg[data-program='housing-tojeong'] .pg-btn--accent span[aria-hidden] { font-family: 'hz-gowun', serif; }
-
-/* ── 시작 — 왼쪽 쪽: 겹줄 그림판 + 붉은 丁未 도장 + 아래 2027 丁未年 / 오른쪽 쪽: 土亭秘訣 · 제목 · 단계 · 붉은 버튼 ── */
-.pg[data-program='housing-tojeong'] .pg-start .pg-visual { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 22px 26px 14px 30px; }
-.pg[data-program='housing-tojeong'] .pg-intro { flex: 1; height: auto; min-height: 0; padding: 12px; border: 3.5px solid var(--tj-ink); outline: 1.2px solid var(--tj-ink); outline-offset: -8px; border-radius: 0; background: var(--tj-paper-hi); overflow: visible; }
-.pg[data-program='housing-tojeong'] .pg-intro img { object-position: center; }
-.pg[data-program='housing-tojeong'] .pg-intro figcaption { left: auto; right: 22px; top: auto; bottom: 22px; border-radius: 0; background: rgba(247, 240, 225, 0.9); color: var(--tj-mute); font-family: 'hz-gowun', serif; font-size: 15px; font-weight: 700; border: 1px solid rgba(30, 26, 22, 0.4); }
-.pg[data-program='housing-tojeong'] .pg-intro::after {
-  content: '丁\A未'; white-space: pre; position: absolute; left: 26px; top: 26px; width: 62px; padding: 8px 0 6px; text-align: center;
-  background: var(--tj-red); color: #fbf0e0; font: 900 30px/1.08 'hz-chiron', serif; box-shadow: inset 0 0 0 3px var(--tj-red), inset 0 0 0 4.5px rgba(251, 240, 224, 0.75); transform: rotate(-2deg);
-}
-.pg[data-program='housing-tojeong'] .pg-script { position: static; margin: 12px 0 0; transform: none; text-align: center; font-family: 'hz-chiron', serif; font-weight: 900; font-size: 46px; line-height: 1; letter-spacing: 0.02em; color: var(--tj-ink); text-shadow: none; }
-.pg[data-program='housing-tojeong'] .pg-start .pg-panel { justify-content: flex-start; gap: 18px; padding-top: 30px; }
-.pg[data-program='housing-tojeong'] .pg-wordmark--xl { font-size: 100px; margin-top: 26px; }
-.pg[data-program='housing-tojeong'] .pg-start .pg-headline { margin: 0; font-family: 'hz-songmyung', serif; font-weight: 400; font-size: 31px; line-height: 1.35; color: var(--tj-ink); }
-/* 오른쪽 위 작은 朱文 도장(土亭秘訣) */
-.pg[data-program='housing-tojeong'] .pg-start .pg-panel::before {
-  content: '土亭秘訣'; position: absolute; right: 26px; top: 14px; writing-mode: vertical-rl; box-sizing: content-box; height: 46px; width: 46px; padding: 4px;
-  font: 900 20px/23px 'hz-chiron', serif; color: var(--tj-red); border: 2.5px solid var(--tj-red); outline: 1px solid var(--tj-red); outline-offset: -5px; text-align: center; opacity: 0.9; transform: rotate(3deg);
-}
-.pg[data-program='housing-tojeong'] .pg-flow-steps { grid-template-columns: 1fr; gap: 0; margin: 4px 0 0; border-top: 1.5px solid var(--tj-ink); }
-.pg[data-program='housing-tojeong'] .pg-flow-steps li { display: flex; align-items: center; justify-items: start; gap: 14px; padding: 11px 4px; border: 0; border-bottom: 1px solid rgba(30, 26, 22, 0.35); border-radius: 0; text-align: left; font-family: 'hz-gowun', serif; font-size: 23px; font-weight: 700; }
-.pg[data-program='housing-tojeong'] .pg-flow-steps i { width: 34px; height: 34px; background: transparent; color: var(--tj-ink); border: 2px solid var(--tj-ink); font-family: 'hz-gowun', serif; font-size: 18px; font-weight: 700; }
-.pg[data-program='housing-tojeong'] .pg-flow-steps li:first-child i { background: var(--tj-ink); color: var(--tj-paper-hi); }
-
-/* ── 질문 — 왼쪽 쪽은 괘 표: 먹 겹줄 테 · 칸 사이 계선, 칸은 가는 먹줄 네모. 고른 칸은 붉은 도장 ── */
-.pg[data-program='housing-tojeong'] .hp-ask .pg-head h2 { font-size: 44px; line-height: 1.25; }
-.pg[data-program='housing-tojeong'] .hp-choices {
-  --gap: 12px; --pad: 16px;
-  position: relative; gap: var(--gap); padding: var(--pad); border: 3px solid var(--tj-ink); outline: 1px solid var(--tj-ink); outline-offset: -8px; background: rgba(255, 251, 240, 0.25);
-}
-/* 계선 — 세 칸 줄은 두 줄, 네 칸 줄은 세 줄(칸 사이 가운데) */
-.pg[data-program='housing-tojeong'] .hp-choices[data-count='3'],
-.pg[data-program='housing-tojeong'] .hp-choices[data-count='6'] {
-  background-image: linear-gradient(var(--tj-ink), var(--tj-ink)), linear-gradient(var(--tj-ink), var(--tj-ink));
-  background-repeat: no-repeat; background-size: 1px calc(100% - 16px);
-  background-position: calc(var(--pad) + (100% - 2 * var(--pad) - 2 * var(--gap)) / 3 + var(--gap) / 2) 8px, calc(var(--pad) + 2 * (100% - 2 * var(--pad) - 2 * var(--gap)) / 3 + 1.5 * var(--gap)) 8px;
-}
-.pg[data-program='housing-tojeong'] .hp-choices[data-count='12'] {
-  grid-template-columns: repeat(4, 1fr); --gap: 12px;
-  background-image: linear-gradient(var(--tj-ink), var(--tj-ink)), linear-gradient(var(--tj-ink), var(--tj-ink)), linear-gradient(var(--tj-ink), var(--tj-ink));
-  background-repeat: no-repeat; background-size: 1px calc(100% - 16px);
-  background-position: calc(var(--pad) + (100% - 2 * var(--pad) - 3 * var(--gap)) / 4 + var(--gap) / 2) 8px, calc(var(--pad) + 2 * (100% - 2 * var(--pad) - 3 * var(--gap)) / 4 + 1.5 * var(--gap)) 8px, calc(var(--pad) + 3 * (100% - 2 * var(--pad) - 3 * var(--gap)) / 4 + 2.5 * var(--gap)) 8px;
-}
+/* ── 질문 — 선택지 칸: 매트 칸 · 가는 줄, 고르면 인주 테 ── */
+.pg[data-program='housing-tojeong'] .hp-ask .pg-head h2 { font-size: 40px; line-height: 1.28; }
+.pg[data-program='housing-tojeong'] .hp-choices { gap: 12px; padding: 0; border: 0; outline: 0; background: none; }
+.pg[data-program='housing-tojeong'] .hp-choices[data-count='12'] { grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .pg[data-program='housing-tojeong'] .hp-choice {
-  border: 1.5px solid var(--tj-ink); border-radius: 0; background: var(--tj-paper-hi); box-shadow: inset 0 0 0 4px var(--tj-paper-hi), inset 0 0 0 5px rgba(30, 26, 22, 0.28); gap: 10px; padding: 14px 10px;
+  gap: 10px; padding: 14px 10px; border: 1px solid var(--ha-line); border-radius: 0; background: var(--ha-mat); box-shadow: none;
 }
-.pg[data-program='housing-tojeong'] .hp-choice-label { font-family: 'hz-gowun', serif; font-weight: 700; font-size: 25px; letter-spacing: -0.01em; color: var(--tj-ink); }
-.pg[data-program='housing-tojeong'] .hp-choice-label small { font-family: 'hz-gowun', serif; font-weight: 400; font-size: 18px; color: var(--tj-mute); }
-.pg[data-program='housing-tojeong'] .hp-choices[data-count='3'] .hp-choice-label { font-size: 36px; }
-.pg[data-program='housing-tojeong'] .hp-choices[data-count='3'] .hp-choice-label small { font-size: 22px; }
-.pg[data-program='housing-tojeong'] .hp-choices[data-count='6'] .hp-choice-label { font-size: 23px; }
-.pg[data-program='housing-tojeong'] .hp-choice-icon { width: 104px; height: 104px; border-radius: 0; background: transparent; color: var(--tj-ink); border: 2.5px solid var(--tj-ink); outline: 1px solid var(--tj-ink); outline-offset: -7px; }
+.pg[data-program='housing-tojeong'] .hp-choice-label { font-family: var(--ha-sans); font-weight: 600; font-size: 23px; letter-spacing: -0.02em; color: var(--ha-ink); }
+.pg[data-program='housing-tojeong'] .hp-choice-label small { font-family: var(--ha-sans); font-weight: 400; font-size: 16px; color: var(--ha-muted); }
+.pg[data-program='housing-tojeong'] .hp-choices[data-count='3'] .hp-choice-label { font-family: var(--ha-serif); font-weight: 700; font-size: 34px; }
+.pg[data-program='housing-tojeong'] .hp-choices[data-count='3'] .hp-choice-label small { font-family: var(--ha-sans); font-weight: 400; font-size: 20px; }
+.pg[data-program='housing-tojeong'] .hp-choices[data-count='6'] .hp-choice-label { font-size: 21px; }
+.pg[data-program='housing-tojeong'] .hp-choice-icon { width: 96px; height: 96px; border-radius: 0; background: transparent; color: var(--ha-ink); border: 1px solid var(--ha-line-strong); }
 /* 그림 선택지(함께 사는 사람 · 명당) — 그림은 종이에 스며들게 */
 .pg[data-program='housing-tojeong'] .hp-choice--art { padding: 6px 6px 12px; gap: 8px; }
 .pg[data-program='housing-tojeong'] .hp-choice--art img { mix-blend-mode: multiply; }
 .pg[data-program='housing-tojeong'] .hp-choices[data-key='site'] .hp-choice--art img { object-fit: contain; }
-/* 고른 칸 — 붉은 겹줄 도장 테 · 붉은 글자 · 오른쪽 위 붉은 네모 도장 */
-.pg[data-program='housing-tojeong'] .hp-choice[aria-checked='true'] {
-  border: 3px solid var(--tj-red); background: #f8e7da; box-shadow: inset 0 0 0 3px #f8e7da, inset 0 0 0 5px var(--tj-red);
-}
-.pg[data-program='housing-tojeong'] .hp-choice[aria-checked='true'] .hp-choice-label,
-.pg[data-program='housing-tojeong'] .hp-choice[aria-checked='true'] .tj-glyph,
-.pg[data-program='housing-tojeong'] .hp-choice[aria-checked='true'] .hp-choice-icon { color: var(--tj-red); border-color: var(--tj-red); outline-color: var(--tj-red); }
-.pg[data-program='housing-tojeong'] .hp-choice-check { right: 9px; top: 9px; width: 36px; height: 36px; border-radius: 0; background: var(--tj-red); color: #fbf0e0; box-shadow: inset 0 0 0 2.5px var(--tj-red), inset 0 0 0 3.5px rgba(251, 240, 224, 0.8); transform: rotate(4deg); }
+.pg[data-program='housing-tojeong'] .hp-choice[aria-checked='true'] { border-color: var(--ha-accent); background: #fbf1ea; box-shadow: inset 0 0 0 2px var(--ha-accent); }
+.pg[data-program='housing-tojeong'] .hp-choice[aria-checked='true'] :is(.hp-choice-label, .tj-glyph, .hp-choice-icon) { color: var(--ha-accent); border-color: var(--ha-accent); }
+.pg[data-program='housing-tojeong'] .hp-choice-check { right: 8px; top: 8px; width: 30px; height: 30px; border-radius: 0; background: var(--ha-accent); color: #fff; box-shadow: none; transform: none; }
 /* 띠 열둘 — 큰 목판 한자 + 이름 */
 .pg[data-program='housing-tojeong'] .hp-choice.tj-choice--glyph { gap: 2px; padding: 8px 6px 10px; }
-.pg[data-program='housing-tojeong'] .tj-glyph { font-family: 'hz-chiron', 'Noto Serif KR', serif; font-weight: 900; font-size: 86px; line-height: 1.05; color: var(--tj-ink); }
-.pg[data-program='housing-tojeong'] .hp-choices[data-count='12'] .hp-choice-label { font-size: 24px; }
-.pg[data-program='housing-tojeong'] .hp-choices[data-count='12'] .hp-choice-check { width: 30px; height: 30px; right: 8px; top: 8px; }
+.tj-glyph { font-family: 'hz-chiron', 'Noto Serif KR', serif; font-weight: 900; font-size: 80px; line-height: 1.05; color: var(--tj-ink, #1e2b2f); }
+.pg[data-program='housing-tojeong'] .hp-choices[data-count='12'] .hp-choice-label { font-size: 21px; }
+.pg[data-program='housing-tojeong'] .hp-choices[data-count='12'] .hp-choice-check { width: 26px; height: 26px; right: 6px; top: 6px; }
 /* 진행 — 가는 칸 다섯 · 1 / 5 */
-.pg[data-program='housing-tojeong'] .hp-progress li { height: 7px; border-radius: 0; background: rgba(30, 26, 22, 0.16); }
+.pg[data-program='housing-tojeong'] .hp-progress li { height: 4px; border-radius: 0; background: var(--ha-line); }
 .pg[data-program='housing-tojeong'] .hp-progress li[data-state='done'],
-.pg[data-program='housing-tojeong'] .hp-progress li[data-state='active'] { background: var(--tj-red); opacity: 1; }
-.pg[data-program='housing-tojeong'] .hp-count b { font-family: 'hz-songmyung', serif; font-style: normal; font-weight: 400; font-size: 40px; color: var(--tj-red); }
-.pg[data-program='housing-tojeong'] .hp-count span { font-family: 'hz-gowun', serif; font-weight: 700; color: var(--tj-mute); }
+.pg[data-program='housing-tojeong'] .hp-progress li[data-state='active'] { background: var(--ha-accent); opacity: 1; }
+.pg[data-program='housing-tojeong'] .hp-count b { font-family: var(--ha-latin); font-style: normal; font-weight: 600; font-size: 44px; color: var(--ha-accent); }
+.pg[data-program='housing-tojeong'] .hp-count span { font-family: var(--ha-sans); font-weight: 500; font-size: 18px; color: var(--ha-muted); }
 
-/* ── 촬영 — 겹줄 먹 사진판, 동의 한 줄은 붉은 줄 쪽지 ── */
-.pg[data-program='housing-tojeong'] .pg-cam { border-radius: 0; border: 3.5px solid var(--tj-ink); outline: 1.2px solid rgba(251, 244, 230, 0.85); outline-offset: -9px; }
-.pg[data-program='housing-tojeong'] .pg-cam-ready,
-.pg[data-program='housing-tojeong'] .pg-cam figcaption { border-radius: 0; font-family: 'hz-gowun', serif; font-size: 15px; font-weight: 700; background: rgba(30, 26, 22, 0.72); }
-.pg[data-program='housing-tojeong'] .pg-cam-retake { border-radius: 0; }
-.pg[data-program='housing-tojeong'] .pg-guide i { border-color: rgba(251, 244, 230, 0.9); }
-.pg[data-program='housing-tojeong'][data-quiet] .pg-panel > .pg-consent-line { border-radius: 0; background: rgba(255, 251, 240, 0.6); border: 1px solid rgba(30, 26, 22, 0.35); border-left: 5px solid var(--tj-red); font-family: 'hz-gowun', serif; font-weight: 400; font-size: 17px; line-height: 1.5; }
-.pg[data-program='housing-tojeong'] .pg-count { font-family: 'hz-songmyung', serif; }
-.pg[data-program='housing-tojeong'] .pg-flash { border-radius: 0; }
-
-/* ── 생성 — 겹줄 사진판, 지난 초는 큰 붉은 숫자, 단계는 표 칸 ── */
-.pg[data-program='housing-tojeong'] .pg-photo-frame { border-radius: 0; border: 3.5px solid var(--tj-ink); outline: 1.2px solid rgba(251, 244, 230, 0.85); outline-offset: -9px; }
-.pg[data-program='housing-tojeong'] .pg-scan > i { border-radius: 0; }
-.pg[data-program='housing-tojeong'] .hp-elapsed { font-family: 'hz-songmyung', serif !important; font-weight: 400 !important; font-size: 84px !important; color: var(--tj-red) !important; }
-.pg[data-program='housing-tojeong'] .hp-elapsed span { font-family: 'hz-gowun', serif; font-size: 26px; color: var(--tj-ink); }
-.pg[data-program='housing-tojeong'] .pg-stages { gap: 0; border: 2px solid var(--tj-ink); }
-.pg[data-program='housing-tojeong'] .pg-stages li { padding: 12px 6px 10px; word-break: keep-all; font-family: 'hz-gowun', serif; font-size: 17px; font-weight: 700; }
-.pg[data-program='housing-tojeong'] .pg-stages li + li { border-left: 1px solid var(--tj-ink); }
-.pg[data-program='housing-tojeong'] .pg-stages i { border-radius: 0; width: 32px; height: 32px; font-size: 15px; }
-
-/* ── 결과 — 왼쪽 쪽은 인화 미리보기, 오른쪽 쪽은 제목 · 괘사 · 운 · 정책 · 디자인 둘 ── */
-.pg[data-program='housing-tojeong'] .pg-print-preview img { border-radius: 0; box-shadow: 0 10px 26px rgba(30, 26, 22, 0.28); outline: 1px solid rgba(30, 26, 22, 0.5); }
-.pg[data-program='housing-tojeong'] .tj-result .pg-panel { gap: 10px; padding-top: 22px; }
-.pg[data-program='housing-tojeong'] .tj-result .pg-head { text-align: center; }
-.pg[data-program='housing-tojeong'] .tj-result .pg-head h2 { font-size: 32px; }
-.tj-verse { display: grid; gap: 2px; text-align: center; }
+/* ── 결과 — 왼쪽 인화 미리보기, 오른쪽 제목 · 괘사 · 올해 우리 집 운 · 띠 칸 ── */
+.pg[data-program='housing-tojeong'] .tj-result .pg-panel { gap: 12px; padding-top: 22px; }
+.pg[data-program='housing-tojeong'] .tj-result .pg-head h2 { font-size: 30px; }
+.tj-verse { display: grid; gap: 2px; padding: 12px 0; border-top: 1px solid var(--ha-line, #d9cfbd); border-bottom: 1px solid var(--ha-line, #d9cfbd); }
 .tj-verse p { margin: 0; }
-.tj-verse-hanja { font-family: 'hz-chiron', 'Noto Serif KR', serif; font-weight: 900; font-size: 42px; line-height: 1.12; letter-spacing: 0.06em; color: var(--tj-ink); white-space: nowrap; }
-.tj-verse-reading { font-family: 'hz-songmyung', serif; font-size: 22px; color: var(--tj-red); }
-.pg[data-program='housing-tojeong'] .tj-result .hp-advice { gap: 6px; padding: 10px 0 10px; border: 0; border-top: 1.5px solid var(--tj-ink); border-bottom: 1px solid rgba(30, 26, 22, 0.35); border-radius: 0; background: transparent; }
-.pg[data-program='housing-tojeong'] .tj-result .hp-advice small { justify-self: start; padding: 2px 10px; background: var(--tj-red); color: #fbf0e0; font-family: 'hz-gowun', serif; font-size: 17px; font-weight: 700; }
-.pg[data-program='housing-tojeong'] .tj-result .hp-advice p { font-family: 'hz-gowun', serif; font-size: 19px; font-weight: 700; line-height: 1.45; }
-/* 띠 칸(2026-12-07 — 정책 목록 자리) — 인화물 띠 칸과 같은 그림 · 풀이. 그림은 가장자리를 흐려 한지에 번진 것처럼 */
-.tj-zodiac { display: grid; grid-template-columns: 132px 1fr; gap: 16px; align-items: center; padding: 10px 14px; border: 1.5px solid var(--tj-ink); box-shadow: inset 0 0 0 4px var(--tj-paper), inset 0 0 0 5px rgba(30, 26, 22, 0.45); }
-.tj-zodiac img { width: 132px; height: 132px; object-fit: cover; mix-blend-mode: multiply; -webkit-mask-image: radial-gradient(circle, #000 58%, transparent 74%); mask-image: radial-gradient(circle, #000 58%, transparent 74%); }
-.tj-zodiac small { display: block; font-family: 'hz-songmyung', serif; font-size: 19px; color: var(--tj-red); }
-.tj-zodiac strong { display: flex; align-items: center; gap: 8px; font-family: 'hz-songmyung', serif; font-size: 30px; font-weight: 400; line-height: 1.25; color: var(--tj-ink); }
-.tj-zodiac strong b { display: inline-grid; place-items: center; width: 36px; height: 36px; background: var(--tj-red); color: var(--tj-paper-hi); font-family: 'hz-chiron', 'Noto Serif KR', serif; font-weight: 900; font-size: 27px; }
-.tj-zodiac p { margin: 4px 0 0; font-family: 'hz-gowun', serif; font-size: 18px; line-height: 1.4; color: #2f2821; word-break: keep-all; }
-.pg[data-program='housing-tojeong'] .tj-result .pg-actions { margin-top: auto; } /* 디자인 고르기를 뺐다(12-07) — 버튼 줄은 패널 맨 아래 그대로 */
-
-/* ── 저장 — 칸은 먹 테 네모 ── */
-.pg[data-program='housing-tojeong'] .pg-card { border-radius: 0; border: 1.5px solid var(--tj-ink); background: rgba(255, 251, 240, 0.55); box-shadow: inset 0 0 0 4px rgba(255, 251, 240, 0.55), inset 0 0 0 5px rgba(30, 26, 22, 0.25); }
-.pg[data-program='housing-tojeong'] .pg-qr-code { border-radius: 0; }
-.pg[data-program='housing-tojeong'] .pg-qr-text { font-size: 17px; }
-.pg[data-program='housing-tojeong'] .pg-qr-text b,
-.pg[data-program='housing-tojeong'] .pg-print b { font-family: 'hz-songmyung', serif; font-weight: 400; font-size: 22px; }
-.pg[data-program='housing-tojeong'] .pg-print p { font-size: 17px; }
-
-/* ── 창(체험을 마칠까요? · 도움말) ── */
-.pg[data-program='housing-tojeong'] .pg-modal > * { border-radius: 0; }
+.tj-verse-hanja { font-family: 'hz-chiron', 'Noto Serif KR', serif; font-weight: 900; font-size: 40px; line-height: 1.12; letter-spacing: 0.06em; color: var(--tj-ink, #1e2b2f); white-space: nowrap; }
+.tj-verse-reading { font-family: var(--ha-serif, serif); font-weight: 600; font-size: 19px; color: var(--tj-red, #a33a2c); }
+.pg[data-program='housing-tojeong'] .tj-result .hp-advice { gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.pg[data-program='housing-tojeong'] .tj-result .hp-advice small { justify-self: start; padding: 0; background: none; color: var(--ha-accent); font-family: var(--ha-sans); font-size: 14px; font-weight: 700; letter-spacing: 0.12em; }
+.pg[data-program='housing-tojeong'] .tj-result .hp-advice p { font-family: var(--ha-serif); font-size: 20px; font-weight: 600; line-height: 1.5; letter-spacing: -0.02em; }
+/* 띠 칸 — 인화물 띠 칸과 같은 그림 · 풀이. 그림은 가장자리를 흐려 종이에 번진 것처럼 */
+.tj-zodiac { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: center; padding: 10px 14px; border: 1px solid var(--ha-line, #d9cfbd); background: var(--ha-mat, #fffdf8); }
+.tj-zodiac img { width: 120px; height: 120px; object-fit: cover; mix-blend-mode: multiply; -webkit-mask-image: radial-gradient(circle, #000 58%, transparent 74%); mask-image: radial-gradient(circle, #000 58%, transparent 74%); }
+.tj-zodiac small { display: block; font-family: var(--ha-sans, sans-serif); font-size: 14px; font-weight: 700; letter-spacing: 0.12em; color: var(--tj-red, #a33a2c); }
+.tj-zodiac strong { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-family: var(--ha-serif, serif); font-size: 26px; font-weight: 700; line-height: 1.25; color: var(--tj-ink, #1e2b2f); }
+.tj-zodiac strong b { display: inline-grid; place-items: center; width: 34px; height: 34px; background: var(--tj-red, #a33a2c); color: #fbf7ee; font-family: 'hz-chiron', 'Noto Serif KR', serif; font-weight: 900; font-size: 25px; }
+.tj-zodiac p { margin: 4px 0 0; font-family: var(--ha-sans, sans-serif); font-size: 17px; line-height: 1.45; color: #3a3a36; word-break: keep-all; }
+.pg[data-program='housing-tojeong'] .tj-result .pg-actions { margin-top: auto; }

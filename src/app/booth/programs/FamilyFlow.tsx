@@ -69,7 +69,7 @@ export function FamilyFlow({ ctx }: { ctx: FlowCtx }) {
         />
       )}
       {step === 'result' && made && (
-        // 목업 family-result — 왼쪽 펼친 옛 앨범(10년 뒤 큰 사진 · 오늘 작은 사진 · 한 줄 · 창작 안내), 오른쪽 디자인 두 장(앨범 · 우리 집 액자)
+        // 결과 — 왼쪽 종이 한 쪽(10년 뒤 큰 사진 · 오늘 작은 사진 · 한 줄 · 창작 안내), 오른쪽 디자인 두 장(앨범 · 표지) — 2026-12-07 A안
         <Split
           className="pg-result hf-result"
           visual={

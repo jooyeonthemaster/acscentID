@@ -10,7 +10,7 @@
 
 import { cutoutWebcamPerson, warmupWebcamCutout } from '@/lib/funground/cutout'
 
-// 인화 틀(movein-print.ts — 사진 칸 가로:세로 약 0.85, 위 30% 기준으로 잘라 넣음)에 맞춘 비율 — 2:3 이면 아래에 선 사람이 잘렸다
+// 인화 틀(movein-print.ts — 사진 칸 가로:세로 0.8 · 0.89, 위 30% 기준으로 잘라 넣음)에 맞춘 비율 — 2:3 이면 아래에 선 사람이 잘렸다
 export const MOVEIN_W = 1200
 export const MOVEIN_H = 1500
 

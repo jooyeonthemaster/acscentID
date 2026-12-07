@@ -109,6 +109,15 @@
 - 데모 주소는 발주처에 보낸 운영계획(안)에 링크로 들어가 있어 바꾸지 않았다(`/booth-demo/housing`, `mode=housing-tojeong`).
 - 영업용 데모 랜딩(`/booth-demo`, `BoothDemoLanding.tsx`)의 「주거복지 · 공공 행사」 묶음(10-26 제안서 — MOVE IN! · 2046! · 과거로의 여행)은 이 행사 구성과 따로라 그대로 뒀다.
 
+### 4종 디자인 통일 — A안 「에디토리얼」 (2026-12-07 밤, 사용자 결정)
+- 사용자 「프로그램 간 디자인 통일성 · 더 세련되게」 → 목업 세 안(A 에디토리얼 · B 밝은 미니멀 · C 지붕 컬러 블록) 중 **A안**. 4종을 같은 종이 · 같은 활자 · 같은 틀로, 프로그램 색은 하나씩만.
+  - 공통: 종이 `#F6F1E7` · 매트 `#FFFDF8` · 먹 `#1E2B2F` · 흐린 글 `#6B6255` · 가는 줄 `#D9CFBD`. 모서리는 모두 각지게, 사진은 흰 매트 액자(14px). 활자 — 워드마크 Cormorant Garamond 600(「!」만 프로그램 색) · 한글 제목 마루부리 · 정보 · 버튼 Pretendard · 숫자 Cormorant 기울임.
+  - 프로그램 색: 토정비결 인주 `#A33A2C` · MOVE IN! 쪽빛 `#2E6A96` · FAMILY! 테라코타 `#B0582E` · ROOM! 세이지 `#48654F`. 머리줄 오른쪽 「AI 체험존 · 01~04 / 04」, 첫 화면 「01 — 주거복지 AI 토정비결」 같은 번호 이름.
+- 부스 3종 화면: 공통 틀 `src/app/booth/programs/housing-theme.css`(ProgramApp 이 프로그램 CSS 보다 먼저 싣는다) + 프로그램 파일에는 색 · 번호 · 고유 요소만(`housing-tojeong.css` 띠 한자 · 괘사 · 띠 칸, `housing-movein.css` 집 6칸 · 축하 한 줄, `housing-family.css` 촬영 아래 한 줄 · 결과 종이 한 쪽). 예전 꾸밈(토정비결 한지 · 실 매듭 · 광곽 · 판심 · 도장, MOVE IN! 참나무 책상 · 손그림 · 구름, FAMILY! 탁자 · 가죽 앨범 · 손글씨)은 뺐다. `data-quiet` 고정 배치(앞으로 버튼 971, 611 · 260×64)는 그대로 — 3종 모든 단계에서 확인, 스크롤 없음.
+- 인화물: MOVE IN! · FAMILY! 를 A안으로 다시 그렸다 — 공통 도구 `housing-print-kit.ts`(종이 · 매트 액자 · 워드마크 · 머리줄 · 색 띠). `movein-print.ts` ① 입주 기념 액자(가운데 워드마크 · 4:5 매트 사진 · 「입주를 축하합니다」 · 한 줄 · 아래 쪽빛 띠에 집 이름) ② 표지(위 쪽빛 띠 · 매트 사진 · Welcome Home · 한 줄 · 날짜). `family-print.ts` ① 앨범(큰 2036 · 작은 2026 · 「10년 뒤에도 우리 집에서 함께해요」 · 2026 → 2036 · 아래 테라코타 띠에 창작 안내) ② 표지(위 테라코타 띠 · 큰 2036 · 「10년 뒤 우리 가족」 · 작은 2026 · 창작 안내). 디자인 이름 「우리 집 프레임」 · 「우리 집 액자」 → 「표지」. 인화 글꼴 묶음(`housing-fonts.ts`)은 둘 다 Cormorant · Cormorant 기울임 · 마루부리 · Pretendard. **토정비결 인화는 목판본 그대로**.
+- ROOM! 키오스크: `src/app/kiosk/experience/expansion/housing-room.css` 를 같은 틀로 — 첫 화면은 목업대로 체험존 번호 → 매트 액자 그림 → 「04 — 우리 집 향 처방」 → ROOM! → 제목 → 줄 친 세 단계 → 각진 세이지 버튼, 머리는 종이 위 가는 줄 · 각진 아이콘, 그림 카드는 매트 칸 · 고르면 세이지 안쪽 테, 결과는 매트 액자 그림 + 가는 줄 처방전(유리 판 · 네이비 띠 · 알약 버튼 · 오목한 처방전 뺌). 560×996 · 600×1067 · 622×996 에서 스크롤 없음.
+- 그림: FAMILY! 첫 화면 예시 `public/assets/booth-programs/housing-family.webp` 를 새 인화 두 장으로, 데모 카드 `tojeong.webp` · `movein.webp` · `family.webp`(첫 화면) · `room.webp` · `print-movein.webp` · `print-family.webp` · `tojeong-robot.webp`(같은 자리 x 157 · y 209 · 327×184)를 새 화면으로 다시 만들었다. 카드 색(`housing-demo.ts`)과 운영 카드 색(`catalog.ts` MOVE IN! · 토정비결)도 프로그램 색으로.
+
 ### FAMILY! — 어른 얼굴에 원본 얼굴 75% 섞기 (2026-12-07 밤, 사용자 결정)
 - 얼굴 일관성 조사(생성 뒤 원본 얼굴을 다시 덮는 방식이 우리 부스에 맞다) → 시험(`design-review/family-faceblend-test-20261207/`): Gemini 3 Pro 나이 들기 결과의 어른 얼굴에 원본 얼굴을 50 · 75 · 100% — **75%** 가 가장 자연스러움(어른 얼굴 21개 ArcFace 0.719 → 0.778, 추정 나이 +6.0 → +2.7세 — 10년은 흰머리 · 머리 모양 · 분위기로 남는다). 사용자 결정.
 - `src/app/booth/programs/family-faceblend.ts` `blendAdultFaces(future, now, heads)` — 기기 안에서: MediaPipe 478점(`face-detect.ts faceLandmarks`) → 찍은 얼굴은 서버 사람 읽기 머리 상자(`StripResponse.heads` — FAMILY! 만, 상자 · 나이)로, 생성 얼굴과는 **SFace 특징값**으로 짝짓기(AI 가 자리를 바꿔 그리기도 해 왼쪽부터 순서로는 남편 얼굴이 아내에게 섞였다) → 어른(18+)만 5점 닮음 변환으로 옮기고 → 두 얼굴 윤곽이 겹치는 곳만 부드럽게 → 빛 · 색은 생성 사진, 세부만 원본(주파수 나누기) → 75%. 아이는 섞지 않는다. 얼굴 수가 다르거나 특징값 유사도 0.45 미만이면 그 사람은 그대로, 실패하면 AI 사진 그대로.

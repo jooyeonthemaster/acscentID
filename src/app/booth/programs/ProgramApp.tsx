@@ -39,6 +39,7 @@ import { LaterFlow, LaterStart } from './LaterFlow'
 import { CheeseFlow, CheeseStart } from './CheeseFlow'
 import './programs.css'
 import './housing-fonts.css'
+import './housing-theme.css' // 주거복지대전 4종 공통 A안 「에디토리얼」(2026-12-07) — 프로그램 파일보다 먼저
 import './housing-tojeong.css'
 import './housing-movein.css'
 import './housing-2046.css'

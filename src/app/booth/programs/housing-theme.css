@@ -1,0 +1,128 @@
+/* 주거복지대전 AI 체험존 공통 화면 — 2026-12-07 사용자 결정 A안 「에디토리얼」
+   (목업 design-review/housing-unified-design-20261207/A안_에디토리얼.png): 한 권의 잡지처럼 — 아이보리 종이 · 명조 제목 · 흰 매트 액자 사진 · 모서리 없는 네모 단추.
+   네 프로그램(토정비결 · MOVE IN! · FAMILY! 포토부스, ROOM! 키오스크는 housing-room.css)이 같은 종이 · 같은 활자 · 같은 자리를 쓰고, 색 하나(--ha-accent)만 다르다.
+   글꼴(housing-fonts.css, 모두 저장소 파일): 제목 hz-maru(마루부리) · 본문 · 단추 Pretendard · 라틴 워드마크 · 숫자 hz-cormorant(이탤릭 hz-cormorant-i). 토정비결 한자는 hz-chiron.
+   programs.css 의 주거복지대전 고정 배치(data-quiet — 앞으로 버튼 x 971 · y 611 · 260×64)는 그대로 두고 겉만 입힌다. 프로그램 파일(housing-*.css)이 뒤에서 색 · 고유 요소를 덮는다. */
+
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) {
+  --ha-paper: #f6f1e7; --ha-paper-hi: #fbf8f1; --ha-mat: #fffdf8; --ha-ink: #1e2b2f; --ha-muted: #6b6255; --ha-line: #d9cfbd; --ha-line-strong: #bdb19c;
+  --ha-serif: 'hz-maru', 'Noto Serif KR', serif; --ha-sans: 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
+  --ha-latin: 'hz-cormorant', 'Cormorant Garamond', Georgia, serif; --ha-latin-i: 'hz-cormorant-i', Georgia, serif;
+  --ha-accent: #1e2b2f; --ha-bang: 0em; --ha-index: ''; --ha-label: '';
+  --pg-bg: var(--ha-paper); --pg-bg-image: none; --pg-ink: var(--ha-ink); --pg-muted: var(--ha-muted); --pg-accent: var(--ha-accent); --pg-on-accent: #fbf7ee;
+  --pg-surface: var(--ha-paper-hi); --pg-line: var(--ha-line); --pg-radius: 0px;
+  --pg-head: var(--ha-serif); --pg-display: var(--ha-latin); --pg-display-weight: 600; --pg-script: var(--ha-latin-i);
+  --pg-photo-border: none; --pg-photo-shadow: 0 1px 0 var(--ha-line), 0 10px 24px rgba(60, 45, 25, 0.14);
+  font-family: var(--ha-sans); color: var(--ha-ink);
+}
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-stage { background: var(--ha-paper); font-family: var(--ha-sans); }
+
+/* ── 윗줄 — 처음으로 · 워드마크 · 이름 · 「AI 체험존 0N / 04」 · 단계 · 도움말, 아래 가는 선 ── */
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-top { height: 64px; padding: 0 28px; gap: 18px; background: var(--ha-paper); border-bottom: 1px solid var(--ha-line); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-icon-btn { min-height: 56px; padding: 0 6px; gap: 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-family: var(--ha-sans); font-size: 16px; font-weight: 500; color: var(--ha-ink); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-top > .pg-icon-btn:last-child { margin-left: auto; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-top-mid { position: static; align-self: center; align-items: baseline; gap: 12px; padding: 0 0 0 18px; border-left: 1px solid var(--ha-line); background: none; box-shadow: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-top-mid::after { content: var(--ha-index); margin-left: auto; align-self: center; font-family: var(--ha-sans); font-size: 13px; font-weight: 500; letter-spacing: 0.2em; color: var(--ha-muted); white-space: nowrap; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-top-name { font-family: var(--ha-serif); font-size: 17px; font-weight: 600; color: var(--ha-ink); letter-spacing: -0.01em; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-top::before,
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-top::after { content: none; }
+/* 워드마크 — 같은 활자, 느낌표만 프로그램 색(글자 칸 오른쪽 끝 --ha-bang 만 칠한다) */
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-wordmark { display: inline-block; font-family: var(--ha-latin); font-weight: 600; font-style: normal; line-height: 1; letter-spacing: 0.01em; padding: 0; color: transparent; -webkit-text-fill-color: transparent; background: linear-gradient(90deg, var(--ha-ink) calc(100% - var(--ha-bang)), var(--ha-accent) calc(100% - var(--ha-bang))); -webkit-background-clip: text; background-clip: text; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-wordmark--sm { font-size: 30px; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-wordmark--xl { font-size: 84px; }
+/* 단계 — 알약 대신 글자: 이탤릭 숫자 · 지금 단계는 프로그램 색 밑줄 */
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-dots { gap: 22px; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-dots li { height: 40px; padding: 0 2px; gap: 7px; border-radius: 0; background: none; box-shadow: none; font-family: var(--ha-sans); font-size: 15px; font-weight: 500; color: var(--ha-muted); border-bottom: 2px solid transparent; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-dots li::before { content: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-dots li i { width: auto; height: auto; border: 0; border-radius: 0; background: none; font-family: var(--ha-latin-i); font-style: normal; font-size: 21px; font-weight: 500; color: inherit; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-dots li[data-state='active'] { background: none; color: var(--ha-ink); font-weight: 700; border-bottom-color: var(--ha-accent); box-shadow: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-dots li[data-state='active'] i { color: var(--ha-accent); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-dots li[data-state='done'] { color: var(--ha-ink); }
+
+/* ── 패널 · 글 ── */
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-panel { background: var(--ha-paper-hi); border: 1px solid var(--ha-line); border-radius: 0; box-shadow: none; isolation: auto; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-panel::before { content: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-head h2 { font-family: var(--ha-serif); font-size: 32px; font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; color: var(--ha-ink); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-head p { font-family: var(--ha-sans); font-size: 17px; font-weight: 400; color: var(--ha-muted); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-warn { border-radius: 0; background: #f8ecd2; color: #5e4612; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-error-text { color: #a33a2c; }
+
+/* ── 단추 — 모서리 없는 네모. 앞으로는 프로그램 색, 보조는 먹 테 ── */
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-btn { border-radius: 0; font-family: var(--ha-sans); font-weight: 700; letter-spacing: -0.01em; box-shadow: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-btn--accent { background: var(--ha-accent); border-color: var(--ha-accent); color: var(--pg-on-accent); box-shadow: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-btn--line { background: transparent; border: 1.5px solid rgba(30, 43, 47, 0.55); color: var(--ha-ink); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-btn:disabled { opacity: 0.4; box-shadow: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-btn > span[aria-hidden='true'] { font-family: var(--ha-sans); font-weight: 400; }
+
+/* ── 사진 — 흰 매트 액자(카메라 · 찍은 사진 · 만드는 중 · 시작 예시 · 인화 미리보기) ── */
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) :is(.pg-cam, .pg-photo-frame) { border: 14px solid var(--ha-mat); border-radius: 0; outline: 0; background: #22272a; box-shadow: var(--pg-photo-shadow); padding: 0; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) :is(.pg-cam, .pg-photo-frame)::after { content: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) :is(.pg-cam, .pg-photo-frame) img { border-radius: 0; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-cam-ready,
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-cam figcaption { border-radius: 0; background: rgba(30, 43, 47, 0.7); color: #fbf7ee; font-family: var(--ha-sans); font-size: 14px; font-weight: 500; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-cam-retake { border-radius: 0; background: rgba(251, 248, 241, 0.94); color: var(--ha-ink); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-guide--group { border-radius: 0; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-count { font-family: var(--ha-latin); font-weight: 600; color: #fff; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.45); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-scan > i { border-radius: 0; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-print-preview img { border: 12px solid var(--ha-mat); border-radius: 0; outline: 0; box-shadow: 0 1px 0 var(--ha-line), 0 14px 32px rgba(60, 45, 25, 0.2); }
+
+/* ── 시작 — 왼쪽 매트 액자 예시, 오른쪽 「0N — 이름」 · 워드마크 · 제목 · 세 단계(이탤릭 숫자 · 가는 줄) · 단추 ── */
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-visual { margin: 0; padding: 22px 6px 22px 20px; align-items: stretch; background: none; transform: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-visual::before,
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-visual::after { content: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-intro { flex: 1; height: auto; border: 16px solid var(--ha-mat); border-radius: 0; outline: 0; padding: 0; background: var(--ha-mat); overflow: hidden; box-shadow: var(--pg-photo-shadow); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-intro::before,
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-intro::after { content: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-intro img { position: static; width: 100%; height: 100%; padding: 0; object-fit: cover; object-position: center; object-view-box: none; box-shadow: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-intro figcaption { left: 12px; top: 12px; right: auto; bottom: auto; width: auto; height: auto; padding: 5px 10px; border: 0; border-radius: 0; background: rgba(251, 248, 241, 0.92); color: var(--ha-muted); font-family: var(--ha-sans); font-size: 13px; font-weight: 500; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-intro figcaption::before,
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-intro figcaption::after { content: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-script { display: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-panel { position: relative; justify-content: flex-start; align-items: stretch; gap: 16px; padding: 34px 24px 22px 32px; text-align: left; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-panel::before { content: var(--ha-label); position: static; display: block; margin: 0 0 -4px; font-family: var(--ha-sans); font-size: 14px; font-weight: 700; letter-spacing: 0.14em; color: var(--ha-accent); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-wordmark--xl { display: inline-block; margin: 0; align-self: flex-start; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-wordmark--xl::after { content: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-headline { position: static; width: auto; margin: 2px 0 0; text-align: left; font-family: var(--ha-serif); font-size: 31px; font-weight: 600; line-height: 1.38; letter-spacing: -0.02em; color: var(--ha-ink); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-flow-steps { position: static; width: auto; display: flex; flex-direction: column; gap: 0; margin: 6px 0 0; border-top: 1px solid var(--ha-line); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-flow-steps li { display: flex; align-items: center; justify-content: flex-start; gap: 16px; padding: 11px 2px; border: 0; border-bottom: 1px solid var(--ha-line); border-radius: 0; background: none; box-shadow: none; text-align: left; font-family: var(--ha-sans); font-size: 18px; font-weight: 500; letter-spacing: -0.01em; color: var(--ha-ink); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-flow-steps i { display: inline; width: 22px; height: auto; border: 0; border-radius: 0; background: none; font-family: var(--ha-latin-i); font-style: normal; font-size: 26px; font-weight: 500; line-height: 1; color: var(--ha-accent); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-start .pg-panel > .pg-btn--hero { position: static; margin-top: auto; align-self: flex-end; width: 260px; height: auto; min-height: 64px; padding: 0 20px; justify-content: space-between; background: var(--ha-accent); color: var(--pg-on-accent); font-size: 21px; box-shadow: none; }
+
+/* ── 고르기(사진 프로그램 옵션) — 매트 칸 · 고르면 프로그램 색 테 ── */
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-group legend { margin-bottom: 8px; font-family: var(--ha-sans); font-size: 15px; font-weight: 700; letter-spacing: 0.06em; color: var(--ha-muted); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-group--tiles .pg-opt { padding: 8px 8px 10px; gap: 8px; border: 1px solid var(--ha-line); border-radius: 0; background: var(--ha-mat); box-shadow: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-group--tiles .pg-opt-img { border-radius: 0; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-group--tiles .pg-opt-label { padding: 0 4px; font-family: var(--ha-sans); font-size: 17px; font-weight: 600; letter-spacing: -0.02em; color: var(--ha-ink); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-group--tiles .pg-opt[aria-checked='true'] { border-color: var(--ha-accent); background: var(--ha-mat); box-shadow: inset 0 0 0 2px var(--ha-accent); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-opt-check { width: 28px; height: 28px; top: 12px; right: 12px; border: 0; border-radius: 0; background: var(--ha-accent); color: #fff; }
+
+/* ── 만드는 중 ── */
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-progress-track { stroke: var(--ha-line); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-progress span { font-family: var(--ha-sans); font-size: 16px; font-weight: 400; color: var(--ha-muted); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .hp-elapsed { font-family: var(--ha-latin) !important; font-weight: 600 !important; font-size: 92px !important; color: var(--ha-accent) !important; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .hp-elapsed span { font-family: var(--ha-sans); font-size: 24px; font-weight: 500; color: var(--ha-ink); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-stages { gap: 0; border-top: 1px solid var(--ha-line); border-bottom: 1px solid var(--ha-line); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-stages li { padding: 12px 6px 10px; word-break: keep-all; font-family: var(--ha-sans); font-size: 16px; font-weight: 600; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-stages li + li { border-left: 1px solid var(--ha-line); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-stages i { border-radius: 0; font-family: var(--ha-latin); font-style: normal; font-size: 17px; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-generating .pg-panel > .pg-btn--wide.pg-btn--line { margin-top: auto; min-height: 64px; }
+
+/* ── 결과 · 저장 ── */
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-result .pg-head { text-align: left; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-designs { gap: 16px; padding: 0; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-design { gap: 8px; padding: 12px 10px 10px; overflow: visible; border: 1px solid var(--ha-line); border-radius: 0; background: var(--ha-mat); box-shadow: none; font-family: var(--ha-sans); font-size: 16px; font-weight: 600; color: var(--ha-ink); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-design img { margin: 0; border-radius: 0; box-shadow: 0 4px 10px rgba(60, 45, 25, 0.18); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-design span { display: block; width: auto; height: auto; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-design[aria-checked='true'] { border-color: var(--ha-accent); background: var(--ha-mat); color: var(--ha-ink); box-shadow: inset 0 0 0 2px var(--ha-accent); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-design i { right: 8px; top: 8px; width: 28px; height: 28px; border: 0; border-radius: 0; background: var(--ha-accent); box-shadow: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-card { border: 1px solid var(--ha-line); border-radius: 0; background: var(--ha-mat); box-shadow: none; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-qr-code { border-radius: 0; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) :is(.pg-qr-text, .pg-print p) { font-family: var(--ha-sans); font-size: 16px; }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) :is(.pg-qr-text b, .pg-print b) { font-family: var(--ha-serif); font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: var(--ha-ink); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-print svg { color: var(--ha-accent); }
+
+/* ── 창(체험을 마칠까요? · 도움말) ── */
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-modal > *,
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-modal-card { border-radius: 0; background: var(--ha-paper-hi); font-family: var(--ha-sans); }
+.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-modal-card h3 { font-family: var(--ha-serif); font-weight: 700; letter-spacing: -0.02em; color: var(--ha-ink); }
+
