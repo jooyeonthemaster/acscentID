@@ -825,8 +825,7 @@ export const PROGRAMS: ProgramDef[] = [
     generating: { title: '올해 우리 집 운을\n풀고 있어요', sub: '명당에 우리 집을 짓고, 올해 우리 집 괘를 풀고 있어요', stages: ['괘 짓기', '명당 우리 집 짓는 중', '토정비결 완성'] },
     result: { title: '2027 우리 집 토정비결', sub: '인화할 디자인을 골라 주세요' },
     save: { title: '토정비결을 가져가세요', sub: '4×6 사진으로 인화하고, QR로 휴대폰에도 저장해요' },
-    creative: '옛 토정비결 형식을 빌려 재미로 보는 풀이예요',
-    intro: '/assets/booth-programs/housing-tojeong.webp', script: '2027 丁未年', designs: ['목판본', '산가지 괘'],
+    intro: '/assets/booth-programs/housing-tojeong.webp', script: '2027 丁未年', designs: ['목판본', '산가지 괘'], // 부스는 목판본만(12-07) — 산가지 괘는 고르기 화면 없이 코드만
     card: { tag: '土亭秘訣', desc: '띠와 살고 싶은 명당을 고르고 한 컷 — 명당 우리 집 사진, 올해 우리 집 괘와 운, 띠 그림과 새해 덕담을 4×6 토정비결로.', color: '#9b2d24', badges: ['AI 합성', '토정비결', '4×6 인화', 'QR'] },
   },
   // ───── 주거복지대전 미래가족 상상(운영계획(안) 2026-11-27) — 가족이 함께 한 컷 → 10년 뒤 우리 집 거실 가족사진(나이 들기 엔진) → 4×6 · QR ─────

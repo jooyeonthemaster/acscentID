@@ -46,7 +46,7 @@ test('정책 없음 — 흐름 · 서버 · 인화 · 화면 코드와 프로그
   const words = [program.name, program.headline, program.lead, program.generating.sub, program.save.title, program.save.sub, program.creative, program.card?.desc, ...(program.card?.badges ?? [])].join(' ')
   assert.doesNotMatch(words, /정책|마이홈|처방|공식 안내/)
   // 인화물에 QR 이 없다 — 저장 단계는 다른 포토부스처럼 SaveStep 기본(고른 인화 원판 → 폰 저장 QR)
-  assert.match(code('src/app/booth/programs/TojeongFlow.tsx'), /<SaveStep ctx=\{ctx\} image=\{made\.prints\[design\]\} \/>/)
+  assert.match(code('src/app/booth/programs/TojeongFlow.tsx'), /<SaveStep ctx=\{ctx\} image=\{made\.print\} \/>/)
   assert.doesNotMatch(code('src/app/booth/programs/tojeong-print.ts'), /qr/i)
 })
 
@@ -165,6 +165,10 @@ test('합성 장면 — 명당마다 다르고, HOME FIT!(실내) 장면과 다�
     assert.match(p, /in Korea/)
   }
   assert.match(prompts[0], /mountain ridge rises right behind/)
+  // 12-07 사용자 지시 — 명당 둘레가 잘 보이는 넓은 풍경(사람은 화면 높이 절반쯤), 사통팔달도 도시 길가가 아니라 사방으로 트인 길이 내려다보이게
+  for (const p of prompts) { assert.match(p, /wide establishing shot/); assert.match(p, /40–50% of the picture height/) }
+  assert.doesNotMatch(prompts[2], /bus stop|boulevard|crosswalk/)
+  assert.match(prompts[2], /spread out in every direction/)
   assert.match(prompts[0], /stream flows in front/)
   assert.notEqual(prompts[0], buildHomeScenePrompt({ age: 'youth', household: 'single', concern: 'cost', style: 'quiet' }))
   assert.match(buildTojeongScenePrompt(a(), 3), /all 3 real people/)
@@ -183,12 +187,17 @@ test('등록 — 프로그램 · 운영 모드 · 이용권 · 워터마크 · �
   // 받는 곳은 HOME FIT! 과 같은 모델 — 같은 문구
   assert.equal(program.consent?.find(([k]) => k === '받는 곳')?.[1], POLICY_CONSENT.find(([k]) => k === '받는 곳')?.[1])
   assert.match(consentLine(program.consent) ?? '', /Seedream/)
-  assert.match(program.creative ?? '', /재미로/)
   // 그림 파일
   for (const c of TOJEONG_QUESTIONS.flatMap((q) => q.choices)) if (c.image) assert.ok(existsSync(join(ROOT, 'public', c.image)), c.image)
   assert.ok(existsSync(join(ROOT, 'public', program.intro)), program.intro)
-  // A안 「옛 책 토정비결」 — 인화 두 가지 이름 · 한자 목판 글꼴(Chiron Sung HK 부분 글꼴)
+  // A안 「옛 책 토정비결」 — 부스는 목판본 하나만(12-07: 디자인 고르기 · 합성 표기 · 「재미로 보는 풀이」 한 줄 · 촬영 화면 동의 한 줄 없음)
   assert.deepEqual(program.designs, ['목판본', '산가지 괘'])
+  const flow = code('src/app/booth/programs/TojeongFlow.tsx')
+  assert.doesNotMatch(flow, /pg-designs|renderTojeongPrint\(program, 1|<Creative/)
+  assert.equal(program.creative, undefined)
+  const print = code('src/app/booth/programs/tojeong-print.ts')
+  assert.doesNotMatch(print, /AI가 만든 합성 사진|재미로 보는 풀이/)
+  assert.doesNotMatch(code('src/app/booth/programs/PhotoFlow.tsx'), /pg-consent-line|consentLine\(/)
   assert.ok(existsSync(join(ROOT, 'public/fonts/housing/chiron-sung-hk-tojeong.woff2')))
   // 화면이 이 프로그램을 연다
   const app = readFileSync(join(ROOT, 'src/app/booth/programs/ProgramApp.tsx'), 'utf8')

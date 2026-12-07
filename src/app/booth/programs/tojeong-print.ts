@@ -5,10 +5,10 @@
 // 2026-12-07 최종 견적(16판): 정책 장부 표 · 안내 · QR 을 빼고 그 자리에 「띠 칸」(띠 동물 수묵담채 + 띠 풀이 + 새해 덕담)을 넣었다
 //   (사용자가 고른 1안 — 목업 design-review/housing-tojeong-16pan-20261207/zodiac.jpg).
 //   ① 목판본 — 옛 책 한 쪽: 한지 · 먹 겹줄 광곽 · 왼쪽 끝 쪽빛 실 다섯 바늘 매듭. 왼쪽 위 겹줄 사진판, 오른쪽에 괘사를 큰 한자 두 줄(세로) + 붉은 한글 읽기,
-//      사진 아래 괘 뜻 · 올해 우리 집 운(풀이) · 붉은 도장 꼬리표(길한 것), 아래 띠 칸, 맨 아래 「재미로 보는 풀이」, 위 오른쪽 붉은 丁未 도장
+//      사진 아래 괘 뜻 · 올해 우리 집 운(풀이) · 붉은 도장 꼬리표(길한 것), 아래 띠 칸(광곽 바닥까지), 위 오른쪽 붉은 丁未 도장
 //   ② 산가지 괘 — 왼쪽 쪽빛 천 표지 띠 + 검은 제첨(土亭秘訣 세로 쪽지). 사진 옆에 上卦 · 中卦 · 下卦 산가지 셋 → 큰 가로 괘사 · 붉은 읽기 · 뜻 → 운 → 길한 것 → 띠 칸 → 「재미로 보는 풀이」
-// 넣는 것: 합성 사진(「AI가 만든 합성 사진」) + 2027 丁未年 · 날짜 + 괘사(한자 · 읽기 · 뜻) + 집 운(AI 또는 미리 쓴 글) + 띠 · 길한 것 + 띠 그림 · 띠 풀이 + 새해 덕담
-//          + 「옛 토정비결 형식을 빌려 재미로 보는 풀이예요」.
+// 넣는 것: 합성 사진 + 2027 丁未年 · 날짜 + 괘사(한자 · 읽기 · 뜻) + 집 운(AI 또는 미리 쓴 글) + 띠 · 길한 것 + 띠 그림 · 띠 풀이 + 새해 덕담.
+// 2026-12-07 사용자 지시로 「AI가 만든 합성 사진」 꼬리표 · 「옛 토정비결 형식을 빌려 재미로 보는 풀이예요」 한 줄도 뺐다. 부스에서는 ① 목판본만 쓴다(② 는 코드만 남김).
 // 넣지 않는 것: 주거복지 정책 · 마이홈포털 · 콜센터 · QR(2026-12-07 사용자 결정), 행사 이름 · 기관 로고.
 // 글꼴(housing-fonts) — 한자: hz-chiron(목판 명조) · 한글 제목 · 읽기 · 덕담: hz-songmyung · 본문: hz-gowun. 글이 길면 사진을 줄이고, 그래도 넘치면 글씨를 조금씩 줄인다(넘치지 않게).
 
@@ -192,14 +192,6 @@ function fitSize(ctx: Ctx, text: string, width: number, max: number, min: number
   return s
 }
 
-/** 맨 아래 한 줄 — 「재미로 보는 풀이」. 높이를 돌려준다 */
-const NOTE = '옛 토정비결 형식을 빌려 재미로 보는 풀이예요'
-function note(ctx: Ctx, cx: number, bottom: number, k: number, draw: boolean): number {
-  const h = 38 * k
-  if (draw) { ctx.font = body(400, 28 * k); ctx.fillStyle = MUTE; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(NOTE, cx, bottom - h * 0.24); ctx.textAlign = 'left' }
-  return h
-}
-
 /** 날짜(오늘) */
 const dateText = (d: Date) => `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`
 
@@ -228,10 +220,18 @@ function artPanel(ctx: Ctx, input: TojeongPrintInput, x: number, y: number, w: n
   const pad = 22
   // 잴 때는 그림을 가장 크게 잡는다(글 폭이 가장 좁아 줄 수가 가장 많다) — 그릴 때 그림이 작아지면 글 폭만 넓어진다
   const full = Math.min(Math.round(w * 0.38), 400)
-  const s = need ? full : Math.min(h - pad * 2, full)
-  const tx = x + pad + s + 32, tw = x + w - pad - 6 - tx
-  const t = panelText(ctx, input, tw, k)
-  if (need) return t.h + pad * 2
+  if (need) {
+    const t0 = panelText(ctx, input, x + w - pad - 6 - (x + pad + full + 32), k)
+    return t0.h + pad * 2
+  }
+  // 칸이 넉넉하면(사진을 3:2 로 줄여 띠 칸이 커졌을 때) 그림 · 글씨를 키운다 — 들어가는 가장 큰 배율(1.3 → 1)
+  let s = Math.min(h - pad * 2, full), tx = x + pad + s + 32, tw = x + w - pad - 6 - tx, t = panelText(ctx, input, tw, k), kk = k
+  for (const up of [1.3, 1.2, 1.1]) {
+    const s2 = Math.min(h - pad * 2, Math.round(full * Math.min(up, 1.15)))
+    const tx2 = x + pad + s2 + 32, tw2 = x + w - pad - 6 - tx2
+    const t2 = panelText(ctx, input, tw2, k * up)
+    if (t2.h + pad * 2 <= h) { s = s2; tx = tx2; tw = tw2; t = t2; kk = k * up; break }
+  }
   ctx.strokeStyle = INK
   ctx.lineWidth = 3.5; ctx.strokeRect(x, y, w, h)
   ctx.lineWidth = 1.2; ctx.strokeRect(x + 7, y + 7, w - 14, h - 14)
@@ -251,26 +251,26 @@ function artPanel(ctx: Ctx, input: TojeongPrintInput, x: number, y: number, w: n
   // 글 — 세로 가운데
   let cy = y + (h - t.h) / 2
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
-  ctx.font = song(34 * k); ctx.fillStyle = RED; ctx.fillText('올해 나의 띠', tx, cy + 34 * k * 0.92)
-  cy += 34 * k * 1.35
+  ctx.font = song(34 * kk); ctx.fillStyle = RED; ctx.fillText('올해 나의 띠', tx, cy + 34 * kk * 0.92)
+  cy += 34 * kk * 1.35
   // 띠 한자 — 붉은 네모(白文) + 띠 이름
   const g = t.titleS * 1.08
   ctx.fillStyle = RED; ctx.fillRect(tx, cy + t.titleS * 0.12, g, g)
   ctx.font = hanja(g * 0.8); ctx.fillStyle = PAPER; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
   ctx.fillText(input.zodiac.hanja, tx + g / 2, cy + t.titleS * 0.12 + g / 2 + 2)
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
-  ctx.font = song(t.titleS); ctx.fillStyle = INK; ctx.fillText(input.zodiac.label, tx + g + 18 * k, cy + t.titleS)
+  ctx.font = song(t.titleS); ctx.fillStyle = INK; ctx.fillText(input.zodiac.label, tx + g + 18 * kk, cy + t.titleS)
   cy += t.titleS * 1.25
-  ctx.font = body(400, 30 * k); ctx.fillStyle = BODY
-  t.descL.forEach((l, i) => ctx.fillText(l, tx, cy + 42 * k * (i + 0.76)))
-  cy += t.descL.length * 42 * k
+  ctx.font = body(400, 30 * kk); ctx.fillStyle = BODY
+  t.descL.forEach((l, i) => ctx.fillText(l, tx, cy + 42 * kk * (i + 0.76)))
+  cy += t.descL.length * 42 * kk
   if (t.adviceL.length) {
-    cy += 18 * k
+    cy += 18 * kk
     ctx.fillStyle = 'rgba(30,26,22,0.55)'
     for (let xx = tx + 4; xx < tx + tw; xx += 18) { ctx.beginPath(); ctx.arc(xx, cy, 2.4, 0, Math.PI * 2); ctx.fill() }
-    cy += 12 * k + 30 * k
-    ctx.font = song(36 * k); ctx.fillStyle = INK
-    t.adviceL.forEach((l, i) => ctx.fillText(l, tx, cy + 48 * k * (i + 0.2)))
+    cy += 12 * kk + 30 * kk
+    ctx.font = song(36 * kk); ctx.fillStyle = INK
+    t.adviceL.forEach((l, i) => ctx.fillText(l, tx, cy + 48 * kk * (i + 0.2)))
   }
   return h
 }
@@ -367,20 +367,21 @@ function drawWoodblock(ctx: Ctx, program: Pick<ProgramDef, 'name' | 'wordmark'>,
   //   글씨 배율 k(1 → 0.78)를 내려 가며 사진이 360 이상이 되는 첫 배율
   let k = 1
   let plan = layoutLeft(ctx, input, k, leftW)
-  let noteH = 0, photoH = 0, room = 0
+  let photoH = 0, room = 0
+  // 합성 사진은 3:2 그대로(명당 둘레 풍경이 양옆에서 잘리지 않게, 12-07), 찍은 사진으로 대신하면 얼굴 기준으로 560 까지
+  const maxPhoto = input.composed ? Math.round((leftW - 28) / 1.5) : 560
   for (const kk of [1, 0.95, 0.9, 0.86, 0.82, 0.78]) {
     k = kk
     plan = layoutLeft(ctx, input, k, leftW)
-    noteH = note(ctx, 0, 0, k, false)
     const need = Math.max(artPanel(ctx, input, L, 0, W, 0, k, true), 300 * k)
-    room = B - noteH - 18 * k - T - 28 - plan.fixed - 28 * k
-    photoH = Math.min(560, room - Math.max(need, 420 * k))
-    if (photoH < 360) photoH = Math.min(560, room - need)
+    room = B - T - 28 - plan.fixed - 28 * k
+    photoH = Math.min(maxPhoto, room - Math.max(need, 420 * k))
+    if (photoH < 360) photoH = Math.min(maxPhoto, room - need)
     if (photoH >= 360) break
   }
   photoH = Math.max(280, photoH)
   const panelTop = T + photoH + 28 + plan.fixed + 28 * k
-  const panelH = B - noteH - 18 * k - panelTop
+  const panelH = B - panelTop
 
   // 사진판 — 겹줄 먹 테두리
   const plateW = leftW, plateH = photoH + 28
@@ -389,17 +390,8 @@ function drawWoodblock(ctx: Ctx, program: Pick<ProgramDef, 'name' | 'wordmark'>,
   ctx.lineWidth = 1.5; ctx.strokeRect(L + 8, T + 8, plateW - 16, plateH - 16)
   drawCover(ctx, input.photo, input.composed ? null : input.focus, L + 14, T + 14, plateW - 28, photoH)
   ctx.lineWidth = 1.2; ctx.strokeRect(L + 14, T + 14, plateW - 28, photoH)
+  // 사진판 아래 「AI가 만든 합성 사진」 꼬리표는 2026-12-07 사용자 지시로 뺐다
   let y = T + plateH + 14 * k
-  if (input.composed) {
-    // 「AI가 만든 합성 사진」 — 사진판 아래 작은 먹 꼬리표
-    ctx.font = body(700, 26 * k)
-    const t = 'AI가 만든 합성 사진'
-    const tw = ctx.measureText(t).width + 26 * k
-    ctx.fillStyle = 'rgba(255,252,244,0.6)'; ctx.fillRect(L, y, tw, 42 * k)
-    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(L, y, tw, 42 * k)
-    ctx.fillStyle = INK; ctx.textBaseline = 'middle'; ctx.fillText(t, L + 13 * k, y + 22 * k); ctx.textBaseline = 'alphabetic'
-    y += 42 * k
-  }
   y += plan.gap
   // 괘 뜻 — 작은 풀이 글
   ctx.font = body(400, 27 * k); ctx.fillStyle = MUTE; ctx.textAlign = 'left'
@@ -426,7 +418,6 @@ function drawWoodblock(ctx: Ctx, program: Pick<ProgramDef, 'name' | 'wordmark'>,
 
   // 띠 칸 · 맨 아래 한 줄
   artPanel(ctx, input, L, panelTop, W, panelH, k, false)
-  note(ctx, (L + R) / 2, B, k, true)
 }
 
 /** ① 사진 아래 글(괘 뜻 · 운 · 꼬리표)의 높이 — 사진 높이를 정하려고 먼저 잰다 */
@@ -437,7 +428,7 @@ function layoutLeft(ctx: Ctx, input: TojeongPrintInput, k: number, w: number) {
   ctx.font = body(700, 38 * k)
   const fortune = wrap(ctx, input.fortune, w)
   const labels = stampLabels(ctx, input, 0, 0, w, k, false)
-  const fixed = 14 * k + (input.composed ? 42 * k : 0) + gap + meaning.length * 36 * k + gap + fortune.length * 52 * k + gap + labels
+  const fixed = 14 * k + gap + meaning.length * 36 * k + gap + fortune.length * 52 * k + gap + labels
   return { gap, meaning, fortune, fixed }
 }
 
@@ -572,13 +563,6 @@ function drawCountingRods(ctx: Ctx, program: Pick<ProgramDef, 'name' | 'wordmark
   ctx.strokeStyle = INK; ctx.lineWidth = 4.5; ctx.strokeRect(photoX, blockTop, photoW, blockH)
   ctx.lineWidth = 1.4; ctx.strokeRect(photoX + 8, blockTop + 8, photoW - 16, blockH - 16)
   drawCover(ctx, input.photo, input.composed ? null : input.focus, photoX + 13, blockTop + 13, photoW - 26, blockH - 26)
-  if (input.composed) {
-    const t = 'AI가 만든 합성 사진'
-    ctx.font = body(700, 24); const tw = ctx.measureText(t).width + 22
-    const tx = photoX + photoW - 13 - tw, ty = blockTop + blockH - 13 - 40
-    ctx.fillStyle = 'rgba(30,26,22,0.72)'; ctx.fillRect(tx, ty, tw, 40)
-    ctx.fillStyle = '#fbf5e8'; ctx.textBaseline = 'middle'; ctx.fillText(t, tx + 11, ty + 21); ctx.textBaseline = 'alphabetic'
-  }
 
   // 괘사 — 큰 가로 한자 · 붉은 읽기 · 뜻 · 점선
   let y = verseTop
@@ -604,8 +588,7 @@ function drawCountingRods(ctx: Ctx, program: Pick<ProgramDef, 'name' | 'wordmark
   // 길한 것 — 두 칸 두 줄
   y += luckyGrid(ctx, input, L, y, W, k, true) + 22 * k
   ctx.textAlign = 'left'
-  const noteH = note(ctx, cx0, B, k, true)
-  artPanel(ctx, input, L, y, W, B - noteH - 18 * k - y, k, false)
+  artPanel(ctx, input, L, y, W, B - y, k, false)
 }
 
 function rule(ctx: Ctx, l: number, r: number, y: number) {
@@ -622,8 +605,7 @@ function measureLower(ctx: Ctx, input: TojeongPrintInput, w: number, k: number) 
   const verseH = verseS * 1.12 + 48 * k * 1.3 + meaning.length * 38 * k + 16 * k + 22 * k
   const fortuneH = fortune.length * 50 * k + 14 * k + 16 * k
   const luckyH = luckyGrid(ctx, input, 0, 0, w, k, false) + 22 * k
-  const noteH = note(ctx, 0, 0, k, false) + 18 * k
-  return { verseS, meaning, fortune, total: verseH + fortuneH + luckyH + noteH }
+  return { verseS, meaning, fortune, total: verseH + fortuneH + luckyH }
 }
 
 /** ② 띠 · 길한 자리 · 길한 색 · 들이면 좋은 것 — 두 칸 두 줄, 칸보다 길면 글씨를 줄인다 */

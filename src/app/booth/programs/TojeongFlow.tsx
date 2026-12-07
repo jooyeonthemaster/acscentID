@@ -4,7 +4,7 @@
 // 주거복지 AI 토정비결(주거복지대전 로봇 부스, kind 'tojeong') — HOME FIT!(PolicyFlow)과 같은 뼈대, 겉은 「2027 정미년 우리 집 토정비결」.
 //   질문 5개(띠 · 나이대 · 함께 사는 사람 · 주거 고민 · 살고 싶은 명당, 한 화면에 하나 · 오른쪽 아래 「다음」) → 촬영(PhotoFlow CaptureStep, 「동의하고 촬영」)
 //   → 생성(「이 사진으로」를 누르면 명당 우리 집 합성 사진 /api/photobooth/tojeong-scene + 집 운 풀이 · 새해 덕담 /api/photobooth/housing-tojeong 10초 상한)
-//   → 결과(괘사 · 집 운 · 띠 칸 · 디자인 2종) → 저장(SaveStep — 다른 포토부스처럼 고른 인화 원판을 폰 저장 QR 로 · 4×6 인화).
+//   → 결과(괘사 · 집 운 · 띠 칸 · 목판본 미리보기 — 디자인 고르기 없음) → 저장(SaveStep — 다른 포토부스처럼 인화 원판을 폰 저장 QR 로 · 4×6 인화).
 // 2026-12-07(최종 견적 16판) 사용자 결정: 주거복지 정책 이야기는 전부 뺐다 — 정책 고르기 · 정책 목록 · 폰 정책 안내(hp=) · 인화물 QR 없음.
 // 합성 사진을 못 받으면 찍은 사진으로 — 손님을 막지 않는다. 답은 결과를 만드는 데만 쓰고 저장하지 않는다.
 
@@ -20,7 +20,7 @@ import { preloadVision } from '@/app/kiosk/experience/kx-vision'
 import { toRequestJpeg, type FlowCtx } from './flow'
 import { CaptureStep, SaveStep } from './PhotoFlow'
 import { loadTojeongPrintAssets, renderTojeongPrint } from './tojeong-print'
-import { Creative, PanelHead, Split, Stages, useElapsed } from './ui'
+import { PanelHead, Split, Stages, useElapsed } from './ui'
 import { loadImage } from './video'
 
 type Step = 'ask' | 'capture' | 'generating' | 'result' | 'save'
@@ -63,7 +63,8 @@ async function fetchScene(ctx: FlowCtx, answers: TojeongAnswers, shot: Shot, rea
 }
 
 interface Made {
-  prints: [string, string]
+  /** 4×6 원판 — 목판본 하나(2026-12-07 사용자 지시: 디자인 고르기 없음) */
+  print: string
   text: TojeongText
   engine: 'ai' | 'local'
   composed: boolean
@@ -79,7 +80,6 @@ export function TojeongFlow({ ctx }: { ctx: FlowCtx }) {
   const [reading, setReading] = useState<Promise<Read> | null>(null)
   const [scene, setScene] = useState<Promise<string | null> | null>(null)
   const [made, setMade] = useState<Made | null>(null)
-  const [design, setDesign] = useState<0 | 1>(0)
 
   // 사진 읽는 도구 · 글꼴 · 명당 그림을 미리 받아 둔다(첫 손님도 기다리지 않게)
   useEffect(() => {
@@ -126,12 +126,12 @@ export function TojeongFlow({ ctx }: { ctx: FlowCtx }) {
       {step === 'generating' && shots[0] && complete(answers) && (
         <Generate
           ctx={ctx} answers={answers} shot={shots[0]} shotUrl={shotUrls[0]!} reading={reading ?? readShot(shotUrls[0]!)} scene={scene ?? Promise.resolve(null)}
-          onDone={(m) => { setMade(m); setDesign(0); setStep('result'); ctx.onResult() }}
+          onDone={(m) => { setMade(m); setStep('result'); ctx.onResult() }}
           onBack={() => { setShot(0, null); setStep('capture') }}
         />
       )}
       {step === 'result' && made && complete(answers) && (
-        <Split className="pg-result hp-result tj-result" visual={<div className="pg-print-preview"><img src={made.prints[design]} alt="인화될 우리 집 토정비결" width={600} height={900} /></div>}>
+        <Split className="pg-result hp-result tj-result" visual={<div className="pg-print-preview"><img src={made.print} alt="인화될 우리 집 토정비결" width={600} height={900} /></div>}>
           <PanelHead title={program.result.title} />
           <section className="tj-verse" aria-label="올해 우리 집 괘">
             <p className="tj-verse-hanja" lang="zh-Hant">{verseOf(answers).hanja}</p>
@@ -142,30 +142,21 @@ export function TojeongFlow({ ctx }: { ctx: FlowCtx }) {
             <p>{made.text.fortune}</p>
           </section>
           <section className="tj-zodiac" aria-label="올해 나의 띠">
-            <img src={zodiacArt(answers.zodiac)} alt="" width={84} height={84} />
+            <img src={zodiacArt(answers.zodiac)} alt="" width={132} height={132} />
             <div>
               <small>올해 나의 띠</small>
               <strong><b lang="zh-Hant">{ZODIACS[answers.zodiac].hanja}</b>{ZODIACS[answers.zodiac].label}</strong>
               <p>{ZODIACS[answers.zodiac].line}</p>
             </div>
           </section>
-          <div className="pg-designs" role="radiogroup" aria-label="디자인">
-            {made.prints.map((src, i) => (
-              <button key={i} type="button" role="radio" aria-checked={design === i} className="pg-design" onClick={() => setDesign(i as 0 | 1)}>
-                <img src={src} alt="" width={120} height={180} />
-                <span>{program.designs[i]}</span>
-                {design === i && <i aria-hidden="true"><Check size={16} strokeWidth={3} /></i>}
-              </button>
-            ))}
-          </div>
           <div className="pg-actions">
             <button type="button" className="pg-btn pg-btn--line" onClick={ctx.requestHome}><Camera size={20} />처음부터</button>
             <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>
           </div>
         </Split>
       )}
-      {/* 저장 — 다른 포토부스처럼 고른 인화 원판을 올려 폰 저장 QR(정책 안내 없음) */}
-      {step === 'save' && made && <SaveStep ctx={ctx} image={made.prints[design]} />}
+      {/* 저장 — 다른 포토부스처럼 인화 원판을 올려 폰 저장 QR(정책 안내 없음) */}
+      {step === 'save' && made && <SaveStep ctx={ctx} image={made.print} />}
     </>
   )
 }
@@ -268,8 +259,9 @@ function Generate({ ctx, answers, shot, shotUrl, reading, scene, onDone, onBack 
           zodiac: { label: z.label, hanja: z.hanja }, lucky: luckyOf(answers.zodiac), fortune: text.fortune, advice: text.advice,
           art, zodiacLine: z.line,
         }
-        const prints: [string, string] = [renderTojeongPrint(program, 0, input), renderTojeongPrint(program, 1, input)]
-        if (!abort.signal.aborted) doneRef.current({ prints, text, engine: data.engine === 'ai' ? 'ai' : 'local', composed })
+        // 목판본 하나만(② 산가지 괘는 그리지 않는다 — tojeong-print.ts 에 코드는 남김)
+        const print = renderTojeongPrint(program, 0, input)
+        if (!abort.signal.aborted) doneRef.current({ print, text, engine: data.engine === 'ai' ? 'ai' : 'local', composed })
       } catch (cause) {
         if (abort.signal.aborted) return
         setError(cause instanceof Error ? cause.message : '토정비결을 만들지 못했어요.')
@@ -303,7 +295,6 @@ function Generate({ ctx, answers, shot, shotUrl, reading, scene, onDone, onBack 
         <p className="hp-elapsed">{elapsed}<span>초</span></p>
       </div>
       <Stages labels={program.generating.stages} active={stage} />
-      <Creative text={program.creative} />
     </Split>
   )
 }
