@@ -313,6 +313,10 @@ test('주거복지대전 촬영 화면 동의 안내 한 줄 — consent 데이�
     assert.equal(line.includes('Seedream'), id === 'housing-movein', `${id} 받는 곳`)
   }
   assert.match(readFileSync(join(process.cwd(), 'src/app/api/photobooth/program/route.ts'), 'utf8'), /'housing-movein': \[\['seedream-5-flash', \d+_000\], \['gemini-2\.5-flash-image'/)
+  // FAMILY!(우리 집 거실 'home')만 첫 모델 Nano Banana 2.1(2026-12-07) — ANSAN · LATER! 축제 판은 부스 공통 모델 그대로
+  const tc = readFileSync(join(process.cwd(), 'src/lib/booth/programs/timecapsule-server.ts'), 'utf8')
+  assert.match(tc, /const HOME_MODEL = 'google\/gemini-nano-banana-2\.1'/)
+  assert.match(tc, /\.\.\.\(variant === 'home' \? \{ model: HOME_MODEL \} : \{\}\)/)
   assert.equal(consentLine(undefined), null)
 })
 

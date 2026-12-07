@@ -98,6 +98,8 @@ export interface BoothImageOptions {
   imageSize?: '1K' | '2K'
   /** 첫 모델 · 예비 모델 기다리는 시간(ms) — 앞에 다른 호출이 있는 경로가 함수 시간(maxDuration) 안에 끝나게 */
   timeouts?: [number, number]
+  /** 이 호출만 다른 첫 모델(OpenRouter id) — 없으면 부스 공통(OPENROUTER_PHOTOBOOTH_MODEL · Gemini 3 Pro Image). FAMILY! 는 Nano Banana 2.1(2026-12-07) */
+  model?: string
   /** 단체 사진은 여러 사람의 얼굴 유지를 위해 같은 모델로 재시도한다. 기본은 빠른 예비 모델. */
   retryModel?: 'fast' | 'primary'
   /** 이 호출만 다른 키로(LATER! 일반판 — timecapsule-server.ts stripKey). 없으면 부스 전용 키 */
@@ -246,7 +248,7 @@ async function generateImage(content: Part[], label: string, options: BoothImage
 
   // 가끔 이미지 모델이 한참 멈춘다(운영에서 110초 넘게 걸린 적) — 손님이 오래 서 있지 않게 첫 시도는 짧게 끊고,
   // 한 번 더 시도한다. 둘 다 안 되면 호출한 화면에서 실패를 처리한다.
-  const primary = process.env.OPENROUTER_PHOTOBOOTH_MODEL || OPENROUTER_IMAGE_MODEL
+  const primary = options.model || process.env.OPENROUTER_PHOTOBOOTH_MODEL || OPENROUTER_IMAGE_MODEL
   // 2K 출력은 보통 25~35초(2026-10-02) — 첫 시도는 60초까지 기다린다
   const [firstWait, fallbackWait] = options.timeouts ?? [60_000, 45_000]
   const attempts: [string, number][] = [[primary, firstWait], [options.retryModel === 'primary' ? primary : FALLBACK_MODEL, fallbackWait]]
