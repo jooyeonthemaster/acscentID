@@ -159,7 +159,12 @@
 .kx-root[data-expansion='housing-scent'] .ex-frame:has(.ex-room-result) .ex-title { font-weight: 700; font-size: 38px; line-height: 1.25; letter-spacing: -.02em; }
 
 .kx-root[data-expansion='housing-scent'] .ex-room-result { display: grid; gap: 16px; margin: 0 4px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; }
+/* 스크롤 없는 한 화면이라(휠 · 터치 스크롤 막음) 향 이름이 두 줄이 되거나 화면이 낮으면 그림이 줄어 처방전은 늘 다 보이게(2026-12-08 — 622×996 에서 두 줄 이름이면 22px 잘렸다) */
+.kx-root[data-expansion='housing-scent'] .ex-frame:has(.ex-room-result) .ex-body { display: flex; flex-direction: column; }
+.kx-root[data-expansion='housing-scent'] .ex-frame:has(.ex-room-result) .ex-heading { flex: none; }
+.kx-root[data-expansion='housing-scent'] .ex-frame:has(.ex-room-result) .ex-room-result { flex: 0 1 auto; min-height: 0; grid-template-rows: minmax(0, auto) auto; }
 .kx-root[data-expansion='housing-scent'] .ex-room-art {
+  width: 100%; height: 100%; min-height: 0; max-height: 280px; object-fit: cover;
   aspect-ratio: 1.95 / 1; border-radius: 0; border: 12px solid var(--ha-mat); outline: 1px solid var(--ha-line); outline-offset: 0;
   box-shadow: 0 10px 24px rgba(60, 45, 25, .14);
 }
