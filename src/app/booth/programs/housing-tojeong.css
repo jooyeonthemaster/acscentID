@@ -1,4 +1,4 @@
-/* 로봇 AI 주거복지 토정비결(housing-tojeong) 화면 — A안 「옛 책 토정비결」(2026-12-03 승인 목업 design-review/housing-mockups-20261203/type-v3/tojeong-A-*.jpg).
+/* 주거복지 AI 토정비결(housing-tojeong) 화면 — A안 「옛 책 토정비결」(2026-12-03 승인 목업 design-review/housing-mockups-20261203/type-v3/tojeong-A-*.jpg).
    펼친 옛 책 한 벌: 한지 미색(섬유 결) · 먹 #1E1A16 · 인주 #B3261E · 바랜 쪽빛 실 #2E3A59.
    화면 전체를 먹 겹줄 광곽이 두르고, 왼쪽(선택지 · 사진)과 오른쪽(질문 · 버튼) 사이 접힘에 판심 계선 · 어미, 왼쪽 끝에 다섯 바늘 실 매듭.
    선택지는 괘 표의 칸처럼(가는 먹줄 칸 · 칸 사이 계선), 고르면 붉은 도장처럼. 버튼은 모서리 없는 네모(먹 · 인주).
@@ -181,9 +181,13 @@
 .pg[data-program='housing-tojeong'] .tj-result .hp-advice { gap: 6px; padding: 10px 0 10px; border: 0; border-top: 1.5px solid var(--tj-ink); border-bottom: 1px solid rgba(30, 26, 22, 0.35); border-radius: 0; background: transparent; }
 .pg[data-program='housing-tojeong'] .tj-result .hp-advice small { justify-self: start; padding: 2px 10px; background: var(--tj-red); color: #fbf0e0; font-family: 'hz-gowun', serif; font-size: 17px; font-weight: 700; }
 .pg[data-program='housing-tojeong'] .tj-result .hp-advice p { font-family: 'hz-gowun', serif; font-size: 19px; font-weight: 700; line-height: 1.45; }
-.pg[data-program='housing-tojeong'] .tj-result .hp-policies { gap: 6px; }
-.pg[data-program='housing-tojeong'] .tj-result .hp-policies li { font-family: 'hz-gowun', serif; font-size: 19px; font-weight: 700; }
-.pg[data-program='housing-tojeong'] .tj-result .hp-policies li::before { width: 28px; height: 28px; background: var(--tj-ink); color: var(--tj-paper-hi); font-family: 'hz-gowun', serif; font-size: 16px; font-weight: 700; }
+/* 띠 칸(2026-12-07 — 정책 목록 자리) — 인화물 띠 칸과 같은 그림 · 풀이. 그림은 가장자리를 흐려 한지에 번진 것처럼 */
+.tj-zodiac { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; padding: 4px 10px; border: 1.5px solid var(--tj-ink); box-shadow: inset 0 0 0 4px var(--tj-paper), inset 0 0 0 5px rgba(30, 26, 22, 0.45); }
+.tj-zodiac img { width: 84px; height: 84px; object-fit: cover; mix-blend-mode: multiply; -webkit-mask-image: radial-gradient(circle, #000 58%, transparent 74%); mask-image: radial-gradient(circle, #000 58%, transparent 74%); }
+.tj-zodiac small { display: block; font-family: 'hz-songmyung', serif; font-size: 17px; color: var(--tj-red); }
+.tj-zodiac strong { display: flex; align-items: center; gap: 8px; font-family: 'hz-songmyung', serif; font-size: 24px; font-weight: 400; line-height: 1.2; color: var(--tj-ink); }
+.tj-zodiac strong b { display: inline-grid; place-items: center; width: 28px; height: 28px; background: var(--tj-red); color: var(--tj-paper-hi); font-family: 'hz-chiron', 'Noto Serif KR', serif; font-weight: 900; font-size: 21px; }
+.tj-zodiac p { margin: 2px 0 0; font-family: 'hz-gowun', serif; font-size: 16px; line-height: 1.4; color: #2f2821; }
 .pg[data-program='housing-tojeong'] .tj-result .pg-designs { gap: 14px; margin-top: auto; }
 .pg[data-program='housing-tojeong'] .tj-result .pg-design { padding: 6px; gap: 4px; border: 1.5px solid rgba(30, 26, 22, 0.45); border-radius: 0; background: transparent; font-family: 'hz-songmyung', serif; font-size: 18px; font-weight: 400; }
 .pg[data-program='housing-tojeong'] .tj-result .pg-design img { width: 56px; height: 84px; border-radius: 0; box-shadow: 0 3px 8px rgba(30, 26, 22, 0.25); }

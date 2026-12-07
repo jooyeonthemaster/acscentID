@@ -101,6 +101,13 @@
 - 디자인 · 글꼴 개편(c1404af) 뒤 카드 그림을 다시 만들었다: 첫 화면은 운영 화면 캡처(1280×720 → 960×540, ROOM! 560×996 → 600×1067), 4×6 견본은 AI 가상 인물 시험 원판(토정비결 목판본은 QR 을 「QR」 상자로 가림).
 - 로봇 사진 `tojeong-robot.webp` 는 `homefit-robot-v2.webp` 의 얼굴 화면 자리(640×1157 판 기준 x 157~484 · y 212~393, 원본 robot2-bg 896×1200 을 1.06배 해 (156, 112)에서 자른 것)에 토정비결 첫 화면을 붙였다. HOME FIT! 그림 파일은 지우지 않았다.
 
+### 최종 견적(16판) 4종 — 2046! 카드 빼기 · 토정비결 정책 빼기 (2026-12-07)
+- 미리내컴 최종 견적(26-252 16판 · 12-07)에서 프로그램이 4종으로 줄었다: AI 로봇 부스 「주거복지 AI 토정비결」 · 포토부스 1 MOVE IN! · 포토부스 2 FAMILY!(미래가족 상상) · 키오스크 ROOM!. **2046! 미래 도시 주민은 빠졌다.**
+- 데모 사이트 카드도 이 순서로 4장(`housing-demo.ts`). 2046!(`housing-2046`)과 HOME FIT!(`housing-policy`)은 프로그램 · 운영 모드 · 데모 주소(`/booth?mode=…&demo=1`)를 그대로 두고 카드에서만 뺐다. 제목 「AI 체험 프로그램 4종」, 부스 묶음 제목 「로봇 부스 · 포토부스 2대」.
+- 토정비결 카드: 이름 「주거복지 AI 토정비결」(미리내컴 요청), 설명 · 결과물에서 정책 · QR 이야기를 빼고 결과물 「4×6 토정비결」. 정책 · QR 을 뺀 새 인화(띠 칸)로 카드 그림 `tojeong.webp`(첫 화면) · 견본 `print-tojeong.webp` · 로봇 합성 `tojeong-robot.webp`(같은 자리 x 157 · y 209 · 327×184 에 새 첫 화면)를 다시 만들었다. 자세한 것은 [housing-tojeong-booth.md](housing-tojeong-booth.md).
+- 데모 주소는 발주처에 보낸 운영계획(안)에 링크로 들어가 있어 바꾸지 않았다(`/booth-demo/housing`, `mode=housing-tojeong`).
+- 영업용 데모 랜딩(`/booth-demo`, `BoothDemoLanding.tsx`)의 「주거복지 · 공공 행사」 묶음(10-26 제안서 — MOVE IN! · 2046! · 과거로의 여행)은 이 행사 구성과 따로라 그대로 뒀다.
+
 ### 워터마크 없음 (2026-12-02 사용자 지시)
 - 주거복지대전 데모 5종은 `demo=1`로 열어도 DEMO 워터마크를 깔지 않는다. 대상은 `/booth?mode=housing-policy|housing-movein|housing-2046|housing-family`와 `/kiosk?mode=studio-housing-scent`다(`src/lib/no-watermark.ts`, `BoothWatermark` · `KioskWatermark`가 주소의 mode로 확인한다).
 - 랜딩에서 워터마크 안내와 「워터마크 없는 링크」 만들기를 뺐다. 예전에 나눠 준 `/booth-demo/housing/clean?k=…` 링크도 같은 화면이 열린다.

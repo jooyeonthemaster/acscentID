@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { buildTojeongPrompt, localTojeongText, parseTojeongText, readTojeongAnswers, tojeongPolicies, type TojeongText } from '@/lib/booth/programs/housing-tojeong'
+import { buildTojeongPrompt, localTojeongText, parseTojeongText, readTojeongAnswers, type TojeongText } from '@/lib/booth/programs/housing-tojeong'
 import { IdolError, readIdolTicket } from '@/lib/booth/idol-generate'
 import { extractJsonObject, generateParsed } from '@/lib/kiosk/program-core'
 
@@ -20,11 +20,11 @@ const TEXT_USES = 4
 const used = new Map<string, number>()
 
 /**
- * 포토부스 「로봇 AI 주거복지 토정비결」(주거복지대전 로봇 부스) — 부스 전용, 비로그인
+ * 포토부스 「주거복지 AI 토정비결」(주거복지대전 로봇 부스) — 부스 전용, 비로그인
  * POST /api/photobooth/housing-tojeong  { ticket, answers: { zodiac, age, household, concern, site } }
- * → { policies: string[](규칙이 고른 정책 id 3개), text: { fortune, advice }, engine: 'ai' | 'local' }
+ * → { text: { fortune(올해 우리 집 운), advice(새해 덕담) }, engine: 'ai' | 'local' }
  *
- * 정책은 서버가 HOME FIT! 규칙(prescribe)으로 다시 고른다 — 부스가 보낸 목록을 믿지 않는다. AI 는 글 두 줄만(좋은 운세 말 · 정책 이름 · 숫자 · 자격 단정 · 돈 · 집값 금지, 어긋나면 이유를 붙여 다시).
+ * 2026-12-07부터 정책은 고르지 않는다(사용자 결정 — 순수 토정비결). AI 는 글 두 줄만(좋은 운세 말 · 정책 이름 · 숫자 · 자격 단정 · 돈 · 집값 금지, 어긋나면 이유를 붙여 다시).
  * 10초 안에 못 받으면 미리 쓴 문장. 답은 이 요청에만 쓰고 기록하지 않는다(로그에도 답을 남기지 않는다). 사진은 받지 않는다.
  */
 export async function POST(request: NextRequest) {
@@ -40,9 +40,8 @@ export async function POST(request: NextRequest) {
     used.set(payload, n + 1)
     if (used.size > 2000) for (const key of [...used.keys()].slice(0, 1000)) used.delete(key)
 
-    const policies = tojeongPolicies(answers)
     const local = localTojeongText(answers)
-    const reply = (text: TojeongText, engine: 'ai' | 'local') => NextResponse.json({ policies, text, engine }, { headers: { 'Cache-Control': 'no-store' } })
+    const reply = (text: TojeongText, engine: 'ai' | 'local') => NextResponse.json({ text, engine }, { headers: { 'Cache-Control': 'no-store' } })
     const now = Date.now()
     if (now - minuteStart > 60_000) { minuteStart = now; minuteCount = 0 }
     if (now - dayStart > 86_400_000) { dayStart = now; dayCount = 0 }

@@ -314,9 +314,11 @@ test('주거복지대전 촬영 화면 동의 안내 한 줄 — consent 데이�
   assert.equal(consentLine(undefined), null)
 })
 
-test('주거복지대전 데모 사이트 — 5종 · 운영계획 순서 · 노트북 웹캠 주소 · 카드 그림 파일', async () => {
+test('주거복지대전 데모 사이트 — 최종 견적(16판) 4종 · 배치 순서 · 노트북 웹캠 주소 · 카드 그림 파일', async () => {
   const { HOUSING_DEMOS, housingDemoHref } = await import('../../housing-demo')
-  assert.deepEqual(HOUSING_DEMOS.map((d) => d.mode), ['housing-policy', 'housing-movein', 'housing-2046', 'housing-family', 'studio-housing-scent'])
+  // 2026-12-07: 2046! 은 카드에서 빠졌다(프로그램 · 주소는 그대로). 로봇 부스는 토정비결(HOME FIT! 은 주소로만)
+  assert.deepEqual(HOUSING_DEMOS.map((d) => d.mode), ['housing-tojeong', 'housing-movein', 'housing-family', 'studio-housing-scent'])
+  for (const id of ['housing-2046', 'housing-policy']) assert.ok(findProgram(id), `${id} 프로그램은 남아 있다`)
   for (const d of HOUSING_DEMOS) {
     const href = housingDemoHref(d)
     if (d.device === 'booth') assert.match(href, /^\/booth\?mode=[\w-]+&demo=1&camera=webcam$/, href)

@@ -116,7 +116,7 @@ export const BOOTH_MODES: BoothMode[] = [
   ...PROGRAMS.filter((p) => p.kind === 'policy' || p.kind === 'family' || p.kind === 'tojeong').map((p): BoothMode => ({
     id: p.id,
     label: `${p.wordmark} ${p.name}`,
-    note: p.kind === 'family' ? '1~4명 한 컷 → 10년 뒤 가족사진 · 4×6 인화 · QR' : p.kind === 'tojeong' ? '띠 · 명당 터 질문 5개 + 명당 우리 집 합성 사진 + 집 운 풀이 · 정책 처방 · 4×6 인화 · QR' : '질문 4개 + 내 집 합성 사진 + 정책 처방 · 4×6 인화 · QR',
+    note: p.kind === 'family' ? '1~4명 한 컷 → 10년 뒤 가족사진 · 4×6 인화 · QR' : p.kind === 'tojeong' ? '띠 · 명당 터 질문 5개 + 명당 우리 집 합성 사진 + 집 운 풀이 · 띠 그림 · 새해 덕담 · 4×6 인화 · QR' : '질문 4개 + 내 집 합성 사진 + 정책 처방 · 4×6 인화 · QR',
     brandLine: `${p.wordmark} · HOUSING WELFARE`,
     storeEvents: false,
     program: p.id,

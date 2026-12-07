@@ -17,7 +17,7 @@ const sceneKey = () => process.env.OPENROUTER_HOUSING_API_KEY || process.env.OPE
 const made = new Map<string, number>()
 
 /**
- * 로봇 AI 주거복지 토정비결 — 찍은 사진을 「명당 우리 집」(고른 풍수 터에 선 집 앞) 장면에 넣은 사진 한 장(부스 전용, 비로그인)
+ * 주거복지 AI 토정비결 — 찍은 사진을 「명당 우리 집」(고른 풍수 터에 선 집 앞) 장면에 넣은 사진 한 장(부스 전용, 비로그인)
  * POST /api/photobooth/tojeong-scene  { ticket, answers: { zodiac, age, household, concern, site }, photo: 'data:image/jpeg;base64,…'(긴 변 1024), people?: 기기가 센 얼굴 수 }
  * → { image: 'data:image/jpeg;base64,…'(가로 3:2) }
  *

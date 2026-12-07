@@ -1,19 +1,17 @@
 'use client'
 /* eslint-disable @next/next/no-img-element -- 찍은 사진 · 합성한 data: 원판 · 선택지 그림(최적화할 원격 그림이 아니다) */
 
-// 로봇 AI 주거복지 토정비결(주거복지대전 로봇 부스 새 안, kind 'tojeong') — HOME FIT!(PolicyFlow)과 같은 뼈대, 겉은 「2027 정미년 우리 집 토정비결」.
+// 주거복지 AI 토정비결(주거복지대전 로봇 부스, kind 'tojeong') — HOME FIT!(PolicyFlow)과 같은 뼈대, 겉은 「2027 정미년 우리 집 토정비결」.
 //   질문 5개(띠 · 나이대 · 함께 사는 사람 · 주거 고민 · 살고 싶은 명당, 한 화면에 하나 · 오른쪽 아래 「다음」) → 촬영(PhotoFlow CaptureStep, 「동의하고 촬영」)
-//   → 생성(「이 사진으로」를 누르면 명당 우리 집 합성 사진 /api/photobooth/tojeong-scene + 집 운 풀이 · 정책 /api/photobooth/housing-tojeong 10초 상한)
-//   → 결과(괘사 · 집 운 · 정책 3 · 디자인 2종) → 저장(SaveStep — QR · 4×6 인화).
-// 합성 사진을 못 받으면 찍은 사진으로, 올리기를 못 하면 QR 대신 마이홈포털 주소로 — 손님을 막지 않는다(HOME FIT! 과 같다).
-// 답은 결과를 만드는 데만 쓰고 저장하지 않는다(폰 주소에는 정책 id 만 — HOME FIT! 과 같은 폰 페이지 /booth/photo/<token>?plain=1&hp=…).
+//   → 생성(「이 사진으로」를 누르면 명당 우리 집 합성 사진 /api/photobooth/tojeong-scene + 집 운 풀이 · 새해 덕담 /api/photobooth/housing-tojeong 10초 상한)
+//   → 결과(괘사 · 집 운 · 띠 칸 · 디자인 2종) → 저장(SaveStep — 다른 포토부스처럼 고른 인화 원판을 폰 저장 QR 로 · 4×6 인화).
+// 2026-12-07(최종 견적 16판) 사용자 결정: 주거복지 정책 이야기는 전부 뺐다 — 정책 고르기 · 정책 목록 · 폰 정책 안내(hp=) · 인화물 QR 없음.
+// 합성 사진을 못 받으면 찍은 사진으로 — 손님을 막지 않는다. 답은 결과를 만드는 데만 쓰고 저장하지 않는다.
 
 import { AlertTriangle, ArrowLeft, Armchair, Briefcase, Building2, Camera, Check, Hammer, KeyRound, RefreshCw, RotateCcw, ShieldCheck, Sprout, Wallet, type LucideIcon } from 'lucide-react'
-import QRCode from 'qrcode'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { findPolicy, type HousingPolicy } from '@/lib/booth/programs/housing-policy'
+import { useEffect, useRef, useState } from 'react'
 import {
-  SITES, TOJEONG_QUESTIONS, localTojeongText, luckyOf, tojeongPolicies, verseOf, ZODIACS,
+  SITES, TOJEONG_QUESTIONS, localTojeongText, luckyOf, verseOf, ZODIACS, zodiacArt,
   type TojeongAnswers, type TojeongKey, type TojeongText,
 } from '@/lib/booth/programs/housing-tojeong'
 import { PHOTO_PLANS } from '@/lib/kiosk/expansion/photo'
@@ -22,7 +20,6 @@ import { preloadVision } from '@/app/kiosk/experience/kx-vision'
 import { toRequestJpeg, type FlowCtx } from './flow'
 import { CaptureStep, SaveStep } from './PhotoFlow'
 import { loadTojeongPrintAssets, renderTojeongPrint } from './tojeong-print'
-import { makeScreenQr, savePhoto, type SavedLink } from './save'
 import { Creative, PanelHead, Split, Stages, useElapsed } from './ui'
 import { loadImage } from './video'
 
@@ -65,21 +62,11 @@ async function fetchScene(ctx: FlowCtx, answers: TojeongAnswers, shot: Shot, rea
   }
 }
 
-/** 폰 결과 페이지 주소 = 사진 + 정책별 공식 안내(?hp=정책 id) — HOME FIT! 과 같은 페이지 */
-async function saveTojeongPhoto(ticket: string, jpeg: string, policies: string[]): Promise<SavedLink> {
-  const saved = await savePhoto(ticket, jpeg)
-  const url = `${saved.url}&hp=${policies.join(',')}`
-  return { ...saved, url, qr: await makeScreenQr(url) }
-}
-
 interface Made {
   prints: [string, string]
   text: TojeongText
   engine: 'ai' | 'local'
-  policies: HousingPolicy[]
   composed: boolean
-  link: SavedLink | null
-  photo: string
 }
 
 export function TojeongFlow({ ctx }: { ctx: FlowCtx }) {
@@ -98,7 +85,7 @@ export function TojeongFlow({ ctx }: { ctx: FlowCtx }) {
   useEffect(() => {
     const stop = preloadVision('faces')
     void loadTojeongPrintAssets()
-    for (const c of TOJEONG_QUESTIONS.flatMap((x) => x.choices)) if (c.image) { const img = new Image(); img.src = c.image }
+    for (const src of [...TOJEONG_QUESTIONS.flatMap((x) => x.choices).map((c) => c.image), ...Object.keys(ZODIACS).map((z) => zodiacArt(z as keyof typeof ZODIACS))]) if (src) { const img = new Image(); img.src = src }
     return stop
   }, [])
 
@@ -154,9 +141,14 @@ export function TojeongFlow({ ctx }: { ctx: FlowCtx }) {
             <small>{made.engine === 'ai' ? 'AI가 푼 올해 우리 집 운' : '미리 써 둔 올해 우리 집 운'}</small>
             <p>{made.text.fortune}</p>
           </section>
-          <ol className="hp-policies">
-            {made.policies.map((p) => <li key={p.id}><b>{p.name}</b></li>)}
-          </ol>
+          <section className="tj-zodiac" aria-label="올해 나의 띠">
+            <img src={zodiacArt(answers.zodiac)} alt="" width={84} height={84} />
+            <div>
+              <small>올해 나의 띠</small>
+              <strong><b lang="zh-Hant">{ZODIACS[answers.zodiac].hanja}</b>{ZODIACS[answers.zodiac].label}</strong>
+              <p>{ZODIACS[answers.zodiac].line}</p>
+            </div>
+          </section>
           <div className="pg-designs" role="radiogroup" aria-label="디자인">
             {made.prints.map((src, i) => (
               <button key={i} type="button" role="radio" aria-checked={design === i} className="pg-design" onClick={() => setDesign(i as 0 | 1)}>
@@ -172,15 +164,10 @@ export function TojeongFlow({ ctx }: { ctx: FlowCtx }) {
           </div>
         </Split>
       )}
-      {step === 'save' && made && <SaveTojeong ctx={ctx} made={made} image={made.prints[design]} />}
+      {/* 저장 — 다른 포토부스처럼 고른 인화 원판을 올려 폰 저장 QR(정책 안내 없음) */}
+      {step === 'save' && made && <SaveStep ctx={ctx} image={made.prints[design]} />}
     </>
   )
-}
-
-/** 저장 — 인화물 QR 과 같은 주소(이미 올렸으면 그대로, 못 올렸으면 다시) */
-function SaveTojeong({ ctx, made, image }: { ctx: FlowCtx; made: Made; image: string }) {
-  const link = useCallback(async () => made.link ?? saveTojeongPhoto(await ctx.getTicket(), made.photo, made.policies.map((p) => p.id)), [ctx, made])
-  return <SaveStep ctx={ctx} image={image} link={link} />
 }
 
 // ───────────────────────── 질문(한 화면에 하나) ─────────────────────────
@@ -262,10 +249,7 @@ function Generate({ ctx, answers, shot, shotUrl, reading, scene, onDone, onBack 
           body: JSON.stringify({ ticket, answers }),
         })
         const data = await res.json().catch(() => ({}))
-        if (!res.ok || !Array.isArray(data.policies)) throw new Error(data.error || `토정비결을 만들지 못했어요 (${res.status}).`)
-        // 정책은 서버 규칙이 고른 것 — 목록에 있는 것만(혹시 비면 기기 규칙으로)
-        const ids = (data.policies as string[]).filter((id) => findPolicy(id))
-        const policies = (ids.length >= 2 ? ids : tojeongPolicies(answers)).map((id) => findPolicy(id)!)
+        if (!res.ok) throw new Error(data.error || `토정비결을 만들지 못했어요 (${res.status}).`)
         const text: TojeongText = data.text?.fortune && data.text?.advice ? data.text : localTojeongText(answers)
         setStage(1)
         const [sceneUrl, read] = await Promise.all([scene, reading.catch(() => ({ focus: null }) as Read)])
@@ -273,19 +257,19 @@ function Generate({ ctx, answers, shot, shotUrl, reading, scene, onDone, onBack 
         setStage(2)
         const composed = Boolean(sceneUrl)
         const photoUrl = sceneUrl ?? toRequestJpeg(shot, 1600)
-        const link = await saveTojeongPhoto(ticket, photoUrl, policies.map((p) => p.id)).catch((e) => { console.warn('[tojeong] 올리기 실패', e); return null })
-        const [photo, qr] = await Promise.all([
+        const [photo, art] = await Promise.all([
           loadImage(photoUrl),
-          link ? QRCode.toDataURL(link.url, { width: 600, margin: 1, errorCorrectionLevel: 'M' }).then(loadImage).catch(() => null) : null,
+          loadImage(zodiacArt(answers.zodiac)).catch(() => null), // 띠 그림을 못 받으면 글만
           loadTojeongPrintAssets(),
         ])
         const z = ZODIACS[answers.zodiac]
         const input = {
           photo, focus: read.focus, composed, verse: verseOf(answers), site: SITES[answers.site].label,
-          zodiac: { label: z.label, hanja: z.hanja }, lucky: luckyOf(answers.zodiac), fortune: text.fortune, advice: text.advice, policies, qr,
+          zodiac: { label: z.label, hanja: z.hanja }, lucky: luckyOf(answers.zodiac), fortune: text.fortune, advice: text.advice,
+          art, zodiacLine: z.line,
         }
         const prints: [string, string] = [renderTojeongPrint(program, 0, input), renderTojeongPrint(program, 1, input)]
-        if (!abort.signal.aborted) doneRef.current({ prints, text, engine: data.engine === 'ai' ? 'ai' : 'local', policies, composed, link, photo: photoUrl })
+        if (!abort.signal.aborted) doneRef.current({ prints, text, engine: data.engine === 'ai' ? 'ai' : 'local', composed })
       } catch (cause) {
         if (abort.signal.aborted) return
         setError(cause instanceof Error ? cause.message : '토정비결을 만들지 못했어요.')

@@ -1,4 +1,5 @@
-// 로봇 AI 주거복지 토정비결(주거복지대전 로봇 부스 새 안) — 문항 · 정책(HOME FIT! 규칙 그대로) · 괘사 · 금지어 · 장면 · 등록 · 그림 파일.
+// 주거복지 AI 토정비결(주거복지대전 로봇 부스) — 문항 · 괘사 · 금지어 · 장면 · 등록 · 그림 파일.
+// 2026-12-07(최종 견적 16판): 정책 · QR · 마이홈포털 이야기를 전부 뺐다 — 흐름 · 서버 · 인화 · 화면에 정책이 남지 않았는지도 본다.
 // npm run test:housing-tojeong
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -6,9 +7,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   allTojeongCombos, buildTojeongPrompt, CONCERN_VERSE, LOCAL_FORTUNE, LOCAL_TOJEONG_ADVICE, LUCKY, localTojeongText, parseTojeongText,
-  readTojeongAnswers, SITES, TOJEONG_MAX, TOJEONG_QUESTIONS, tojeongPolicies, tojeongTextProblem, verseOf, ZODIACS, type TojeongAnswers,
+  readTojeongAnswers, SITES, TOJEONG_MAX, TOJEONG_QUESTIONS, tojeongTextProblem, verseOf, ZODIACS, zodiacArt, type TojeongAnswers, type Zodiac,
 } from '../housing-tojeong'
-import { HOUSING_POLICIES, POLICY_CONSENT, POLICY_QUESTIONS, prescribe } from '../housing-policy'
+import { HOUSING_POLICIES, POLICY_CONSENT, POLICY_QUESTIONS } from '../housing-policy'
 import { buildTojeongScenePrompt } from '../housing-tojeong-scene'
 import { buildHomeScenePrompt } from '../housing-policy-scene'
 import { findProgram, PROGRAMS } from '../catalog'
@@ -30,15 +31,27 @@ test('문항 다섯 — 띠 12 · 나이대 · 가구 · 고민은 HOME FIT! 과
   assert.match(TOJEONG_QUESTIONS[0].sub, /생년월일은 묻지 않아요/)
 })
 
-test('정책은 HOME FIT! 규칙 그대로 — 띠 · 명당은 정책을 바꾸지 않는다', () => {
-  const combos = allTojeongCombos()
-  assert.equal(combos.length, 12 * 3 * 6 * 5 * 6)
-  for (const c of combos.filter((_, i) => i % 3 === 0)) {
-    const ids = tojeongPolicies(c)
-    assert.deepEqual(ids, prescribe({ age: c.age, household: c.household, concern: c.concern, style: 'lounge' }), JSON.stringify(c))
-    assert.ok(ids.length >= 2 && ids.length <= 3)
-    assert.deepEqual(ids, tojeongPolicies({ ...c, zodiac: 'rat', site: 'madang' }))
+// 정책 · QR · 마이홈포털 낱말 — 흐름 · 서버 · 인화 · 화면 · 등록 문구 어디에도 남지 않는다(주석은 빼고 본다)
+const POLICY_WORDS = /정책|마이홈|myhome|콜센터|1600-1004|prescribe|findPolicy|HousingPolicy|policies|hp=|QRCode|MYHOME_PORTAL|POLICY_NOTICE|처방/
+const code = (rel: string) => readFileSync(join(ROOT, rel), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/(^|[^:'"`])\/\/.*$/, '$1')).join('\n')
+
+test('정책 없음 — 흐름 · 서버 · 인화 · 화면 코드와 프로그램 문구에 정책 · QR 안내 · 마이홈포털이 없다', () => {
+  for (const rel of ['src/app/booth/programs/TojeongFlow.tsx', 'src/app/booth/programs/tojeong-print.ts', 'src/app/api/photobooth/housing-tojeong/route.ts', 'src/app/booth/programs/housing-tojeong.css']) {
+    const m = code(rel).match(POLICY_WORDS)
+    assert.equal(m, null, `${rel}: ${m?.[0]}`)
   }
+  // 계산 파일은 HOME FIT! 의 문항 · 금지 규칙만 빌린다(정책 고르기 · 목록은 안 씀)
+  assert.doesNotMatch(code('src/lib/booth/programs/housing-tojeong.ts'), /prescribe|findPolicy|HousingPolicy|HOUSING_POLICIES|마이홈|myhome/)
+  const program = findProgram('housing-tojeong')!
+  const words = [program.name, program.headline, program.lead, program.generating.sub, program.save.title, program.save.sub, program.creative, program.card?.desc, ...(program.card?.badges ?? [])].join(' ')
+  assert.doesNotMatch(words, /정책|마이홈|처방|공식 안내/)
+  // 인화물에 QR 이 없다 — 저장 단계는 다른 포토부스처럼 SaveStep 기본(고른 인화 원판 → 폰 저장 QR)
+  assert.match(code('src/app/booth/programs/TojeongFlow.tsx'), /<SaveStep ctx=\{ctx\} image=\{made\.prints\[design\]\} \/>/)
+  assert.doesNotMatch(code('src/app/booth/programs/tojeong-print.ts'), /qr/i)
+})
+
+test('조합 — 12 × 3 × 6 × 5 × 6 = 6,480', () => {
+  assert.equal(allTojeongCombos().length, 12 * 3 * 6 * 5 * 6)
 })
 
 test('답 검사 — 목록 밖 값 · 빠진 칸은 거절', () => {
@@ -66,11 +79,12 @@ test('괘사 — 윗구(명당) · 아랫구(고민) 모두 한자 넉 자 · �
   assert.equal(SITES.baesan.hanja, '背山臨水')
 })
 
-test('띠 · 길한 것 — 12띠 모두 오행이 있고, 띠 풀이는 좋은 말만', () => {
+test('띠 · 길한 것 — 12띠 모두 오행 · 수묵담채 그림이 있고, 띠 풀이는 좋은 말만', () => {
   assert.equal(Object.keys(ZODIACS).length, 12)
-  for (const z of Object.values(ZODIACS)) {
+  for (const [id, z] of Object.entries(ZODIACS)) {
     assert.ok(LUCKY[z.element], z.label)
     assert.doesNotMatch(z.line, /흉|삼재|충|재앙|조심|사고|병|이별|재물|돈/, z.line)
+    assert.ok(existsSync(join(ROOT, 'public', zodiacArt(id as Zodiac))), zodiacArt(id as Zodiac))
   }
 })
 
@@ -86,7 +100,7 @@ test('미리 쓴 풀이는 금지어 검사 · 길이를 통과한다', () => {
 
 test('AI 글 금지어 — 나쁜 운 · 돈 · 집값 · 당첨 · 미신 · 이사 강요 + HOME FIT! 정부 행사 규칙', () => {
   const fortune = '산이 뒤를 받치고 물이 앞을 적시니 올해는 마음이 편안해지겠어요.'
-  const advice = '귀인은 가까운 상담 창구에 있으니, 보증금 지킬 방법부터 알아보세요.'
+  const advice = '새해에는 마음 놓고 머무를 수 있는 따뜻한 보금자리가 함께하길 바라요.'
   assert.deepEqual(parseTojeongText({ fortune, advice }), { fortune, advice })
   const bad: [string, RegExp][] = [
     ['올해는 흉한 일이 물러가고 집이 편안해지겠어요.', /나쁜 운/],
@@ -113,19 +127,30 @@ test('AI 글 금지어 — 나쁜 운 · 돈 · 집값 · 당첨 · 미신 · �
   for (const text of ['떠오르는 해처럼 새 기운이 집 안 가득 들겠어요.', '이 해에는 한 해 내내 집이 따뜻하고 이달부터 웃음이 늘겠어요.', '명당의 기운이 집을 감싸 웃음이 늘겠어요.', '문을 여니 복이 들고 이웃과 정이 깊어지겠어요.']) {
     assert.equal(tojeongTextProblem({ fortune: text, advice }), null, text)
   }
-  // 처방 한마디에서만 정책 평가를 막는다
-  assert.match(tojeongTextProblem({ fortune, advice: '가장 좋은 지원부터 차근차근 알아보세요.' }) ?? '', /평가/)
+  // 새해 덕담에도 정책 이름 · 기관 · 숫자 · 단정 · 평가를 막는다(TOJEONG_RULES 그대로)
+  for (const [text, why] of [
+    ['주거급여로 집세 걱정을 덜어 내는 한 해가 되길 바라요.', /정책 이름/],
+    ['국토부가 마련한 길로 보금자리가 생기길 바라요.', /기관/],
+    ['새해에는 3월에 좋은 소식이 들어오길 바라요.', /숫자/],
+    ['새해에는 지원 대상이에요. 웃음 가득하길 바라요.', /단정/],
+    ['가장 좋은 지원과 함께 웃음 가득한 해가 되길 바라요.', /평가/],
+  ] as [string, RegExp][]) assert.match(tojeongTextProblem({ fortune, advice: text }) ?? '', why, text)
   // 길이
   assert.throws(() => parseTojeongText({ fortune: '가'.repeat(TOJEONG_MAX.fortune + 1), advice }), /fortune/)
 })
 
-test('AI 지시문 — 답 · 괘 · 길한 것이 들어가고, 정책 이름은 넣지 않는다', () => {
+test('AI 지시문 — 답 · 괘 · 길한 것이 들어가고, 정책 이름 · 정책 목록 · 마이홈포털은 넣지 않는다', () => {
   for (const c of allTojeongCombos().filter((_, i) => i % 97 === 0)) {
     const prompt = buildTojeongPrompt(c)
     assert.ok(prompt.includes(ZODIACS[c.zodiac].label))
     assert.ok(prompt.includes(verseOf(c).hanja))
     assert.ok(prompt.includes(SITES[c.site].label))
-    for (const p of HOUSING_POLICIES) assert.ok(!prompt.includes(p.name), `${p.name} 이 지시문에 있다`)
+    for (const p of HOUSING_POLICIES) {
+      assert.ok(!prompt.includes(p.name), `${p.name} 이 지시문에 있다`)
+      assert.ok(!prompt.includes(p.oneLine), `${p.oneLine} 이 지시문에 있다`)
+    }
+    assert.doesNotMatch(prompt, /마이홈|알아보세요|확인해 보세요|처방/)
+    assert.match(prompt, /새해 덕담/)
     assert.match(prompt, /JSON/)
   }
 })
@@ -149,7 +174,7 @@ test('등록 — 프로그램 · 운영 모드 · 이용권 · 워터마크 · �
   const program = findProgram('housing-tojeong')!
   assert.ok(program)
   assert.equal(program.kind, 'tojeong')
-  assert.equal(program.name, '로봇 AI 주거복지 토정비결')
+  assert.equal(program.name, '주거복지 AI 토정비결')
   assert.ok(program.event && program.quiet)
   assert.equal(PROGRAMS.filter((p) => p.kind === 'tojeong').length, 1)
   assert.ok(BOOTH_MODES.some((m) => m.id === 'housing-tojeong' && m.program === 'housing-tojeong'))

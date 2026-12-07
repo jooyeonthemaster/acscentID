@@ -1,20 +1,18 @@
-// 주거복지대전(2026-12-16 · 양재 aT센터) 로봇 부스 「로봇 AI 주거복지 토정비결」 — 문항 · 띠 · 명당 터 · 괘사 · AI 글 검사.
-// 2026-12-03 발주처 쪽 제안(대화 캡처): 제목은 「로봇 AI 주거복지 토정비결」, 배산임수 같은 풍수 낱말을 써서 사주 느낌으로.
-//   HOME FIT!(housing-policy — 주거 성향 · 정책 처방전)의 뼈대는 그대로 두고, 겉을 「2027 정미년 우리 집 토정비결」로 바꾼 새 프로그램.
-//   문항 5개(띠 · 나이대 · 함께 사는 사람 · 주거 고민 · 바라는 명당 터) → 촬영 → 「명당 우리 집」 합성 사진 + 괘사 · 집 운 풀이 · 주거복지 정책 3 → 4×6 · QR.
+// 주거복지대전(2026-12-16 · 양재 aT센터) 로봇 부스 「주거복지 AI 토정비결」 — 문항 · 띠 · 명당 터 · 괘사 · AI 글 검사.
+// 2026-12-03 발주처 쪽 제안(대화 캡처): 배산임수 같은 풍수 낱말을 써서 사주 느낌으로. 12-07 최종 견적(16판) 미리내컴 요청으로 이름을 「주거복지 AI 토정비결」로.
+//   HOME FIT!(housing-policy)의 문항 뼈대(나이대 · 가구 · 고민 선택지)만 빌린 「2027 정미년 우리 집 토정비결」.
+//   문항 5개(띠 · 나이대 · 함께 사는 사람 · 주거 고민 · 바라는 명당 터) → 촬영 → 「명당 우리 집」 합성 사진 + 괘사 · 집 운 풀이 · 띠 그림 · 새해 덕담 → 4×6.
 //
-// 원칙(HOME FIT! 과 같다 — docs/housing-tojeong-booth.md)
-//   - 정책은 HOME FIT! 의 규칙(prescribe)이 나이대 · 가구 · 고민으로 고른다. 띠 · 명당 터는 정책에 영향이 없다(재미 쪽만).
+// 원칙(docs/housing-tojeong-booth.md)
+//   - 2026-12-07 사용자 결정: 주거복지 정책 이야기는 전부 뺀다(정책 고르기 · 정책 표 · 마이홈포털 안내 · 인화물 QR 없음). 순수 토정비결 + 명당 우리 집 사진.
+//     나이대 · 가구 · 고민은 괘 아랫구 · 합성 사진 · AI 글에만 쓴다.
 //   - 생년월일 · 이름은 받지 않는다(띠 하나만). 답은 결과를 만드는 데만 쓰고 저장하지 않는다.
-//   - AI 는 「집 운 풀이」와 「처방 한마디」 두 줄만 쓴다. 정책 이름 · 숫자 · 자격 단정 · 기관 · 정치 금지는 HOME FIT! 과 같고,
+//   - AI 는 「집 운 풀이」와 「새해 덕담」 두 줄만 쓴다. 정책 이름 · 숫자 · 자격 단정 · 기관 · 정치 금지는 HOME FIT! 규칙 그대로 두고(정부 행사),
 //     운세 쪽은 좋은 말만: 나쁜 운 · 재앙 · 돈 · 집값 · 당첨 · 투자 같은 말을 막는다(재미로 보는 풀이 — 카드에 늘 적는다).
 // 이 파일은 계산만(DOM · 네트워크 없음) — 화면 · 서버 · 시험이 같이 쓴다.
 
 import { FORBIDDEN } from '@/lib/kiosk/expansion/ai'
-import {
-  POLICY_RULES, findPolicy, prescribe, questionOf,
-  type AgeBand, type Concern, type HousingPolicy, type Household, type PolicyChoice,
-} from './housing-policy'
+import { POLICY_RULES, questionOf, type AgeBand, type Concern, type Household, type PolicyChoice } from './housing-policy'
 
 /** 운세 해 — 행사(2026-12-16)가 연말이라 다가오는 해 */
 export const TOJEONG_YEAR = { year: 2027, ganji: '정미년', hanja: '丁未年', animal: '양' } as const
@@ -59,6 +57,9 @@ export const LUCKY: Record<Element, { hanja: string; direction: string; color: s
   water: { hanja: '水', direction: '북쪽 방', color: '쪽빛', item: '작은 수반' },
 }
 export const luckyOf = (z: Zodiac) => LUCKY[ZODIACS[z].element]
+
+/** 띠 동물 수묵담채(512×512, 2026-12-07 Gemini 3 Pro Image · R&D 키) — 인화물 · 결과 화면의 띠 칸 */
+export const zodiacArt = (z: Zodiac) => `/assets/booth-programs/housing/booth-housing-tojeong-zodiac-${z}.webp`
 
 // ───────────────────────── 바라는 명당 터(6) — 괘사 윗구 · 합성 사진 장면 ─────────────────────────
 
@@ -114,7 +115,7 @@ const SITE_ART = (id: Site) => `/assets/booth-programs/housing/booth-housing-toj
 const ZODIAC_ORDER: Zodiac[] = ['rat', 'ox', 'tiger', 'rabbit', 'dragon', 'snake', 'horse', 'goat', 'monkey', 'rooster', 'dog', 'pig']
 const SITE_ORDER: Site[] = ['baesan', 'namhyang', 'satong', 'cheongnyong', 'jangpung', 'madang']
 
-/** 나이대 · 가구 · 고민은 HOME FIT! 과 같은 선택지(정책 규칙이 같은 값을 읽는다) — 제목만 토정비결 말투로 */
+/** 나이대 · 가구 · 고민은 HOME FIT! 과 같은 선택지 — 제목만 토정비결 말투로(괘 아랫구 · 합성 사진 · AI 글에 쓴다) */
 export const TOJEONG_QUESTIONS: TojeongQuestion[] = [
   { key: 'zodiac', title: '무슨 띠세요?', sub: '생년월일은 묻지 않아요', choices: ZODIAC_ORDER.map((id) => ({ id, label: ZODIACS[id].label, glyph: ZODIACS[id].hanja })) },
   { ...questionOf('age'), key: 'age', title: '나이대를 골라 주세요' },
@@ -134,10 +135,6 @@ export function readTojeongAnswers(value: unknown): TojeongAnswers | null {
   return { zodiac: v.zodiac, age: v.age, household: v.household, concern: v.concern, site: v.site } as TojeongAnswers
 }
 
-/** 정책 — HOME FIT! 규칙 그대로(띠 · 명당 터는 정책에 영향 없음). 주거 성향 칸은 규칙이 읽지 않아 아무 값 */
-export const tojeongPolicies = (a: TojeongAnswers): string[] => prescribe({ age: a.age, household: a.household, concern: a.concern, style: 'quiet' })
-export const tojeongPolicyList = (a: TojeongAnswers): HousingPolicy[] => tojeongPolicies(a).map((id) => findPolicy(id)!)
-
 /** 모든 답 조합(시험) — 12 × 3 × 6 × 5 × 6 = 6,480 */
 export function allTojeongCombos(): TojeongAnswers[] {
   const out: TojeongAnswers[] = []
@@ -148,15 +145,15 @@ export function allTojeongCombos(): TojeongAnswers[] {
   return out
 }
 
-// ───────────────────────── 글 — AI 는 「올해 우리 집 운」과 「처방 한마디」만 ─────────────────────────
+// ───────────────────────── 글 — AI 는 「올해 우리 집 운」과 「새해 덕담」만 ─────────────────────────
 
 export interface TojeongText {
   /** 올해 우리 집 운(토정비결 말투, 명당 터 · 띠를 엮어 좋은 말로) */
   fortune: string
-  /** 정책 셋을 이름 없이 잇는 처방 한마디(「~알아보세요 · ~확인해 보세요」) */
+  /** 새해 덕담 한 줄(정책과 상관없는 「~바라요 · ~기를 빌어요」). 필드 이름은 예전 「처방 한마디」 그대로 */
   advice: string
 }
-/** 인화물: 집 운은 두 줄 안(40px · 폭 약 1000), 처방 한마디는 두 줄 안(38px) */
+/** 인화물: 집 운은 두세 줄(38px), 덕담은 띠 칸 오른쪽에 두세 줄(36px) — 가장 긴 글로 넘치지 않음을 시험했다 */
 export const TOJEONG_MAX = { fortune: 56, advice: 52 } as const
 
 /** AI 가 늦거나 규칙에 어긋날 때 — 명당 터마다 집 운(검수본에 그대로 싣는다) */
@@ -168,13 +165,13 @@ export const LOCAL_FORTUNE: Record<Site, string> = {
   jangpung: '바람은 막고 물은 모이니, 올해는 차곡차곡 모은 것이 집안을 넉넉히 채우겠어요.',
   madang: '문 앞 밭이 기름지니, 올해는 정성껏 가꾼 만큼 집안에 웃음이 늘겠어요.',
 }
-/** 주거 고민마다 처방 한마디(미리 써 둔 것) */
+/** 주거 고민마다 새해 덕담(미리 써 둔 것 — 정책 이야기 없음) */
 export const LOCAL_TOJEONG_ADVICE: Record<Concern, string> = {
-  jeonse: '귀인은 가까운 상담 창구에 있으니, 계약 전에 보증금 지킬 방법부터 알아보세요.',
-  cost: '집세 짐을 덜어 줄 길이 열려 있으니, 집세 지원을 하나씩 확인해 보세요.',
-  repair: '낡은 곳에 새 기운을 들일 때이니, 집 고치는 지원부터 알아보세요.',
-  buy: '내 집으로 가는 길은 차근차근 열리니, 자금과 청약 준비를 확인해 보세요.',
-  find: '새 문이 열리는 해이니, 마이홈포털에서 임대주택 모집 공고를 찾아보세요.',
+  jeonse: '새해에는 마음 놓고 머무를 수 있는 따뜻한 보금자리가 함께하길 바라요.',
+  cost: '고생한 만큼 단 열매가 맺혀, 집에 웃음소리가 가득한 한 해가 되길 바라요.',
+  repair: '새 단장한 집처럼 하루하루가 환하고 산뜻한 한 해가 되길 바라요.',
+  buy: '꿈꾸던 우리 집 그림에 한 걸음씩 가까워지는 한 해가 되길 바라요.',
+  find: '새 문을 열 때마다 반가운 소식이 먼저 들어오는 한 해가 되길 바라요.',
 }
 
 export function localTojeongText(a: Pick<TojeongAnswers, 'site' | 'concern'>): TojeongText {
@@ -233,7 +230,7 @@ export function parseTojeongText(value: unknown): TojeongText {
 export function buildTojeongPrompt(a: TojeongAnswers): string {
   const z = ZODIACS[a.zodiac], site = SITES[a.site], verse = verseOf(a), lucky = luckyOf(a.zodiac)
   return [
-    `당신은 주거복지 체험 부스 「로봇 AI 주거복지 토정비결」의 풀이를 쓰는 사람입니다. 옛 토정비결처럼 넉넉하고 정겨운 말투로, ${TOJEONG_YEAR.year} ${TOJEONG_YEAR.ganji}(${TOJEONG_YEAR.hanja}) 한 해 「우리 집 운」을 좋은 말로 풀어 줍니다. 재미로 보는 풀이입니다.`,
+    `당신은 주거복지 행사 체험 부스 「주거복지 AI 토정비결」의 풀이를 쓰는 사람입니다. 옛 토정비결처럼 넉넉하고 정겨운 말투로, ${TOJEONG_YEAR.year} ${TOJEONG_YEAR.ganji}(${TOJEONG_YEAR.hanja}) 한 해 「우리 집 운」을 좋은 말로 풀어 줍니다. 재미로 보는 풀이입니다.`,
     '',
     '# 손님이 고른 답',
     `- 띠: ${z.label}(${z.hanja}) — 올해 띠 풀이: ${z.line}`,
@@ -244,21 +241,18 @@ export function buildTojeongPrompt(a: TojeongAnswers): string {
     `- 올해 우리 집 괘: ${verse.hanja}(${verse.reading}) — ${verse.meaning}`,
     `- 올해 집에 들이면 좋은 것: ${lucky.direction} · ${lucky.color} · ${lucky.item}`,
     '',
-    '# 카드에 이미 찍히는 주거복지 정책(규칙이 고름 — 바꾸거나 더하지 않는다)',
-    ...tojeongPolicyList(a).map((p, i) => `${i + 1}. ${p.oneLine}`),
-    '',
     '# 쓸 것',
     `- fortune: 올해 우리 집 운. 명당(${site.label})의 모습과 괘의 뜻을 엮어 한 해 집안 분위기를 그리는 한 문장. 공백 포함 30~${TOJEONG_MAX.fortune - 6}자(${TOJEONG_MAX.fortune}자를 넘으면 다시 받는다), 「~하겠어요 · ~해지겠어요」로 끝.`,
-    `- advice: 위 정책들을 정책 이름 없이 쉬운 말로 이어 주는 처방 한마디. 「귀인은 ~에 있으니」 「~할 때이니」처럼 토정비결 말투로 시작해도 좋다. 한 문장, 공백 포함 30~${TOJEONG_MAX.advice - 6}자(${TOJEONG_MAX.advice}자를 넘으면 다시 받는다), 「~알아보세요 · ~확인해 보세요」로 끝.`,
+    `- advice: 손님 가족에게 건네는 새해 덕담 한 문장. 띠 풀이 · 함께 사는 사람 · 주거 고민을 살짝 엮어 따뜻하게(예: 보금자리 · 웃음 · 이웃 · 새 문 · 햇살). 정책 · 지원 · 상담 · 신청 이야기는 하지 않는다. fortune 과 같은 말을 되풀이하지 않는다. 공백 포함 25~${TOJEONG_MAX.advice - 6}자(${TOJEONG_MAX.advice}자를 넘으면 다시 받는다), 「~길 바라요 · ~기를 빌어요」로 끝.`,
     '',
     '# 규칙(정부 행사 — 꼭 지킨다)',
     '- 존댓말. 어르신도 바로 읽히게 쉬운 낱말로 짧게. 한자는 쓰지 않는다(카드에 괘가 따로 찍힌다).',
     '- 좋은 말만 쓴다: 흉 · 재앙 · 삼재 · 사고 · 병 · 이별 · 조심하지 않으면 같은 나쁜 운이나 겁주는 말 금지.',
     '- 돈 · 재물 · 부자 · 집값 · 시세 · 투자 · 당첨 · 로또 같은 말 금지(집 운은 편안함 · 따뜻함 · 이웃 · 새 기운으로 그린다). 이사를 하라고 시키지 않는다. 부적 · 굿 금지.',
-    '- 정책 이름 · 기관 이름을 쓰지 않는다(카드에 따로 찍힌다). 새 정책을 지어내지 않는다. 「공공 임대 주택」 「주거 급여」처럼 띄어 쓰거나 줄인 이름도 안 된다 — 「집세 지원 · 전세 자금 · 살 집」처럼 일반 낱말로.',
+    '- 주거복지 정책 · 지원 제도 · 기관 이야기를 하지 않는다(이 카드에는 정책이 없다). 정책 이름 · 기관 이름 · 「공공 임대 주택」 「주거 급여」 같은 말 금지.',
     '- 숫자를 쓰지 않는다(금리 · 한도 · 금액 · 소득 기준 · 나이 · 기간 · 몇 월 모두).',
-    '- 자격을 판정하거나 단정하지 않는다: 「받을 수 있어요」「대상이에요」「선정돼요」 금지. 운이 좋아서 정책을 받는다는 식으로 쓰지 않는다. 알아보고 확인하도록 권한다.',
-    '- 정책을 평가하거나 비교하지 않는다(좋은 정책 · 유리한 · 혜택이 큰 · 든든한 · 알찬 금지). 정당 · 정치 · 정부 홍보 문구를 쓰지 않는다.',
+    '- 무엇을 받게 된다고 단정하지 않는다: 「받을 수 있어요」「대상이에요」「선정돼요」 금지.',
+    '- 최고 · 가장 좋은 · 든든한 · 알찬 같은 말은 쓰지 않는다. 정당 · 정치 · 정부 홍보 문구를 쓰지 않는다.',
     '- 사람의 성격 · 외모 · 타고난 팔자를 판정하지 않는다.',
     '',
     '# 출력 — JSON 하나만',

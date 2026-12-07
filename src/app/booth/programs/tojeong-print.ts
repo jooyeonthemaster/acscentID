@@ -1,17 +1,18 @@
 'use client'
 
-// 로봇 AI 주거복지 토정비결(주거복지대전 로봇 부스 새 안) — 4×6(1200×1800, 300dpi) 인화 원판 두 가지. 기기 안에서 합성한다.
+// 주거복지 AI 토정비결(주거복지대전 로봇 부스) — 4×6(1200×1800, 300dpi) 인화 원판 두 가지. 기기 안에서 합성한다.
 // A안 「옛 책 토정비결」(2026-12-03 승인 목업 design-review/housing-mockups-20261203/type-v3/tojeong-A-print-1 · print-2).
+// 2026-12-07 최종 견적(16판): 정책 장부 표 · 안내 · QR 을 빼고 그 자리에 「띠 칸」(띠 동물 수묵담채 + 띠 풀이 + 새해 덕담)을 넣었다
+//   (사용자가 고른 1안 — 목업 design-review/housing-tojeong-16pan-20261207/zodiac.jpg).
 //   ① 목판본 — 옛 책 한 쪽: 한지 · 먹 겹줄 광곽 · 왼쪽 끝 쪽빛 실 다섯 바늘 매듭. 왼쪽 위 겹줄 사진판, 오른쪽에 괘사를 큰 한자 두 줄(세로) + 붉은 한글 읽기,
-//      사진 아래 괘 뜻 · 올해 우리 집 운(풀이) · 붉은 도장 꼬리표(띠 · 길한 것), 아래 정책 셋 장부 표 → 안내 · QR, 위 오른쪽 붉은 丁未 도장
-//   ② 산가지 괘 — 왼쪽 쪽빛 천 표지 띠 + 검은 제첨(土亭秘訣 세로 쪽지). 사진 옆에 上卦 · 中卦 · 下卦 산가지 셋 → 큰 가로 괘사 · 붉은 읽기 · 뜻 → 운 → 길한 것 → 정책 → 안내 · QR
-// 넣는 것: 합성 사진(「AI가 만든 합성 사진」) + 2027 丁未年 · 날짜 + 괘사(한자 · 읽기 · 뜻) + 집 운(AI 또는 미리 쓴 글) + 띠 · 길한 것 + 처방 한마디 + 정책 3(이름 · 한 줄)
-//          + 「대상이 될 수 있는 정책이에요」 · 마이홈포털 · 콜센터 · 「재미로 보는 풀이」 + QR.
-// 넣지 않는 것: 행사 이름 · 기관 로고(HOME FIT! 과 같다 — 로고는 원본을 받아 따로), 정책 숫자.
-// 글꼴(housing-fonts) — 한자: hz-chiron(목판 명조) · 한글 제목 · 읽기: hz-songmyung · 본문 · 표 · 안내: hz-gowun. 글이 길면 사진을 줄이고, 그래도 넘치면 글씨를 조금씩 줄인다(넘치지 않게).
+//      사진 아래 괘 뜻 · 올해 우리 집 운(풀이) · 붉은 도장 꼬리표(길한 것), 아래 띠 칸, 맨 아래 「재미로 보는 풀이」, 위 오른쪽 붉은 丁未 도장
+//   ② 산가지 괘 — 왼쪽 쪽빛 천 표지 띠 + 검은 제첨(土亭秘訣 세로 쪽지). 사진 옆에 上卦 · 中卦 · 下卦 산가지 셋 → 큰 가로 괘사 · 붉은 읽기 · 뜻 → 운 → 길한 것 → 띠 칸 → 「재미로 보는 풀이」
+// 넣는 것: 합성 사진(「AI가 만든 합성 사진」) + 2027 丁未年 · 날짜 + 괘사(한자 · 읽기 · 뜻) + 집 운(AI 또는 미리 쓴 글) + 띠 · 길한 것 + 띠 그림 · 띠 풀이 + 새해 덕담
+//          + 「옛 토정비결 형식을 빌려 재미로 보는 풀이예요」.
+// 넣지 않는 것: 주거복지 정책 · 마이홈포털 · 콜센터 · QR(2026-12-07 사용자 결정), 행사 이름 · 기관 로고.
+// 글꼴(housing-fonts) — 한자: hz-chiron(목판 명조) · 한글 제목 · 읽기 · 덕담: hz-songmyung · 본문: hz-gowun. 글이 길면 사진을 줄이고, 그래도 넘치면 글씨를 조금씩 줄인다(넘치지 않게).
 
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
-import { MYHOME_PORTAL, POLICY_NOTICE, type HousingPolicy } from '@/lib/booth/programs/housing-policy'
 import { CONCERN_VERSE, SITES, TOJEONG_YEAR } from '@/lib/booth/programs/housing-tojeong'
 import { HZ, loadHousingPrintFonts } from './housing-fonts'
 import { wrap } from './reading-print'
@@ -32,9 +33,12 @@ export interface TojeongPrintInput {
   zodiac: { label: string; hanja: string }
   lucky: { hanja: string; direction: string; color: string; item: string }
   fortune: string
+  /** 새해 덕담 한 줄(AI 또는 미리 쓴 글) */
   advice: string
-  policies: Pick<HousingPolicy, 'name' | 'oneLine'>[]
-  qr: HTMLImageElement | null
+  /** 띠 동물 수묵담채(못 받았으면 null — 글만) */
+  art: HTMLImageElement | null
+  /** 띠 풀이(미리 쓴 좋은 말) */
+  zodiacLine: string
   date?: Date
 }
 
@@ -61,7 +65,7 @@ export function loadTojeongPrintAssets(): Promise<void> {
 }
 
 /** 원판 한 장 → JPEG data URL */
-export function renderTojeongPrint(program: ProgramDef, design: 0 | 1, input: TojeongPrintInput): string {
+export function renderTojeongPrint(program: Pick<ProgramDef, 'name' | 'wordmark'>, design: 0 | 1, input: TojeongPrintInput): string {
   const canvas = document.createElement('canvas')
   canvas.width = TOJEONG_W; canvas.height = TOJEONG_H
   const ctx = canvas.getContext('2d')!
@@ -188,112 +192,99 @@ function fitSize(ctx: Ctx, text: string, width: number, max: number, min: number
   return s
 }
 
-/** 안내 · QR — 아래 맞춤. 높이를 재고(draw=false) 그린다. bottom = 아래 끝 */
-function foot(ctx: Ctx, input: TojeongPrintInput, x: number, bottom: number, w: number, k: number, draw: boolean): number {
-  const qr = 184
-  const tw = w - qr - 28
-  const rows: { text: string; font: string; color: string; lh: number }[] = []
-  const push = (text: string, font: string, color: string, lh: number) => {
-    ctx.font = font
-    for (const l of wrap(ctx, text, tw)) rows.push({ text: l, font, color, lh })
-  }
-  push(POLICY_NOTICE.split(' · ')[0], body(700, 32 * k), INK, 42 * k)
-  push(`자세한 자격은 ${MYHOME_PORTAL.name}(${MYHOME_PORTAL.host})에서 확인하세요`, body(700, 32 * k), INK, 42 * k)
-  push(`${MYHOME_PORTAL.callName} ${MYHOME_PORTAL.call}`, body(700, 30 * k), BODY, 42 * k)
-  push('옛 토정비결 형식을 빌려 재미로 보는 풀이예요', body(400, 28 * k), MUTE, 38 * k)
-  const textH = rows.reduce((a, r) => a + r.lh, 0)
-  const h = Math.max(qr, textH)
-  if (!draw) return h
-  const top = bottom - h
-  let cy = top + (h - textH)
-  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
-  for (const r of rows) { ctx.font = r.font; ctx.fillStyle = r.color; ctx.fillText(r.text, x, cy + r.lh * 0.76); cy += r.lh }
-  const qx = x + w - qr, qy = bottom - qr
-  if (input.qr) {
-    ctx.fillStyle = '#fff'; ctx.fillRect(qx - 8, qy - 8, qr + 16, qr + 16)
-    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(qx - 8, qy - 8, qr + 16, qr + 16)
-    ctx.drawImage(input.qr, qx, qy, qr, qr)
-  } else {
-    ctx.strokeStyle = RED; ctx.lineWidth = 3; ctx.strokeRect(qx, qy, qr, qr)
-    ctx.fillStyle = RED; ctx.font = body(700, 30); ctx.textAlign = 'center'
-    ctx.fillText('myhome', qx + qr / 2, qy + qr / 2 - 4); ctx.fillText('.go.kr', qx + qr / 2, qy + qr / 2 + 34)
-    ctx.textAlign = 'left'
-  }
+/** 맨 아래 한 줄 — 「재미로 보는 풀이」. 높이를 돌려준다 */
+const NOTE = '옛 토정비결 형식을 빌려 재미로 보는 풀이예요'
+function note(ctx: Ctx, cx: number, bottom: number, k: number, draw: boolean): number {
+  const h = 38 * k
+  if (draw) { ctx.font = body(400, 28 * k); ctx.fillStyle = MUTE; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(NOTE, cx, bottom - h * 0.24); ctx.textAlign = 'left' }
   return h
 }
 
 /** 날짜(오늘) */
 const dateText = (d: Date) => `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`
 
-/**
- * 올해 집 운을 여는 주거복지 — 머리(송명) · 처방 한마디 · 정책 셋.
- *  table: 장부 표(번호 칸 · 줄 긋기) — ① 목판본 / list: 번호 · 이름 — 한 줄 — ② 산가지 괘.
- *  이름과 한 줄이 한 줄에 들어가면 한 줄로, 아니면 이름 아래에 한 줄(줄바꿈). 높이를 재고(draw=false) 그린다
- */
-function policyBlock(ctx: Ctx, input: TojeongPrintInput, x: number, y: number, w: number, k: number, look: 'table' | 'list', draw: boolean): number {
-  let cy = y
-  const headS = 44 * k
-  if (draw) { ctx.font = song(headS); ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText('올해 집 운을 여는 주거복지', x, cy + headS * 0.92) }
-  cy += headS * 1.3
-  if (look === 'list' && draw) { ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x + w, cy); ctx.stroke() }
-  cy += look === 'list' ? 12 * k : 0
-  ctx.font = body(400, 29 * k)
-  const advice = wrap(ctx, input.advice, w)
-  if (draw) { ctx.fillStyle = MUTE; advice.forEach((l, i) => ctx.fillText(l, x, cy + 38 * k * (i + 0.76))) }
-  cy += advice.length * 38 * k + 10 * k
+/** 줄 수는 그대로 두고 폭을 좁혀 줄 길이를 고르게(마지막 줄에 한두 글자만 남지 않게) */
+function balanced(ctx: Ctx, text: string, width: number): string[] {
+  const lines = wrap(ctx, text, width)
+  if (lines.length < 2) return lines
+  let lo = width * 0.5, hi = width
+  for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (wrap(ctx, text, mid).length > lines.length) lo = mid; else hi = mid }
+  return wrap(ctx, text, hi)
+}
 
-  const numW = look === 'table' ? 60 : 44
-  const pad = look === 'table' ? 13 * k : 6 * k
-  const tx = x + numW + (look === 'table' ? 18 : 10)
-  const tw = x + w - tx - (look === 'table' ? 16 : 0)
-  const nameF = body(700, 36 * k), oneF = body(400, 30 * k)
-  const nameLH = 46 * k, oneLH = 40 * k
-  const top = cy
-  const dash = ' — '
-  input.policies.slice(0, 3).forEach((p, i) => {
-    ctx.font = nameF; const nw = ctx.measureText(p.name).width
-    ctx.font = oneF; const dw = ctx.measureText(dash).width, ow = ctx.measureText(p.oneLine).width
-    const single = nw + dw + ow <= tw
-    ctx.font = nameF; const names = single ? [p.name] : wrap(ctx, p.name, tw)
-    ctx.font = oneF; const ones = single ? [] : wrap(ctx, p.oneLine, tw)
-    const rowH = pad * 2 + names.length * nameLH + ones.length * oneLH
-    if (draw) {
-      ctx.textBaseline = 'alphabetic'
-      // 번호
-      ctx.font = body(700, 34 * k); ctx.fillStyle = look === 'table' ? INK : RED; ctx.textAlign = 'center'
-      ctx.fillText(String(i + 1), x + numW / 2, cy + pad + nameLH * 0.76)
-      ctx.textAlign = 'left'
-      ctx.font = nameF; ctx.fillStyle = INK
-      names.forEach((l, j) => ctx.fillText(l, tx, cy + pad + nameLH * (j + 0.76)))
-      if (single) {
-        ctx.font = oneF; ctx.fillStyle = MUTE; ctx.fillText(dash, tx + nw, cy + pad + nameLH * 0.76)
-        ctx.fillStyle = BODY; ctx.fillText(p.oneLine, tx + nw + dw, cy + pad + nameLH * 0.76)
-      } else {
-        ctx.font = oneF; ctx.fillStyle = BODY
-        ones.forEach((l, j) => ctx.fillText(l, tx, cy + pad + names.length * nameLH + oneLH * (j + 0.74)))
-      }
-      if (look === 'table' && i > 0) { ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x + w, cy); ctx.stroke() }
-    }
-    cy += rowH
-  })
-  if (draw && look === 'table') {
-    ctx.strokeStyle = INK
-    ctx.lineWidth = 3; ctx.strokeRect(x, top, w, cy - top)
-    ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x + numW, top); ctx.lineTo(x + numW, cy); ctx.stroke()
+/** 띠 칸의 글 — 머리 · 띠 이름 · 띠 풀이 · 점선 · 새해 덕담 */
+function panelText(ctx: Ctx, input: TojeongPrintInput, tw: number, k: number) {
+  ctx.font = body(400, 30 * k)
+  const descL = balanced(ctx, input.zodiacLine, tw)
+  ctx.font = song(36 * k)
+  const adviceL = input.advice ? balanced(ctx, input.advice, tw) : []
+  const titleS = 58 * k
+  const h = 34 * k * 1.35 + titleS * 1.25 + descL.length * 42 * k + (adviceL.length ? 30 * k + 30 * k + adviceL.length * 48 * k : 0)
+  return { titleS, descL, adviceL, h }
+}
+
+/** 띠 칸 — 겹줄 먹 테 안에 띠 동물 수묵담채(왼쪽) + 글(오른쪽). need=true 면 글이 들어갈 최소 높이만 잰다 */
+function artPanel(ctx: Ctx, input: TojeongPrintInput, x: number, y: number, w: number, h: number, k: number, need: boolean): number {
+  const pad = 22
+  // 잴 때는 그림을 가장 크게 잡는다(글 폭이 가장 좁아 줄 수가 가장 많다) — 그릴 때 그림이 작아지면 글 폭만 넓어진다
+  const full = Math.min(Math.round(w * 0.38), 400)
+  const s = need ? full : Math.min(h - pad * 2, full)
+  const tx = x + pad + s + 32, tw = x + w - pad - 6 - tx
+  const t = panelText(ctx, input, tw, k)
+  if (need) return t.h + pad * 2
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 3.5; ctx.strokeRect(x, y, w, h)
+  ctx.lineWidth = 1.2; ctx.strokeRect(x + 7, y + 7, w - 14, h - 14)
+  // 그림 — 한지에 배어든 것처럼(곱하기)
+  const ax = x + pad, ay = y + (h - s) / 2
+  if (input.art) {
+    // 가장자리를 흐려 한지에 번진 것처럼 — 네모 칸이 떠 보이지 않게
+    const off = document.createElement('canvas'); off.width = s; off.height = s
+    const o = off.getContext('2d')!
+    drawCover(o, input.art, null, 0, 0, s, s)
+    o.globalCompositeOperation = 'destination-in'
+    const g = o.createRadialGradient(s / 2, s / 2, s * 0.36, s / 2, s / 2, s * 0.56)
+    g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)')
+    o.fillStyle = g; o.fillRect(0, 0, s, s)
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(off, ax, ay); ctx.restore()
   }
-  return cy - y
+  // 글 — 세로 가운데
+  let cy = y + (h - t.h) / 2
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
+  ctx.font = song(34 * k); ctx.fillStyle = RED; ctx.fillText('올해 나의 띠', tx, cy + 34 * k * 0.92)
+  cy += 34 * k * 1.35
+  // 띠 한자 — 붉은 네모(白文) + 띠 이름
+  const g = t.titleS * 1.08
+  ctx.fillStyle = RED; ctx.fillRect(tx, cy + t.titleS * 0.12, g, g)
+  ctx.font = hanja(g * 0.8); ctx.fillStyle = PAPER; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  ctx.fillText(input.zodiac.hanja, tx + g / 2, cy + t.titleS * 0.12 + g / 2 + 2)
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
+  ctx.font = song(t.titleS); ctx.fillStyle = INK; ctx.fillText(input.zodiac.label, tx + g + 18 * k, cy + t.titleS)
+  cy += t.titleS * 1.25
+  ctx.font = body(400, 30 * k); ctx.fillStyle = BODY
+  t.descL.forEach((l, i) => ctx.fillText(l, tx, cy + 42 * k * (i + 0.76)))
+  cy += t.descL.length * 42 * k
+  if (t.adviceL.length) {
+    cy += 18 * k
+    ctx.fillStyle = 'rgba(30,26,22,0.55)'
+    for (let xx = tx + 4; xx < tx + tw; xx += 18) { ctx.beginPath(); ctx.arc(xx, cy, 2.4, 0, Math.PI * 2); ctx.fill() }
+    cy += 12 * k + 30 * k
+    ctx.font = song(36 * k); ctx.fillStyle = INK
+    t.adviceL.forEach((l, i) => ctx.fillText(l, tx, cy + 48 * k * (i + 0.2)))
+  }
+  return h
 }
 
 // ───────────────────────── ① 목판본 ─────────────────────────
 
 /** 붉은 도장 꼬리표(띠 · 길한 것) — 흐르게 놓고 넘치면 다음 줄. 높이를 재고(draw=false) 그린다 */
 function stampLabels(ctx: Ctx, input: TojeongPrintInput, x: number, y: number, w: number, k: number, draw: boolean): number {
-  const items: [string, string][] = [
+  const items = ([
     ['', input.zodiac.label],
     ['길한 자리', input.lucky.direction],
     ['길한 색', input.lucky.color],
     ['들이면 좋은 것', input.lucky.item],
-  ]
+  ] as [string, string][]).filter(([label]) => label !== '') // 띠는 아래 띠 칸에 크게 — 꼬리표는 길한 것만
   const h = 50 * k, gap = 12 * k, fs = 29 * k, padX = 14 * k
   let cx = x, cy = y
   for (const [label, value] of items) {
@@ -341,7 +332,7 @@ function vertical(ctx: Ctx, text: string, cx: number, top: number, size: number,
   return y - top
 }
 
-function drawWoodblock(ctx: Ctx, program: ProgramDef, input: TojeongPrintInput, date: Date) {
+function drawWoodblock(ctx: Ctx, program: Pick<ProgramDef, 'name' | 'wordmark'>, input: TojeongPrintInput, date: Date) {
   hanji(ctx, TOJEONG_W, TOJEONG_H)
   // 책 왼쪽 — 접힌 그늘 · 실 매듭
   const fold = ctx.createLinearGradient(0, 0, 110, 0)
@@ -372,20 +363,24 @@ function drawWoodblock(ctx: Ctx, program: ProgramDef, input: TojeongPrintInput, 
   const ruleA = hanjaCx - 76
   const leftW = ruleA - 24 - L
 
-  // 맞추기 — 글씨 배율 k(1 → 0.8)를 내려 가며 사진이 340 이상이 되는 첫 배율
+  // 맞추기 — 사진(최대 560) · 사진 아래 글 · 띠 칸(글이 들어갈 만큼, 넉넉하면 420) · 맨 아래 한 줄.
+  //   글씨 배율 k(1 → 0.78)를 내려 가며 사진이 360 이상이 되는 첫 배율
   let k = 1
   let plan = layoutLeft(ctx, input, k, leftW)
-  let footH = 0, polH = 0, policyTop = 0, photoH = 0
+  let noteH = 0, photoH = 0, room = 0
   for (const kk of [1, 0.95, 0.9, 0.86, 0.82, 0.78]) {
     k = kk
     plan = layoutLeft(ctx, input, k, leftW)
-    footH = foot(ctx, input, L, B, W, k, false)
-    polH = policyBlock(ctx, input, L, 0, W, k, 'table', false)
-    policyTop = B - footH - 26 * k - polH
-    photoH = Math.min(560, policyTop - 30 - T - 28 - plan.fixed)
-    if (photoH >= 340) break
+    noteH = note(ctx, 0, 0, k, false)
+    const need = Math.max(artPanel(ctx, input, L, 0, W, 0, k, true), 300 * k)
+    room = B - noteH - 18 * k - T - 28 - plan.fixed - 28 * k
+    photoH = Math.min(560, room - Math.max(need, 420 * k))
+    if (photoH < 360) photoH = Math.min(560, room - need)
+    if (photoH >= 360) break
   }
   photoH = Math.max(280, photoH)
+  const panelTop = T + photoH + 28 + plan.fixed + 28 * k
+  const panelH = B - noteH - 18 * k - panelTop
 
   // 사진판 — 겹줄 먹 테두리
   const plateW = leftW, plateH = photoH + 28
@@ -417,7 +412,7 @@ function drawWoodblock(ctx: Ctx, program: ProgramDef, input: TojeongPrintInput, 
   stampLabels(ctx, input, L, y, leftW, k, true)
 
   // 괘사 — 계선 두 줄 · 큰 한자 세로 두 구 · 붉은 읽기
-  const colTop = T, colBottom = policyTop - 26 * k
+  const colTop = T, colBottom = panelTop - 26 * k
   ctx.strokeStyle = INK; ctx.lineWidth = 1.8
   for (const rx of [ruleA, ruleB]) { ctx.beginPath(); ctx.moveTo(rx, colTop - 12); ctx.lineTo(rx, colBottom); ctx.stroke() }
   const avail = colBottom - colTop - 20
@@ -429,9 +424,9 @@ function drawWoodblock(ctx: Ctx, program: ProgramDef, input: TojeongPrintInput, 
   const rs = Math.min(50, avail / 10.6)
   vertical(ctx, reading, readCx, colTop + 14, rs, rs * 1.12, song(rs), RED)
 
-  // 정책 장부 · 안내
-  policyBlock(ctx, input, L, policyTop, W, k, 'table', true)
-  foot(ctx, input, L, B, W, k, true)
+  // 띠 칸 · 맨 아래 한 줄
+  artPanel(ctx, input, L, panelTop, W, panelH, k, false)
+  note(ctx, (L + R) / 2, B, k, true)
 }
 
 /** ① 사진 아래 글(괘 뜻 · 운 · 꼬리표)의 높이 — 사진 높이를 정하려고 먼저 잰다 */
@@ -500,7 +495,7 @@ function rodBox(ctx: Ctx, x: number, y: number, w: number, h: number, n: number)
   ctx.textAlign = 'left'
 }
 
-function drawCountingRods(ctx: Ctx, program: ProgramDef, input: TojeongPrintInput, date: Date) {
+function drawCountingRods(ctx: Ctx, program: Pick<ProgramDef, 'name' | 'wordmark'>, input: TojeongPrintInput, date: Date) {
   hanji(ctx, TOJEONG_W, TOJEONG_H)
   // 왼쪽 쪽빛 천 표지 띠 · 실 매듭
   const stripW = 96
@@ -531,12 +526,17 @@ function drawCountingRods(ctx: Ctx, program: ProgramDef, input: TojeongPrintInpu
   const blockTop = 276
   let k = 1
   let m = measureLower(ctx, input, W, k)
+  let blockH = 0
   for (const kk of [1, 0.95, 0.9, 0.86, 0.82, 0.78]) {
     k = kk
     m = measureLower(ctx, input, W, k)
-    if (B - m.total - 30 - blockTop >= 330) break
+    const need = Math.max(artPanel(ctx, input, L, 0, W, 0, k, true), 300 * k)
+    const avail = B - m.total - 30 - blockTop
+    blockH = Math.min(500, avail - Math.max(need, 400 * k))
+    if (blockH < 330) blockH = Math.min(500, avail - need)
+    if (blockH >= 330) break
   }
-  const blockH = Math.max(300, Math.min(470, B - m.total - 30 - blockTop))
+  blockH = Math.max(300, blockH)
   const verseTop = blockTop + blockH + 30
 
   // 제첨 — 검은 쪽지(위 끝에서 사진 칸 아래까지) 속 종이 이름표에 土亭秘訣 세로
@@ -602,11 +602,10 @@ function drawCountingRods(ctx: Ctx, program: ProgramDef, input: TojeongPrintInpu
   y += m.fortune.length * 50 * k + 14 * k
   rule(ctx, L, R, y); y += 16 * k
   // 길한 것 — 두 칸 두 줄
-  y += luckyGrid(ctx, input, L, y, W, k, true) + 14 * k
-  rule(ctx, L, R, y); y += 18 * k
+  y += luckyGrid(ctx, input, L, y, W, k, true) + 22 * k
   ctx.textAlign = 'left'
-  policyBlock(ctx, input, L, y, W, k, 'list', true)
-  foot(ctx, input, L, B, W, k, true)
+  const noteH = note(ctx, cx0, B, k, true)
+  artPanel(ctx, input, L, y, W, B - noteH - 18 * k - y, k, false)
 }
 
 function rule(ctx: Ctx, l: number, r: number, y: number) {
@@ -622,10 +621,9 @@ function measureLower(ctx: Ctx, input: TojeongPrintInput, w: number, k: number) 
   const fortune = wrap(ctx, input.fortune, w)
   const verseH = verseS * 1.12 + 48 * k * 1.3 + meaning.length * 38 * k + 16 * k + 22 * k
   const fortuneH = fortune.length * 50 * k + 14 * k + 16 * k
-  const luckyH = luckyGrid(ctx, input, 0, 0, w, k, false) + 14 * k + 18 * k
-  const policyH = policyBlock(ctx, input, 0, 0, w, k, 'list', false)
-  const footH = foot(ctx, input, 0, 0, w, k, false)
-  return { verseS, meaning, fortune, total: verseH + fortuneH + luckyH + policyH + 20 * k + footH }
+  const luckyH = luckyGrid(ctx, input, 0, 0, w, k, false) + 22 * k
+  const noteH = note(ctx, 0, 0, k, false) + 18 * k
+  return { verseS, meaning, fortune, total: verseH + fortuneH + luckyH + noteH }
 }
 
 /** ② 띠 · 길한 자리 · 길한 색 · 들이면 좋은 것 — 두 칸 두 줄, 칸보다 길면 글씨를 줄인다 */

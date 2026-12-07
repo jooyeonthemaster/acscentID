@@ -1,6 +1,6 @@
 'use client'
 
-// 주거복지대전 AI 체험존 데모 랜딩(/booth-demo/housing) — 5종 카드(기기 정면 그림 속 첫 화면 · 4×6 견본)를 누르면 새 탭에서 바로 체험(노트북 카메라).
+// 주거복지대전 AI 체험존 데모 랜딩(/booth-demo/housing) — 4종 카드(2026-12-07 최종 견적 16판)(기기 정면 그림 속 첫 화면 · 4×6 견본)를 누르면 새 탭에서 바로 체험(노트북 카메라).
 // 연말 시상식 데모(/booth-demo/nh)와 같은 미색 종이 모양(nh-landing.css). 행사 이름 · 기관 로고는 넣지 않는다(원본을 받은 뒤).
 
 import { ArrowUpRight, Camera, Clock, Printer } from 'lucide-react'
@@ -69,12 +69,12 @@ export function HousingLanding({ cleanKey }: { cleanKey?: string; cleanRejected?
     <main className="nh-landing">
       <header className="nh-hero">
         <p className="nh-kicker">2026. 12. 16 · 양재 aT센터 제2전시장 3층 AI 체험존</p>
-        <h1>AI 체험 프로그램 5종을<br />직접 해 보세요</h1>
+        <h1>AI 체험 프로그램 4종을<br />직접 해 보세요</h1>
         <p className="nh-lead">카드를 누르면 새 탭에서 바로 시작해요. 현장과 같은 화면 · 같은 AI · 같은 인화 원판이에요.</p>
       </header>
 
       <section className="nh-section">
-        <div className="nh-section-head"><h2>포토부스 4대</h2><p>찍은 사진으로 AI가 만든 사진을 4×6으로 뽑고, QR로 휴대폰에도 받아요.</p></div>
+        <div className="nh-section-head"><h2>로봇 부스 · 포토부스 2대</h2><p>찍은 사진으로 AI가 만든 사진을 4×6으로 뽑고, QR로 휴대폰에도 받아요.</p></div>
         <ul className="nh-grid hd-grid">{HOUSING_DEMOS.filter((d) => d.device === 'booth').map((d) => <Card key={d.key} demo={d} cleanKey={cleanKey} />)}</ul>
       </section>
 
