@@ -42,7 +42,11 @@ export async function POST(request: NextRequest) {
     const images = await generateSteps(plan, family ? years.filter((y) => y === 10) : years, key, family ? 'home' : 'festival')
     if (images.every((image) => !image)) throw new IdolError('AI 사진을 만들지 못했어요.', 502)
     const made = family ? years.filter((y) => y === 10) : years
-    const response: StripResponse = { people: plan.people?.length ?? 0, images: made.map((y, i) => ({ years: y, image: images[i] })) }
+    const response: StripResponse = {
+      people: plan.people?.length ?? 0, images: made.map((y, i) => ({ years: y, image: images[i] })),
+      // FAMILY! — 부스가 어른 얼굴에 원본 얼굴을 섞으려고(family-faceblend.ts). 머리 상자 · 나이만(묘사 · 사진은 보내지 않는다)
+      ...(family ? { heads: (plan.people ?? []).map((p) => ({ box: p.box, age: p.age })) } : {}),
+    }
     return NextResponse.json(response, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     if (error instanceof StripRetakeError) {

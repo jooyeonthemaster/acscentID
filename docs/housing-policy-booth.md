@@ -109,6 +109,11 @@
 - 데모 주소는 발주처에 보낸 운영계획(안)에 링크로 들어가 있어 바꾸지 않았다(`/booth-demo/housing`, `mode=housing-tojeong`).
 - 영업용 데모 랜딩(`/booth-demo`, `BoothDemoLanding.tsx`)의 「주거복지 · 공공 행사」 묶음(10-26 제안서 — MOVE IN! · 2046! · 과거로의 여행)은 이 행사 구성과 따로라 그대로 뒀다.
 
+### FAMILY! — 어른 얼굴에 원본 얼굴 75% 섞기 (2026-12-07 밤, 사용자 결정)
+- 얼굴 일관성 조사(생성 뒤 원본 얼굴을 다시 덮는 방식이 우리 부스에 맞다) → 시험(`design-review/family-faceblend-test-20261207/`): Gemini 3 Pro 나이 들기 결과의 어른 얼굴에 원본 얼굴을 50 · 75 · 100% — **75%** 가 가장 자연스러움(어른 얼굴 21개 ArcFace 0.719 → 0.778, 추정 나이 +6.0 → +2.7세 — 10년은 흰머리 · 머리 모양 · 분위기로 남는다). 사용자 결정.
+- `src/app/booth/programs/family-faceblend.ts` `blendAdultFaces(future, now, heads)` — 기기 안에서: MediaPipe 478점(`face-detect.ts faceLandmarks`) → 찍은 얼굴은 서버 사람 읽기 머리 상자(`StripResponse.heads` — FAMILY! 만, 상자 · 나이)로, 생성 얼굴과는 **SFace 특징값**으로 짝짓기(AI 가 자리를 바꿔 그리기도 해 왼쪽부터 순서로는 남편 얼굴이 아내에게 섞였다) → 어른(18+)만 5점 닮음 변환으로 옮기고 → 두 얼굴 윤곽이 겹치는 곳만 부드럽게 → 빛 · 색은 생성 사진, 세부만 원본(주파수 나누기) → 75%. 아이는 섞지 않는다. 얼굴 수가 다르거나 특징값 유사도 0.45 미만이면 그 사람은 그대로, 실패하면 AI 사진 그대로.
+- SFace: OpenCV Zoo `face_recognition_sface_2021dec.onnx`(Apache-2.0, 38.7MB, sha256 0ba9fbfa01b5270c…) → `public/models/`, 런타임은 MOVE IN! 오리기와 같은 자체 호스팅 onnxruntime-web. 촬영 화면에서 미리 불러온다(`preloadFaceBlend`). insightface 모델은 비상업 라이선스라 쓰지 않는다.
+
 ### MOVE IN! — AI 그림 대신 오려 붙이기 (2026-12-07 저녁, 사용자 결정 1안)
 - Seedream 으로 바꾼 뒤에도 사용자가 운영에서 실제 얼굴로 찍어 보고 「얼굴이 조금 변형된다」 → **찍은 사진에서 사람만 오려 미리 만든 집 배경에 얹는다**(AI 가 사람을 다시 그리지 않음 — 얼굴은 찍은 사진 픽셀 그대로).
 - `src/app/booth/programs/movein-composite.ts` `composeMoveIn(photo, home)` — 기기 안에서: 펀그라운드 웹캠 오리기(`cutoutWebcamPerson`, MediaPipe + MODNet, 자체 호스팅) → 배경 `booth-housing-movein-bg-<apartment|house|first>.webp`(1200×1800, Gemini 3 Pro Image · R&D 키 $0.41, 「우리 집 고르기」 그림과 같은 장면 · 사람 없음)을 3px 흐려 깔고 → 사람을 가로 88% · 세로 60% 안으로 아래에 붙여 얹고 밝기 · 색을 배경 쪽으로 조금 당기고 부드러운 그림자. 결과는 인화 틀 비율에 맞춘 1200×1500(2:3 이면 아래에 선 사람이 잘렸다). 오리기가 실패하면 찍은 사진을 그대로.

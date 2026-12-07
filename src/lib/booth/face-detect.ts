@@ -125,6 +125,20 @@ function detectShot(src: Source) {
   return hit
 }
 
+/**
+ * 사진 속 얼굴마다 478 특징점(원본 사진 픽셀 좌표) — FAMILY! 원본 얼굴 섞기(family-faceblend.ts)가 쓴다. 모델을 못 쓰면 빈 배열
+ */
+export async function faceLandmarks(src: Source): Promise<{ x: number; y: number }[][]> {
+  try {
+    const { canvas, faces } = await detectShot(src)
+    const w0 = src instanceof HTMLImageElement ? src.naturalWidth : src.width
+    const k = w0 / canvas.width
+    return faces.map((face) => face.map((p) => ({ x: p.x * k, y: p.y * k })))
+  } catch {
+    return []
+  }
+}
+
 /** 사진 속 얼굴 수(겹치는 조각까지 본 결과) — AI 아이돌 사진 인원 확인용. 모델을 못 쓰면 -1 */
 export async function countFaces(src: Source): Promise<number> {
   try {

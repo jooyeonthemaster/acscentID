@@ -315,6 +315,13 @@ test('주거복지대전 촬영 화면 동의 안내 한 줄 — consent 데이�
   assert.match(readFileSync(join(process.cwd(), 'src/app/api/photobooth/program/route.ts'), 'utf8'), /const COMPOSITE_PROGRAMS = new Set\(\['housing-movein'\]\)/)
   assert.match(readFileSync(join(process.cwd(), 'src/app/booth/programs/PhotoFlow.tsx'), 'utf8'), /program\.id === 'housing-movein'\s*\n\s*\? \[await composeMoveIn\(/)
   // 2026-12-07 「손에 들 것」 삭제 · 집 6가지 — 고르기 그림과 오려 붙일 배경이 모두 있다
+  // FAMILY!(2026-12-07 사용자 결정) — 어른 얼굴에 원본 얼굴 75% 섞기, 짝짓기는 SFace 특징값(자리가 바뀌어도), 서버는 머리 상자 · 나이를 내려 준다
+  const blend = readFileSync(join(process.cwd(), 'src/app/booth/programs/family-faceblend.ts'), 'utf8')
+  assert.match(blend, /export const FACE_BLEND_RATIO = 0\.75/)
+  assert.match(blend, /const ADULT_AGE = 18/)
+  assert.ok(existsSync(join(process.cwd(), 'public/models/face_recognition_sface_2021dec.onnx')))
+  assert.match(readFileSync(join(process.cwd(), 'src/app/booth/programs/FamilyFlow.tsx'), 'utf8'), /blendAdultFaces\(aiImg, nowImg, heads\)/)
+  assert.match(readFileSync(join(process.cwd(), 'src/app/api/photobooth/timecapsule/route.ts'), 'utf8'), /family \? \{ heads: /)
   const movein = findProgram('housing-movein')!
   assert.deepEqual(movein.options.groups.map((g) => g.id), ['home'])
   const homes = movein.options.groups[0].options.map((o) => o.id)

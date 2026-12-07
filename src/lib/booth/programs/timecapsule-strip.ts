@@ -56,6 +56,11 @@ export const isStripYears = (value: unknown): value is StripYears => value === 1
 export interface StripResponse {
   people: number
   images: { years: StripYears; image: string | null }[]
+  /**
+   * FAMILY!(housing-family)만 — 사람 읽기가 찾은 사람(왼쪽부터): 머리 상자(보낸 사진 폭 · 높이 비율 0~1) · 지금 나이.
+   * 부스가 어른 얼굴에만 원본 얼굴을 섞을 때 짝짓기 · 어른 판별에 쓴다(family-faceblend.ts, 2026-12-07)
+   */
+  heads?: { box: { x0: number; y0: number; x1: number; y1: number }; age: number }[]
 }
 
 /**

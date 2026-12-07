@@ -15,6 +15,7 @@ import { CaptureStep, SaveStep } from './PhotoFlow'
 import { FAMILY_LATER_YEAR, FAMILY_NOW_YEAR, loadFamilyPrintAssets, renderFamilyPrint } from './family-print'
 import { Modal, PanelHead, Split, Stages, useElapsed } from './ui'
 import { loadImage } from './video'
+import { blendAdultFaces, preloadFaceBlend } from './family-faceblend'
 
 type Step = 'capture' | 'generating' | 'result' | 'save'
 type Shot = HTMLCanvasElement | HTMLImageElement
@@ -31,7 +32,8 @@ export function FamilyFlow({ ctx }: { ctx: FlowCtx }) {
   const [made, setMade] = useState<Made | null>(null)
   const [design, setDesign] = useState<0 | 1>(0)
   const [retake, setRetake] = useState<{ title: string; tip?: string } | null>(null)
-  useEffect(() => { void loadFamilyPrintAssets() }, [])
+  // 인화 글꼴 · 원본 얼굴 섞기 모델(얼굴 특징점 · SFace)을 촬영 화면에서 미리
+  useEffect(() => { void loadFamilyPrintAssets(); preloadFaceBlend() }, [])
 
   const { setStep: showStep, setDirty } = ctx
   useEffect(() => { showStep(step === 'capture' ? 1 : step === 'generating' ? 2 : 3) }, [step, showStep])
@@ -124,6 +126,8 @@ function Generate({ ctx, shot, shotUrl, onDone, onRetake, onBack }: {
     const abort = new AbortController()
     ctx.setBusy(true)
     setError(null); setStage(0)
+    // 받은 10년 뒤 사진 + 사람 읽기의 머리 상자 · 나이(어른 얼굴에 원본 얼굴을 섞을 때 짝짓기용)
+    let heads: StripResponse['heads']
     const ask = async (photo: string): Promise<string | null> => {
       const ticket = await ctx.getTicket()
       const res = await fetch('/api/photobooth/timecapsule', {
@@ -137,6 +141,7 @@ function Generate({ ctx, shot, shotUrl, onDone, onRetake, onBack }: {
         throw new Retake(copy.title, 'tip' in copy ? (copy as { tip?: string }).tip : undefined)
       }
       if (!res.ok || !Array.isArray(data.images)) throw new Error(data.error || `AI 사진을 만들지 못했어요 (${res.status}).`)
+      heads = (data as StripResponse).heads
       return (data as StripResponse).images[0]?.image ?? null
     }
     ;(async () => {
@@ -144,11 +149,15 @@ function Generate({ ctx, shot, shotUrl, onDone, onRetake, onBack }: {
         const photo = toRequestJpeg(shot, 2048)
         const t = window.setTimeout(() => setStage(1), 4500)
         // 못 받으면 같은 표로 한 번 더(표 하나로 2번)
-        const future = (await ask(photo).finally(() => window.clearTimeout(t))) ?? (await ask(photo))
-        if (!future) throw new Error('AI 사진을 만들지 못했어요. 다시 만들어 볼까요?')
+        const made = (await ask(photo).finally(() => window.clearTimeout(t))) ?? (await ask(photo))
+        if (!made) throw new Error('AI 사진을 만들지 못했어요. 다시 만들어 볼까요?')
         if (abort.signal.aborted) return
         setStage(2)
-        const [futureImg, nowImg] = await Promise.all([loadImage(future), loadImage(shotUrl), loadFamilyPrintAssets()])
+        const [aiImg, nowImg] = await Promise.all([loadImage(made), loadImage(shotUrl), loadFamilyPrintAssets()])
+        // 어른 얼굴에 찍은 원본 얼굴 75% 섞기(2026-12-07 사용자 결정 — family-faceblend.ts). 못 하면 AI 사진 그대로
+        const blended = await blendAdultFaces(aiImg, nowImg, heads)
+        const future = blended ? blended.toDataURL('image/jpeg', 0.92) : made
+        const futureImg = blended ? await loadImage(future) : aiImg
         const input = { future: futureImg, now: nowImg, notice: program.creative ?? '' }
         const prints: [string, string] = [renderFamilyPrint(program, 0, input), renderFamilyPrint(program, 1, input)]
         if (!abort.signal.aborted) doneRef.current({ prints, future })
