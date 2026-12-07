@@ -177,7 +177,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
   const [count, setCount] = useState<number | null>(null)
   const [flash, setFlash] = useState(false)
   // 새해 이야기(reading)는 체크 상자 없이 「촬영하기」를 누르면 동의한 것으로 본다(안내 문구만 둔다, 2026-11-17 사용자 지시 — ANSAN 과 같은 방식)
-  /** 「동의하고 촬영」 — 받는 곳 · 쓰는 곳 · 보관(주거복지대전 프로그램). HOME FIT! 은 정책 처방 쪽 문구 */
+  /** 주거복지대전 프로그램 — 체크 상자 · 타이머 없이 바로 촬영. 동의 문구는 화면에 내지 않는다(2026-12-07 사용자: 「동의 문구는 싹다 삭제해도 돼」, 버튼도 「촬영하기」) */
   const consentRows = program.kind === 'policy' ? POLICY_CONSENT : program.consent
   const [consent, setConsent] = useState(program.kind === 'reading' || Boolean(consentRows))
   const [phone, setPhone] = useState(false)
@@ -297,7 +297,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
             </div>
           )}
           {consentRows ? (
-            // 주거복지대전 — 따로 누르는 「동의하고 촬영」(아래 버튼 줄)만. 버튼 위 받는 곳 · 보관 안내 한 줄은 2026-12-07 사용자 지시로 뺐다
+            // 주거복지대전 — 아래 버튼 줄의 「촬영하기」만. 버튼 위 받는 곳 · 보관 안내 한 줄은 2026-12-07 사용자 지시로 뺐다
             //   (문구 데이터 consent · consentLine() 은 검수본 · 시험용으로 남긴다)
             null
           ) : program.kind === 'reading' ? (video ? null :
@@ -323,11 +323,11 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
             // 주거복지대전 — 버튼 줄은 늘 패널 맨 아래, 앞으로 가는 버튼은 오른쪽
             <div className="pg-actions">
               <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null}><ImagePlus size={20} />휴대폰 사진</button>
-              <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={shoot} disabled={count !== null || camera.state !== 'ready'}><Camera size={24} />{count !== null ? `${count || '찰칵'}…` : '동의하고 촬영'}</button>
+              <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={shoot} disabled={count !== null || camera.state !== 'ready'}><Camera size={24} />{count !== null ? `${count || '찰칵'}…` : program.capture.group ? '함께 촬영하기' : '촬영하기'}</button>
             </div>
           ) : <>
             <button type="button" className="pg-btn pg-btn--accent pg-btn--shoot" onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consent}>
-              <Camera size={30} />{count !== null ? `${count || '찰칵'}…` : consentRows ? '동의하고 촬영' : (program.capture.people === 2 && need === 1) || program.capture.group ? '함께 촬영하기' : '촬영하기'}
+              <Camera size={30} />{count !== null ? `${count || '찰칵'}…` : (program.capture.people === 2 && need === 1) || program.capture.group ? '함께 촬영하기' : '촬영하기'}
             </button>
             <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null || !consent}>
               <ImagePlus size={20} />{need > 1 ? '사진 두 장 가져오기' : '휴대폰 사진 가져오기'}

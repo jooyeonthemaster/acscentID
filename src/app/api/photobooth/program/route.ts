@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { findProgram, validChoices } from '@/lib/booth/programs/catalog'
 import { buildProgramPrompt, programImageOptions, fungroundRules } from '@/lib/booth/programs/prompts'
-import { FUNGROUND_PRIMARY, generateFungroundImage } from '@/lib/booth/image-models'
+import { FUNGROUND_PRIMARY, generateFungroundImage, generateWithModels, type ImageModelKey } from '@/lib/booth/image-models'
 import { generateBoothImage, IdolError, spendIdolTicket } from '@/lib/booth/idol-generate'
 import { DEMO_TICKET_OWNER, takeDemoGeneration } from '@/lib/booth/demo-server'
 import { buildCommentPrompt, fallbackComment, hasComment, parseComment } from '@/lib/booth/programs/comment'
@@ -10,6 +10,17 @@ import { extractJsonObject, generateParsed } from '@/lib/kiosk/program-core'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
+
+/**
+ * 첫 모델을 Seedream 5.0 Flash 로 부르는 프로그램(나머지는 부스 공통 Gemini 3 Pro Image → 2.5 Flash).
+ * 2026-12-07 MOVE IN! 비교 시험(지시문 그대로 · 가상 인물 9장 · 얼굴 22개, design-review/movein-model-test-20261207): ArcFace 평균
+ * Seedream 0.889(최저 0.829, 2세 0.843) · GPT Image 2.6 0.821 · Gemini 3 Pro 0.721(최저 0.577), 14초 · $0.018 — 사용자 결정으로 바꿨다.
+ * 실패 · 시간 초과면 Gemini 2.5 Flash Image(부스 공통 예비 모델). 키는 토정비결 합성과 같은 주거복지 키 → 없으면 부스 공통 키
+ */
+const SEEDREAM_ATTEMPTS: Partial<Record<string, [ImageModelKey, number][]>> = {
+  'housing-movein': [['seedream-5-flash', 45_000], ['gemini-2.5-flash-image', 45_000]],
+}
+const housingKey = () => process.env.OPENROUTER_HOUSING_API_KEY || process.env.OPENROUTER_ITAEWONPHOTOBOOTH_API_KEY || process.env.OPENROUTER_PHOTOBOOTH_API_KEY || ''
 
 /**
  * 포토부스 프로그램(런웨이·한복·웨딩 등 사진 12종) AI 사진 — 부스 전용, 비로그인
@@ -48,7 +59,14 @@ export async function POST(request: NextRequest) {
       const made = await generateFungroundImage(program.id, prompt, photos, `${program.id} ${Object.values(choices).join('/')} 얼굴${people ?? '-'}`)
       return NextResponse.json({ image: made.image }, { headers: { 'Cache-Control': 'no-store' } })
     }
-    const image = await generateBoothImage(buildProgramPrompt(program, choices, photos.length, people), photos[0], photos.slice(1), programImageOptions(program, people))
+    const seedream = SEEDREAM_ATTEMPTS[program.id]
+    if (seedream && !housingKey()) throw new IdolError('AI 사진 키가 아직 설정되지 않았어요.', 503)
+    const image = seedream
+      ? (await generateWithModels({
+          key: { value: housingKey(), title: `AC'SCENT photobooth ${program.id}` }, log: program.id, attempts: seedream,
+          prompt: buildProgramPrompt(program, choices, photos.length, people), photos, label: `${Object.values(choices).join('/')} 얼굴${people ?? '-'}`,
+        })).image
+      : await generateBoothImage(buildProgramPrompt(program, choices, photos.length, people), photos[0], photos.slice(1), programImageOptions(program, people))
     const comment = hasComment(program) ? await writeComment(program, choices, image) : undefined
     return NextResponse.json({ image, ...(comment ? { comment } : {}) }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
