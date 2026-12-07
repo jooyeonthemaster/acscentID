@@ -15,7 +15,8 @@
 
 /* 만드는 중 */
 .pg[data-program='housing-family'] .pg-scan .pg-photo-frame { height: 100%; }
-.pg[data-program='housing-family'] .hf-gen-years { margin: 0; font-family: var(--ha-latin-i); font-size: 30px; line-height: 1; color: var(--ha-accent); }
+/* 「2026 → 2036, 우리 가족을 만나러 가요」 — 한 줄로(30px · 줄바꿈 허용이면 「요」 만 다음 줄로 넘어갔다, 2026-12-08) */
+.pg[data-program='housing-family'] .hf-gen-years { margin: 0; font-family: var(--ha-latin-i); font-size: 28px; line-height: 1.3; letter-spacing: -0.01em; white-space: nowrap; color: var(--ha-accent); }
 
 /* ── 결과 — 왼쪽 종이 한 쪽: 10년 뒤 큰 사진(매트 액자) · 오늘 작은 사진 · 한 줄, 오른쪽 디자인 두 장 ── */
 .pg[data-program='housing-family'] .hf-album { position: relative; width: 100%; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
