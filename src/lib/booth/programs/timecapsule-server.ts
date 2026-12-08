@@ -15,6 +15,7 @@ import { askBoothVision, generateBoothImage, IdolError } from '../idol-generate'
 import { LATER_PROGRAM_ID, STRIP_MAX_PEOPLE, STRIP_STEPS, stripRetakeCopy, type StripRetake, type StripYears } from './timecapsule-strip'
 import { buildFaceReferences, createFaceReferences } from './timecapsule-faces'
 import { buildStepPrompt, type StripScene } from './timecapsule-prompt'
+import { generateWithModels, type ImageModelKey } from '../image-models'
 
 export { buildStepPrompt } from './timecapsule-prompt'
 
@@ -211,16 +212,30 @@ export async function planStrip(photo: string, key?: string): Promise<StripPlan>
   return { people, photo: main, faces }
 }
 
+/**
+ * FAMILY!(장면 home — 주거복지대전 미래가족 상상)만 쓰는 모델 순서. 2026-12-08 사용자: Gemini 3 Pro 가 「완전히 다른 사람」을 그린다(어둡고 작은 웹캠 얼굴).
+ * 12-07 모델 비교(design-review/family-model-test-20261207 — 어른 얼굴 유사도 GPT Image 2.6 0.765 · Gemini 3 Pro 0.65, 나이 +10.0 · +3.2세)와
+ * 12-08 시험(어둡게 줄인 혼자 사진 · 신혼부부, R&D 키)에서 GPT Image 2.6 이 같은 사람으로 보이고 나이도 들었다 → 먼저 GPT Image 2.6($0.04~0.07), 안 되면 Gemini 3 Pro.
+ * 다른 장면(ANSAN · LATER! 등)은 예전 그대로(generateBoothImage)
+ */
+export const HOME_ATTEMPTS: [ImageModelKey, number][] = [['gpt-image-2.6-sunburst', 55_000], ['gemini-3-pro-image', 40_000]] // 사람 읽기(보통 3~6초)까지 라우트 120초 안
+const boothKey = () => process.env.OPENROUTER_ITAEWONPHOTOBOOTH_API_KEY || process.env.OPENROUTER_PHOTOBOOTH_API_KEY || ''
+
 /** 고른 햇수만큼 동시에 — 못 만든 칸은 null(부스가 그 칸만 다시 부탁한다) */
 export async function generateSteps(plan: StripPlan, steps: StripYears[], key?: string, variant: StripScene = 'festival'): Promise<(string | null)[]> {
   const people = requirePeople(plan.people)
   requireReferences(people, plan.faces)
   return Promise.all(steps.map((years) =>
-    generateBoothImage(buildStepPrompt(years, people, true, variant), plan.photo, plan.faces, {
+    (variant === 'home'
+      ? generateWithModels({
+        key: { value: key || boothKey(), title: "AC'SCENT photobooth housing-family" }, log: 'family-image', attempts: HOME_ATTEMPTS,
+        prompt: buildStepPrompt(years, people, true, variant), photos: [plan.photo, ...plan.faces], label: `${people.length}명 ${years}년`, aspect: '3:2',
+      }).then((r) => r.image)
+      : generateBoothImage(buildStepPrompt(years, people, true, variant), plan.photo, plan.faces, {
       aspectRatio: '3:2', imageSize: '1K', timeouts: STEP_TIMEOUTS, key,
       // 단체는 같은 모델로 재시도해 여러 얼굴 참고를 다루는 생성 품질을 유지한다.
       retryModel: people.length > 1 ? 'primary' : 'fast',
-    })
+    }))
       .catch((error) => { console.error('[timecapsule] 컷 실패', years, error instanceof Error ? error.message : error); return null }),
   ))
 }
