@@ -68,8 +68,10 @@ function Part({ office, v, hero, classic = false }: { office: OfficeId | keyof t
 
 /** 한 쪽의 머리 · 몸 — FaceResultPages(한 쪽씩) · 로봇판 책(robot-book.tsx, 두 쪽 펼침)이 같이 쓴다.
  *  zoom: 잰 부위 확대 그림을 쪽에 넣는다(영상판은 족자에 그리므로 data.scroll 이 있으면 뺀다 — 로봇판 책은 늘 넣는다) */
-export function facePage(data: FaceResultData, page: number, { zoom: withZoom = !data.scroll, portrait }: {
+export function facePage(data: FaceResultData, page: number, { zoom: withZoom = !data.scroll, portrait, only }: {
   zoom?: boolean
+  /** 로봇판 책 — 부위가 둘인 쪽(二 눈썹 · 미간, 三 눈 · 귀)을 하나씩: 0 = 앞 부위, 1 = 뒤 부위(서서 읽기 좋게 글을 크게, 2026-12-09 검토 R1-11) */
+  only?: 0 | 1
   /** 로봇판 책 — 합성한 동양풍 초상. 그 그림에서 얼굴을 찾았으면(data.scroll) 확대 그림을 초상에서 잘라 보인다(못 찾으면 찍은 사진) */
   portrait?: string
 } = {}) {
@@ -95,13 +97,13 @@ export function facePage(data: FaceResultData, page: number, { zoom: withZoom = 
       </>}
       {page === 1 && <>
         {zoom('brow')}
-        {P('brow')}
-        <Part office="yintang" v={r.yintang} />
+        {only !== 1 && P('brow')}
+        {only !== 0 && <Part office="yintang" v={r.yintang} />}
       </>}
       {page === 2 && <>
         {zoom('eye')}
-        {P('eye')}
-        <Part office="ear" v={r.offices.ear} />
+        {only !== 1 && P('eye')}
+        {only !== 0 && <Part office="ear" v={r.offices.ear} />}
       </>}
       {page === 3 && <>
         {zoom('nose')}
@@ -130,7 +132,7 @@ export function facePage(data: FaceResultData, page: number, { zoom: withZoom = 
   </>
   return {
     className: `pg-result pg-reading-result pg-reading-simple pg-face-result pg-face-page pg-face-page--${page}`,
-    title: `${NUM[page]}. ${titles[page]}`,
+    title: `${NUM[page]}. ${only != null && (page === 1 || page === 2) ? [['눈썹', '미간'], ['눈', '귀']][page - 1][only] : titles[page]}`,
     eyebrow: `관상 풀이 ${page + 1} / ${FACE_RESULT_PAGES} · 얼굴 ${r.measured}곳을 재어 봤어요`,
     body,
   }

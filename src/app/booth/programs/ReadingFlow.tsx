@@ -235,7 +235,19 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
     if (!faceMode || !report || step !== 'topic') return
     for (const g of program.options.groups) for (const o of g.options) if (o.art) new Image().src = o.art
   }, [faceMode, report, step, program.options.groups])
-  useEffect(() => { showStep(step === 'birth' || step === 'capture' ? 1 : step === 'topic' || step === 'generating' ? 2 : 3) }, [step, showStep])
+  // 사주는 ① 생년월일 ② 촬영 ③ 새해 카드 — 촬영 · 만드는 중이 ②(2026-12-09 로봇판 검토 R1-09: 촬영 중에 ①, 만드는 중에 ② 「촬영」이 켜졌다)
+  useEffect(() => {
+    showStep(program.id === 'nh-saju'
+      ? (step === 'birth' ? 1 : step === 'capture' || step === 'generating' ? 2 : 3)
+      : (step === 'birth' || step === 'capture' ? 1 : step === 'topic' || step === 'generating' ? 2 : 3))
+  }, [step, showStep, program.id])
+  // 로봇판 관상 — 고르기 묶음(궁 → 나이 → 기색)이 바뀌면 로봇이 그 묶음의 질문을 말한다(검토 R1-04 — 묶음 제목이 숨어 무엇을 고르는지 몰랐다)
+  const lastPick = useRef(0)
+  useEffect(() => {
+    if (!book || !faceMode || step !== 'topic') { lastPick.current = 0; return }
+    if (pick !== lastPick.current) ctx.cue?.(`face-pick:${pick}`)
+    lastPick.current = pick
+  }, [book, faceMode, step, pick, ctx])
   useEffect(() => { setDirty(step !== 'birth' && step !== 'capture' ? true : shots.some(Boolean) || Boolean(birth)) }, [step, shots, birth, setDirty])
 
   const setShot = (i: number, shot: Shot | null) => {
@@ -250,6 +262,8 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
     setPalmScan(shot && palmMode ? scanPalm(shot).catch((error) => { console.warn('[palm-scan]', error instanceof Error ? error.message : error); return null }) : null)
     setScan(shot && faceMode ? scanFace(shot).catch((error) => { console.warn('[face-scan]', error instanceof Error ? error.message : error); return null }) : null)
     setReadWarning(null)
+    // 로봇판 — 찍히면 「잘 나왔나요? … 「이 사진으로」」(검토 R1-10)
+    if (shot && ctx.robot) ctx.cue?.('review')
   }
   /** 관상 — 확정한 사진으로 초상을 한 번만 시작한다 */
   const startFacePortrait = () => {
@@ -259,12 +273,12 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
     // 손금은 손이 보여야 이야기가 된다 — 못 찾으면 다시 찍기를 권한다(그래도 이 사진으로 갈 수 있다)
     if (subject === 'palm' && reading) {
       const read = await reading
-      if (read.problem === 'no-hand' && !readWarning) { setReadWarning('손바닥을 찾지 못했어요. 손가락을 펴고 손바닥이 카메라를 보게 다시 찍어 주세요.'); return }
+      if (read.problem === 'no-hand' && !readWarning) { setReadWarning('손바닥을 찾지 못했어요. 손가락을 펴고 손바닥이 카메라를 보게 다시 찍어 주세요.'); ctx.cue?.('warn'); return }
     }
     // 관상은 웃지 않은 정면 얼굴로 잰다 — 아니면 한 번 다시 찍기를 권한다
     if (faceMode && scan && !readWarning) {
       const warning = faceWarning(await scan)
-      if (warning) { setReadWarning(warning); return }
+      if (warning) { setReadWarning(warning); ctx.cue?.('warn'); return }
     }
     setPick(0)
     startFacePortrait()
@@ -278,6 +292,8 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
       {step === 'capture' && (
         <>
           <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={() => void afterCapture()} track={subject === 'palm' ? 'hand' : faceMode ? 'face' : undefined} />
+          {/* 로봇판 사주 — 찍기 전에는 생년월일을 고치러 돌아갈 수 있다(검토 R1-08). 넣은 값 · 양음력 · 시간은 그대로 */}
+          {book && needsBirth && !shots[0] && <button type="button" className="pg-btn pg-btn--line rb-birth-back" onClick={() => setStep('birth')}>← 생년월일 고치기</button>}
           {readWarning && (
             <Modal label={faceMode ? '얼굴을 다시 찍어 주세요' : '손바닥을 다시 찍어 주세요'} onClose={() => setReadWarning(null)}>
               <h3>{faceMode ? '관상은 정면 얼굴로 봐요' : '손바닥이 잘 안 보여요'}</h3>
@@ -391,7 +407,7 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
           <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>
         </Split>
       )}
-      {step === 'save' && made && <SaveStep ctx={ctx} image={made.prints[simple || scroll ? 0 : design]} printNow={simple} />}
+      {step === 'save' && made && <SaveStep ctx={ctx} image={made.prints[simple || scroll || book ? 0 : design]} printNow={simple || book} />}
     </>
   )
 }
@@ -415,7 +431,8 @@ function bookPages(id: string, made: Made, birth: FgBirth | null): BookPage[] {
     const face = made.face
     return [
       opener(made.art ?? face.photo, '그대의 관상'),
-      ...Array.from({ length: FACE_RESULT_PAGES }, (_, i) => ({ key: `face-${i}`, ...facePage(face, i, { zoom: true, portrait: made.art }) })),
+      // 二(눈썹 · 미간) · 三(눈 · 귀)은 서서 읽기 좋게 부위 하나에 한 쪽씩(검토 R1-11)
+      ...Array.from({ length: FACE_RESULT_PAGES }, (_, i) => (i === 1 || i === 2 ? [0, 1] as const : [undefined]).map((only) => ({ key: `face-${i}-${only ?? 'all'}`, ...facePage(face, i, { zoom: true, portrait: made.art, only }) }))).flat(),
       card('七', '관상 감정서'),
     ]
   }
@@ -427,12 +444,14 @@ function bookPages(id: string, made: Made, birth: FgBirth | null): BookPage[] {
       card('十', '손금 감정서'),
     ]
   }
+  // 관상 · 손금인데 얼굴 · 손을 못 찾았으면(「이 사진으로 할게요」) 새해 이야기 책 — 사주 원국 쪽은 넣지 않는다(검토 R1-20)
+  const saju = id === 'nh-saju'
   // 서버가 원국을 안 보냈으면(미리 쓴 이야기 등) 넣은 생일로 기기에서 세운다
-  let v = made.saju
-  if (!v && birth) { try { v = sajuViewOf(birth) } catch { v = undefined } }
+  let v = saju ? made.saju : undefined
+  if (saju && !v && birth) { try { v = sajuViewOf(birth) } catch { v = undefined } }
   const story = made.story
   return [
-    opener(made.art, '2027 정미년 사주 이야기'),
+    opener(made.art ?? (id === 'nh-palm' ? made.palm?.photo : undefined), saju ? '2027 정미년 사주 이야기' : id === 'nh-palm' ? '그대의 손금' : '그대의 관상'),
     ...(v ? [{
       key: 'saju', className: 'rb-saju-page', title: '一. 사주 원국',
       body: <>
@@ -441,20 +460,20 @@ function bookPages(id: string, made: Made, birth: FgBirth | null): BookPage[] {
           <div><dt>띠</dt><dd>{v.zodiac}띠</dd></div>
           <div><dt>일간</dt><dd>{v.dayMaster.gan}({v.dayMaster.hanja}) · {v.dayMaster.image}</dd></div>
           <div><dt>도움 기운</dt><dd>{v.yongsin}</dd></div>
-          <div><dt>양력</dt><dd>{v.solarLabel}</dd></div>
+          <div><dt>생년월일</dt><dd>{v.solarLabel}</dd></div>
         </dl>
         {v.isThreePillar && <p className="rb-note">태어난 시간을 몰라 세 기둥으로 봤어요</p>}
       </>,
     }] : []),
     {
-      key: 'story', className: 'rb-story-page', title: '二. 정미년 새해 이야기',
+      key: 'story', className: 'rb-story-page', title: saju ? '二. 정미년 새해 이야기' : '一. 새해 이야기',
       body: <>
         <div className="rb-story">{story.lines.map((line) => <p key={line}>{line}</p>)}</div>
         <dl className="rb-facts"><div><dt>행운의 색</dt><dd>{story.lucky.color}</dd></div><div><dt>행운의 물건</dt><dd>{story.lucky.item}</dd></div></dl>
         <p className="rb-wish">{story.wish}</p>
       </>,
     },
-    card('三', '사주 카드'),
+    saju ? card('三', '사주 카드') : card('二', id === 'nh-palm' ? '손금 감정서' : '관상 감정서'),
   ]
 }
 
@@ -586,7 +605,7 @@ function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait
   }
   return (
     <Split className="pg-generating" visual={<div className="pg-scan"><Photo url={shotUrl} /><i aria-hidden="true" /></div>}>
-      <PanelHead title={program.generating.title} sub={program.generating.sub} />
+      <PanelHead title={ctx.robot && program.id === 'nh-face' ? '관상을\n풀고 있어요' : program.generating.title} sub={program.generating.sub} />
       {/* 관상 — 잰 얼굴로 그린 상도가 그어진다(초는 작게) */}
       {chart && <FaceChart chart={chart.geo} photo={shotUrl} width={chart.width} height={chart.height} report={faceReport} values={chart.values} />}
       {/* 손금 — 잰 손에 손금이 그어진다(palm-scan.ts · PalmChart) */}
@@ -616,6 +635,9 @@ function BirthStep({ initial, onBack, onNext, single = false, roll = false }: { 
   const [hourIndex, setHourIndex] = useState<number | null>(initial?.hourIndex ?? null)
   const [hourOpen, setHourOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** 로봇판 굴림판 — 손님이 연 · 월 · 일을 한 번이라도 바꿨나(돌아와서 고치는 길이면 이미 넣은 값). 안 바꾸고 「다음」을 누르면 한 번 묻는다(검토 R1-05) */
+  const [touched, setTouched] = useState(Boolean(initial))
+  const [confirming, setConfirming] = useState(false)
   const press = (key: string) => { setError(null); setDigits((d) => key === 'back' ? d.slice(0, -1) : (d + key).slice(0, 8)) }
   const birth = useMemo<FgBirth | null>(() => digits.length === 8 ? { year: Number(digits.slice(0, 4)), month: Number(digits.slice(4, 6)), day: Number(digits.slice(6, 8)), calendar, isLeapMonth: calendar === 'lunar' && leap, hourIndex } : null, [digits, calendar, leap, hourIndex])
   const go = useCallback(() => {
@@ -623,8 +645,9 @@ function BirthStep({ initial, onBack, onNext, single = false, roll = false }: { 
     const now = new Date()
     if (birth.year < 1930 || birth.year > now.getFullYear()) { setError('태어난 해를 다시 확인해 주세요(1930년부터).'); return }
     try { sajuViewOf(birth) } catch (cause) { setError(cause instanceof Error ? cause.message : '날짜를 다시 확인해 주세요.'); return }
+    if (roll && !touched && !confirming) { setConfirming(true); return }
     onNext(birth)
-  }, [birth, onNext])
+  }, [birth, onNext, roll, touched, confirming])
   // 아무것도 누르지 않았을 때만 예시 날짜를 옅게 — 점(····)만 있으면 어떤 꼴로 넣는지 몰랐다(2026-11-18 사용자 지시).
   // 한 자리라도 누르면 예시는 사라지고, 아직 안 누른 자리는 숫자 폭의 옅은 밑줄 — 예시 숫자가 섞여 넣은 값처럼 보이면 안 된다(같은 날 사용자 지시: 「2」만 눌렀는데 2990 처럼 보였다)
   const slot = (from: number, to: number) => {
@@ -657,7 +680,9 @@ function BirthStep({ initial, onBack, onNext, single = false, roll = false }: { 
     }>
       {single ? <>
         <PanelHead title={roll ? '생년월일을 골라 주세요' : '생년월일을 눌러 주세요'} />
-        {roll ? <BirthRoll digits={digits} calendar={calendar} onChange={(d) => { setDigits(d); setError(null) }} /> : display}
+        {roll ? <BirthRoll digits={digits} calendar={calendar} onChange={(d) => { setDigits(d); setError(null); setTouched(true); setConfirming(false) }} /> : display}
+        {roll && !touched && !confirming && <p className="pg-roll-hint" aria-hidden="true">↕ 위아래로 밀어서 고르세요</p>}
+        {roll && confirming && birth && <p className="pg-roll-confirm" role="status">{birth.year}년 {birth.month}월 {birth.day}일이 맞나요? 아니면 아래 숫자판을 밀어 바꿔 주세요.</p>}
         <div className="pg-birth-opts">{cal}{hour}</div>
       </> : <PanelHead title={'생년월일을\n눌러 주세요'} sub="숫자 여덟 자리면 바로 다음으로 갈 수 있어요" />}
       {!roll && <div className="pg-keypad pg-birth-keypad">
@@ -670,7 +695,7 @@ function BirthStep({ initial, onBack, onNext, single = false, roll = false }: { 
       {!single && <p className="pg-muted pg-birth-note">예) 1975년 3월 8일 → 19750308 · 생년월일은 이야기를 만드는 데만 쓰고 저장하지 않아요</p>}
       <div className="pg-actions">
         <button type="button" className="pg-btn pg-btn--line" onClick={onBack}>처음으로</button>
-        <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" disabled={!birth} onClick={go}>다음 · 사진 찍기<span aria-hidden="true">→</span></button>
+        <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" disabled={!birth} onClick={go}>{confirming ? '네, 맞아요' : '다음 · 사진 찍기'}<span aria-hidden="true">→</span></button>
       </div>
       {hourOpen && (
         <Modal label="태어난 시간" onClose={() => setHourOpen(false)}>

@@ -38,12 +38,14 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 6vh;
+  bottom: 10vh;
   margin: 0;
   text-align: center;
-  font: 500 clamp(18px, 2.3vh, 30px) / 1.4 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  letter-spacing: 0.08em;
-  color: rgba(246, 243, 236, 0.55);
+  /* 지나가는 손님도 읽게 크고 밝게(2026-12-09 로봇판 검토 R1-18 — 18px · 옅은 회색이라 눈에 안 띄었다) */
+  font: 400 clamp(24px, 4.2vh, 44px) / 1.4 var(--nh-gungseo, 'Pretendard', 'Apple SD Gothic Neo', serif);
+  letter-spacing: 0.06em;
+  color: rgba(246, 243, 236, 0.92);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
 }
 .rs-hint span { animation: rs-hint 2.8s ease-in-out infinite; }
-@keyframes rs-hint { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+@keyframes rs-hint { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }

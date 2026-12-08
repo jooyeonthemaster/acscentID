@@ -123,7 +123,7 @@ export function RobotStandby({ program, onWake }: { program: ProgramDef; onWake:
         <ellipse cx={EYES[1] + 40} cy={EYE_Y + 230} rx={120} ry={60} fill="url(#rs-cheek)" />
         {EYES.map((cx) => <Eye key={cx} cx={cx} gaze={gaze} blink={blink} />)}
       </svg>
-      <p className="rs-hint"><span>화면을 눌러 주세요</span></p>
+      <p className="rs-hint"><span>화면을 눌러 시작하세요</span></p>
     </div>,
     document.body,
   )

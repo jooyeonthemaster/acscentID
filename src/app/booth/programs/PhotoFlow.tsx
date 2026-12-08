@@ -5,7 +5,7 @@
 
 import { AlertTriangle, Camera, CameraOff, Check, Download, ImagePlus, Loader2, Printer, RefreshCw, RotateCcw, Smartphone, Sparkles, Timer, UserRound, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { defaultChoices, optionOf } from '@/lib/booth/programs/catalog'
+import { defaultChoices, optionOf, type ProgramId } from '@/lib/booth/programs/catalog'
 import { countFaces } from '@/lib/booth/face-detect'
 import { useCamera } from './use-camera'
 import { toRequestJpeg, useAlbum, type FlowCtx } from './flow'
@@ -411,7 +411,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
         </>
       ) : (
         <div className="pg-actions">
-          <button type="button" className="pg-btn pg-btn--line" onClick={() => shots.forEach((_, i) => retake(i))}><RotateCcw size={20} />{fge ? '다시 찍기' : '모두 다시 촬영'}</button>
+          <button type="button" className="pg-btn pg-btn--line" onClick={() => shots.forEach((_, i) => retake(i))}><RotateCcw size={20} />{fge || ctx.robot ? '다시 찍기' : '모두 다시 촬영'}</button>
           <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onNext}>이 사진으로<span aria-hidden="true">→</span></button>
         </div>
       )}
@@ -584,6 +584,9 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
 
 // ───────────────────────── 저장 ─────────────────────────
 
+/** 로봇판 받기 — 인쇄되는 것의 이름 */
+const ROBOT_PRINT_LABEL: Partial<Record<ProgramId, string>> = { 'nh-saju': '사주 카드 1장 인쇄', 'nh-face': '관상 감정서 1장 인쇄', 'nh-palm': '손금 감정서 1장 인쇄' }
+
 export function SaveStep({ ctx, image, printNow = false, link, printWithQr }: {
   ctx: FlowCtx
   image: string
@@ -630,7 +633,8 @@ export function SaveStep({ ctx, image, printNow = false, link, printWithQr }: {
     <Split className="pg-save" visual={<PrintPreview src={image} />}>
       <PanelHead title={program.save.title} sub={program.save.sub} />
       <div className="pg-save-cards">
-        <QrCard state={saved} label={isFungroundSite() ? '휴대폰으로 받기' : undefined} />
+        {/* 로봇판 — QR 을 어떻게 쓰는지 · 무엇이 인쇄되는지 이름에 바로(2026-12-09 검토 R1-14 · R1-25) */}
+        <QrCard state={saved} label={isFungroundSite() ? '휴대폰으로 받기' : ctx.robot ? '휴대폰 카메라로 QR을 찍으면 저장돼요' : undefined} />
         {previewOnly ? (
           <section className="pg-card pg-print" aria-label="사진 1장 인쇄">
             <Printer size={44} aria-hidden="true" />
@@ -639,7 +643,7 @@ export function SaveStep({ ctx, image, printNow = false, link, printWithQr }: {
             <button type="button" className="pg-btn pg-btn--line" onClick={() => { setPreview(true); markShot({ printed: true }) }}>인쇄하기</button>
           </section>
         ) : (
-          <PrintCard printer={printer} />
+          <PrintCard printer={printer} label={ctx.robot ? ROBOT_PRINT_LABEL[program.id] : undefined} />
         )}
       </div>
       {/* 다 끝낸 손님에게 「저장하지 않은 결과…」 경고를 띄우지 않는다(펀그라운드, UX 점검 #15) */}

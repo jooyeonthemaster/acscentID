@@ -7,7 +7,7 @@
 // 매장: 이용권 정책(src/lib/booth/pass-policy.ts)대로 이용권 번호를 받고, 촬영 통계를 남기고, 오른쪽 아래를 길게 누르면 STORE ADMIN(운영 모드).
 // 데모: 이용권·통계·관리자 없이, 데모 표(1분 3장·하루 40장 — 모든 데모 생성이 함께 센다)로만 생성·저장한다. 기기 설정을 바꾸지 않는다.
 
-import { Camera, CircleHelp, Home, Image as ImageIcon, Loader2, Lock, Sparkles, X } from 'lucide-react'
+import { CalendarDays, Camera, CircleHelp, Home, Image as ImageIcon, Loader2, Lock, Sparkles, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { findProgram, type ProgramDef, type ProgramId } from '@/lib/booth/programs/catalog'
@@ -81,6 +81,25 @@ function useStageScale() {
 }
 
 const subscribeNever = () => () => {}
+
+/** 로봇판 도움말 — 프로그램마다 쓰는 법(마지막 「문제가 계속되면…」 줄은 공통) */
+const ROBOT_HELP: Partial<Record<ProgramId, [typeof Camera, string][]>> = {
+  'nh-saju': [
+    [CalendarDays, '생년월일은 아래 숫자판을 위아래로 밀어서 맞춰요.'],
+    [Camera, '로봇 이마 위 카메라를 보면 3초 뒤에 찍혀요.'],
+    [Sparkles, '새해 이야기와 한복 초상은 보통 10~20초면 나와요. 책의 오른쪽 장을 누르면 넘어가고, 마지막 장의 「인쇄하기」로 카드를 받아요.'],
+  ],
+  'nh-face': [
+    [Camera, '로봇 이마 위 카메라를 정면으로 보면 3초 뒤에 찍혀요.'],
+    [ImageIcon, '궁금한 운 · 나이대 · 요즘 마음을 차례로 하나씩 골라요.'],
+    [Sparkles, '초상과 풀이는 보통 10~20초면 나와요. 책의 오른쪽 장을 누르면 넘어가고, 마지막 장의 「인쇄하기」로 감정서를 받아요.'],
+  ],
+  'nh-palm': [
+    [Camera, '손바닥을 활짝 펴서 로봇 이마 위 카메라 쪽으로 들어 주세요. 화면에는 손을 대지 않아요.'],
+    [ImageIcon, '테두리가 초록빛이 되면 「촬영하기」를 눌러요.'],
+    [Sparkles, '책의 오른쪽 장을 누르면 넘어가고, 마지막 장의 「인쇄하기」로 감정서를 받아요.'],
+  ],
+}
 
 export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: boolean; /** 사주 로봇 포토부스 로봇판(관리자 모드 nh-*-robot) */ robot?: boolean }) {
   const program = findProgram(id)!
@@ -195,15 +214,18 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   }, [])
   // 펀그라운드는 6종 공통 시간(src/components/funground/FgDialogs.tsx — 30초 조용 · 결과 80초 → 10초 안내, 2026-12-07)
   const fgResult = fgSite && ['result', 'save'].includes(fgVideo ? fgStep : flowView.step)
-  const idleMs = fgSite ? (fgResult ? FG_IDLE_RESULT_MS : FG_IDLE_SILENT_MS) : IDLE_MS
+  // 로봇판 — 결과 책은 읽는 시간이 길어 120초, 받기(QR · 인쇄)는 다음 손님에게 앞사람 QR 이 오래 남지 않게 30초(2026-12-09 검토 R1-13 · R1-14)
+  const robotIdle = robotOn && screen === 'flow' ? (flowView.step === 'result' ? 120_000 : flowView.step === 'save' ? 30_000 : null) : null
+  const idleMs = fgSite ? (fgResult ? FG_IDLE_RESULT_MS : FG_IDLE_SILENT_MS) : robotIdle ?? IDLE_MS
   useEffect(() => {
     if (screen === 'start' || busy || idlePrompt || admin) return
     lastInput.current = Date.now()
     const timer = window.setInterval(() => {
-      if (Date.now() - lastInput.current > idleMs) setIdlePrompt(true)
+      // 로봇판 — 안내창이 뜨면 로봇이 말로도 묻는다(2026-12-09 검토 R1-13)
+      if (Date.now() - lastInput.current > idleMs) { setIdlePrompt(true); if (robotOn) onCue('idle') }
     }, 1000)
     return () => window.clearInterval(timer)
-  }, [screen, busy, idlePrompt, admin, idleMs])
+  }, [screen, busy, idlePrompt, admin, idleMs, robotOn, onCue])
 
   // 대기화면 — 첫 화면에서 손이 없으면(관리자 · 안내창이 떠 있으면 빼고)
   useEffect(() => {
@@ -254,6 +276,17 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
         {!demo && screen === 'start' && <AdminHold onOpen={() => setAdmin(true)} />}
 
         {confirmExit && (
+          robotOn ? (
+            // 로봇판 — 잘못 눌러도 결과를 잃지 않게 「계속하기」가 강조 단추(2026-12-09 검토 R1-15)
+            <Modal label="처음으로 돌아갈까요?" onClose={() => setConfirmExit(false)}>
+              <h3>처음으로 돌아갈까요?</h3>
+              <p>{busy ? '지금 만드는 중이에요. 돌아가면 진행 중인 결과는 사라져요.' : flowView.step === 'result' || flowView.step === 'save' ? `지금 풀이는 다시 볼 수 없어요. ${program.id === 'nh-saju' ? '카드' : '감정서'}는 마지막 장의 「인쇄하기」로 받을 수 있어요.` : '지금까지 넣은 것은 지워져요.'}</p>
+              <div className="pg-actions">
+                <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setConfirmExit(false)}>계속하기</button>
+                <button type="button" className="pg-btn pg-btn--line pg-btn--grow" onClick={home}>처음으로</button>
+              </div>
+            </Modal>
+          ) : (
           <Modal label="체험을 마칠까요?" onClose={() => setConfirmExit(false)}>
             <h3>체험을 마칠까요?</h3>
             <p>{busy ? '지금 만드는 중이에요. 마치면 진행 중인 결과는 사라져요.' : '저장하지 않은 결과는 다시 볼 수 없어요.'}</p>
@@ -262,20 +295,29 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
               <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={home}>체험 마치기</button>
             </div>
           </Modal>
+          )
         )}
         {/* 펀그라운드는 다른 4종(전용 화면 · 노트북판)과 같은 안내창 — 같은 크기 두 단추(2026-12-08 UX 점검 #17) */}
         {idlePrompt && fgSite && createPortal(<FgIdleDialog fixed scale={fgScale} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} />, document.body)}
-        {idlePrompt && !fgSite && <IdlePrompt seconds={IDLE_PROMPT_S} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} onTimeout={idleTimeout} />}
+        {idlePrompt && !fgSite && <IdlePrompt seconds={robotOn ? 20 : IDLE_PROMPT_S} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} onTimeout={idleTimeout} />}
         {standby && <RobotStandby program={program} onWake={wakeUp} />}
         {help && (
           <Modal label="도움말" onClose={() => setHelp(false)}>
             <h3>도움말</h3>
+            {robotOn ? (
+              // 로봇판 — 프로그램마다 쓰는 법(2026-12-09 검토 R1-16)
+              <ul className="pg-help">
+                {(ROBOT_HELP[program.id] ?? []).map(([Icon, text]) => <li key={text}><Icon size={22} />{text}</li>)}
+                <li><CircleHelp size={22} />문제가 계속되면 부스 운영 스태프에게 말씀해 주세요.</li>
+              </ul>
+            ) : (
             <ul className="pg-help">
               <li><Camera size={22} />화면의 가이드 안에 얼굴이 들어오게 서 주세요. 타이머가 끝나면 찍혀요.</li>
               <li><ImageIcon size={22} />카메라가 안 되면 휴대폰 사진으로도 할 수 있어요.</li>
               <li><Sparkles size={22} />{program.kind === 'studio' ? '네 컷을 이어서 찍어요(컷마다 카운트다운). 다 찍으면 프레임을 고르고 4×6 사진으로 뽑아요.' : program.kind === 'strip' ? '미래 사진 세 장은 보통 30~40초 걸려요. 4명까지 함께 찍을 수 있고, 아기는 안고 찍어도 돼요.' : program.kind === 'photo' ? 'AI 사진은 보통 20~40초 걸려요. 실패해도 찍은 사진과 옵션은 그대로예요.' : program.kind === 'policy' ? '내 집 사진은 보통 20~40초 걸려요. 사진을 못 만들면 찍은 사진으로 처방전을 만들어 드려요.' : program.kind === 'tojeong' ? '명당 우리 집 사진은 보통 20~40초 걸려요. 사진을 못 만들면 찍은 사진으로 토정비결을 만들어 드려요.' : program.kind === 'family' ? '10년 뒤 가족사진은 보통 30~40초 걸려요. 4명까지 함께 찍을 수 있고, 아기는 안고 찍어도 돼요.' : program.kind === 'reading' ? (program.id === 'nh-face' ? '초상과 새해 이야기는 보통 10~20초면 나와요. 초상을 못 그리면 찍은 사진을 옛 사진 빛깔로 넣어 드려요.' : '새해 이야기는 보통 5~10초면 나와요. 사진은 그대로 새해 카드에 들어가요(AI가 그림을 새로 그리지 않아요).') : '영상은 길이만큼 시간이 걸려요. 완성되면 QR로 휴대폰에 받아요.'}</li>
               <li><CircleHelp size={22} />{program.kind === 'strip' || program.kind === 'reading' || program.kind === 'policy' || program.kind === 'tojeong' || program.kind === 'family' ? '문제가 계속되면 부스 운영 스태프에게 말씀해 주세요.' : '문제가 계속되면 매장 직원에게 말씀해 주세요.'}</li>
             </ul>
+            )}
             <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setHelp(false)}>닫기</button>
           </Modal>
         )}

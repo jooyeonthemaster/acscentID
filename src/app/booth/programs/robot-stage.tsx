@@ -29,23 +29,30 @@ const ZODIAC: Record<string, [string, string, string]> = {
 }
 const LINES: Record<string, string> = {
   'saju-greet': '어서 오세요. 정미년 새해 사주, 제가 봐 드릴게요.',
-  'saju-birth': '태어난 날을 알려 주세요.',
+  'saju-birth': '아래 숫자판을 위아래로 밀어서 태어난 날을 맞춰 주세요.',
   'saju-capture': '이제 제 이마 위 카메라를 봐 주세요!',
   'saju-generating': '별자리를 따라 사주를 세우고 있어요. 잠시만요.',
-  'saju-result': '정미년 새해 이야기가 나왔어요!',
+  'saju-result': '새해 이야기가 나왔어요! 오른쪽 장을 누르면 다음 장으로 넘어가요.',
   'saju-save': '카드가 나오고 있어요. 새해 복 많이 받으세요!',
   ...Object.fromEntries(Object.entries(ZODIAC).map(([name, [key, trait]]) => [`saju-zodiac-${key}`, `아, ${name}띠시군요! ${trait} 기운이 느껴져요.`])),
   'face-greet': '어서 오세요. 오늘 얼굴로 관상을 봐 드릴게요.',
-  'face-capture': '고개를 똑바로, 제 눈을 봐 주세요.',
-  'face-topic': '궁금한 운을 하나 골라 주세요.',
+  'face-capture': '고개를 똑바로 들고, 제 이마 위 카메라를 봐 주세요.',
+  'face-topic': '어느 운이 궁금하세요? 아래 패 하나를 골라 주세요.',
+  'face-age': '나이대를 골라 주세요. 그 나이에 운이 머무는 얼굴 자리를 봐 드려요.',
+  'face-mood': '요즘 마음은 어떤 빛인가요? 가장 가까운 것을 골라 주세요.',
+  'face-warn': '정면을 보고 다시 찍으면 더 정확해요.',
   'face-generating': '붓으로 관상을 그리고 있어요.',
-  'face-result': '다 그렸어요. 관상 감정서를 보여 드릴게요.',
+  'face-result': '다 그렸어요! 오른쪽 장을 누르면 다음 장으로 넘어가요.',
   'face-save': '감정서가 나오고 있어요. 좋은 일만 가득하세요!',
   'palm-greet': '어서 오세요. 손금으로 새해 운을 봐 드릴게요.',
-  'palm-capture': '틀 안에 손바닥을 활짝 펴 주세요.',
+  'palm-capture': '손바닥을 활짝 펴서 제 이마 위 카메라 쪽으로 보여 주세요. 화면에는 손을 대지 마세요.',
+  'palm-warn': '손바닥이 잘 안 보여요. 다시 찍어 볼까요?',
   'palm-generating': '한 올 한 올, 손금을 수놓고 있어요.',
-  'palm-result': '손금 풀이가 다 나왔어요!',
+  'palm-result': '손금 풀이가 다 나왔어요! 오른쪽 장을 누르면 다음 장으로 넘어가요.',
   'palm-save': '올 한 해도 술술 잘 풀리시길 바랄게요!',
+  // 세 프로그램 공통(2026-12-09 검토 R1-10 · R1-13)
+  'common-review': '잘 나왔나요? 마음에 들면 오른쪽 「이 사진으로」를 눌러 주세요.',
+  'common-idle': '아직 계신가요? 계속하시려면 「계속 이용하기」를 눌러 주세요.',
 }
 /** 단계 → 그 단계에 들어설 때 할 말(없으면 말없이) */
 const STEP_LINE: Record<string, string> = { start: 'greet', birth: 'birth', capture: 'capture', topic: 'topic', generating: 'generating', result: 'result', save: 'save' }
@@ -213,6 +220,15 @@ export function RobotStage({ kind, step, mute, wakes, cue }: {
     // 말 목록은 단계 · 깨어남마다 한 번(say 는 매번 새 함수)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, wakes, mute, kind])
+  // 그 밖에 흐름이 알린 일 — 찍은 뒤(review) · 다시 찍기 권함(warn) · 무입력 안내(idle) · 관상 고르기 묶음이 바뀜(face-pick:<0~2>)(2026-12-09 검토)
+  const spoken = useRef(0)
+  useEffect(() => {
+    if (mute || !cue || cue.n === spoken.current || cue.key.startsWith('zodiac:')) return
+    spoken.current = cue.n
+    const key = cue.key === 'review' ? 'common-review' : cue.key === 'idle' ? 'common-idle' : cue.key === 'warn' ? `${kind}-warn`
+      : cue.key.startsWith('face-pick:') ? ['face-topic', 'face-age', 'face-mood'][Number(cue.key.slice(10))] : undefined
+    if (key) say([key])
+  }, [cue, mute, kind, say])
   // 띠 알아보기를 다 말하면 반짝임을 거둔다(메달은 촬영 내내 이마에)
   useEffect(() => { if (wide && line && !line.key.includes('zodiac')) setWide(false) }, [wide, line])
 
@@ -253,6 +269,7 @@ export function RobotStage({ kind, step, mute, wakes, cue }: {
   // 결과 · 받기는 오른쪽 족자 · 책이 오른눈을 가린다 — 입은 왼눈 아래로
   const mouthX = step === 'result' || step === 'save' ? EYES[0] : 800
   // 관상 · 손금은 만드는 중에도 오른쪽 책이 있어 말을 왼쪽에
+  const hideRight = (step === 'generating' && kind !== 'saju') || step === 'save'
   const at = step === 'generating' && kind !== 'saju' ? 'left' : step === 'birth' || step === 'capture' || step === 'topic' || step === 'generating' ? 'top' : step === 'result' || step === 'save' ? 'left' : 'mid'
 
   return (
@@ -266,11 +283,23 @@ export function RobotStage({ kind, step, mute, wakes, cue }: {
         {step === 'generating' && EYES.filter((cx) => kind === 'saju' || cx === EYES[0]).map((cx) => (
           <image key={`ring-${cx}`} className="rb-ring" href={`${BASE}/${RING[kind]}`} x={cx - 215} y={EYE_Y - 221} width={430} height={430} style={{ transformOrigin: `${cx}px ${EYE_Y - 6}px` }} />
         ))}
-        {EYES.map((cx, i) => <Eye key={cx} cx={cx} look={look[i]} gaze={gaze} blink={blink} iris={IRIS[kind]} />)}
+        {/* 오른쪽 패널이 뜨는 단계(관상 · 손금 만드는 중, 받기)는 오른눈을 그리지 않는다 — 패널 옆으로 눈 조각이 삐져나와 보였다(검토 R1-22) */}
+        {EYES.map((cx, i) => (i === 1 && hideRight ? null : <Eye key={cx} cx={cx} look={look[i]} gaze={gaze} blink={blink} iris={IRIS[kind]} />))}
         <Mouth talking={talking} cx={mouthX} />
       </svg>
       {medal && <div className="rb-medal"><b>{medal.hanja}</b><span>{medal.name}</span></div>}
       {line && <p key={line.n} className="rb-say" data-at={at}>{line.text}</p>}
+      {step === 'generating' && kind === 'saju' && <WaitClock />}
     </div>
   )
+}
+
+/** 사주는 만드는 중 오른쪽 진행 패널이 없어, 얼마나 기다렸는지 초를 센다(검토 R1-19). 단계에 들어설 때 새로 붙어 0초부터 */
+function WaitClock() {
+  const [sec, setSec] = useState(0)
+  useEffect(() => {
+    const id = window.setInterval(() => setSec((s) => s + 1), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+  return <p className="rb-wait">보통 10~20초 걸려요 · {sec}초</p>
 }

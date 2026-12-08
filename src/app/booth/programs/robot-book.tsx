@@ -7,7 +7,7 @@
 //   책장을 누르면(오른쪽 → 다음, 왼쪽 → 이전) 넘어가고, 아래 줄에 처음으로 · 이전 · 쪽수 · 다음 장(마지막 장은 인쇄하기).
 // 모양은 robot.css(rb-book).
 import { ChevronLeft, ChevronRight, Home, Printer } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type AnimationEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type AnimationEvent, type ReactNode } from 'react'
 import { PanelHead } from './ui'
 
 export interface BookPage {
@@ -20,7 +20,7 @@ export interface BookPage {
 }
 
 /** 한 쪽 — 넘치면 줄 간격부터 좁히고(data-tight 1~3, face.css · palm.css), 그래도 넘치면 통째로 줄인다(자르지 않는다) */
-function Sheet({ page, side, no }: { page: BookPage | undefined; side: 'left' | 'right'; no: number }) {
+function Sheet({ page, side, no, hint = false }: { page: BookPage | undefined; side: 'left' | 'right'; no: number; /** 쪽 번호 자리에 「눌러서 넘기기 ›」(첫 펼침 오른쪽, 한 번 넘기기 전까지) */ hint?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const panel = ref.current
@@ -29,7 +29,7 @@ function Sheet({ page, side, no }: { page: BookPage | undefined; side: 'left' | 
       delete panel.dataset.tight
       panel.style.removeProperty('zoom')
       for (let level = 1; level <= 3 && panel.scrollHeight > panel.clientHeight + 1; level++) panel.dataset.tight = String(level)
-      if (panel.scrollHeight > panel.clientHeight + 1) panel.style.setProperty('zoom', String(Math.max(0.72, panel.clientHeight / panel.scrollHeight)))
+      if (panel.scrollHeight > panel.clientHeight + 1) panel.style.setProperty('zoom', String(Math.max(0.9, panel.clientHeight / panel.scrollHeight)))
     }
     fit()
     const timers = [300, 1000].map((ms) => window.setTimeout(fit, ms))
@@ -46,7 +46,7 @@ function Sheet({ page, side, no }: { page: BookPage | undefined; side: 'left' | 
           </div>
         </div>
       ) : <div className="rb-sheet-blank" aria-hidden="true">福</div>}
-      <span className="rb-sheet-no" aria-hidden="true">{no + 1}</span>
+      {hint ? <span className="rb-sheet-turn" aria-hidden="true">눌러서 넘기기 ›</span> : <span className="rb-sheet-no" aria-hidden="true">{no + 1}</span>}
     </div>
   )
 }
@@ -62,10 +62,21 @@ export function RobotBook({ pages, label, onHome, onPrint }: {
   const [spread, setSpread] = useState(0)
   /** 넘기는 중인 장 — 1 다음, -1 이전 */
   const [flip, setFlip] = useState<1 | -1 | null>(null)
+  /** 손님이 한 번이라도 넘겼나 — 그 전까지 첫 펼침 오른쪽 아래에 「눌러서 넘기기 ›」(2026-12-09 검토 R1-12) */
+  const [turned, setTurned] = useState(false)
+  /** 마지막 펼침에서 오른쪽 장을 누르면 「인쇄하기」가 커졌다 돌아온다(검토 R1-21 — 아무 반응이 없어 고장인지 헷갈렸다) */
+  const [nudge, setNudge] = useState(0)
+  useEffect(() => {
+    if (!nudge) return
+    const t = window.setTimeout(() => setNudge(0), 700)
+    return () => window.clearTimeout(t)
+  }, [nudge])
   const go = (dir: 1 | -1) => {
     if (flip) return
     const next = spread + dir
+    if (dir === 1 && next >= spreads) { setNudge((n) => n + 1); return }
     if (next < 0 || next >= spreads) return
+    if (dir === 1) setTurned(true)
     setFlip(dir)
   }
   // 장 자체의 넘김이 끝났을 때만 — 그늘(::after) 애니메이션의 끝도 이 장으로 올라와, 한 번 넘길 때 여러 장이 넘어갔다
@@ -73,7 +84,7 @@ export function RobotBook({ pages, label, onHome, onPrint }: {
     if (e.target !== e.currentTarget || !flip) return
     setSpread((n) => n + flip); setFlip(null)
   }
-  const at = (i: number, side: 'left' | 'right') => <Sheet key={pages[i]?.key ?? `blank-${i}`} page={pages[i]} side={side} no={i} />
+  const at = (i: number, side: 'left' | 'right') => <Sheet key={pages[i]?.key ?? `blank-${i}`} page={pages[i]} side={side} no={i} hint={!turned && i === 1 && spreads > 1} />
   const s = spread
   // 넘기는 동안 바닥에 깔린 쪽 — 다음: 왼쪽은 그대로 · 오른쪽은 다음 장의 오른쪽 / 이전: 왼쪽은 앞 장의 왼쪽 · 오른쪽은 그대로
   const left = flip === -1 ? at(2 * (s - 1), 'left') : at(2 * s, 'left')
@@ -98,7 +109,7 @@ export function RobotBook({ pages, label, onHome, onPrint }: {
           <button type="button" className="pg-btn pg-btn--line" onClick={() => go(-1)} disabled={s === 0 || Boolean(flip)}><ChevronLeft size={20} />이전 장</button>
           <span className="rb-book-count">{s + 1} / {spreads}</span>
           {last
-            ? <button type="button" className="pg-btn pg-btn--accent" onClick={onPrint} disabled={Boolean(flip)}><Printer size={20} />인쇄하기</button>
+            ? <button type="button" className="pg-btn pg-btn--accent" onClick={onPrint} disabled={Boolean(flip)} data-nudge={nudge ? nudge % 2 : undefined}><Printer size={20} />인쇄하기</button>
             : <button type="button" className="pg-btn pg-btn--accent" onClick={() => go(1)} disabled={Boolean(flip)}>다음 장<ChevronRight size={20} /></button>}
         </div>
       </nav>

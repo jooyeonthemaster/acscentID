@@ -262,3 +262,61 @@
 .pg.pg[data-robot] .rb-sheet .pg-face-zoom--art svg { width: auto; max-width: 100%; height: 100%; outline: 1px solid rgba(110, 60, 30, .35); outline-offset: 3px; box-shadow: 0 6px 14px rgba(70, 40, 15, .18); }
 .pg.pg[data-robot] .rb-sheet .pg-face-zoom--art .pg-face-chart-photo { filter: none; }
 .pg.pg[data-robot] .rb-sheet .pg-face-zoom--art .pg-face-chart-veil { opacity: .12; }
+
+/* ── 2026-12-09 처음 온 손님 검토(design-review/robot-booth-review/round-1) 반영 ── */
+/* R1-17 머리줄 — 60대 손님도 보이게 크고 밝게, 모서리 금박 구름(약 70px) 밖으로 */
+.pg.pg.pg[data-robot] .pg-top { padding: 0 62px; }
+.pg.pg.pg[data-robot] .pg-top .pg-icon-btn { color: #e8dcc0; font-size: 18px; font-weight: 500; }
+.pg.pg.pg[data-robot] .pg-top .pg-dots li { font-size: 16px; color: rgba(243, 231, 204, .6); }
+.pg.pg.pg[data-robot] .pg-top .pg-dots li[data-state='active'] { color: #f3dca0; box-shadow: inset 0 -2px 0 #d8b56b; }
+.pg.pg.pg[data-robot] .pg-top .pg-dots li[data-state='done'] { color: rgba(243, 231, 204, .75); }
+
+/* R1-07 생년월일 — 「다음」 바로 아래 「처음으로」를 뺀다(머리줄에 처음으로가 있다) */
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single > .pg-panel > .pg-actions .pg-btn--line { display: none; }
+/* R1-06 굴림판 쓰는 법 · R1-05 안 바꾸고 「다음」이면 한 번 묻기 — 굴림판 한지 판 바로 위 */
+.pg-roll-hint, .pg-roll-confirm { position: fixed; left: 0; right: 0; margin: 0; text-align: center; font-family: var(--nh-gungseo, serif); color: #f3e7cc; text-shadow: 0 2px 8px #000; pointer-events: none; }
+.pg-roll-hint { bottom: 222px; font-size: 20px; animation: rb-hint 2.4s ease-in-out infinite; }
+.pg-roll-confirm { bottom: 222px; font-size: 24px; animation: rb-say-in .35s ease-out both; }
+@keyframes rb-hint { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single > .pg-panel > .pg-error-text { bottom: 262px; }
+
+/* R1-08 사주 촬영 — 찍기 전 「← 생년월일 고치기」(띠 메달 아래) */
+.pg.pg[data-robot][data-kind] .pg-body .rb-birth-back { position: fixed; left: 58px; top: 420px; z-index: 5; width: 250px; height: 64px; min-height: 0; margin: 0; padding: 0 10px;
+  border-radius: 0; border-style: solid; border-width: 14px; border-image: url(/assets/booth-programs/robot/panel.webp) 45 fill stretch; background: none; box-shadow: none;
+  font-family: var(--nh-gungseo, serif); font-size: 22px; font-weight: 400; color: #2a1f16; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .45)); }
+
+/* R1-03 · R1-26 손금 촬영 — 손 안내를 수틀 바로 위에 크게, 손이 아직 안 잡혔으면 「카메라 쪽으로 손을 들어」 */
+.pg.pg[data-robot][data-program='nh-palm'][data-kind] .pg-body .pg-capture-step > .pg-panel > .pg-hand-state { top: 168px; font-size: 24px; font-family: var(--nh-gungseo, serif); }
+.pg.pg[data-robot][data-program='nh-palm'][data-kind] .pg-body .pg-capture-step > .pg-panel > .pg-hand-state[data-state='none'] { font-size: 0; }
+.pg.pg[data-robot][data-program='nh-palm'][data-kind] .pg-body .pg-capture-step > .pg-panel > .pg-hand-state[data-state='none']::after { content: '↑ 카메라 쪽으로 손을 들어 주세요'; font-size: 24px; }
+
+/* R1-11 결과 책 — 서서 읽게 풀이 글을 크게. 잰 값 · 한문 인용 · 서양 수상학 줄은 책에서 뺀다(인쇄될 감정서에는 그대로) */
+/*   넘치는 쪽 줄임(data-tight 1~3 — face.css · palm.css)보다 앞서게 한 단계 더 구체적으로. tight 3 에서만 반 단계 작게 */
+.pg.pg.pg.pg[data-robot] .rb-sheet .pg-split > .pg-panel :is(.pg-face-read, .pg-palm-read, .pg-face-sum) { font-size: 18px; line-height: 1.6; }
+.pg.pg.pg.pg[data-robot] .rb-sheet .pg-split > .pg-panel :is(.pg-face-more, .pg-palm-more) :is(dt, dd) { font-size: 16px; }
+.pg.pg.pg.pg[data-robot] .rb-sheet .pg-split > .pg-panel :is(.pg-face-rows, .pg-palm-rows) :is(dt, dd) { font-size: 17px; }
+.pg.pg.pg.pg[data-robot] .rb-sheet .pg-split > .pg-panel[data-tight] :is(.pg-face-read, .pg-palm-read, .pg-face-sum) { line-height: 1.5; }
+.pg.pg.pg.pg[data-robot] .rb-sheet .pg-split > .pg-panel[data-tight='3'] :is(.pg-face-read, .pg-palm-read, .pg-face-sum) { font-size: 16.5px; line-height: 1.45; }
+.pg.pg.pg.pg[data-robot] .rb-sheet .pg-split > .pg-panel[data-tight='3'] :is(.pg-face-more, .pg-palm-more, .pg-face-rows, .pg-palm-rows) :is(dt, dd) { font-size: 15px; }
+.pg.pg.pg[data-robot] .rb-sheet :is(.pg-face-observe, .pg-face-classic, .pg-palm-observe, .pg-palm-classic, .pg-palm-west) { display: none; }
+/* R1-12 첫 펼침 — 쪽 번호 자리에 「눌러서 넘기기 ›」 */
+.rb-sheet-turn { position: absolute; right: 26px; bottom: 16px; z-index: 2; font-family: var(--nh-gungseo, serif); font-size: 17px; color: var(--book-accent, #27346f); animation: rb-hint 2.4s ease-in-out infinite; }
+/* R1-21 마지막 펼침에서 오른쪽 장을 누르면 「인쇄하기」가 두 번 커졌다 돌아온다 */
+.pg.pg.pg[data-robot][data-kind] .pg-body .rb-book-nav .pg-btn[data-nudge='1'] { animation: rb-nudge-a .6s ease-in-out; }
+.pg.pg.pg[data-robot][data-kind] .pg-body .rb-book-nav .pg-btn[data-nudge='0'] { animation: rb-nudge-b .6s ease-in-out; }
+@keyframes rb-nudge-a { 25%, 75% { transform: scale(1.08); box-shadow: 0 0 0 4px rgba(216, 181, 107, .6); } 50% { transform: scale(1); } }
+@keyframes rb-nudge-b { 25%, 75% { transform: scale(1.08); box-shadow: 0 0 0 4px rgba(216, 181, 107, .6); } 50% { transform: scale(1); } }
+/* R1-24 사주 원국 쪽 주석 */
+.rb-note { font-size: 17px; }
+/* R1-14 받기 — QR 안내가 길어 두 줄로 */
+.pg.pg.pg[data-robot][data-kind] .pg-body .pg-save .pg-qr-text b { display: block; white-space: normal; word-break: keep-all; font-size: 18px; line-height: 1.45; }
+.pg.pg.pg[data-robot][data-kind] .pg-body .pg-save .pg-qr-text b svg { display: inline; vertical-align: -3px; margin-right: 4px; }
+/*   줄마다 쪼갠 문장(.pg-face-line · .pg-palm-sentences)은 제 크기(15px)를 따로 가져 위 크기가 안 먹었다 — 문단 크기를 따르게 */
+.pg.pg.pg.pg[data-robot] .rb-sheet .pg-split > .pg-panel :is(.pg-face-read, .pg-palm-read, .pg-face-sum, .pg-face-rows dd, .pg-palm-rows dd) :is(.pg-face-line, .pg-palm-sentences, .pg-palm-sentences *) { font-size: inherit; line-height: inherit; }
+
+/* R1-19 사주 만드는 중 기다린 초 */
+.rb-wait {
+  position: absolute; z-index: 2; left: 0; right: 0; top: 124px; margin: 0; text-align: center;
+  font-family: var(--nh-gungseo, serif); font-size: 20px; color: rgba(243, 231, 204, .75);
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
