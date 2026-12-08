@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>AC'SCENT ID 초대권 — 154×68mm 4장 / A4</title>
+<style>
+  @font-face { font-family: "Cormorant"; src: url("fonts/CormorantGaramond-latin.woff2") format("woff2"); font-weight: 300 700; }
+  @font-face { font-family: "MaruBuri"; src: url("fonts/MaruBuri-Regular.otf"); font-weight: 400; }
+  @font-face { font-family: "MaruBuri"; src: url("fonts/MaruBuri-SemiBold.otf"); font-weight: 600; }
+
+  /* A4 세로 한 장 = 지폐 크기(154 × 68mm, 5만 원권) 초대권 네 장 */
+  @page { size: 210mm 297mm; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #d9d6cf; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  :root { --ink: #1c1a14; --gold: #a98a4f; --gold-soft: rgba(169,138,79,.5); }
+
+  .sheet { position: relative; width: 210mm; height: 297mm; margin: 0 auto; background: #fff; overflow: hidden; }
+  .cards { position: absolute; left: 28mm; top: 12.5mm; width: 154mm; }
+
+  .card { position: relative; width: 154mm; height: 68mm; background: #fff; color: var(--ink); }
+
+  .frame { position: absolute; inset: 4mm; border: .3mm solid var(--gold); }
+  .frame.inner { inset: 5.3mm; border-width: .12mm; border-color: var(--gold-soft); }
+
+  .corner { position: absolute; width: 5mm; height: 5mm; }
+  .corner svg { width: 100%; height: 100%; display: block; }
+  .c-tl { left: 2.9mm; top: 2.9mm; }
+  .c-tr { right: 2.9mm; top: 2.9mm; transform: scaleX(-1); }
+  .c-bl { left: 2.9mm; bottom: 2.9mm; transform: scaleY(-1); }
+  .c-br { right: 2.9mm; bottom: 2.9mm; transform: scale(-1,-1); }
+
+  .main { position: absolute; inset: 5.3mm; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .wordmark { width: 60mm; display: block; }
+  .identity { margin-top: 1.8mm; font-family: "Cormorant"; font-weight: 500; font-size: 7pt; letter-spacing: 1.05em; padding-left: 1.05em; color: var(--gold); }
+  .rule { margin: 4.2mm 0 3.6mm; display: flex; align-items: center; gap: 1.8mm; }
+  .rule i { display: block; width: 14mm; height: .15mm; background: var(--gold); }
+  .rule b { display: block; width: 1.3mm; height: 1.3mm; transform: rotate(45deg); border: .18mm solid var(--gold); }
+  .title { font-family: "MaruBuri"; font-weight: 600; font-size: 17pt; letter-spacing: .6em; padding-left: .6em; line-height: 1; }
+  .info { margin-top: 4.6mm; font-family: "MaruBuri"; font-weight: 400; font-size: 6pt; letter-spacing: .03em; color: #6d685d; }
+
+  /* 재단 표시 */
+  .mark { position: absolute; background: #9a968c; }
+  .mark.h { height: .12mm; width: 7mm; }
+  .mark.v { width: .12mm; height: 7mm; }
+
+  .guide { width: 210mm; margin: 10mm auto; padding: 6mm 8mm; background: #f4f1ea; color: #222; font: 10pt/1.7 "MaruBuri", serif; border-radius: 2mm; }
+  .guide h2 { font-size: 11pt; margin-bottom: 2mm; }
+  .guide li { margin-left: 5mm; }
+  @media print {
+    html, body { background: none; }
+    .guide { display: none; }
+    .sheet { margin: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="guide">
+  <h2>인쇄 방법</h2>
+  <ol>
+    <li>용지 A4 · 방향 세로 · 여백 없음 · 배율 <b>100%</b>(실제 크기) · 「배경 그래픽」 켜기</li>
+    <li>네 귀퉁이 재단 표시를 따라 자르면 154 × 68mm(5만 원권 크기) 초대권 네 장이 됩니다.</li>
+  </ol>
+</div>
+
+<div class="sheet">
+  <div class="cards"></div>
+  <template id="tpl">
+    <section class="card">
+      <div class="frame"></div>
+      <div class="frame inner"></div>
+      <div class="corner c-tl"><svg viewBox="0 0 20 20"><path d="M1 19 V6 Q1 1 6 1 H19" fill="none" stroke="#a98a4f" stroke-width="1"/><rect x="4.3" y="4.3" width="3" height="3" transform="rotate(45 5.8 5.8)" fill="#a98a4f"/></svg></div>
+      <div class="corner c-tr"><svg viewBox="0 0 20 20"><path d="M1 19 V6 Q1 1 6 1 H19" fill="none" stroke="#a98a4f" stroke-width="1"/><rect x="4.3" y="4.3" width="3" height="3" transform="rotate(45 5.8 5.8)" fill="#a98a4f"/></svg></div>
+      <div class="corner c-bl"><svg viewBox="0 0 20 20"><path d="M1 19 V6 Q1 1 6 1 H19" fill="none" stroke="#a98a4f" stroke-width="1"/><rect x="4.3" y="4.3" width="3" height="3" transform="rotate(45 5.8 5.8)" fill="#a98a4f"/></svg></div>
+      <div class="corner c-br"><svg viewBox="0 0 20 20"><path d="M1 19 V6 Q1 1 6 1 H19" fill="none" stroke="#a98a4f" stroke-width="1"/><rect x="4.3" y="4.3" width="3" height="3" transform="rotate(45 5.8 5.8)" fill="#a98a4f"/></svg></div>
+      <div class="main">
+        <img class="wordmark" src="acscent-wordmark-ink.png" alt="AC'SCENT">
+        <div class="identity">IDENTITY</div>
+        <div class="rule"><i></i><b></b><i></i></div>
+        <div class="title">초대권</div>
+        <p class="info">서울시 마포구 와우산로 29라길 22 지층</p>
+      </div>
+    </section>
+  </template>
+</div>
+
+<script>
+  const cards = document.querySelector('.cards');
+  const tpl = document.getElementById('tpl');
+  for (let i = 0; i < 4; i++) cards.appendChild(tpl.content.cloneNode(true));
+
+  // 재단 표시: 카드 묶음(가로 28~182mm, 세로 12.5~284.5mm) 바깥 여백에만 긋는다
+  const sheet = document.querySelector('.sheet');
+  const add = (cls, x, y) => { const m = document.createElement('div'); m.className = 'mark ' + cls; m.style.left = x + 'mm'; m.style.top = y + 'mm'; sheet.appendChild(m); };
+  for (let k = 0; k <= 4; k++) { const y = 12.5 + k * 68; add('h', 19, y); add('h', 184, y); }
+  for (const x of [28, 182]) { add('v', x, 3.5); add('v', x, 286.5); }
+</script>
+</body>
+</html>
