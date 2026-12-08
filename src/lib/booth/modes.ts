@@ -54,7 +54,12 @@ export interface BoothMode {
   printQr?: boolean
   /** 포토부스 프로그램 모드 — 이 프로그램 하나만 도는 전용 화면 */
   program?: ProgramId
+  /** 사주 로봇 포토부스 로봇판 — 같은 프로그램을 로봇 얼굴 화면(src/app/booth/programs/robot-stage.tsx)으로. 모드 id 는 <프로그램 id>-robot */
+  robot?: boolean
 }
+
+/** 로봇판이 있는 프로그램(사주 로봇 포토부스) */
+const ROBOT_PROGRAM_IDS: readonly ProgramId[] = ['nh-saju', 'nh-face', 'nh-palm']
 
 export const BOOTH_MODES: BoothMode[] = [
   {
@@ -112,6 +117,19 @@ export const BOOTH_MODES: BoothMode[] = [
     storeEvents: false,
     program: p.id,
   })),
+  // 사주 로봇 포토부스 로봇판(2026-12-09) — 관상 · 사주 · 손금을 한복 로봇 머리 모니터 = 얼굴로(길잡이 영상 없이 두 눈 · 목소리). 영상판과 따로 고른다
+  ...ROBOT_PROGRAM_IDS.map((id): BoothMode => {
+    const p = PROGRAMS.find((x) => x.id === id)!
+    return {
+      id: `${p.id}-robot`,
+      label: `${p.wordmark} ${p.name} · 로봇판`,
+      note: '로봇 얼굴(두 눈 · 목소리)과 주고받는 흐름 · 4×6 인화 · QR',
+      brandLine: `${p.wordmark} · ROBOT`,
+      storeEvents: false,
+      program: p.id,
+      robot: true,
+    }
+  }),
   // 주거복지대전(2026-12-16 · 양재 aT센터) 로봇 부스 — 사주 대신 HOME FIT! 주거 처방(발주처 요청 2026-12-01). 행사장 부스에서 '이 부스만'으로 고른다. docs/housing-policy-booth.md
   ...PROGRAMS.filter((p) => p.kind === 'policy' || p.kind === 'family' || p.kind === 'tojeong').map((p): BoothMode => ({
     id: p.id,
@@ -138,6 +156,12 @@ export const BOOTH_MODES: BoothMode[] = [
 export const BOOTH_VIDEO_MODE_IDS: readonly string[] = ['nh-face', 'nh-saju', 'nh-palm', 'later', 'cheese']
 
 export const DEFAULT_BOOTH_MODE = BOOTH_MODES[0]
+
+/** 로봇판 모드면 그 프로그램 id, 아니면 null — BoothScreen 이 로봇 얼굴 화면으로 싣는다 */
+export function robotProgramOf(modeId: string | null | undefined): ProgramId | null {
+  const mode = BOOTH_MODES.find((m) => m.id === modeId)
+  return mode?.robot && mode.program ? mode.program : null
+}
 export const BOOTH_MODE_IDS = BOOTH_MODES.map((m) => m.id)
 
 export function findBoothMode(id: string | null | undefined): BoothMode {

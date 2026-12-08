@@ -15,7 +15,7 @@
 //   결과는 「관상 감정서」(face-print.ts — 초상 · 상도 · 오관 · 삼정 · 궁 · 유년). 얼굴을 못 찾으면 예전 새해 이야기 길로.
 
 import { AlertTriangle, Camera, Check, Clock, Delete, Home, Printer, RefreshCw, RotateCcw } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { optionOf } from '@/lib/booth/programs/catalog'
 import {
   FACE_MOOD_LABEL, faceMood, PALM_OPEN_LABEL, palmOpen, READING_NOTICE, sajuViewOf,
@@ -30,7 +30,7 @@ import { loadVision, photoCanvas, preloadVision } from '@/app/kiosk/experience/k
 import { toRequestJpeg, type FlowCtx } from './flow'
 import { CaptureStep, SaveStep } from './PhotoFlow'
 import { FACE_ANALYSIS_MS, FaceChart, ScrollMarks, type ZoomPart } from './FaceChart'
-import { FACE_PAGE_PART, FaceResultPages, type FaceResultData } from './FaceResultPages'
+import { FACE_PAGE_PART, FACE_RESULT_PAGES, facePage, FaceResultPages, type FaceResultData } from './FaceResultPages'
 import { chartOf, type ChartGeometry } from './face-chart'
 import { renderFacePrint } from './face-print'
 import { cutHand } from './palm-cutout'
@@ -46,7 +46,8 @@ import { silkCover } from './video-stage'
 import './face.css'
 import { scanPalm, type PalmScan } from './palm-scan'
 import { PALM_ANALYSIS_MS, PalmChart } from './PalmChart'
-import { PalmResultPages, PALM_RESULT_PAGES, type PalmResultData } from './PalmResultPages'
+import { palmPage, PalmResultPages, PALM_RESULT_PAGES, type PalmResultData } from './PalmResultPages'
+import { RobotBook, type BookPage } from './robot-book'
 import { palmReportOf, type PalmReport } from '@/lib/booth/programs/palm-reading'
 import './palm.css'
 
@@ -213,6 +214,8 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
   const simple = Boolean(report) && program.id === 'nh-face'
   /** 영상판 사주 · 손금 — 결과는 위에서 펼쳐지는 족자 한 폭(카드 하나, 고르기 없음 · saju-scroll.tsx). 손금은 WHITE 컬러 한 가지(2026-12-08 사용자 결정) */
   const scroll = Boolean(report) && (program.id === 'nh-saju' || program.id === 'nh-palm')
+  /** 로봇판 — 결과는 화면 가득 펼친 책(robot-book.tsx, 2026-12-09 사용자 지시) */
+  const book = Boolean(ctx.robot)
   // 영상판 — 단계가 바뀌면 장면을, 결과 · 저장에서는 고른 인화물을 족자에 얹게 알린다
   // 관상은 AI 초상을 족자 비단에 그리고, 사주는 고른 사주 카드(인화물)를 받침대 종이에 얹는다
   // 그리기 전에 알린다(useLayoutEffect) — 새 단계 화면이 한 프레임이라도 장면보다 먼저 보이지 않게(영상이 넘어간 뒤에 패널이 열린다)
@@ -271,7 +274,7 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
 
   return (
     <>
-      {step === 'birth' && <BirthStep initial={birth} single={Boolean(report)} onBack={ctx.requestHome} onNext={(b) => { setBirth(b); setStep('capture') }} />}
+      {step === 'birth' && <BirthStep initial={birth} single={Boolean(report)} roll={Boolean(ctx.robot)} onBack={ctx.requestHome} onNext={(b) => { setBirth(b); ctx.cue?.(`zodiac:${sajuViewOf(b).zodiac}`); setStep('capture') }} />}
       {step === 'capture' && (
         <>
           <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={() => void afterCapture()} track={subject === 'palm' ? 'hand' : faceMode ? 'face' : undefined} />
@@ -330,11 +333,14 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
           onBack={() => setStep(program.id === 'nh-face' ? 'topic' : 'capture')}
         />
       )}
-      {step === 'result' && made && simple && made.face && (
+      {step === 'result' && made && book && (
+        <RobotBook label={`${program.wordmark} ${program.name}`} pages={bookPages(program.id, made, birth)} onHome={ctx.requestHome} onPrint={() => setStep('save')} />
+      )}
+      {step === 'result' && made && !book && simple && made.face && (
         // 영상판 관상 — 네 쪽 풀이(얼굴 바탕 → 눈썹 · 눈 → 코 · 입 · 귀 → 종합), 마지막 쪽에서 인쇄하기(2026-12-08)
         <FaceResultPages data={made.face} page={resultPage} setPage={setResultPage} preview={made.prints[0]} onHome={ctx.requestHome} onPrint={() => setStep('save')} />
       )}
-      {step === 'result' && made && simple && !made.face && (
+      {step === 'result' && made && !book && simple && !made.face && (
         // 영상판 관상 — 초상 포스터 한 가지만(고르지 않는다), 고르기 자리에 짧은 관상 이야기, 아래 처음으로 · 인쇄하기 둘(2026-11-18 사용자 지시)
         <Split className="pg-result pg-reading-result pg-reading-simple" visual={<div className="pg-print-preview"><img src={made.prints[0]} alt="인화될 새해 초상" width={600} height={900} /></div>}>
           <PanelHead title={program.result.title} sub="오늘의 표정에서 착안한 새해 덕담이에요" eyebrow={made.engine === 'ai' ? 'AI가 쓴 새해 이야기' : '미리 써 둔 새해 이야기'} />
@@ -353,16 +359,16 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
           </div>
         </Split>
       )}
-      {step === 'result' && made?.palm && resultPage < PALM_RESULT_PAGES && (
+      {step === 'result' && made?.palm && !book && resultPage < PALM_RESULT_PAGES && (
         // 손금 — 세 쪽 풀이(손 바탕 → 세 큰 손금 → 운명선 · 종합), 마지막 쪽 다음이 새해 손금 카드(2026-12-08)
         <PalmResultPages data={made.palm} page={resultPage} setPage={setResultPage} onHome={ctx.requestHome} onCard={() => setResultPage(PALM_RESULT_PAGES)} />
       )}
-      {step === 'result' && made && scroll && (!made.palm || resultPage >= PALM_RESULT_PAGES) && <>
+      {step === 'result' && made && !book && scroll && (!made.palm || resultPage >= PALM_RESULT_PAGES) && <>
         {/* 덮인 책 — 이동하는 동안 보이고, 도착해 족자가 펼쳐질 때 사라진다(book-panel.css pg-book-only) */}
         <Split className="pg-book-only" visual={<div />}>{null}</Split>
         <SajuScroll card={made.prints[0]} variant={program.id === 'nh-palm' ? 'palm' : 'saju'} keyword={made.story.keyword} title={made.story.title} onHome={ctx.requestHome} onPrint={() => setStep('save')} />
       </>}
-      {step === 'result' && made && !simple && !scroll && (!made.palm || resultPage >= PALM_RESULT_PAGES) && (
+      {step === 'result' && made && !book && !simple && !scroll && (!made.palm || resultPage >= PALM_RESULT_PAGES) && (
         <Split className="pg-result pg-reading-result" visual={<div className="pg-print-preview"><img src={made.prints[design]} alt="인화될 새해 카드" width={600} height={900} /></div>}>
           <PanelHead title={program.result.title} sub={program.result.sub} eyebrow={made.face ? `얼굴 ${made.face.report.measured}곳을 재어 본 관상` : made.palm ? `손 ${made.palm.report.measured}곳을 재어 본 손금` : made.engine === 'ai' ? 'AI가 쓴 새해 이야기' : '미리 써 둔 새해 이야기'} />
           <div className="pg-reading-story">
@@ -388,6 +394,68 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
       {step === 'save' && made && <SaveStep ctx={ctx} image={made.prints[simple || scroll ? 0 : design]} printNow={simple} />}
     </>
   )
+}
+
+/** 로봇판 책의 쪽들 — 여는 쪽(그림 · 덕담 키워드) → 풀이 쪽들 → 인화될 카드. 사주는 원국 · 새해 이야기 */
+function bookPages(id: string, made: Made, birth: FgBirth | null): BookPage[] {
+  const opener = (art: string | undefined, eyebrow: string): BookPage => ({
+    key: 'open', className: 'rb-open-page',
+    body: <div className="rb-open">
+      {art && <figure className="rb-open-art"><img src={art} alt="" /></figure>}
+      <p className="rb-open-eyebrow">{eyebrow}</p>
+      <b className="rb-open-keyword">{made.story.keyword}</b>
+      <span className="rb-open-title">{made.story.title}</span>
+    </div>,
+  })
+  const card = (num: string, title: string): BookPage => ({
+    key: 'card', className: 'rb-card-page', title: `${num}. ${title}`,
+    body: <><figure className="rb-card"><img src={made.prints[0]} alt={`인화될 ${title}`} /></figure><p className="rb-card-note">「인쇄하기」를 누르면 이 {title}가 나와요</p></>,
+  })
+  if (id === 'nh-face' && made.face) {
+    const face = made.face
+    return [
+      opener(made.art ?? face.photo, '그대의 관상'),
+      ...Array.from({ length: FACE_RESULT_PAGES }, (_, i) => ({ key: `face-${i}`, ...facePage(face, i, { zoom: true }) })),
+      card('七', '관상 감정서'),
+    ]
+  }
+  if (id === 'nh-palm' && made.palm) {
+    const palm = made.palm
+    return [
+      opener(palm.photo, '그대의 손금'),
+      ...Array.from({ length: PALM_RESULT_PAGES }, (_, i) => ({ key: `palm-${i}`, ...palmPage(palm, i) })),
+      card('十', '손금 감정서'),
+    ]
+  }
+  // 서버가 원국을 안 보냈으면(미리 쓴 이야기 등) 넣은 생일로 기기에서 세운다
+  let v = made.saju
+  if (!v && birth) { try { v = sajuViewOf(birth) } catch { v = undefined } }
+  const story = made.story
+  return [
+    opener(made.art, '2027 정미년 사주 이야기'),
+    ...(v ? [{
+      key: 'saju', className: 'rb-saju-page', title: '一. 사주 원국',
+      body: <>
+        <div className="rb-pillars">{v.pillars.map((p) => <div key={p.label} data-empty={!p.hanja || undefined}><b>{p.hanja ? [...p.hanja].map((c, i) => <span key={i}>{c}</span>) : '?'}</b><small>{p.label}</small></div>)}</div>
+        <dl className="rb-facts">
+          <div><dt>띠</dt><dd>{v.zodiac}띠</dd></div>
+          <div><dt>일간</dt><dd>{v.dayMaster.gan}({v.dayMaster.hanja}) · {v.dayMaster.image}</dd></div>
+          <div><dt>도움 기운</dt><dd>{v.yongsin}</dd></div>
+          <div><dt>양력</dt><dd>{v.solarLabel}</dd></div>
+        </dl>
+        {v.isThreePillar && <p className="rb-note">태어난 시간을 몰라 세 기둥으로 봤어요</p>}
+      </>,
+    }] : []),
+    {
+      key: 'story', className: 'rb-story-page', title: '二. 정미년 새해 이야기',
+      body: <>
+        <div className="rb-story">{story.lines.map((line) => <p key={line}>{line}</p>)}</div>
+        <dl className="rb-facts"><div><dt>행운의 색</dt><dd>{story.lucky.color}</dd></div><div><dt>행운의 물건</dt><dd>{story.lucky.item}</dd></div></dl>
+        <p className="rb-wish">{story.wish}</p>
+      </>,
+    },
+    card('三', '사주 카드'),
+  ]
 }
 
 function Photo({ url }: { url: string | null }) {
@@ -541,8 +609,8 @@ function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait
 // ───────────────────────── 생년월일(사주) ─────────────────────────
 
 /** 숫자 여덟 자리(YYYYMMDD)를 누르는 키패드 + 양력 · 음력 + 태어난 시간(모름이 기본) — 중장년 손님도 한 번에 */
-function BirthStep({ initial, onBack, onNext, single = false }: { initial: FgBirth | null; onBack: () => void; onNext: (birth: FgBirth) => void; /** 영상판 — 날짜 · 양음력 · 시간까지 키패드 패널 하나에(2026-11-18 사용자 지시: 팝업창 두 개 말고 하나로) */ single?: boolean }) {
-  const [digits, setDigits] = useState(() => initial ? `${initial.year}${String(initial.month).padStart(2, '0')}${String(initial.day).padStart(2, '0')}` : '')
+function BirthStep({ initial, onBack, onNext, single = false, roll = false }: { initial: FgBirth | null; onBack: () => void; onNext: (birth: FgBirth) => void; /** 영상판 — 날짜 · 양음력 · 시간까지 키패드 패널 하나에(2026-11-18 사용자 지시: 팝업창 두 개 말고 하나로) */ single?: boolean; /** 로봇판 — 키패드 대신 연 · 월 · 일 굴림판(2026-12-09 사용자 지시) */ roll?: boolean }) {
+  const [digits, setDigits] = useState(() => initial ? `${initial.year}${String(initial.month).padStart(2, '0')}${String(initial.day).padStart(2, '0')}` : roll ? ROLL_DEFAULT : '')
   const [calendar, setCalendar] = useState<'solar' | 'lunar'>(initial?.calendar ?? 'solar')
   const [leap, setLeap] = useState(Boolean(initial?.isLeapMonth))
   const [hourIndex, setHourIndex] = useState<number | null>(initial?.hourIndex ?? null)
@@ -578,7 +646,7 @@ function BirthStep({ initial, onBack, onNext, single = false }: { initial: FgBir
     ? <button type="button" className="pg-birth-hour" onClick={() => setHourOpen(true)} aria-label={`태어난 시간 · ${hourIndex == null ? '모름' : FG_HOURS[hourIndex].label}`}><Clock size={18} />시간 · <b>{hourIndex == null ? '모름' : FG_HOURS[hourIndex].label}</b></button>
     : <button type="button" className="pg-birth-hour" onClick={() => setHourOpen(true)}><Clock size={22} />태어난 시간 · <b>{hourIndex == null ? '모름' : `${FG_HOURS[hourIndex].label} (${FG_HOURS[hourIndex].range})`}</b></button>
   return (
-    <Split className={`pg-birth${single ? ' pg-birth--single' : ''}`} visual={single ? <div /> :
+    <Split className={`pg-birth${single ? ' pg-birth--single' : ''}${roll ? ' pg-birth--roll' : ''}`} visual={single ? <div /> :
       <div className="pg-birth-visual">
         <p className="pg-birth-label">생년월일 8자리</p>
         {display}
@@ -588,16 +656,16 @@ function BirthStep({ initial, onBack, onNext, single = false }: { initial: FgBir
       </div>
     }>
       {single ? <>
-        <PanelHead title="생년월일을 눌러 주세요" />
-        {display}
+        <PanelHead title={roll ? '생년월일을 골라 주세요' : '생년월일을 눌러 주세요'} />
+        {roll ? <BirthRoll digits={digits} calendar={calendar} onChange={(d) => { setDigits(d); setError(null) }} /> : display}
         <div className="pg-birth-opts">{cal}{hour}</div>
       </> : <PanelHead title={'생년월일을\n눌러 주세요'} sub="숫자 여덟 자리면 바로 다음으로 갈 수 있어요" />}
-      <div className="pg-keypad pg-birth-keypad">
+      {!roll && <div className="pg-keypad pg-birth-keypad">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0'].map((k) => (
           <button key={k} type="button" onClick={() => press(k)} aria-label={k === 'back' ? '지우기' : k}>{k === 'back' ? <Delete size={26} /> : k}</button>
         ))}
         <button type="button" onClick={() => { setDigits(''); setError(null) }} aria-label="모두 지우기">지움</button>
-      </div>
+      </div>}
       {error && <p className="pg-error-text" role="alert">{error}</p>}
       {!single && <p className="pg-muted pg-birth-note">예) 1975년 3월 8일 → 19750308 · 생년월일은 이야기를 만드는 데만 쓰고 저장하지 않아요</p>}
       <div className="pg-actions">
@@ -615,5 +683,99 @@ function BirthStep({ initial, onBack, onNext, single = false }: { initial: FgBir
         </Modal>
       )}
     </Split>
+  )
+}
+
+// ───────────────────────── 생년월일 굴림판(로봇판) ─────────────────────────
+
+/** 굴림판 처음 값 — 손님 나이대 가운데쯤 */
+const ROLL_DEFAULT = '19850101'
+/** 굴림판 한 칸 높이(무대 px) — robot.css .pg-roll 과 같게 */
+const ROLL_ROW = 58
+
+/** 연 · 월 · 일 굴림판 세 개 — 손가락으로 굴리거나(스크롤 스냅) 칸을 눌러 고른다. 값은 늘 여덟 자리(YYYYMMDD) */
+function BirthRoll({ digits, calendar, onChange }: { digits: string; calendar: 'solar' | 'lunar'; onChange: (digits: string) => void }) {
+  const y = Number(digits.slice(0, 4)) || 1985, m = Number(digits.slice(4, 6)) || 1, d = Number(digits.slice(6, 8)) || 1
+  const thisYear = new Date().getFullYear()
+  const years = useMemo(() => Array.from({ length: thisYear - 1930 + 1 }, (_, i) => 1930 + i), [thisYear])
+  // 음력 달은 29 · 30일 — 30까지 두고 만세력이 확인한다(BirthStep go)
+  const last = calendar === 'lunar' ? 30 : new Date(y, m, 0).getDate()
+  const days = useMemo(() => Array.from({ length: last }, (_, i) => i + 1), [last])
+  const set = (ny: number, nm: number, nd: number) => {
+    const max = calendar === 'lunar' ? 30 : new Date(ny, nm, 0).getDate()
+    onChange(`${ny}${String(nm).padStart(2, '0')}${String(Math.min(nd, max)).padStart(2, '0')}`)
+  }
+  return (
+    <div className="pg-birth-roll" aria-label="생년월일">
+      <Wheel label="년" values={years} value={y} onChange={(v) => set(v, m, d)} />
+      <Wheel label="월" values={MONTHS} value={m} onChange={(v) => set(y, v, d)} pad />
+      <Wheel label="일" values={days} value={Math.min(d, last)} onChange={(v) => set(y, m, v)} pad />
+    </div>
+  )
+}
+const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1)
+
+function Wheel({ label, values, value, onChange, pad = false }: { label: string; values: number[]; value: number; onChange: (v: number) => void; pad?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const idx = Math.max(0, values.indexOf(value))
+  const shown = useRef(false)
+  const drag = useRef<{ y: number; top: number; moved: boolean; scale: number } | null>(null)
+  const timer = useRef(0)
+  // 값이 바뀌면(칸을 눌렀거나 날짜가 줄었거나) 그 칸으로 — 처음에는 바로, 그 뒤로는 부드럽게
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || drag.current) return
+    const top = idx * ROLL_ROW
+    if (Math.abs(el.scrollTop - top) > 2) el.scrollTo({ top, behavior: shown.current ? 'smooth' : 'instant' })
+    shown.current = true
+  }, [idx])
+  const settle = () => {
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => {
+      const el = ref.current
+      if (!el || drag.current) return
+      const i = Math.min(values.length - 1, Math.max(0, Math.round(el.scrollTop / ROLL_ROW)))
+      if (values[i] !== value) onChange(values[i])
+    }, 140)
+  }
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  // 마우스로도 끌어 굴린다(터치는 브라우저 스크롤 그대로). 끄는 동안 스냅을 끄고, 놓으면 가까운 칸으로
+  const down = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || !ref.current) return
+    const el = ref.current
+    drag.current = { y: e.clientY, top: el.scrollTop, moved: false, scale: el.getBoundingClientRect().height / el.offsetHeight || 1 }
+  }
+  const move = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const g = drag.current
+    if (!g || !ref.current) return
+    const dy = (e.clientY - g.y) / g.scale
+    // 조금이라도 끌기 시작해야 붙잡는다 — 처음부터 붙잡으면 칸을 누른 것(click)이 목록으로 가 칸이 안 골라졌다
+    if (!g.moved && Math.abs(dy) > 4) { g.moved = true; ref.current.style.scrollSnapType = 'none'; ref.current.setPointerCapture(e.pointerId) }
+    if (g.moved) ref.current.scrollTop = g.top - dy
+  }
+  const up = () => {
+    const g = drag.current, el = ref.current
+    if (!g || !el) return
+    drag.current = null
+    el.style.scrollSnapType = ''
+    const i = Math.min(values.length - 1, Math.max(0, Math.round(el.scrollTop / ROLL_ROW)))
+    el.scrollTo({ top: i * ROLL_ROW, behavior: 'smooth' })
+    if (g.moved && values[i] !== value) onChange(values[i])
+    if (g.moved) { const stop = (ev: Event) => { ev.stopPropagation(); ev.preventDefault() }; el.addEventListener('click', stop, { capture: true, once: true }); window.setTimeout(() => el.removeEventListener('click', stop, { capture: true }), 50) }
+  }
+  const step = (n: number) => { const i = Math.min(values.length - 1, Math.max(0, idx + n)); if (values[i] !== value) onChange(values[i]) }
+  return (
+    <div className="pg-roll" data-unit={label}>
+      <div
+        ref={ref} className="pg-roll-list" role="spinbutton" tabIndex={0} aria-label={label} aria-valuenow={value} aria-valuemin={values[0]} aria-valuemax={values[values.length - 1]}
+        onScroll={settle} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+        onKeyDown={(e) => { if (e.key === 'ArrowUp') { e.preventDefault(); step(-1) } else if (e.key === 'ArrowDown') { e.preventDefault(); step(1) } }}
+      >
+        {values.map((v) => (
+          <button key={v} type="button" tabIndex={-1} className="pg-roll-item" data-on={v === value || undefined} onClick={() => onChange(v)}>{pad ? String(v).padStart(2, '0') : v}</button>
+        ))}
+      </div>
+      <span className="pg-roll-unit" aria-hidden="true">{label}</span>
+    </div>
   )
 }

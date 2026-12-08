@@ -1,0 +1,257 @@
+/* 사주 로봇 포토부스 로봇판(robot-stage.tsx, 2026-12-09 초안) — 무대 1280×720 기준 px.
+   두 눈(가운데 448 · 832, 높이 336, 흰자 240×272)은 늘 같은 자리. 입력판 · 거울 · 족자는 눈 둘레(위 · 아래 · 양옆)에 놓고, 필요하면 눈 앞을 가린다.
+   로봇판은 영상판 규칙(data-video — 한지 책 패널 · 족자 · 결과 쪽)을 그대로 받고, 그 위에 이 파일이 배치를 바꾼다(data-robot).
+   요소 그림(옻칠 판 plate · 한지 판 panel · 한지 건반 tile · 구리거울 mirror · 수틀 hoop · 금박 고리 ring-*)은 이미지 생성(design-review/robot-booth-mockup/tools/art.mjs) */
+
+/* ── 얼굴 무대 ── */
+.rb-stage { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: var(--rb-bg) center / cover no-repeat, #0d0b09; pointer-events: none; }
+.rb-face { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rb-white { fill: #f6f3ec; }
+.rb-glow { fill: #f6f3ec; opacity: .08; filter: blur(14px); }
+.rb-lid-shade { fill: #000; opacity: .12; }
+.rb-iris { transition: transform .42s cubic-bezier(.45, 0, .25, 1); }
+.rb-eye { transform-box: view-box; }
+.rb-arc { fill: none; stroke: #f6f3ec; stroke-linecap: round; filter: drop-shadow(0 0 10px rgba(246, 243, 236, .25)); }
+.rb-sparkle { animation: rb-twinkle 1.1s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes rb-twinkle { from { opacity: .55; transform: scale(.8); } to { opacity: 1; transform: scale(1.1); } }
+.rb-mouth { fill: none; stroke: #d8b56b; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: .55; transition: opacity .3s ease; }
+.rb-mouth[data-talking] { opacity: .95; }
+/* 감은 눈 자리의 금박 고리 — 검정 바탕 그림이라 화면 합성 */
+.rb-ring { mix-blend-mode: screen; transform-box: view-box; animation: rb-spin 14s linear infinite, rb-ring-in .8s ease-out both; }
+.rb-stage[data-kind='palm'] .rb-ring { mix-blend-mode: normal; animation-duration: 22s, .8s; }
+@keyframes rb-spin { to { rotate: 360deg; } }
+@keyframes rb-ring-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* 로봇 말(자막) — 금 장식선 + 궁서. 자리는 단계마다(가운데 아래 · 위 · 왼눈 아래) */
+.rb-say { position: absolute; z-index: 2; left: 0; right: 0; margin: 0; text-align: center; font-family: var(--nh-gungseo, serif); font-size: 32px; line-height: 1.4; color: #f3e7cc;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .75); word-break: keep-all; animation: rb-say-in .35s ease-out both; }
+.rb-say::before { content: ''; display: block; width: 150px; height: 10px; margin: 0 auto 10px;
+  background: linear-gradient(90deg, transparent, rgba(216, 181, 107, .8) 30%, rgba(216, 181, 107, .8) 70%, transparent) center / 100% 1px no-repeat,
+    radial-gradient(circle, #d8b56b 0 3px, transparent 4px) center / 10px 10px no-repeat; }
+.rb-say[data-at='mid'] { top: 508px; }
+.rb-say[data-at='top'] { top: 66px; font-size: 30px; }
+.rb-say[data-at='top']::before { display: none; }
+.rb-say[data-at='left'] { top: 508px; left: 168px; right: auto; width: 560px; font-size: 28px; }
+@keyframes rb-say-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+
+/* 띠 메달 — 생년월일을 넣으면 왼쪽 볼 옆에 금 메달 */
+.rb-medal { position: absolute; z-index: 2; left: 92px; top: 236px; width: 150px; height: 150px; border-radius: 50%; display: grid; place-content: center; justify-items: center; gap: 2px;
+  background: radial-gradient(circle at 35% 30%, #fbe7b0, #d8b56b 45%, #9c7330 75%, #6b4a1c);
+  box-shadow: inset 0 0 0 5px rgba(255, 240, 200, .35), inset 0 0 0 9px rgba(120, 80, 30, .5), 0 14px 30px rgba(0, 0, 0, .55); animation: rb-medal-in .7s cubic-bezier(.2, 1.4, .4, 1) both; }
+.rb-medal b { font-family: 'nh-hanja', serif; font-size: 70px; line-height: 1; color: #3a240e; text-shadow: 0 1px 0 rgba(255, 240, 200, .6); }
+.rb-medal span { font-family: var(--nh-gungseo, serif); font-size: 18px; color: #3a240e; }
+@keyframes rb-medal-in { from { opacity: 0; scale: .4; } to { opacity: 1; scale: 1; } }
+
+/* ── 흐름 화면을 얼굴 위에 ── */
+.pg[data-robot] .pg-stage { background: #0d0b09; }
+.pg[data-robot] .pg-top { background: linear-gradient(rgba(6, 5, 4, .5), rgba(6, 5, 4, 0)); }
+/* 책 표지는 쓰지 않는다(영상 이동이 없다) · 글은 곧바로 */
+.pg.pg[data-robot] .pg-split > .pg-book-cover { display: none; }
+.pg.pg[data-robot][data-arrived] .pg-split > .pg-panel > * { transition: opacity .3s ease .1s; }
+
+/* 옻칠 판 단추(앞으로 가는 것) · 한지 판 단추(그 밖) — 눈 둘레에 놓이는 단계들만 */
+.pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) .pg-btn {
+  min-height: 0; height: 74px; padding: 0 10px; border-radius: 0; background: none; box-shadow: none; border-style: solid; font-family: var(--nh-gungseo, serif); font-size: 22px; font-weight: 400; letter-spacing: .02em; white-space: nowrap; }
+.pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) .pg-btn--accent {
+  border-width: 14px 37px; border-image: url(/assets/booth-programs/robot/plate.webp) 35 95 35 95 fill stretch; color: #f6ecd8; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .5)); }
+.pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) .pg-btn--line {
+  border-width: 14px; border-image: url(/assets/booth-programs/robot/panel.webp) 45 fill stretch; color: #2a1f16; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .45)); }
+.pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) .pg-btn:disabled { opacity: .5; filter: grayscale(.5); }
+/* 그 단계들의 패널은 판 없이 — 안의 것들을 무대 자리에 직접 놓는다 */
+.pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) { display: block; padding: 0; }
+.pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) > .pg-panel {
+  position: static; background: none; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) > .pg-panel::before,
+.pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) > .pg-panel::after { content: none; }
+.pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) > .pg-panel > .pg-head { display: none; }
+.pg.pg[data-robot] .pg-body :is(.pg-start, .pg-birth, .pg-face-pick) > .pg-visual { display: none; }
+/* 영상판 패널의 버튼 줄(아래에 붙는 한지 띠 · sticky)을 풀어 둔다 */
+.pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) > .pg-panel > .pg-actions { background: none; box-shadow: none; padding: 0; bottom: auto; }
+
+/* 첫 화면 — 로봇이 인사하고, 턱 아래 옻칠 단추 하나 */
+.pg.pg[data-robot][data-kind] .pg-body .pg-start > .pg-panel > :not(.pg-btn--hero) { display: none; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-start > .pg-panel > .pg-btn--hero { position: fixed; left: 50%; bottom: 40px; translate: -50% 0; width: 380px; height: 82px; margin: 0; font-size: 28px; }
+
+/* 생년월일 — 날짜는 이마 위 한지 판, 숫자는 턱 아래 한지 건반 한 줄, 양력 · 음력 · 시간은 왼볼 옆, 처음으로 · 다음은 오른볼 옆 */
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single > .pg-panel .pg-birth-display {
+  position: fixed; left: 50%; top: 68px; translate: -50% 0; width: 500px; height: 116px; display: flex; align-items: center; justify-content: center; padding: 0;
+  border: 16px solid transparent; border-image: url(/assets/booth-programs/robot/panel.webp) 45 fill stretch; filter: drop-shadow(0 12px 22px rgba(0, 0, 0, .5));
+  font-family: var(--nh-serif); font-size: 76px; font-weight: 500; color: #2a1f16; }
+.pg.pg[data-robot] .pg-body .pg-birth--single .pg-birth-display i { color: #b88d3e; }
+.pg.pg[data-robot] .pg-body .pg-birth--single .pg-birth-display :is(.pg-birth-ghost, .pg-birth-blank) { color: rgba(42, 31, 22, .22); }
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single > .pg-panel .pg-birth-opts { position: fixed; left: 30px; top: 222px; width: 268px; display: grid; grid-template-columns: 1fr; gap: 12px; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-cal { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-cal:has(> :nth-child(3)) { grid-template-columns: 1fr 1fr 1fr; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-split > .pg-panel .pg-birth-cal button,
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-cal button,
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-hour {
+  min-height: 0; height: 62px; padding: 0 6px; border-radius: 4px; border: 1.5px solid rgba(216, 181, 107, .5); background: rgba(0, 0, 0, .28); color: rgba(243, 231, 204, .8);
+  font-family: var(--nh-gungseo, serif); font-size: 22px; font-weight: 400; justify-content: center; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-cal button[aria-checked='true'] { background: linear-gradient(#2b3772, #1b2350); border-color: #d8b56b; color: #f6ecd8; box-shadow: inset 0 0 0 2px rgba(216, 181, 107, .35); }
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-hour b { font-weight: 400; color: #f3dca0; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single > .pg-panel > .pg-birth-keypad {
+  position: fixed; left: 50%; bottom: 22px; translate: -50% 0; display: grid; grid-template-columns: repeat(12, 76px); grid-auto-rows: 78px; gap: 7px; flex: none; margin: 0; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single > .pg-panel > .pg-birth-keypad button {
+  height: 78px; min-height: 0; border: 0; border-radius: 0; background: url(/assets/booth-programs/robot/tile.webp) center / 100% 100% no-repeat; color: #2a1f16;
+  font-family: var(--nh-serif); font-size: 46px; font-weight: 500; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .5)); }
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single > .pg-panel > .pg-birth-keypad button:last-child { font-family: var(--nh-gungseo, serif); font-size: 22px; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single > .pg-panel > .pg-birth-keypad button:active { translate: 0 3px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)) brightness(.92); }
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single > .pg-panel > .pg-actions { position: fixed; right: 30px; top: 222px; width: 268px; display: flex; flex-direction: column-reverse; gap: 12px; margin: 0; padding: 0; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single > .pg-panel > .pg-actions .pg-btn { width: 100%; flex: none; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single > .pg-panel > .pg-error-text { position: fixed; left: 0; right: 0; bottom: 226px; margin: 0; text-align: center; font-size: 20px; color: #ffb4a8; text-shadow: 0 2px 8px #000; }
+
+/* 생년월일 굴림판(2026-12-09 사용자 지시: 키패드 대신 연 · 월 · 일을 굴려서) — 턱 아래 한지 판 안에 굴림판 셋, 가운데 줄이 고른 값 */
+.pg.pg[data-robot] .pg-body .pg-birth-roll {
+  position: fixed; left: 50%; bottom: 16px; translate: -50% 0; display: flex; align-items: stretch; gap: 6px; padding: 0 10px;
+  border: 18px solid transparent; border-image: url(/assets/booth-programs/robot/panel.webp) 45 fill stretch; filter: drop-shadow(0 12px 22px rgba(0, 0, 0, .55)); }
+.pg-roll { position: relative; width: 150px; height: 174px; }
+.pg-roll[data-unit='년'] { width: 210px; }
+/* 가운데 줄 — 위아래 금선 */
+.pg-roll::before { content: ''; position: absolute; left: 4px; right: 4px; top: 58px; height: 58px; border-block: 1.5px solid rgba(184, 141, 62, .75); background: rgba(184, 141, 62, .08); pointer-events: none; }
+.pg-roll + .pg-roll { border-left: 1px solid rgba(120, 70, 35, .18); }
+.pg-roll-list { height: 100%; overflow-y: scroll; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; padding: 58px 0;
+  -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+  touch-action: pan-y; cursor: grab; outline: none; }
+.pg-roll-list::-webkit-scrollbar { display: none; }
+.pg-roll-list:active { cursor: grabbing; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-roll-item { display: block; width: 100%; height: 58px; padding: 0 34px 0 0; border: 0; background: none; scroll-snap-align: center;
+  font-family: var(--nh-serif); font-size: 46px; font-weight: 500; line-height: 58px; text-align: center; color: #2a1f16; opacity: .32; transition: opacity .2s ease; font-variant-numeric: lining-nums tabular-nums; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-roll-item[data-on] { opacity: 1; font-weight: 600; }
+.pg-roll-unit { position: absolute; right: 10px; top: 58px; height: 58px; display: grid; place-items: center; font-family: var(--nh-gungseo, serif); font-size: 22px; color: #7d6a55; pointer-events: none; }
+
+/* 촬영 — 구리거울(관상 · 사주) · 수틀(손금)이 아래에서 올라와 눈 아래쪽을 가린다. 눈은 그대로 위(카메라)를 본다 */
+.pg.pg[data-robot] { --round-x: 50%; --round-y: 65.3%; --round-w: 21.1%; --round-rim: transparent; }
+.pg.pg[data-robot][data-program='nh-palm'] { --round-x: 50%; --round-y: 68%; --round-w: 25%; }
+.pg.pg[data-robot] .pg-capture-step > .pg-visual > * { visibility: visible; }
+.pg.pg[data-robot] .pg-capture-step .pg-capture { position: fixed; left: var(--round-x); top: var(--round-y); width: var(--round-w); height: auto; aspect-ratio: 1; translate: -50% -50%; display: grid; grid-template: 1fr / 1fr; z-index: 1; animation: rb-rise .7s cubic-bezier(.2, .9, .3, 1) both; }
+.pg.pg[data-robot] .pg-capture-step .pg-capture > * { grid-area: 1 / 1 !important; }
+.pg.pg[data-robot] .pg-capture-step .pg-cam { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; border: 0; box-shadow: none; }
+.pg.pg[data-robot] .pg-capture-step .pg-cam :is(video, canvas, img) { width: 100%; height: 100%; object-fit: cover; }
+.pg.pg[data-robot] .pg-capture-step .pg-count { font-size: 150px; }
+/* 거울 테 — 가운데 구멍(그림 폭의 절반)이 카메라 칸과 같게, 카메라 위에 */
+.pg.pg[data-robot] .pg-capture-step .pg-capture::before { content: ''; position: absolute; inset: -50%; z-index: 3; pointer-events: none; background: url(/assets/booth-programs/robot/mirror.webp) center / contain no-repeat; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .55)); }
+/* 수틀 — 둥근 테의 원 지름 = 그림 폭의 0.915, 원 중심은 그림 높이의 0.402. 카메라 뒤에 두면 안쪽 비단은 카메라가 덮는다 */
+.pg.pg[data-robot][data-program='nh-palm'] .pg-capture-step .pg-capture::before { inset: auto; left: -4.65%; top: -4.65%; width: 109.3%; height: 135.8%; z-index: -1; background: url(/assets/booth-programs/robot/hoop.webp) center top / 100% 100% no-repeat; }
+.pg.pg[data-robot][data-program='nh-palm'] .pg-capture-step .pg-cam--live[data-hand='ok'] { box-shadow: 0 0 0 4px rgba(60, 207, 110, .7), 0 0 60px rgba(60, 207, 110, .55); }
+@keyframes rb-rise { from { translate: -50% 40%; opacity: 0; } to { translate: -50% -50%; opacity: 1; } }
+.pg.pg[data-robot][data-kind] .pg-body .pg-capture-step > .pg-panel > .pg-actions { position: fixed; left: 36px; right: 36px; bottom: 44px; display: flex; justify-content: space-between; gap: 0; margin: 0; padding: 0; pointer-events: none; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-capture-step > .pg-panel > .pg-actions .pg-btn { pointer-events: auto; width: 250px; flex: none; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-capture-step > .pg-panel > :is(.pg-warn, .pg-error-text, .pg-hand-state) { position: fixed; left: 0; right: 0; top: 128px; margin: 0; justify-content: center; text-align: center; font-size: 20px; color: #f3e7cc; text-shadow: 0 2px 8px #000; }
+.pg.pg[data-robot] .pg-mirror-fade { border: 0; box-shadow: none; z-index: 1; }
+
+/* 관상 고르기 — 눈 아래 한지 패 한 줄. 손님이 패를 누르면 눈이 그쪽을 본다(robot-stage.tsx) */
+.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick > .pg-panel > :is(.pg-creative) { display: none; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick > .pg-panel > .pg-groups { position: fixed; left: 50%; bottom: 20px; translate: -50% 0; width: auto; flex: none; display: block; margin: 0; }
+.pg.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-groups > .pg-group { display: block; flex: none; height: auto; }
+.pg.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-groups .pg-group-items { flex: none; height: auto; min-height: 0; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-group > :not(.pg-group-items) { display: none; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-group-items { display: flex; gap: 12px; grid-template-columns: none; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-opt { width: 156px; height: 196px; min-height: 0; flex: none; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-opt-label { font-size: 19px; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick > .pg-panel > .pg-actions { position: fixed; left: 36px; right: 36px; top: 226px; display: flex; justify-content: space-between; margin: 0; padding: 0; pointer-events: none; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick > .pg-panel > .pg-actions .pg-btn { pointer-events: auto; width: 250px; flex: none; }
+
+/* 만드는 중 — 사주는 판 없이 감은 눈 · 금박 고리만(말이 위에). 관상 · 손금은 오른쪽 책에 상도 · 손금이 그어진다(오른눈은 가려진다) */
+.pg.pg[data-robot][data-program='nh-saju'] .pg-body .pg-generating:not(.pg-generating--error) { visibility: hidden; }
+
+/* 결과 — 족자가 오른눈 앞에 걸린다(왼눈은 웃는다) */
+.pg.pg[data-robot] .ss { width: 46%; }
+
+/* ── 결과 책(robot-book.tsx) — 화면 가득 펼친 옛 책. 로봇 얼굴은 책 뒤로 가려진다(2026-12-09 사용자 지시) ── */
+.rb-book { position: fixed; left: 26px; right: 26px; top: 60px; bottom: 10px; z-index: 6; display: flex; flex-direction: column; gap: 8px; animation: rb-book-in .7s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes rb-book-in { from { opacity: 0; transform: translateY(30px) scale(.96); } to { opacity: 1; transform: none; } }
+/* 표지 — 프로그램 빛깔 비단이 쪽 둘레로 조금 보인다 */
+.rb-book-body { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; padding: 9px; border-radius: 7px; perspective: 2800px;
+  background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .03) 0 2px, transparent 2px 12px), var(--book-cover, #1d2450);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .65), inset 0 0 0 1px rgba(255, 240, 210, .16); }
+.rb-book-half { position: relative; min-width: 0; cursor: pointer; }
+/* 책등 — 가운데 접힌 골 */
+.rb-book-spine { position: absolute; left: 50%; top: 9px; bottom: 9px; width: 60px; translate: -50% 0; z-index: 4; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(60, 35, 12, .16) 38%, rgba(40, 22, 8, .38) 50%, rgba(60, 35, 12, .16) 62%, transparent); }
+
+/* 한 쪽 — 상아빛 한지 · 두 줄 테 · 책등 쪽 그늘 */
+.rb-sheet { position: absolute; inset: 0; overflow: hidden; --rb-paper: #efe5cf;
+  background:
+    radial-gradient(ellipse 140% 90% at 50% 0%, rgba(255, 255, 255, .5), transparent 60%),
+    radial-gradient(circle at 20% 80%, rgba(160, 120, 70, .08), transparent 40%),
+    repeating-linear-gradient(97deg, rgba(120, 90, 50, .035) 0 2px, transparent 2px 7px),
+    var(--rb-paper); }
+.rb-sheet[data-side='left'] { border-radius: 4px 0 0 4px; }
+.rb-sheet[data-side='right'] { border-radius: 0 4px 4px 0; }
+.rb-sheet::before { content: ''; position: absolute; inset: 12px; z-index: 2; pointer-events: none;
+  box-shadow: inset 0 0 0 1.5px var(--book-accent, #27346f), inset 0 0 0 4px var(--rb-paper), inset 0 0 0 5px color-mix(in srgb, var(--book-accent, #27346f) 60%, transparent); }
+.rb-sheet[data-side='left']::after, .rb-sheet[data-side='right']::after { content: ''; position: absolute; top: 0; bottom: 0; width: 70px; z-index: 3; pointer-events: none; }
+.rb-sheet[data-side='left']::after { right: 0; background: linear-gradient(to left, rgba(70, 40, 15, .22), transparent); }
+.rb-sheet[data-side='right']::after { left: 0; background: linear-gradient(to right, rgba(70, 40, 15, .22), transparent); }
+.rb-sheet-no { position: absolute; bottom: 18px; z-index: 2; font-family: var(--nh-serif); font-size: 14px; color: #9a8669; }
+.rb-sheet[data-side='left'] .rb-sheet-no { left: 26px; }
+.rb-sheet[data-side='right'] .rb-sheet-no { right: 26px; }
+.rb-sheet-blank { position: absolute; inset: 0; display: grid; place-items: center; font-family: 'nh-hanja', serif; font-size: 150px; color: color-mix(in srgb, var(--book-accent, #a8291f) 18%, transparent); }
+
+/* 쪽 몸 — 관상 · 손금 풀이 쪽(.pg-split > .pg-panel)을 그대로 받되, 판 · 그림자는 책 쪽 것으로 */
+.pg.pg.pg[data-robot][data-kind] .pg-body .rb-sheet > .pg-split { position: absolute; inset: 0; display: block; height: auto; padding: 0; opacity: 1; }
+.pg.pg.pg[data-robot][data-kind] .pg-body .rb-sheet > .pg-split > .pg-panel {
+  position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; height: auto; padding: 30px 40px 40px; overflow: hidden;
+  --pg-ink: #2a1f16; --pg-muted: #7d6a55; --pg-line: rgba(140, 70, 40, .22); color: var(--pg-ink);
+  background: none !important; box-shadow: none !important; border: 0 !important; border-radius: 0; backdrop-filter: none; -webkit-backdrop-filter: none; opacity: 1; transform: none; pointer-events: auto; }
+.pg.pg.pg[data-robot][data-kind] .pg-body .rb-sheet > .pg-split > .pg-panel::before { content: none; }
+.pg.pg.pg[data-robot][data-kind] .pg-body .rb-sheet > .pg-split > .pg-panel > .pg-head + * { margin-top: 4px; }
+.pg.pg.pg[data-robot][data-kind] .pg-body .rb-sheet > .pg-split > .pg-panel > * { opacity: 1; transition: none; }
+/* 낙관 — 관상 쪽은 오른쪽 위에 그대로(觀相), 다른 쪽은 없음 */
+.pg.pg.pg[data-robot][data-kind] .pg-body .rb-sheet > .pg-split:not(.pg-face-result) > .pg-panel::after { content: none; }
+
+/* 넘어가는 장 — 책등을 축으로 돈다. 앞면 = 지금 쪽, 뒷면 = 넘어간 뒤 보일 쪽 */
+.rb-leaf { position: absolute; top: 9px; bottom: 9px; width: calc(50% - 9px); z-index: 5; transform-style: preserve-3d; pointer-events: none; }
+.rb-leaf--next { left: 50%; transform-origin: left center; animation: rb-flip-next .95s cubic-bezier(.45, .05, .3, 1) both; }
+.rb-leaf--prev { left: 9px; transform-origin: right center; animation: rb-flip-prev .95s cubic-bezier(.45, .05, .3, 1) both; }
+@keyframes rb-flip-next { from { transform: rotateY(0deg); } 50% { transform: rotateY(-90deg) translateZ(14px); } to { transform: rotateY(-180deg); } }
+@keyframes rb-flip-prev { from { transform: rotateY(0deg); } 50% { transform: rotateY(90deg) translateZ(14px); } to { transform: rotateY(180deg); } }
+.rb-leaf-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.rb-leaf-back { transform: rotateY(180deg); }
+/* 넘어가는 동안 장에 지는 빛 · 그늘 */
+.rb-leaf-face::after { content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none; animation: rb-leaf-shade .95s ease both; }
+.rb-leaf--next .rb-leaf-front::after { background: linear-gradient(to right, rgba(0, 0, 0, .35), transparent 60%); }
+.rb-leaf--next .rb-leaf-back::after { background: linear-gradient(to left, rgba(0, 0, 0, .35), transparent 60%); }
+.rb-leaf--prev .rb-leaf-front::after { background: linear-gradient(to left, rgba(0, 0, 0, .35), transparent 60%); }
+.rb-leaf--prev .rb-leaf-back::after { background: linear-gradient(to right, rgba(0, 0, 0, .35), transparent 60%); }
+@keyframes rb-leaf-shade { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 0; } }
+/* 넘어가는 장 아래 드러나는 쪽에 그늘이 걷힌다 */
+.rb-book[data-flipping] .rb-book-half::after { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: rgba(40, 22, 8, .18); animation: rb-under .95s ease both; }
+@keyframes rb-under { from { opacity: 1; } to { opacity: 0; } }
+
+/* 아래 줄 — 처음으로 · 이전 장 · 쪽수 · 다음 장(마지막은 인쇄하기) */
+.rb-book-nav { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 58px; }
+.rb-book-turn { display: flex; align-items: center; gap: 14px; }
+.rb-book-count { min-width: 64px; text-align: center; font-family: var(--nh-serif); font-size: 22px; color: #f3e7cc; letter-spacing: .06em; }
+.pg.pg.pg[data-robot][data-kind] .pg-body .rb-book-nav .pg-btn { height: 54px; min-height: 0; padding: 0 22px; border-radius: 4px; font-family: var(--nh-gungseo, serif); font-size: 20px; font-weight: 400; gap: 6px; }
+.pg.pg.pg[data-robot][data-kind] .pg-body .rb-book-nav .pg-btn--line { background: rgba(0, 0, 0, .3); border: 1.5px solid rgba(216, 181, 107, .55); color: #f3e7cc; }
+.pg.pg.pg[data-robot][data-kind] .pg-body .rb-book-nav .pg-btn--accent { min-width: 200px; background: var(--book-accent, #27346f); border: 1.5px solid #d8b56b; color: #f8efdd; box-shadow: inset 0 0 0 3px rgba(255, 236, 210, .2); }
+.pg.pg.pg[data-robot][data-kind] .pg-body .rb-book-nav .pg-btn:disabled { opacity: .35; }
+
+/* 여는 쪽 — 그림 · 덕담 키워드 */
+.rb-open { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 40px 50px 50px; text-align: center; }
+.rb-open-art { margin: 0 0 8px; flex: 1 1 0; min-height: 0; aspect-ratio: 2 / 3; max-width: 72%; overflow: hidden; border-radius: 2px; box-shadow: 0 0 0 1px rgba(120, 70, 35, .3), 0 10px 24px rgba(60, 35, 12, .25); background: #d8c7a4; }
+.rb-open-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rb-open-eyebrow { margin: 0; font-family: var(--nh-gungseo, serif); font-size: 16px; letter-spacing: .18em; color: #7d6a55; }
+.rb-open-keyword { font-family: 'nh-brush', var(--nh-gungseo, serif); font-weight: 400; font-size: 46px; line-height: 1.1; color: var(--book-accent, #27346f); }
+.rb-open-title { font-family: var(--nh-gungseo, serif); font-size: 19px; color: #2a1f16; }
+
+/* 인화될 카드 쪽 */
+.rb-card { position: relative; margin: 6px 0 0; flex: 1 1 0; min-height: 0; }
+.rb-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 12px 20px rgba(60, 35, 12, .3)); }
+.rb-card-note { margin: 4px 0 0; text-align: center; font-family: var(--nh-gungseo, serif); font-size: 16px; color: #7d6a55; }
+
+/* 사주 원국 · 새해 이야기 쪽 */
+.rb-pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 18px 0 8px; }
+.rb-pillars > div { display: grid; justify-items: center; gap: 8px; padding: 14px 0 12px; border-radius: 3px; background: linear-gradient(#5b1d1a, #3d1210); box-shadow: inset 0 0 0 2px rgba(216, 181, 107, .55); }
+.rb-pillars > div[data-empty] { opacity: .45; }
+.rb-pillars b { display: grid; gap: 4px; font-family: 'nh-hanja', serif; font-weight: 400; font-size: 44px; line-height: 1; color: #f3dca0; }
+.rb-pillars small { font-family: var(--nh-gungseo, serif); font-size: 15px; color: rgba(243, 220, 160, .7); }
+.rb-facts { display: grid; gap: 0; margin: 10px 0 0; }
+.rb-facts > div { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 9px 0; border-bottom: 1px dashed rgba(120, 70, 35, .25); }
+.rb-facts dt { font-family: var(--nh-gungseo, serif); font-size: 17px; color: var(--book-accent, #27346f); }
+.rb-facts dd { margin: 0; font-size: 17px; color: #2a1f16; }
+.rb-note { margin: 10px 0 0; font-size: 14px; color: #7d6a55; }
+.rb-story { display: grid; gap: 12px; margin: 14px 0 6px; }
+.rb-story p { margin: 0; font-family: var(--nh-gungseo, serif); font-size: 21px; line-height: 1.65; color: #2a1f16; word-break: keep-all; }
+.rb-wish { margin: auto 0 0; padding-top: 14px; text-align: center; font-family: 'nh-brush', var(--nh-gungseo, serif); font-size: 28px; line-height: 1.35; color: var(--book-accent, #27346f); word-break: keep-all; }

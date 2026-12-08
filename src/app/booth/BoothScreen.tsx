@@ -6,6 +6,7 @@ import { ScreenDesignContext } from '@/components/mac/design-context'
 import { BOOTH_DEMO_PARAM } from '@/lib/booth/demo'
 import { isProgramId } from '@/lib/booth/programs/catalog'
 import { readDeviceBoothMode } from '@/lib/booth/device-mode'
+import { robotProgramOf } from '@/lib/booth/modes'
 
 // 기존·레트로·맥 화면 중 기기 설정의 하나만 싣는다 — 클래식과 공통 화면의 전역 CSS가 섞이지 않게(ui-switch.tsx 참고)
 const Gate = dynamic(() => import('@/lib/screen-backgrounds/ui-switch').then(m => m.ScreenUiGate), {
@@ -28,6 +29,9 @@ export function BoothScreen() {
   if (query?.has(BOOTH_DEMO_PARAM)) {
     const mode = query.get('mode')
     if (isProgramId(mode)) return <Program id={mode} demo />
+    // 로봇판(사주 로봇 포토부스) — ?mode=nh-saju-robot&demo=1
+    const robotOf = robotProgramOf(mode)
+    if (robotOf) return <Program id={robotOf} demo robot />
     return (
       <ScreenDesignContext.Provider value="mac">
         <Retro design="mac" />
@@ -40,6 +44,8 @@ export function BoothScreen() {
       target="booth" retro={Retro} classic={Classic}
       special={(mode) => {
         const current = readDeviceBoothMode() ?? mode
+        const robotOf = robotProgramOf(current)
+        if (robotOf) return <Program id={robotOf} demo={false} robot />
         return isProgramId(current) ? <Program id={current} demo={false} /> : null
       }}
     />

@@ -13,6 +13,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import type { ProgramId } from '@/lib/booth/programs/catalog'
+import { useStageBgm } from './stage-bgm'
 import './video-stage.css'
 
 /** 이동 영상 — out: 인물이 화면 밖으로 다 나간 초, in: 들어오기 시작하는 초(둘 다 len 이면 걷는 빠르기로 내내), walk: 걷는 앞뒤 빠르기 */
@@ -37,6 +38,10 @@ export interface VideoPlan {
   /** 말하는 인사 — 이 장면들은 이동해 도착하면 hi 대신 talk-<장면>(인사 영상에 대사 립싱크, 소리 있음 4초)을 튼다(2026-12-08 나레이션).
    *  처음 켰을 때는 조용한 hi(빈 방에 말하지 않게), 대기화면에서 깨면(wake) 첫 장면 talk 를 한 번 */
   talks?: string[]
+  /** 대사 소리 크기(0~1) — 프로그램마다 목소리 녹음 크기가 달라 약 -18 LUFS 로 맞춘다(2026-12-09 실측: 사주 -11 · 관상 -18 · 손금 -14) */
+  voice?: number
+  /** 은은한 배경음악 — base 안의 반복 파일 이름(확장자 포함). 말할 때 작게 · 대기화면이면 끔(stage-bgm.ts, 2026-12-09) */
+  bgm?: string
   /** 결과 장면에서 손님 초상을 그릴 빈 비단 — 1920×1080 기준(금색 테 안쪽) */
   frame?: { scene: string; x: number; y: number; w: number; h: number }
 }
@@ -73,6 +78,9 @@ const FACE: VideoPlan = {
   frame: { scene: 'scroll', x: 703, y: 218, w: 361, h: 650 },
   // 선(Taek 목소리) — 대사는 docs/nh-awards-demo.md 「나레이션」
   talks: ['courtyard', 'studio', 'painting', 'scroll'],
+  voice: 1,
+  // 거문고 · 가야금 · 대금, 먹이 번지는 화실(design-review/nh-booth-bgm face)
+  bgm: 'bgm.m4a',
 }
 
 /** SAJU! 사주 — 관상감 천문 관원 「하율」: 밤의 관상감 마당 → 만세력 서고(생년월일) → 구리거울(촬영) → 관측대 별밤(사주 세우기) → 정미년 첫 해돋이(사주 카드 — 이젤 없이, 결과는 족자 UI) → 합장해 배웅하고 다시 마당 */
@@ -95,6 +103,9 @@ const SAJU: VideoPlan = {
   //   장소 그림 card.webp = design-review/nh-saju-art/s5-dawn(s5-card 에서 받침대만 지움), 영상 hi · idle · move-card · move-gate 다시(clips-dawn)
   // 하율(Yooni 목소리)
   talks: ['gate', 'library', 'mirror', 'sky', 'card'],
+  voice: 0.45,
+  // 가야금 · 대금 · 별빛 방울, 겨울밤 관상감(design-review/nh-booth-bgm saju)
+  bgm: 'bgm.m4a',
 }
 
 /**
@@ -119,8 +130,11 @@ const PALM: VideoPlan = {
     'gift>yard': { src: 'move-yard', out: 4, in: 5.25, len: 8 },
   },
   // 결과 장면에는 받침대 · 종이가 없다 — 소담이 왼쪽에서 오른쪽을 가리키고, 결과는 오른쪽에 펼쳐지는 족자(saju-scroll.tsx palm)
-  // 소담(Chaemong 목소리)
+  // 소담(디자인한 목소리 「소담 Sodam」 Y4b3dnWwVtwfppismYyb — 2026-12-09 Chaemong 이 모범생 같다고 바꿈)
   talks: ['yard', 'hoop', 'thread', 'gift'],
+  voice: 0.65,
+  // 해금 · 가야금 · 눈 같은 풍경 소리, 새해 아침 수방(design-review/nh-booth-bgm palm)
+  bgm: 'bgm.m4a',
 }
 
 /**
@@ -208,6 +222,9 @@ const LEAD_S = 0.12
 /** 다음 조각의 첫 그림은 앞 조각의 마지막 그림과 같다(이음매) — 같은 그림이 두 번 이어지지 않게 한 장 건너뛰고 시작한다 */
 const SKIP_S = 0.04
 const BEAT_S = 4
+/** 대사 소리 들어오고 나가는 시간(초) — 말은 0.25초에 시작해 3.4~3.9초에 끝난다 */
+const VOICE_IN_S = 0.7
+const VOICE_OUT_S = 0.7
 const moveMs = (m: Move) => { const w = m.walk ?? WALK_RATE; return Math.round(1000 * (m.out / w + (m.in - m.out) / FAST_RATE + (m.len - m.in) / w)) }
 
 /** 조각 하나 — at: 이 조각이 끝나는 장면(이동 영상이면 도착) · from: 이동 영상이 떠난 장면 · id: 틀어 온 차례(겹의 key) · sound: 소리 있는 대사 조각 */
@@ -233,6 +250,7 @@ export function preloadVideoPlan(plan: VideoPlan) {
   for (const p of Object.values(plan.pics)) { const i = new Image(); i.src = `${plan.base}/${p}.webp` }
   const names = [...Object.values(plan.moves).map((m) => m.src), ...(plan.talks ?? []).map((s) => `talk-${s}`), ...Object.keys(plan.pics).flatMap((s) => [`hi-${s}`, ...Array.from({ length: plan.idles }, (_, i) => `idle-${s}-${i + 1}`)])]
   for (const v of names) void fetch(`${plan.base}/${v}.mp4`).catch(() => undefined)
+  if (plan.bgm) void fetch(`${plan.base}/${plan.bgm}`).catch(() => undefined)
 }
 
 export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake = 0 }: {
@@ -247,6 +265,8 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
   /** prev: 지금 조각이 그려질 때까지 마지막 프레임을 붙드는 앞 조각 · cur: 트는 조각 · pick: 다음 대기 · on: cur 가 그려졌다 · talk: 다음에 대사를 한 번 더 */
   const [st, setSt] = useState<{ prev: Clip | null; cur: Clip; pick: number; on: boolean; talk: boolean }>(() => ({ prev: null, cur: hi(scene, 0), pick: 0, on: false, talk: false }))
   const { prev, cur } = st
+  // 배경음악 — 길잡이가 말하는 조각 동안 작게, 대기화면이 덮으면 끔
+  useStageBgm(plan.bgm && !mute ? `${plan.base}/${plan.bgm}` : null, Boolean(cur.sound))
   const next = after(plan, cur, scene, st.pick, st.talk)
   const ended = (id: number, n: Clip) => setSt((x) => (x.cur.id === id ? { prev: x.cur, cur: n, pick: Math.floor(Math.random() * plan.idles), on: false, talk: x.talk && !n.sound } : x))
   // 깨어남 — 다음 조각을 대사로(이미 말하는 중이면 그대로)
@@ -281,7 +301,7 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
     <div className="vs" aria-hidden="true" ref={rootRef}>
       <img className="vs-v vs-plate" src={`${plan.base}/${plate}.webp`} alt="" draggable={false} />
       {prev && <Film key={key(prev)} base={plan.base} src={prev.src} play move={prev.move} sound={false} />}
-      <Film key={key(cur)} base={plan.base} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene} sound={Boolean(cur.sound) && !mute}
+      <Film key={key(cur)} base={plan.base} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene} sound={Boolean(cur.sound) && !mute} gain={plan.voice ?? 1}
         onShown={() => shown(cur.id)} onEnd={() => ended(cur.id, next)} />
       <Film key={key(next)} base={plan.base} src={next.src} play={false} sound={false} />
       {frame && art && (staying || leaving) && (
@@ -301,18 +321,41 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
  * 영상 한 겹 — 미리 받아 첫 프레임에 멈춰 있다가 play 가 되면 한 번 튼다. 첫 프레임이 실제로 그려진 뒤에야 보인다(그 전엔 아래 겹이 보인다).
  * finish: 남은 몫이 길면 조금 빨리 · move: 걷는 앞뒤는 walk, 길은 FAST_RATE
  */
-function Film({ base, src, play, finish = false, move, sound = false, onShown, onEnd }: {
+function Film({ base, src, play, finish = false, move, sound = false, gain = 1, onShown, onEnd }: {
   base: string; src: string; play: boolean; finish?: boolean; move?: Move
   /** 소리 내기(대사 조각) — 브라우저가 소리 있는 자동재생을 막으면 소리 없이 튼다(화면이 멈추지 않게) */
   sound?: boolean
+  /** 대사 소리 크기(VideoPlan.voice) */
+  gain?: number
   onShown?: () => void; onEnd?: () => void
 }) {
   const ref = useRef<HTMLVideoElement>(null)
   const [seen, setSeen] = useState(false)
+  /** 브라우저가 소리 있는 자동재생을 막아 소리 없이 틀었다 — 다시 켜지 않는다 */
+  const blocked = useRef(false)
   const cb = useRef({ onShown, onEnd })
   useEffect(() => { cb.current = { onShown, onEnd } })
-  // 소리 — 트는 동안 켜고 끌 수 있다(대기화면이 덮으면 끈다). 대사 도중 떠나면(finish) 아래에서 줄인다
-  useEffect(() => { const v = ref.current; if (v && !finish) { v.muted = !sound; v.volume = 1 } }, [sound, finish])
+  // 소리 — 대사가 「빡」 들어오지 않게 앞 VOICE_IN_S 동안 올리고 끝 VOICE_OUT_S 동안 내린다(2026-12-09 사용자 지시).
+  //   트는 동안 켜고 끌 수 있고(대기화면이 덮으면 끈다), 대사 도중 떠나면(finish) 0.25초에 걸쳐 줄여 빨라진 목소리가 나지 않게 한다
+  useEffect(() => {
+    const v = ref.current
+    if (!v) return
+    if (!sound) { v.muted = true; return }
+    let raf = 0
+    const from = performance.now()
+    const ease = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k) }
+    const tick = () => {
+      const t = v.currentTime, d = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : BEAT_S
+      const leave = finish ? 1 - (performance.now() - from) / 250 : 1
+      const vol = gain * ease(t / VOICE_IN_S) * ease((d - t) / VOICE_OUT_S) * Math.max(0, leave)
+      v.volume = Math.max(0, Math.min(1, vol))
+      if (leave <= 0) { v.muted = true; return }
+      if (v.muted && !blocked.current) v.muted = false
+      raf = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => cancelAnimationFrame(raf)
+  }, [sound, finish, gain])
 
   useEffect(() => {
     const v = ref.current
@@ -323,7 +366,7 @@ function Film({ base, src, play, finish = false, move, sound = false, onShown, o
     if (typeof v.requestVideoFrameCallback === 'function') v.requestVideoFrameCallback(painted)
     else (v as HTMLVideoElement).addEventListener('playing', () => requestAnimationFrame(() => requestAnimationFrame(painted)), { once: true })
     if (move) v.playbackRate = move.walk ?? WALK_RATE
-    v.play().catch(() => { if (!v.muted) { v.muted = true; v.play().catch(() => undefined) } })
+    v.play().catch(() => { if (!v.muted) { blocked.current = true; v.muted = true; v.play().catch(() => undefined) } })
     return () => { off = true; window.clearTimeout(timer) }
   }, [play, move])
 
@@ -340,14 +383,12 @@ function Film({ base, src, play, finish = false, move, sound = false, onShown, o
     return () => cancelAnimationFrame(raf)
   }, [play])
 
-  // 마저 틀기 — 누른 순간 남은 몫으로 빠르기를 정하고 끝까지 유지, 0.2초쯤에 걸쳐 올린다. 대사는 빨라진 목소리가 나지 않게 0.25초에 걸쳐 줄인다
+  // 마저 틀기 — 누른 순간 남은 몫으로 빠르기를 정하고 끝까지 유지, 0.2초쯤에 걸쳐 올린다(대사 소리는 위에서 줄인다)
   useEffect(() => {
     const v = ref.current
     if (!v || !finish) return
     let raf = 0, want = 0
-    const fadeFrom = performance.now()
     const tick = () => {
-      if (!v.muted) { const k = 1 - (performance.now() - fadeFrom) / 250; if (k <= 0) v.muted = true; else v.volume = Math.max(0, Math.min(1, k)) }
       if (!want && Number.isFinite(v.duration)) want = Math.min(FINISH_MAX_RATE, Math.max(1, (v.duration - v.currentTime) / FINISH_S))
       if (want && Math.abs(want - v.playbackRate) > 0.02) v.playbackRate = Math.abs(want - v.playbackRate) < 0.1 ? want : v.playbackRate + (want - v.playbackRate) * 0.25
       raf = requestAnimationFrame(tick)

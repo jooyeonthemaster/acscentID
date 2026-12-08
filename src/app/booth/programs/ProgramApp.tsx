@@ -39,6 +39,7 @@ import { FgeStart, FgeTopBar, useFgEditorial } from './funground-editorial'
 import { CHEESE_FG, preloadVideoPlan, useLab, VIDEO_PLANS, VideoStage, type StageArt } from './video-stage'
 import { LaterFlow, LaterStart } from './LaterFlow'
 import { RobotStandby } from './RobotStandby'
+import { ROBOT_KIND, RobotStage } from './robot-stage'
 import { CheeseFlow, CheeseStart } from './CheeseFlow'
 import './programs.css'
 import './housing-fonts.css'
@@ -81,7 +82,7 @@ function useStageScale() {
 
 const subscribeNever = () => () => {}
 
-export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
+export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: boolean; /** 사주 로봇 포토부스 로봇판(관리자 모드 nh-*-robot) */ robot?: boolean }) {
   const program = findProgram(id)!
   const scale = useStageScale()
   // 펀그라운드 데모(주소 site=funground)의 DREAM! — 「FUN GROUND Editorial」 테마(funground-editorial.tsx · .css). 그 밖에는 null 이라 예전 화면 그대로
@@ -100,7 +101,9 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   const fgScale = useFgScale()
   const fgVideo = useFgVideoOn() && fge !== null && program.id === 'dream'
   const [fgStep, setFgStep] = useState('capture')
-  const plan = later || cheese || lab === 'video' || (!demo && lab !== 'basic') ? (cheese && fgSite ? CHEESE_FG : VIDEO_PLANS[program.id]) : undefined
+  // 로봇판(사주 로봇 포토부스, 2026-12-09) — 관리자 모드 nh-*-robot 또는 데모 주소 &lab=robot. 영상 대신 로봇 얼굴(robot-stage.tsx), 흐름 화면은 영상판 것을 쓴다(report · 한지 책 · 족자)
+  const robotOn = Boolean(ROBOT_KIND[program.id]) && (robot || lab === 'robot')
+  const plan = robotOn ? undefined : later || cheese || lab === 'video' || (!demo && lab !== 'basic') ? (cheese && fgSite ? CHEESE_FG : VIDEO_PLANS[program.id]) : undefined
   const [flowView, setFlowView] = useState<{ step: string; overlay: StageArt | null }>({ step: '', overlay: null })
   const report = useCallback((step: string, overlay: StageArt | null) => setFlowView((v) => (v.step === step && v.overlay?.art === overlay?.art && v.overlay?.title === overlay?.title && v.overlay?.decoKey === overlay?.decoKey ? v : { step, overlay })), [])
   useEffect(() => { if (plan) preloadVideoPlan(plan) }, [plan])
@@ -121,7 +124,10 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   const [standby, setStandby] = useState(false)
   /** 대기화면에서 깨어난 횟수 — 영상판 길잡이가 첫 화면 인사를 한 번 더 한다(VideoStage wake) */
   const [wakes, setWakes] = useState(0)
-  const standbyOn = Boolean(plan) && ROBOT_STANDBY.has(program.id)
+  const standbyOn = (Boolean(plan) || robotOn) && ROBOT_STANDBY.has(program.id)
+  /** 로봇판 — 흐름이 알린 일(사주 띠). n 이 늘 때마다 로봇이 반응한다 */
+  const [cue, setCue] = useState<{ key: string; n: number } | null>(null)
+  const onCue = useCallback((key: string) => setCue((c) => ({ key, n: (c?.n ?? 0) + 1 })), [])
   const ticketRef = useRef<string | null>(null)
   const shotRef = useRef<string | null>(null)
   const lastInput = useRef(0)
@@ -148,8 +154,9 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   // 매장 운영 모드가 다른 것으로 바뀌면(STORE ADMIN) 손님이 없을 때 새로고침 — BoothScreen 이 다시 고른다
   useEffect(() => {
     if (demo || !synced || screen !== 'start' || admin) return
-    if ((baseSettings.mode ?? null) !== id) window.location.reload()
-  }, [demo, synced, screen, admin, baseSettings.mode, id])
+    // 로봇판은 모드 이름이 nh-*-robot(프로그램 id 와 다르다)
+    if ((baseSettings.mode ?? null) !== (robot ? `${id}-robot` : id)) window.location.reload()
+  }, [demo, synced, screen, admin, baseSettings.mode, id, robot])
 
   /** 생성·저장 표 — 데모는 데모 표, 매장은 이용권 확인 때 받은 표, 이용권 없는 모드는 무료 표 */
   const getTicket = useCallback(async () => {
@@ -167,9 +174,9 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   const markShot = useCallback((patch: { printed?: boolean; downloaded?: boolean }) => { if (!demo) markProgramShot(shotRef.current, patch) }, [demo])
 
   const ctx = useMemo<FlowCtx>(() => ({
-    program, demo, getTicket, home, requestHome, setBusy, setDirty, setStep, onResult, markShot, report: plan ? report : undefined,
-    onStep: fgVideo ? setFgStep : undefined,
-  }), [program, demo, getTicket, home, requestHome, onResult, markShot, plan, report, fgVideo])
+    program, demo, getTicket, home, requestHome, setBusy, setDirty, setStep, onResult, markShot, report: plan || robotOn ? report : undefined,
+    onStep: fgVideo ? setFgStep : undefined, robot: robotOn || undefined, cue: robotOn ? onCue : undefined,
+  }), [program, demo, getTicket, home, requestHome, onResult, markShot, plan, report, fgVideo, robotOn, onCue])
   const scene = !plan ? null : screen === 'flow' ? plan.steps[flowView.step] ?? plan.firstFlow : plan.start
   // 영상이 끝내 도착을 못 알리면(영상을 못 받음 등) 화면이 갇히지 않게 — 가장 긴 이동(8초 영상 + 마저 틀기)보다 넉넉히 기다린 뒤 연다
   useEffect(() => {
@@ -218,8 +225,9 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   }
 
   return (
-    <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-quiet={program.quiet ? '' : undefined} data-site={fge ? 'funground' : undefined} data-fgv={fgVideo ? '' : undefined} data-video={plan && !later && !cheese ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-scene={cheese && scene ? scene : undefined} data-arrived={plan && scene && arrived === scene ? '' : undefined}>
+    <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-quiet={program.quiet ? '' : undefined} data-site={fge ? 'funground' : undefined} data-fgv={fgVideo ? '' : undefined} data-video={(plan && !later && !cheese) || robotOn ? '' : undefined} data-robot={robotOn ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-scene={cheese && scene ? scene : undefined} data-arrived={(plan && scene && arrived === scene) || robotOn ? '' : undefined}>
       <div className="pg-stage" style={{ '--pg-scale': scale } as CSSProperties}>
+        {robotOn && <RobotStage kind={ROBOT_KIND[program.id]!} step={screen === 'flow' ? flowView.step || 'start' : 'start'} mute={standby || admin} wakes={wakes} cue={cue} />}
         {plan && scene && <VideoStage plan={plan} scene={scene} overlay={flowView.overlay} onArrive={setArrived} mute={standby} wake={wakes} />}
         {fgVideo && <FgVideo mode="stage" program="dream" step={screen === 'flow' ? fgStep : 'start'} match=".pg-body :is(.pgf-split, .pg-split) > :first-child" />}
         {/* ANSAN(띠지 kind)은 축제 공식 웹사이트 디자인(AsvParts · asv.css) */}
@@ -227,8 +235,8 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
           ? <AsvTopBar program={program} flow={screen === 'flow'} step={step} onHome={requestHome} onHelp={() => setHelp(true)} />
           : fge ? <FgeTopBar step={screen === 'start' ? 1 : screen === 'pass' ? 2 : step} onHome={requestHome} />
             : <TopBar program={program} screen={screen} step={step} onHome={requestHome} onHelp={() => setHelp(true)} />}
-        <main className="pg-body"><PlainText.Provider value={Boolean(plan)}><QuietText.Provider value={Boolean(program.quiet)}>
-          {screen === 'start' && (later ? <LaterStart program={program} onStart={start} /> : cheese ? <CheeseStart program={program} onStart={start} /> : program.kind === 'strip' ? <AsvStart program={program} onStart={start} /> : fge ? <FgeStart program={program} art={fge} onStart={start} /> : HOUSING_SCREENS.has(program.id) ? <HousingStart program={program} onStart={start} onHelp={() => setHelp(true)} /> : <StartScreen program={program} onStart={start} plain={Boolean(plan)} quiet={Boolean(program.quiet)} />)}
+        <main className="pg-body"><PlainText.Provider value={Boolean(plan) || robotOn}><QuietText.Provider value={Boolean(program.quiet)}>
+          {screen === 'start' && (later ? <LaterStart program={program} onStart={start} /> : cheese ? <CheeseStart program={program} onStart={start} /> : program.kind === 'strip' ? <AsvStart program={program} onStart={start} /> : fge ? <FgeStart program={program} art={fge} onStart={start} /> : HOUSING_SCREENS.has(program.id) ? <HousingStart program={program} onStart={start} onHelp={() => setHelp(true)} /> : <StartScreen program={program} onStart={start} plain={Boolean(plan) || robotOn} quiet={Boolean(program.quiet)} />)}
           {screen === 'pass' && <PassScreen onBack={home} onTicket={(t) => { ticketRef.current = t; setScreen('flow') }} />}
           {screen === 'flow' && (
             cheese ? <CheeseFlow key={session} ctx={ctx} />

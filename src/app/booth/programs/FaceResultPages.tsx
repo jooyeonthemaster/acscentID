@@ -66,46 +66,14 @@ function Part({ office, v, hero, classic = false }: { office: OfficeId | keyof t
   )
 }
 
-export function FaceResultPages({ data, page, setPage, preview, onHome, onPrint }: {
-  data: FaceResultData
-  page: number
-  setPage: (n: number) => void
-  /** 왼쪽 그림 칸(영상판은 숨는다) — 인화될 감정서 */
-  preview: string
-  onHome: () => void
-  onPrint: () => void
-}) {
+/** 한 쪽의 머리 · 몸 — FaceResultPages(한 쪽씩) · 로봇판 책(robot-book.tsx, 두 쪽 펼침)이 같이 쓴다.
+ *  zoom: 잰 부위 확대 그림을 쪽에 넣는다(영상판은 족자에 그리므로 data.scroll 이 있으면 뺀다 — 로봇판 책은 늘 넣는다) */
+export function facePage(data: FaceResultData, page: number, { zoom: withZoom = !data.scroll }: { zoom?: boolean } = {}) {
   const r = data.report
-  // 한 쪽에 들게 — 얼굴마다 글 길이가 달라 넘치면 줄 간격 · 여백부터 단계로 좁히고, 마지막에만 글씨를 조금 줄인다(data-tight 1~3, face.css)
-  const navRef = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const panel = navRef.current?.closest<HTMLElement>('.pg-panel')
-    if (!panel) return
-    const fit = () => {
-      delete panel.dataset.tight
-      for (let level = 1; level <= 3 && panel.scrollHeight > panel.clientHeight + 1; level++) panel.dataset.tight = String(level)
-    }
-    fit()
-    document.fonts?.ready.then(fit)
-  }, [page, data])
-  const zoom = (part: ZoomPart) => data.scroll ? null : <FaceZoom chart={data.chart} photo={data.photo} width={data.width} height={data.height} part={part} report={r} />
+  const zoom = (part: ZoomPart) => withZoom ? <FaceZoom chart={data.chart} photo={data.photo} width={data.width} height={data.height} part={part} report={r} /> : null
   const titles = ['얼굴 바탕과 삼정', '눈썹과 미간', '눈과 귀', '코와 인중', '입과 턱', '종합 — 그대의 관상']
   const P = (office: OfficeId) => <Part office={office} v={r.offices[office]} hero={r.hero.office === office} classic={r.hero.office === office} />
-  const nav = page < FACE_RESULT_PAGES - 1 ? (
-    <div className="pg-actions" ref={navRef}>
-      <button type="button" className="pg-btn pg-btn--line pg-btn--grow" onClick={page ? () => setPage(page - 1) : onHome}>{page ? <><ChevronLeft size={20} />이전</> : <><Home size={20} />처음으로</>}</button>
-      <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setPage(page + 1)}>다음 쪽<ChevronRight size={20} /></button>
-    </div>
-  ) : (
-    <div className="pg-actions" ref={navRef}>
-      <button type="button" className="pg-btn pg-btn--line pg-btn--grow" onClick={() => setPage(page - 1)}><ChevronLeft size={20} />이전</button>
-      <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onPrint}><Printer size={20} />인쇄하기</button>
-    </div>
-  )
-  return (
-    <Split key={page} className={`pg-result pg-reading-result pg-reading-simple pg-face-result pg-face-page pg-face-page--${page}`}
-      visual={<div className="pg-print-preview"><img src={preview} alt="인화될 관상 감정서" width={600} height={900} /></div>}>
-      <PanelHead title={`${NUM[page]}. ${titles[page]}`} eyebrow={`관상 풀이 ${page + 1} / ${FACE_RESULT_PAGES} · 얼굴 ${r.measured}곳을 재어 봤어요`} />
+  const body = <>
       {page === 0 && <>
         {zoom('face')}
         <section className="pg-face-part">
@@ -152,6 +120,53 @@ export function FaceResultPages({ data, page, setPage, preview, onHome, onPrint 
           <div><dt>行運</dt><dd>행운의 색 {r.lucky.color} · 행운의 물건 {r.lucky.item}</dd></div>
         </dl>
       </>}
+  </>
+  return {
+    className: `pg-result pg-reading-result pg-reading-simple pg-face-result pg-face-page pg-face-page--${page}`,
+    title: `${NUM[page]}. ${titles[page]}`,
+    eyebrow: `관상 풀이 ${page + 1} / ${FACE_RESULT_PAGES} · 얼굴 ${r.measured}곳을 재어 봤어요`,
+    body,
+  }
+}
+
+export function FaceResultPages({ data, page, setPage, preview, onHome, onPrint }: {
+  data: FaceResultData
+  page: number
+  setPage: (n: number) => void
+  /** 왼쪽 그림 칸(영상판은 숨는다) — 인화될 감정서 */
+  preview: string
+  onHome: () => void
+  onPrint: () => void
+}) {
+  // 한 쪽에 들게 — 얼굴마다 글 길이가 달라 넘치면 줄 간격 · 여백부터 단계로 좁히고, 마지막에만 글씨를 조금 줄인다(data-tight 1~3, face.css)
+  const navRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const panel = navRef.current?.closest<HTMLElement>('.pg-panel')
+    if (!panel) return
+    const fit = () => {
+      delete panel.dataset.tight
+      for (let level = 1; level <= 3 && panel.scrollHeight > panel.clientHeight + 1; level++) panel.dataset.tight = String(level)
+    }
+    fit()
+    document.fonts?.ready.then(fit)
+  }, [page, data])
+  const view = facePage(data, page)
+  const nav = page < FACE_RESULT_PAGES - 1 ? (
+    <div className="pg-actions" ref={navRef}>
+      <button type="button" className="pg-btn pg-btn--line pg-btn--grow" onClick={page ? () => setPage(page - 1) : onHome}>{page ? <><ChevronLeft size={20} />이전</> : <><Home size={20} />처음으로</>}</button>
+      <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setPage(page + 1)}>다음 쪽<ChevronRight size={20} /></button>
+    </div>
+  ) : (
+    <div className="pg-actions" ref={navRef}>
+      <button type="button" className="pg-btn pg-btn--line pg-btn--grow" onClick={() => setPage(page - 1)}><ChevronLeft size={20} />이전</button>
+      <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onPrint}><Printer size={20} />인쇄하기</button>
+    </div>
+  )
+  return (
+    <Split key={page} className={view.className}
+      visual={<div className="pg-print-preview"><img src={preview} alt="인화될 관상 감정서" width={600} height={900} /></div>}>
+      <PanelHead title={view.title} eyebrow={view.eyebrow} />
+      {view.body}
       {nav}
     </Split>
   )

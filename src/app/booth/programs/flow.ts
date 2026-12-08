@@ -28,6 +28,10 @@ export interface FlowCtx {
   report?: (step: string, overlay: StageArt | null) => void
   /** 펀그라운드 영상판(FgVideo, 2026-12-05) — 흐름 단계만 알린다(report 와 달리 흐름 화면 모양은 그대로). 없으면 아무것도 안 함 */
   onStep?: (step: string) => void
+  /** 로봇판(사주 로봇 포토부스, robot-stage.tsx · 2026-12-09) — 영상판 흐름(report)에 더해 카메라를 늘 둥근 거울 칸에 */
+  robot?: boolean
+  /** 로봇판 — 흐름이 로봇에게 알릴 일(사주 'zodiac:말'). 없으면 아무것도 안 함 */
+  cue?: (key: string) => void
 }
 
 export interface AlbumPhoto { name: string; url: string; token: string }

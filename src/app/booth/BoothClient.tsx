@@ -31,7 +31,7 @@ import { BoothLangSwitcher } from '@/components/photobooth/BoothLangSwitcher'
 import { IdolPosterTitle } from '@/components/photobooth/IdolPosterTitle'
 import { attractHeadline, boothText, conceptText, guestError, passErrorText, withBoothLang, BOOTH_LANGS, isCjkLang, type BoothLang } from '@/lib/booth/i18n'
 import { KIOSK_FONT_CLASS, CJK_FONT_STACK } from '@/app/kiosk/fonts'
-import { findBoothMode } from '@/lib/booth/modes'
+import { findBoothMode, robotProgramOf } from '@/lib/booth/modes'
 import { boothPassRequired, requestFreeIdolTicket } from '@/lib/booth/pass-policy'
 import { useLiveBoothConfig } from '@/hooks/useLiveBoothConfig'
 import { DEFAULT_FRAMES } from '@/lib/photobooth/frame-catalog'
@@ -1782,7 +1782,7 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
   // ======================
   // Render
   // ======================
-  useScreenUiSwitch(design, deviceSettings, backgroundsSynced && !demo, step === 'home' || backgroundAdminOpen, isProgramId(deviceBaseSettings.mode))
+  useScreenUiSwitch(design, deviceSettings, backgroundsSynced && !demo, step === 'home' || backgroundAdminOpen, isProgramId(deviceBaseSettings.mode) || Boolean(robotProgramOf(deviceBaseSettings.mode)))
   const stepMeta = BOOTH_STEP_META[step]
   // 이벤트 색이 있으면 장식(겹친 창 테두리 등)에만 싣는다 — 기능 UI는 레트로 토큰 고정
   // 테마 글꼴은 한국어 전용이라 한자권 언어에서는 글리프가 없다 — 그 언어 글꼴로 바꾼다(키오스크와 같은 글꼴)

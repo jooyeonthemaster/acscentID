@@ -229,7 +229,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
   /** 부스 영상판(&lab=video — ctx.report 가 있다): 타이머는 3초 고정, 휴대폰 사진 · 촬영하기를 한 줄에(2026-11-18 사용자 지시).
    *  카메라도 오른쪽 패널 안에 — 사주는 영상 속 구리거울, 손금은 둥근 자수틀 안에 카메라가 뜨므로 그대로 둔다 */
   const video = Boolean(ctx.report)
-  const camInRound = video && (program.id === 'nh-saju' || program.id === 'nh-palm')
+  // 로봇판(ctx.robot)은 관상도 구리거울 안에(robot.css)
+  const camInRound = video && (Boolean(ctx.robot) || program.id === 'nh-saju' || program.id === 'nh-palm')
   const camInPanel = video && !camInRound
   const [count, setCount] = useState<number | null>(null)
   const [handState, setHandState] = useState<HandState | null>(null)

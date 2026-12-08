@@ -131,18 +131,11 @@ function Part({ mark, markClass, sub, v, hero = false, photo, about }: { mark: s
   )
 }
 
-export function PalmResultPages({ data, page, setPage, onHome, onCard }: {
-  data: PalmResultData
-  page: number
-  setPage: (n: number) => void
-  onHome: () => void
-  /** 마지막 쪽 다음 — 새해 손금 카드(족자 · 카드 고르기) */
-  onCard: () => void
-}) {
+/** 한 쪽의 머리 · 몸 — PalmResultPages(한 쪽씩) · 로봇판 책(robot-book.tsx, 두 쪽 펼침)이 같이 쓴다 */
+export function palmPage(data: PalmResultData, page: number) {
   const r = data.report
   const def = PAGES[page] ?? PAGES[0]
   const handName = r.hand === 'left' ? '왼손' : r.hand === 'right' ? '오른손' : '손'
-  const last = page >= PALM_RESULT_PAGES - 1
   /** 쪽마다 [사진 옆에 놓일 첫 칸, 그 아래 칸] */
   const photo = def.hot ? <PalmZoom scan={data.scan} photo={data.photo} hot={def.hot} /> : null
   const line = (id: LineKey) => <Part key={id} mark={LINE_NAMES[id].hanja} markClass={`pg-palm-mark--${id}`} sub={`${LINE_NAMES[id].ko} · ${LINE_NAMES[id].sancai}`} v={r.lines[id]} hero={r.hero.line === id} photo={photo} about={def.about} />
@@ -172,10 +165,28 @@ export function PalmResultPages({ data, page, setPage, onHome, onCard }: {
       <p className="pg-palm-note">세 큰 줄은 태어나기 전에 생겨요 · 생명선 길이는 수명과 관계없어요 · 건강 · 인연은 보지 않았어요</p>
     </Fragment>,
   ]
+  return {
+    className: `pg-result pg-reading-result pg-palm-result pg-palm-page pg-palm-page--${page}${def.hot ? ' pg-palm-page--one' : ''}`,
+    title: `${def.num}. ${def.title}`,
+    eyebrow: `손금 풀이 ${page + 1} / ${PALM_RESULT_PAGES} · ${handName} ${r.measured}곳을 재어 봤어요`,
+    body: body[page] ?? body[0],
+  }
+}
+
+export function PalmResultPages({ data, page, setPage, onHome, onCard }: {
+  data: PalmResultData
+  page: number
+  setPage: (n: number) => void
+  onHome: () => void
+  /** 마지막 쪽 다음 — 새해 손금 카드(족자 · 카드 고르기) */
+  onCard: () => void
+}) {
+  const last = page >= PALM_RESULT_PAGES - 1
+  const view = palmPage(data, page)
   return (
-    <Split key={page} className={`pg-result pg-reading-result pg-palm-result pg-palm-page pg-palm-page--${page}${def.hot ? ' pg-palm-page--one' : ''}`} visual={<div />}>
-      <PanelHead title={`${def.num}. ${def.title}`} eyebrow={`손금 풀이 ${page + 1} / ${PALM_RESULT_PAGES} · ${handName} ${r.measured}곳을 재어 봤어요`} />
-      {body[page] ?? body[0]}
+    <Split key={page} className={view.className} visual={<div />}>
+      <PanelHead title={view.title} eyebrow={view.eyebrow} />
+      {view.body}
       <FitGuard page={page} />
       <div className="pg-actions">
         <button type="button" className="pg-btn pg-btn--line pg-btn--grow" onClick={page ? () => setPage(page - 1) : onHome}>{page ? <><ChevronLeft size={20} />이전</> : <><Home size={20} />처음으로</>}</button>
