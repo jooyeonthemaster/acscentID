@@ -61,6 +61,36 @@ function RoomRecipe({ recipe }: { recipe: ScentRecipe }) {
   </section>
 }
 
+/** ROOM! 블렌딩 대기 — 일부러 30초(2026-12-08 사용자: 「로딩이 의도적으로 30초쯤」). AI 가 늦으면 끝날 때까지 97%에서 기다린다 */
+const ROOM_WAIT_MS = 30_000
+const ROOM_WAIT_VIDEO = '/assets/kiosk-expansion/housing/housing-wait-blend.mp4'
+const ROOM_WAIT_POSTER = '/assets/kiosk-expansion/housing/housing-wait-blend-portrait.webp'
+const ROOM_WAIT_STEPS: [number, string][] = [[0, '고른 답을 읽는 중'], [7_000, '향료 30종을 맡아 보는 중'], [16_000, '어울리는 두 가지를 고르는 중'], [24_000, '비율을 맞추는 중']]
+
+/** ROOM! 블렌딩 대기 화면 — 비커에 향 방울이 떨어지는 반복 영상(Wan 3.0, 처음 = 끝 프레임이라 이음매 없음)을 화면 가득, 아래 제목 · 단계 · 진행 막대 */
+function RoomWait({ art, ready, onDone, onSkip }: { art: AiWaitArt; ready: boolean; onDone: () => void; onSkip: () => void }) {
+  const [start] = useState(() => Date.now())
+  const [now, setNow] = useState(start)
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 200); return () => window.clearInterval(t) }, [])
+  const elapsed = now - start
+  const finished = elapsed >= ROOM_WAIT_MS
+  useEffect(() => { if (ready && finished) onDone() }, [ready, finished, onDone])
+  const ratio = Math.min(ready ? 1 : 0.97, elapsed / ROOM_WAIT_MS)
+  const step = finished && !ready ? '거의 다 됐어요' : [...ROOM_WAIT_STEPS].reverse().find(([at]) => elapsed >= at)![1]
+  const left = Math.ceil((ROOM_WAIT_MS - elapsed) / 1000)
+  return <ExpansionFrame title="" busy screen="busy" actions={<PrimaryButton secondary onClick={onSkip}>{ready ? '바로 레시피 보기' : art.skip}</PrimaryButton>}>
+    <div className="ex-art-wait ex-room-wait" role="status" aria-live="polite">
+      <video src={ROOM_WAIT_VIDEO} poster={ROOM_WAIT_POSTER} autoPlay loop muted playsInline aria-hidden="true" />
+      <h2>{art.title}</h2>
+      <p>향료 30종 중 우리 집에 맞는 두 가지를 골라 비율을 맞춰요</p>
+      <div className="ex-room-bar" aria-label={`${step} · ${Math.round(ratio * 100)}%`}>
+        <i style={{ width: `${Math.round(ratio * 100)}%` }} />
+        <span>{step}</span><span>{left > 0 ? `약 ${left}초` : ''}</span>
+      </div>
+    </div>
+  </ExpansionFrame>
+}
+
 const answered = (q: Question, value: Answers[string] | undefined) => q.type === 'multi' ? Array.isArray(value) && value.length > 0 : typeof value === 'string' && value !== ''
 
 /** 향 처방·성향 향수 공통 — 시작 → 문항(한 화면에 하나) → AI 분석·블렌딩 → 결과(조향 레시피) */
@@ -94,10 +124,15 @@ function QuizMode({ id, questions, start, build, request, resultTitle, art, wait
   const analyze = (final: Answers) => {
     setPage('ai')
     const made = request(final)
-    void ai.run({ analysis: { id, photo: null, facts: '', ...made } }).then((finished) => { if (finished) setPage('result') })
+    // ROOM! 은 AI 가 일찍 끝나도 대기 화면(RoomWait)이 30초를 채운 뒤 결과로 넘긴다(2026-12-08 사용자 지시)
+    void ai.run({ analysis: { id, photo: null, facts: '', ...made } }).then((finished) => { if (finished && id !== 'housing-scent') setPage('result') })
   }
 
   if (page === 'start') return <ExpansionStart id={id} panel={id === 'housing-scent'} headline={start.headline} description={start.description} steps={start.steps} onStart={() => { setAnswers({}); setStep(0); ai.reset(); setPage('quiz') }} />
+  if (page === 'ai' && id === 'housing-scent' && ai.state.phase !== 'error') {
+    const ready = ai.state.phase === 'done'
+    return <RoomWait art={wait} ready={ready} onDone={() => setPage('result')} onSkip={() => { if (!ready) ai.skip(); setPage('result') }} />
+  }
   if (page === 'ai') return <AiWait id={id} art={wait} state={ai.state} onRetry={() => analyze(answers)} onSkip={() => { ai.skip(); setPage('result') }} onBack={() => { ai.reset(); setPage('quiz') }} />
   if (page === 'quiz') {
     const last = step === questions.length - 1

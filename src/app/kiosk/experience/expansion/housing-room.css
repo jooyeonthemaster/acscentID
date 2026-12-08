@@ -376,3 +376,9 @@
 /* 낮은 화면(622×900 등)에서도 스크롤 없이 — 그림 칸 높이를 화면 높이로 묶는다(두 줄 · 세 줄) */
 .kx-root[data-expansion='housing-scent'] .ex-choice-art { max-height: calc((100vh - 386px) / 2); }
 .kx-root[data-expansion='housing-scent'] .ex-grid:has(> :nth-child(5)) .ex-choice-art { max-height: calc((100vh - 396px) / 3); }
+
+/* 블렌딩 대기 — 반복 영상(2026-12-08, RoomWait · 30초) — 그림 자리와 같게 화면 가득 · 아래 진행 막대 */
+.kx-root[data-expansion='housing-scent'] .ex-room-wait video { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; }
+.kx-root[data-expansion='housing-scent'] .ex-room-bar { position: relative; z-index: 2; display: flex; justify-content: space-between; margin-top: 28px; padding-top: 22px; font-family: var(--room-ui); font-size: 18px; font-weight: 600; color: rgba(255, 255, 255, .92); }
+.kx-root[data-expansion='housing-scent'] .ex-room-bar::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 10px; border-radius: 99px; background: rgba(255, 255, 255, .25); }
+.kx-root[data-expansion='housing-scent'] .ex-room-bar i { position: absolute; left: 0; top: 0; height: 10px; border-radius: 99px; background: #fff; transition: width .2s linear; }
