@@ -114,3 +114,11 @@
 .fg-sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .fg-sheet-actions .fg-btn { min-height: 104px; padding: 0 24px; font-size: 36px !important; text-decoration: none; }
 .fg-sheet-fine { margin: 0; color: var(--fg-soft); font-size: 24px; font-weight: 600; }
+
+/* 인쇄 미리보기 덮개(FgPrintOverlay) — FgStage 밖 화면 위에 같은 창을 띄운다. 덮개 밖(화면 비율이 16:9 가 아닐 때 남는 곳)도 어둡게 */
+/* FORTUNE! · NEWS! 처럼(FgStage 안 창) 머리줄 96px 는 그대로 보이고 눌리며, 그 아래만 어둡게 덮는다 */
+.fg-viewport.fg-viewport--overlay { z-index: 2147483000; background: transparent; pointer-events: none; }
+.fg-stage.fg-stage--overlay[data-theme] { background: transparent; pointer-events: none; }
+.fg-stage.fg-stage--overlay[data-theme] .fg-sheet { top: 96px; pointer-events: auto; }
+.fg-stage[data-theme] .fg-sheet-card.fg-sheet-card--wait { display: flex; grid-template-columns: none; align-items: center; gap: 32px; font: 800 40px/1.3 var(--fge-text); }
+.fg-stage[data-theme] .fg-sheet-card--wait .fg-btn { min-height: 120px; padding: 0 48px; border-radius: 4px; background: #111111; color: #ffffff !important; font: 900 44px/1 var(--fge-text) !important; }

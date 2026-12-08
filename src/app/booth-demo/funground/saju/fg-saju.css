@@ -226,3 +226,14 @@
 .fg-stage[data-fgv] .fgsj-lucky small { flex: none; font-size: 18px; }
 .fg-stage[data-fgv] .fgsj-lucky b { gap: 8px; font-size: 22px; }
 .fg-stage[data-fgv] .fgsj-swatch { width: 22px; height: 22px; }
+
+/* UX 점검(2026-12-08) — 결과 글자 22px 이상(#12) · 오행은 많음/보통/적음 글로(#16) */
+.fg-stage[data-fgv] .fgsj-scroll .fgsj-h2 > small { font-size: 22px; }
+.fg-stage[data-fgv] .fgsj-pillar-label { font-size: 22px; }
+.fg-stage[data-fgv] .fgsj-glyph > i { font-size: 20px; }
+.fg-stage[data-fgv] .fgsj-lucky small { font-size: 22px; }
+.fg-stage[data-fgv] .fgsj-bars > li { grid-template-columns: 96px minmax(0, 1fr) 64px; }
+.fg-stage[data-fgv] .fgsj-bar-name { font-size: 22px; }
+.fgsj-bar-pct { font: 800 28px/1 var(--fge-text); }
+.fg-stage[data-fgv] .fgsj-bar-pct { font-size: 22px; }
+.fgsj-bars > li[data-me] .fgsj-bar-pct { color: #111111; }

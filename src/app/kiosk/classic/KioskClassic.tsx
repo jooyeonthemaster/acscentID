@@ -70,6 +70,7 @@ import { ColorShareSheet } from '../pc/ColorShareSheet'
 import { drawColorCard } from '../pc/color-card'
 import { drawFgColorCard } from '../pc/fg-color-card'
 import { fgWithPrintQr } from '@/lib/funground/fg-card'
+import { FgPrintOverlayLazy, fgBlobToDataUrl } from '@/components/funground/FgResultSheet'
 import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
 import { isFungroundSite } from '@/lib/funground/demo'
 import '../pc/color-pc.css'
@@ -2444,19 +2445,25 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
       </div>
 
       {adminPanel}
-      {pc && result && isColorResult(result) && (
+      {/* 펀그라운드 — 6종 같은 인쇄 미리보기 · QR 창(FgResultSheet, 2026-12-08 UX 점검 #5) */}
+      {pc && sharing && result && isColorResult(result) && isFungroundSite() && (
+        <FgPrintOverlayLazy
+          program="color"
+          cacheKey={`color|${result.colorDiagnosis.typeId}|${result.colorDiagnosis.title}|${photo?.length ?? 0}|${photo?.slice(-40) ?? ''}`}
+          make={async () => {
+            const sticker = await fgStickerWithin(photo, 'ai')
+            const draw = async () => fgBlobToDataUrl(await drawFgColorCard({ result, px, photo, sticker }))
+            return { image: await draw(), label: px.color.receipt.title, fileName: 'funground-personal-color', printer: 'photo', withQr: (url) => fgWithPrintQr(url, draw) }
+          }}
+          onClose={() => setSharing(false)}
+        />
+      )}
+      {pc && result && isColorResult(result) && !isFungroundSite() && (
         <ColorShareSheet
           open={sharing}
           lang={lang}
           cacheKey={`${lang}|${result.colorDiagnosis.typeId}|${result.colorDiagnosis.title}|${name.trim()}|${photo?.length ?? 0}`}
-          build={async () => (isFungroundSite()
-            // 펀그라운드 데모(주소 site=funground) — 4×6 「AI 퍼스널 컬러 카드」(FORTUNE! 카드와 같은 틀 + 앞에 AI 캐릭터 스티커, 2026-11-26)
-            ? drawFgColorCard({ result, px, photo, sticker: await fgStickerWithin(photo, 'ai') })
-            : drawColorCard({ result, px, ui: pu, name: name.trim(), photo, date: new Intl.DateTimeFormat(KIOSK_LANGS.find((l) => l.id === lang)?.htmlLang ?? 'ko', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date()) }))}
-          buildWithQr={isFungroundSite()
-            // 인쇄 카드 왼쪽 아래에 받기 QR(2026-12-08 — 모든 결과물 한쪽 모서리에 QR)
-            ? async (url) => fgWithPrintQr(url, async () => drawFgColorCard({ result, px, photo, sticker: await fgStickerWithin(photo, 'ai') }))
-            : undefined}
+          build={async () => drawColorCard({ result, px, ui: pu, name: name.trim(), photo, date: new Intl.DateTimeFormat(KIOSK_LANGS.find((l) => l.id === lang)?.htmlLang ?? 'ko', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date()) })}
           label={px.color.receipt.title}
           closeLabel={t.close}
           onClose={() => setSharing(false)}

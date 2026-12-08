@@ -8,7 +8,10 @@
 
 import { Download, Loader2, Printer, RotateCcw, Smartphone, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { uploadShare, type KxShare } from '@/app/kiosk/experience/kx-share'
+import { anton } from '@/app/booth/programs/fonts'
+import { FG_H, FG_W, fgAccentVars, useFgScale, type FgProgramKey } from './FgStage'
 
 export interface FgPrintable {
   /** 인쇄물 그림(data:image/jpeg|png) */
@@ -151,5 +154,82 @@ export function FgResultButtons({ printable, onOpen }: { printable: FgPrintable 
       </div>
       {open && printable && <FgResultSheet printable={printable} onClose={() => setOpen(false)} />}
     </>
+  )
+}
+
+/**
+ * FgStage 밖 화면(노트북판 COLOR! · NEXT!, 부스 DREAM! · CHEESE!)에서 같은 인쇄 미리보기 · QR 창을 띄운다 — 창을 1920×1080 덮개에 그려 화면에 맞춰 줄인다.
+ * 6종 인쇄 창을 하나로(2026-12-08 UX 점검 #5 — 예전에는 프로그램마다 창이 넷으로 갈렸다)
+ */
+export function FgPrintOverlay({ printable, program, onClose }: { printable: FgPrintable; program: FgProgramKey; onClose: () => void }) {
+  const scale = useFgScale()
+  if (typeof document === 'undefined' || !scale) return null
+  return createPortal(
+    <div className={`fg-viewport fge-viewport fg-viewport--overlay ${anton.variable}`}>
+      <div
+        className="fg-stage fg-stage--overlay" data-theme="editorial" data-program={program}
+        style={{ width: FG_W, height: FG_H, transform: `translate(-50%, -50%) scale(${scale})`, ...fgAccentVars(program) }}
+      >
+        <FgResultSheet printable={printable} onClose={onClose} />
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/** 그림 Blob → data URL(FgPrintable.image) */
+export function fgBlobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+}
+
+/** 같은 결과는 한 번만 그린다(창을 닫았다 열어도 같은 그림 → 같은 QR) */
+const lazyPrintables = new Map<string, Promise<FgPrintable>>()
+
+/** 인쇄 그림을 그린 뒤 FgPrintOverlay 를 띄운다 — 그리는 동안은 같은 덮개에 「인쇄할 결과를 만들고 있어요」 */
+export function FgPrintOverlayLazy({ cacheKey, make, program, onClose }: {
+  cacheKey: string
+  make: () => Promise<FgPrintable>
+  program: FgProgramKey
+  onClose: () => void
+}) {
+  const [made, setMade] = useState<{ key: string; printable: FgPrintable | null } | null>(null)
+  const scale = useFgScale()
+  useEffect(() => {
+    let alive = true
+    let job = lazyPrintables.get(cacheKey)
+    if (!job) {
+      job = make()
+      job.catch(() => lazyPrintables.delete(cacheKey))
+      lazyPrintables.set(cacheKey, job)
+    }
+    job.then((printable) => { if (alive) setMade({ key: cacheKey, printable }) }, (cause) => {
+      console.warn('[funground] 인쇄 그림을 만들지 못했어요:', cause)
+      if (alive) setMade({ key: cacheKey, printable: null })
+    })
+    return () => { alive = false }
+    // make 는 화면이 다시 그려질 때마다 새 함수 — cacheKey 가 같으면 같은 그림
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cacheKey])
+  const ready = made?.key === cacheKey ? made.printable : undefined
+  if (ready) return <FgPrintOverlay printable={ready} program={program} onClose={onClose} />
+  if (typeof document === 'undefined' || !scale) return null
+  return createPortal(
+    <div className={`fg-viewport fge-viewport fg-viewport--overlay ${anton.variable}`} onClick={onClose}>
+      <div className="fg-stage fg-stage--overlay" data-theme="editorial" data-program={program} style={{ width: FG_W, height: FG_H, transform: `translate(-50%, -50%) scale(${scale})`, ...fgAccentVars(program) }}>
+        <div className="fg-sheet" role="dialog" aria-modal="true" aria-label="인쇄 미리보기">
+          <div className="fg-sheet-card fg-sheet-card--wait" role="status">
+            {ready === null
+              ? <><b>인쇄할 결과를 만들지 못했어요.</b><button type="button" className="fg-btn fg-btn--primary" onClick={onClose}><X size={38} aria-hidden="true" />닫기</button></>
+              : <><Loader2 className="fg-sheet-spin" size={64} aria-hidden="true" /><b>인쇄할 결과를 만들고 있어요…</b></>}
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
   )
 }

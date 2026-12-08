@@ -9,7 +9,7 @@
 import { ArrowRight, Camera, CameraOff, Check, Home, ImagePlus, Printer, RefreshCw, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
-import { isFungroundSite } from '@/lib/funground/demo'
+import { fungroundWebcamOnly, isFungroundSite } from '@/lib/funground/demo'
 import { CHEESE_FRAMES, cheeseThumb, crop34, renderCheese, type CheeseFrame } from './cheese-print'
 import { loadCanvasFonts } from './fonts'
 import { useCamera } from './use-camera'
@@ -18,6 +18,8 @@ import { PhoneSheet } from './PhotoFlow'
 import { photoKeepLabel, savePhoto } from './save'
 import { PrintCard, QrCard, usePrint, useSavedLink } from './SavePanel'
 import { makeStripQr, type StripQr } from './strip-print'
+import { FgPrintOverlay } from '@/components/funground/FgResultSheet'
+import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import './cheese.css'
 
 type Step = 'shoot' | 'frame' | 'save'
@@ -62,7 +64,7 @@ export function CheeseStart({ program, onStart }: { program: ProgramDef; onStart
     <Panel
       className="ch-start" mark="PHOTO STUDIO · 4 CUTS"
       say={fgSite ? '안녕하세요, 치즈 스튜디오예요.\n오늘 멋진 네 컷 남겨 드릴게요!' : '안녕하세요, 치즈 스튜디오예요.\n오늘 예쁘게 찍어 드릴게요!'}
-      actions={<button type="button" className="pg-btn ch-go" onClick={onStart}><span>{program.startCta}</span><ArrowRight size={22} aria-hidden="true" /></button>}
+      actions={<button type="button" className="pg-btn ch-go" onClick={onStart}><span>{fgSite ? '시작하기' : program.startCta}</span><ArrowRight size={22} aria-hidden="true" /></button>}
     >
       <span className="ch-wordmark">{program.wordmark}</span>
       <h1 className="ch-headline">{program.headline.split('\n').map((l, i) => <span key={i}>{l}</span>)}</h1>
@@ -79,7 +81,9 @@ export function CheeseFlow({ ctx }: { ctx: FlowCtx }) {
   const [order, setOrder] = useState<CheeseOrder | null>(null)
 
   const { setStep: showStep, setDirty, report, onResult } = ctx
-  useEffect(() => { showStep(step === 'shoot' ? 1 : step === 'frame' ? 2 : 3) }, [step, showStep])
+  // 펀그라운드는 6종 같은 단계 번호 — 01 시작 · 02 촬영 · 03 결과(프레임) · 받기(2026-12-08 UX 점검 #14)
+  const fgSite = useSyncExternalStore(subscribeNever, isFungroundSite, () => false)
+  useEffect(() => { showStep(fgSite ? (step === 'shoot' ? 2 : 3) : step === 'shoot' ? 1 : step === 'frame' ? 2 : 3) }, [step, showStep, fgSite])
   useEffect(() => { setDirty(step !== 'shoot' || shots.length > 0) }, [step, shots, setDirty])
   useEffect(() => { report?.(step, null) }, [report, step])
   useEffect(() => { void loadCanvasFonts() }, [])
@@ -104,7 +108,10 @@ export function CheeseFlow({ ctx }: { ctx: FlowCtx }) {
 
 function ShootStep({ ctx, shots, onShots, onNext }: { ctx: FlowCtx; shots: HTMLCanvasElement[]; onShots: (s: HTMLCanvasElement[]) => void; onNext: () => void }) {
   const done = shots.length >= SHOTS
-  const camera = useCamera({ enabled: !done })
+  // 펀그라운드 데모(노트북 확인)는 웹캠만 — DSLR 브리지를 찾지 않는다(PhotoFlow 와 같게, UX 점검 #9)
+  const [allowDslr] = useState(() => !fungroundWebcamOnly())
+  const camera = useCamera({ enabled: !done, allowDslr })
+  const fgSite = useSyncExternalStore(subscribeNever, isFungroundSite, () => false)
   /** 찍는 중 — 몇 번째 컷(0~3)과 남은 초. null 이면 쉬는 중 */
   const [run, setRun] = useState<{ cut: number; left: number } | null>(null)
   const [flash, setFlash] = useState(false)
@@ -166,7 +173,7 @@ function ShootStep({ ctx, shots, onShots, onNext }: { ctx: FlowCtx; shots: HTMLC
   if (camera.state === 'error' && !done) {
     return (
       <Panel
-        wide className="ch-shoot" mark="01 · SHOOTING" say={"어라, 카메라가 응답이 없네요.\n연결을 한 번만 확인해 주세요."}
+        wide className="ch-shoot" mark={fgSite ? '02 · 촬영' : '01 · SHOOTING'} say={"어라, 카메라가 응답이 없네요.\n연결을 한 번만 확인해 주세요."}
         actions={<>
           <button type="button" className="pg-btn ch-line" onClick={() => setPhone(true)}><ImagePlus size={20} />휴대폰 사진</button>
           <button type="button" className="pg-btn ch-go" onClick={camera.retry}><RefreshCw size={20} />다시 연결하기</button>
@@ -184,7 +191,7 @@ function ShootStep({ ctx, shots, onShots, onNext }: { ctx: FlowCtx; shots: HTMLC
       : '네 컷을 이어서 찍어요.\n컷마다 포즈를 바꿔 보세요!'
   return (
     <Panel
-      wide className="ch-shoot" mark={`01 · SHOOTING · ${Math.min(shots.length + (run && !hold ? 1 : 0), SHOTS)}/${SHOTS}`} say={say}
+      wide className="ch-shoot" mark={`${fgSite ? '02 · 촬영' : '01 · SHOOTING'} · ${Math.min(shots.length + (run && !hold ? 1 : 0), SHOTS)}/${SHOTS}`} say={say}
       actions={done ? (
         <>
           <button type="button" className="pg-btn ch-line" onClick={() => onShots([])}><RotateCcw size={20} />다시 찍기</button>
@@ -194,7 +201,7 @@ function ShootStep({ ctx, shots, onShots, onNext }: { ctx: FlowCtx; shots: HTMLC
         <>
           <button type="button" className="pg-btn ch-line" onClick={() => setPhone(true)} disabled={!!run}><ImagePlus size={20} />휴대폰 사진</button>
           <button type="button" className="pg-btn ch-go" onClick={start} disabled={!!run || camera.state !== 'ready'}>
-            <Camera size={22} /><span>{run ? `${run.cut + 1}번째 컷 촬영 중` : '네 컷 촬영 시작'}</span>
+            <Camera size={22} /><span>{run ? `${run.cut + 1}번째 컷 촬영 중` : fgSite ? '촬영하기' : '네 컷 촬영 시작'}</span>
           </button>
         </>
       )}
@@ -261,6 +268,14 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
   // 펀그라운드 — 인쇄하기 · QR로 받기를 다른 5종과 같은 자리(무대 오른쪽 아래)에 둔다(2026-12-08 사용자 지시). 모니터 속에는 장수 · 다시 찍기만
   const fgSite = useSyncExternalStore(subscribeNever, isFungroundSite, () => false)
   const order = (print: boolean) => preview && onPrint({ sheet: preview.full, frame, shots, copies, print })
+  /** 펀그라운드 브라우저(프린터 없음) — 인화 데스크 대신 6종 같은 인쇄 미리보기 · QR 창(2026-12-08 UX 점검 #1 · #5) */
+  const [sheet, setSheet] = useState(false)
+  const take = (print: boolean) => (getBoothShell() ? order(print) : preview && setSheet(true))
+  const printable = useMemo(() => (preview ? {
+    image: preview.full, label: 'CHEESE! 네 컷', fileName: 'funground-cheese', printer: 'photo' as const,
+    // 받기 주소(/kiosk/get, 24시간)의 QR 을 오른쪽 아래에 넣어 다시 그린다
+    withQr: async (url: string) => renderCheese(frame, shots, { ...makeStripQr(url), keepHours: 24 }).toDataURL('image/jpeg', 0.93),
+  } : null), [preview, frame, shots])
   return (
     <>
     <ScreenApp say="사진 진짜 잘 나왔어요! 마음에 드는 프레임을 골라 주세요.">
@@ -296,10 +311,11 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
     </ScreenApp>
     {fgSite && (
       <div className="ch-take">
-        <button type="button" className="pg-btn ch-go" disabled={!preview} onClick={() => order(true)}>인쇄하기</button>
-        <button type="button" className="pg-btn ch-line" disabled={!preview} onClick={() => order(false)}>QR로 받기</button>
+        <button type="button" className="pg-btn ch-go" disabled={!preview} onClick={() => take(true)}>인쇄하기</button>
+        <button type="button" className="pg-btn ch-line" disabled={!preview} onClick={() => take(false)}>QR로 받기</button>
       </div>
     )}
+    {sheet && printable && <FgPrintOverlay program="cheese" printable={printable} onClose={() => setSheet(false)} />}
     </>
   )
 }
@@ -331,6 +347,7 @@ const PRINT_QR_WAIT_MS = 15_000
 function SaveStep({ ctx, order }: { ctx: FlowCtx; order: CheeseOrder }) {
   const { markShot, setDirty } = ctx
   const { sheet, frame, shots, copies, print: printNow = true } = order
+  const fgSite = useSyncExternalStore(subscribeNever, isFungroundSite, () => false)
   const make = useCallback(async () => savePhoto(await ctx.getTicket(), sheet), [ctx, sheet])
   const saved = useSavedLink(make, true)
   const [printed, setPrinted] = useState<string | null>(null)
@@ -365,8 +382,8 @@ function SaveStep({ ctx, order }: { ctx: FlowCtx; order: CheeseOrder }) {
   useEffect(() => { if (saved.link) { markShot({ downloaded: true }); setDirty(false) } }, [saved.link, markShot, setDirty])
   return (
     <Panel
-      wide className="ch-save" mark="03 · PRINT" say={printNow ? "사진 나오고 있어요.\n오늘 와 주셔서 고마워요. 또 놀러 오세요!" : "QR을 찍으면 휴대폰으로 받을 수 있어요.\n오늘 와 주셔서 고마워요. 또 놀러 오세요!"}
-      actions={<button type="button" className="pg-btn ch-go" onClick={ctx.requestHome}><Home size={20} /><span>완료 · 처음으로</span></button>}
+      wide className="ch-save" mark={fgSite ? '03 · 받기' : '03 · PRINT'} say={printNow ? "사진 나오고 있어요.\n오늘 와 주셔서 고마워요. 또 놀러 오세요!" : "QR을 찍으면 휴대폰으로 받을 수 있어요.\n오늘 와 주셔서 고마워요. 또 놀러 오세요!"}
+      actions={<button type="button" className="pg-btn ch-go" onClick={fgSite ? ctx.home : ctx.requestHome}><Home size={20} /><span>완료 · 처음으로</span></button>}
     >
       <div className="ch-frame-body">
         <div className="ch-sheet">

@@ -97,12 +97,17 @@ export function FgTopBar({ step, onHome, homeLabel = '처음으로' }: { step?: 
     <header className="fge-top">
       <span className="fge-logo" aria-label="FUN GROUND 별내">FUN GROUND</span>
       <span className="fge-rule" aria-hidden="true" />
-      <ol className="fge-steps" aria-label="단계">
-        {([1, 2, 3] as const).map((n) => (
-          <li key={n} data-on={step === n || undefined} aria-current={step === n ? 'step' : undefined}>{`0${n}`}</li>
-        ))}
-      </ol>
-      <span className="fge-rule" aria-hidden="true" />
+      {/* 단계가 없는 화면(시작 화면)은 번호를 숨긴다 — 선 하나로 이어진다 */}
+      {step && (
+        <>
+          <ol className="fge-steps" aria-label="단계">
+            {([1, 2, 3] as const).map((n) => (
+              <li key={n} data-on={step === n || undefined} aria-current={step === n ? 'step' : undefined}>{`0${n}`}</li>
+            ))}
+          </ol>
+          <span className="fge-rule" aria-hidden="true" />
+        </>
+      )}
       {onHome ? (
         <button type="button" className="fge-home" onClick={onHome}>{homeLabel}</button>
       ) : <span className="fge-home fge-home--empty" aria-hidden="true" />}

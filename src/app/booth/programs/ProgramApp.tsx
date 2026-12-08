@@ -9,6 +9,7 @@
 
 import { Camera, CircleHelp, Home, Image as ImageIcon, Loader2, Lock, Sparkles, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { findProgram, type ProgramDef, type ProgramId } from '@/lib/booth/programs/catalog'
 import { boothPassRequired, requestFreeIdolTicket } from '@/lib/booth/pass-policy'
 import { requestDemoTicket } from '@/lib/booth/demo'
@@ -21,8 +22,8 @@ import { logProgramShot, markProgramShot } from './save'
 import type { FlowCtx } from './flow'
 import { PhotoFlow } from './PhotoFlow'
 import { FgVideo, useFgVideoOn } from '@/components/funground/FgVideo'
-import { fgReturnToStart } from '@/components/funground/FgStage'
-import { FG_IDLE_RESULT_MS, FG_IDLE_SILENT_MS, FG_IDLE_WARN_S } from '@/components/funground/FgDialogs'
+import { fgReturnToStart, useFgScale } from '@/components/funground/FgStage'
+import { FG_IDLE_RESULT_MS, FG_IDLE_SILENT_MS, FgIdleDialog } from '@/components/funground/FgDialogs'
 import { isFungroundSite } from '@/lib/funground/demo'
 import { MvFlow } from './MvFlow'
 import { MovieFlow } from './MovieFlow'
@@ -84,6 +85,8 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   // 데모 랜딩은 기본판 · 영상판 카드가 따로라 주소(&lab=video)를 따른다. 기기에서 기본판이 필요하면 주소에 &lab=basic
   // 펀그라운드 별내(주소 site=funground, 2026-12-05) — DREAM! 은 FgVideo(왼쪽 그림 칸 영상), CHEESE! 는 복도 장면을 붙인 계획(CHEESE_FG)
   const fgSite = useSyncExternalStore(subscribeNever, isFungroundSite, () => false)
+  /** 펀그라운드 안내창(FgIdleDialog — 1920 기준 크기)을 화면에 맞춰 줄이는 값 */
+  const fgScale = useFgScale()
   const fgVideo = useFgVideoOn() && fge !== null && program.id === 'dream'
   const [fgStep, setFgStep] = useState('capture')
   const plan = later || cheese || lab === 'video' || (!demo && lab !== 'basic') ? (cheese && fgSite ? CHEESE_FG : VIDEO_PLANS[program.id]) : undefined
@@ -223,7 +226,9 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
             </div>
           </Modal>
         )}
-        {idlePrompt && <IdlePrompt seconds={fgSite ? FG_IDLE_WARN_S : IDLE_PROMPT_S} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} />}
+        {/* 펀그라운드는 다른 4종(전용 화면 · 노트북판)과 같은 안내창 — 같은 크기 두 단추(2026-12-08 UX 점검 #17) */}
+        {idlePrompt && fgSite && createPortal(<FgIdleDialog fixed scale={fgScale} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} />, document.body)}
+        {idlePrompt && !fgSite && <IdlePrompt seconds={IDLE_PROMPT_S} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} />}
         {help && (
           <Modal label="도움말" onClose={() => setHelp(false)}>
             <h3>도움말</h3>

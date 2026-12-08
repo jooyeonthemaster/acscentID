@@ -150,7 +150,7 @@ export function FgeOptions({ program, art, shotUrl, choices, onChange, onRetake,
         <div className="pgf-oshot">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {shotUrl && <img src={shotUrl} alt="촬영한 사진" />}
-          <button type="button" className="pgf-btn pgf-btn--ghost pgf-btn--sm" onClick={onRetake}><RotateCcw size={20} strokeWidth={1.5} aria-hidden="true" />다시 촬영</button>
+          <button type="button" className="pgf-btn pgf-btn--ghost pgf-btn--sm" onClick={onRetake}><RotateCcw size={20} strokeWidth={1.5} aria-hidden="true" />다시 찍기</button>
         </div>
         {chipGroups.map((group) => (
           <div key={group.id} className="pgf-chiprow">
@@ -206,7 +206,7 @@ export function FgeResult({ program, art, image, prints, comment, design, onDesi
         </div>
         {program.creative && <p className="pgf-note" role="note">{program.creative}</p>}
         <div className="pgf-minor">
-          <button type="button" className="pgf-btn pgf-btn--ghost pgf-btn--sm" onClick={onRetake}><RotateCcw size={20} strokeWidth={1.5} aria-hidden="true" />다시 촬영</button>
+          <button type="button" className="pgf-btn pgf-btn--ghost pgf-btn--sm" onClick={onRetake}><RotateCcw size={20} strokeWidth={1.5} aria-hidden="true" />다시 찍기</button>
           <button type="button" className="pgf-btn pgf-btn--ghost pgf-btn--sm" onClick={onStyle}><Sparkles size={20} strokeWidth={1.5} aria-hidden="true" />스타일 변경</button>
         </div>
         <div className="pgf-actions">

@@ -20,6 +20,7 @@ import { PC_PHOTO_NOTE } from '@/lib/kiosk/pc'
 import { useDemoLink, useFungroundLink } from '../../pc/demo-link'
 import { drawCareerPrint } from '@/app/booth-demo/funground/career/career-print'
 import { fgWithPrintQr } from '@/lib/funground/fg-card'
+import { FgPrintOverlayLazy } from '@/components/funground/FgResultSheet'
 import { pickCareerCombo } from '@/lib/funground/career-combos'
 import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
 import { loadVision, photoCanvas, preloadVision } from '../kx-vision'
@@ -263,6 +264,8 @@ export default function CareerMode() {
   const [guideOpen, setGuideOpen] = useState(false)
   const [cluesOpen, setCluesOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  /** 펀그라운드 — 인쇄 미리보기 · QR 창(FgPrintOverlayLazy) */
+  const [fgPrinting, setFgPrinting] = useState(false)
   const [printing, setPrinting] = useState(false)
   /** AI 분석 — 결과에 붙는 풀이(실패·건너뛰기면 null) */
   const [analysis, setAnalysis] = useState<CareerAiAnalysis | null>(null)
@@ -306,7 +309,6 @@ export default function CareerMode() {
     })
     return image
   }, [result, t, analysis, facePhoto, mbti])
-  const buildWithQr = useCallback(async (url: string) => (await fetch(await fgWithPrintQr(url, drawFgCareer))).blob(), [drawFgCareer])
   const build = useCallback(async (): Promise<KxShareFile[]> => {
     if (!result) throw new Error('결과가 없습니다')
     if (fgTheme) {
@@ -373,7 +375,7 @@ export default function CareerMode() {
         headline={t.headline}
         // eslint-disable-next-line @next/next/no-img-element
         art={<img className="kx-art-blend" src="/assets/kiosk-experiences/career-hero.webp" alt="" draggable={false} />}
-        cta={t.cta}
+        cta={fgTheme ? '시작하기' : t.cta}
         onStart={() => { setIndex(0); setStep('ask') }}
         foot={t.foot}
       >
@@ -602,12 +604,12 @@ export default function CareerMode() {
   const takePart = (
     <div className="crr-take">
       {/* 노트북(pc)에는 영수증 프린터가 없다 — 휴대폰으로 받기 하나를 크게. 영업용 데모(…?demo=)는 [인쇄하기] → 인쇄 미리보기 + QR */}
-      <button type="button" className={pc ? 'kx-btn kx-btn--primary crr-next' : 'kx-btn crr-next'} onClick={() => setSaving(true)}>
+      <button type="button" className={pc ? 'kx-btn kx-btn--primary crr-next' : 'kx-btn crr-next'} onClick={() => (fgTheme && printPreview ? setFgPrinting(true) : setSaving(true))}>
         {printPreview ? <Printer size={24} strokeWidth={2.2} aria-hidden="true" /> : <Download size={24} strokeWidth={2.2} aria-hidden="true" />}{printPreview ? t.print : t.save}
       </button>
       {/* 펀그라운드 데모 — 목업대로 [인쇄하기] 옆에 흰 [QR로 받기](같은 미리보기 창: 카드 + QR) */}
       {fgTheme && printPreview && (
-        <button type="button" className="kx-btn crr-next crr-qr" onClick={() => setSaving(true)}>QR로 받기</button>
+        <button type="button" className="kx-btn crr-next crr-qr" onClick={() => setFgPrinting(true)}>QR로 받기</button>
       )}
       {!pc && (
         <button type="button" className="kx-btn kx-btn--primary crr-next" onClick={() => setPrinting(true)}>
@@ -673,7 +675,18 @@ export default function CareerMode() {
           </div>
         </div>
       )}
-      <KxSaveSheet open={saving} cacheKey={shareKey} build={build} buildWithQr={fgTheme ? buildWithQr : undefined} onClose={() => setSaving(false)} title={t.saveTitle} preview={printPreview} />
+      {/* 펀그라운드 — 6종 같은 인쇄 미리보기 · QR 창(FgResultSheet, 2026-12-08 UX 점검 #5) */}
+      {fgPrinting && result && (
+        <FgPrintOverlayLazy
+          program="next" cacheKey={`next|${shareKey}`}
+          make={async () => {
+            const image = await drawFgCareer()
+            return { image, label: 'AI 미래 직업 탐색 카드', fileName: 'funground-career', printer: 'photo', withQr: (url) => fgWithPrintQr(url, drawFgCareer) }
+          }}
+          onClose={() => setFgPrinting(false)}
+        />
+      )}
+      <KxSaveSheet open={saving} cacheKey={shareKey} build={build} onClose={() => setSaving(false)} title={t.saveTitle} preview={printPreview} />
       <KxReceiptSheet open={printing} cacheKey={shareKey} build={build} receipt={receipt} onClose={() => setPrinting(false)} />
     </KxPage>
   )

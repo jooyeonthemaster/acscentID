@@ -71,7 +71,8 @@ export function FungroundStart() {
 
   return (
     <>
-      <FgStage className="fgs" program="start" step={1}>
+      {/* 고를 단계가 없는 첫 화면 — 위 막대 01 02 03 은 숨긴다(UX 점검 #18) */}
+      <FgStage className="fgs" program="start">
         <section className="fgs-hero">
           <div className="fge-labelrow"><span className="fge-label">{PLAN_INFO[state.plan].title}</span></div>
           <h1 className="fge-head fge-head--xl">오늘은 뭐 하고<br /><u>놀아 볼까?</u></h1>

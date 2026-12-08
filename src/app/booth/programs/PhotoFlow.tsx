@@ -14,7 +14,7 @@ import { loadPrintArt, renderProgramPrint, type PrintInput } from './print-desig
 import { renderDreamPrints } from './dream-print'
 import { fgWithPrintQr } from '@/lib/funground/fg-card'
 import { fgStickerWithin } from '@/lib/funground/fg-sticker'
-import { photoKeepLabel, savePhoto, type SavedLink } from './save'
+import { friendlyError, photoKeepLabel, savePhoto, type SavedLink } from './save'
 import { composeMoveIn, preloadMoveIn } from './movein-composite'
 import { POLICY_CONSENT } from '@/lib/booth/programs/housing-policy'
 import { PrintCard, QrCard, usePrint, useSavedLink } from './SavePanel'
@@ -22,6 +22,8 @@ import { Creative, Modal, OptionGroups, PanelHead, Progress, Split, Stages, useE
 import { loadImage } from './video'
 import { FUNGROUND_SITE, fungroundWebcamOnly, isFungroundSite } from '@/lib/funground/demo'
 import { FgeOptions, FgeResult, useFgEditorial, type FgeArt } from './funground-editorial'
+import { FgPrintOverlay } from '@/components/funground/FgResultSheet'
+import { getBoothShell } from '@/lib/photobooth/booth-shell'
 
 type Step = 'capture' | 'options' | 'generating' | 'result' | 'save'
 type Shot = HTMLCanvasElement | HTMLImageElement
@@ -49,6 +51,9 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
   // 펀그라운드 영상판(DREAM!) — 단계가 바뀌면 길잡이 장면을 옮긴다(ProgramApp 의 FgVideo)
   const onStep = ctx.onStep
   useEffect(() => { onStep?.(step) }, [onStep, step])
+  /** 펀그라운드 브라우저 — 인쇄 · QR 을 같은 창(FgPrintOverlay)으로 */
+  const [fgSheet, setFgSheet] = useState(false)
+  const openFgSheet = () => { setFgSheet(true); ctx.markShot({ printed: true }) }
   /** 에디토리얼 결과 화면의 「인쇄하기」로 저장 화면에 왔는가 — 오자마자 인쇄(펀그라운드 브라우저는 인쇄 미리보기 창) */
   const [printNow, setPrintNow] = useState(false)
 
@@ -110,8 +115,15 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
           design={design} onDesign={setDesign} label={Object.values(labels)[0] ?? program.name}
           onRetake={() => { setResult(null); shots.forEach((_, i) => setShot(i, null)); setStep('capture') }}
           onStyle={() => setStep('options')}
-          onPrint={() => { setPrintNow(true); setStep('save') }}
-          onQr={() => { setPrintNow(false); setStep('save') }}
+          onPrint={() => (fge && !getBoothShell() ? openFgSheet() : (setPrintNow(true), setStep('save')))}
+          onQr={() => (fge && !getBoothShell() ? openFgSheet() : (setPrintNow(false), setStep('save')))}
+        />
+      )}
+      {/* 펀그라운드 브라우저(프린터 없음) — 6종 같은 인쇄 미리보기 · QR 창(2026-12-08 UX 점검 #5). 설치 기기는 저장 화면에서 바로 인쇄 */}
+      {fgSheet && result && (
+        <FgPrintOverlay
+          program="dream" onClose={() => setFgSheet(false)}
+          printable={{ image: result.prints[design], label: '꿈의 직업 포토', fileName: 'funground-dream', printer: 'photo', withQr: printWithQr }}
         />
       )}
       {step === 'result' && result && !fge && (
@@ -228,7 +240,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
           setFaceWarning(faces === 0 ? '얼굴이 보이지 않아요. 모두 화면에 들어오게 다시 찍는 걸 권해요.' : faces > 4 ? `얼굴이 ${faces}명 보여요. 4명까지 가장 잘 나와요.` : null)
         }
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : '촬영하지 못했어요.')
+        setError(friendlyError(cause, '촬영하지 못했어요.'))
       } finally {
         setCount(null)
       }
@@ -341,11 +353,11 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
             // 주거복지대전 — 버튼 줄은 늘 패널 맨 아래, 앞으로 가는 버튼은 오른쪽
             <div className="pg-actions">
               <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null}><ImagePlus size={20} />휴대폰 사진</button>
-              <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={shoot} disabled={count !== null || camera.state !== 'ready'}><Camera size={24} />{count !== null ? `${count || '찰칵'}…` : program.capture.group ? '함께 촬영하기' : '촬영하기'}</button>
+              <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={shoot} disabled={count !== null || camera.state !== 'ready'}><Camera size={24} />{count !== null ? `${count || '찰칵'}…` : program.capture.group && !fge ? '함께 촬영하기' : '촬영하기'}</button>
             </div>
           ) : <>
             <button type="button" className="pg-btn pg-btn--accent pg-btn--shoot" onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consentOk}>
-              <Camera size={30} />{count !== null ? `${count || '찰칵'}…` : (program.capture.people === 2 && need === 1) || program.capture.group ? '함께 촬영하기' : '촬영하기'}
+              <Camera size={30} />{count !== null ? `${count || '찰칵'}…` : !fge && ((program.capture.people === 2 && need === 1) || program.capture.group) ? '함께 촬영하기' : '촬영하기'}
             </button>
             <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null || !consentOk}>
               <ImagePlus size={20} />{need > 1 ? '사진 두 장 가져오기' : '휴대폰 사진 가져오기'}
@@ -355,7 +367,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
         </>
       ) : (
         <div className="pg-actions">
-          <button type="button" className="pg-btn pg-btn--line" onClick={() => shots.forEach((_, i) => retake(i))}><RotateCcw size={20} />모두 다시 촬영</button>
+          <button type="button" className="pg-btn pg-btn--line" onClick={() => shots.forEach((_, i) => retake(i))}><RotateCcw size={20} />{fge ? '다시 찍기' : '모두 다시 촬영'}</button>
           <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onNext}>이 사진으로<span aria-hidden="true">→</span></button>
         </div>
       )}
@@ -383,7 +395,7 @@ export function PhoneSheet({ ctx, need, onClose, onPhotos }: { ctx: FlowCtx; nee
       const pics = await Promise.all(album.photos.slice(-need).map((p) => loadImage(p.url)))
       onPhotos(pics)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '사진을 불러오지 못했어요.')
+      setError(friendlyError(cause, '사진을 불러오지 못했어요.'))
     } finally {
       setLoading(false)
     }
@@ -473,7 +485,7 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
         if (!abort.signal.aborted) doneRef.current({ image, prints, comment, withQr })
       } catch (cause) {
         if (abort.signal.aborted) return
-        setError(cause instanceof Error ? cause.message : 'AI 사진을 만들지 못했어요.')
+        setError(friendlyError(cause, 'AI 사진을 만들지 못했어요.'))
       } finally {
         ctx.setBusy(false)
       }
@@ -504,7 +516,8 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
       <Progress caption={`${elapsed}초 지남 · 보통 20~40초 걸려요`} />
       <Stages labels={program.generating.stages} active={stage} />
       <Creative text={program.creative} />
-      <button type="button" className="pg-btn pg-btn--line pg-btn--wide" onClick={ctx.requestHome}>처음으로</button>
+      {/* 펀그라운드는 위 막대 「처음으로」 하나(6종 같게, 2026-12-08 UX 점검 #19) */}
+      {!fge && <button type="button" className="pg-btn pg-btn--line pg-btn--wide" onClick={ctx.requestHome}>처음으로</button>}
     </Split>
   )
 }
@@ -557,7 +570,7 @@ export function SaveStep({ ctx, image, printNow = false, link, printWithQr }: {
     <Split className="pg-save" visual={<PrintPreview src={image} />}>
       <PanelHead title={program.save.title} sub={program.save.sub} />
       <div className="pg-save-cards">
-        <QrCard state={saved} />
+        <QrCard state={saved} label={isFungroundSite() ? '휴대폰으로 받기' : undefined} />
         {previewOnly ? (
           <section className="pg-card pg-print" aria-label="사진 1장 인쇄">
             <Printer size={44} aria-hidden="true" />
@@ -569,7 +582,8 @@ export function SaveStep({ ctx, image, printNow = false, link, printWithQr }: {
           <PrintCard printer={printer} />
         )}
       </div>
-      <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={ctx.requestHome}>완료 · 처음으로</button>
+      {/* 다 끝낸 손님에게 「저장하지 않은 결과…」 경고를 띄우지 않는다(펀그라운드, UX 점검 #15) */}
+      <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={isFungroundSite() ? ctx.home : ctx.requestHome}>완료 · 처음으로</button>
       {preview && (
         <Modal label="인쇄 미리보기" onClose={() => setPreview(false)}>
           <div className="pg-fg-sheet">

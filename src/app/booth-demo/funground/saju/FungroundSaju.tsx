@@ -45,6 +45,8 @@ const PHOTO_W = 800
 const PHOTO_H = Math.round(PHOTO_W / SAJU_PHOTO_ASPECT)
 /** 숫자 휠 한 줄 높이(1920×1080 기준) — 보이는 줄은 셋, 가운데가 고른 값 */
 const WHEEL_ROW = 160
+/** 오행 막대 옆 글 — 숫자(%) 대신 많음 · 보통 · 적음(재는 느낌 · 0% 가 「없다」로 읽히지 않게, 2026-12-08 UX 점검 #16) */
+const elementAmount = (percent: number) => (percent >= 30 ? '많음' : percent >= 13 ? '보통' : '적음')
 const HERO = '/assets/booth-programs/funground-editorial/fortune-hero.webp'
 const SKY = '/assets/booth-programs/funground-editorial/fortune-sky.webp'
 const PILLAR_WORDS = ['時', '日', '月', '年'] as const
@@ -190,7 +192,10 @@ export function FungroundSaju() {
   /** 결과마다 그린 4×6 카드 — 다른 결과의 카드는 쓰지 않는다 */
   const [card, setCard] = useState<{ of: FgSajuResult; image: string; withQr: (url: string) => Promise<string> } | null>(null)
 
+  /** 풀이 차례 — 만드는 중에 처음으로 가면 늦게 온 풀이를 버린다 */
+  const runId = useRef(0)
   const reset = useCallback(() => {
+    runId.current += 1
     setStep('intro')
     setYear(todayParts().y - YEAR_START_AGE)
     setCalendar('solar')
@@ -285,11 +290,13 @@ export function FungroundSaju() {
 
   const run = async (hour: number | null) => {
     if (!engine) return
+    const id = ++runId.current
     const birth: FgBirth = { year, month, day, calendar, isLeapMonth: calendar === 'lunar' && leap, hourIndex: hour }
     setHourIndex(hour)
     setStep('loading')
     if (engine === 'local') {
       await sleep(LOCAL_LOADING_MS)
+      if (id !== runId.current) return
       setResult(fgLocalSaju(birth))
       setNotice(null)
       setStep('result')
@@ -321,6 +328,7 @@ export function FungroundSaju() {
     }
     const wait = AI_MIN_LOADING_MS - (Date.now() - started)
     if (wait > 0) await sleep(wait)
+    if (id !== runId.current) return
     setResult(next)
     setNotice(note)
     setStep('result')
@@ -409,7 +417,7 @@ export function FungroundSaju() {
               <div className="fgsj-nav">
                 <button type="button" className="fge-btn fge-btn--ghost" disabled={counting} onClick={() => setStep('intro')}>이전</button>
                 <button type="button" className="fge-btn" disabled={camState !== 'ready' || counting} onClick={() => { setShotError(null); setCount(3) }}>
-                  <Camera size={48} strokeWidth={1.5} aria-hidden="true" />{counting ? '곧 찍어요' : '찍기'}
+                  <Camera size={48} strokeWidth={1.5} aria-hidden="true" />{counting ? '곧 찍어요' : '촬영하기'}
                 </button>
               </div>
             )}
@@ -479,7 +487,7 @@ export function FungroundSaju() {
   // ───────── 계산 중(02) ─────────
   if (step === 'loading' || !result) {
     return (
-      <FgStage className="fgsj" program="fortune" video={fgv} idle={fgIdle} step={2}>
+      <FgStage className="fgsj" program="fortune" video={fgv} idle={{ ...fgIdle, busy: true }} step={2} onHome={home}>
         <div className="fge-split">
           <PillarHero busy />
           <section className="fge-panel fgsj-wait">
@@ -566,7 +574,7 @@ export function FungroundSaju() {
                     <li key={e} data-me={e === dm.element || undefined}>
                       <span className="fgsj-bar-name"><b>{FG_ELEMENT_HANJA[e]}</b>{FG_ELEMENT_WORD[e]}</span>
                       <span className="fgsj-bar"><i style={{ width: `${Math.max(chart.percent[e], 2)}%` }} /></span>
-                      <span className="fgsj-bar-pct">{chart.percent[e]}%</span>
+                      <span className="fgsj-bar-pct">{elementAmount(chart.percent[e])}</span>
                     </li>
                   ))}
                 </ul>

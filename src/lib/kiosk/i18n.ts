@@ -106,7 +106,7 @@ const ko = {
   useFile: '사진 파일로 대신하기',
   retake: '다시 하기',
   useCamera: '직접 촬영하기',
-  useQr: 'QR로 폰 사진 올리기',
+  useQr: 'QR로 휴대폰 사진 올리기',
   backStep: '이전 단계로 돌아가기',
   regenQr: 'QR 다시 만들기',
   shoot: '촬영하기',

@@ -99,3 +99,13 @@ export function markProgramShot(id: string | null, patch: { printed?: boolean; d
   if (!id) return
   void fetch('/api/photobooth/shot', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...patch }) }).catch(() => undefined)
 }
+
+/**
+ * 화면에 보일 오류 문구 — 네트워크가 끊겨 브라우저가 낸 영어 원문(「Failed to fetch」 등 TypeError)은 고정 한국어로,
+ * 서버가 준 한국어 문구는 그대로(2026-12-08 펀그라운드 UX 점검 #6)
+ */
+export function friendlyError(cause: unknown, fallback: string): string {
+  if (cause instanceof TypeError || (cause instanceof DOMException && cause.name === 'AbortError')) return '인터넷 연결이 잠깐 끊겼어요. 다시 해 볼까요?'
+  if (cause instanceof Error && cause.message && /[가-힣]/.test(cause.message)) return cause.message
+  return fallback
+}

@@ -4,7 +4,9 @@
 // 기존(classic)·레트로·맥 셸이 모두 이 부품을 그대로 쓴다(셸마다 따로 그리면 실제 배포 화면인 classic 에만 빠지기 쉽다).
 // 상태와 동작은 셸이 들고 있고 여기는 그리기만 한다. 터치 키보드처럼 셸마다 다른 부품은 ReactNode 로 받는다.
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { isFungroundSite } from '@/lib/funground/demo'
+import { programUiText } from '@/lib/kiosk/program-ui-i18n'
 import {
   ArrowRight, Camera, CameraOff, Check, CircleAlert, Glasses, Lock, Pencil, RefreshCw, RotateCcw,
   ScanFace, Smartphone, Unlink, UserRound,
@@ -194,10 +196,14 @@ export interface ColorCaptureProps {
 
 const TIP_ICONS = [Glasses, UserRound, ScanFace]
 
+const noSubscribe = () => () => {}
+
 export function ColorCaptureStep({
   t, ui, titles, photo, photoSource, videoRef, frameRef, frameSize, onPhotoLoad, countdown, camError, inShell, onFile, noFacePhoto, qrState, qrDataUrl, qrCode, qrUnreachable, onRetake, onStart, onUseCamera, onUseQr, onRegenQr, onBackFromQr, onPrev, onShoot,
 }: ColorCaptureProps) {
-  const c = ui.color
+  // 펀그라운드(한국어) — 6종 같은 단추 이름 · 해요체 · 터치 체험기라 파일 고르기 없음(2026-12-08 UX 점검 #7 · #11 · #22)
+  const fgKo = useSyncExternalStore(noSubscribe, isFungroundSite, () => false) && ui.color.confirmCheck === programUiText('ko').color.confirmCheck
+  const c = fgKo ? { ...ui.color, retake: '다시 찍기', start: '이 사진으로', camOff: '카메라를 찾지 못했어요.', camChecking: '연결을 확인하고 있어요.' } : ui.color
   // 진단용 얼굴 사진을 만드는 엔진을 사진 찍는 동안 깨워 둔다(파일을 받아 둔 기기에서만 — 망을 쓰지 않는다)
   useEffect(() => warmGarmentEngine(), [])
 
@@ -289,7 +295,7 @@ export function ColorCaptureStep({
             <div className="pg-nocam" role="alert">
               <CameraOff size={56} strokeWidth={1.4} aria-hidden="true" />
               <p><b>{c.camOff}</b><span>{c.camChecking}</span></p>
-              {inShell ? <span>{t.callStaff}</span> : (
+              {inShell || fgKo ? <span>{fgKo ? '계속 안 되면 직원에게 알려 주세요.' : t.callStaff}</span> : (
                 <label className="pg-file">
                   {c.useFile}
                   <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />

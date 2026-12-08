@@ -758,3 +758,14 @@ html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='re
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result > .ksk-actions.fg-take > .ksk-btn { grid-column: auto; grid-row: auto; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0 8px; justify-content: center; border: 2px solid #111111; border-radius: 4px; font: 900 32px/1 var(--fge-text); }
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result > .ksk-actions.fg-take > .ksk-btn:not(.ksk-btn-primary) { background: #ffffff; color: #111111; }
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result > .ksk-actions.fg-take > .ksk-btn-primary { background: #111111; color: #ffffff; }
+
+/* UX 점검(2026-12-08 #12) — COLOR! 결과 글자를 화면 22px 이상으로(노트북판 CSS 16px × 1.3846). 관찰은 2줄까지로 줄여 한 화면을 지킨다 */
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr-gauge { grid-template-columns: 56px 72px minmax(0, 1fr) 72px; font-size: 16px; }
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr-gauge b { font-size: 16px; }
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-observe li { grid-template-columns: 18px 72px 1fr; font-size: 16px; }
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-observe li > span { -webkit-line-clamp: 2; }
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .xpr-note { font-size: 16px; }
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-style-title { font-size: 16px; }
+/* 22px 로 키우면 스타일 네 칸이 두세 줄로 꺾여 단추 밑으로 들어간다 → 화면에서는 뺀다(인화물 · 휴대폰 카드에 글까지 다 있다). 점검 권고 「넘치면 항목 수를 줄인다」 */
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main > .clr2-section:nth-child(5) { display: none; }
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main { grid-template-areas: 'head tone' 'pal tone' '. tone'; }

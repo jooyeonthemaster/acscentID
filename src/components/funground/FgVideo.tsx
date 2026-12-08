@@ -129,7 +129,7 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
       camera: '옷을 맞추려면 사진부터 한 장 찍을게요.',
       rack: '어떤 일을 해 보고 싶어요? 하나 골라요.',
       fitting: '옷 맞추는 중이에요. 조금만 기다려요.',
-      wall: '완성. 꿈의 직업 포스터예요.',
+      wall: '다 됐어요. 꿈의 직업 포스터예요.',
     },
   },
 }

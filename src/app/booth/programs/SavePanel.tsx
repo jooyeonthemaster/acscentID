@@ -8,7 +8,7 @@ import { AlertTriangle, Clock, Loader2, Printer, QrCode, RotateCcw, Smartphone }
 import { useCallback, useEffect, useState } from 'react'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { formatResultKeep, resultTokenTtlHours } from '@/lib/photobooth/result-photo'
-import { linkAlive, type SavedLink } from './save'
+import { friendlyError, linkAlive, type SavedLink } from './save'
 import { useCountdown } from './flow'
 import { formatTime, usePlain } from './ui'
 
@@ -28,7 +28,7 @@ export function useSavedLink(make: () => Promise<SavedLink>, enabled: boolean) {
       const next = await make()
       setLink(next); setShownAt(Date.now())
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '저장하지 못했어요.')
+      setError(friendlyError(cause, '저장하지 못했어요.'))
     } finally {
       setBusy(false)
     }
@@ -113,7 +113,7 @@ export function usePrint(image: string | null, onPrinted: () => void, options?: 
       if (result.ok) setState('sent')
       else { setState('failed'); setError(result.error || '프린터가 응답하지 않아요.') }
     } catch (cause) {
-      setState('failed'); setError(cause instanceof Error ? cause.message : '프린터가 응답하지 않아요.')
+      setState('failed'); setError(friendlyError(cause, '프린터가 응답하지 않아요.'))
     }
   }, [image, state, onPrinted, cut, copies])
   return { state, error, print, browser: !getBoothShell() }

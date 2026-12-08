@@ -36,6 +36,8 @@ import './news.css'
 
 type Engine = 'ai' | 'local'
 type Step = 'intro' | 'camera' | 'review' | 'dream' | 'like' | 'wish' | 'making' | 'result'
+/** 질문 단계(사진을 확인한 뒤) */
+const ASKING: Step[] = ['dream', 'like', 'wish']
 type PrintState = 'idle' | 'sending' | 'sent' | 'failed'
 type QuestionKey = 'dream' | 'like' | 'wish'
 
@@ -211,6 +213,8 @@ function Question<Id extends string>({ q: key, options, photos, icons, value, on
 export function FungroundNews() {
   const engine = useSyncExternalStore(noSubscribe, readEngine, () => null)
   const [step, setStep] = useState<Step>('intro')
+  const stepRef = useRef(step)
+  useEffect(() => { stepRef.current = step }, [step])
   // 영상판(2026-12-05) — 왼쪽 그림 칸에 길잡이 영상(FgVideo). 주소 &lab=basic 이면 예전 화면
   const fgv = useFgVideoOn() ? { program: 'news' as const, step } : undefined
   const [dream, setDream] = useState<NewsDreamId | null>(null)
@@ -366,8 +370,15 @@ export function FungroundNews() {
   const confirmPhoto = () => {
     if (!shot) return
     const job = cutoutShot(shot.canvas)
-    job.catch(() => undefined)
     cutoutJob.current = { of: shot.canvas, job }
+    // 질문에 답하는 동안 사람 오려 내기가 실패하면 바로 다시 찍게 한다 — 셋을 다 답한 뒤에 알리지 않게, 답은 그대로(2026-12-08 UX 점검 #8)
+    job.catch(() => {
+      if (cutoutJob.current?.job !== job || !ASKING.includes(stepRef.current)) return
+      cutoutJob.current = null
+      setShot(null)
+      setError('사람을 찾지 못했어요. 괄호 안에 서서 다시 찍어 주세요.')
+      setStep('camera')
+    })
     if (answers) void make(answers)
     else setStep('dream')
   }
@@ -460,7 +471,7 @@ export function FungroundNews() {
             <p className="fge-count fnw-count" data-idle={count === null || undefined} aria-live="polite">{count ?? 3}</p>
             {error && <p className="fnw-error" role="alert">{error}</p>}
             <button type="button" className="fge-btn fge-btn--wide" disabled={camState !== 'ready' || count !== null} onClick={() => { setError(null); setCount(3) }}>
-              {count !== null ? '곧 찍어요' : '찍기'}<Camera size={48} strokeWidth={1.4} aria-hidden="true" />
+              {count !== null ? '곧 찍어요' : '촬영하기'}<Camera size={48} strokeWidth={1.4} aria-hidden="true" />
             </button>
             <p className="fnw-fine">{privacy}</p>
           </div>

@@ -307,3 +307,10 @@
 .pg[data-cheese] .ch-take .pg-btn { min-height: 74px; height: 74px; margin: 0; padding: 0; border-radius: 4px; font: 900 29px/1 var(--pgf-text); letter-spacing: -0.02em; justify-content: center; }
 .pg[data-cheese] .ch-take .ch-go { background: #111111; color: #ffffff; border: 2px solid #111111; }
 .pg[data-cheese] .ch-take .ch-line { background: #ffffff; color: #111111; border: 2px solid #111111; }
+
+/* UX 점검(2026-12-08) — 펀그라운드 CHEESE! 를 다른 5종에 맞춘다
+   #13 주 단추 85px · 35px(1920 화면에서 128 · 52 — 다른 5종 주 단추와 같은 크기), 동의 문구 16px(화면 24px)
+   #2 프레임 고르기: 모니터 속 장수 · 다시 찍기 줄을 위로 — 오른쪽 아래 인쇄하기 · QR로 받기(.ch-take)와 겹치지 않게 */
+.pg[data-cheese][data-site='funground'] .ch-actions .pg-btn { min-height: 85px; height: 85px; font: 900 35px/1 var(--pgf-text); }
+.pg[data-cheese][data-site='funground'] .ch-consent { font-size: 16px; }
+.pg[data-cheese][data-site='funground'] .ch-screen .ch-app-body { padding-bottom: 50px; }
