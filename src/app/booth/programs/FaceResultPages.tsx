@@ -70,7 +70,7 @@ function Part({ office, v, hero, classic = false }: { office: OfficeId | keyof t
  *  zoom: 잰 부위 확대 그림을 쪽에 넣는다(영상판은 족자에 그리므로 data.scroll 이 있으면 뺀다 — 로봇판 책은 늘 넣는다) */
 export function facePage(data: FaceResultData, page: number, { zoom: withZoom = !data.scroll, portrait, only }: {
   zoom?: boolean
-  /** 로봇판 책 — 부위가 둘인 쪽(二 눈썹 · 미간, 三 눈 · 귀)을 하나씩: 0 = 앞 부위, 1 = 뒤 부위(서서 읽기 좋게 글을 크게, 2026-12-09 검토 R1-11) */
+  /** 로봇판 책 — 부위가 둘인 쪽(一 얼굴 바탕 · 삼정, 二 눈썹 · 미간, 三 눈 · 귀)을 하나씩: 0 = 앞 부위, 1 = 뒤 부위(서서 읽기 좋게 글을 크게, 2026-12-09 검토 R1-11) */
   only?: 0 | 1
   /** 로봇판 책 — 합성한 동양풍 초상. 그 그림에서 얼굴을 찾았으면(data.scroll) 확대 그림을 초상에서 잘라 보인다(못 찾으면 찍은 사진) */
   portrait?: string
@@ -85,15 +85,15 @@ export function facePage(data: FaceResultData, page: number, { zoom: withZoom = 
   const body = <>
       {page === 0 && <>
         {zoom('face')}
-        <section className="pg-face-part">
+        {only !== 1 && <section className="pg-face-part">
           <header><i>{r.shape.zi}字面</i><span>얼굴 바탕 · 五行</span><b>{r.shape.wx}形<small>{r.shape.ko}</small></b></header>
           <p className="pg-face-read"><Lines text={r.shape.reading} /></p>
           <More plus={r.shape.plus} tip={r.shape.tip} />
-        </section>
-        <section className="pg-face-part">
+        </section>}
+        {only !== 0 && <section className="pg-face-part">
           <header><i>三停</i><span>하늘 · 사람 · 땅</span><b>{r.sanTing.upper != null ? `${r.sanTing.upper} : ` : ''}{r.sanTing.middle} : {r.sanTing.lower}</b></header>
           <p className="pg-face-read"><Lines text={r.sanTing.reading} /></p>
-        </section>
+        </section>}
       </>}
       {page === 1 && <>
         {zoom('brow')}
@@ -132,7 +132,7 @@ export function facePage(data: FaceResultData, page: number, { zoom: withZoom = 
   </>
   return {
     className: `pg-result pg-reading-result pg-reading-simple pg-face-result pg-face-page pg-face-page--${page}`,
-    title: `${NUM[page]}. ${only != null && (page === 1 || page === 2) ? [['눈썹', '미간'], ['눈', '귀']][page - 1][only] : titles[page]}`,
+    title: `${NUM[page]}. ${only != null && page <= 2 ? [['얼굴 바탕', '삼정'], ['눈썹', '미간'], ['눈', '귀']][page][only] : titles[page]}`,
     eyebrow: `관상 풀이 ${page + 1} / ${FACE_RESULT_PAGES} · 얼굴 ${r.measured}곳을 재어 봤어요`,
     body,
   }

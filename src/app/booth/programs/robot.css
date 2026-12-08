@@ -320,3 +320,14 @@
   font-family: var(--nh-gungseo, serif); font-size: 20px; color: rgba(243, 231, 204, .75);
   font-variant-numeric: tabular-nums; pointer-events: none;
 }
+
+/* 2차 검토(2026-12-09) */
+/* R2-03 손금 九 종합 — 맺음 글 17px, 고전 인용은 책에서 숨김(인쇄물에는 남음), 알림 줄 15px */
+.pg.pg.pg.pg[data-robot] .rb-sheet .pg-split > .pg-panel .pg-palm-closing { font-size: 17px; line-height: 1.55; }
+.pg.pg.pg.pg[data-robot] .rb-sheet .pg-split > .pg-panel .pg-palm-closing :is(.pg-palm-sentences, .pg-palm-sentences *) { font-size: inherit; line-height: inherit; }
+.pg.pg.pg.pg[data-robot] .rb-sheet .pg-split > .pg-panel .pg-palm-closing small { display: none; }
+.pg.pg.pg.pg[data-robot] .rb-sheet .pg-split > .pg-panel .pg-palm-note { font-size: 15px; color: #7d6a55; }
+/* R2-04 받기 인쇄 칸 이름 — 길면 두 줄로 접어 단추와 안 겹치게 */
+.pg.pg.pg[data-robot][data-kind] .pg-body .pg-save .pg-print > b { max-width: 112px; white-space: normal; word-break: keep-all; line-height: 1.35; }
+/* R2-05 위 자막 — 양쪽 모서리 장식을 피해 좁게(길면 두 줄) */
+.rb-say[data-at='top'] { left: 220px; right: 220px; text-wrap: balance; }

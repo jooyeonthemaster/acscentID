@@ -288,7 +288,7 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
 
   return (
     <>
-      {step === 'birth' && <BirthStep initial={birth} single={Boolean(report)} roll={Boolean(ctx.robot)} onBack={ctx.requestHome} onNext={(b) => { setBirth(b); ctx.cue?.(`zodiac:${sajuViewOf(b).zodiac}`); setStep('capture') }} />}
+      {step === 'birth' && <BirthStep initial={birth} single={Boolean(report)} roll={Boolean(ctx.robot)} onAsk={() => ctx.cue?.('birth-check')} onBack={ctx.requestHome} onNext={(b) => { setBirth(b); ctx.cue?.(`zodiac:${sajuViewOf(b).zodiac}`); setStep('capture') }} />}
       {step === 'capture' && (
         <>
           <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={() => void afterCapture()} track={subject === 'palm' ? 'hand' : faceMode ? 'face' : undefined} />
@@ -431,8 +431,8 @@ function bookPages(id: string, made: Made, birth: FgBirth | null): BookPage[] {
     const face = made.face
     return [
       opener(made.art ?? face.photo, '그대의 관상'),
-      // 二(눈썹 · 미간) · 三(눈 · 귀)은 서서 읽기 좋게 부위 하나에 한 쪽씩(검토 R1-11)
-      ...Array.from({ length: FACE_RESULT_PAGES }, (_, i) => (i === 1 || i === 2 ? [0, 1] as const : [undefined]).map((only) => ({ key: `face-${i}-${only ?? 'all'}`, ...facePage(face, i, { zoom: true, portrait: made.art, only }) }))).flat(),
+      // 一(얼굴 바탕 · 삼정) · 二(눈썹 · 미간) · 三(눈 · 귀)은 서서 읽기 좋게 부위 하나에 한 쪽씩(검토 R1-11 · R2-02)
+      ...Array.from({ length: FACE_RESULT_PAGES }, (_, i) => (i <= 2 ? [0, 1] as const : [undefined]).map((only) => ({ key: `face-${i}-${only ?? 'all'}`, ...facePage(face, i, { zoom: true, portrait: made.art, only }) }))).flat(),
       card('七', '관상 감정서'),
     ]
   }
@@ -628,7 +628,7 @@ function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait
 // ───────────────────────── 생년월일(사주) ─────────────────────────
 
 /** 숫자 여덟 자리(YYYYMMDD)를 누르는 키패드 + 양력 · 음력 + 태어난 시간(모름이 기본) — 중장년 손님도 한 번에 */
-function BirthStep({ initial, onBack, onNext, single = false, roll = false }: { initial: FgBirth | null; onBack: () => void; onNext: (birth: FgBirth) => void; /** 영상판 — 날짜 · 양음력 · 시간까지 키패드 패널 하나에(2026-11-18 사용자 지시: 팝업창 두 개 말고 하나로) */ single?: boolean; /** 로봇판 — 키패드 대신 연 · 월 · 일 굴림판(2026-12-09 사용자 지시) */ roll?: boolean }) {
+function BirthStep({ initial, onBack, onNext, onAsk, single = false, roll = false }: { initial: FgBirth | null; onBack: () => void; onNext: (birth: FgBirth) => void; /** 로봇판 — 굴림판을 안 만지고 넘어가려 해 날짜를 되물을 때(로봇이 말로도 묻는다, 검토 R2-01) */ onAsk?: () => void; /** 영상판 — 날짜 · 양음력 · 시간까지 키패드 패널 하나에(2026-11-18 사용자 지시: 팝업창 두 개 말고 하나로) */ single?: boolean; /** 로봇판 — 키패드 대신 연 · 월 · 일 굴림판(2026-12-09 사용자 지시) */ roll?: boolean }) {
   const [digits, setDigits] = useState(() => initial ? `${initial.year}${String(initial.month).padStart(2, '0')}${String(initial.day).padStart(2, '0')}` : roll ? ROLL_DEFAULT : '')
   const [calendar, setCalendar] = useState<'solar' | 'lunar'>(initial?.calendar ?? 'solar')
   const [leap, setLeap] = useState(Boolean(initial?.isLeapMonth))
@@ -645,9 +645,9 @@ function BirthStep({ initial, onBack, onNext, single = false, roll = false }: { 
     const now = new Date()
     if (birth.year < 1930 || birth.year > now.getFullYear()) { setError('태어난 해를 다시 확인해 주세요(1930년부터).'); return }
     try { sajuViewOf(birth) } catch (cause) { setError(cause instanceof Error ? cause.message : '날짜를 다시 확인해 주세요.'); return }
-    if (roll && !touched && !confirming) { setConfirming(true); return }
+    if (roll && !touched && !confirming) { setConfirming(true); onAsk?.(); return }
     onNext(birth)
-  }, [birth, onNext, roll, touched, confirming])
+  }, [birth, onNext, onAsk, roll, touched, confirming])
   // 아무것도 누르지 않았을 때만 예시 날짜를 옅게 — 점(····)만 있으면 어떤 꼴로 넣는지 몰랐다(2026-11-18 사용자 지시).
   // 한 자리라도 누르면 예시는 사라지고, 아직 안 누른 자리는 숫자 폭의 옅은 밑줄 — 예시 숫자가 섞여 넣은 값처럼 보이면 안 된다(같은 날 사용자 지시: 「2」만 눌렀는데 2990 처럼 보였다)
   const slot = (from: number, to: number) => {

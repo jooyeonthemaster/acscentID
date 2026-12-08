@@ -30,6 +30,7 @@ const ZODIAC: Record<string, [string, string, string]> = {
 const LINES: Record<string, string> = {
   'saju-greet': '어서 오세요. 정미년 새해 사주, 제가 봐 드릴게요.',
   'saju-birth': '아래 숫자판을 위아래로 밀어서 태어난 날을 맞춰 주세요.',
+  'saju-birth-check': '이 날짜가 맞나요? 맞으면 오른쪽 「네, 맞아요」를, 아니면 아래 숫자판을 밀어 주세요.',
   'saju-capture': '이제 제 이마 위 카메라를 봐 주세요!',
   'saju-generating': '별자리를 따라 사주를 세우고 있어요. 잠시만요.',
   'saju-result': '새해 이야기가 나왔어요! 오른쪽 장을 누르면 다음 장으로 넘어가요.',
@@ -225,7 +226,7 @@ export function RobotStage({ kind, step, mute, wakes, cue }: {
   useEffect(() => {
     if (mute || !cue || cue.n === spoken.current || cue.key.startsWith('zodiac:')) return
     spoken.current = cue.n
-    const key = cue.key === 'review' ? 'common-review' : cue.key === 'idle' ? 'common-idle' : cue.key === 'warn' ? `${kind}-warn`
+    const key = cue.key === 'birth-check' ? 'saju-birth-check' : cue.key === 'review' ? 'common-review' : cue.key === 'idle' ? 'common-idle' : cue.key === 'warn' ? `${kind}-warn`
       : cue.key.startsWith('face-pick:') ? ['face-topic', 'face-age', 'face-mood'][Number(cue.key.slice(10))] : undefined
     if (key) say([key])
   }, [cue, mute, kind, say])
