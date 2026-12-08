@@ -70,9 +70,10 @@ import { ColorShareSheet } from '../pc/ColorShareSheet'
 import { drawColorCard } from '../pc/color-card'
 import { drawFgColorCard } from '../pc/fg-color-card'
 import { fgWithPrintQr } from '@/lib/funground/fg-card'
+import { fgOutfitShownFor } from '@/lib/funground/color-outfit'
 import { FgPrintOverlayLazy, fgBlobToDataUrl } from '@/components/funground/FgResultSheet'
 import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
-import { isFungroundSite } from '@/lib/funground/demo'
+import { FG_MIN_LOADING_MS, isFungroundSite } from '@/lib/funground/demo'
 import '../pc/color-pc.css'
 import { SajuChartView, SajuOnePageView, SajuPrescriptionView, SajuPurposeView, SajuReadingView } from '../SajuReport'
 import { PerfumerApp } from '../perfumer/PerfumerApp'
@@ -807,7 +808,10 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
 
     // 가짜 진행률: 사주는 서사가 길어 응답이 더 느리다(시상수를 늘림)
     const started = Date.now()
-    const tau = isSaju ? 22000 : 12000
+    // 펀그라운드 COLOR! — 분석 화면을 일부러 최소 10초 보여 준다(2026-12-08 사용자 지시: 너무 빨리 끝나 제대로 분석했는지 미덥다).
+    // 응답이 먼저 와도 결과를 그때까지 잡아 두고, 진행률은 10초에 맞춰 차오른다
+    const minAnalyzeMs = program === 'color' && isFungroundSite() ? FG_MIN_LOADING_MS : 0
+    const tau = isSaju ? 22000 : minAnalyzeMs ? 4500 : 12000
     const lines = statusLines
     const progTimer = window.setInterval(() => {
       const elapsed = (Date.now() - started) / tau
@@ -933,6 +937,9 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
         // 성공하고 지금 손님에게 유효한 응답만 기기의 30종 순환에서 소진한다.
         recordPerfumerScent(id)
       }
+      const hold = minAnalyzeMs - (Date.now() - started)
+      if (hold > 0) await new Promise((resolve) => window.setTimeout(resolve, hold))
+      if (!isCurrent()) return
       setResult(nextResult)
       setMocked(Boolean(json.mocked))
     } finally {
@@ -2449,10 +2456,12 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
       {pc && sharing && result && isColorResult(result) && isFungroundSite() && (
         <FgPrintOverlayLazy
           program="color"
-          cacheKey={`color|${result.colorDiagnosis.typeId}|${result.colorDiagnosis.title}|${photo?.length ?? 0}|${photo?.slice(-40) ?? ''}`}
+          cacheKey={`color|${result.colorDiagnosis.typeId}|${result.colorDiagnosis.title}|${photo?.length ?? 0}|${photo?.slice(-40) ?? ''}|${fgOutfitShownFor(photo) ?? ''}`}
           make={async () => {
             const sticker = await fgStickerWithin(photo, 'ai')
-            const draw = async () => fgBlobToDataUrl(await drawFgColorCard({ result, px, photo, sticker }))
+            // 카드 사진 칸 — 결과 화면에 보인 옷 입힌 사진(2026-12-08 사용자 지시). 없으면 찍은 사진
+            const cardPhoto = fgOutfitShownFor(photo) ?? photo
+            const draw = async () => fgBlobToDataUrl(await drawFgColorCard({ result, px, photo: cardPhoto, sticker }))
             return { image: await draw(), label: px.color.receipt.title, fileName: 'funground-personal-color', printer: 'photo', withQr: (url) => fgWithPrintQr(url, draw) }
           }}
           onClose={() => setSharing(false)}

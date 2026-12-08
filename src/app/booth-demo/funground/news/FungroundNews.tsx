@@ -9,7 +9,9 @@
 // 사람 분리는 LATER! · THEME! 과 같은 cutoutWebcamPerson(기기 안 MediaPipe + MODNet, src/lib/funground/cutout.ts) — 사진을 확인하는 순간 시작해 질문에 답하는 동안 끝낸다.
 // 얼굴은 바꾸지 않고, 신문 사진 칸 위에는 아무것도 얹지 않는다(news-print.ts).
 // engine=local(B안): 기사도 이 기기에서 미리 쓴 틀로(news-template.ts) — 외부 AI 서비스를 부르지 않는다.
-// engine=ai(A안): 대답 셋(목록 id)만 /api/funground/news 로 보내 AI 기자가 쓴 기사를 받는다. 사진은 보내지 않는다.
+// engine=ai(A안): 대답 셋(목록 id)만 /api/funground/news 로 보내 AI 기자가 쓴 기사를 받는다.
+//   「현장 사진」(2026-12-08 사용자 지시): 찍은 사진 + 꿈 · 해 보고 싶은 일(id)을 /api/funground/news-photo 로 보내 2046년 보도 현장 사진을 받아 1면 사진 칸에 쓴다.
+//   못 받으면(실패 · 상한 · 시간 초과) 예전처럼 오려 낸 사람 + 장면 그림. B안(local)은 사진을 보내지 않는다.
 //   실패 · 하루 상한(429) · 연결 끊김이면 B안 기사로 대신하고 한 줄 알린다. 같은 대답으로 다시 찍으면 기사는 다시 받지 않는다.
 // 사진은 이 화면 메모리에만 있다. 예외: 브라우저 데모에서 「인쇄하기 · QR로 받기」를 누르면 그 4×6 한 장만 QR 받기용으로 우리 서버에 올린다(FgResultButtons, 24시간).
 // 카메라: 데모는 웹캠, 설치 기기는 주소에 camera=dslr. 인쇄: 부스 앱(설치 기기)이면 boothShell.print, 브라우저면 FgResultButtons.
@@ -26,6 +28,7 @@ import { useCamera } from '@/app/booth/programs/use-camera'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { cutoutWebcamPerson, warmupWebcamCutout } from '@/lib/funground/cutout'
 import { loadArtImage } from '@/lib/funground/theme-photo'
+import { FG_MIN_LOADING_MS } from '@/lib/funground/demo'
 import {
   NEWS_DREAMS, NEWS_DREAM_BY_ID, NEWS_LIKES, NEWS_LIKE_BY_ID, NEWS_SCENE_ART, NEWS_WISHES, NEWS_WISH_BY_ID,
   buildNewsStory, newsDateline, newsMemoRows,
@@ -46,8 +49,11 @@ const SHOT_ASPECT = 16 / 9
 /** 인물 면적이 이보다 작으면 사람을 못 찾은 것으로 본다 */
 const MIN_COVERAGE = 0.02
 /** 만드는 중 화면을 최소 이만큼은 보여 준다(너무 빨리 지나가면 무엇을 했는지 모른다) */
-const MIN_MAKING_MS = { local: 2600, ai: 3200 } as const
+// 만드는 화면 최소 시간 — 6종 같이 10초(2026-12-08 사용자 지시, FG_MIN_LOADING_MS)
+const MIN_MAKING_MS = { local: FG_MIN_LOADING_MS, ai: FG_MIN_LOADING_MS } as const
 const AI_TIMEOUT_MS = 35_000
+/** 현장 사진 — Seedream 11~14초, 실패하면 서버가 한 번 더. 이보다 늦으면 오려 낸 사람으로 */
+const PHOTO_TIMEOUT_MS = 60_000
 const SHARED_PRIVACY = '인쇄 · QR 받기를 누를 때만 결과를 올려 24시간 보관해요'
 /** 시작 화면 견본 신문의 대답 */
 const SAMPLE: NewsAnswers = { dream: 'space', like: 'stars', wish: 'town' }
@@ -108,6 +114,30 @@ async function cutoutShot(canvas: HTMLCanvasElement): Promise<HTMLCanvasElement>
 }
 
 /** A안 — AI 기자에게 대답 셋만 보낸다. 무엇이 실패하든 B안 기사 + 알림 한 줄 */
+/** A안 현장 사진 — 받지 못하면 null(지면은 오려 낸 사람으로) */
+async function fetchNewsPhoto(shot: HTMLCanvasElement, answers: NewsAnswers): Promise<HTMLImageElement | null> {
+  try {
+    const scale = Math.min(1, 1280 / Math.max(shot.width, shot.height))
+    const small = document.createElement('canvas')
+    small.width = Math.round(shot.width * scale)
+    small.height = Math.round(shot.height * scale)
+    small.getContext('2d')!.drawImage(shot, 0, 0, small.width, small.height)
+    const res = await fetch('/api/funground/news-photo', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS),
+      body: JSON.stringify({ photo: small.toDataURL('image/jpeg', 0.9), dream: answers.dream, wish: answers.wish }),
+    })
+    const data = (await res.json().catch(() => null)) as { image?: string; error?: string } | null
+    if (!res.ok || typeof data?.image !== 'string') throw new Error(data?.error || `HTTP ${res.status}`)
+    const img = new Image()
+    img.src = data.image
+    await img.decode()
+    return img
+  } catch (cause) {
+    console.warn('[funground-news] 현장 사진을 받지 못했어요 — 오려 낸 사람으로:', cause)
+    return null
+  }
+}
+
 async function fetchAiStory(answers: NewsAnswers): Promise<{ story: NewsStory; ai: boolean; note: string | null }> {
   const local = buildNewsStory(answers)
   try {
@@ -228,7 +258,7 @@ export function FungroundNews() {
   const [flash, setFlash] = useState(false)
   const [sample, setSample] = useState<string | null>(null)
   /** 만드는 중 — 끝난 일(사람 오려 내기 · 기사) */
-  const [progress, setProgress] = useState({ cutout: false, story: false })
+  const [progress, setProgress] = useState({ cutout: false, story: false, photo: false })
   const [printState, setPrintState] = useState<PrintState>('idle')
   // 브라우저에서만 정하는 값 — 서버에서 그릴 때는 engine 이 null 이라 화면이 비어 있어 어긋나지 않는다
   const [allowDslr] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('camera') === 'dslr')
@@ -282,7 +312,7 @@ export function FungroundNews() {
 
   const reset = useCallback(() => {
     setStep('intro'); setDream(null); setLike(null); setWish(null); setShot(null); setResult(null); setNotice(null); setError(null)
-    setCount(null); setPrintState('idle'); setProgress({ cutout: false, story: false })
+    setCount(null); setPrintState('idle'); setProgress({ cutout: false, story: false, photo: false })
     cutoutJob.current = null
   }, [])
   const home = useFgHome(reset)
@@ -337,16 +367,18 @@ export function FungroundNews() {
   const make = useCallback(async (a: NewsAnswers) => {
     const job = cutoutJob.current
     if (!job || !today || !engine) return
-    setStep('making'); setError(null); setNotice(null); setProgress({ cutout: false, story: false })
+    setStep('making'); setError(null); setNotice(null); setProgress({ cutout: false, story: false, photo: false })
     const started = Date.now()
     const storyJob = storyFor(a).then((s) => { setProgress((p) => ({ ...p, story: true })); return s })
+    // A안 — 현장 사진(사진 칸). 오려 내기와 같이 돈다
+    const photoJob = ai ? fetchNewsPhoto(job.of, a).then((img) => { setProgress((p) => ({ ...p, photo: true })); return img }) : Promise.resolve(null)
     try {
       const person = await job.job
       setProgress((p) => ({ ...p, cutout: true }))
-      const [{ story, ai: byAi, note }, art] = await Promise.all([storyJob, backdrop(NEWS_DREAM_BY_ID[a.dream].scene)])
+      const [{ story, ai: byAi, note }, art, photo] = await Promise.all([storyJob, backdrop(NEWS_DREAM_BY_ID[a.dream].scene), photoJob])
       const input: NewsPrintInput = {
         story, memo: newsMemoRows(a), dateline: newsDateline(today), today, scene: NEWS_DREAM_BY_ID[a.dream].scene,
-        backdrop: art, cutout: person, byline: byAi ? '글 · AI 기자(상상 기사)' : '글 · 미래 신문 편집부',
+        backdrop: art, cutout: person, photo, byline: byAi ? '글 · AI 기자(상상 기사)' : '글 · 미래 신문 편집부',
       }
       const canvas = await drawNewsPrint(input)
       const wait = MIN_MAKING_MS[engine] - (Date.now() - started)
@@ -364,7 +396,7 @@ export function FungroundNews() {
         : '신문을 만들지 못했어요. 다시 찍어 주세요.')
       setStep('camera')
     }
-  }, [today, engine, storyFor, backdrop])
+  }, [today, engine, storyFor, backdrop, ai])
 
   /** 사진 확인 — 사람 오려 내기를 바로 시작하고, 대답이 다 있으면(다시 찍기) 곧장 만든다 */
   const confirmPhoto = () => {
@@ -409,7 +441,7 @@ export function FungroundNews() {
   const year = today ? newsDateline(today).year : new Date().getFullYear() + 20
   // B안 표기: 「AI」는 사람 오려 내기(기기 안 AI 인물 인식)에만
   const label = ai ? `${year} 별내 신문 · AI 기자` : `${year} 별내 신문 · AI 인물 인식`
-  const privacy = ai ? '사진은 AI에 보내지 않아요 · 대답 셋만 AI 기자에게' : '사진은 이 기기 안에서만 · 외부 AI로 보내지 않아요'
+  const privacy = ai ? '사진은 현장 사진을 만드는 데만 쓰고 저장하지 않아요' : '사진은 이 기기 안에서만 · 외부 AI로 보내지 않아요'
 
   const picked: Record<QuestionKey, string | null> = {
     dream: dream ? NEWS_DREAM_BY_ID[dream].label : null,
@@ -517,12 +549,18 @@ export function FungroundNews() {
               <p className="fge-lead">{ai ? 'AI 기자가 기사를 쓰고 있어요' : '이 기기 안에서 신문을 짜고 있어요'}</p>
             </div>
             <ol className="fge-rows fnw-jobs">
-              <li data-done={progress.cutout || undefined}>
-                <i>{progress.cutout ? <Check size={40} strokeWidth={1.5} aria-label="끝" /> : '01'}</i><b>사람만 오려 내기</b><span>기기 안 · 얼굴 그대로</span>
-              </li>
+              {ai ? (
+                <li data-done={progress.photo || undefined}>
+                  <i>{progress.photo ? <Check size={40} strokeWidth={1.5} aria-label="끝" /> : '01'}</i><b>2046년 현장 사진</b><span>AI 사진 기자 · 얼굴 그대로</span>
+                </li>
+              ) : (
+                <li data-done={progress.cutout || undefined}>
+                  <i>{progress.cutout ? <Check size={40} strokeWidth={1.5} aria-label="끝" /> : '01'}</i><b>사람만 오려 내기</b><span>기기 안 · 얼굴 그대로</span>
+                </li>
+              )}
               <li data-done={progress.story || undefined}>
                 <i>{progress.story ? <Check size={40} strokeWidth={1.5} aria-label="끝" /> : '02'}</i>
-                <b>{ai ? 'AI 기자 기사' : '대답으로 기사'}</b><span>{ai ? '대답 셋만 · 사진은 안 보내요' : '미리 쓴 틀 · 기기 안'}</span>
+                <b>{ai ? 'AI 기자 기사' : '대답으로 기사'}</b><span>{ai ? '고른 대답 셋으로' : '미리 쓴 틀 · 기기 안'}</span>
               </li>
               <li><i>03</i><b>신문 1면 짜기</b><span>4×6 사진 크기</span></li>
             </ol>

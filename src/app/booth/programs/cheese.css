@@ -316,3 +316,26 @@
 .pg[data-cheese][data-site='funground'] .ch-actions .pg-btn { min-height: 85px; height: 85px; font: 900 35px/1 var(--pgf-text); }
 .pg[data-cheese][data-site='funground'] .ch-consent { font-size: 16px; }
 .pg[data-cheese][data-site='funground'] .ch-screen .ch-app-body { padding-bottom: 50px; }
+
+/* 펀그라운드 별내 프레임 넷(2026-12-08 사용자 지시 — 로고 · 받기 QR) — 한 줄을 칸 폭에 맞춰 크게, 아래에 안내 한 줄. 장수 고르기는 없다 */
+.pg[data-cheese][data-site='funground'] .ch-screen .ch-frame-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.pg[data-cheese][data-site='funground'] .ch-frame-note { margin: 18px 0 0; padding-top: 12px; border-top: 1px solid #111111; color: #111111; font: 600 15px/1.5 var(--pgf-text); letter-spacing: -0.02em; word-break: keep-all; }
+/* 프레임 아래 「받는 방법」 세 줄(2026-12-08 사용자 지시 — 다시 찍기 위 빈 자리를 채운다). 칸의 남은 높이를 세 줄이 나눠 쓴다 */
+.pg[data-cheese][data-site='funground'] .ch-screen .ch-app-frames { display: flex; flex-direction: column; }
+.pg[data-cheese][data-site='funground'] .ch-fg-how {
+  flex: 1 1 auto; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); margin: 18px 0 0; padding: 0; list-style: none; border-top: 2px solid #111111;
+}
+.pg[data-cheese][data-site='funground'] .ch-fg-how li {
+  display: grid; grid-template-columns: 56px 128px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 0; border-bottom: 1px solid #111111;
+  color: #111111; letter-spacing: -0.02em; word-break: keep-all;
+}
+.pg[data-cheese][data-site='funground'] .ch-fg-how b { font: 400 34px/1 var(--pgf-head); color: #111111; }
+.pg[data-cheese][data-site='funground'] .ch-fg-how strong { font: 900 19px/1.2 var(--pgf-text); }
+.pg[data-cheese][data-site='funground'] .ch-fg-how span { color: #3a3a3a; font: 600 15px/1.45 var(--pgf-text); }
+/* 인쇄하기 · QR로 받기 — 모니터 화면(베젤) 안, 다시 찍기 옆 한 줄(2026-12-08 사용자 지시). 무대 오른쪽 아래 자리(.ch-take)는 쓰지 않는다 */
+.pg[data-cheese][data-site='funground'] .ch-screen .ch-app-body { padding-bottom: 14px; }
+.pg[data-cheese][data-site='funground'] .ch-screen .ch-app-foot { gap: 10px; }
+.pg[data-cheese][data-site='funground'] .ch-screen .ch-app-foot .pg-btn { min-height: 60px; height: 60px; }
+.pg[data-cheese][data-site='funground'] .ch-screen .ch-app-foot .ch-fg-take { flex: 1 1 0; justify-content: center; padding: 0 12px; font-size: 22px; }
+.pg[data-cheese][data-site='funground'] .ch-screen .ch-app-foot .ch-go.ch-fg-take { background: #111111; color: #ffffff; border: 2px solid #111111; }
+.pg[data-cheese][data-site='funground'] .ch-screen .ch-app-foot .ch-line.ch-fg-take { background: #ffffff; color: #111111; border: 2px solid #111111; }

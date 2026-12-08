@@ -16,6 +16,7 @@
 
 import type { ColorMeasure } from './garment-core'
 import type { GarmentWorkerRequest, GarmentWorkerResponse } from './garment.worker'
+import { isFungroundSite } from '@/lib/funground/demo'
 
 export type { ColorMeasure }
 
@@ -45,6 +46,8 @@ export interface GarmentPrep {
   maskUrl(): Promise<string>
   /** 진단용 — 옷·배경을 회색으로 지우고 얼굴 둘레만 자른 사진(data: JPEG)과 피부·머리카락 색. 얼굴을 못 찾았으면 없다 */
   focus?: ColorFocus
+  /** 펀그라운드 「옷 입혀 보기」 — AI 사진 위에 원본 얼굴을 다시 얹을 마스크(blob: PNG, 사진 계산 크기 width × height). 얼굴을 못 찾았으면 없다 */
+  faceMask?: string
 }
 
 /** 퍼스널 컬러 진단(AI)에 원본 대신 보내는 것 — 옷 색이 진단을 끌고 가지 않게 */
@@ -243,7 +246,8 @@ let current: { key: string; promise: Promise<GarmentPrep>; urls: string[]; gener
 let generation = 0
 
 /** 이 사진의 옷 마스크를 계산한다. 같은 사진이면 계산 중이거나 끝난 것을 그대로 돌려준다(한 장만 기억) */
-export function prepareGarment(photo: string): Promise<GarmentPrep> {
+/** opts.faceMask — 원본 얼굴을 다시 얹을 마스크도(기본: 펀그라운드 노트북판 주소일 때). 같은 사진이면 처음 부른 설정 그대로 */
+export function prepareGarment(photo: string, opts: { faceMask?: boolean } = {}): Promise<GarmentPrep> {
   if (current?.key === photo) return current.promise
   releaseGarment()
   // 모델을 아직 다 받지 못했다 — 기다리지 않고 바로 드레이프로(손님 진행 중에는 받지 않는다)
@@ -251,7 +255,7 @@ export function prepareGarment(photo: string): Promise<GarmentPrep> {
   const gen = ++generation
   const urls: string[] = []
   const started = Date.now()
-  const promise = build(photo, urls, gen, started).catch((error) => {
+  const promise = build(photo, urls, gen, started, opts.faceMask ?? isFungroundSite()).catch((error) => {
     console.warn('[garment] 옷 영역을 만들지 못했습니다:', error)
     return failedPrep()
   })
@@ -289,7 +293,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-async function build(photo: string, urls: string[], gen: number, started: number): Promise<GarmentPrep> {
+async function build(photo: string, urls: string[], gen: number, started: number, wantFace: boolean): Promise<GarmentPrep> {
   const [, img] = await Promise.all([ensureWorker(), loadImage(photo)])
   if (gen !== generation) throw new Error('superseded')
   const scale = Math.min(1, WORK_EDGE / Math.max(img.naturalWidth, img.naturalHeight))
@@ -304,7 +308,7 @@ async function build(photo: string, urls: string[], gen: number, started: number
   const pixels = ctx.getImageData(0, 0, W, H).data.buffer
   // 엔진 준비에 쓴 시간을 빼고 남은 만큼만 기다린다
   const left = Math.max(5_000, PREPARE_TIMEOUT_MS - (Date.now() - started))
-  const res = await call({ type: 'prepare', key: gen, width: W, height: H, pixels, minCoverage: MIN_COVERAGE }, left, [pixels])
+  const res = await call({ type: 'prepare', key: gen, width: W, height: H, pixels, minCoverage: MIN_COVERAGE, faceMask: wantFace }, left, [pixels])
   if (gen !== generation) throw new Error('superseded')
   const coverage = res.coverage ?? 0
   const status: GarmentStatus = res.status ?? 'failed'
@@ -341,5 +345,11 @@ async function build(photo: string, urls: string[], gen: number, started: number
     if (image) focus = { image, measure: res.measure }
   }
 
-  return { status, coverage, width: W, height: H, render, maskUrl: () => toUrl({ type: 'mask', key: gen }), focus }
+  let faceMask: string | undefined
+  if (res.faceMask) {
+    faceMask = URL.createObjectURL(res.faceMask)
+    urls.push(faceMask)
+  }
+
+  return { status, coverage, width: W, height: H, render, maskUrl: () => toUrl({ type: 'mask', key: gen }), focus, faceMask }
 }

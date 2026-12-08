@@ -23,9 +23,11 @@ import { fgWithPrintQr } from '@/lib/funground/fg-card'
 import { FgPrintOverlayLazy } from '@/components/funground/FgResultSheet'
 import { pickCareerCombo } from '@/lib/funground/career-combos'
 import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
+import { FG_MIN_LOADING_MS } from '@/lib/funground/demo'
 import { loadVision, photoCanvas, preloadVision } from '../kx-vision'
 import { CAREERS, CAREER_INTERESTS, CAREER_QUESTIONS, CAREER_TOTAL, MBTI_TYPES, exploreCareers, mbtiLetters, type CareerAxis, type CareerInterest, type CareerResult, type FaceTrait, type MbtiType } from './data'
 import { readFace, type FaceReading } from './face'
+import { FgCareerGrid, useFgCareerLooks, useFgLookModel } from './FgCareerLooks'
 import { CAREER_TEXT, type CareerText } from './text'
 import './career.css'
 
@@ -269,6 +271,9 @@ export default function CareerMode() {
   const [printing, setPrinting] = useState(false)
   /** AI 분석 — 결과에 붙는 풀이(실패·건너뛰기면 null) */
   const [analysis, setAnalysis] = useState<CareerAiAnalysis | null>(null)
+  // 펀그라운드 — 결과 왼쪽 2×2 「직업 모습」(지금의 나 + 추천 직업 셋을 입은 나). AI 풀이를 시작할 때 만들기 시작한다
+  const { looks: fgLooks, start: startFgLooks } = useFgCareerLooks()
+  useFgLookModel(fgTheme)
   const aiRun = useRef(0)
   const cam = useKxCamera(step === 'face' && !shot)
   const QUESTIONS_FROM = 2
@@ -306,9 +311,11 @@ export default function CareerMode() {
       careers: result.careers.map((id) => ({ name: t.careers[id].name, desc: t.careers[id].desc })),
       first: t.careers[top].first,
       date: new Date(),
+      // 결과 왼쪽 2×2 「직업 모습」을 카드 사진 칸에도(2026-12-08 사용자 지시)
+      looks: result.careers.map((id) => { const look = fgLooks[id]; return look?.status === 'ready' ? look.url : null }),
     })
     return image
-  }, [result, t, analysis, facePhoto, mbti])
+  }, [result, t, analysis, facePhoto, mbti, fgLooks])
   const build = useCallback(async (): Promise<KxShareFile[]> => {
     if (!result) throw new Error('결과가 없습니다')
     if (fgTheme) {
@@ -321,9 +328,11 @@ export default function CareerMode() {
   /** AI 분석 — 규칙이 고른 직업 셋과 답·관상 사진(있으면)을 보내 풀이를 받는다. 실패하거나 건너뛰면 풀이 없이 결과로 */
   const analyze = useCallback(async (photo: string | null, faceTraits: FaceTrait[]) => {
     const run = ++aiRun.current
+    const started = Date.now()
     setAnalysis(null)
     setStep('ai')
     const r = exploreCareers(picks, answers.map((a) => a ?? 0), mbti, faceTraits)
+    if (fgTheme && photo) startFgLooks(photo, r.careers)
     try {
       // 펀그라운드 — 사진은 AI 풀이에 보내지 않고(사진 속 외모 · 옷 · 표정을 말하지 않게), 관상은 기기가 읽은 인상의 풀이 문장만 「재미로 보는 인상」으로 보낸다
       const small = photo && !fgTheme ? (await photoCanvas(photo, 768)).toDataURL('image/jpeg', 0.85) : null
@@ -343,8 +352,11 @@ export default function CareerMode() {
     } catch (error) {
       console.error('[kiosk] 직업 탐색 AI 분석 실패:', error)
     }
+    // 펀그라운드 — AI 분석 화면을 일부러 최소 10초(2026-12-08 사용자 지시, 6종 같이)
+    const hold = fgTheme ? FG_MIN_LOADING_MS - (Date.now() - started) : 0
+    if (hold > 0) await new Promise((resolve) => window.setTimeout(resolve, hold))
     if (run === aiRun.current) setStep('result')
-  }, [picks, answers, mbti, lang, t, fgTheme])
+  }, [picks, answers, mbti, lang, t, fgTheme, startFgLooks])
 
   /** 관상 — 찍은 사진에서 인상을 읽는다. 읽는 동안 특징점이 찍히는 것을 잠깐 보여 준 뒤 AI 분석으로 */
   const read = useCallback(async (photo: string) => {
@@ -581,7 +593,8 @@ export default function CareerMode() {
   )
   const cluesPart = (
     <>
-      {hasClues && (
+      {/* 펀그라운드 노트북판은 「나를 읽은 단서」 상자를 뺀다(2026-12-08 사용자 지시) — AI 풀이가 그 자리까지 쓴다 */}
+      {hasClues && !fgTheme && (
         <button type="button" className="crr-clues" onClick={() => setCluesOpen(true)}>
           <ScanFace size={30} strokeWidth={1.7} aria-hidden="true" />
           <span><em>{t.clues}</em><b>{[mbti, ...traits.slice(0, 2).map((trait) => t.traits[trait][0])].filter(Boolean).join(' · ')}</b></span>
@@ -625,9 +638,13 @@ export default function CareerMode() {
         // 노트북 가로 화면 — 왼쪽은 나에 대한 풀이, 오른쪽은 탐색해 볼 직업과 받기
         <div className="crr-pc-cols">
           {fgTheme && (
-            <figure className="crr-fg-photo">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={facePhoto ?? '/assets/booth-programs/funground-editorial/next-hero.webp'} alt="" draggable={false} />
+            <figure className="crr-fg-photo" data-grid={facePhoto ? '' : undefined}>
+              {facePhoto ? (
+                <FgCareerGrid photo={facePhoto} careers={result.careers} looks={fgLooks} nameOf={(id) => t.careers[id].name} />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src="/assets/booth-programs/funground-editorial/next-hero.webp" alt="" draggable={false} />
+              )}
               <figcaption>{result.axes.slice(0, 2).map((axis) => t.axes[axis]).join(' × ')}</figcaption>
             </figure>
           )}
@@ -678,7 +695,7 @@ export default function CareerMode() {
       {/* 펀그라운드 — 6종 같은 인쇄 미리보기 · QR 창(FgResultSheet, 2026-12-08 UX 점검 #5) */}
       {fgPrinting && result && (
         <FgPrintOverlayLazy
-          program="next" cacheKey={`next|${shareKey}`}
+          program="next" cacheKey={`next|${shareKey}|${result.careers.map((id) => fgLooks[id]?.status ?? '').join()}`}
           make={async () => {
             const image = await drawFgCareer()
             return { image, label: 'AI 미래 직업 탐색 카드', fileName: 'funground-career', printer: 'photo', withQr: (url) => fgWithPrintQr(url, drawFgCareer) }

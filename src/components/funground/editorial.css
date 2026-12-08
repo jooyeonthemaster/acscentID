@@ -50,6 +50,8 @@
 /* ── 위 막대(높이 96 · 아래 1px 선) ── */
 .fge-top { position: relative; z-index: 5; display: flex; flex: none; align-items: center; gap: 36px; height: 96px; padding: 0 40px 0 44px; border-bottom: 1px solid #111111; background: #ffffff; }
 .fge-logo { font-family: var(--fge-display); font-size: 56px; line-height: 1; letter-spacing: 0; color: #111111; white-space: nowrap; }
+/* 로고 그림(2026-12-08) — 막대 96px 안에 66px(아래 「펀그라운드 별내」까지) */
+.fge-logo > img { display: block; width: auto; height: 66px; }
 .fge-rule { flex: 1; height: 1px; background: #111111; }
 .fge-steps { display: flex; gap: 44px; margin: 0; padding: 0; list-style: none; }
 .fge-steps li { position: relative; font-family: var(--fge-display); font-size: 52px; line-height: 1; color: #bdbdbd; }

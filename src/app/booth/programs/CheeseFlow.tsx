@@ -10,7 +10,7 @@ import { ArrowRight, Camera, CameraOff, Check, Home, ImagePlus, Printer, Refresh
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
 import { fungroundWebcamOnly, isFungroundSite } from '@/lib/funground/demo'
-import { CHEESE_FRAMES, cheeseThumb, crop34, renderCheese, type CheeseFrame } from './cheese-print'
+import { CHEESE_FRAMES, cheeseFrames, cheeseThumb, crop34, loadCheeseLogo, renderCheese, type CheeseFrame } from './cheese-print'
 import { loadCanvasFonts } from './fonts'
 import { useCamera } from './use-camera'
 import type { FlowCtx } from './flow'
@@ -251,22 +251,30 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
   shots: HTMLCanvasElement[]; frameId: string; onFrame: (id: string) => void; copies: number; onCopies: (n: number) => void
   onRetake: () => void; onPrint: (order: CheeseOrder) => void
 }) {
-  const frame = CHEESE_FRAMES.find((f) => f.id === frameId) ?? CHEESE_FRAMES[0]
-  // 여덟 장을 한 번에 그려 둔다(글꼴을 받은 뒤) — 고를 때마다 다시 그리지 않게
-  const [sheets, setSheets] = useState<Record<string, { full: string; thumb: string }>>({})
+  // 펀그라운드 — 인쇄하기 · QR로 받기는 모니터 화면 안, 다시 찍기 옆(2026-12-08 사용자 지시 — 베젤 안으로)
+  const fgSite = useSyncExternalStore(subscribeNever, isFungroundSite, () => false)
+  // 펀그라운드는 펀그라운드 별내 프레임 넷(로고 · 받기 QR, 2026-12-08 사용자 지시) — 첫 칸(화이트)이 기본
+  const frames = cheeseFrames(fgSite)
+  const frame = frames.find((f) => f.id === frameId) ?? frames[0]
+  // 여덟 장을 한 번에 그려 둔다(글꼴 · 로고를 받은 뒤) — 고를 때마다 다시 그리지 않게.
+  // screen: 고르는 화면에 보일 그림(펀그라운드는 QR 자리 표시), full: 휴대폰으로 받는 그림(QR 없음)
+  const [sheets, setSheets] = useState<Record<string, { full: string; screen: string; thumb: string }>>({})
   useEffect(() => {
     let alive = true
-    void loadCanvasFonts().then(() => {
+    void Promise.all([loadCanvasFonts(), fgSite ? loadCheeseLogo() : null]).then(() => {
       if (!alive) return
-      const out: Record<string, { full: string; thumb: string }> = {}
-      for (const f of CHEESE_FRAMES) { const c = renderCheese(f, shots); out[f.id] = { full: c.toDataURL('image/jpeg', 0.92), thumb: cheeseThumb(c) } }
+      const out: Record<string, { full: string; screen: string; thumb: string }> = {}
+      for (const f of frames) {
+        const c = renderCheese(f, shots)
+        const full = c.toDataURL('image/jpeg', 0.92)
+        const shown = f.brand ? renderCheese(f, shots, null, { qrSlot: true }) : c
+        out[f.id] = { full, screen: f.brand ? shown.toDataURL('image/jpeg', 0.92) : full, thumb: cheeseThumb(shown) }
+      }
       setSheets(out)
     })
     return () => { alive = false }
-  }, [shots])
+  }, [shots, frames, fgSite])
   const preview = sheets[frame.id]
-  // 펀그라운드 — 인쇄하기 · QR로 받기를 다른 5종과 같은 자리(무대 오른쪽 아래)에 둔다(2026-12-08 사용자 지시). 모니터 속에는 장수 · 다시 찍기만
-  const fgSite = useSyncExternalStore(subscribeNever, isFungroundSite, () => false)
   const order = (print: boolean) => preview && onPrint({ sheet: preview.full, frame, shots, copies, print })
   /** 펀그라운드 브라우저(프린터 없음) — 인화 데스크 대신 6종 같은 인쇄 미리보기 · QR 창(2026-12-08 UX 점검 #1 · #5) */
   const [sheet, setSheet] = useState(false)
@@ -282,12 +290,12 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
       <div className="ch-app-body">
         <div className="ch-app-view">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {preview ? <img className="ch-app-sheet" src={preview.full} alt={`${frame.name} 프레임 미리보기`} /> : <span className="ch-sheet-wait" aria-hidden="true" />}
+          {preview ? <img className="ch-app-sheet" src={preview.screen} alt={`${frame.name} 프레임 미리보기`} /> : <span className="ch-sheet-wait" aria-hidden="true" />}
         </div>
         <section className="ch-app-sec ch-app-frames" aria-label="프레임">
           <h3>프레임 <b>{frame.name}</b></h3>
           <div className="ch-frame-grid" role="radiogroup" aria-label="프레임">
-            {CHEESE_FRAMES.map((f) => (
+            {frames.map((f) => (
               <button key={f.id} type="button" role="radio" aria-checked={f.id === frame.id} aria-label={f.name} onClick={() => onFrame(f.id)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <span className="ch-thumb">{sheets[f.id] ? <img src={sheets[f.id].thumb} alt="" width={240} height={360} /> : null}</span>
@@ -295,12 +303,30 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
               </button>
             ))}
           </div>
+          {/* 펀그라운드 — 프레임 아래 빈 자리를 「받는 방법」 세 줄로 채운다(2026-12-08 사용자 지시) */}
+          {fgSite && (
+            <ol className="ch-fg-how" aria-label="받는 방법">
+              <li><b>01</b><strong>프레임 고르기</strong><span>누르는 대로 왼쪽 미리보기가 바뀌어요</span></li>
+              <li><b>02</b><strong>인쇄하기</strong><span>4×6 사진 한 장 · 오른쪽 아래에 받기 QR이 들어가요</span></li>
+              <li><b>03</b><strong>QR로 받기</strong><span>휴대폰 카메라로 찍으면 저장 · 24시간 보관해요</span></li>
+            </ol>
+          )}
         </section>
         <div className="ch-app-foot">
-          <div className="ch-copies" role="radiogroup" aria-label="인화 장수">
-            {COPIES.map((n) => <button key={n} type="button" role="radio" aria-checked={copies === n} onClick={() => onCopies(n)}>{n}장</button>)}
-          </div>
+          {/* 펀그라운드는 장수를 고르지 않는다(한 장, 2026-12-08 사용자 지시) */}
+          {!fgSite && (
+            <div className="ch-copies" role="radiogroup" aria-label="인화 장수">
+              {COPIES.map((n) => <button key={n} type="button" role="radio" aria-checked={copies === n} onClick={() => onCopies(n)}>{n}장</button>)}
+            </div>
+          )}
           <button type="button" className="pg-btn ch-line" onClick={onRetake}><RotateCcw size={18} />다시 찍기</button>
+          {/* 펀그라운드 — 인쇄하기 · QR로 받기도 모니터 화면 안(베젤 안)에, 다시 찍기 옆으로(2026-12-08 사용자 지시) */}
+          {fgSite && (
+            <>
+              <button type="button" className="pg-btn ch-go ch-fg-take" disabled={!preview} onClick={() => take(true)}>인쇄하기</button>
+              <button type="button" className="pg-btn ch-line ch-fg-take" disabled={!preview} onClick={() => take(false)}>QR로 받기</button>
+            </>
+          )}
           {!fgSite && (
             <button type="button" className="pg-btn ch-go" disabled={!preview} onClick={() => order(true)}>
               <Printer size={20} /><span>{copies}장 인화</span>
@@ -309,12 +335,6 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
         </div>
       </div>
     </ScreenApp>
-    {fgSite && (
-      <div className="ch-take">
-        <button type="button" className="pg-btn ch-go" disabled={!preview} onClick={() => take(true)}>인쇄하기</button>
-        <button type="button" className="pg-btn ch-line" disabled={!preview} onClick={() => take(false)}>QR로 받기</button>
-      </div>
-    )}
     {sheet && printable && <FgPrintOverlay program="cheese" printable={printable} onClose={() => setSheet(false)} />}
     </>
   )

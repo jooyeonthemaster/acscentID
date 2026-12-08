@@ -33,15 +33,20 @@ export interface CareerPrintInput {
   ai?: boolean
   /** 앞에 붙는 아바타 스티커(흰 테두리 포함) — 없으면 스티커 없이 */
   sticker?: HTMLCanvasElement | null
+  /** 「직업 모습」(2026-12-08 사용자 지시) — careers 와 같은 차례로 그 직업을 입은 나(blob:/data:, 못 만들었으면 null).
+   *  하나라도 있으면 사진 칸을 2×2(지금의 나 · 01 · 02 · 03)로 나눈다. 못 만든 칸은 지금 사진 */
+  looks?: (string | null)[]
 }
 
 export async function drawCareerPrint(input: CareerPrintInput): Promise<string> {
-  const { photo, tags, mbti, combo, careers, first, date, ai = false, sticker = null } = input
+  const { photo, tags, mbti, combo, careers, first, date, ai = false, sticker = null, looks = [] } = input
   const fonts = fgCardFonts()
   const tagLine = [...tags.map((tag) => `#${tag}`), ...(mbti ? [mbti] : [])].join('  ')
   const sample = [tagLine, combo.title, combo.axes, ...combo.body, ...careers.flatMap((c) => [c.name, c.desc]), first,
     'AI 미래 직업 탐색 카드 재미로 보는 풀이 탐색해 볼 직업 첫 도전 재미로 보는 탐색이에요 별내 0123456789.·×—…#'].join(' ')
-  const [picture] = await Promise.all([photo ? fgLoadImage(photo).catch(() => null) : Promise.resolve(null), fgLoadCardFonts(fonts, sample)])
+  const load = (src: string | null | undefined) => (src ? fgLoadImage(src).catch(() => null) : Promise.resolve(null))
+  const [picture, lookPics] = await Promise.all([load(photo), Promise.all(looks.slice(0, 3).map(load)), fgLoadCardFonts(fonts, sample)])
+  const grid = Boolean(picture) && lookPics.some(Boolean)
 
   const card = new FgCard('next', fonts)
   const { ctx } = card
@@ -49,7 +54,21 @@ export async function drawCareerPrint(input: CareerPrintInput): Promise<string> 
   const TOP = card.head({ label: ai ? 'AI 미래 직업 탐색 카드' : '미래 직업 탐색 카드', title: 'NEXT!', sub: tagLine || '나의 관심으로 찾은 미래 직업', date })
 
   // ── 왼쪽 사진 + 축 조합 라벨 ──
-  card.photo(picture, M, TOP, PHOTO_W, PHOTO_H, {
+  if (grid) {
+    // 2×2 — 지금의 나 · 01 · 02 · 03(흰 틈 6px, 칸마다 왼쪽 위 검정 번호 띠)
+    const GAP = 6, cw = (PHOTO_W - GAP) / 2, chh = (PHOTO_H - GAP) / 2
+    const cells: [HTMLImageElement | null, string][] = [[picture, '지금의 나'], ...[0, 1, 2].map((i): [HTMLImageElement | null, string] => [lookPics[i] ?? picture, `${String(i + 1).padStart(2, '0')} ${careers[i]?.name ?? ''}`])]
+    cells.forEach(([pic, tag], i) => {
+      const x = M + (i % 2) * (cw + GAP), y = TOP + Math.floor(i / 2) * (chh + GAP)
+      card.photo(pic, x, y, cw, chh, { focusY: 0.35 })
+      card.font(900, 22)
+      const tw = Math.min(cw, ctx.measureText(tag).width + 24)
+      card.fill(i === 0 ? '#ffffff' : '#111111')
+      ctx.fillRect(x, y, tw, 40)
+      card.fill(i === 0 ? '#111111' : '#ffffff')
+      card.fitLine(tag, x + 12, y + 9, cw - 24, 22, 900, { min: 16, color: i === 0 ? '#111111' : '#ffffff' })
+    })
+  } else card.photo(picture, M, TOP, PHOTO_W, PHOTO_H, {
     focusY: 0.4,
     empty: () => {
       card.font(400, 170, fonts.display)

@@ -4,7 +4,7 @@
 //   1 꿈의 명함: 머리 / 왼쪽 AI 사진(2:3) · 오른쪽 직업 이름(+ 보라 밑줄) · 이름 쓰는 줄 · 장면 · 날짜 / 01~03 / 끝
 // 직업 설명은 여기 표(9~19세가 읽기 쉬운 말).
 // 사진 칸(2026-12-08 사용자 지적 「얼굴과 몸이 대부분 잘려서 들어간다」): 세로 AI 사진을 가로 칸에 꽉 채우면 얼굴 · 몸이 잘렸다 →
-//   얼굴을 찾아(face-detect.ts) 머리 위 ~ 허리까지가 칸 안에 다 들어오게 줄이고 가운데에 둔다. 칸이 남으면 같은 사진을 흐리게 깔아 채운다
+//   얼굴을 찾아(face-detect.ts) 사람을 칸 가운데에 둔다. 2026-12-08 사용자 지시(흐린 띠 싫다): 사진을 가로 4:3 으로 만들고 칸은 늘 꽉 채운다
 
 import { faceLandmarks } from '@/lib/booth/face-detect'
 import { FG_CARD_M, FG_CARD_W, FG_INK, FG_SOFT, FgCard, fgCardDate, fgCardFonts, fgLoadCardFonts, type FgRow } from '@/lib/funground/fg-card'
@@ -51,8 +51,8 @@ function drawSubject(card: FgCard, pic: HTMLImageElement | HTMLCanvasElement, bo
   const sw = pic instanceof HTMLImageElement ? pic.naturalWidth : pic.width
   const sh = pic instanceof HTMLImageElement ? pic.naturalHeight : pic.height
   const cover = Math.max(box.w / sw, box.h / sh)
-  const fit = Math.min(box.w / subject.w, box.h / subject.h)
-  const k = Math.min(cover, fit)
+  // 늘 칸을 꽉 채운다 — 흐린 띠 없이(2026-12-08 사용자 지시). 사진은 가로 4:3 으로 만들어(포스터 칸과 거의 같다) 명함 칸(2:3)은 사람 가운데로 양옆만 잘린다
+  const k = cover
   const dw = sw * k, dh = sh * k
   // 사람 가운데를 칸 가운데로(세로는 조금 위로) — 사진 끝이 칸 안으로 들어오지 않게 가능한 만큼만 민다
   const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, Math.min(lo, hi)), Math.max(lo, hi))
@@ -63,12 +63,6 @@ function drawSubject(card: FgCard, pic: HTMLImageElement | HTMLCanvasElement, bo
   dy = dh < box.h ? box.y + (box.h - dh) / 2 : clamp(dy, box.y + box.h - dh, box.y)
   ctx.save()
   ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip()
-  if (dw < box.w - 1 || dh < box.h - 1) {
-    const bk = cover * 1.08
-    ctx.filter = 'blur(28px) brightness(0.8)'
-    ctx.drawImage(pic, box.x + (box.w - sw * bk) / 2, box.y + (box.h - sh * bk) / 2, sw * bk, sh * bk)
-    ctx.filter = 'none'
-  }
   ctx.drawImage(pic, dx, dy, dw, dh)
   ctx.restore()
 }

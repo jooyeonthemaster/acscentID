@@ -68,8 +68,9 @@ const FUNGROUND_AGING_RULES = `AGE RULE (overrides anything above): many guests 
 /** 펀그라운드 생성에 붙이는 규칙 — 프로그램에 맞게 */
 export const fungroundRules = (programId: string) => (programId === 'timecapsule' ? FUNGROUND_AGING_RULES : FUNGROUND_RULES)
 
-const photo = (framing: string) =>
-  `PHOTOGRAPHY: professional quality, sharp focus on the eyes, light natural retouching that keeps skin texture, realistic adult body proportions, vertical 2:3 image that fills the entire frame edge to edge (no borders, frames, split panels or collage), ${framing}.`
+/** frame — 그림 모양(기본 세로 2:3). 펀그라운드 DREAM! 은 가로 4:3(인화 포스터 사진 칸이 가로라 — 2026-12-08 사용자 지시, image-models FUNGROUND_ASPECT) */
+const photo = (framing: string, frame = 'vertical 2:3') =>
+  `PHOTOGRAPHY: professional quality, sharp focus on the eyes, light natural retouching that keeps skin texture, realistic adult body proportions, ${frame} image that fills the entire frame edge to edge (no borders, frames, split panels or collage), ${framing}.`
 
 const pick = (program: ProgramDef, choices: Record<string, string>, group: string) => optionOf(program, group, choices[group])?.prompt ?? ''
 
@@ -207,7 +208,7 @@ export function buildProgramPrompt(program: ProgramDef, choices: Record<string, 
         `EDIT IMAGE 1 into a joyful career-day photo of the SAME real people ${c('job')}, ${c('moment')}.`,
         identityGroup(false), '',
         'UNIFORM RULES: real job clothing sized for each person as they are now (children stay children in kid-sized outfits) — no name tags, no letters, no numbers, no badges, no logos or emblems anywhere.',
-        photo('framed from the knees or waist up so every face is clearly visible, bright and hopeful lighting'), NO_TEXT,
+        photo('framed from the waist up so every face is clearly visible, the workplace scene filling the whole wide frame from edge to edge, bright and hopeful lighting', 'horizontal 4:3'), NO_TEXT,
       ].join('\n')
     default:
       throw new Error(`no prompt for ${program.id}`)

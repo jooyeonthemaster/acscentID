@@ -88,11 +88,25 @@ export function fgCardFonts(): FgCardFonts {
   return { sans, head, display, serif }
 }
 
-/** 쓸 글자로 글꼴을 받아 둔다(한자 글꼴은 글자 범위마다 나뉘어 있어 쓸 글자를 넘겨야 받는다) */
+/** 펀그라운드 별내 로고 그림(화면 위 막대와 같은 것 — FgStage FG_LOGO_SRC). 카드 머리 · 끝의 「FUN GROUND」 글자 대신(2026-12-08 사용자 지시) */
+export const FG_CARD_LOGO_SRC = '/assets/booth-demo/funground/logo.png'
+let logoJob: Promise<HTMLImageElement | null> | null = null
+let logoImage: HTMLImageElement | null = null
+/** 로고를 받아 둔다 — 못 받으면 글자 로고로 그린다 */
+export function fgLoadCardLogo(): Promise<HTMLImageElement | null> {
+  if (typeof window === 'undefined') return Promise.resolve(null)
+  logoJob ??= fgLoadImage(FG_CARD_LOGO_SRC).then((img) => (logoImage = img)).catch(() => { logoJob = null; return null })
+  return logoJob
+}
+/** 받아 둔 로고(없으면 null) */
+export const fgCardLogo = (): HTMLImageElement | null => logoImage
+
+/** 쓸 글자로 글꼴을 받아 둔다(한자 글꼴은 글자 범위마다 나뉘어 있어 쓸 글자를 넘겨야 받는다) · 로고 그림도 */
 export async function fgLoadCardFonts(f: FgCardFonts, sample: string, hanja = '') {
   try {
     await addFaces()
     await Promise.all([
+      fgLoadCardLogo(),
       ...[600, 700, 800, 900].map((w) => document.fonts.load(`${w} 32px ${f.sans}`, sample)),
       document.fonts.load(`400 72px ${f.head}`, sample),
       document.fonts.load(`400 72px ${f.display}`, 'FUNGROUNDFORTUNECOLORNEXTDREAM!0123456789'),
@@ -227,9 +241,16 @@ export class FgCard {
   /** 머리 — FUN GROUND · 별내 · 날짜 / 라벨 띠 / 큰 제목 / 한 줄. 다음 칸이 시작할 y(528)를 돌려준다 */
   head({ label, title, sub, date }: { label: string; title: string; sub: string; date: Date }): number {
     const { ctx, f } = this
-    this.font(400, 56, f.display)
-    this.fill(FG_INK)
-    ctx.fillText('FUN GROUND', M, 52)
+    const logo = fgCardLogo()
+    if (logo) {
+      // 로고 그림 — 높이 88(가로 약 400), 아래 굵은 선(136) 위에 위아래 여백을 맞춘다
+      const lh = 88
+      ctx.drawImage(logo, M, 24, Math.round((lh * logo.naturalWidth) / logo.naturalHeight), lh)
+    } else {
+      this.font(400, 56, f.display)
+      this.fill(FG_INK)
+      ctx.fillText('FUN GROUND', M, 52)
+    }
     this.font(700, 28)
     this.fill(FG_SOFT)
     ctx.textAlign = 'right'
@@ -415,15 +436,20 @@ export class FgCard {
       this.rule(lx, fy - 24, W - M - lx, 2)
     }
     const noteW = this.label(note, lx, fy, 30, 18, 50) + (lx - M)
+    const logo = fgCardLogo()
     this.font(400, 34, f.display)
-    const markW = ctx.measureText('FUN GROUND').width
-    // 스티커가 제자리(오른쪽 끝)를 가리면 뺀다 — 머리에 FUN GROUND 가 있다
+    const markH = 50
+    const markW = logo ? Math.round((markH * logo.naturalWidth) / logo.naturalHeight) : ctx.measureText('FUN GROUND').width
+    // 스티커가 제자리(오른쪽 끝)를 가리면 뺀다 — 머리에 로고가 있다
     if (this.limit(fy, fy + 50) >= W - M && W - M - markW > M + noteW + 24) {
       const right = W - M
-      this.fill(FG_INK)
-      ctx.textAlign = 'right'
-      ctx.fillText('FUN GROUND', right, fy + 8)
-      ctx.textAlign = 'left'
+      if (logo) ctx.drawImage(logo, right - markW, fy, markW, markH)
+      else {
+        this.fill(FG_INK)
+        ctx.textAlign = 'right'
+        ctx.fillText('FUN GROUND', right, fy + 8)
+        ctx.textAlign = 'left'
+      }
     }
   }
 

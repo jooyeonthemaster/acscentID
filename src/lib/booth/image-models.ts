@@ -133,14 +133,20 @@ export interface GeneratedImage {
  * 펀그라운드 데모 AI 사진 한 장 — 프로그램의 첫 모델(Seedream) → 실패 · 시간 초과면 예비 모델(Gemini 2.5 Flash Image).
  * 첫 시도 60초 · 예비 45초(라우트 maxDuration 120초 안). 데모 상한(하루 · 1분)은 부르는 쪽(라우트)이 먼저 센다.
  */
+/** 펀그라운드 프로그램별 그림 비율(없으면 세로 2:3) — DREAM! 은 가로 4:3: 인화 포스터 사진 칸(1072×770)이 가로라 세로 사진은 양옆이 흐린 띠로 남았다(2026-12-08 사용자 지시) */
+const FUNGROUND_ASPECT: Partial<Record<ProgramId, ImageAspect>> = { dream: '4:3' }
+
 export async function generateFungroundImage(programId: ProgramId, prompt: string, photos: string[], label: string): Promise<GeneratedImage> {
   if (!fungroundImageConfigured()) throw new IdolError('펀그라운드 데모용 AI 키가 아직 설정되지 않았어요.', 503)
   const primary = FUNGROUND_PRIMARY[programId] ?? FALLBACK_IMAGE_MODEL
   return generateWithModels({
     key: { value: fungroundKey(), title: "AC'SCENT photobooth funground" }, log: 'funground-image',
-    attempts: [[primary, 60_000], [FALLBACK_IMAGE_MODEL, 45_000]], prompt, photos, label,
+    attempts: [[primary, 60_000], [FALLBACK_IMAGE_MODEL, 45_000]], prompt, photos, label, aspect: FUNGROUND_ASPECT[programId],
   })
 }
+
+/** 요청하는 그림 비율 — 부스 인화는 2:3 · 3:2, COLOR! 옷 입히기는 찍은 사진 비율 그대로(구도를 지켜야 원본 얼굴을 다시 얹을 수 있다) */
+export type ImageAspect = '2:3' | '3:2' | '3:4' | '4:3' | '9:16' | '16:9' | '1:1'
 
 /**
  * 모델 순서대로 한 장 — 실패 · 시간 초과면 다음 모델. 받은 그림은 JPEG(긴 변 1800 이하)로.
@@ -154,7 +160,7 @@ export async function generateWithModels({ key, log, attempts, prompt, photos, l
   prompt: string
   photos: string[]
   label: string
-  aspect?: '2:3' | '3:2'
+  aspect?: ImageAspect
 }): Promise<GeneratedImage> {
   if (!photos.length || photos.some((p) => !isDataImage(p) || p.length > 3_000_000)) throw new IdolError('사진 형식이 올바르지 않아요.', 400)
   const started = Date.now()
@@ -212,3 +218,66 @@ const FUNGROUND_AVATAR_PROMPT = [
   'Background: completely plain pure white (#FFFFFF), nothing else — no ground, no shadow under the feet, no text, no letters, no border, no frame, no sticker outline.',
   'Center the character with generous empty white margin on every side.',
 ].join(' ')
+
+/**
+ * 펀그라운드 COLOR! 결과 「옷 입혀 보기」(2026-12-08 사용자 지시) — 찍은 사진의 옷만 고른 퍼스널 컬러 옷으로 바꾼다.
+ * 시험(design-review/color-outfit-test-20261208, 가상 4명 · 2~70대): Seedream ArcFace 0.96~0.97 · 색이 가장 정확 · 10~12초 · $0.018,
+ * 찍은 사진 비율로 요청하면 구도가 그대로라 화면이 원본 얼굴을 그대로 다시 얹는다(ColorReport · garment face mask).
+ * 실패하면 Seedream 한 번 더. 키는 펀그라운드 키만.
+ */
+export async function generateFungroundOutfit(photo: string, color: { hex: string; name: string | null }, aspect: ImageAspect, label: string): Promise<GeneratedImage> {
+  if (!fungroundImageConfigured()) throw new IdolError('펀그라운드 데모용 AI 키가 아직 설정되지 않았어요.', 503)
+  return generateWithModels({
+    key: { value: fungroundKey(), title: "AC'SCENT funground color outfit" }, log: 'funground-outfit',
+    attempts: [['seedream-5-flash', 40_000], ['seedream-5-flash', 40_000]], prompt: fungroundOutfitPrompt(color), photos: [photo], label, aspect,
+  })
+}
+
+export function fungroundOutfitPrompt({ hex, name }: { hex: string; name: string | null }): string {
+  const color = name ? `"${name}" (${hex})` : hex
+  return [
+    `Edit this photo. Change ONLY the clothing: dress the person in a natural, well-fitting, everyday outfit that suits their age, whose main top garment is the color ${color}.`,
+    'The garment color must clearly and accurately read as that color.',
+    "Keep the person's face, facial features, expression, skin tone, hair, glasses, head position and size, body pose, camera framing, crop, background and lighting exactly the same as the input photo — the same person, not a look-alike.",
+    'Keep the same age — children must stay children.',
+    'Photorealistic, same camera and lens, natural fabric texture, folds and shadows consistent with the original lighting. No accessories, text, logos or patterns.',
+  ].join(' ')
+}
+
+/**
+ * 펀그라운드 NEXT! 결과 「직업 모습」(2026-12-08 사용자 지시) — 추천 직업 셋을 찍은 사진의 나에게 입힌다(옷차림 + 일터 배경).
+ * 시험(design-review/career-look-test-20261208, 가상 3명 · 2~70대 × 직업 8장): 얼굴 · 머리 · 안경 그대로, 옷 · 일터만 자연스럽게 바뀜.
+ * 옷 입혀 보기와 같이 찍은 사진 비율로 요청하고, 화면이 원본 얼굴을 다시 얹는다. 실패하면 Seedream 한 번 더. 키는 펀그라운드 키만.
+ */
+export async function generateFungroundCareerLook(photo: string, prompt: string, aspect: ImageAspect, label: string): Promise<GeneratedImage> {
+  if (!fungroundImageConfigured()) throw new IdolError('펀그라운드 데모용 AI 키가 아직 설정되지 않았어요.', 503)
+  return generateWithModels({
+    key: { value: fungroundKey(), title: "AC'SCENT funground career look" }, log: 'funground-career-look',
+    attempts: [['seedream-5-flash', 40_000], ['seedream-5-flash', 40_000]], prompt, photos: [photo], label, aspect,
+  })
+}
+
+/**
+ * 펀그라운드 FUTURE NEWS! 「현장 사진」(2026-12-08 사용자 지시) — 찍은 사진(1~4명)을 2046년 그 꿈을 이룬 보도 현장 사진으로.
+ * 시험(design-review/news-photo-test-20261208, 가상 4장 · 둘이 찍은 사진 포함): 취재진 · 환호 · 꽃가루까지 현장감, ArcFace 0.92~0.94(사람을 조금 당겨 찍어 원본 얼굴은 얹지 않는다).
+ * 11~14초 · $0.018. 실패하면 Seedream 한 번 더, 그래도 안 되면 화면이 예전 방식(오려 낸 사람 + 장면 그림)으로. 키는 펀그라운드 키만.
+ */
+export async function generateFungroundNewsPhoto(photo: string, prompt: string, aspect: ImageAspect, label: string): Promise<GeneratedImage> {
+  if (!fungroundImageConfigured()) throw new IdolError('펀그라운드 데모용 AI 키가 아직 설정되지 않았어요.', 503)
+  return generateWithModels({
+    key: { value: fungroundKey(), title: "AC'SCENT funground news photo" }, log: 'funground-news-photo',
+    attempts: [['seedream-5-flash', 40_000], ['seedream-5-flash', 40_000]], prompt, photos: [photo], label, aspect,
+  })
+}
+
+/**
+ * 펀그라운드 FORTUNE! 결과 「일간 풍경 + 행운색 옷」(2026-12-08 사용자 결정) — 찍은 사진의 나를 일간 풍경 속 행운색 옷으로.
+ * 시험(design-review/fortune-look-test-20261208): 얼굴 그대로, 10~14초 · $0.018. 구도를 지켜 화면이 원본 얼굴을 다시 얹는다. 키는 펀그라운드 키만.
+ */
+export async function generateFungroundFortuneLook(photo: string, prompt: string, aspect: ImageAspect, label: string): Promise<GeneratedImage> {
+  if (!fungroundImageConfigured()) throw new IdolError('펀그라운드 데모용 AI 키가 아직 설정되지 않았어요.', 503)
+  return generateWithModels({
+    key: { value: fungroundKey(), title: "AC'SCENT funground fortune look" }, log: 'funground-fortune-look',
+    attempts: [['seedream-5-flash', 40_000], ['seedream-5-flash', 40_000]], prompt, photos: [photo], label, aspect,
+  })
+}

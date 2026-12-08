@@ -23,6 +23,7 @@ import { loadImage } from './video'
 import { FUNGROUND_SITE, fungroundWebcamOnly, isFungroundSite } from '@/lib/funground/demo'
 import { FgeOptions, FgeResult, useFgEditorial, type FgeArt } from './funground-editorial'
 import { FgPrintOverlay } from '@/components/funground/FgResultSheet'
+import { FG_MIN_LOADING_MS } from '@/lib/funground/demo'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { HousingAsk, HousingCapture, HousingMaking, HousingResult, HousingSave } from './HousingScreens'
 import { HAND_STATE_TEXT, HandTrack, PalmGuide, type HandState } from './hand-track'
@@ -342,14 +343,16 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
         sub={done ? '마음에 들면 다음으로, 아니면 다시 찍을 수 있어요' : program.capture.hint}
         eyebrow={need > 1 ? `${shots.filter(Boolean).length} / ${need}` : fge ? '02 / 촬영' : undefined}
       />
-      {fge && count !== null && <b className="pgf-count" aria-hidden="true">{count || '찰칵'}</b>}
+      {/* 펀그라운드 — 큰 숫자만(0 이 되는 순간의 큰 「찰칵」은 뺐다, 2026-12-08 사용자 지시) */}
+      {fge && count !== null && <b className="pgf-count" aria-hidden="true">{count || ''}</b>}
       {track === 'hand' && !done && camera.state === 'ready' && handState && <p className="pg-hand-state" data-state={handState} role="status"><i aria-hidden="true" />{HAND_STATE_TEXT[handState]}</p>}
       {camInPanel && visual}
       {faceWarning && <p className="pg-warn" role="alert"><AlertTriangle size={18} aria-hidden="true" />{faceWarning}</p>}
       {error && <p className="pg-error-text" role="alert">{error}</p>}
       {!done ? (
         <>
-          {!video && !consentRows && (
+          {/* 펀그라운드 — 타이머 고르기 · 휴대폰 사진 가져오기 없이 「촬영하기」 하나(다른 다섯 프로그램과 같이, 2026-12-08 사용자 지시). 타이머는 3초 */}
+          {!video && !consentRows && !fge && (
             <div className="pg-timer" role="radiogroup" aria-label="타이머">
               {([3, 5] as const).map((s) => (
                 <button key={s} type="button" role="radio" aria-checked={delay === s} disabled={count !== null} onClick={() => setDelay(s)}><Timer size={18} />{s}초 타이머</button>
@@ -391,9 +394,11 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
             <button type="button" className="pg-btn pg-btn--accent pg-btn--shoot" onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consentOk}>
               <Camera size={30} />{count !== null ? `${count || '찰칵'}…` : !fge && ((program.capture.people === 2 && need === 1) || program.capture.group) ? '함께 촬영하기' : '촬영하기'}
             </button>
-            <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null || !consentOk}>
-              <ImagePlus size={20} />{need > 1 ? '사진 두 장 가져오기' : '휴대폰 사진 가져오기'}
-            </button>
+            {!fge && (
+              <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null || !consentOk}>
+                <ImagePlus size={20} />{need > 1 ? '사진 두 장 가져오기' : '휴대폰 사진 가져오기'}
+              </button>
+            )}
           </>}
           {!consentOk && <p className="pg-muted">촬영하려면 위 동의를 눌러 주세요.</p>}
         </>
@@ -480,6 +485,8 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
     const abort = new AbortController()
     ctx.setBusy(true)
     setError(null); setStage(0)
+    // 펀그라운드 — 만드는 화면을 일부러 최소 10초(2026-12-08 사용자 지시: 6종 모두, 너무 빨리 끝나면 제대로 만들었는지 미덥다)
+    const started = Date.now()
     ;(async () => {
       try {
         // MOVE IN!(2026-12-07 사용자 결정 1안) — AI 가 사람을 다시 그리지 않게, 찍은 사진에서 사람만 오려 고른 집 배경에 얹은 사진을 보낸다.
@@ -514,6 +521,8 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
           : [renderProgramPrint(program, 0, input), renderProgramPrint(program, 1, input)]
         // 인쇄본은 폰 저장 주소가 나온 뒤 QR 을 넣어 다시 그린다(폰으로 받는 그림은 QR 없는 처음 그림)
         const withQr = dreamInput ? (url: string) => fgWithPrintQr(url, () => renderDreamPrints(dreamInput)) : undefined
+        const hold = isFungroundSite() ? FG_MIN_LOADING_MS - (Date.now() - started) : 0
+        if (hold > 0) await new Promise((resolve) => window.setTimeout(resolve, hold))
         if (!abort.signal.aborted) doneRef.current({ image, prints, comment, withQr })
       } catch (cause) {
         if (abort.signal.aborted) return

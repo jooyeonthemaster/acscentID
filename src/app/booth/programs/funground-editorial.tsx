@@ -9,6 +9,7 @@ import { Check, RotateCcw, Sparkles } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 import type { ProgramDef, ProgramId } from '@/lib/booth/programs/catalog'
 import { isFungroundSite } from '@/lib/funground/demo'
+import { FG_LOGO_SRC } from '@/components/funground/FgStage'
 
 const ART = '/assets/booth-programs/funground-editorial'
 
@@ -81,7 +82,8 @@ export function FgeArrow() {
 export function FgeTopBar({ step, onHome }: { step: 1 | 2 | 3; onHome: () => void }) {
   return (
     <header className="pgf-top">
-      <span className="pgf-logo" aria-label="FUN GROUND 별내">FUN GROUND</span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <span className="pgf-logo"><img src={FG_LOGO_SRC} alt="FUN GROUND 펀그라운드 별내" /></span>
       <span className="pgf-rule" aria-hidden="true" />
       <ol className="pgf-steps" aria-label="단계">
         {([1, 2, 3] as const).map((n) => (

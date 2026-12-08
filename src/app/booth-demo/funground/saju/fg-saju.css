@@ -237,3 +237,14 @@
 .fgsj-bar-pct { font: 800 28px/1 var(--fge-text); }
 .fg-stage[data-fgv] .fgsj-bar-pct { font-size: 22px; }
 .fgsj-bars > li[data-me] .fgsj-bar-pct { color: #111111; }
+
+/* A안 결과 왼쪽 「일간 풍경 + 행운색 옷」(2026-12-08) — 받으면 찍은 사진 위로 스며든다(3:4 그림을 4:5 칸에 cover). 받는 동안은 작은 띠 */
+.fgsj-rphoto > img.fgsj-rlook { position: absolute; inset: 0; animation: fgsj-look-in .8s ease both; }
+.fgsj-rlook-wait {
+  position: absolute; left: 24px; top: 24px; z-index: 2; padding: 10px 16px; background: #111111; color: #ffffff;
+  font: 800 24px/1.2 var(--fge-text, 'FG Pretendard', Pretendard, sans-serif); letter-spacing: -0.02em;
+}
+.fgsj-rlook-wait::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: fgsj-look-dots 1.2s steps(4) infinite; }
+.fgsj-rphoto > .fgsj-rtag { z-index: 3; }
+@keyframes fgsj-look-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fgsj-look-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }

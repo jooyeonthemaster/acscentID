@@ -27,6 +27,7 @@ html[data-site='funground'] body { background: #ffffff; }
 .fgpc-top { position: fixed; top: 0; left: 0; z-index: 70; }
 html[data-site='funground'] .fgpc-top .fge-top { gap: 26px; height: var(--fgpc-top); padding: 0 28px 0 32px; font-family: var(--fge-text); }
 html[data-site='funground'] .fgpc-top .fge-logo { font-size: 40px; }
+html[data-site='funground'] .fgpc-top .fge-logo > img { height: 47.7px; }
 html[data-site='funground'] .fgpc-top .fge-steps { gap: 32px; }
 html[data-site='funground'] .fgpc-top .fge-steps li { font-size: 37px; }
 html[data-site='funground'] .fgpc-top .fge-steps li[data-on]::after { left: -4px; right: -4px; bottom: -10px; height: 5px; }
@@ -276,10 +277,35 @@ html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-try[
 html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-compare .clr2-frame { border: 1px solid #111111; background: #ffffff; }
 html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-compare figcaption { background: #ffffff; color: #111111; font-size: 16px; font-weight: 800; }
 html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-selected { border: 1px solid #111111; background: #ffffff; color: #111111; font-size: 17px; }
-/* 옷을 못 찾음 — 얼굴 둘레 색 */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape { background: #ffffff; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape .clr-portrait { width: min(400px, 78%); }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr-drape-color { color: #111111; font: 800 19px/1.3 var(--fge-text); }
+/* 결과 왼쪽 — 내 사진이 칸을 꽉 채운다(2026-12-08 사용자 지시: 원 안 얼굴 → 색 배경천 + 카드 → 배경 없이 사진 가득).
+   사진은 AI 「옷 입혀 보기」 — 고른 색 옷을 입힌 같은 사진(원본 얼굴 그대로, ColorReport useFgOutfit)이 원본 위로 스며든다.
+   고른 색은 오른쪽 아래 흰 이름표(색 견본 + 무리 · 이름), 상태 한 줄은 왼쪽 위 — 왼쪽 아래는 길잡이 작은 창 자리(1920 화면 x0~408 · y770~1050) */
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape { position: relative; display: block; flex: 1; min-height: 0; margin: 0; padding: 0; overflow: hidden; background: #ececec; }
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape .clr-portrait {
+  position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; aspect-ratio: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: #ececec; box-shadow: none;
+}
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape .clr-face { position: relative; width: 100%; height: 100%; border-radius: 0; overflow: hidden; background: #ececec; }
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape .clr-face img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; }
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape .clr2-outfit { position: absolute; inset: 0; animation: clr2-outfit-in 0.6s ease both; }
+@keyframes clr2-outfit-in { from { opacity: 0; } to { opacity: 1; } }
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape .clr2-scan { inset: 0; z-index: 2; border-radius: 0; }
+/* 이름표 — 왼쪽 색 견본, 오른쪽 위 무리(잘 어울리는 색 · 피하면 좋은 색) · 아래 색 이름 */
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr-drape-color {
+  position: absolute; right: 22px; bottom: 22px; z-index: 3; display: grid; grid-template-columns: 52px auto; align-items: center; column-gap: 12px; row-gap: 2px;
+  width: auto; max-width: 300px; margin: 0 !important; padding: 10px 16px 10px 10px; border: 1px solid #111111; border-radius: 0; background: #ffffff; color: #111111;
+  text-align: left; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+}
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr-drape-color::before {
+  content: ''; grid-row: 1 / span 2; width: 52px; height: 52px; border: 1px solid rgba(0, 0, 0, 0.15); background: var(--clr-drape);
+}
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr-drape-color > span { grid-column: 2; color: #6b6b6b; font: 700 15px/1.2 var(--fge-text); }
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr-drape-color > strong { grid-column: 2; font: 900 24px/1.15 var(--fge-text); letter-spacing: -0.02em; word-break: keep-all; }
+/* 색 이름을 못 받았을 때 — 무리 이름만 한 줄로 크게 */
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr-drape-color > span:only-child { color: #111111; font: 900 22px/1.2 var(--fge-text); }
+html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape > .clr2-status {
+  position: absolute; top: 18px; left: 18px; z-index: 3; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 36px); margin: 0; padding: 8px 12px;
+  background: #111111; color: #ffffff; font: 800 16px/1.3 var(--fge-text);
+}
 html[data-site='funground'] .ksk-root[data-layout='pc'] .clr .sjr-kicker { color: #111111; font: 800 22px/1.3 var(--fge-text); }
 html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-status { color: #6b6b6b; font-size: 16px; }
 html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-retry { border-color: #111111; background: #ffffff; color: #111111; }
@@ -746,7 +772,11 @@ html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-obse
 /* 아래 단추 둘(같은 자리) 위까지만 쓴다 */
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .clr2-pc-main { padding-bottom: 94px; }
 
-/* NEXT! 결과 — 「나를 읽은 단서」 상자가 제 칸보다 넓어 인쇄하기 단추에 붙었다(2026-12-08 사용자 지적) → 칸 안에, 단추와 22px(무대) 띄움 */
+/* NEXT! 결과 — 「나를 읽은 단서」 상자를 뺐다(2026-12-08 사용자 지시) → AI 풀이가 왼쪽 칸 아래(인쇄하기 단추 바닥 줄)까지 */
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-pc-cols { grid-template-areas: 'photo . head head head .' 'photo . tags tags tags .' 'photo . ai main main .' 'photo . ai main main .'; }
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-pc-side > .crr-ai { margin-bottom: 22px; }
+
+/* (예전) NEXT! 결과 — 「나를 읽은 단서」 상자가 제 칸보다 넓어 인쇄하기 단추에 붙었다(2026-12-08 사용자 지적) → 칸 안에, 단추와 22px(무대) 띄움 */
 html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-pc-side > .crr-clues { box-sizing: border-box; justify-self: stretch; width: auto; min-width: 0; max-width: calc(100% - 15px); margin-right: 15px; }
 html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-clues > span { min-width: 0; }
 
@@ -774,3 +804,37 @@ html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main { grid-tem
 
 /* NEXT! 결과 사진 이름표(축 두 개) — 영상판에서는 왼쪽 아래 길잡이 작은 창에 가려 파란 띠만 삐져나왔다 → 위쪽으로(2026-12-08) */
 html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-photo figcaption { top: 0; bottom: auto; }
+
+/* NEXT! 결과 「직업 모습」 2×2(2026-12-08 사용자 지시) — 위: 지금의 나 · 01 · 02 · 03 직업을 입은 나. 아래 띠: 길잡이 작은 창(왼쪽 아래 고정 자리) + 안내 한 줄.
+   작은 창은 화면 폭의 20%×15%(왼 · 아래 1.25%) — 노트북판 배율과 상관없이 CSS 243px 높이 띠에 들어간다 */
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-photo[data-grid] {
+  display: grid; grid-template-columns: 311px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 243px; background: #ffffff;
+}
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-grid {
+  grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; min-height: 0; background: #111111; border-bottom: 1px solid #111111;
+}
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-cell { position: relative; min-height: 0; margin: 0; overflow: hidden; background: #e9e9e9; }
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-photo .crr-fg-cell img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; animation: crr-fg-in .5s ease both; }
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-cell:is([data-status='loading'], [data-status='failed']) img { filter: grayscale(1) blur(3px) brightness(1.08); opacity: .55; animation: none; }
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-cell figcaption {
+  position: absolute; left: 0; bottom: 0; display: flex; align-items: baseline; gap: 8px; max-width: 100%; box-sizing: border-box; padding: 6px 12px 5px;
+  background: #ffffff; color: #111111; border-top: 1px solid #111111; border-right: 1px solid #111111; font: 800 17px/1.2 var(--fge-text); letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-cell figcaption b { color: var(--fg-accent); font: 400 19px/1 var(--fge-head); }
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-cell[data-me] figcaption { background: #111111; color: #ffffff; border-color: #111111; }
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-wait {
+  position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 7px 12px; background: #111111; color: #ffffff; font: 800 14px/1.2 var(--fge-text); white-space: nowrap;
+}
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-cell[data-status='loading'] .crr-fg-wait::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: crr-fg-dots 1.2s steps(4) infinite; }
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-cell[data-status='loading']::after {
+  content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%); background-size: 250% 100%; animation: crr-fg-shine 1.6s linear infinite;
+}
+/* 아래 띠 오른쪽 — 관심 축 대신 안내(축은 오른쪽 태그에 이미 있다) */
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-photo[data-grid] > figcaption {
+  position: static; grid-column: 2; grid-row: 2; align-self: center; padding: 0 16px 0 0; background: transparent; color: #111111; font: 800 17px/1.45 var(--fge-text); letter-spacing: -0.02em; word-break: keep-all;
+}
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-photo[data-grid] > figcaption::before { content: 'AI로 입혀 본 미래의 나'; display: block; margin-bottom: 6px; color: var(--fg-accent); font: 400 22px/1.15 var(--fge-head); }
+html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-photo[data-grid] > figcaption::after { content: '재미로 보는 사진이에요'; display: block; margin-top: 4px; color: #6b6b6b; font: 600 14px/1.4 var(--fge-text); }
+@keyframes crr-fg-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes crr-fg-shine { from { background-position: 125% 0; } to { background-position: -125% 0; } }
+@keyframes crr-fg-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }

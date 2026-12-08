@@ -11,7 +11,7 @@ import { drawCoverFocal } from '@/lib/photobooth/compose'
 import { drawPeople } from '@/lib/funground/theme-photo'
 import { NEWS_DISCLAIMER, type NewsSceneId, type NewsStory } from '@/lib/funground/news-template'
 import { fontsReady, roundRect, wrapLines } from '@/app/kiosk/experience/kx-canvas'
-import { fgDrawPrintQr, FG_PRINT_QR } from '@/lib/funground/fg-card'
+import { fgCardLogo, fgDrawPrintQr, fgLoadCardLogo, FG_PRINT_QR } from '@/lib/funground/fg-card'
 
 const W = 1200
 const H = 1800
@@ -53,6 +53,8 @@ export interface NewsPrintInput {
   backdrop: HTMLImageElement | null
   /** 기기 안에서 오려 낸 사람(투명 캔버스) — 없으면 견본 */
   cutout: HTMLCanvasElement | null
+  /** A안 「현장 사진」(2026-12-08) — AI 가 만든 2046년 보도 현장 사진. 있으면 장면 그림 · 오려 낸 사람 대신 사진 칸을 이것으로 채운다 */
+  photo?: HTMLImageElement | null
   /** 기사 쓴 곳 — 지면에 작게(AI 기자 · 편집부) */
   byline: string
   /** 인쇄용 — 받기 주소. 있으면 오른쪽 위 귀퉁이 상자에 QR · 「휴대폰으로 받기 · 24시간」(2026-12-08 사용자 지시) */
@@ -148,12 +150,13 @@ function wrapIndented(ctx: CanvasRenderingContext2D, text: string, width: number
 }
 
 export async function drawNewsPrint(input: NewsPrintInput): Promise<HTMLCanvasElement> {
-  const { story, memo, dateline, today, scene, backdrop, cutout, byline } = input
+  const { story, memo, dateline, today, scene, backdrop, cutout, byline, photo } = input
   const sans = sansFamily()
   const serif = serifFamily()
   // 명조는 글자 묶음(unicode-range)마다 따로 내려온다 — 지면에 쓰는 글자로 불러 둔다
   const serifText = `별내 미래 신문 THE BYEOLLAE TIMES ${story.headline} ${story.article.join(' ')}`
-  await fontsReady(`900 90px ${sans}`, `700 30px ${sans}`)
+  await Promise.all([fontsReady(`900 90px ${sans}`, `700 30px ${sans}`), fgLoadCardLogo()])
+  const logo = fgCardLogo()
   try {
     await Promise.all([
       document.fonts.load(`900 96px ${serif}`, `별내 미래 신문 ${story.headline}`),
@@ -207,8 +210,14 @@ export async function drawNewsPrint(input: NewsPrintInput): Promise<HTMLCanvasEl
     // QR 판만 가운데 — 안내 글은 아래 날짜 줄 오른쪽(「미래에서 온 특별판」 자리)
     fgDrawPrintQr(ctx, input.qrUrl, rx + (earW - FG_PRINT_QR) / 2, earTop + earH - (earH - FG_PRINT_QR) / 2)
   } else {
-    write('FUN', rx + earW / 2, earTop + 42, S(900, 30), INK, 'center')
-    write('GROUND', rx + earW / 2, earTop + 76, S(900, 30), INK, 'center')
+    if (logo) {
+      // 로고 그림(2026-12-08 사용자 지시) — 귀 상자 폭에 맞춰 위 칸 가운데
+      const lw = earW - 36, lh = Math.round((lw * logo.naturalHeight) / logo.naturalWidth)
+      ctx.drawImage(logo, rx + 18, earTop + 14 + Math.max(0, (70 - lh) / 2), lw, lh)
+    } else {
+      write('FUN', rx + earW / 2, earTop + 42, S(900, 30), INK, 'center')
+      write('GROUND', rx + earW / 2, earTop + 76, S(900, 30), INK, 'center')
+    }
     rule(earTop + 90, 1.5, rx + 22, earW - 44)
     write('별내에서 만든 신문', rx + earW / 2, earTop + 116, S(700, 18), SOFT, 'center')
   }
@@ -279,7 +288,9 @@ export async function drawNewsPrint(input: NewsPrintInput): Promise<HTMLCanvasEl
   ctx.rect(box.x, box.y, box.w, box.h)
   ctx.clip()
   const fit = SCENE_FIT[scene]
-  if (backdrop) drawCoverFocal(ctx, backdrop, box.x, box.y, box.w, box.h, { focalY: fit.focalY })
+  // 현장 사진 — 얼굴이 사진 위쪽 1/3 쯤에 오게(보도 사진은 사람을 당겨 찍는다)
+  if (photo) drawCoverFocal(ctx, photo, box.x, box.y, box.w, box.h, { focalY: 0.36 })
+  else if (backdrop) drawCoverFocal(ctx, backdrop, box.x, box.y, box.w, box.h, { focalY: fit.focalY })
   else {
     const sky = ctx.createLinearGradient(0, box.y, 0, box.y + box.h)
     sky.addColorStop(0, '#7fb6ff')
@@ -287,7 +298,9 @@ export async function drawNewsPrint(input: NewsPrintInput): Promise<HTMLCanvasEl
     ctx.fillStyle = sky
     ctx.fillRect(box.x, box.y, box.w, box.h)
   }
-  if (cutout) {
+  if (photo) {
+    // 현장 사진에는 아무것도 얹지 않는다
+  } else if (cutout) {
     // 무리(1~4명)를 사진 칸 아래 가운데에 — 가로로 넓은 무리는 폭 가득, 원본보다 2.4배 넘게 키우지 않는다
     const wide = cutout.width / cutout.height > 1.8
     const scale = Math.min((box.w * (wide ? 0.98 : 0.9)) / cutout.width, (box.h * 0.92) / cutout.height, 2.4)
@@ -431,11 +444,19 @@ export async function drawNewsPrint(input: NewsPrintInput): Promise<HTMLCanvasEl
   // ── 바닥 ──
   rule(FOOT_RULE, 3)
   const fy = FOOT_RULE + 42
-  write('FUN', PAD, fy, S(900, 30), INK)
-  ctx.font = S(900, 30)
-  let fx = PAD + ctx.measureText('FUN').width + 8
-  write('GROUND', fx, fy, S(900, 30), INK)
-  fx += ctx.measureText('GROUND').width + 14
+  let fx = PAD
+  if (logo) {
+    // 로고 그림 — 높이 40, 글자 줄 아래 끝(fy)에 맞춘다
+    const lh = 40, lw = Math.round((lh * logo.naturalWidth) / logo.naturalHeight)
+    ctx.drawImage(logo, PAD, fy - lh + 6, lw, lh)
+    fx += lw + 14
+  } else {
+    write('FUN', PAD, fy, S(900, 30), INK)
+    ctx.font = S(900, 30)
+    fx += ctx.measureText('FUN').width + 8
+    write('GROUND', fx, fy, S(900, 30), INK)
+    fx += ctx.measureText('GROUND').width + 14
+  }
   write(`별내 · FUTURE NEWS! · 찍은 날 ${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`, fx, fy - 2, S(700, 20), SOFT)
   // 재미로 상상해 보는 미래 신문이에요 — 빨간 띠(화면 라벨 띠와 같은 모양)
   ctx.font = S(800, 22)

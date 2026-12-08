@@ -91,11 +91,16 @@ export function FgLogo({ small = false }: { small?: boolean }) {
   )
 }
 
+/** 펀그라운드 별내 로고 그림 — 위 막대 셋(FgTopBar · 부스 FgeTopBar · 노트북판은 FgTopBar)이 같이 쓴다 */
+export const FG_LOGO_SRC = '/assets/booth-demo/funground/logo.png'
+
 /** 에디토리얼 위 막대 — 왼쪽 FUN GROUND 압축 글자 · 가운데 01 02 03(지금 단계 굵게 + 강조색 밑줄) · 오른쪽 작은 검정 「처음으로」 */
 export function FgTopBar({ step, onHome, homeLabel = '처음으로' }: { step?: FgStep; onHome?: () => void; homeLabel?: string }) {
   return (
     <header className="fge-top">
-      <span className="fge-logo" aria-label="FUN GROUND 별내">FUN GROUND</span>
+      {/* 펀그라운드 별내 로고(2026-12-08 받은 그림 — 원본 ~/Downloads/펀그라운드별내로고.png, 여백만 잘라 240px 높이) */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <span className="fge-logo"><img src={FG_LOGO_SRC} alt="FUN GROUND 펀그라운드 별내" /></span>
       <span className="fge-rule" aria-hidden="true" />
       {/* 단계가 없는 화면(시작 화면)은 번호를 숨긴다 — 선 하나로 이어진다 */}
       {step && (

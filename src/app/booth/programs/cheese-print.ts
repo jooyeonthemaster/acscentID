@@ -36,6 +36,10 @@ export interface CheeseFrame {
   line?: string
   /** 고르는 화면 타일 이름 아래 작은 점 색 */
   dot: string
+  /** 펀그라운드 별내 프레임 — 아래 띠에 펀그라운드 로고 · 받기 QR 자리(FG_CHEESE_FRAMES) */
+  brand?: 'funground'
+  /** 펀그라운드 프레임 강조색(굵은 선 · 작은 표지) */
+  accent?: string
 }
 
 /** 프레임 8종 — 현대 스튜디오 톤(레트로 아님). 캐릭터 · 무늬 없이 바탕색과 글자색만 */
@@ -50,6 +54,36 @@ export const CHEESE_FRAMES: CheeseFrame[] = [
   { id: 'chrome', name: '실버 크롬', paper: ['#f4f5f7', '#c3c7ce'], ink: '#15171b', sub: '#5b6069', line: 'rgba(255,255,255,0.7)', dot: '#d6d9de' },
 ]
 
+/**
+ * 펀그라운드 별내 프레임(2026-12-08 사용자 지시 — 「심플하고 모던 · 로고 · 다운로드 QR 은 한 쪽에 꼭」). 펀그라운드 사이트에서는 이 넷만 보인다.
+ * 아래 띠: 굵은 선 위 왼쪽 펀그라운드 로고(public/assets/booth-demo/funground/logo.png) · 그 아래 작은 글자 줄, 오른쪽 받기 QR.
+ * QR 은 받기 주소를 얻은 뒤 다시 그릴 때 들어간다(FgPrintOverlay withQr · 부스 SaveStep). 고르는 화면에는 같은 자리에 「QR」 자리 표시.
+ * 휴대폰으로 받는 그림은 QR 없는 처음 그림(다른 펀그라운드 카드와 같게).
+ */
+export const FG_CHEESE_FRAMES: CheeseFrame[] = [
+  { id: 'fg-white', name: '펀그라운드 화이트', paper: '#ffffff', ink: '#111111', sub: '#6b6b6b', line: '#111111', dot: '#ffffff', brand: 'funground', accent: '#FFC21A' },
+  { id: 'fg-black', name: '펀그라운드 블랙', paper: '#111111', ink: '#ffffff', sub: '#a3a3a3', line: '#ffffff', dot: '#111111', brand: 'funground', accent: '#FFC21A' },
+  { id: 'fg-yellow', name: '펀그라운드 옐로', paper: '#FFC21A', ink: '#111111', sub: '#5c4708', line: '#111111', dot: '#FFC21A', brand: 'funground', accent: '#111111' },
+  { id: 'fg-grey', name: '펀그라운드 그레이', paper: '#ececec', ink: '#111111', sub: '#6b6b6b', line: '#111111', dot: '#ececec', brand: 'funground', accent: '#FFC21A' },
+]
+
+/** 사이트에 맞는 프레임 목록 */
+export const cheeseFrames = (funground: boolean): CheeseFrame[] => (funground ? FG_CHEESE_FRAMES : CHEESE_FRAMES)
+
+/** 펀그라운드 로고(검정 글자 · 투명 바탕) — 그리기 전에 한 번 받아 둔다. 못 받으면 글자로 대신 */
+const FG_LOGO_SRC = '/assets/booth-demo/funground/logo.png'
+let fgLogo: HTMLImageElement | null = null
+let fgLogoJob: Promise<void> | null = null
+export function loadCheeseLogo(): Promise<void> {
+  fgLogoJob ??= new Promise<void>((resolve) => {
+    const img = new Image()
+    img.onload = () => { fgLogo = img; resolve() }
+    img.onerror = () => { fgLogoJob = null; resolve() }
+    img.src = FG_LOGO_SRC
+  })
+  return fgLogoJob
+}
+
 const D = () => bricolage.style.fontFamily
 const M = () => jetbrains.style.fontFamily
 const K = 'Pretendard, sans-serif'
@@ -57,8 +91,10 @@ const K = 'Pretendard, sans-serif'
 const cellX = (i: number) => SIDE + (i % 2) * (CELL_W + GAP)
 const cellY = (i: number) => TOP + Math.floor(i / 2) * (CELL_H + GAP)
 
-/** 네 컷 한 장(1200×1800) — qr 이 있으면 오른쪽 아래에 폰 저장 QR(인쇄본) */
-export function renderCheese(frame: CheeseFrame, shots: Pic[], qr: StripQr | null = null): HTMLCanvasElement {
+/** 네 컷 한 장(1200×1800) — qr 이 있으면 오른쪽 아래에 폰 저장 QR(인쇄본).
+ *  qrSlot: 펀그라운드 프레임을 고르는 화면 — QR 이 들어갈 자리를 보여 준다(인쇄본에는 진짜 QR) */
+export function renderCheese(frame: CheeseFrame, shots: Pic[], qr: StripQr | null = null, { qrSlot = false }: { qrSlot?: boolean } = {}): HTMLCanvasElement {
+  if (frame.brand === 'funground') return renderFgCheese(frame, shots, qr, qrSlot)
   const canvas = document.createElement('canvas')
   canvas.width = CHEESE_W; canvas.height = CHEESE_H
   const ctx = canvas.getContext('2d')!
@@ -93,6 +129,66 @@ export function renderCheese(frame: CheeseFrame, shots: Pic[], qr: StripQr | nul
     text(ctx, 'Say cheese!', CHEESE_W - SIDE - 4, BAND_Y + 104, `italic 600 34px ${D()}`, frame.sub, 'right')
   }
   return canvas
+}
+
+/** 펀그라운드 별내 프레임 — 칸은 모서리 없이 가는 선, 아래 띠는 굵은 선 · 로고 · 글자 줄 · 오른쪽 QR */
+function renderFgCheese(frame: CheeseFrame, shots: Pic[], qr: StripQr | null, qrSlot: boolean): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = CHEESE_W; canvas.height = CHEESE_H
+  const ctx = canvas.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  rect(ctx, 0, 0, CHEESE_W, CHEESE_H, frame.paper as string)
+  for (let i = 0; i < 4; i++) {
+    const x = cellX(i), y = cellY(i), pic = shots[i]
+    if (pic) photoClip(ctx, pic, x, y, CELL_W, CELL_H, 0, 0.4)
+    else rect(ctx, x, y, CELL_W, CELL_H, frame.sub)
+    ctx.save(); ctx.strokeStyle = frame.line ?? frame.ink; ctx.lineWidth = 2; ctx.strokeRect(x - 1, y - 1, CELL_W + 2, CELL_H + 2); ctx.restore()
+  }
+  // 칸 번호(01~04) — 칸 왼쪽 위 작은 표지
+  for (let i = 0; i < 4; i++) {
+    const x = cellX(i), y = cellY(i)
+    rect(ctx, x, y, 58, 34, frame.ink)
+    text(ctx, String(i + 1).padStart(2, '0'), x + 29, y + 26, `800 22px ${M()}`, frame.paper as string, 'center')
+  }
+  // 아래 띠 — 굵은 선(강조색 짧은 막대 + 글자색 긴 선)
+  const left = SIDE
+  const ruleY = BAND_Y + 6
+  rect(ctx, left, ruleY, CHEESE_W - SIDE * 2, 4, frame.ink)
+  rect(ctx, left, ruleY - 6, 120, 10, frame.accent ?? frame.ink)
+  // 로고(검정 글자) — 어두운 바탕이면 뒤집어 흰 글자로
+  const logoH = 86
+  const logoY = ruleY + 34
+  if (fgLogo) {
+    const w = Math.round((fgLogo.naturalWidth * logoH) / fgLogo.naturalHeight)
+    ctx.save()
+    if (isDark(frame.paper as string)) ctx.filter = 'invert(1)'
+    ctx.drawImage(fgLogo, left, logoY, w, logoH)
+    ctx.restore()
+  } else {
+    text(ctx, 'FUN GROUND', left, logoY + 62, `900 64px ${D()}`, frame.ink, 'left', (c) => { c.fontStretch = 'condensed' })
+  }
+  text(ctx, `CHEESE! 4 CUTS  ·  ${today()}`, left + 2, FOOT - 6, `600 22px ${M()}`, frame.sub, 'left', (c) => { c.letterSpacing = '3px' })
+  // 오른쪽 — 받기 QR(인쇄본) · 고르는 화면은 자리 표시 · 휴대폰 그림은 비움
+  const boxX = CHEESE_W - SIDE - PRINT_QR_BOX, boxY = FOOT + 6 - PRINT_QR_BOX
+  if (qr || qrSlot) {
+    if (qr) drawPrintQr(ctx, qr, boxX, boxY, { radius: 0, ink: '#111111' })
+    else {
+      rect(ctx, boxX, boxY, PRINT_QR_BOX, PRINT_QR_BOX, '#ffffff')
+      ctx.save(); ctx.strokeStyle = '#111111'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.strokeRect(boxX + 6, boxY + 6, PRINT_QR_BOX - 12, PRINT_QR_BOX - 12); ctx.restore()
+      text(ctx, 'QR', boxX + PRINT_QR_BOX / 2, boxY + PRINT_QR_BOX / 2 + 14, `800 40px ${M()}`, '#111111', 'center')
+    }
+    const keep = qr ? qrKeepLabel(qr) : '24시간'
+    text(ctx, '휴대폰으로 사진 받기', boxX - 20, boxY + PRINT_QR_BOX / 2 - 4, `800 24px ${K}`, frame.ink, 'right')
+    text(ctx, `QR 찍기 · ${keep} 보관 →`, boxX - 20, boxY + PRINT_QR_BOX / 2 + 30, `500 20px ${K}`, frame.sub, 'right')
+  }
+  return canvas
+}
+
+function isDark(hex: string): boolean {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex)
+  if (!m) return false
+  const n = parseInt(m[1], 16)
+  return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 < 128
 }
 
 /** 고르는 화면 타일(240×360) */

@@ -3,7 +3,7 @@
 // 매장 기기(느린 CPU)에서 결과 화면이 멈추지 않게, 계산이 멈추면 화면 쪽이 워커째 끝낼 수 있게(garment-recolor.ts).
 
 import { ImageSegmenter } from '@mediapipe/tasks-vision'
-import { analyzeGarment, bilinear, focusOnPerson, maskGarment, measureColors, renderGarment, type ColorMeasure, type GarmentState } from './garment-core'
+import { analyzeGarment, bilinear, faceKeepMask, focusOnPerson, maskGarment, measureColors, renderGarment, type ColorMeasure, type GarmentState } from './garment-core'
 
 /** SelfieMulticlass 분류 번호 — 0 배경 · 1 머리카락 · 2 몸 피부 · 3 얼굴 피부 · 4 옷 · 5 그 밖(액세서리) */
 const HAIR = 1
@@ -35,13 +35,14 @@ if (!importScriptsWorks) {
 
 export type GarmentWorkerRequest =
   | { type: 'init'; id: number; loader: string; binary: string; model: Uint8Array }
-  | { type: 'prepare'; id: number; key: number; width: number; height: number; pixels: ArrayBuffer; minCoverage: number }
+  /** faceMask — 펀그라운드 「옷 입혀 보기」만: 원본 얼굴을 다시 얹을 마스크도 만든다 */
+  | { type: 'prepare'; id: number; key: number; width: number; height: number; pixels: ArrayBuffer; minCoverage: number; faceMask?: boolean }
   | { type: 'render'; id: number; key: number; hex: string }
   | { type: 'mask'; id: number; key: number }
   | { type: 'release'; id: number }
 
 export type GarmentWorkerResponse =
-  | { id: number; ok: true; coverage?: number; status?: 'ready' | 'no-garment'; blob?: Blob; focus?: Blob; measure?: ColorMeasure }
+  | { id: number; ok: true; coverage?: number; status?: 'ready' | 'no-garment'; blob?: Blob; focus?: Blob; measure?: ColorMeasure; faceMask?: Blob }
   | { id: number; ok: false; error: string }
 
 let segmenter: ImageSegmenter | null = null
@@ -110,7 +111,16 @@ self.onmessage = async (event: MessageEvent<GarmentWorkerRequest>) => {
       } catch {
         focus = undefined
       }
-      reply({ id: m.id, ok: true, coverage: state.coverage, status: state.coverage < m.minCoverage ? 'no-garment' : 'ready', focus, measure })
+      let faceMask: Blob | undefined
+      if (m.faceMask) {
+        try {
+          const keep = faceKeepMask(bilinear(faceRaw, mw, mh, m.width, m.height), m.width, m.height)
+          if (keep) faceMask = await toPng(keep, m.width, m.height)
+        } catch {
+          faceMask = undefined
+        }
+      }
+      reply({ id: m.id, ok: true, coverage: state.coverage, status: state.coverage < m.minCoverage ? 'no-garment' : 'ready', focus, measure, faceMask })
     } else if (m.type === 'render' || m.type === 'mask') {
       if (!current || current.key !== m.key) throw new Error('superseded')
       const { state } = current

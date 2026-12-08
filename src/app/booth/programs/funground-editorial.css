@@ -47,6 +47,8 @@
 /* ── 위 막대(64 · 아래 1px 선) ── */
 .pg[data-site='funground'] .pgf-top { position: relative; z-index: 3; display: flex; flex: none; align-items: center; gap: 24px; height: 64px; padding: 0 24px 0 28px; border-bottom: 1px solid #111111; background: #ffffff; }
 .pg[data-site='funground'] .pgf-logo { font-family: var(--pgf-display); font-size: 37px; line-height: 1; color: #111111; white-space: nowrap; }
+/* 로고 그림(2026-12-08) — 1920 화면 66px 와 같은 크기(이 무대 1280 → 44px) */
+.pg[data-site='funground'] .pgf-logo > img { display: block; width: auto; height: 44px; }
 .pg[data-site='funground'] .pgf-rule { flex: 1; height: 1px; background: #111111; }
 .pg[data-site='funground'] .pgf-steps { display: flex; gap: 30px; margin: 0; padding: 0; list-style: none; }
 .pg[data-site='funground'] .pgf-steps li { position: relative; font-family: var(--pgf-display); font-size: 35px; line-height: 1; color: var(--pgf-off); }

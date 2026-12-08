@@ -321,3 +321,86 @@ export function focusOnPerson(px: Uint8ClampedArray, W: number, H: number, face:
   const x = Math.max(0, x0 - mx), y = Math.max(0, y0 - top)
   return { rgba, box: { x, y, w: Math.min(W, x1 + mx + 1) - x, h: Math.min(H, y1 + bottom + 1) - y } }
 }
+
+/**
+ * 펀그라운드 COLOR! 「옷 입혀 보기」(2026-12-08) — AI 가 옷을 바꾼 사진 위에 원본 얼굴을 그대로 다시 얹을 자리.
+ * 얼굴 피부 분류(> 0.5)를 얼굴(이어진 덩어리)마다 줄마다 왼쪽 끝 ~ 오른쪽 끝으로 채우고(눈 · 안경 · 입 구멍을 메운다), 가장자리를 얼굴 폭의 6% 안으로 들인 뒤
+ * 그만큼 부드럽게 흐린다 — 이음매는 피부 안쪽에 생긴다. 여러 명(NEXT! · FUTURE NEWS!)이면 얼굴마다 따로 채운다(얼굴 사이 배경은 얹지 않는다).
+ * 가장 큰 얼굴의 4% 보다 작거나 폭 32px(긴 변 960 기준) 미만인 덩어리는 얹지 않는다. 얹을 얼굴이 없으면 null. 흰색 · 알파 = 얹는 정도
+ */
+export function faceKeepMask(face: Float32Array, W: number, H: number): Uint8ClampedArray<ArrayBuffer> | null {
+  // 얼굴 덩어리 나누기(4방향으로 이어진 > 0.5)
+  const label = new Int32Array(W * H).fill(-1)
+  const blobs: { area: number; x0: number; x1: number }[] = []
+  const stack: number[] = []
+  for (let i = 0; i < W * H; i++) {
+    if (label[i] >= 0 || face[i] <= 0.5) continue
+    const id = blobs.length
+    const blob = { area: 0, x0: W, x1: -1 }
+    blobs.push(blob)
+    label[i] = id
+    stack.push(i)
+    while (stack.length) {
+      const j = stack.pop()!
+      const x = j % W
+      blob.area++
+      if (x < blob.x0) blob.x0 = x
+      if (x > blob.x1) blob.x1 = x
+      const near = [x > 0 ? j - 1 : -1, x < W - 1 ? j + 1 : -1, j - W, j + W]
+      for (const k of near) if (k >= 0 && k < W * H && label[k] < 0 && face[k] > 0.5) { label[k] = id; stack.push(k) }
+    }
+  }
+  const biggest = blobs.reduce((m, b) => Math.max(m, b.area), 0)
+  const keep = blobs.map((bl) => bl.area >= biggest * 0.04 && bl.x1 - bl.x0 + 1 >= 32)
+  // 얼굴마다 줄마다 채우기
+  const span = new Float32Array(W * H)
+  const a = new Int32Array(blobs.length), b = new Int32Array(blobs.length)
+  for (let y = 0; y < H; y++) {
+    a.fill(-1)
+    for (let x = 0; x < W; x++) { const id = label[y * W + x]; if (id < 0 || !keep[id]) continue; if (a[id] < 0) a[id] = x; b[id] = x }
+    for (let id = 0; id < blobs.length; id++) if (a[id] >= 0) for (let x = a[id]; x <= b[id]; x++) span[y * W + x] = 1
+  }
+  // 들이기 · 흐리기 폭은 가장 작은 얼굴 기준(작은 얼굴의 가장자리가 넘치지 않게)
+  const widths = blobs.filter((_, id) => keep[id]).map((bl) => bl.x1 - bl.x0 + 1)
+  const fw = widths.length ? Math.min(...widths) : 0
+  if (fw < 32) return null
+  const r = Math.max(2, Math.round(fw * 0.03))
+  // 들이기(최솟값) — 가로 · 세로 따로
+  const erode = (src: Float32Array, dx: number, dy: number) => {
+    const out = new Float32Array(W * H)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let m = 1
+      for (let k = -r; k <= r && m > 0; k++) {
+        const xx = x + k * dx, yy = y + k * dy
+        m = xx < 0 || yy < 0 || xx >= W || yy >= H ? 0 : Math.min(m, src[yy * W + xx])
+      }
+      out[y * W + x] = m
+    }
+    return out
+  }
+  // 흐리기(상자 평균 두 번)
+  const blur = (src: Float32Array, dx: number, dy: number) => {
+    const out = new Float32Array(W * H)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let s = 0, n = 0
+      for (let k = -r; k <= r; k++) {
+        const xx = x + k * dx, yy = y + k * dy
+        if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue
+        s += src[yy * W + xx]; n++
+      }
+      out[y * W + x] = s / n
+    }
+    return out
+  }
+  // 흐림(상자 두 번)이 가장자리를 2r 까지 퍼뜨린다 — 그만큼 먼저 들여 이음매가 얼굴 피부 안에 머물게
+  let m = erode(erode(erode(erode(span, 1, 0), 1, 0), 0, 1), 0, 1)
+  m = blur(blur(m, 1, 0), 0, 1)
+  m = blur(blur(m, 1, 0), 0, 1)
+  const rgba = new Uint8ClampedArray(W * H * 4)
+  for (let i = 0; i < W * H; i++) {
+    const j = i * 4
+    rgba[j] = rgba[j + 1] = rgba[j + 2] = 255
+    rgba[j + 3] = Math.round(m[i] * 255)
+  }
+  return rgba
+}

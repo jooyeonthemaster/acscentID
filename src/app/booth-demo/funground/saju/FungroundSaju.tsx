@@ -27,15 +27,18 @@ import {
 } from '@/lib/funground/saju-reading'
 import { SAJU_PHOTO_ASPECT, renderSajuCard } from '@/lib/funground/saju-card'
 import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
+import { FG_MIN_LOADING_MS } from '@/lib/funground/demo'
 import { fgWithPrintQr } from '@/lib/funground/fg-card'
+import { useFortuneLook } from './useFortuneLook'
 import './fg-saju.css'
 
 type Engine = 'local' | 'ai'
 type Step = 'intro' | 'photo' | 'date' | 'hour' | 'loading' | 'result'
 
 /** 계산 화면을 잠깐 보여 준다(기기 안 계산은 순식간이라 넘어간 줄 모른다) */
-const LOCAL_LOADING_MS = 1_600
-const AI_MIN_LOADING_MS = 1_200
+// 계산 화면 최소 시간 — 6종 같이 10초(2026-12-08 사용자 지시, FG_MIN_LOADING_MS)
+const LOCAL_LOADING_MS = FG_MIN_LOADING_MS
+const AI_MIN_LOADING_MS = FG_MIN_LOADING_MS
 const AI_TIMEOUT_MS = 55_000
 /** 연도 휠 — 1930년부터 올해까지, 처음엔 14살 해(9~19세가 대부분) */
 const YEAR_MIN = 1930
@@ -194,8 +197,11 @@ export function FungroundSaju() {
 
   /** 풀이 차례 — 만드는 중에 처음으로 가면 늦게 온 풀이를 버린다 */
   const runId = useRef(0)
+  // A안 결과 왼쪽 「일간 풍경 + 행운색 옷」(2026-12-08 사용자 결정) — 풀이를 시작할 때 만들기 시작한다
+  const { look: fortuneLook, start: startFortuneLook, clear: clearFortuneLook } = useFortuneLook(engine === 'ai')
   const reset = useCallback(() => {
     runId.current += 1
+    clearFortuneLook()
     setStep('intro')
     setYear(todayParts().y - YEAR_START_AGE)
     setCalendar('solar')
@@ -211,7 +217,7 @@ export function FungroundSaju() {
     setCount(null)
     setShotError(null)
     setCard(null)
-  }, [])
+  }, [clearFortuneLook])
   const home = useFgHome(reset)
   // 무입력(2026-12-07 — 6종 같은 안내창 · 시간, FgStage idle): 찍는 중 · 계산 중에는 세지 않는다
   const fgIdle = { active: step !== 'intro' && step !== 'loading' && count === null, result: step === 'result' }
@@ -243,19 +249,22 @@ export function FungroundSaju() {
   useEffect(() => { if (photo && engine) void fgSticker(photo, stickerKind) }, [photo, engine, stickerKind])
 
   // 결과가 나오면 4×6 사주 카드를 그려 둔다(인쇄하기 단추는 그동안 잠깐 꺼져 있다 — 스티커를 기다린다)
+  // A안 「일간 풍경」 사진을 만드는 중이면 그것도 기다렸다가 카드 사진 칸에 넣는다(2026-12-08 사용자 지시). 실패하면 찍은 사진
+  const lookPending = fortuneLook.status === 'loading'
+  const cardPhoto = fortuneLook.status === 'ready' ? fortuneLook.url : photo
   useEffect(() => {
-    if (!result) return
+    if (!result || lookPending) return
     let alive = true
     fgStickerWithin(photo, stickerKind)
       .then(async (sticker) => {
-        const image = await renderSajuCard({ result, photo, calendar, sticker })
+        const image = await renderSajuCard({ result, photo: cardPhoto, calendar, sticker })
         // 인쇄용 — 받기 주소가 나오면 왼쪽 아래 모서리에 QR 을 넣어 다시 그린다(2026-12-08 사용자 지시)
-        const withQr = (url: string) => fgWithPrintQr(url, () => renderSajuCard({ result, photo, calendar, sticker }))
+        const withQr = (url: string) => fgWithPrintQr(url, () => renderSajuCard({ result, photo: cardPhoto, calendar, sticker }))
         if (alive) setCard({ of: result, image, withQr })
       })
       .catch((cause) => console.warn('[funground-saju] 카드를 그리지 못했어요:', cause))
     return () => { alive = false }
-  }, [result, photo, calendar, stickerKind])
+  }, [result, photo, cardPhoto, lookPending, calendar, stickerKind])
   const printable = useMemo<FgPrintable | null>(() => (card && card.of === result
     ? { image: card.image, withQr: card.withQr, label: engine === 'ai' ? 'AI 포춘 카드' : '포춘 카드', fileName: engine === 'ai' ? 'funground-fortune' : 'funground-saju', printer: 'photo' }
     : null), [card, result, engine])
@@ -294,6 +303,11 @@ export function FungroundSaju() {
     const birth: FgBirth = { year, month, day, calendar, isLeapMonth: calendar === 'lunar' && leap, hourIndex: hour }
     setHourIndex(hour)
     setStep('loading')
+    // 일간 · 행운 오행은 생일 · 시간으로 정해진다(AI 풀이도 같은 값) — 풀이를 기다리는 동안 풍경 사진을 만든다
+    if (engine === 'ai' && photo) {
+      const pre = fgLocalSaju(birth).reading
+      startFortuneLook(photo, pre.dayMaster.gan, pre.lucky.element)
+    } else clearFortuneLook()
     if (engine === 'local') {
       await sleep(LOCAL_LOADING_MS)
       if (id !== runId.current) return
@@ -523,8 +537,15 @@ export function FungroundSaju() {
       <div className="fgsj-result">
         <figure className="fgsj-rphoto">
           {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="오늘 찍은 나" />
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo} alt="오늘 찍은 나" />
+              {fortuneLook.status === 'ready' && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="fgsj-rlook" src={fortuneLook.url} alt={`${dm.title} 풍경 속의 나`} />
+              )}
+              {fortuneLook.status === 'loading' && <span className="fgsj-rlook-wait">나의 풍경을 그리는 중</span>}
+            </>
           ) : (
             <span className="fgsj-rglyph" aria-hidden="true">{dm.hanja}</span>
           )}

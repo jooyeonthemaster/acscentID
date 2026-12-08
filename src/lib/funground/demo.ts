@@ -131,6 +131,9 @@ export function fungroundStartHref(plan: FungroundPlan, cleanKey?: string): stri
   return `/booth-demo/funground/start?${q.toString()}`
 }
 
+/** 펀그라운드 6종의 분석 · 만드는 화면 최소 시간(2026-12-08 사용자 지시) — AI 가 빨리 끝나도 일부러 이만큼은 보여 준다(너무 빠르면 제대로 했는지 미덥다) */
+export const FG_MIN_LOADING_MS = 10_000
+
 /** 지금 주소가 펀그라운드 부스 프로그램인지(브라우저) */
 export function isFungroundSite(): boolean {
   if (typeof window === 'undefined') return false
