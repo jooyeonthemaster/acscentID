@@ -14,7 +14,7 @@ export type BoothDemoProgram = 'template' | 'together' | 'solo' | 'card'
 
 import { PROGRAMS, findProgram } from './programs/catalog'
 import { DEMO_CLEAN_KEY_PARAM, DEMO_CLEAN_VALUE } from '../demo-clean'
-import { FUNGROUND_PROGRAMS, fungroundTargetHref, type FungroundTarget } from '../funground/demo'
+import { FUNGROUND_PROGRAMS, fungroundStartHref, fungroundTargetHref, type FungroundTarget } from '../funground/demo'
 import { videoSoon, videoSoonDesc } from '../demo-video-soon'
 
 export type BoothDemoNeed = 'camera' | 'ai' | 'phone' | 'print' | 'qr' | 'video' | 'mic' | 'two'
@@ -53,6 +53,12 @@ export const BOOTH_DEMO_NEEDS: Record<BoothDemoNeed, string> = {
 
 const shot = (name: string) => `/assets/booth-demo/${name}.webp`
 
+/** 주거복지대전 데모와 같은 견본을 쓰는 일반 프로그램 */
+const HOUSING_SHOT: Record<string, { screen: string; print: string }> = {
+  'housing-movein': { screen: shot('housing/movein'), print: shot('housing/print-movein') },
+  'housing-2046': { screen: shot('housing/2046'), print: shot('housing/print-2046') },
+}
+
 const BOOTH_BASE: BoothDemo[] = [
   { id: 'idol-ending-fairy', mode: 'kwave-2026', concept: 'ending-fairy', tag: 'ENDING FAIRY', name: '음방 엔딩요정', desc: '음악방송 무대가 끝난 순간의 엔딩 클로즈업. 헤드셋 마이크와 반짝이 메이크업, 컨페티까지.', needs: ['camera', 'ai', 'print'], group: 'idol', color: '#7a4fd0', screen: shot('idol-ending-fairy'), print: shot('print-ending-fairy') },
   { id: 'idol-album-jacket', mode: 'kwave-2026', concept: 'album-jacket', tag: 'ALBUM', name: '앨범 재킷', desc: '스튜디오에서 찍은 공식 컨셉 포토처럼, 채도 낮은 필름 색감의 화보 한 장.', needs: ['camera', 'ai', 'print'], group: 'idol', color: '#8a6a52', screen: shot('idol-album-jacket'), print: shot('print-album-jacket') },
@@ -73,8 +79,16 @@ const BOOTH_BASE: BoothDemo[] = [
     // 주거복지대전 제안서(2026-10-26) 묶음: 입주 기념사진 · 2046 미래 도시 주민 · 과거로의 여행(TIME!)
     group: ['housing-movein', 'housing-2046', 'history'].includes(p.id) ? 'housing' : p.kind === 'photo' ? 'photo' : 'video',
     color: p.card.color,
-    screen: shot(`program-${p.id}`),
+    // MOVE IN! · 2046 은 주거복지대전 데모(/booth-demo/housing)와 같은 견본(12-08 새 화면 틀 · 인화)
+    screen: HOUSING_SHOT[p.id]?.screen ?? shot(`program-${p.id}`),
+    print: HOUSING_SHOT[p.id]?.print,
+    href: HOUSING_SHOT[p.id] ? (cleanKey) => `${boothDemoHref({ mode: p.id }, cleanKey)}&camera=webcam` : undefined,
   })),
+  // 주거복지대전(2026-12-16) 행사 전용 셋 — 주거복지 데모(/booth-demo/housing)와 같은 주소 · 같은 견본(2026-12-08 사용자 지시: 데모 사이트에 모두).
+  // HOME FIT! 는 로봇 부스를 토정비결로 바꾸며 행사 랜딩에서 뺐지만 화면이 살아 있어 함께 싣는다
+  { ...eventDemo('housing-tojeong', { screen: shot('housing/tojeong'), print: shot('housing/print-tojeong'), webcam: true }), group: 'housing' },
+  { ...eventDemo('housing-family', { screen: shot('housing/family'), print: shot('housing/print-family'), webcam: true }), group: 'housing' },
+  { ...eventDemo('housing-policy', { screen: shot('housing/homefit'), print: shot('housing/print-homefit'), webcam: true }), group: 'housing' },
   // ───── 행사 · 고객 맞춤(2026-11-18 사용자 지시: 지금까지 만든 데모를 모두 랜딩에) ─────
   // 행사 전용 프로그램 — ANSAN 과학축제 2×6 띠지, 연말 시상식 새해 이야기 셋(그 고객 랜딩 /booth-demo/nh 와 같은 주소 · 같은 견본).
   // 노트북으로 여는 일이 많아 연말 시상식 카드는 그 랜딩처럼 camera=webcam(DSLR 브리지를 찾지 않는다)
@@ -82,21 +96,26 @@ const BOOTH_BASE: BoothDemo[] = [
   eventDemo('nh-face', { screen: shot('nh/face'), print: shot('nh/print-face'), webcam: true }),
   eventDemo('nh-saju', { screen: shot('nh/saju'), print: shot('nh/print-saju'), webcam: true }),
   // 영상판(2026-11-25 사용자 지시: 따로 있던 영상판 탭을 없애고 기본판 옆에 나란히) — 같은 촬영 · AI · 인화를 길잡이 인물 영상 위에서(&lab=video, src/app/booth/programs/video-stage.tsx)
-  { ...eventDemo('nh-face', { screen: '/assets/booth-programs/nh-face-video/courtyard.webp', print: shot('nh/print-face'), webcam: true }), id: 'event-nh-face-video', variantOf: 'event-nh-face', tag: 'FACE! · 영상판', name: '새해 관상 이야기 — 도화서 화원', desc: '도화서 화원이 화실 마당에서 맞이해 구도를 재고, 조선 시대 초상으로 그려 족자에 걸어 줍니다.', href: (cleanKey) => `${boothDemoHref({ mode: 'nh-face' }, cleanKey)}&camera=webcam&lab=video` },
+  { ...eventDemo('nh-face', { screen: '/assets/booth-programs/nh-face-video/courtyard.webp', print: shot('nh/print-face'), webcam: true }), id: 'event-nh-face-video', variantOf: 'event-nh-face', tag: 'FACE! · 영상판', name: '화원의 관상 — 도화서 화원', desc: '도화서 화원이 화실 마당에서 맞이해 구도를 재고, 조선 시대 초상으로 그려 족자에 걸어 줍니다.', href: (cleanKey) => `${boothDemoHref({ mode: 'nh-face' }, cleanKey)}&camera=webcam&lab=video` },
   { ...eventDemo('nh-saju', { screen: '/assets/booth-programs/nh-saju-video/gate.webp', print: shot('nh/print-saju'), webcam: true }), id: 'event-nh-saju-video', variantOf: 'event-nh-saju', tag: 'SAJU! · 영상판', name: '정미년 사주 이야기 — 관상감 천문 관원', desc: '천문 관원 하율이 밤의 관상감에서 맞이해 만세력으로 생년월일을 찾고, 구리거울로 한 컷 찍은 뒤 별밤에 사주를 세워 정미년 첫 해돋이에 사주 카드를 보여 줍니다.', href: (cleanKey) => `${boothDemoHref({ mode: 'nh-saju' }, cleanKey)}&camera=webcam&lab=video` },
   eventDemo('nh-palm', { screen: shot('nh/palm'), print: shot('nh/print-palm'), webcam: true }),
   { ...eventDemo('nh-palm', { screen: '/assets/booth-programs/nh-palm-video/yard.webp', print: shot('nh/print-palm'), webcam: true }), id: 'event-nh-palm-video', variantOf: 'event-nh-palm', tag: 'PALM! · 영상판', name: '새해 손금 이야기 — 상의원 수방 나인', desc: '자수 나인 소담이 눈 내리는 수방 뜰에서 맞이해, 둥근 자수틀 앞에서 손바닥을 편 한 컷을 찍으면, 손과 손금을 재어 풀고 손만 오린 손금 감정서를 새해 아침에 보여 줍니다.', href: (cleanKey) => `${boothDemoHref({ mode: 'nh-palm' }, cleanKey)}&camera=webcam&lab=video` },
-  // 펀그라운드 별내 상설 체험기(32인치 가로 터치) — 견적 데모(/booth-demo/funground)의 A안 · B안 프로그램 중 부스 · 전용 화면으로 여는 것.
-  // A안 COLOR! · NEXT! 는 키오스크 프로그램의 노트북 가로판이라 키오스크 랜딩의 같은 프로그램으로 갈음한다.
+  // 펀그라운드 별내 상설 체험기(32인치 가로 터치) — 설치 기기 첫 화면 + 견적 데모(/booth-demo/funground)의 A안 6종.
+  // COLOR! · NEXT! 는 키오스크 프로그램의 노트북 가로판(/kiosk/pc/…)이지만 펀그라운드판은 옷 입혀 보기 · 직업 모습 2×2 등이 달라 여기에도 싣는다(2026-12-08 사용자 지시).
   // 견적에서 뺀 QUEST! · MVP! · THEME! · LATER!(B안) 도 화면이 남아 있어 함께 싣는다
-  ...FUNGROUND_PROGRAMS.flatMap((p) => p.targets.filter((t) => t.kind !== 'pc').map((target): BoothDemo => ({
+  {
+    id: 'funground-start', mode: 'funground-start', tag: 'FUN GROUND', name: '펀그라운드 별내 · 첫 화면', group: 'funground', color: '#111111', needs: [],
+    desc: '설치 기기의 첫 화면 — 길잡이 영상 위에서 6종(COLOR! · NEXT! · FORTUNE! · FUTURE NEWS! · DREAM! · CHEESE!) 중 하나를 골라 시작해요.',
+    badges: ['32인치 가로 터치', '프로그램 고르기'], screen: shot('funground/start-a'), href: (cleanKey) => fungroundStartHref('a', cleanKey),
+  },
+  ...FUNGROUND_PROGRAMS.flatMap((p) => p.targets.map((target): BoothDemo => ({
     id: `funground-${p.key}`,
     mode: target.kind === 'booth' ? target.id : `funground-${target.id}`,
     tag: p.tag,
     name: `${p.name} · ${p.plan === 'a' ? 'A안 AI 생성형' : 'B안 기기 안 처리'}`,
     desc: p.desc,
     needs: [],
-    badges: p.badges,
+    badges: [...p.badges, '길잡이 영상'],
     group: 'funground',
     color: p.color,
     screen: p.screen,

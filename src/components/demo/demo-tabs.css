@@ -78,3 +78,7 @@
   .demo-set { padding: 0 10px 14px; }
   .demo-set-head em { margin-left: 0; flex-basis: 100%; }
 }
+
+/* 카드마다 마지막 작업 시각(KST, 2026-12-08) — DemoStamp */
+.demo-stamp { display: inline-flex; align-self: flex-start; align-items: baseline; gap: 7px; margin-top: 6px; color: rgba(244, 244, 242, 0.62); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.demo-stamp small { font-family: var(--demo-display); font-size: 9.5px; font-weight: 600; letter-spacing: 0.16em; opacity: 0.75; }

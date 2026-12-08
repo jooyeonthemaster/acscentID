@@ -4,6 +4,7 @@ import { DemoCleanLinkMaker } from '@/components/demo/DemoCleanLinkMaker'
 import { DemoEn, DemoHead, DemoLabel, no2 } from '@/components/demo/DemoHead'
 import { DemoSet, DemoVersion } from '@/components/demo/DemoSet'
 import { DemoTabs } from '@/components/demo/DemoTabs'
+import { DemoStamp } from '@/components/demo/DemoStamp'
 import { withVariants } from '@/components/demo/variants'
 import { KIOSK_DEMOS, KIOSK_DEMO_NEEDS, kioskDemoCardHref, type KioskDemo } from '@/lib/kiosk/demo'
 import './kiosk-demo.css'
@@ -85,6 +86,7 @@ function KioskCard({ demo, cleanKey, paired = false, no }: { demo: KioskDemo; cl
         <b>{demo.name}</b>
         <span className="kd-desc">{demo.desc}</span>
         {!demo.soon && <span className="kd-needs">{demo.needs.map((need) => <i key={need}>{KIOSK_DEMO_NEEDS[need]}</i>)}{demo.lab === 'video' && <i>영상 안내</i>}</span>}
+        {!demo.soon && <DemoStamp stampKey={`kiosk:${demoKey(demo)}`} />}
         {demo.soon
           ? <span className="kd-open kd-open--soon">영상판 준비 중</span>
           : <span className="kd-open">데모 열기<ArrowUpRight size={18} strokeWidth={2.2} aria-hidden="true" /></span>}

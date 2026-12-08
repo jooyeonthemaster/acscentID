@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "npm run -s demo:stamps || echo demo-stamps: 건너뜀",
     "build": "next build",
+    "demo:stamps": "esbuild scripts/demo-stamps.ts --bundle --platform=node --format=cjs --packages=external --outfile=.test-build/demo-stamps.cjs --log-level=warning && node .test-build/demo-stamps.cjs",
     "start": "next start",
     "lint": "eslint",
     "test:saju-parser": "esbuild src/lib/gemini/__tests__/saju-response-parser.test.ts --bundle --platform=node --format=cjs --outfile=.test-build/saju-response-parser.test.cjs --log-level=warning && node --test .test-build/",

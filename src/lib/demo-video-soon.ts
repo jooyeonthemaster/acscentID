@@ -54,9 +54,7 @@ export const VIDEO_SOON_GUIDE: Record<string, string> = {
   'program-housing-2046': '미래 도시 안내원 이오',
   'event-ansan-2026': '과학축제 연구원 사이',
   'event-nh-palm': '내의원 의녀 단',
-  'funground-a-fortune': '별점 안내원 포비',
-  'funground-a-news': '2046 기자 미르',
-  'funground-a-dream': '꿈의 직업 안내원 하람',
+  // 펀그라운드 A안 6종은 2026-12-05 부터 길잡이 영상(FgVideo)으로 돈다 — 준비 중 카드를 두지 않는다(2026-12-08)
   'funground-b-color': '컬러 탐정 채도',
   'funground-b-next': '진로 탐험가 나래',
   'funground-quest': '모험 길잡이 아린',
