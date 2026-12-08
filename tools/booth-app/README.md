@@ -1,0 +1,42 @@
+# AC'SCENT 포토부스 앱 (윈도우)
+
+부스 웹(`https://www.acscent.co.kr/booth`)을 전체 화면으로 띄우는 Electron 앱. 캐논 DSLR(EDSDK · `tools/booth-camera-bridge/bridge.cjs`)과
+사진 프린터(`app/print-photo.ps1`)를 웹에 이어 준다. 설치 위치 `C:\ACSCENT-WOW-Booth`, 로그 `C:\ACSCENT-WOW-Booth\booth.log`.
+
+## 처음 설치 (PC 마다 한 번)
+
+```bash
+node tools/booth-app/build-installer.mjs   # → tools/booth-app/release/ACSCENT-Photobooth-Setup.cmd (publish.mjs 도 만들어 준다)
+```
+
+이 파일 하나를 PC 로 옮겨 더블클릭(“PC 보호” 창이면 추가 정보 → 실행). 인터넷 · 개발 서버가 없어도 앱 코드가 깔린다.
+
+- 런타임: PC 에 NEANDER LAB Photobooth 가 있으면 그 Electron · 캐논 EDSDK · koffi 를 복사. 없으면 Electron 35 를 받고(약 110MB),
+  EDSDK 는 바탕화면 바로가기의 프로그램 폴더 · 설치 폴더 · `C:\` 아래에서 찾는다(64비트만). koffi 는 설치 파일 안에 있다.
+  EDSDK 를 못 찾으면 웹캠으로 찍는다.
+- 다시 실행해도 된다 — 프린터 · 용지 · 화면 배율 · 전체 화면 설정은 그대로, 시작 주소는 운영 부스로.
+- 끄기: 관리자 창의 「앱 종료」 또는 Ctrl+Shift+F12.
+
+## 자동 업데이트 (그 뒤로는 PC 에 손대지 않는다)
+
+- **켤 때마다**: 화면(웹) 캐시를 비워 최신 배포로 열고, 앱 새 버전이 있으면 받아서 깔고 다시 켠다(인터넷이 없으면 8초 안에 넘어간다).
+- **켜져 있는 동안**: 30분마다 앱 새 버전, 10분마다 웹 새 배포(Vercel `dpl_…`)를 보고, 5분 동안 입력이 없을 때 적용한다.
+- 웹 화면(`src/`)만 고친 거라면 main 에 올리기만 하면 된다. 앱(`app/` · `bridge.cjs`)을 고쳤으면:
+
+```bash
+node tools/booth-app/publish.mjs           # 버전 올림(1.1.0 → 1.1.1) → public/booth-app/(latest.json · app-<버전>.json) + 설치 파일
+git add tools/booth-app tools/booth-camera-bridge public/booth-app && git commit && git push   # main → Vercel
+```
+
+- 바꾸는 것은 앱 코드(`resources\app`)뿐 — Electron 런타임 · EDSDK 는 그대로. 바꾸기 전 파일은 `resources\app.prev` 에 남는다.
+- `latest.json` 은 **서명**(ed25519)된 것만 받는다. 서명 키는 저장소 밖 `~/.config/acscent/booth-app-update-ed25519.pem`
+  (**백업할 것** — 잃으면 PC 마다 설치 파일을 다시 돌려야 한다). 공개 키는 `app/updater.js` 에 있다.
+- 새 코드가 문법 검사를 통과하지 못하면 깔지 않고 지금 버전으로 계속한다.
+- 현장에서 끄려면 `config.json` 에 `"autoUpdate": false`.
+
+## 인쇄
+
+- DNP(DS-RX1, 용지 `PR (4x6)`)는 300dpi · 용지 이름으로.
+- 그 밖(Epson 등 잉크젯)은 이 인쇄 한 건만 품질 높음 · 사진 용지(드라이버 기본값이 보통 · 자동일 때만) · 무테를 PrintTicket 으로 켠다.
+  안 먹으면 드라이버 「인쇄 기본 설정」에서 용지 종류(광택 인화지) · 품질 높음 · 무테 · 색 보정(PhotoEnhance) 끔으로 둔다.
+- 인쇄가 6초를 넘으면 화면은 먼저 넘기고 인쇄는 뒤에서 계속한다. 시작 · 완료 · 걸린 시간 · 켠 설정이 booth.log 에 남는다.

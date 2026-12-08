@@ -20,6 +20,11 @@
   이 인쇄 한 건의 DEVMODE 에만 넣는다 — 프린터 기본값은 그대로라 매장 4x6 사진은 잘리지 않는다.
   켜지 못하면 경고만 남기고 보통으로(PR 4x6, 자르지 않고) 인쇄한다.
   -Copies: 같은 원판을 몇 장(4x6 기준) — 띠지는 장마다 두 장씩 나온다.
+
+  DNP 가 아닌 프린터(용지 목록에 'PR (4x6)' 없음 — Epson 등 잉크젯): 드라이버 기본값이 '보통 용지 · 표준 품질'이면
+  광택 인화지에 글자가 번지고 깨진다(2026-12-08 사주 포토부스 실물). 그래서 이 인쇄 한 건만 PrintTicket 으로
+  품질 높음 · 사진 용지(기본값이 보통 · 자동일 때만 — 직원이 드라이버에서 고른 용지는 존중) · 무테를 켠다.
+  안 되면 드라이버 기본값 그대로 인쇄한다. 결과 줄의 photo= 에 무엇을 켰는지 남는다.
 #>
 param(
   [Parameter(Mandatory = $true)][string]$Image,
@@ -35,6 +40,19 @@ $doc = New-Object System.Drawing.Printing.PrintDocument
 if ($Printer) { $doc.PrinterSettings.PrinterName = $Printer }
 if (-not $doc.PrinterSettings.IsValid) { throw "printer not valid: $($doc.PrinterSettings.PrinterName)" }
 $papers = @($doc.PrinterSettings.PaperSizes)
+
+function Set-DocDevmode([byte[]]$devmode) {
+  if (-not ('AcsGMem' -as [type])) {
+    Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class AcsGMem { [DllImport("kernel32.dll")] public static extern IntPtr GlobalAlloc(uint f, UIntPtr n); [DllImport("kernel32.dll")] public static extern IntPtr GlobalLock(IntPtr h); [DllImport("kernel32.dll")] public static extern bool GlobalUnlock(IntPtr h); [DllImport("kernel32.dll")] public static extern IntPtr GlobalFree(IntPtr h); }'
+  }
+  $h = [AcsGMem]::GlobalAlloc(0x0042, [UIntPtr][uint64]$devmode.Length)
+  $ptr = [AcsGMem]::GlobalLock($h)
+  [Runtime.InteropServices.Marshal]::Copy($devmode, 0, $ptr, $devmode.Length)
+  [AcsGMem]::GlobalUnlock($h) | Out-Null
+  $doc.PrinterSettings.SetHdevmode($h)
+  $doc.DefaultPageSettings.SetHdevmode($h)
+  [AcsGMem]::GlobalFree($h) | Out-Null
+}
 
 # 2인치 자르기 — 잘리는 DEVMODE(용지 PC · 세로 · CUT_2INCH)를 이 문서에만 넣는다. 용지·방향은 원본 그대로(다르면만 맞춘다)
 $cut = 'standard'
@@ -94,6 +112,41 @@ if ($Cut2Inch) {
   }
 }
 
+# DNP 가 아닌 프린터 — 이 한 건만 사진 품질로 (위 머리말)
+$photo = 'skip'
+$isDnp = [bool]($papers | Where-Object { $_.PaperName -eq 'PR (4x6)' })
+if (-not $cutOn -and -not $isDnp) {
+  try {
+    Add-Type -AssemblyName System.Printing
+    Add-Type -AssemblyName ReachFramework
+    $name = $doc.PrinterSettings.PrinterName
+    $queue = (New-Object System.Printing.LocalPrintServer).GetPrintQueue($name)
+    $caps = $queue.GetPrintCapabilities()
+    $base = $queue.UserPrintTicket
+    $t = $base.Clone()
+    $set = @()
+    foreach ($q in 'High', 'Photographic') {
+      if (@($caps.OutputQualityCapability) -contains [System.Printing.OutputQuality]$q) { $t.OutputQuality = $q; $set += "quality=$q"; break }
+    }
+    if ("$($base.PageMediaType)" -match '^(|Unknown|AutoSelect|Plain|None)$') {
+      foreach ($m in 'PhotographicHighGloss', 'PhotographicGlossy', 'Photographic', 'PhotographicSemiGloss') {
+        if (@($caps.PageMediaTypeCapability) -contains [System.Printing.PageMediaType]$m) { $t.PageMediaType = $m; $set += "media=$m"; break }
+      }
+    } else { $set += "media=$($base.PageMediaType)(driver)" }
+    if (@($caps.PageBorderlessCapability) -contains [System.Printing.PageBorderless]::Borderless) { $t.PageBorderless = 'Borderless'; $set += 'borderless' }
+    if ($set.Count) {
+      $merged = $queue.MergeAndValidatePrintTicket($base, $t).ValidatedPrintTicket
+      $converter = New-Object System.Printing.Interop.PrintTicketConverter($name, $queue.ClientPrintSchemaVersion)
+      Set-DocDevmode $converter.ConvertPrintTicketToDevMode($merged, [System.Printing.Interop.BaseDevModeType]::UserDefault)
+      $photo = ($set -join ',')
+    } else { $photo = 'none-supported' }
+  } catch {
+    $photo = "failed($($_.Exception.Message))"
+    $doc = New-Object System.Drawing.Printing.PrintDocument
+    if ($Printer) { $doc.PrinterSettings.PrinterName = $Printer }
+  }
+}
+
 if (-not $cutOn) {
   # 용지: 이름이 맞는 것 → 없으면 4x6 크기(1/100인치 413x615, 세로·가로 무관)에 맞는 것
   $size = $papers | Where-Object { $_.PaperName -eq $Paper } | Select-Object -First 1
@@ -117,8 +170,11 @@ try {
     $paperPortrait = $doc.DefaultPageSettings.PaperSize.Height -ge $doc.DefaultPageSettings.PaperSize.Width
     $doc.DefaultPageSettings.Landscape = ($imgPortrait -ne $paperPortrait)
     # 300dpi 가 있으면 고른다 (DS-RX1 원판이 300dpi) — 띠지는 잘린 조합 그대로 두려고 건드리지 않는다
-    $res = $doc.PrinterSettings.PrinterResolutions | Where-Object { $_.X -eq 300 -and $_.Y -eq 300 } | Select-Object -First 1
-    if ($res) { $doc.DefaultPageSettings.PrinterResolution = $res }
+    # (DNP 만 — 잉크젯은 300dpi 가 '초안' 품질일 수 있어 드라이버 · 위 사진 품질 설정에 맡긴다)
+    if ($isDnp) {
+      $res = $doc.PrinterSettings.PrinterResolutions | Where-Object { $_.X -eq 300 -and $_.Y -eq 300 } | Select-Object -First 1
+      if ($res) { $doc.DefaultPageSettings.PrinterResolution = $res }
+    }
   }
   $doc.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins 0, 0, 0, 0
   $doc.OriginAtMargins = $false
@@ -142,7 +198,7 @@ try {
 
   $doc.Print()
   $p = $doc.DefaultPageSettings
-  "printed|$($doc.PrinterSettings.PrinterName)|$($p.PaperSize.PaperName)|$($p.PaperSize.Width)x$($p.PaperSize.Height)|landscape=$($p.Landscape)|img=$($img.Width)x$($img.Height)|copies=$Copies|cut=$cut"
+  "printed|$($doc.PrinterSettings.PrinterName)|$($p.PaperSize.PaperName)|$($p.PaperSize.Width)x$($p.PaperSize.Height)|landscape=$($p.Landscape)|img=$($img.Width)x$($img.Height)|copies=$Copies|cut=$cut|photo=$photo"
 } finally {
   $img.Dispose()
 }

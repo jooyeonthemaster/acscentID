@@ -11,8 +11,12 @@
  *   - 인화는 대화상자 없이 바로 프린터로 (window.boothShell.print)
  *   - 관리자 팝업의 "앱 종료" → 카메라를 놓고 종료 (dslrBooth 가 바로 카메라를 잡을 수 있게)
  *   - 비상 종료: Ctrl+Shift+F12
+ *   - 자동 업데이트(updater.js): 켤 때마다 앱 새 버전을 확인해 있으면 깔고 다시 켠다 · 화면(웹)은 캐시를 비우고 새로 받는다.
+ *     켜져 있는 동안은 30분마다 앱 새 버전, 10분마다 웹 새 배포를 보고 손님이 없을 때(5분 동안 입력 없음) 적용한다.
+ *     배포: node tools/booth-app/publish.mjs → git push(main)
  */
-const { app, BrowserWindow, ipcMain, globalShortcut, session, screen } = require('electron')
+const { app, BrowserWindow, ipcMain, globalShortcut, session, screen, powerMonitor } = require('electron')
+const updater = require('./updater')
 const { execFile, fork } = require('child_process')
 const os = require('os')
 const path = require('path')
@@ -47,6 +51,9 @@ const DEFAULTS = {
   kiosk: true,
   /** 화면 배율 — 큰 모니터에서 글자·버튼이 작아 보이면 키운다 (관리자 팝업에서 변경) */
   zoomFactor: 1,
+  /** 앱 자동 업데이트 — false 면 끈다(현장 시험용) */
+  autoUpdate: true,
+  updateUrl: updater.DEFAULT_UPDATE_URL,
 }
 const clampZoom = (z) => Math.min(2, Math.max(1, Number(z) || 1))
 
@@ -178,6 +185,84 @@ async function quitApp(reason) {
   app.exit(0)
 }
 
+// ── 자동 업데이트
+const APP_UPDATE_EVERY_MS = 30 * 60_000
+const DEPLOY_CHECK_EVERY_MS = 10 * 60_000
+const IDLE_CHECK_MS = 60_000
+/** 손님이 없다고 보는 입력 없음 시간(초) — 터치 · 마우스 · 키보드 */
+const IDLE_FOR_UPDATE_S = 5 * 60
+let pendingUpdate = null
+let pendingReload = false
+let loadedDeploy = ''
+
+const idleSeconds = () => {
+  try {
+    return powerMonitor.getSystemIdleTime()
+  } catch {
+    return 0
+  }
+}
+
+async function checkAppUpdate(timeoutMs) {
+  if (!config.autoUpdate || pendingUpdate) return pendingUpdate
+  try {
+    const update = await updater.check({ currentVersion: app.getVersion(), updateUrl: config.updateUrl, timeoutMs })
+    if (update) {
+      log('앱 새 버전 받음', app.getVersion(), '→', update.version)
+      pendingUpdate = update
+    }
+  } catch (e) {
+    log('앱 업데이트 확인 실패:', e.message)
+  }
+  return pendingUpdate
+}
+
+/** 받아 둔 새 버전을 깔고 다시 켠다 — 실패하면 지금 버전으로 계속 */
+async function installAndRelaunch(update, reason) {
+  try {
+    await stopBridge()
+    updater.apply(update, __dirname)
+    log('앱 업데이트 설치', app.getVersion(), '→', update.version, `(${reason})`)
+    quitting = true
+    globalShortcut.unregisterAll()
+    app.relaunch()
+    app.exit(0)
+    return true
+  } catch (e) {
+    log('앱 업데이트 설치 실패 — 지금 버전으로 계속:', e.message)
+    pendingUpdate = null
+    startBridge()
+    return false
+  }
+}
+
+async function checkDeploy() {
+  if (pendingReload || !loadedDeploy) return
+  try {
+    const id = await updater.deployIdOf(config.appUrl)
+    if (id && id !== loadedDeploy) {
+      log('웹 새 배포', loadedDeploy, '→', id)
+      pendingReload = true
+    }
+  } catch (e) {
+    log('웹 배포 확인 실패:', e.message)
+  }
+}
+
+/** 1분마다 — 손님이 없으면 받아 둔 앱 업데이트 · 웹 새로고침을 적용 */
+function applyWhenIdle() {
+  if (quitting || idleSeconds() < IDLE_FOR_UPDATE_S) return
+  if (pendingUpdate) {
+    void installAndRelaunch(pendingUpdate, '손님 없음')
+    return
+  }
+  if (pendingReload) {
+    pendingReload = false
+    log('웹 새 배포로 새로고침(손님 없음)')
+    session.defaultSession.clearCache().catch(() => {}).then(loadBooth)
+  }
+}
+
 function createWindow() {
   const { width, height } = screen.getPrimaryDisplay().bounds
   win = new BrowserWindow({
@@ -209,7 +294,17 @@ function createWindow() {
   // 배율은 페이지마다 다시 건다 (크로미움은 사이트별로 기억해 새 로드 때 되돌아갈 수 있다)
   wc.on('dom-ready', () => wc.setZoomFactor(config.zoomFactor))
   // 터치 두 손가락 확대 금지 (키오스크)
-  wc.on('did-finish-load', () => wc.setVisualZoomLevelLimits(1, 1).catch(() => {}))
+  wc.on('did-finish-load', () => {
+    wc.setVisualZoomLevelLimits(1, 1).catch(() => {})
+    // 이 화면을 그린 배포 번호(Vercel ?dpl=) — 새 배포 확인의 기준. 없으면(개발 서버 · 안내 화면) 확인하지 않는다
+    if (wc.getURL().startsWith('file:')) return
+    wc.executeJavaScript("(document.documentElement.innerHTML.match(/dpl=(dpl_[A-Za-z0-9]+)/)||[])[1]||''")
+      .then((id) => {
+        if (id && id !== loadedDeploy) log('웹 배포', id)
+        loadedDeploy = id || ''
+      })
+      .catch(() => {})
+  })
   wc.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
     // -3 = 사용자가 취소(다른 페이지로 이동) — 실패가 아니다
     if (!isMainFrame || code === -3 || url.startsWith('file:')) return
@@ -297,19 +392,36 @@ ipcMain.handle('booth:print', async (event, imageDataUrl, options) => {
   const copies = options && Number.isInteger(options.copies) ? Math.min(10, Math.max(1, options.copies)) : 1
   if (copies > 1) args.push('-Copies', String(copies))
 
+  // 화면은 오래 붙잡지 않는다 — 잉크젯(사진 품질)은 스풀만 수십 초가 걸려 손님이 '멈춘' 줄 안다(2026-12-08 사주 포토부스).
+  // PRINT_ANSWER_MS 안에 안 끝나면 '보냄'으로 먼저 답하고 인쇄는 뒤에서 마저 한다(결과는 booth.log).
+  const PRINT_ANSWER_MS = 6000
+  const started = Date.now()
+  log('인쇄 시작', `copies=${copies}`, options && options.cut ? `cut=${options.cut}` : '')
   return new Promise((resolve) => {
-    execFile('powershell.exe', args, { windowsHide: true, timeout: 60000 }, (error, stdout, stderr) => {
+    let answered = false
+    const answer = (value) => {
+      if (answered) return
+      answered = true
+      clearTimeout(early)
+      resolve(value)
+    }
+    const early = setTimeout(() => {
+      log(`인쇄 ${PRINT_ANSWER_MS / 1000}초 넘음 — 화면은 먼저 넘기고 인쇄는 계속`)
+      answer({ ok: true, error: null, printer: config.printerName || null })
+    }, PRINT_ANSWER_MS)
+    execFile('powershell.exe', args, { windowsHide: true, timeout: 180000 }, (error, stdout, stderr) => {
       fs.unlink(file, () => {})
       const out = String(stdout || '').trim()
+      const took = `${((Date.now() - started) / 1000).toFixed(1)}s`
       if (!error && /^printed\|/m.test(out)) {
-        const [, printer, paper, size, landscape] = out.match(/printed\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)/) || []
-        const cut = (out.match(/\|cut=(.*)$/m) || [])[1] || 'standard'
-        log('인쇄 완료:', printer, paper, size, landscape, `copies=${copies}`, `cut=${cut}`)
-        resolve({ ok: true, error: null, printer })
+        const printer = (out.match(/printed\|([^|]*)/) || [])[1] || null
+        log('인쇄 완료', took, (out.match(/^printed\|.*$/m) || [out])[0])
+        answer({ ok: true, error: null, printer })
         return
       }
-      log('인쇄 실패:', (String(stderr || '') + out).slice(0, 300))
-      viaPage().then(resolve)
+      log('인쇄 실패', took, (String(stderr || '') + out).slice(0, 400))
+      // 이미 '보냄'으로 답했으면 화면 인쇄로 다시 뽑지 않는다(손님은 다음 화면에 있다)
+      if (!answered) viaPage().then(answer)
     })
   })
 })
@@ -340,10 +452,20 @@ app.whenReady().then(async () => {
     item.setSavePath(path.join(dir, item.getFilename()))
   })
 
+  // 켤 때 — 화면(웹)은 캐시를 비워 늘 최신 배포로, 앱은 새 버전이 있으면 깔고 다시 켠다(인터넷이 없으면 8초 안에 넘어간다)
+  await session.defaultSession.clearCache().catch(() => {})
+  log('앱 버전', app.getVersion())
+  const update = await checkAppUpdate(8000)
+  if (update && (await installAndRelaunch(update, '켤 때'))) return
+
   startBridge()
 
   globalShortcut.register('Control+Shift+F12', () => quitApp('비상 단축키'))
   createWindow()
+
+  setInterval(() => void checkAppUpdate(15000), APP_UPDATE_EVERY_MS)
+  setInterval(() => void checkDeploy(), DEPLOY_CHECK_EVERY_MS)
+  setInterval(applyWhenIdle, IDLE_CHECK_MS)
 })
 
 app.on('second-instance', () => {
