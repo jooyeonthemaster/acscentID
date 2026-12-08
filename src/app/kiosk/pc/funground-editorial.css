@@ -758,6 +758,8 @@ html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='re
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result > .ksk-actions.fg-take > .ksk-btn { grid-column: auto; grid-row: auto; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0 8px; justify-content: center; border: 2px solid #111111; border-radius: 4px; font: 900 32px/1 var(--fge-text); }
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result > .ksk-actions.fg-take > .ksk-btn:not(.ksk-btn-primary) { background: #ffffff; color: #111111; }
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result > .ksk-actions.fg-take > .ksk-btn-primary { background: #111111; color: #ffffff; }
+/* 단추 둘이 오른쪽 칸 폭을 채운다(2026-12-08 사용자 지시) — 칸 글 시작(1920 화면 x953)부터 오른쪽 끝(x1859)까지 = 906 ÷ 1.3846 */
+html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result > .ksk-actions.fg-take { width: 654.3px; grid-template-columns: 1fr 1fr; }
 
 /* UX 점검(2026-12-08 #12) — COLOR! 결과 글자를 화면 22px 이상으로(노트북판 CSS 16px × 1.3846). 관찰은 2줄까지로 줄여 한 화면을 지킨다 */
 html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr-gauge { grid-template-columns: 56px 72px minmax(0, 1fr) 72px; font-size: 16px; }
@@ -769,3 +771,6 @@ html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-styl
 /* 22px 로 키우면 스타일 네 칸이 두세 줄로 꺾여 단추 밑으로 들어간다 → 화면에서는 뺀다(인화물 · 휴대폰 카드에 글까지 다 있다). 점검 권고 「넘치면 항목 수를 줄인다」 */
 html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main > .clr2-section:nth-child(5) { display: none; }
 html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main { grid-template-areas: 'head tone' 'pal tone' '. tone'; }
+
+/* NEXT! 결과 사진 이름표(축 두 개) — 영상판에서는 왼쪽 아래 길잡이 작은 창에 가려 파란 띠만 삐져나왔다 → 위쪽으로(2026-12-08) */
+html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-photo figcaption { top: 0; bottom: auto; }

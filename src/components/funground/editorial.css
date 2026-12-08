@@ -162,3 +162,7 @@
   grid-template-columns: 285px 286px; gap: 22px; margin: 0;
 }
 .fg-stage[data-fgv] .fge-actions:not(.fge-actions--inline) > .fge-btn { min-height: 0; height: 111px; padding: 0 16px; justify-content: center; font-size: 44px !important; }
+/* 단추 둘이 오른쪽 칸 폭을 채운다(2026-12-08 사용자 지시 — 인쇄하기 왼쪽이 비었다). 오른쪽 끝 · 높이 · y 는 6종 같고, 왼쪽 끝만 그 프로그램 오른쪽 칸 글 시작에 맞춘다
+   FORTUNE! x733 · FUTURE NEWS! x1134 (1920 무대). NEXT! 는 왼쪽에 「나를 읽은 단서」 상자가 있어 그대로 */
+.fg-stage[data-fgv][data-program='fortune'] .fge-actions:not(.fge-actions--inline) { width: 1126px; grid-template-columns: 1fr 1fr; }
+.fg-stage[data-fgv][data-program='news'] .fge-actions:not(.fge-actions--inline) { width: 725px; grid-template-columns: 1fr 1fr; }

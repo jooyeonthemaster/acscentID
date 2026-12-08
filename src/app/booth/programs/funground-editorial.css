@@ -298,3 +298,5 @@
 .pg[data-site='funground'] .pgf-result .pgf-panel { padding-bottom: 110px; }
 .pg[data-site='funground'] .pgf-result .pgf-actions { position: absolute; right: 40.67px; bottom: 20px; z-index: 5; width: 395.33px; height: 74px; grid-template-columns: 190px 190.67px; gap: 14.67px; margin: 0; }
 .pg[data-site='funground'] .pgf-result .pgf-actions .pgf-btn { height: 74px; min-height: 0; padding: 0 10px; justify-content: center; font-size: 29px; }
+/* 단추 둘이 오른쪽 칸 폭을 채운다(2026-12-08 사용자 지시) — 칸 글 시작(무대 52% + 48 = 1920 화면 x1070)부터 오른쪽 끝까지 */
+.pg[data-site='funground'] .pgf-result .pgf-actions { width: 526px; grid-template-columns: 1fr 1fr; }

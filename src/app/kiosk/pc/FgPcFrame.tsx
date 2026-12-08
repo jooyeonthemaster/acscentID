@@ -34,6 +34,9 @@ function readDetail(program: FgPcProgram): string {
   return document.querySelector('.kx-root[data-layout="pc"] .kx-page')?.getAttribute('data-page') ?? 'start'
 }
 
+/** NEXT! 결과 화면 왼쪽 사진 칸 — 영상 층 폭을 맞출 칸 */
+const NEXT_PHOTO_COLUMN = '.kx-root[data-layout="pc"] [data-page="career-result"] .crr-fg-photo'
+
 export function FgPcFrame({ program, onHome }: { program: FgPcProgram; onHome: () => void }) {
   const fit = usePcFit(true)
   const [step, setStep] = useState<FgStep>(1)
@@ -110,7 +113,9 @@ export function FgPcFrame({ program, onHome }: { program: FgPcProgram; onHome: (
       {confirm && <FgConfirmHome fixed scale={zoom / 1.5} onStay={() => setConfirm(false)} onHome={doHome} />}
       {kioskIdle && <FgIdleDialog fixed scale={zoom / 1.5} onStay={() => undefined} onHome={doHome} />}
       {/* 영상판(2026-12-05) — 위 막대(70px × zoom) 아래 왼쪽 45% 그림 칸에 길잡이 영상. 주소 &lab=basic 이면 없음 */}
-      {videoOn && <FgVideo mode="fixed" program={program} step={detail} top={Math.round(70 * zoom)} />}
+      {/* NEXT! 결과는 사진 칸이 45% 보다 좁다(약 34%) — 영상 층을 그 칸 오른쪽 끝에 맞춘다. 안 맞추면 길잡이가 도착해 작은 창으로 줄기 전 1.8초 동안
+          영상이 오른쪽 결과 앞쪽(「탐색해 볼 직업」 · 풀이 첫 글자)을 덮어 잘려 보였다(2026-12-08 사용자 지적). 다른 단계는 맞는 칸이 없어 45% 그대로 */}
+      {videoOn && <FgVideo mode="fixed" program={program} step={detail} top={Math.round(70 * zoom)} match={program === 'next' ? NEXT_PHOTO_COLUMN : undefined} />}
     </>
   )
 }

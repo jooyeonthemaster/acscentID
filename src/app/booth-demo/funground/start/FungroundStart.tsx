@@ -4,7 +4,7 @@
 // 고른 프로그램은 이 화면 위, 같은 16:9 화면 칸에 띄워 연다(iframe — 부스 프로그램 · 노트북판 진단 · 펀그라운드 전용 화면 모두 가로).
 // 위 왼쪽 「프로그램 고르기」로 돌아온다. 펀그라운드 전용 화면은 제 「처음으로」를 누르면 이 화면으로 돌아온다(postMessage 'fg:home').
 
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { FG_ACCENT, FG_H, FG_W, FgStage, fgAccentVars, useFgScale, useSearch, type FgProgramKey } from '@/components/funground/FgStage'
 import { DEMO_CLEAN_KEY_PARAM, DEMO_CLEAN_VALUE } from '@/lib/demo-clean'
 import {
@@ -12,6 +12,8 @@ import {
   type FungroundPlan, type FungroundProgram, type FungroundTarget,
 } from '@/lib/funground/demo'
 import './start.css'
+
+const subscribeNever = () => () => {}
 
 interface Opened { program: FungroundProgram; target: FungroundTarget; src: string }
 
@@ -38,7 +40,9 @@ const kindLine = (p: FungroundProgram) => p.badges[0]
 
 export function FungroundStart() {
   const search = useSearch()
-  const state = useMemo(() => (search ? readQuery(search) : null), [search])
+  // 브라우저에서 그려졌는지 — 쿼리 없는 주소(/booth-demo/funground/start)는 search 가 '' 라 「아직 못 읽음」과 구별이 안 돼 빈 화면이었다(2026-12-08)
+  const mounted = useSyncExternalStore(subscribeNever, () => true, () => false)
+  const state = useMemo(() => (mounted ? readQuery(search) : null), [mounted, search])
   const [opened, setOpened] = useState<Opened | null>(null)
   const scale = useFgScale()
 
