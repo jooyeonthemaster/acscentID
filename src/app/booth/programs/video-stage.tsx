@@ -34,6 +34,9 @@ export interface VideoPlan {
   moves: Record<string, Move>
   /** `떠나는>도착` → 거쳐 가는 장면 — 그 장면까지 이동 영상을 틀고 인사 없이 바로 다음 이동으로(CHEESE! 카메라 → 모니터석 → 화면 확대) */
   via?: Record<string, string>
+  /** 말하는 인사 — 이 장면들은 이동해 도착하면 hi 대신 talk-<장면>(인사 영상에 대사 립싱크, 소리 있음 4초)을 튼다(2026-12-08 나레이션).
+   *  처음 켰을 때는 조용한 hi(빈 방에 말하지 않게), 대기화면에서 깨면(wake) 첫 장면 talk 를 한 번 */
+  talks?: string[]
   /** 결과 장면에서 손님 초상을 그릴 빈 비단 — 1920×1080 기준(금색 테 안쪽) */
   frame?: { scene: string; x: number; y: number; w: number; h: number }
 }
@@ -68,6 +71,8 @@ const FACE: VideoPlan = {
   },
   // 빈 비단(금색 테 안쪽 x 700~1067 · y 214~871). 화원의 손끝(x 760 까지)은 SilkArt 가 비단 색이 아닌 곳으로 알아보고 남긴다
   frame: { scene: 'scroll', x: 703, y: 218, w: 361, h: 650 },
+  // 선(Taek 목소리) — 대사는 docs/nh-awards-demo.md 「나레이션」
+  talks: ['courtyard', 'studio', 'painting', 'scroll'],
 }
 
 /** SAJU! 사주 — 관상감 천문 관원 「하율」: 밤의 관상감 마당 → 만세력 서고(생년월일) → 구리거울(촬영) → 관측대 별밤(사주 세우기) → 정미년 첫 해돋이(사주 카드 — 이젤 없이, 결과는 족자 UI) → 합장해 배웅하고 다시 마당 */
@@ -88,6 +93,8 @@ const SAJU: VideoPlan = {
   },
   // 결과 장면에는 이젤 · 종이가 없다(2026-11-18 사용자 지시) — 하율이 왼쪽에서 오른쪽을 가리키고, 결과는 그 자리에 위에서 펼쳐지는 족자(saju-scroll.tsx)가 크게 보여 준다.
   //   장소 그림 card.webp = design-review/nh-saju-art/s5-dawn(s5-card 에서 받침대만 지움), 영상 hi · idle · move-card · move-gate 다시(clips-dawn)
+  // 하율(Yooni 목소리)
+  talks: ['gate', 'library', 'mirror', 'sky', 'card'],
 }
 
 /**
@@ -112,6 +119,8 @@ const PALM: VideoPlan = {
     'gift>yard': { src: 'move-yard', out: 4, in: 5.25, len: 8 },
   },
   // 결과 장면에는 받침대 · 종이가 없다 — 소담이 왼쪽에서 오른쪽을 가리키고, 결과는 오른쪽에 펼쳐지는 족자(saju-scroll.tsx palm)
+  // 소담(Chaemong 목소리)
+  talks: ['yard', 'hoop', 'thread', 'gift'],
 }
 
 /**
@@ -201,37 +210,48 @@ const SKIP_S = 0.04
 const BEAT_S = 4
 const moveMs = (m: Move) => { const w = m.walk ?? WALK_RATE; return Math.round(1000 * (m.out / w + (m.in - m.out) / FAST_RATE + (m.len - m.in) / w)) }
 
-/** 조각 하나 — at: 이 조각이 끝나는 장면(이동 영상이면 도착) · from: 이동 영상이 떠난 장면 · id: 틀어 온 차례(겹의 key) */
-type Clip = { src: string; at: string; from?: string; move?: Move; id: number }
+/** 조각 하나 — at: 이 조각이 끝나는 장면(이동 영상이면 도착) · from: 이동 영상이 떠난 장면 · id: 틀어 온 차례(겹의 key) · sound: 소리 있는 대사 조각 */
+type Clip = { src: string; at: string; from?: string; move?: Move; id: number; sound?: boolean }
 const hi = (s: string, id: number): Clip => ({ src: `hi-${s}`, at: s, id })
 const idle = (s: string, pick: number, id: number): Clip => ({ src: `idle-${s}-${pick + 1}`, at: s, id })
-function after(plan: VideoPlan, cur: Clip, target: string, pick: number): Clip {
+/** 도착 인사 — 말하는 장면이면 대사 조각(talk), 아니면 hi */
+const greet = (plan: VideoPlan, s: string, id: number): Clip => (plan.talks?.includes(s) ? { src: `talk-${s}`, at: s, id, sound: true } : hi(s, id))
+function after(plan: VideoPlan, cur: Clip, target: string, pick: number, talk = false): Clip {
   const id = cur.id + 1
   if (cur.at !== target) {
     const to = plan.via?.[`${cur.at}>${target}`] ?? target
     const m = plan.moves[`${cur.at}>${to}`]
-    return m ? { src: m.src, at: to, from: cur.at, move: m, id } : hi(target, id)
+    return m ? { src: m.src, at: to, from: cur.at, move: m, id } : greet(plan, target, id)
   }
-  return cur.move ? hi(cur.at, id) : idle(cur.at, pick, id)
+  if (cur.move) return greet(plan, cur.at, id)
+  // 깨어남 등으로 한 번 더 말하게 했으면(talk) 대기 대신 대사 — 대사 조각도 첫 · 끝이 장면 그림이라 대기 사이에 끼워도 이어진다
+  return talk && plan.talks?.includes(cur.at) ? greet(plan, cur.at, id) : idle(cur.at, pick, id)
 }
 
 /** 첫 손님이 기다리지 않게 그림 · 영상을 미리 받아 둔다 */
 export function preloadVideoPlan(plan: VideoPlan) {
   for (const p of Object.values(plan.pics)) { const i = new Image(); i.src = `${plan.base}/${p}.webp` }
-  const names = [...Object.values(plan.moves).map((m) => m.src), ...Object.keys(plan.pics).flatMap((s) => [`hi-${s}`, ...Array.from({ length: plan.idles }, (_, i) => `idle-${s}-${i + 1}`)])]
+  const names = [...Object.values(plan.moves).map((m) => m.src), ...(plan.talks ?? []).map((s) => `talk-${s}`), ...Object.keys(plan.pics).flatMap((s) => [`hi-${s}`, ...Array.from({ length: plan.idles }, (_, i) => `idle-${s}-${i + 1}`)])]
   for (const v of names) void fetch(`${plan.base}/${v}.mp4`).catch(() => undefined)
 }
 
-export function VideoStage({ plan, scene, overlay, onArrive }: {
+export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake = 0 }: {
   plan: VideoPlan; scene: string; /** 결과 장면에 그릴 손님 초상 */ overlay: StageArt | null
   /** 도착 — 가야 할 장면의 첫 조각(인사)이 화면에 그려진 때. 이동 영상(족자를 걸어 펼치기 등)이 다 끝난 뒤다 */
   onArrive?: (scene: string) => void
+  /** 대사 소리 끄기(대기화면이 덮고 있을 때) */
+  mute?: boolean
+  /** 대기화면에서 깨어난 횟수 — 바뀌면 지금 장면 대사를 한 번 더(첫 화면 「어서 오세요」) */
+  wake?: number
 }) {
-  /** prev: 지금 조각이 그려질 때까지 마지막 프레임을 붙드는 앞 조각 · cur: 트는 조각 · pick: 다음 대기 · on: cur 가 그려졌다 */
-  const [st, setSt] = useState<{ prev: Clip | null; cur: Clip; pick: number; on: boolean }>(() => ({ prev: null, cur: hi(scene, 0), pick: 0, on: false }))
+  /** prev: 지금 조각이 그려질 때까지 마지막 프레임을 붙드는 앞 조각 · cur: 트는 조각 · pick: 다음 대기 · on: cur 가 그려졌다 · talk: 다음에 대사를 한 번 더 */
+  const [st, setSt] = useState<{ prev: Clip | null; cur: Clip; pick: number; on: boolean; talk: boolean }>(() => ({ prev: null, cur: hi(scene, 0), pick: 0, on: false, talk: false }))
   const { prev, cur } = st
-  const next = after(plan, cur, scene, st.pick)
-  const ended = (id: number, n: Clip) => setSt((x) => (x.cur.id === id ? { prev: x.cur, cur: n, pick: Math.floor(Math.random() * plan.idles), on: false } : x))
+  const next = after(plan, cur, scene, st.pick, st.talk)
+  const ended = (id: number, n: Clip) => setSt((x) => (x.cur.id === id ? { prev: x.cur, cur: n, pick: Math.floor(Math.random() * plan.idles), on: false, talk: x.talk && !n.sound } : x))
+  // 깨어남 — 다음 조각을 대사로(이미 말하는 중이면 그대로)
+  const [lastWake, setLastWake] = useState(wake)
+  if (wake !== lastWake) { setLastWake(wake); if (!cur.sound) setSt((x) => ({ ...x, talk: true })) }
   const shown = (id: number) => setSt((x) => (x.cur.id === id ? { ...x, prev: null, on: true } : x))
   const endRef = useRef(ended)
   useEffect(() => { endRef.current = ended })
@@ -260,10 +280,10 @@ export function VideoStage({ plan, scene, overlay, onArrive }: {
   return (
     <div className="vs" aria-hidden="true" ref={rootRef}>
       <img className="vs-v vs-plate" src={`${plan.base}/${plate}.webp`} alt="" draggable={false} />
-      {prev && <Film key={key(prev)} base={plan.base} src={prev.src} play move={prev.move} />}
-      <Film key={key(cur)} base={plan.base} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene}
+      {prev && <Film key={key(prev)} base={plan.base} src={prev.src} play move={prev.move} sound={false} />}
+      <Film key={key(cur)} base={plan.base} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene} sound={Boolean(cur.sound) && !mute}
         onShown={() => shown(cur.id)} onEnd={() => ended(cur.id, next)} />
-      <Film key={key(next)} base={plan.base} src={next.src} play={false} />
+      <Film key={key(next)} base={plan.base} src={next.src} play={false} sound={false} />
       {frame && art && (staying || leaving) && (
         <SilkArt key={art.art} frame={frame} art={art} video={topVideo} leaving={leaving}
           style={{ left: pct(frame.x, 1920), top: pct(frame.y, 1080), width: pct(frame.w, 1920), height: pct(frame.h, 1080) } as CSSProperties} />
@@ -281,13 +301,18 @@ export function VideoStage({ plan, scene, overlay, onArrive }: {
  * 영상 한 겹 — 미리 받아 첫 프레임에 멈춰 있다가 play 가 되면 한 번 튼다. 첫 프레임이 실제로 그려진 뒤에야 보인다(그 전엔 아래 겹이 보인다).
  * finish: 남은 몫이 길면 조금 빨리 · move: 걷는 앞뒤는 walk, 길은 FAST_RATE
  */
-function Film({ base, src, play, finish = false, move, onShown, onEnd }: {
-  base: string; src: string; play: boolean; finish?: boolean; move?: Move; onShown?: () => void; onEnd?: () => void
+function Film({ base, src, play, finish = false, move, sound = false, onShown, onEnd }: {
+  base: string; src: string; play: boolean; finish?: boolean; move?: Move
+  /** 소리 내기(대사 조각) — 브라우저가 소리 있는 자동재생을 막으면 소리 없이 튼다(화면이 멈추지 않게) */
+  sound?: boolean
+  onShown?: () => void; onEnd?: () => void
 }) {
   const ref = useRef<HTMLVideoElement>(null)
   const [seen, setSeen] = useState(false)
   const cb = useRef({ onShown, onEnd })
   useEffect(() => { cb.current = { onShown, onEnd } })
+  // 소리 — 트는 동안 켜고 끌 수 있다(대기화면이 덮으면 끈다). 대사 도중 떠나면(finish) 아래에서 줄인다
+  useEffect(() => { const v = ref.current; if (v && !finish) { v.muted = !sound; v.volume = 1 } }, [sound, finish])
 
   useEffect(() => {
     const v = ref.current
@@ -298,7 +323,7 @@ function Film({ base, src, play, finish = false, move, onShown, onEnd }: {
     if (typeof v.requestVideoFrameCallback === 'function') v.requestVideoFrameCallback(painted)
     else (v as HTMLVideoElement).addEventListener('playing', () => requestAnimationFrame(() => requestAnimationFrame(painted)), { once: true })
     if (move) v.playbackRate = move.walk ?? WALK_RATE
-    v.play().catch(() => undefined)
+    v.play().catch(() => { if (!v.muted) { v.muted = true; v.play().catch(() => undefined) } })
     return () => { off = true; window.clearTimeout(timer) }
   }, [play, move])
 
@@ -315,12 +340,14 @@ function Film({ base, src, play, finish = false, move, onShown, onEnd }: {
     return () => cancelAnimationFrame(raf)
   }, [play])
 
-  // 마저 틀기 — 누른 순간 남은 몫으로 빠르기를 정하고 끝까지 유지, 0.2초쯤에 걸쳐 올린다
+  // 마저 틀기 — 누른 순간 남은 몫으로 빠르기를 정하고 끝까지 유지, 0.2초쯤에 걸쳐 올린다. 대사는 빨라진 목소리가 나지 않게 0.25초에 걸쳐 줄인다
   useEffect(() => {
     const v = ref.current
     if (!v || !finish) return
     let raf = 0, want = 0
+    const fadeFrom = performance.now()
     const tick = () => {
+      if (!v.muted) { const k = 1 - (performance.now() - fadeFrom) / 250; if (k <= 0) v.muted = true; else v.volume = Math.max(0, Math.min(1, k)) }
       if (!want && Number.isFinite(v.duration)) want = Math.min(FINISH_MAX_RATE, Math.max(1, (v.duration - v.currentTime) / FINISH_S))
       if (want && Math.abs(want - v.playbackRate) > 0.02) v.playbackRate = Math.abs(want - v.playbackRate) < 0.1 ? want : v.playbackRate + (want - v.playbackRate) * 0.25
       raf = requestAnimationFrame(tick)
@@ -343,7 +370,7 @@ function Film({ base, src, play, finish = false, move, onShown, onEnd }: {
     return () => cancelAnimationFrame(raf)
   }, [move, play])
 
-  return <video ref={ref} className="vs-v vs-film" data-on={seen || undefined} src={`${base}/${src}.mp4`} muted playsInline preload="auto" disablePictureInPicture
+  return <video ref={ref} className="vs-v vs-film" data-on={seen || undefined} src={`${base}/${src}.mp4`} muted={!sound} playsInline preload="auto" disablePictureInPicture
     onLoadedData={(e) => { const v = e.currentTarget; if (!play && v.currentTime === 0) v.currentTime = SKIP_S }}
     onEnded={() => cb.current.onEnd?.()} onError={() => cb.current.onEnd?.()} />
 }

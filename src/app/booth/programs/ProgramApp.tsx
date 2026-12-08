@@ -119,6 +119,8 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   const [help, setHelp] = useState(false)
   const [admin, setAdmin] = useState(false)
   const [standby, setStandby] = useState(false)
+  /** 대기화면에서 깨어난 횟수 — 영상판 길잡이가 첫 화면 인사를 한 번 더 한다(VideoStage wake) */
+  const [wakes, setWakes] = useState(0)
   const standbyOn = Boolean(plan) && ROBOT_STANDBY.has(program.id)
   const ticketRef = useRef<string | null>(null)
   const shotRef = useRef<string | null>(null)
@@ -208,7 +210,7 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   }, [standbyOn, screen, standby, admin, help, confirmExit])
   /** 체험 중 손님이 떠나 확인 창 시간이 다 되면 — 처음으로 돌리고 바로 대기화면 */
   const idleTimeout = useCallback(() => { home(); if (standbyOn) setStandby(true) }, [home, standbyOn])
-  const wakeUp = useCallback(() => { lastInput.current = Date.now(); setStandby(false) }, [])
+  const wakeUp = useCallback(() => { lastInput.current = Date.now(); setStandby(false); setWakes((n) => n + 1) }, [])
 
   const start = () => {
     if (passRequired) setScreen('pass')
@@ -218,7 +220,7 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   return (
     <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-quiet={program.quiet ? '' : undefined} data-site={fge ? 'funground' : undefined} data-fgv={fgVideo ? '' : undefined} data-video={plan && !later && !cheese ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-scene={cheese && scene ? scene : undefined} data-arrived={plan && scene && arrived === scene ? '' : undefined}>
       <div className="pg-stage" style={{ '--pg-scale': scale } as CSSProperties}>
-        {plan && scene && <VideoStage plan={plan} scene={scene} overlay={flowView.overlay} onArrive={setArrived} />}
+        {plan && scene && <VideoStage plan={plan} scene={scene} overlay={flowView.overlay} onArrive={setArrived} mute={standby} wake={wakes} />}
         {fgVideo && <FgVideo mode="stage" program="dream" step={screen === 'flow' ? fgStep : 'start'} match=".pg-body :is(.pgf-split, .pg-split) > :first-child" />}
         {/* ANSAN(띠지 kind)은 축제 공식 웹사이트 디자인(AsvParts · asv.css) */}
         {program.kind === 'strip' && !later
