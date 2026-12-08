@@ -41,7 +41,7 @@ const SFACE_MODEL = '/models/face_recognition_sface_2021dec.onnx'
 const ALIGN: P[] = [{ x: 38.2946, y: 51.6963 }, { x: 73.5318, y: 51.5014 }, { x: 56.0252, y: 71.7366 }, { x: 41.5493, y: 92.3655 }, { x: 70.7299, y: 92.2041 }]
 
 let sfacePromise: Promise<{ ort: OrtModule; session: OrtSession } | null> | null = null
-function getSface(): Promise<{ ort: OrtModule; session: OrtSession } | null> {
+export function getSface(): Promise<{ ort: OrtModule; session: OrtSession } | null> {
   sfacePromise ??= (async () => {
     try {
       const url = new URL(ORT_MODULE, window.location.origin).href
@@ -67,7 +67,7 @@ export function preloadFaceBlend(): void {
 
 const mid = (a: P, b: P): P => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 /** 얼굴 하나의 특징값(길이 1) — 5점으로 112×112 정렬, RGB 0~255(OpenCV FaceRecognizerSF 와 같은 전처리) */
-async function embed(ort: OrtModule, session: OrtSession, src: Source, f: P[]): Promise<Float32Array> {
+export async function embed(ort: OrtModule, session: OrtSession, src: Source, f: P[]): Promise<Float32Array> {
   const pts = [mid(f[33], f[133]), mid(f[362], f[263]), f[1], f[61], f[291]]
   const t = similarity(pts, ALIGN)
   const c = document.createElement('canvas'); c.width = c.height = 112
@@ -81,10 +81,10 @@ async function embed(ort: OrtModule, session: OrtSession, src: Source, f: P[]): 
   const n = Math.hypot(...v)
   return v.map((e) => e / n)
 }
-const dot = (a: Float32Array, b: Float32Array) => a.reduce((s, v, i) => s + v * b[i], 0)
+export const dot = (a: Float32Array, b: Float32Array) => a.reduce((s, v, i) => s + v * b[i], 0)
 
 /** 가장 잘 맞는 짝(사람 수 ≤ 8 — 순열을 다 본다, 부스는 4명까지) */
-function bestPairing(sim: number[][]): number[] {
+export function bestPairing(sim: number[][]): number[] {
   const n = sim.length, m = sim[0]?.length ?? 0
   let best: number[] = [], bestScore = -Infinity
   const go = (i: number, used: Set<number>, acc: number[], score: number) => {
@@ -136,6 +136,49 @@ function blurred(src: HTMLCanvasElement, sigma: number): HTMLCanvasElement {
 }
 
 /**
+ * 원본(src) 얼굴 o 를 생성 사진의 얼굴 g 자리로 옮겨 ratio 만큼 덮는다(MOVE IN! 도 쓴다 — movein-blend.ts).
+ * 5점 닮음 변환 · 두 얼굴 윤곽이 겹치는 곳만 · 가장자리 부드럽게 · 주파수 나누기(빛 · 색은 생성, 이목구비 세부는 원본).
+ * octx: 결과 캔버스(생성 사진이 그려져 있다) · genBase: 생성 사진 그대로(흐린 성분을 뽑는다). 덮었으면 true
+ */
+export function pasteFaceDetail(octx: CanvasRenderingContext2D, genBase: HTMLCanvasElement, src: Source, o: P[], g: P[], ratio: number): boolean {
+  const W = genBase.width, H = genBase.height
+  const t = similarity(KEY.map((k) => o[k]), KEY.map((k) => g[k]))
+  const faceW = Math.hypot(g[234].x - g[454].x, g[234].y - g[454].y)
+  if (!(faceW > 24)) return false
+  // 원본을 생성 자리로 옮긴 그림
+  const warped = document.createElement('canvas'); warped.width = W; warped.height = H
+  const wctx = warped.getContext('2d')!
+  wctx.setTransform(t[0], t[1], -t[1], t[0], t[2], t[3]); wctx.drawImage(src, 0, 0); wctx.setTransform(1, 0, 0, 1, 0, 0)
+  // 마스크 — 생성 얼굴 윤곽 ∩ 옮긴 원본 얼굴 윤곽, 조금 줄이고 부드럽게
+  const mask = document.createElement('canvas'); mask.width = W; mask.height = H
+  const mctx = mask.getContext('2d')!
+  mctx.fillStyle = '#fff'; fillPoly(mctx, shrink(hull(g), 0.92))
+  mctx.globalCompositeOperation = 'destination-in'; fillPoly(mctx, shrink(hull(o.map((p) => apply(t, p))), 0.92))
+  const soft = blurred(mask, faceW * 0.06)
+  // 주파수 나누기 — 빛 · 색은 생성(흐린 성분), 세부는 원본
+  const sigma = faceW * 0.07
+  const gLow = blurred(genBase, sigma), oLow = blurred(warped, sigma)
+  const xs = g.map((p) => p.x), ys = g.map((p) => p.y)
+  const x0 = Math.max(0, Math.floor(Math.min(...xs) - faceW * 0.3)), y0 = Math.max(0, Math.floor(Math.min(...ys) - faceW * 0.3))
+  const x1 = Math.min(W, Math.ceil(Math.max(...xs) + faceW * 0.3)), y1 = Math.min(H, Math.ceil(Math.max(...ys) + faceW * 0.3))
+  const rw = x1 - x0, rh = y1 - y0
+  if (rw <= 0 || rh <= 0) return false
+  const get = (c: HTMLCanvasElement) => c.getContext('2d', { willReadFrequently: true })!.getImageData(x0, y0, rw, rh).data
+  const base = octx.getImageData(x0, y0, rw, rh)
+  const b = base.data, wp = get(warped), gl = get(gLow), ol = get(oLow), m = get(soft)
+  for (let p = 0; p < b.length; p += 4) {
+    const a = (m[p + 3] / 255) * (m[p] / 255) * ratio
+    if (a <= 0.001) continue
+    for (let c = 0; c < 3; c++) {
+      const detail = gl[p + c] + (wp[p + c] - ol[p + c])
+      b[p + c] = b[p + c] * (1 - a) + Math.max(0, Math.min(255, detail)) * a
+    }
+  }
+  octx.putImageData(base, x0, y0)
+  return true
+}
+
+/**
  * 생성 사진(future)의 어른 얼굴에 찍은 사진(now) 얼굴을 ratio 만큼 섞은 캔버스. 할 것이 없거나 실패하면 null
  * heads: 서버 사람 읽기(왼쪽부터 머리 상자 · 나이 — 상자는 now 폭 · 높이 비율)
  */
@@ -182,40 +225,7 @@ export async function blendAdultFaces(future: Source, now: Source, heads: Heads 
     heads.forEach((h, i) => {
       const o = orig[i], g = gen[i]
       if (h.age < ADULT_AGE || !o || !g) return
-      const t = similarity(KEY.map((k) => o[k]), KEY.map((k) => g[k]))
-      const faceW = Math.hypot(g[234].x - g[454].x, g[234].y - g[454].y)
-      if (!(faceW > 24)) return
-      // 원본을 생성 자리로 옮긴 그림
-      const warped = document.createElement('canvas'); warped.width = W; warped.height = H
-      const wctx = warped.getContext('2d')!
-      wctx.setTransform(t[0], t[1], -t[1], t[0], t[2], t[3]); wctx.drawImage(now, 0, 0); wctx.setTransform(1, 0, 0, 1, 0, 0)
-      // 마스크 — 생성 얼굴 윤곽 ∩ 옮긴 원본 얼굴 윤곽, 조금 줄이고 부드럽게
-      const mask = document.createElement('canvas'); mask.width = W; mask.height = H
-      const mctx = mask.getContext('2d')!
-      mctx.fillStyle = '#fff'; fillPoly(mctx, shrink(hull(g), 0.92))
-      mctx.globalCompositeOperation = 'destination-in'; fillPoly(mctx, shrink(hull(o.map((p) => apply(t, p))), 0.92))
-      const soft = blurred(mask, faceW * 0.06)
-      // 주파수 나누기 — 빛 · 색은 생성(흐린 성분), 세부는 원본
-      const sigma = faceW * 0.07
-      const gLow = blurred(genBase, sigma), oLow = blurred(warped, sigma)
-      const xs = g.map((p) => p.x), ys = g.map((p) => p.y)
-      const x0 = Math.max(0, Math.floor(Math.min(...xs) - faceW * 0.3)), y0 = Math.max(0, Math.floor(Math.min(...ys) - faceW * 0.3))
-      const x1 = Math.min(W, Math.ceil(Math.max(...xs) + faceW * 0.3)), y1 = Math.min(H, Math.ceil(Math.max(...ys) + faceW * 0.3))
-      const rw = x1 - x0, rh = y1 - y0
-      if (rw <= 0 || rh <= 0) return
-      const get = (c: HTMLCanvasElement) => c.getContext('2d', { willReadFrequently: true })!.getImageData(x0, y0, rw, rh).data
-      const base = octx.getImageData(x0, y0, rw, rh)
-      const b = base.data, wp = get(warped), gl = get(gLow), ol = get(oLow), m = get(soft)
-      for (let p = 0; p < b.length; p += 4) {
-        const a = (m[p + 3] / 255) * (m[p] / 255) * ratio
-        if (a <= 0.001) continue
-        for (let c = 0; c < 3; c++) {
-          const detail = gl[p + c] + (wp[p + c] - ol[p + c])
-          b[p + c] = b[p + c] * (1 - a) + Math.max(0, Math.min(255, detail)) * a
-        }
-      }
-      octx.putImageData(base, x0, y0)
-      done++
+      if (pasteFaceDetail(octx, genBase, now, o, g, ratio)) done++
     })
     return done ? out : null
   } catch (error) {

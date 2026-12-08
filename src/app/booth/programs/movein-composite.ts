@@ -11,6 +11,7 @@
 import { cutoutWebcamPerson, warmupWebcamCutout } from '@/lib/funground/cutout'
 import { faceLandmarks } from '@/lib/booth/face-detect'
 import { fingerprint, setMoveInLayers } from './movein-layers'
+import { preloadFaceBlend } from './family-faceblend'
 
 // 2026-12-08 인화 다시 디자인 — 합성은 1200×1800(배경 원본 그대로). 합성 사진은 인화 원판 입력과 서버 한 줄 축하에만 쓴다(QR 은 고른 인화 원판).
 // 2026-12-08 2차(「얼굴만 아래에 붙은 느낌」 줄이기): 사람을 크게 — 오린 사람 상자의 아래 끝을 합성 아래 끝(1800)에 두고, 머리 꼭대기가
@@ -33,6 +34,7 @@ const CUT_MIN = 1480
 /** 촬영 화면에서 미리 — 오리기 모델 · 배경 그림을 받아 둔다(첫 손님도 기다리지 않게) */
 export function preloadMoveIn(): void {
   void warmupWebcamCutout().catch(() => undefined)
+  preloadFaceBlend() // 다시 찍은 사진에 원본 얼굴 덮기(movein-blend.ts) — 얼굴 특징값 모델(38MB)을 기다리는 동안 받아 둔다
   for (const h of HOMES) { const img = new Image(); img.src = BG(h) }
 }
 

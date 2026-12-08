@@ -16,6 +16,7 @@ import { fgWithPrintQr } from '@/lib/funground/fg-card'
 import { fgStickerWithin } from '@/lib/funground/fg-sticker'
 import { friendlyError, photoKeepLabel, savePhoto, type SavedLink } from './save'
 import { composeMoveIn, preloadMoveIn } from './movein-composite'
+import { finishMoveIn } from './movein-blend'
 import { POLICY_CONSENT } from '@/lib/booth/programs/housing-policy'
 import { PrintCard, QrCard, usePrint, useSavedLink } from './SavePanel'
 import { Creative, Modal, OptionGroups, PanelHead, Progress, Split, Stages, useElapsed, usePlain } from './ui'
@@ -509,10 +510,13 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
         const res = await fetch('/api/photobooth/program', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abort.signal,
           // 펀그라운드 데모(주소 site=funground)면 표시를 같이 보낸다 — 서버가 펀그라운드 모델 표(Seedream 먼저)로 만든다(src/lib/booth/image-models.ts)
-          body: JSON.stringify({ ticket, program: program.id, choices, photos, people, ...(isFungroundSite() ? { site: FUNGROUND_SITE } : {}) }),
+          // MOVE IN!(2026-12-09) — 찍은 원본도 보낸다: 서버가 합성을 AI 로 「그 자리에서 찍은 사진」처럼 다시 찍는다(blend)
+          body: JSON.stringify({ ticket, program: program.id, choices, photos, people, ...(program.id === 'housing-movein' ? { webcam: toRequestJpeg(shots[0], 1280) } : {}), ...(isFungroundSite() ? { site: FUNGROUND_SITE } : {}) }),
         })
         const data = await res.json().catch(() => ({}))
         if (!res.ok || typeof data.image !== 'string') throw new Error(data.error || `AI 사진을 만들지 못했어요 (${res.status}).`)
+        // MOVE IN! — 다시 찍은 사진에 원본 얼굴 세부를 덮는다. 구도 · 얼굴이 어긋나면 합성 그대로(movein-blend.ts)
+        if (program.id === 'housing-movein' && typeof data.blend === 'string') data.image = await finishMoveIn(data.image, data.blend)
         setStage(2)
         const [image] = await Promise.all([loadImage(data.image), loadCanvasFonts(), loadPrintArt(program)])
         const original = shots[0]
@@ -545,7 +549,7 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
     return (
       <HousingMaking
         ctx={ctx} bg={shotUrls[0]} title="새 집에 입주하는 중이에요" sub={program.generating.sub}
-        stages={program.generating.stages} active={stage} expect={15}
+        stages={program.generating.stages} active={stage} expect={40}
         error={error} onRetry={() => setAttempt((n) => n + 1)} onRetake={onStyle} retakeLabel="집 다시 고르기"
       />
     )

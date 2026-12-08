@@ -7,6 +7,7 @@ import { generateBoothImage, IdolError, spendIdolTicket } from '@/lib/booth/idol
 import { DEMO_TICKET_OWNER, takeDemoGeneration } from '@/lib/booth/demo-server'
 import { buildCommentPrompt, fallbackComment, hasComment, parseComment } from '@/lib/booth/programs/comment'
 import { extractJsonObject, generateParsed } from '@/lib/kiosk/program-core'
+import { blendMoveIn } from '@/lib/booth/programs/movein-blend'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -24,6 +25,7 @@ const isJpegLike = (v: string) => /^data:image\/(jpeg|png|webp);base64,/.test(v)
  * 포토부스 프로그램(런웨이·한복·웨딩 등 사진 12종) AI 사진 — 부스 전용, 비로그인
  * POST /api/photobooth/program  { ticket, program, choices: { 그룹id: 옵션id }, photos: ['data:image/jpeg;base64,…' (1~2장)], people?: 얼굴 수 }
  * → { image: 'data:image/jpeg;base64,…', comment?: '한 줄 코멘트' }  (comment — 주거복지대전 제안서의 '코멘트 및 사진 인쇄' 프로그램만)
+ *   MOVE IN! 은 body.webcam(찍은 원본)이 있으면 blend?: AI 로 다시 찍은 사진도(src/lib/booth/programs/movein-blend.ts)
  *
  * ticket 은 AI 아이돌과 같은 생성 표(이용권 확인·이용권 없는 모드·영업용 데모가 준다) — 표 하나로 2번(첫 생성 + 재시도).
  * 데모 표는 데모 상한(1분 3장·하루 40장, 모든 데모 생성이 함께 센다)을 따른다. 프롬프트는 서버가 옵션 id 로 만든다.
@@ -64,6 +66,16 @@ export async function POST(request: NextRequest) {
       const jpeg = await sharp(Buffer.from(photos[0].slice(photos[0].indexOf(',') + 1), 'base64')).rotate()
         .resize({ width: 1800, height: 1800, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer()
       image = `data:image/jpeg;base64,${jpeg.toString('base64')}`
+      // MOVE IN!(2026-12-09) — 웹캠 원본이 같이 오면 합성을 AI 로 다시 찍은 사진(blend)도 준다. 한 줄 축하는 합성으로 동시에 쓴다.
+      //   blend 가 없으면(키 없음 · 실패 · 시간 초과) 부스는 합성을 그대로 쓴다. 부스가 원본 얼굴 세부를 다시 덮는다(movein-blend.ts)
+      const webcam = typeof body?.webcam === 'string' && isJpegLike(body.webcam) ? body.webcam : null
+      if (program.id === 'housing-movein' && webcam) {
+        const [blend, comment] = await Promise.all([
+          blendMoveIn(image, webcam, choices.home ?? ''),
+          hasComment(program) ? writeComment(program, choices, image) : Promise.resolve(undefined),
+        ])
+        return NextResponse.json({ image, ...(blend ? { blend: blend.image } : {}), ...(comment ? { comment } : {}) }, { headers: { 'Cache-Control': 'no-store' } })
+      }
     } else image = await generateBoothImage(buildProgramPrompt(program, choices, photos.length, people), photos[0], photos.slice(1), programImageOptions(program, people))
     const comment = hasComment(program) ? await writeComment(program, choices, image) : undefined
     return NextResponse.json({ image, ...(comment ? { comment } : {}) }, { headers: { 'Cache-Control': 'no-store' } })

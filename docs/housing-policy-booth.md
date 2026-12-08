@@ -134,6 +134,13 @@
   - 영상 만든 법: 기존 가로 대기 그림 → Gemini 3 Pro Image 로 세로 720×1280 그림(0.137달러) → Wan 3.0 720p 9:16 8초, 첫 = 끝 프레임이 그 그림(0.48달러), R&D 키. 원본 · 스크립트는 `design-review/room-wait-video/`(git 제외). 시험(분석 가로챔): 600×1067 · 622×900 에서 영상 재생 · 반복, 29.8초에 결과, 건너뛰기 즉시, 넘침 0.
 - 검증: tsc · eslint · `test:housing-tojeong` 통과(저장 화면 검사를 HousingSave 로). 돈 드는 API 를 가로챈 실제 화면 캡처 — `design-review/housing-screens-v4-20261208/after/`.
 
+### MOVE IN! — 오려 붙인 합성을 AI 로 다시 찍기 + 원본 얼굴 되덮기 (2026-12-09, 사용자 지시 「누끼 합성이 아니라 얼굴 유지하며 배경에 녹아들게」)
+- 연구(`design-review/movein-blend-test-20261209/README.md`, R&D 키 약 $25): AI 가상 인물 10장(밝은 6 · 실제 부스 웹캠처럼 어두운 4) × 모델 14개, ArcFace + 눈가림 판정(Claude Opus 5.5). 지금 오려 붙이기 자연스러움 2.2/10. 합성에서 다시 찍기(A2 지시문) + GPT Image 2.6 이 자연 6.6 · ArcFace 0.847, 원본 얼굴을 다시 덮으면 6.4 · 0.913(최저 0.861). 웹캠 + 집 그림으로 새로 찍기는 얼굴이 크게 바뀐다(Seedream 5.5 최저 0.39). 비교 이미지 `~/B2B프로젝트/PJ-2612-08_미리내컴_주거복지대전/MOVEIN_자연합성_연구_1209/`.
+- 흐름: 부스가 지금처럼 합성(`movein-composite.ts`) → `/api/photobooth/program` 에 합성 + 찍은 원본(`webcam`, 1280px) → 서버 `src/lib/booth/programs/movein-blend.ts` 가 GPT Image 2.6 Sunburst(quality high, 2:3, 70초 한 번)로 다시 찍어 `blend` 로 돌려준다(한 줄 축하는 합성으로 동시에). 키는 `OPENROUTER_HOUSING_API_KEY` → 없으면 부스 공통 키(FAMILY! 와 같다).
+- 부스 `src/app/booth/programs/movein-blend.ts`(finishMoveIn): 다시 찍은 사진을 1200×1800 으로 → 검사(주인공 얼굴 수 같음 · 얼굴 폭 0.75~1.35배 · 코끝 이동 얼굴 폭 1.5배 안 · SFace 같은 사람 0.35 이상) → 합성의 얼굴을 100% 덮기(주파수 나누기, `family-faceblend.ts` 의 `pasteFaceDetail` 공용) → 인화 사람 층(`movein-layers`)의 얼굴 상자 · 지문을 새 사진으로. 하나라도 어긋나거나 blend 가 없으면 합성 그대로(손님을 막지 않는다). SFace 모델(38MB)은 촬영 화면에서 미리 받는다(`preloadMoveIn`).
+- 만드는 중 화면 예상 시간 15 → 40초. 장당 약 $0.063 · 28~32초.
+- 검증: 연구 결과 10장으로 부스 단계(합성 → 덮기 → 인화 ①②)를 돌려 9장 다시 찍은 사진, 1장(사람을 전신으로 다시 그려 얼굴 0.52배)은 합성으로 돌아감. 서버 코드로 실제 호출 1번(R&D 키, 28초 · $0.063). **실제 얼굴로는 아직 확인 전** — 12-07 에 가상 인물 점수와 실제 체감이 달랐다.
+
 ### 인화 · 촬영 · 인화 화면 다시 디자인 2차 — MOVE IN! · FAMILY! (2026-12-08 2차, 사용자 지시 「포토부스 인화 3종 + 촬영 · 인화 화면」)
 - 목업 `~/Downloads/포토부스_리디자인_목업/`(1 MOVE IN! · 2 FAMILY! · 4 부스 화면 UI, 600×900 → 원판 ×2). 1차(아래 절)가 여전히 장식이 많다 → **사진이 주인공, 글자는 작은 제호 + 큰 숫자 하나**. 행사명 · 기관 로고 · 목업 맨 아래 「2026 주거복지대전 · AI 체험존」 줄은 넣지 않는다.
 - 공통(`housing-print-kit.ts`): 글 단계 3개 안 · #4a4a4a 보다 연한 글 없음 · 줄 2px 이상 그대로. 새 「인화 톤」 `printTone(ctx, x, y, w, h, TONES.<이름>)` — 사진 칸만 복사해 ctx.filter(채도 · 대비 · 세피아 · 밝기 · 흑백)로 다시 그리고 입자. `TONES` editorial(MOVE IN! ①) · nameplate(②) · mono(FAMILY! ①) · studio(②) · hanji(토정비결). 글꼴 `BY_PROGRAM`: MOVE IN! Bodoni Moda · 마루부리 · Wanted Sans · 나눔손글씨 펜, FAMILY! Wanted Sans · Bodoni Moda · 마루부리.

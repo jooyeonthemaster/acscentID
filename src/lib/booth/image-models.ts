@@ -71,11 +71,11 @@ interface ImageKey { value: string; title: string }
 const isDataImage = (value: string) => /^data:image\/(jpeg|png|webp);base64,/.test(value)
 
 /** OpenRouter images API — Seedream 등. 받은 그림이 주소면 내려받아 data URL 로 */
-async function requestImagesApi(model: string, prompt: string, refs: string[], aspect: string, timeout: number, key: ImageKey): Promise<ImageReply> {
+async function requestImagesApi(model: string, prompt: string, refs: string[], aspect: string, timeout: number, key: ImageKey, extra: Record<string, unknown> = {}): Promise<ImageReply> {
   const res = await fetch('https://openrouter.ai/api/v1/images', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key.value}`, 'Content-Type': 'application/json', 'X-Title': key.title },
-    body: JSON.stringify({ model, prompt, aspect_ratio: aspect, input_references: refs.map((url) => ({ type: 'image_url', image_url: { url } })) }),
+    body: JSON.stringify({ model, prompt, aspect_ratio: aspect, ...extra, input_references: refs.map((url) => ({ type: 'image_url', image_url: { url } })) }),
     signal: AbortSignal.timeout(timeout),
   })
   const raw = await res.text()
@@ -152,7 +152,7 @@ export type ImageAspect = '2:3' | '3:2' | '3:4' | '4:3' | '9:16' | '16:9' | '1:1
  * 모델 순서대로 한 장 — 실패 · 시간 초과면 다음 모델. 받은 그림은 JPEG(긴 변 1800 이하)로.
  * 손님 사진은 기록하지 않고 모델 · 요약(label) · 걸린 시간 · usage.cost 만 남긴다
  */
-export async function generateWithModels({ key, log, attempts, prompt, photos, label, aspect = '2:3' }: {
+export async function generateWithModels({ key, log, attempts, prompt, photos, label, aspect = '2:3', extra }: {
   key: ImageKey
   /** 로그 머리말 */
   log: string
@@ -161,6 +161,8 @@ export async function generateWithModels({ key, log, attempts, prompt, photos, l
   photos: string[]
   label: string
   aspect?: ImageAspect
+  /** images API 에 더 보낼 값(예: GPT Image quality 'high') — chat API 모델에는 보내지 않는다 */
+  extra?: Record<string, unknown>
 }): Promise<GeneratedImage> {
   if (!photos.length || photos.some((p) => !isDataImage(p) || p.length > 3_000_000)) throw new IdolError('사진 형식이 올바르지 않아요.', 400)
   const started = Date.now()
@@ -172,7 +174,7 @@ export async function generateWithModels({ key, log, attempts, prompt, photos, l
     let reply: ImageReply
     try {
       reply = model.api === 'images'
-        ? await requestImagesApi(model.id, prompt, photos, aspect, timeout, key)
+        ? await requestImagesApi(model.id, prompt, photos, aspect, timeout, key, extra)
         : await requestChatImage(model.id, prompt, photos, aspect, timeout, key)
     } catch (error) {
       reply = { url: null, cost: null, error: error instanceof Error ? error.message : String(error) }
