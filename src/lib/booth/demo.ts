@@ -143,7 +143,8 @@ function eventDemo(id: string, o: { screen: string; print?: string; desc?: strin
   const p = findProgram(id)!
   return {
     id: `event-${id}`, mode: id, tag: p.card.tag, name: p.name, desc: o.desc ?? p.card.desc, needs: [], badges: p.card.badges,
-    group: 'event', color: p.card.color, screen: o.screen, print: o.print,
+    // 사주 · 관상 · 손금은 한 행사용이 아닌 AI 사진 프로그램 맨 위에(2026-12-08 사용자 지시) — 랜딩 차례는 BoothDemoLanding 의 ORDER
+    group: id.startsWith('nh-') ? 'photo' : 'event', color: p.card.color, screen: o.screen, print: o.print,
     href: o.webcam ? (cleanKey) => `${boothDemoHref({ mode: id }, cleanKey)}&camera=webcam` : undefined,
   }
 }

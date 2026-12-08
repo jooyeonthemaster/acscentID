@@ -19,15 +19,18 @@ import './booth-demo.css'
 /** 주거복지 묶음은 최종 견적(2026-12-07 16판) 셋 먼저 — 토정비결 · 입주 기념사진 · 미래가족, 그다음 HOME FIT! · 제안서(2026-10-26)의 2046 · 과거로의 여행.
  *  펀그라운드 묶음은 첫 화면 다음 견적 차례(COLOR! · NEXT! · FORTUNE! · FUTURE NEWS! · DREAM! · CHEESE!) — 목록 차례 그대로 */
 const HOUSING_ORDER = ['housing-tojeong', 'housing-movein', 'housing-family', 'housing-policy', 'housing-2046', 'history']
-const order = (mode: string) => { const i = HOUSING_ORDER.indexOf(mode); return i < 0 ? 99 : i }
+/** AI 사진 묶음 맨 위 — 사주 · 관상 · 손금(2026-12-08 사용자 지시: 한 행사용으로 나누지 말고 AI 사진 프로그램 안 맨 위로) */
+const READING_ORDER = ['nh-saju', 'nh-face', 'nh-palm']
+const ORDER = [...READING_ORDER, ...HOUSING_ORDER]
+const order = (mode: string) => { const i = ORDER.indexOf(mode); return i < 0 ? 99 : i }
 
 // label · en — 네안데르 사이트처럼 구역마다 번호 라벨과 영어 큰 제목(2026-11-25)
 const GROUPS: { id: BoothDemo['group']; label: string; en: string[]; title: string; short: string; note: string }[] = [
-  { id: 'photo', label: 'AI Photo', en: ['One shot, new look.'], title: 'AI 사진 프로그램', short: 'AI 사진', note: '런웨이 · 패션 타임머신 · 졸업 · 한복 · 웨딩 · 초상화 · 캐리커처 — 한 컷을 찍으면 프로그램마다 다른 화면과 인화 디자인으로 AI 사진을 만들어 4×6 인화와 QR로 줍니다' },
+  { id: 'photo', label: 'AI Photo', en: ['One shot, new look.'], title: 'AI 사진 프로그램', short: 'AI 사진', note: '사주 · 관상 · 손금, 런웨이 · 패션 타임머신 · 졸업 · 한복 · 웨딩 · 초상화 · 캐리커처 — 한 컷을 찍으면 프로그램마다 다른 화면과 인화 디자인으로 AI 사진을 만들어 4×6 인화와 QR로 줍니다' },
   { id: 'housing', label: 'Public events', en: ['For the public.'], title: '주거복지 · 공공 행사', short: '주거복지', note: '2026 대한민국 주거복지대전 AI 체험존 — AI 토정비결(로봇 부스) · 입주 기념사진 · 미래가족 상상, 그리고 나의 주거 처방전 · 2046 미래 도시 주민 카드 · 과거로의 여행. 4×6으로 인화하고 QR로 받습니다' },
   { id: 'video', label: 'Video', en: ['Roll the film.'], title: '영상 프로그램', short: '영상', note: '15초 뮤직비디오와 사진 5~20장으로 만드는 추억 영상(부스에서 편집해 QR로 받는 편집 영상), 그리고 길잡이 인물이 영상 속에서 안내하는 영상판 포토 프로그램 — 나중 박사의 타임캡슐(LATER!) · 치즈 스튜디오(CHEESE!)' },
   { id: 'idol', label: 'AI Idol', en: ['Be the idol.'], title: 'AI 아이돌 포토', short: 'AI 아이돌', note: '한 컷을 찍으면 내 얼굴 그대로 K-POP 아이돌 컨셉 사진을 만들어 4×6으로 인화합니다' },
-  { id: 'event', label: 'Custom events', en: ['Made for one event.'], title: '행사 맞춤 프로그램', short: '행사 맞춤', note: '행사 하나를 위해 만든 프로그램 — 과학축제 AI 포토존(2×6 사진 네 컷), 연말 시상식 새해 이야기(관상 · 사주 · 손금 + 4×6 인화)' },
+  { id: 'event', label: 'Custom events', en: ['Made for one event.'], title: '행사 맞춤 프로그램', short: '행사 맞춤', note: '행사 하나를 위해 만든 프로그램 — 과학축제 AI 포토존(2×6 사진 네 컷)' },
   { id: 'funground', label: 'Permanent', en: ['Always on.'], title: '상설 체험기 · 펀그라운드 별내', short: '펀그라운드', note: '청소년 공공시설 32인치 가로 터치 체험기 — 첫 화면에서 퍼스널 컬러 · 미래 직업 · 포춘 · 미래 신문 · 꿈의 직업 · 네 컷 중 하나를 고르고, 길잡이 영상과 함께 진행합니다' },
 ]
 const BASE_COUNT = BOOTH_DEMOS.filter((demo) => !demo.variantOf).length
