@@ -10,8 +10,9 @@
 // 손금은 그림을 AI 로 만들지 않는다 — 대기는 AI 글 3~6초(늦으면 10초에 미리 쓴 문장). 촬영 · 저장 화면은 사진 프로그램(PhotoFlow)과 같은 부품.
 // 관상(2026-11-17~): 촬영 직후 /api/photobooth/portrait 로 동양풍 초상을 만들기 시작하고(주제를 고르는 동안, 보통 10초),
 //   글과 초상을 함께 받아 초상 위에 붓글씨로 얹는다(portrait-print.ts). 초상을 못 받으면 찍은 사진을 세피아로 같은 원판에.
-// 손금(2026-12-08~): 촬영 직후 기기 안에서 손 · 손금 선을 재고(palm-scan.ts) 규칙표로 푼다(palm-reading.ts, AI 없음).
-//   만드는 중에는 손금이 그어지고(PalmChart), 결과는 풀이 아홉 쪽(PalmResultPages) 다음 손만 오린 손금 감정서(palm-cutout.ts · palm-print.ts).
+// 관상(2026-12-08~): 실제 관상처럼 — 촬영 직후 기기 안에서 얼굴을 잰다(face-scan.ts · 478점 · 머리털 선). 궁 · 나이를 고르는 동안 끝난다.
+//   서버는 잰 비율로 정해진 표대로 풀고(face-reading.ts, 귀만 AI 가 사진을 본다), 만드는 중에는 손님 얼굴로 그린 상도(FaceChart)가 그어지고,
+//   결과는 「관상 감정서」(face-print.ts — 초상 · 상도 · 오관 · 삼정 · 궁 · 유년). 얼굴을 못 찾으면 예전 새해 이야기 길로.
 
 import { AlertTriangle, Camera, Check, Clock, Delete, Home, Printer, RefreshCw, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -21,19 +22,28 @@ import {
   type FaceTopic, type ReadingFacts, type ReadingStory, type SajuView,
 } from '@/lib/booth/programs/reading'
 import { FG_HOURS, type FgBirth } from '@/lib/funground/saju-reading'
+import { faceReportOf, isAgeBand, isMood, isPalace, type AgeBand, type EarTraits, type FaceReport, type MoodId } from '@/lib/booth/programs/face-reading'
+import type { Measures, Problem } from '@/lib/booth/programs/face-measure'
 import { PHOTO_PLANS, type PhotoReading } from '@/lib/kiosk/expansion/photo'
 import { readPhoto } from '@/app/kiosk/experience/expansion/read-photo'
 import { loadVision, photoCanvas, preloadVision } from '@/app/kiosk/experience/kx-vision'
 import { toRequestJpeg, type FlowCtx } from './flow'
 import { CaptureStep, SaveStep } from './PhotoFlow'
+import { FACE_ANALYSIS_MS, FaceChart, ScrollMarks, type ZoomPart } from './FaceChart'
+import { FACE_PAGE_PART, FaceResultPages, type FaceResultData } from './FaceResultPages'
+import { chartOf, type ChartGeometry } from './face-chart'
+import { renderFacePrint } from './face-print'
+import { cutHand } from './palm-cutout'
+import { renderPalmPrint } from './palm-print'
+import { preloadFaceScan, scanFace, type FaceScan } from './face-scan'
 import { loadReadingPrintAssets, renderReadingPrint } from './reading-print'
-import { renderPortraitPrint, type FaceBox } from './portrait-print'
+import { cover, renderPortraitPrint, sepia, type FaceBox } from './portrait-print'
 import { loadSajuPrintAssets, renderSajuPrint } from './saju-print'
 import { SajuScroll } from './saju-scroll'
 import { Creative, Modal, OptionGroups, PanelHead, Split, Stages, useElapsed, usePlain } from './ui'
 import { loadImage } from './video'
-import { cutHand } from './palm-cutout'
-import { renderPalmPrint } from './palm-print'
+import { silkCover } from './video-stage'
+import './face.css'
 import { scanPalm, type PalmScan } from './palm-scan'
 import { PALM_ANALYSIS_MS, PalmChart } from './PalmChart'
 import { PalmResultPages, PALM_RESULT_PAGES, type PalmResultData } from './PalmResultPages'
@@ -73,6 +83,48 @@ async function faceBoxOf(image: HTMLImageElement): Promise<FaceBox | null> {
   } catch { return null } finally { canvas.width = canvas.height = 0 }
 }
 
+/** 영상판 관상 — 족자에 걸 그림(AI 초상 · 세피아 사진)에서 얼굴 점을 다시 찾는다(풀이 쪽마다 비단 위에 잰 부위를 덧그린다). 못 찾으면 null(패널 확대로) */
+async function portraitChartOf(src: string): Promise<FaceResultData['scroll'] | null> {
+  const image = await loadImage(src)
+  const canvas = await photoCanvas(src, 960)
+  try {
+    const faces = (await loadVision('faces')).detect(canvas).faceLandmarks
+    if (!faces.length) return null
+    const area = (f: { x: number; y: number }[]) => (Math.max(...f.map((p) => p.x)) - Math.min(...f.map((p) => p.x))) * (Math.max(...f.map((p) => p.y)) - Math.min(...f.map((p) => p.y)))
+    const face = faces.reduce((a, b) => (area(b) > area(a) ? b : a))
+    const w = image.naturalWidth, h = image.naturalHeight
+    return { chart: chartOf(face.map((p) => ({ x: p.x * w, y: p.y * h, z: p.z * w }))), width: w, height: h }
+  } catch { return null } finally { canvas.width = canvas.height = 0 }
+}
+
+/** 초상을 못 받았을 때 족자 비단에 그릴 그림 — 찍은 사진을 얼굴 가운데로 세로(2:3) 자르고 세피아로 */
+function portraitFallback(image: HTMLImageElement, focus: { x: number; y: number } | null, box?: { x0: number; y0: number; x1: number; y1: number } | null): string {
+  const canvas = document.createElement('canvas')
+  canvas.width = 800; canvas.height = 1200
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  const iw = image.naturalWidth, ih = image.naturalHeight
+  const fw = box ? (box.x1 - box.x0) * iw : 0
+  if (box && fw > 0 && fw / iw > 0.3) {
+    // 얼굴이 사진을 꽉 채우면(가까이 찍음) 초상처럼 얼굴이 폭의 4할쯤 되게 물려 찍고, 사진 밖은 한지빛으로 — 족자 위 잰 부위 이름표가 비단 안에 들어오게
+    const cw = fw / 0.42
+    const cx = ((box.x0 + box.x1) / 2) * iw, cy = ((box.y0 + box.y1) / 2) * ih
+    const k = 800 / cw
+    ctx.fillStyle = '#d8c7a4'; ctx.fillRect(0, 0, 800, 1200)
+    const x0 = 400 - cx * k, y0 = 1200 * 0.36 - cy * k, x1 = x0 + iw * k, y1 = y0 + ih * k
+    ctx.drawImage(image, x0, y0, iw * k, ih * k)
+    // 사진 가장자리를 한지빛으로 번지게(네모 경계가 보이지 않게)
+    const f = 70
+    for (const [gx0, gy0, gx1, gy1, rx, ry, rw, rh] of [[x0, 0, x0 + f, 0, x0, y0, f, y1 - y0], [x1, 0, x1 - f, 0, x1 - f, y0, f, y1 - y0], [0, y0, 0, y0 + f, x0, y0, x1 - x0, f], [0, y1, 0, y1 - f, x0, y1 - f, x1 - x0, f]] as const) {
+      const g = ctx.createLinearGradient(gx0, gy0, gx1, gy1); g.addColorStop(0, '#d8c7a4'); g.addColorStop(1, 'rgba(216, 199, 164, 0)')
+      ctx.fillStyle = g; ctx.fillRect(rx, ry, rw, rh)
+    }
+  } else cover(ctx, image, focus, 0, 0, 800, 1200)
+  sepia(ctx, 0, 0, 800, 1200)
+  const url = canvas.toDataURL('image/jpeg', 0.9)
+  canvas.width = canvas.height = 0
+  return url
+}
+
 /** 기기에서 읽은 값 — 사진 읽기를 못 해도 흐름은 멈추지 않는다(값 없이 미리 쓴 문장 · AI 는 사진만 보고) */
 interface Read { facts: ReadingFacts; focus: { x: number; y: number } | null; problem: 'no-face' | 'no-hand' | null; people?: number }
 
@@ -106,7 +158,17 @@ async function readShot(url: string, subject: 'face' | 'palm'): Promise<Read> {
   }
 }
 
-interface Made { story: ReadingStory; engine: 'ai' | 'local'; saju?: SajuView; prints: [string, string]; /** AI 초상(받았으면) — 영상판 족자에 그린다 */ art?: string; /** 손금 — 잰 손 · 손금 선으로 푼 풀이(손을 못 찾았으면 없음) */ palm?: PalmResultData }
+interface Made { story: ReadingStory; engine: 'ai' | 'local'; saju?: SajuView; prints: [string, string]; /** AI 초상(받았으면) — 영상판 족자에 그린다 */ art?: string; /** 관상 — 잰 얼굴로 푼 감정서 · 상도(얼굴을 못 찾았으면 없음) */ face?: FaceResultData; /** 손금 — 잰 손 · 손금 선으로 푼 풀이(손을 못 찾았으면 없음) */ palm?: PalmResultData }
+
+/** 관상 — 찍은 얼굴로는 재기 어려울 때 다시 찍기를 권하는 말(한 번만 묻고, 그래도 이 사진으로 갈 수 있다) */
+function faceWarning(scan: FaceScan | null): string | null {
+  if (!scan) return '얼굴을 찾지 못했어요. 얼굴이 가이드 안에 들어오게 정면으로 다시 찍어 주세요.'
+  const has = (...p: Problem[]) => p.some((x) => scan.measure.problems.includes(x))
+  if (has('turned', 'tilted')) return '고개가 조금 돌아가 있어요. 카메라를 정면으로 보고 찍으면 눈 · 코 · 입을 더 정확히 재요.'
+  if (has('smile', 'mouth-open')) return '관상은 웃지 않은 얼굴로 봐요. 입을 편히 다물고 다시 찍으면 입 모양까지 재요.'
+  if (has('blink')) return '눈을 감으셨어요. 눈을 뜨고 다시 찍어 주세요.'
+  return null
+}
 
 /** 생년월일 칸의 옅은 예시(연 · 월 · 일 8자리) */
 const BIRTH_EXAMPLE = '19900515'
@@ -128,14 +190,19 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
   const [portrait, setPortrait] = useState<Promise<string | null> | null>(null)
   const withPortrait = program.id === 'nh-face' || program.id === 'nh-saju'
   const [readWarning, setReadWarning] = useState<string | null>(null)
-  /** 손금 — 촬영이 끝나자마자 손 · 손금 선을 잰다(palm-scan.ts). 풀이 쪽(一~九) 다음이 손금 감정서 */
+  /** 관상 — 촬영이 끝나자마자 얼굴을 잰다(궁 · 나이를 고르는 동안 끝난다) */
+  const faceMode = program.id === 'nh-face'
+  const [scan, setScan] = useState<Promise<FaceScan | null> | null>(null)
+  /** 관상 고르기 쪽(궁 → 나이 → 기색, catalog groups 차례) · 풀이 쪽(一~四) */
+  const [pick, setPick] = useState(0)
+  const [resultPage, setResultPage] = useState(0)
+  /** 손금 — 촬영이 끝나자마자 손 · 손금 선을 잰다(palm-scan.ts). 풀이 쪽(一~三) 다음이 새해 손금 카드 */
   const palmMode = program.id === 'nh-palm'
   const [palmScan, setPalmScan] = useState<Promise<PalmScan | null> | null>(null)
-  const [resultPage, setResultPage] = useState(0)
 
   // 사진 읽는 도구를 미리 받아 둔다(첫 손님도 기다리지 않게)
   useEffect(() => {
-    const stops = [preloadVision('faces'), ...(subject === 'palm' ? [preloadVision('hand')] : [])]
+    const stops = [preloadVision('faces'), ...(subject === 'palm' ? [preloadVision('hand')] : []), ...(program.id === 'nh-face' ? [preloadFaceScan()] : [])]
     void loadReadingPrintAssets(program.id)
     if (program.id === 'nh-saju') void loadSajuPrintAssets(program.id)
     return () => stops.forEach((stop) => stop())
@@ -144,15 +211,27 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
   const { setStep: showStep, setDirty, report } = ctx
   /** 영상판 관상 — 결과는 초상 포스터 하나, 인쇄하기를 누르면 바로 인쇄 */
   const simple = Boolean(report) && program.id === 'nh-face'
-  /** 영상판 사주 · 손금 — 결과는 위에서 펼쳐지는 족자 한 폭(카드 하나, 고르기 없음 · saju-scroll.tsx). 손금은 감정서 한 가지 */
+  /** 영상판 사주 · 손금 — 결과는 위에서 펼쳐지는 족자 한 폭(카드 하나, 고르기 없음 · saju-scroll.tsx). 손금은 WHITE 컬러 한 가지(2026-12-08 사용자 결정) */
   const scroll = Boolean(report) && (program.id === 'nh-saju' || program.id === 'nh-palm')
   // 영상판 — 단계가 바뀌면 장면을, 결과 · 저장에서는 고른 인화물을 족자에 얹게 알린다
   // 관상은 AI 초상을 족자 비단에 그리고, 사주는 고른 사주 카드(인화물)를 받침대 종이에 얹는다
   // 그리기 전에 알린다(useLayoutEffect) — 새 단계 화면이 한 프레임이라도 장면보다 먼저 보이지 않게(영상이 넘어간 뒤에 패널이 열린다)
   useLayoutEffect(() => {
     const face = program.id === 'nh-face'
-    report?.(step, (step === 'result' || step === 'save') && made ? { art: face ? made.art ?? made.prints[design] : made.prints[design], painted: face && Boolean(made.art), title: made.story.keyword } : null)
-  }, [report, step, made, design, program.id])
+    // 관상 — 풀이 쪽마다 족자 초상 위에 잰 부위를(一 삼정 · 二 눈썹과 눈 · 三 코 · 입 · 귀 · 四 종합), 인쇄 화면에서는 종합(2026-12-08 사용자 지시)
+    const fs = face ? made?.face : undefined
+    const part: ZoomPart = step === 'save' ? 'all' : FACE_PAGE_PART[resultPage] ?? 'all'
+    const sf = fs?.scroll
+    const deco = fs && sf ? function FaceScrollMarks(silk: { w: number; h: number }) {
+      return <ScrollMarks chart={sf.chart} part={part} report={fs.report} w={silk.w} h={silk.h} place={silkCover(sf.width, sf.height, silk.w, silk.h)} />
+    } : undefined
+    report?.(step, (step === 'result' || step === 'save') && made ? { art: face ? made.art ?? made.prints[design] : made.prints[design], painted: face && Boolean(made.art), title: made.story.keyword, deco, decoKey: deco ? `face-${part}` : undefined } : null)
+  }, [report, step, made, design, program.id, resultPage])
+  // 영상판 관상 — 다음 쪽(나이 · 기색) 타일 그림을 미리 받아 둔다(쪽이 넘어갈 때 그림이 늦게 뜨지 않게)
+  useEffect(() => {
+    if (!faceMode || !report || step !== 'topic') return
+    for (const g of program.options.groups) for (const o of g.options) if (o.art) new Image().src = o.art
+  }, [faceMode, report, step, program.options.groups])
   useEffect(() => { showStep(step === 'birth' || step === 'capture' ? 1 : step === 'topic' || step === 'generating' ? 2 : 3) }, [step, showStep])
   useEffect(() => { setDirty(step !== 'birth' && step !== 'capture' ? true : shots.some(Boolean) || Boolean(birth)) }, [step, shots, birth, setDirty])
 
@@ -162,9 +241,16 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
     setShotUrls((list) => list.map((s, j) => (j === i ? url : s)))
     const read = url ? readShot(url, subject) : null
     setReading(read)
-    setPortrait(shot && withPortrait ? requestPortrait(ctx, shot, read) : null)
+    // 관상은 사진을 확정한 뒤에 초상을 시작한다(startFacePortrait) — 다시 찍을 때마다 초상을 만들면 이용권당 초상 횟수(2장)를 다 써
+    // 확정한 사진의 초상이 안 나왔다(2026-12-08 사용자 발견: 족자에 초상 대신 감정서가 걸렸다)
+    setPortrait(shot && withPortrait && !faceMode ? requestPortrait(ctx, shot, read) : null)
     setPalmScan(shot && palmMode ? scanPalm(shot).catch((error) => { console.warn('[palm-scan]', error instanceof Error ? error.message : error); return null }) : null)
+    setScan(shot && faceMode ? scanFace(shot).catch((error) => { console.warn('[face-scan]', error instanceof Error ? error.message : error); return null }) : null)
     setReadWarning(null)
+  }
+  /** 관상 — 확정한 사진으로 초상을 한 번만 시작한다 */
+  const startFacePortrait = () => {
+    if (faceMode && shots[0] && !portrait) setPortrait(requestPortrait(ctx, shots[0], reading))
   }
   const afterCapture = async () => {
     // 손금은 손이 보여야 이야기가 된다 — 못 찾으면 다시 찍기를 권한다(그래도 이 사진으로 갈 수 있다)
@@ -172,6 +258,13 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
       const read = await reading
       if (read.problem === 'no-hand' && !readWarning) { setReadWarning('손바닥을 찾지 못했어요. 손가락을 펴고 손바닥이 카메라를 보게 다시 찍어 주세요.'); return }
     }
+    // 관상은 웃지 않은 정면 얼굴로 잰다 — 아니면 한 번 다시 찍기를 권한다
+    if (faceMode && scan && !readWarning) {
+      const warning = faceWarning(await scan)
+      if (warning) { setReadWarning(warning); return }
+    }
+    setPick(0)
+    startFacePortrait()
     setStep(program.id === 'nh-face' ? 'topic' : 'generating')
   }
   const restart = () => { setMade(null); setShot(0, null); setStep(needsBirth ? 'birth' : 'capture') }
@@ -181,20 +274,38 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
       {step === 'birth' && <BirthStep initial={birth} single={Boolean(report)} onBack={ctx.requestHome} onNext={(b) => { setBirth(b); setStep('capture') }} />}
       {step === 'capture' && (
         <>
-          <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={() => void afterCapture()} track={subject === 'palm' ? 'hand' : undefined} />
+          <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={() => void afterCapture()} track={subject === 'palm' ? 'hand' : faceMode ? 'face' : undefined} />
           {readWarning && (
-            <Modal label="손바닥을 다시 찍어 주세요" onClose={() => setReadWarning(null)}>
-              <h3>손바닥이 잘 안 보여요</h3>
+            <Modal label={faceMode ? '얼굴을 다시 찍어 주세요' : '손바닥을 다시 찍어 주세요'} onClose={() => setReadWarning(null)}>
+              <h3>{faceMode ? '관상은 정면 얼굴로 봐요' : '손바닥이 잘 안 보여요'}</h3>
               <p>{readWarning}</p>
               <div className="pg-actions">
-                <button type="button" className="pg-btn pg-btn--line pg-btn--grow" onClick={() => setStep('generating')}>이 사진으로 할게요</button>
+                <button type="button" className="pg-btn pg-btn--line pg-btn--grow" onClick={() => { setPick(0); startFacePortrait(); setStep(faceMode ? 'topic' : 'generating') }}>이 사진으로 할게요</button>
                 <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => { setShot(0, null) }}><RotateCcw size={20} />다시 찍기</button>
               </div>
             </Modal>
           )}
         </>
       )}
-      {step === 'topic' && (
+      {step === 'topic' && faceMode && (() => {
+        // 관상 — 한 쪽에 한 무리씩 고른다(궁 → 나이 → 기색). 고르기만 하고, 넘어가는 건 「다음」 · 「관상 풀기」를 눌렀을 때만(2026-12-08 사용자 지시: 누르자마자 넘어가지 않게)
+        const groups = program.options.groups
+        const group = groups[Math.min(pick, groups.length - 1)]
+        const last = pick >= groups.length - 1
+        const choose = (g: string, o: string) => setChoices((c) => ({ ...c, [g]: o }))
+        return (
+          <Split key={`pick-${pick}`} className={`pg-options pg-face-pick pg-face-pick--${group.id}`} visual={<Photo url={shotUrls[0]} />}>
+            <PanelHead title={pick === 0 ? program.options.title : group.label} sub={pick === 0 ? program.options.sub : undefined} />
+            <OptionGroups groups={[{ ...group, label: pick === 0 ? group.label : '' }]} choices={choices} onChange={choose} art={Boolean(report)} />
+            {last && <Creative text={program.creative} />}
+            <div className="pg-actions">
+              <button type="button" className="pg-btn pg-btn--line" onClick={() => { if (pick) setPick(pick - 1); else { setShot(0, null); setStep('capture') } }}>{pick ? <>← 이전</> : <><RotateCcw size={20} />다시 촬영</>}</button>
+              <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" disabled={!choices[group.id]} onClick={() => (last ? setStep('generating') : setPick(pick + 1))}>{last ? program.options.cta : '다음'}<span aria-hidden="true">→</span></button>
+            </div>
+          </Split>
+        )
+      })()}
+      {step === 'topic' && !faceMode && (
         <Split className="pg-options" visual={<Photo url={shotUrls[0]} />}>
           <PanelHead title={program.options.title} sub={program.options.sub} />
           <OptionGroups groups={program.options.groups} choices={choices} onChange={(g, o) => setChoices((c) => ({ ...c, [g]: o }))} art={Boolean(report)} />
@@ -205,7 +316,7 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
           </div>
         </Split>
       )}
-      {/* 영상판 사주 — 「이 사진으로」를 누르면 구리거울 속 사진이 한 번에 꺼지지 않고 거울 자리에서 스르륵 사라진다(2026-11-19 사용자 지시).
+      {/* 영상판 사주 · 손금 — 「이 사진으로」를 누르면 구리거울(손금은 둥근 자수틀) 속 사진이 한 번에 꺼지지 않고 거울 자리에서 스르륵 사라진다(2026-11-19 사용자 지시).
           촬영 칸은 단계가 바뀌면 바로 없어지므로, 같은 자리 · 같은 모양의 사진을 split 밖(pg-body 바로 아래 — 도착 전 숨김 규칙을 안 받는다)에 그려 흐리게 지운다(video-stage.css pg-mirror-fade) */}
       {scroll && step === 'generating' && shotUrls[0] && (
         <div className="pg-mirror-fade" aria-hidden="true"><img src={shotUrls[0]} alt="" /></div>
@@ -214,12 +325,16 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
         <Generate
           ctx={ctx} shot={shots[0]} shotUrl={shotUrls[0]!} subject={subject} birth={birth}
           topic={(choices.topic ?? 'work') as FaceTopic} reading={reading} portrait={withPortrait ? portrait ?? Promise.resolve(null) : null}
-          palmScan={palmMode ? palmScan : null}
+          scan={faceMode ? scan : null} palmScan={palmMode ? palmScan : null} age={isAgeBand(choices.age) ? choices.age : null} mood={isMood(choices.mood) ? choices.mood : null} video={Boolean(report)}
           onDone={(m) => { setMade(m); setDesign(0); setResultPage(0); setStep('result'); ctx.onResult() }}
           onBack={() => setStep(program.id === 'nh-face' ? 'topic' : 'capture')}
         />
       )}
-      {step === 'result' && made && simple && (
+      {step === 'result' && made && simple && made.face && (
+        // 영상판 관상 — 네 쪽 풀이(얼굴 바탕 → 눈썹 · 눈 → 코 · 입 · 귀 → 종합), 마지막 쪽에서 인쇄하기(2026-12-08)
+        <FaceResultPages data={made.face} page={resultPage} setPage={setResultPage} preview={made.prints[0]} onHome={ctx.requestHome} onPrint={() => setStep('save')} />
+      )}
+      {step === 'result' && made && simple && !made.face && (
         // 영상판 관상 — 초상 포스터 한 가지만(고르지 않는다), 고르기 자리에 짧은 관상 이야기, 아래 처음으로 · 인쇄하기 둘(2026-11-18 사용자 지시)
         <Split className="pg-result pg-reading-result pg-reading-simple" visual={<div className="pg-print-preview"><img src={made.prints[0]} alt="인화될 새해 초상" width={600} height={900} /></div>}>
           <PanelHead title={program.result.title} sub="오늘의 표정에서 착안한 새해 덕담이에요" eyebrow={made.engine === 'ai' ? 'AI가 쓴 새해 이야기' : '미리 써 둔 새해 이야기'} />
@@ -239,7 +354,7 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
         </Split>
       )}
       {step === 'result' && made?.palm && resultPage < PALM_RESULT_PAGES && (
-        // 손금 — 풀이 아홉 쪽(손 모양 → 손가락 → 네 손금 → 종합), 마지막 쪽 다음이 손금 감정서(2026-12-08)
+        // 손금 — 세 쪽 풀이(손 바탕 → 세 큰 손금 → 운명선 · 종합), 마지막 쪽 다음이 새해 손금 카드(2026-12-08)
         <PalmResultPages data={made.palm} page={resultPage} setPage={setResultPage} onHome={ctx.requestHome} onCard={() => setResultPage(PALM_RESULT_PAGES)} />
       )}
       {step === 'result' && made && scroll && (!made.palm || resultPage >= PALM_RESULT_PAGES) && <>
@@ -249,7 +364,7 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
       </>}
       {step === 'result' && made && !simple && !scroll && (!made.palm || resultPage >= PALM_RESULT_PAGES) && (
         <Split className="pg-result pg-reading-result" visual={<div className="pg-print-preview"><img src={made.prints[design]} alt="인화될 새해 카드" width={600} height={900} /></div>}>
-          <PanelHead title={program.result.title} sub={program.result.sub} eyebrow={made.palm ? `손 ${made.palm.report.measured}곳을 재어 본 손금` : made.engine === 'ai' ? 'AI가 쓴 새해 이야기' : '미리 써 둔 새해 이야기'} />
+          <PanelHead title={program.result.title} sub={program.result.sub} eyebrow={made.face ? `얼굴 ${made.face.report.measured}곳을 재어 본 관상` : made.palm ? `손 ${made.palm.report.measured}곳을 재어 본 손금` : made.engine === 'ai' ? 'AI가 쓴 새해 이야기' : '미리 써 둔 새해 이야기'} />
           <div className="pg-reading-story">
             <b>{made.story.keyword}</b>
             <span>{made.story.title}</span>
@@ -281,7 +396,7 @@ function Photo({ url }: { url: string | null }) {
 
 // ───────────────────────── 생성 ─────────────────────────
 
-function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait, palmScan = null, onDone, onBack }: {
+function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait, scan, palmScan = null, age, mood, video = false, onDone, onBack }: {
   ctx: FlowCtx
   shot: Shot
   shotUrl: string
@@ -291,8 +406,14 @@ function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait
   reading: Promise<Read> | null
   /** 관상 초상(먼저 시작한 요청) — null 이면 초상 없는 프로그램 */
   portrait: Promise<string | null> | null
+  /** 관상 — 기기에서 잰 얼굴(먼저 시작한 것). null 이면 재지 않는 프로그램 */
+  scan: Promise<FaceScan | null> | null
   /** 손금 — 기기에서 잰 손 · 손금 선(먼저 시작한 것). null 이면 재지 않는 프로그램 */
   palmScan?: Promise<PalmScan | null> | null
+  age: AgeBand | null
+  mood: MoodId | null
+  /** 영상판 — 족자에 건 그림에서 얼굴을 다시 찾는다(portraitChartOf) */
+  video?: boolean
   onDone: (m: Made) => void
   onBack: () => void
 }) {
@@ -305,6 +426,9 @@ function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait
   const elapsed = useElapsed(!error)
   const doneRef = useRef(onDone)
   doneRef.current = onDone
+  /** 관상 — 상도(잰 얼굴) · 풀이(서버 답이 오면 이름표가 유형 이름으로 바뀐다) */
+  const [chart, setChart] = useState<{ geo: ChartGeometry; width: number; height: number; values: Measures } | null>(null)
+  const [faceReport, setFaceReport] = useState<FaceReport | null>(null)
   /** 손금 — 잰 손(정밀 분석 그림) · 풀이(기기에서 바로 — 서버와 같은 표) */
   const [palm, setPalm] = useState<{ scan: PalmScan; report: PalmReport } | null>(null)
 
@@ -315,20 +439,26 @@ function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait
     ;(async () => {
       const started = Date.now()
       try {
-        const [read, ps] = await Promise.all([reading ?? readShot(shotUrl, subject), palmScan ?? null])
+        const [read, sc, ps] = await Promise.all([reading ?? readShot(shotUrl, subject), scan ?? null, palmScan ?? null])
         const palmDone = ps ? { scan: ps, report: palmReportOf(ps.measure, Boolean(ps.lines.find((l) => l.id === 'fate')?.present)) } : null
         if (palmDone && !abort.signal.aborted) setPalm(palmDone)
+        if (sc && !abort.signal.aborted) setChart({ geo: chartOf(sc.marks, sc.measure.points.hairline), width: sc.width, height: sc.height, values: sc.measure.values })
         setStage(1)
         const ticket = await ctx.getTicket()
         // 사주는 사진을 보내지 않는다(생일만) — 사진은 카드에만
         // 손금은 잰 값만 보낸다(사진 · 점은 보내지 않는다 — 규칙표가 푼다)
         const photo = program.reading?.birth || palmDone ? undefined : toRequestJpeg(shot, 640)
+        // 관상 — 잰 비율(점 · 사진은 보내지 않는다) · 고른 나이대
+        const face = sc ? { values: sc.measure.values, problems: sc.measure.problems } : undefined
         const res = await fetch('/api/photobooth/reading', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abort.signal,
-          body: JSON.stringify({ ticket, program: program.id, topic: program.id === 'nh-face' ? topic : undefined, birth: birth ?? undefined, facts: read.facts, photo, palm: palmDone ? { values: palmDone.scan.measure.values, hand: palmDone.scan.measure.hand, count: palmDone.scan.measure.count, fate: Boolean(palmDone.scan.lines.find((l) => l.id === 'fate')?.present) } : undefined }),
+          body: JSON.stringify({ ticket, program: program.id, topic: program.id === 'nh-face' ? topic : undefined, birth: birth ?? undefined, facts: read.facts, photo, face, palm: palmDone ? { values: palmDone.scan.measure.values, hand: palmDone.scan.measure.hand, count: palmDone.scan.measure.count, fate: Boolean(palmDone.scan.lines.find((l) => l.id === 'fate')?.present) } : undefined, age: age ?? undefined, mood: mood ?? undefined }),
         })
         const data = await res.json().catch(() => ({}))
         if (!res.ok || !data.story) throw new Error(data.error || `새해 이야기를 만들지 못했어요 (${res.status}).`)
+        // 서버와 같은 표로 감정서를 푼다(귀는 서버가 AI 로 본 것)
+        const faceReport = sc && isPalace(topic) ? faceReportOf({ measure: sc.measure, palace: topic, age, mood, ear: (data.ear ?? null) as EarTraits | null }) : null
+        if (faceReport && !abort.signal.aborted) setFaceReport(faceReport)
         setStage(2)
         const [image, , painted] = await Promise.all([loadImage(shotUrl), Promise.all([loadReadingPrintAssets(program.id), program.id === 'nh-saju' ? loadSajuPrintAssets(program.id) : null]), portrait ? portrait.then((url) => url ? loadImage(url).catch(() => null) : null) : null])
         const story = data.story as ReadingStory
@@ -343,14 +473,23 @@ function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait
         const handCut = palmDone ? await cutHand(image, palmDone.scan).catch((e) => { console.warn('[palm-cutout]', e instanceof Error ? e.message : e); return null }) : null
         const prints: [string, string] = palmDone
           ? [0, 1].map((d) => renderPalmPrint(program, d as 0 | 1, { report: palmDone.report, scan: palmDone.scan, cut: handCut })) as [string, string]
+          : faceReport && sc
+          ? [0, 1].map((d) => renderFacePrint(program, d as 0 | 1, { report: faceReport, chart: chartOf(sc.marks, sc.measure.points.hairline), photo: image, photoScale: image.naturalWidth / sc.width, focus: read.focus, portrait: painted, faces })) as [string, string]
           : program.id === 'nh-saju'
           ? [0, 1].map((d) => renderSajuPrint(program, d as 0 | 1, { ...input, photo: painted ?? image, portrait: Boolean(painted) })) as [string, string]
           : portrait
           ? [0, 1].map((d) => renderPortraitPrint(program, d as 0 | 1, { ...input, photo: painted ?? image, portrait: Boolean(painted), faces })) as [string, string]
           : [renderReadingPrint(program, 0, input), renderReadingPrint(program, 1, input)]
-        // 손금은 정밀 분석(PalmChart)이 다 지나간 뒤에 결과로
+        // 관상 — 초상을 못 받으면 족자에는 감정서가 아니라 찍은 사진을 세피아 초상으로(portraitFallback)
+        const art = painted?.src ?? (faceReport ? portraitFallback(image, read.focus, sc?.box) : undefined)
+        // 정밀 분석을 끝까지 보여 준다 — 초상 · 인화가 일찍 끝나도 분석 단계(FaceChart)가 다 지나간 뒤에 결과로
+        const scrollFace = video && faceReport && sc && art ? await portraitChartOf(art).catch(() => null) : null
+        if (sc) { const rest = FACE_ANALYSIS_MS - (Date.now() - started); if (rest > 0) await new Promise((r) => window.setTimeout(r, rest)) }
+        // 손금도 정밀 분석(PalmChart)이 다 지나간 뒤에 결과로
         if (palmDone) { const rest = PALM_ANALYSIS_MS - (Date.now() - started); if (rest > 0) await new Promise((r) => window.setTimeout(r, rest)) }
-        if (!abort.signal.aborted) doneRef.current({ story, engine: data.engine === 'ai' ? 'ai' : 'local', saju, prints, art: painted?.src, palm: palmDone ? { ...palmDone, photo: shotUrl } : undefined })
+        if (!abort.signal.aborted) doneRef.current({ story, engine: data.engine === 'ai' ? 'ai' : 'local', saju, prints, art,
+          face: faceReport && sc ? { report: faceReport, chart: chartOf(sc.marks, sc.measure.points.hairline), width: sc.width, height: sc.height, photo: shotUrl, scroll: scrollFace ?? undefined } : undefined,
+          palm: palmDone ? { ...palmDone, photo: shotUrl } : undefined })
       } catch (cause) {
         if (abort.signal.aborted) return
         setError(cause instanceof Error ? cause.message : '새해 이야기를 만들지 못했어요.')
@@ -380,10 +519,13 @@ function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait
   return (
     <Split className="pg-generating" visual={<div className="pg-scan"><Photo url={shotUrl} /><i aria-hidden="true" /></div>}>
       <PanelHead title={program.generating.title} sub={program.generating.sub} />
-      {/* 손금 — 잰 손에 손금이 그어진다(palm-scan.ts · PalmChart). 그동안은 분석 단계 목록이 지난 초 · 단계를 대신한다 */}
+      {/* 관상 — 잰 얼굴로 그린 상도가 그어진다(초는 작게) */}
+      {chart && <FaceChart chart={chart.geo} photo={shotUrl} width={chart.width} height={chart.height} report={faceReport} values={chart.values} />}
+      {/* 손금 — 잰 손에 손금이 그어진다(palm-scan.ts · PalmChart) */}
       {palm && <PalmChart scan={palm.scan} photo={shotUrl} report={palm.report} />}
       {/* 모노 갤러리 대기 — 지난 초(실제 값)를 크게, 가는 선이 오간다(가짜 % 없음) */}
-      {!palm && <>
+      {/* 관상은 분석 단계 목록(FaceChart 아래)이 지난 초 · 단계를 대신한다 */}
+      {!chart && !palm && <>
         <div className="pg-reading-wait" role="status" aria-live="polite">
           <p className="pg-reading-elapsed">{elapsed}<span>초</span></p>
           <i className="pg-reading-line" aria-hidden="true" />

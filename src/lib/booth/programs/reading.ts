@@ -55,6 +55,8 @@ export const FACE_TOPICS = [
   { id: 'people', label: '사람과 인연', sub: '함께하는 사람들' },
   { id: 'rest', label: '쉼과 여유', sub: '나를 돌보는 시간' },
   { id: 'challenge', label: '새로운 도전', sub: '처음 해 볼 일' },
+  // 관상 감정서(2026-12-08 — face-reading.ts 의 재백궁). 얼굴을 못 읽었을 때 미리 쓴 문장 길에도 쓴다
+  { id: 'money', label: '재물', sub: '모으고 지키는 힘' },
 ] as const
 export type FaceTopic = (typeof FACE_TOPICS)[number]['id']
 
@@ -67,6 +69,7 @@ const FACE_TOPIC_STORY: Record<FaceTopic, Omit<ReadingStory, 'lines'> & { first:
   work: { keyword: '단단한 한 걸음', title: '쌓아 온 것이 빛나는 해', first: '한 해 동안 묵묵히 쌓아 온 일이 정미년에는 눈에 보이는 결과로 이어지는 이야기예요.', last: '새해 첫 달, 올해 꼭 마무리하고 싶은 일 하나를 수첩 첫 장에 적어 보세요.', lucky: { color: '버건디', item: '새 수첩' }, wish: '올 한 해 수고 많으셨어요. 새해에도 힘차게!' },
   people: { keyword: '따뜻한 인연', title: '좋은 사람이 곁에 머무는 해', first: '고마운 얼굴들이 하나둘 떠오르는 이야기예요. 정미년에는 함께한 사람들과 웃을 일이 많아요.', last: '오늘 함께한 동료에게 고맙다는 한마디를 먼저 건네 보세요.', lucky: { color: '살구색', item: '손편지' }, wish: '함께해서 든든한 한 해, 새해에도 함께해요.' },
   rest: { keyword: '느긋한 쉼표', title: '나를 돌보는 여유의 해', first: '바쁘게 달려온 만큼 정미년에는 나를 위한 쉼표를 찍는 이야기예요.', last: '새해 달력에 나만을 위한 하루를 먼저 표시해 두세요.', lucky: { color: '크림색', item: '따뜻한 차 한 잔' }, wish: '쉬어 가도 괜찮은 한 해가 되길 바라요.' },
+  money: { keyword: '차오르는 곳간', title: '차곡차곡 쌓이는 해', first: '들어온 것을 지키는 힘이 커지는 이야기예요. 새해에는 작은 것부터 모여 곳간이 차올라요.', last: '새해 첫 주, 새는 돈 하나를 찾아 막아 보세요.', lucky: { color: '황금색', item: '새 지갑' }, wish: '두둑하게 차오르는 새해 되세요.' },
   challenge: { keyword: '첫 번째 불꽃', title: '처음이 즐거운 해', first: '해 보고 싶던 일을 꺼내 드는 이야기예요. 정미년의 불(丁) 기운처럼 작게 시작해도 오래 타올라요.', last: '미뤄 둔 도전 하나를 골라 이번 달 안에 첫 단계를 해 보세요.', lucky: { color: '다홍색', item: '운동화' }, wish: '새해의 첫걸음을 힘껏 응원해요.' },
 }
 const FACE_MOOD_LINE: Record<FaceMood, string> = {

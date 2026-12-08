@@ -1,0 +1,177 @@
+/* FACE! 관상(nh-face) — 잰 얼굴로 보는 관상(2026-12-08). ReadingFlow 가 싣는다.
+   - 궁 고르기 쪽: 나이(유년) 한 줄(고르지 않아도 된다)
+   - 만드는 중: 상도(FaceChart) — 먹선이 차례로 그어지고 오관 이름표가 붙는다, 지난 초는 작게
+   - 결과(영상판): 관상 감정서 한 장 — 주인공 관 · 오관 다섯 줄 · 얼굴 바탕 · 고른 궁
+   영상판 쪽 글은 궁서(book-panel.css, !important)라 한자 칸만 한자 글꼴로 다시 잡는다 */
+
+/* ── 나이 · 유년 ── */
+.pg[data-program='nh-face'] .pg-face-age { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.pg[data-program='nh-face'] .pg-face-age > span { flex: none; margin-right: 4px; font-size: 15px; color: var(--pg-muted); white-space: nowrap; }
+.pg[data-program='nh-face'] .pg-face-age > button {
+  flex: 1 1 0; min-width: 0; height: 46px; padding: 0; border: 1px solid rgba(90, 55, 30, .4); border-radius: 3px;
+  background: transparent; color: var(--pg-ink); font-size: 18px; cursor: pointer;
+}
+.pg[data-program='nh-face'] .pg-face-age > button[aria-pressed='true'] { background: var(--pg-accent); border-color: var(--pg-accent); color: var(--pg-on-accent, #fff); }
+
+/* ── 상도(만드는 중) ── */
+.pg[data-program='nh-face'] .pg-face-chart { flex: 1 1 0; min-height: 180px; margin: 6px 0 0; display: flex; }
+.pg[data-program='nh-face'] .pg-face-chart svg { width: 100%; height: 100%; overflow: visible; }
+.pg-face-chart-photo { filter: sepia(.6) saturate(.7) contrast(.92); opacity: 0; animation: pg-face-in .6s ease forwards; }
+.pg-face-chart-veil { fill: #ece2cb; opacity: .32; }
+.pg-face-chart-line { fill: none; stroke: #2a1f16; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: pg-face-draw 1.1s cubic-bezier(.4, 0, .3, 1) forwards; }
+.pg-face-chart-iris { fill: #2a1f16; opacity: 0; animation: pg-face-in .4s ease forwards; }
+.pg-face-chart-ting { stroke: #a8291f; opacity: 0; animation: pg-face-in .6s ease forwards; }
+.pg-face-chart-label { opacity: 0; animation: pg-face-in .5s ease forwards; }
+.pg-face-chart-label line { stroke: #2a1f16; opacity: .5; }
+.pg-face-chart-label circle { fill: #a8291f; }
+.pg-face-chart-part { fill: #a8291f; font-family: 'nh-hanja', 'Noto Serif KR', serif; }
+.pg-face-chart-name { fill: #2a1f16; font-family: 'nh-hanja', 'Noto Serif KR', serif; animation: pg-face-ink .7s ease both; }
+@keyframes pg-face-draw { to { stroke-dashoffset: 0; } }
+@keyframes pg-face-in { to { opacity: 1; } }
+/* 풀이가 와 이름표가 유형 이름으로 바뀔 때 — 먹이 스미듯 */
+@keyframes pg-face-ink { from { opacity: 0; } to { opacity: 1; } }
+
+/* 지난 초 — 상도가 있으면 작게 한 줄 */
+.pg[data-program='nh-face'] .pg-reading-wait--small { display: flex; align-items: baseline; gap: 10px; }
+.pg.pg[data-program='nh-face'] .pg-body .pg-generating > .pg-panel .pg-reading-wait--small .pg-reading-elapsed { margin: 0; font-size: 40px; line-height: 1; }
+.pg[data-program='nh-face'] .pg-reading-wait--small .pg-reading-line { flex: 1 1 0; }
+
+/* ── 영상판 ── */
+/* 책 표지 제목 */
+.pg.pg[data-video][data-program='nh-face'] { --book-title: '화원의 관상'; }
+/* 결과 낙관 — 丁未 대신 觀相. 세로쓰기(vertical-rl)는 글자가 한쪽으로 쏠려(2026-12-08 사용자 지적) 가로쓰기 두 줄로 가운데 맞춤 */
+.pg.pg[data-video][data-program='nh-face'][data-kind] .pg-face-result .pg-panel::after {
+  content: '觀\A相'; white-space: pre; writing-mode: horizontal-tb; text-align: center; width: 44px; padding: 7px 0; line-height: 1.12;
+}
+
+/* 감정서 — 주인공 */
+.pg.pg[data-video][data-program='nh-face'][data-kind] .pg-face-result .pg-reading-story { margin: 8px 0 6px; padding: 8px 0 8px; }
+.pg.pg[data-video][data-program='nh-face'][data-kind] .pg-face-result .pg-reading-story b { font-family: 'nh-hanja', 'Noto Serif KR', serif !important; font-size: 56px; line-height: 1.1; }
+.pg.pg[data-video][data-program='nh-face'][data-kind] .pg-face-result .pg-reading-story span { font-size: 18px; color: var(--pg-ink); }
+/* 오관 다섯 줄 */
+.pg[data-program='nh-face'] .pg-face-offices { list-style: none; margin: 0; padding: 0; display: grid; }
+.pg[data-program='nh-face'] .pg-face-offices li { display: grid; grid-template-columns: 32px auto 1fr; align-items: baseline; column-gap: 10px; padding: 5px 2px; border-bottom: 1px dashed var(--pg-line); }
+.pg[data-program='nh-face'] .pg-face-offices li:last-child { border-bottom: 0; }
+.pg.pg.pg[data-program='nh-face'] .pg-face-offices :is(i, b) { font-style: normal; font-weight: 400 !important; font-family: 'nh-hanja', 'Noto Serif KR', serif !important; }
+.pg[data-program='nh-face'] .pg-face-offices i { font-size: 22px; color: var(--pg-accent); }
+.pg[data-program='nh-face'] .pg-face-offices b { font-size: 21px; color: var(--pg-ink); white-space: nowrap; }
+.pg[data-program='nh-face'] .pg-face-offices span { font-size: 15px; color: var(--pg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg[data-program='nh-face'] .pg-face-offices li[data-hero] b { color: var(--pg-accent); }
+.pg[data-program='nh-face'] .pg-face-offices li[data-hero] span::after { content: ' · 주인공'; color: var(--pg-accent); }
+/* 얼굴 바탕 · 고른 궁 — 두 줄까지 */
+.pg[data-program='nh-face'] .pg-face-line { margin: 8px 0 0; font-size: 15px; line-height: 1.55; color: #3a2b1e; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pg.pg.pg[data-program='nh-face'] .pg-face-line i { font-style: normal; margin-right: 8px; color: var(--pg-accent); font-family: 'nh-hanja', 'Noto Serif KR', serif !important; }
+
+/* ── 고르기 쪽(궁 → 나이 → 기색) ── */
+/* 나이 여섯 칸 · 기색 네 칸 — 남는 높이를 2열로 채운다(타일 높이는 줄 수에 맞춰) */
+.pg.pg[data-video][data-kind] .pg-body .pg-face-pick--age > .pg-panel .pg-opt { height: auto; min-height: 0; }
+.pg.pg[data-video][data-kind] .pg-body .pg-face-pick--mood > .pg-panel .pg-opt { height: auto; min-height: 0; }
+.pg.pg[data-video][data-kind] .pg-body :is(.pg-face-pick--age, .pg-face-pick--mood) > .pg-panel .pg-opt-label { font-size: 22px; }
+.pg.pg[data-video][data-kind] .pg-body :is(.pg-face-pick--age, .pg-face-pick--mood) > .pg-panel .pg-opt-label small { font-size: 13px; }
+.pg[data-program='nh-face'] .pg-face-pick .pg-btn:disabled { opacity: .45; }
+
+/* ── 풀이 쪽(一~四) ── */
+.pg[data-program='nh-face'] .pg-face-zoom { flex: none; margin: 6px 0 2px; height: 128px; display: flex; }
+.pg[data-program='nh-face'] .pg-face-zoom--face { height: 176px; }
+.pg[data-program='nh-face'] .pg-face-zoom svg { width: 100%; height: 100%; }
+.pg-face-zoom-hot { stroke: #a8291f; }
+.pg-face-zoom-tag { fill: #a8291f; font-family: 'nh-hanja', 'Noto Serif KR', serif; opacity: 0; animation: pg-face-in .5s ease forwards; }
+
+.pg[data-program='nh-face'] .pg-face-part { padding: 6px 0 5px; border-top: 1px dashed var(--pg-line); }
+.pg[data-program='nh-face'] .pg-face-part header { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.pg[data-program='nh-face'] .pg-face-part header > span { flex: none; font-size: 13px; color: var(--pg-muted); }
+.pg[data-program='nh-face'] .pg-face-part header > b { margin-left: auto; font-size: 19px; color: var(--pg-ink); white-space: nowrap; }
+.pg[data-program='nh-face'] .pg-face-part header > b small { margin-left: 6px; font-size: 13px; color: var(--pg-muted); }
+.pg[data-program='nh-face'] .pg-face-part header > i { font-size: 20px; color: var(--pg-accent); }
+.pg[data-program='nh-face'] .pg-face-part[data-hero] header > b { color: var(--pg-accent); }
+.pg[data-program='nh-face'] .pg-face-part[data-hero] header > b::after { content: '主'; margin-left: 6px; padding: 0 4px; font-size: 13px; color: #f8efdd; background: #b3261e; border-radius: 2px; vertical-align: 2px; }
+.pg.pg.pg[data-program='nh-face'] :is(.pg-face-part header > i, .pg-face-part header > b, .pg-face-rows dt, .pg-face-classic) { font-style: normal; font-weight: 400 !important; font-family: 'nh-hanja', 'Noto Serif KR', serif !important; }
+.pg.pg.pg[data-program='nh-face'] .pg-face-part header > b small { font-family: inherit; }
+.pg.pg.pg[data-video][data-program='nh-face'] .pg-face-part header > b small { font-family: var(--nh-gungseo) !important; }
+/* 까닭 — 잰 것을 말로, 붉은 테 작은 칸 */
+.pg[data-program='nh-face'] .pg-face-why { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.pg[data-program='nh-face'] .pg-face-why span { padding: 1px 7px; font-size: 12.5px; line-height: 1.5; color: #7a2a1e; border: 1px solid rgba(168, 41, 31, .35); border-radius: 999px; background: rgba(255, 250, 240, .55); }
+.pg[data-program='nh-face'] .pg-face-why span:last-child::after { content: ' →'; }
+.pg[data-program='nh-face'] .pg-face-classic { margin: 3px 0 0; font-size: 13px; color: var(--pg-accent); }
+.pg[data-program='nh-face'] .pg-face-read { margin: 3px 0 0; font-size: 14px; line-height: 1.5; color: #3a2b1e; }
+/* 종합 */
+.pg[data-program='nh-face'] .pg-face-sum { margin: 0 0 6px; font-size: 15px; line-height: 1.55; color: #3a2b1e; text-align: center; }
+.pg[data-program='nh-face'] .pg-face-rows { margin: 0; display: grid; }
+.pg[data-program='nh-face'] .pg-face-rows > div { display: grid; grid-template-columns: 52px 1fr; column-gap: 10px; padding: 6px 0; border-top: 1px dashed var(--pg-line); }
+.pg[data-program='nh-face'] .pg-face-rows dt { font-size: 17px; color: var(--pg-accent); }
+.pg[data-program='nh-face'] .pg-face-rows dd { margin: 0; font-size: 14px; line-height: 1.5; color: #3a2b1e; }
+.pg[data-program='nh-face'] .pg-face-rows em { font-style: normal; color: var(--pg-accent); }
+.pg.pg[data-video][data-program='nh-face'][data-kind] .pg-face-page--5 .pg-reading-story { margin: 4px 0 4px; }
+/* 나이 · 기색 타일 — 기본 화면은 바탕에 빛깔(기색은 봄 · 여름 · 가을 · 겨울 빛), 영상판은 주제 타일처럼 수묵담채 그림(catalog art)을 오른쪽에 */
+.pg.pg[data-program='nh-face'] :is(.pg-face-pick--age, .pg-face-pick--mood) .pg-opt { position: relative; overflow: hidden; }
+.pg.pg[data-program='nh-face']:not([data-video]) :is(.pg-face-pick--age, .pg-face-pick--mood) .pg-opt-swatch { display: block; position: absolute; inset: 0; width: auto; height: auto; border-radius: 0; opacity: .5; pointer-events: none; }
+.pg.pg[data-program='nh-face']:not([data-video]) .pg-face-pick--mood .pg-opt-swatch { opacity: .62; }
+.pg.pg[data-program='nh-face'] :is(.pg-face-pick--age, .pg-face-pick--mood) .pg-opt-label { position: relative; z-index: 1; }
+/* 풀이 二~五 쪽 — 확대 그림을 조금 낮게(부위 풀이가 한 쪽에 들어가게) */
+.pg[data-program='nh-face'] :is(.pg-face-page--1, .pg-face-page--2, .pg-face-page--3, .pg-face-page--4) .pg-face-zoom { height: 108px; }
+/* 부위마다 잰 값(옅게) · 잘 맞는 일 · 새해 한마디(2026-12-08 사용자 지시: 풀이를 훨씬 자세히) */
+.pg[data-program='nh-face'] .pg-face-observe { margin: 3px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--pg-muted); }
+.pg[data-program='nh-face'] .pg-face-more { margin: 6px 0 2px; display: grid; gap: 3px; padding: 6px 10px; background: rgba(179, 38, 30, .06); border-left: 2px solid rgba(179, 38, 30, .45); }
+.pg[data-program='nh-face'] .pg-face-more > div { display: grid; grid-template-columns: 68px 1fr; column-gap: 8px; align-items: baseline; }
+.pg[data-program='nh-face'] .pg-face-more dt { font-size: 13px; color: var(--pg-accent); white-space: nowrap; }
+.pg[data-program='nh-face'] .pg-face-more dd { margin: 0; font-size: 13.5px; line-height: 1.45; color: #3a2b1e; }
+
+/* ── 정밀 분석(만드는 중, FaceChart) ── */
+.pg[data-program='nh-face'] .pg-face-scan { flex-direction: column; gap: 8px; }
+.pg[data-program='nh-face'] .pg-face-scan svg { flex: 1 1 0; min-height: 0; }
+.pg-face-scan-beam { fill: #a8291f; opacity: .55; filter: blur(.6px); animation: pg-face-beam 2.6s ease-in-out infinite alternate; }
+@keyframes pg-face-beam { from { transform: translateY(0); } to { transform: translateY(var(--sweep, 0)); } }
+.pg-face-scan-dot { fill: #a8291f; opacity: 0; animation: pg-face-dot .5s ease forwards; }
+@keyframes pg-face-dot { 0% { opacity: 0; } 40% { opacity: .9; } 100% { opacity: .38; } }
+/* 지금 재는 부위 — 붉게, 다음 단계로 가면 먹색 */
+.pg-face-scan-hot { stroke: #a8291f; }
+.pg-face-scan-callout { opacity: 0; animation: pg-face-in .5s ease forwards; }
+.pg-face-scan-callout line { stroke: #a8291f; opacity: .7; }
+.pg-face-scan-callout text { fill: #2a1f16; font-family: 'Pretendard', 'Apple SD Gothic Neo', sans-serif; }
+.pg-face-scan-ting { fill: #a8291f; font-family: 'nh-hanja', 'Noto Serif KR', serif; opacity: 0; animation: pg-face-in .5s ease forwards; }
+/* 분석 단계 목록 */
+.pg[data-program='nh-face'] .pg-face-scan-steps { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 14px; line-height: 1.45; }
+.pg[data-program='nh-face'] .pg-face-scan-steps span { color: var(--pg-muted); opacity: .55; transition: opacity .3s, color .3s; }
+.pg[data-program='nh-face'] .pg-face-scan-steps span[data-state='done'] { opacity: .9; }
+.pg[data-program='nh-face'] .pg-face-scan-steps span[data-state='now'] { opacity: 1; color: var(--pg-accent); animation: pg-face-blink 1.1s ease-in-out infinite; }
+@keyframes pg-face-blink { 50% { opacity: .55; } }
+/* 영상판 풀이 쪽 — 잰 부위 확대는 족자 위로 옮겨서(ScrollMarks) 글이 머리글 바로 아래에서 시작한다(책 패널의 '가운데로 밀기'를 끈다) */
+.pg.pg[data-video][data-program='nh-face'][data-kind] .pg-body .pg-face-page > .pg-panel > .pg-head + * { margin-top: 14px; }
+/* 족자 덧그림 — 비단 위 먹선이 그림에 묻히지 않게 옅은 한지빛 테두리 */
+.pg-face-scroll-marks text { paint-order: stroke; stroke: rgba(245, 236, 216, .85); stroke-width: .16em; stroke-linejoin: round; }
+/* 문장마다 한 줄(FaceResultPages Lines) */
+.pg.pg[data-program='nh-face'] .pg-face-line { display: block; margin: 0; padding: 0; }
+/* 六 종합 — 문장마다 줄을 바꾸면 길어져 한 쪽에 들게 조금 줄인다 */
+.pg.pg[data-video][data-program='nh-face'][data-kind] .pg-body .pg-face-page--5 > .pg-panel .pg-reading-story b { font-size: 40px; }
+.pg.pg[data-video][data-program='nh-face'][data-kind] .pg-body .pg-face-page--5 > .pg-panel .pg-reading-story span { font-size: 16px; }
+.pg.pg[data-video][data-program='nh-face'][data-kind] .pg-body .pg-face-page--5 > .pg-panel .pg-reading-story { margin: 0; padding: 2px 0 4px; }
+.pg.pg[data-program='nh-face'] .pg-face-page--5 .pg-face-sum { font-size: 14px; line-height: 1.5; margin-bottom: 2px; }
+.pg.pg[data-program='nh-face'] .pg-face-page--5 .pg-face-rows > div { padding: 4px 0; }
+.pg.pg[data-program='nh-face'] .pg-face-page--5 .pg-face-rows dd { font-size: 13.5px; line-height: 1.45; }
+/* 촬영 — 실시간 얼굴 따라 보기(face-track.tsx): 정면 · 타원 안이면 안내 타원 · 카메라 테 · 상태 줄이 초록으로 */
+.pg-cam--live[data-face] .pg-guide i { transition: border-color .35s ease, border-style .35s ease, box-shadow .35s ease; }
+.pg.pg.pg .pg-cam--live[data-face='ok'] .pg-guide i { border: 4px solid #3ddc84; box-shadow: 0 0 0 3px rgba(61, 220, 132, .25), 0 0 34px rgba(61, 220, 132, .55); }
+.pg-cam--live[data-face] { transition: box-shadow .35s ease, border-color .35s ease; }
+.pg.pg .pg-cam--live[data-face='ok'] { border-color: #3ddc84; box-shadow: 0 0 0 4px #3ddc84, 0 0 40px rgba(61, 220, 132, .55); }
+.pg.pg .pg-face-state { position: absolute; left: 0; right: 0; bottom: 14px; z-index: 3; width: fit-content; margin-inline: auto !important; display: flex; align-items: center; gap: 10px; margin: 0; padding: 9px 18px; max-width: calc(100% - 24px);
+  border-radius: 999px; background: rgba(20, 16, 12, .72); color: #fff; font-size: 19px; line-height: 1.3; white-space: nowrap !important; transition: background .3s ease; }
+.pg.pg .pg-face-state i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #f0b44c; }
+.pg.pg .pg-face-state[data-state='ok'] { background: rgba(22, 140, 78, .92); }
+.pg.pg .pg-face-state[data-state='ok'] i { background: #b9ffd6; box-shadow: 0 0 0 4px rgba(185, 255, 214, .35); }
+/* 풀이 쪽 본문은 궁서 대신 명조(송명) — 붓글씨체는 두세 줄 문장을 읽기 힘들다(2026-12-08 사용자 지시: 크기는 그대로, 궁서체 말고 다른 것으로).
+   쪽 제목 · 부위 · 유형 이름(由字面 · 火形 · 鶴眼) · 버튼은 궁서 그대로. 한자 글꼴이 필요한 옛글(pg-face-classic)도 그대로 */
+.pg.pg[data-video][data-program='nh-face'] .pg-body :is(.pg-face-read, .pg-face-read *, .pg-face-sum, .pg-face-sum *, .pg-face-rows dd, .pg-face-rows dd *, .pg-face-why, .pg-face-why *, .pg-face-part header > span, .pg-face-observe, .pg-face-more, .pg-face-more *) {
+  font-family: 'nh-myeongjo', 'Noto Serif KR', 'AppleMyungjo', serif !important;
+}
+/* 넘치는 쪽만 단계로 좁힌다(FaceResultPages fit) — 1 · 2 는 줄 간격 · 여백만, 3 에서만 글씨를 반 단계 줄인다 */
+.pg.pg.pg[data-program='nh-face'] .pg-face-page > .pg-panel[data-tight] .pg-face-part { padding: 4px 0 3px; }
+.pg.pg.pg[data-program='nh-face'] .pg-face-page > .pg-panel[data-tight] :is(.pg-face-read, .pg-face-sum, .pg-face-rows dd) { line-height: 1.42; }
+.pg.pg.pg[data-program='nh-face'] .pg-face-page > .pg-panel[data-tight] .pg-face-more { margin: 4px 0 1px; padding: 4px 9px; gap: 2px; }
+.pg.pg.pg[data-program='nh-face'] .pg-face-page > .pg-panel[data-tight] .pg-face-more dd { line-height: 1.36; }
+.pg.pg.pg[data-video][data-program='nh-face'][data-kind] .pg-body .pg-face-page > .pg-panel[data-tight] > .pg-head + * { margin-top: 6px; }
+.pg.pg.pg[data-program='nh-face'] .pg-face-page > .pg-panel:is([data-tight='2'], [data-tight='3']) :is(.pg-face-read, .pg-face-sum, .pg-face-rows dd) { line-height: 1.36; }
+.pg.pg.pg[data-program='nh-face'] .pg-face-page > .pg-panel:is([data-tight='2'], [data-tight='3']) :is(.pg-face-observe, .pg-face-classic) { margin-top: 1px; }
+.pg.pg.pg[data-program='nh-face'] .pg-face-page > .pg-panel:is([data-tight='2'], [data-tight='3']) .pg-face-more { padding: 3px 8px; }
+.pg.pg.pg[data-program='nh-face'] .pg-face-page > .pg-panel[data-tight='3'] .pg-face-read { font-size: 13.5px; }
+.pg.pg.pg[data-program='nh-face'] .pg-face-page > .pg-panel[data-tight='3'] .pg-face-more dd { font-size: 13px; }
+.pg.pg.pg[data-program='nh-face'] .pg-face-page--5 > .pg-panel[data-tight='3'] :is(.pg-face-sum, .pg-face-rows dd) { font-size: 13px; }

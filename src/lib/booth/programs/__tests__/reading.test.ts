@@ -130,7 +130,7 @@ test('관상 동양풍 초상 — 지시문이 얼굴 · 안경을 지키고 글
   assert.ok(PORTRAIT_ATTEMPTS.reduce((a, [, ms]) => a + ms, 0) <= 55_000)
   assert.equal(PORTRAIT_USES, 2)
   const face = findProgram('nh-face')!
-  assert.deepEqual(face.designs, ['초상 포스터', '족자'])
+  assert.deepEqual(face.designs, ['초상 감정서', '상도(相圖)'])
 })
 
 test('세로쓰기 줄 나누기 — 낱말을 끊지 않고, 부호는 뺀다', async () => {

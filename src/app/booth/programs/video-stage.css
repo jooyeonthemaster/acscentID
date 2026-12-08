@@ -17,6 +17,9 @@
 @keyframes vs-ink { from { --ink: 0%; } to { --ink: 140%; } }
 /* 족자를 걷기 시작하면(연결 영상 0.4초쯤) 그림이 비단에 스며들 듯 사라진다 */
 .vs-frame[data-leaving] { animation: vs-leave .35s .3s ease-in forwards; --ink: 140%; }
+/* 족자 덧그림(관상 풀이 쪽마다 잰 부위) — 비단 그림 위, 족자를 걷기 시작하면 VideoStage 가 뺀다 */
+.vs-deco { position: absolute; z-index: 3; pointer-events: none; }
+.vs-deco > svg { display: block; width: 100%; height: 100%; overflow: visible; }
 @keyframes vs-leave { to { opacity: 0; } }
 
 /* 무대 — 영상이 맨 아래, 제목줄 · 본문은 위 */

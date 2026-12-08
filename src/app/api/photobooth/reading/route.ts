@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { findProgram } from '@/lib/booth/programs/catalog'
 import { buildReadingPrompt, isFaceTopic, isReadingProgram, localStory, parseStory, readFacts, sajuViewOf, type ReadingInput, type ReadingStory } from '@/lib/booth/programs/reading'
+import { EAR_PROMPT, faceReportOf, faceStoryOf, isAgeBand, isMood, isPalace, parseEar, readFaceMeasure, type EarTraits } from '@/lib/booth/programs/face-reading'
 import { palmReportOf, palmStoryOf, readPalmMeasure } from '@/lib/booth/programs/palm-reading'
 import { parseFgBirth } from '@/lib/funground/saju-reading'
 import { IdolError, spendIdolTicket } from '@/lib/booth/idol-generate'
@@ -13,8 +14,11 @@ export const maxDuration = 30
 /** AI 를 이만큼만 기다린다 — 넘으면 미리 쓴 문장(손님 한 명 2분 안팎, docs/nh-awards-demo.md '처리량') */
 const AI_WAIT_MS = 10_000
 /** 글 모델 — 손님이 기다리는 동안 받는 짧은 글이라 빠른 모델. 2026-11-17 같은 손금 요청 비교: gemini-3-flash-preview(사이트 기본) 7.8~9.2초 · 3번 중 1번 10초 넘어 미리 쓴 문장,
- *  gemini-2.5-flash 2.2~2.6초(글 질 비슷), 2.5-flash-lite 2.1~4.5초(글이 뻔해짐). BOOTH_READING_MODEL 로 바꿀 수 있다 */
-const MODEL = process.env.BOOTH_READING_MODEL || 'google/gemini-2.5-flash'
+ *  gemini-2.5-flash 2.2~2.6초(글 질 비슷), 2.5-flash-lite 2.1~4.5초(글이 뻔해짐). BOOTH_READING_MODEL 로 바꿀 수 있다.
+ *  2026-12-02 gemini-2.5-flash 가 OpenRouter 에서 내려가(404) 2026-12-08 3.5-flash-lite(1.1~1.6초)로 바꿨다 */
+const MODEL = process.env.BOOTH_READING_MODEL || 'google/gemini-3.5-flash-lite'
+/** 관상 귀 고르기 — 측정은 기기, AI 는 귀(정면 특징점에 없다)만. 늦으면 귀 없이 */
+const EAR_WAIT_MS = 6_000
 /** 부스 한 대가 몰아 누르는 일 막기(과금 폭주 방지) — 인스턴스 안에서 1분 · 하루 */
 const PER_MINUTE = 20
 const PER_DAY = 1500
@@ -50,6 +54,28 @@ export async function POST(request: NextRequest) {
     const photo = program.id !== 'nh-saju' && typeof body?.photo === 'string' && /^data:image\/jpeg;base64,/.test(body.photo) && body.photo.length <= 1_000_000 ? body.photo as string : null
     input.photo = Boolean(photo)
     spendIdolTicket(body?.ticket)
+
+    // 관상 감정서(2026-12-08) — 기기가 잰 비율로 규칙표가 풀고(face-reading.ts), AI 는 사진에서 귀만 고른다
+    const face = program.id === 'nh-face' ? readFaceMeasure(body?.face) : null
+    if (face && input.topic && isPalace(input.topic)) {
+      const age = isAgeBand(body?.age) ? body.age : null
+      const mood = isMood(body?.mood) ? body.mood : null
+      let ear: EarTraits | null = null
+      const now = Date.now()
+      if (now - minuteStart > 60_000) { minuteStart = now; minuteCount = 0 }
+      if (now - dayStart > 86_400_000) { dayStart = now; dayCount = 0 }
+      if (photo && process.env.OPENROUTER_API_KEY && minuteCount < PER_MINUTE && dayCount < PER_DAY) {
+        minuteCount++
+        dayCount++
+        const started = Date.now()
+        const ai = generateParsed<EarTraits>({ requestId, prompt: EAR_PROMPT, image: photo, temperature: 0, lang: 'ko', model: MODEL, parse: parseEar, deadlineMs: EAR_WAIT_MS + 2_000, minAttemptMs: 2_500, attempts: 2 })
+        const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), EAR_WAIT_MS))
+        ear = await Promise.race([ai.catch((error) => { console.error(`[${requestId}] 귀 AI 실패:`, error instanceof Error ? error.message.slice(0, 300) : error); return null }), late])
+        console.log(`[${requestId}] nh-face 귀 ${ear ? JSON.stringify(ear) : '없음'} · ${Date.now() - started}ms`)
+      }
+      const report = faceReportOf({ measure: face, palace: input.topic, age, ear, mood })
+      return NextResponse.json({ story: faceStoryOf(report), engine: ear ? 'ai' : 'local', ear }, { headers: { 'Cache-Control': 'no-store' } })
+    }
 
     // 손금 감정(2026-12-08) — 기기가 잰 손 · 손금 선 값으로 규칙표가 푼다(palm-reading.ts). AI · 사진 없음
     const palm = program.id === 'nh-palm' ? readPalmMeasure(body?.palm) : null

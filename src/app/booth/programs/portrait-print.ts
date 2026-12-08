@@ -41,13 +41,13 @@ function headBox(b: FaceBox): FaceBox {
 }
 
 /** 그릴 자리 — 배율 k, 왼쪽 위(dx, dy), 캔버스 위 머리 상자(없으면 null) */
-interface Fit { k: number; dx: number; dy: number; head: { x0: number; y0: number; x1: number; y1: number } | null }
+export interface Fit { k: number; dx: number; dy: number; head: { x0: number; y0: number; x1: number; y1: number } | null }
 
 /**
  * 사진을 (x, y, w, h) 칸에 놓을 자리 — 기본은 칸을 꽉 채우고(lift 만큼 올려), 얼굴이 [top, bottom] 을 넘으면 더 올리고,
  * 그래도 안 되면 줄인다(양옆은 drawFitted 가 한지색으로 녹인다)
  */
-function fitFaces(pic: ReadingPrintInput['photo'], box: FaceBox | null | undefined, x: number, y: number, w: number, h: number, top: number, bottom: number, lift: number): Fit {
+export function fitFaces(pic: ReadingPrintInput['photo'], box: FaceBox | null | undefined, x: number, y: number, w: number, h: number, top: number, bottom: number, lift: number): Fit {
   const iw = pic instanceof HTMLImageElement ? pic.naturalWidth : pic.width
   const ih = pic instanceof HTMLImageElement ? pic.naturalHeight : pic.height
   let k = Math.max(w / iw, (h + lift) / ih)
@@ -68,7 +68,7 @@ function fitFaces(pic: ReadingPrintInput['photo'], box: FaceBox | null | undefin
   return { k, dx, dy, head: { x0: dx + hb.x0 * iw * k, x1: dx + hb.x1 * iw * k, y0: dy + hb.y0 * ih * k, y1: dy + hb.y1 * ih * k } }
 }
 
-function drawFitted(ctx: Ctx, pic: ReadingPrintInput['photo'], f: Fit, x: number, y: number, w: number, h: number) {
+export function drawFitted(ctx: Ctx, pic: ReadingPrintInput['photo'], f: Fit, x: number, y: number, w: number, h: number) {
   const iw = pic instanceof HTMLImageElement ? pic.naturalWidth : pic.width
   const ih = pic instanceof HTMLImageElement ? pic.naturalHeight : pic.height
   const { k, dx, dy } = f
@@ -95,7 +95,7 @@ function drawFitted(ctx: Ctx, pic: ReadingPrintInput['photo'], f: Fit, x: number
 }
 
 /** 사진을 칸에 꽉 차게(얼굴을 위 40% 쯤에) — AI 초상을 못 받아 찍은 사진을 넣을 때 */
-function cover(ctx: Ctx, pic: ReadingPrintInput['photo'], focus: ReadingPrintInput['focus'], x: number, y: number, w: number, h: number) {
+export function cover(ctx: Ctx, pic: ReadingPrintInput['photo'], focus: ReadingPrintInput['focus'], x: number, y: number, w: number, h: number) {
   const iw = pic instanceof HTMLImageElement ? pic.naturalWidth : pic.width
   const ih = pic instanceof HTMLImageElement ? pic.naturalHeight : pic.height
   const scale = Math.max(w / iw, h / ih)

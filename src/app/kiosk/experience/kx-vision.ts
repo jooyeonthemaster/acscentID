@@ -44,7 +44,8 @@ async function create(kind: VisionKind): Promise<Engine> {
   const fileset = { wasmLoaderPath: URL.createObjectURL(files.loader), wasmBinaryPath: URL.createObjectURL(files.binary) }
   const baseOptions = { modelAssetBuffer: new Uint8Array(await files.model.arrayBuffer()), delegate: 'CPU' as const }
   if (kind === 'hair') return vision.ImageSegmenter.createFromOptions(fileset, { baseOptions, runningMode: 'IMAGE', outputCategoryMask: false, outputConfidenceMasks: true })
-  if (kind === 'faces') return vision.FaceLandmarker.createFromOptions(fileset, { baseOptions, runningMode: 'IMAGE', numFaces: 6, outputFaceBlendshapes: true, minFaceDetectionConfidence: 0.4, minFacePresenceConfidence: 0.4 })
+  // 자세 행렬은 부스 관상 FACE!(face-scan.ts)가 고개 돌림을 재는 데 쓴다(2026-12-08)
+  if (kind === 'faces') return vision.FaceLandmarker.createFromOptions(fileset, { baseOptions, runningMode: 'IMAGE', numFaces: 6, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true, minFaceDetectionConfidence: 0.4, minFacePresenceConfidence: 0.4 })
   return kind === 'face'
     ? vision.FaceLandmarker.createFromOptions(fileset, { baseOptions, runningMode: 'IMAGE', numFaces: 1, minFaceDetectionConfidence: 0.4, minFacePresenceConfidence: 0.4 })
     : vision.HandLandmarker.createFromOptions(fileset, { baseOptions, runningMode: 'IMAGE', numHands: 1, minHandDetectionConfidence: 0.35, minHandPresenceConfidence: 0.35 })

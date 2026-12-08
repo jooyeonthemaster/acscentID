@@ -11,7 +11,7 @@
 //   (크림색 비단 = 그림, 손가락 · 소매 = 영상 그대로) 초상에 비단의 빛 · 그림자를 곱한다 — 스티커처럼 떠 보이지 않게(2026-11-18 사용자 지시).
 // 프로그램별 영상 계획은 VIDEO_PLANS, 화면 덧칠은 video-stage.css. 그림 · 영상은 public/assets/booth-programs/<프로그램>-video.
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import type { ProgramId } from '@/lib/booth/programs/catalog'
 import './video-stage.css'
 
@@ -39,7 +39,18 @@ export interface VideoPlan {
 }
 
 /** 족자에 그릴 것 — AI 초상(painted) · 없으면 인화물, 그리고 화제(붓글씨 한 줄) */
-export interface StageArt { art: string; painted: boolean; title?: string }
+export interface StageArt {
+  art: string; painted: boolean; title?: string
+  /** 비단 위에 덧그릴 것(관상 — 풀이 쪽마다 잰 부위) · 비단 크기(1920 기준 px)를 받는다. decoKey 가 바뀔 때만 다시 그린다 */
+  deco?: (silk: { w: number; h: number }) => ReactNode
+  decoKey?: string
+}
+
+/** 초상(iw×ih)을 비단(w×h)에 놓는 자리 — 비단을 꽉 채우고 얼굴이 위쪽 1/3 에 오게(paintArt 와 같은 값, 덧그림도 이것으로 맞춘다) */
+export function silkCover(iw: number, ih: number, w: number, h: number): { s: number; dx: number; dy: number } {
+  const s = Math.max(w / iw, h / ih)
+  return { s, dx: (w - iw * s) / 2, dy: (h - ih * s) * 0.3 }
+}
 
 /** FACE! 관상 — 도화서 화원 「선」: 화실 마당 → 화실(구도 재기) → 그리기 → 족자 → 건네고 다시 마당 */
 const FACE: VideoPlan = {
@@ -257,6 +268,11 @@ export function VideoStage({ plan, scene, overlay, onArrive }: {
         <SilkArt key={art.art} frame={frame} art={art} video={topVideo} leaving={leaving}
           style={{ left: pct(frame.x, 1920), top: pct(frame.y, 1080), width: pct(frame.w, 1920), height: pct(frame.h, 1080) } as CSSProperties} />
       )}
+      {frame && art?.deco && staying && !leaving && (
+        <div key={art.decoKey} className="vs-deco" style={{ left: pct(frame.x, 1920), top: pct(frame.y, 1080), width: pct(frame.w, 1920), height: pct(frame.h, 1080) }}>
+          {art.deco({ w: frame.w, h: frame.h })}
+        </div>
+      )}
     </div>
   )
 }
@@ -342,9 +358,8 @@ async function paintArt(art: StageArt, w: number, h: number): Promise<ImageData>
   const g = c.getContext('2d', { willReadFrequently: true })!
   if (art.painted) {
     // 얼굴이 위쪽 1/3 에 오게(초상 화면 비율이 비단보다 넓으면 양옆을 자른다)
-    const s = Math.max(w / img.naturalWidth, h / img.naturalHeight)
-    const dw = img.naturalWidth * s, dh = img.naturalHeight * s
-    g.drawImage(img, (w - dw) / 2, (h - dh) * 0.3, dw, dh)
+    const { s, dx, dy } = silkCover(img.naturalWidth, img.naturalHeight, w, h)
+    g.drawImage(img, dx, dy, img.naturalWidth * s, img.naturalHeight * s)
     // 가장자리를 비단 쪽으로 스미게 — destination-out 은 칠한 곳만 지운다(destination-in 은 칠하지 않은 안쪽까지 지워 버린다)
     g.globalCompositeOperation = 'destination-out'
     const edge = (x0: number, y0: number, x1: number, y1: number) => { const lg = g.createLinearGradient(x0, y0, x1, y1); lg.addColorStop(0, 'rgba(0,0,0,1)'); lg.addColorStop(1, 'rgba(0,0,0,0)'); return lg }

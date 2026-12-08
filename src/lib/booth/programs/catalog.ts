@@ -332,6 +332,7 @@ export const PROGRAMS: ProgramDef[] = [
     options: {
       title: '어떤 무드가 좋으세요?', sub: '찍은 사진으로 캐릭터를 만들어요', cta: '이 스타일로 만들기',
       groups: [
+        // art — 버들가지와 제비(봄) · 연꽃(여름) · 감나무 가지(가을) · 눈 덮인 솔가지(겨울)
         { id: 'mood', label: '무드', look: 'tiles', options: [
           { id: 'minimal', label: '미니멀', swatch: 'linear-gradient(160deg,#e9f3ee,#b9d8c8)', prompt: 'a clean minimal 3D character style with soft matte materials and simple shapes' },
           { id: 'playful', label: '플레이풀', swatch: 'linear-gradient(160deg,#ece6ff,#b3a2f2)', prompt: 'a playful, cute 3D animated character style with big expressive eyes and glossy soft materials' },
@@ -743,28 +744,47 @@ export const PROGRAMS: ProgramDef[] = [
   // ───── 연말 시상식(2026-12-15) 「2027 정미년 새해 이야기」 — 부스마다 하나(event: 운영 모드는 modes.ts 행사 항목, 랜딩은 /booth-demo/nh) ─────
   // 키오스크 studio-face · studio-palm, 펀그라운드 FORTUNE! 을 부스 흐름으로. 글은 AI(10초 안에 못 받으면 미리 쓴 문장), 그림은 찍은 사진 그대로(src/lib/booth/programs/reading.ts)
   {
-    id: 'nh-face', kind: 'reading', event: true, reading: { subject: 'face' }, name: '새해 관상 이야기', wordmark: 'FACE!',
-    headline: '오늘의 표정으로 읽는\n2027 새해 이야기', lead: '한 컷 찍으면 조선 시대 초상처럼 그려지고, 관상에서 착안한 새해 덕담이 붓글씨로 쓰여 인화돼요',
-    steps: ['촬영', '주제 고르기', '새해 초상'], startCta: '새해 이야기 듣기',
-    capture: { title: '정면을 보고\n편하게 웃어 주세요', hint: '얼굴과 어깨가 가이드 안에 들어오게 서 주세요', people: 1, shots: 1 },
+    id: 'nh-face', kind: 'reading', event: true, reading: { subject: 'face' }, name: '화원의 관상', wordmark: 'FACE!',
+    // 2026-12-08 사용자 지시: 실제 관상처럼 미간 · 눈썹 · 눈 · 코 · 입 · 인중 · 턱을 재고 평가해 결과를 낸다(face-measure.ts · face-reading.ts). 시상식 밖 행사에도 쓴다
+    headline: '옛 관상서의 법도로\n그대의 얼굴을 읽소', lead: '한 컷 찍으면 얼굴을 재어 오관 · 삼정 · 십이궁으로 관상을 풀고, 조선 초상과 함께 관상 감정서로 인화해 드려요',
+    steps: ['촬영', '궁 · 나이 · 기색', '관상 풀이 · 감정서'], startCta: '관상 보기',
+    capture: { title: '정면을 보고\n입을 편히 다물어 주세요', hint: '관상은 웃지 않은 정면 얼굴로 봐요 · 앞머리는 넘기고 안경은 잠시 벗어 주세요', people: 1, shots: 1 },
     options: {
-      title: '어떤 새해 이야기를\n듣고 싶으세요?', sub: '고르시는 동안 초상을 그리고 있어요 — 고른 주제와 오늘의 표정으로 이야기를 지어요', cta: '새해 이야기 만들기',
+      title: '어느 궁을\n먼저 볼까요?', sub: '고르시는 동안 얼굴을 재고 초상을 그리고 있어요', cta: '관상 풀기',
       groups: [
-        { id: 'topic', label: '새해 이야기 주제', look: 'tiles', options: [
-          // art — 영상판 타일 그림: 대나무 순(성장) · 매화 가지의 까치 한 쌍(인연) · 찻주전자와 부채(쉼) · 폭포로 뛰어오르는 잉어(도전)
-          { id: 'work', label: '일과 성장', sub: '새해에 키우고 싶은 일', swatch: 'linear-gradient(160deg,#f3e3c3,#c9a24a)', art: '/assets/booth-programs/nh-face-video/topic-work.webp' },
-          { id: 'people', label: '사람과 인연', sub: '함께하는 사람들', swatch: 'linear-gradient(160deg,#f8dcd2,#d9826b)', art: '/assets/booth-programs/nh-face-video/topic-people.webp' },
-          { id: 'rest', label: '쉼과 여유', sub: '나를 돌보는 시간', swatch: 'linear-gradient(160deg,#e3ecdf,#7fa58a)', art: '/assets/booth-programs/nh-face-video/topic-rest.webp' },
-          { id: 'challenge', label: '새로운 도전', sub: '처음 해 볼 일', swatch: 'linear-gradient(160deg,#f6d3c6,#b3261e)', art: '/assets/booth-programs/nh-face-video/topic-challenge.webp' },
+        { id: 'topic', label: '십이궁(十二宮)', look: 'tiles', options: [
+          // art — 영상판 타일 그림: 대나무 순(관록) · 엽전 꾸러미와 호리병(재백) · 매화 가지의 까치 한 쌍(형제) · 폭포로 뛰어오르는 잉어(천이)
+          { id: 'work', label: '관록궁 · 일', sub: '官祿宮 · 이마 가운데', swatch: 'linear-gradient(160deg,#f3e3c3,#c9a24a)', art: '/assets/booth-programs/nh-face-video/topic-work.webp' },
+          { id: 'money', label: '재백궁 · 재물', sub: '財帛宮 · 코', swatch: 'linear-gradient(160deg,#f6e7c1,#b8862b)', art: '/assets/booth-programs/nh-face-video/topic-money.webp' },
+          { id: 'people', label: '형제궁 · 사람', sub: '兄弟宮 · 두 눈썹', swatch: 'linear-gradient(160deg,#f8dcd2,#d9826b)', art: '/assets/booth-programs/nh-face-video/topic-people.webp' },
+          { id: 'challenge', label: '천이궁 · 도전', sub: '遷移宮 · 이마 양옆', swatch: 'linear-gradient(160deg,#f6d3c6,#b3261e)', art: '/assets/booth-programs/nh-face-video/topic-challenge.webp' },
+        ] },
+        // 유년(流年) — 나이대에 따라 운이 머무는 얼굴 자리(『마의상법』 유년도). 「말하지 않기」면 유년은 빼고 푼다
+        // 고르기는 한 쪽에 한 무리씩(2026-12-08 사용자 지시: 고르는 단계를 더) — ReadingFlow 가 groups 차례로 쪽을 넘긴다
+        // art — 영상판 타일 그림: 바위 틈 어린 솔(20) · 난초(30) · 다 자란 소나무(40) · 국화(50) · 노송 아래 학(60) · 구름에 가린 달(말하지 않기)
+        { id: 'age', label: '나이대를\n골라 주세요', look: 'tiles', options: [
+          { id: '20', label: '20대', sub: '이마 · 天庭~印堂', swatch: 'linear-gradient(160deg,#f4ead6,#d8c08e)', art: '/assets/booth-programs/nh-face-video/age-20.webp' },
+          { id: '30', label: '30대', sub: '눈썹과 눈 · 山林~太陰', swatch: 'linear-gradient(160deg,#f4ead6,#cfae74)', art: '/assets/booth-programs/nh-face-video/age-30.webp' },
+          { id: '40', label: '40대', sub: '코 · 山根~準頭', swatch: 'linear-gradient(160deg,#f4ead6,#c39b5c)', art: '/assets/booth-programs/nh-face-video/age-40.webp' },
+          { id: '50', label: '50대', sub: '인중과 입 · 人中~水星', swatch: 'linear-gradient(160deg,#f4ead6,#b4894a)', art: '/assets/booth-programs/nh-face-video/age-50.webp' },
+          { id: '60', label: '60대 이상', sub: '턱 · 承漿~地閣', swatch: 'linear-gradient(160deg,#f4ead6,#a4783c)', art: '/assets/booth-programs/nh-face-video/age-60.webp' },
+          { id: 'none', label: '말하지 않기', sub: '유년은 빼고 풀어요', swatch: 'linear-gradient(160deg,#f4ead6,#e6dcc6)', art: '/assets/booth-programs/nh-face-video/age-none.webp' },
+        ] },
+        // 기색(氣色) — 『빙감』 「一年之氣色 春青 · 夏紅 · 秋黃 · 冬白」을 손님이 고른 요즘 마음에(face-reading.ts MOODS)
+        { id: 'mood', label: '요즘 마음은\n어떤 빛인가요?', look: 'tiles', options: [
+          { id: 'spring', label: '설렘 · 새 출발', sub: '春靑 · 돋는 봄빛', swatch: 'linear-gradient(160deg,#eef2e6,#7fa784)', art: '/assets/booth-programs/nh-face-video/mood-spring.webp' },
+          { id: 'summer', label: '열정 · 한창', sub: '夏紅 · 타오르는 여름빛', swatch: 'linear-gradient(160deg,#f6e6dd,#c9573f)', art: '/assets/booth-programs/nh-face-video/mood-summer.webp' },
+          { id: 'autumn', label: '뿌듯 · 결실', sub: '秋黃 · 거두는 가을빛', swatch: 'linear-gradient(160deg,#f6ecd6,#c99a3c)', art: '/assets/booth-programs/nh-face-video/mood-autumn.webp' },
+          { id: 'winter', label: '차분 · 쉼', sub: '冬白 · 갈무리하는 겨울빛', swatch: 'linear-gradient(160deg,#f3f2ee,#a7abb2)', art: '/assets/booth-programs/nh-face-video/mood-winter.webp' },
         ] },
       ],
     },
-    generating: { title: '새해 초상을\n그리고 있어요', sub: '옛 초상 위에 오늘의 표정과 고른 주제로 덕담을 쓰고 있어요', stages: ['사진 확인', '초상 · 이야기 쓰는 중', '새해 초상 완성'] },
-    result: { title: '2027 새해 관상 이야기', sub: '인화할 디자인을 골라 주세요' },
-    save: { title: '새해 초상을 가져가세요', sub: '4×6 사진으로 인화하고 휴대폰에도 받을 수 있어요' },
-    creative: 'AI가 그린 창작 초상과 관상에서 착안한 재미로 보는 이야기예요. 얼굴 생김새로 성격 · 운명을 판정하지 않아요',
-    intro: '/assets/kiosk-expansion/face.webp', script: '2027 丁未年', designs: ['초상 포스터', '족자'],
-    card: { tag: 'FACE!', desc: '한 컷 찍으면 조선 시대 초상처럼 그려지고, 오늘의 표정에서 착안한 새해 덕담을 붓글씨로 얹어 4×6 으로.', color: '#b3261e', badges: ['AI 초상', 'AI 글', '4×6 인화'] },
+    generating: { title: '관상을\n풀고 있소', sub: '얼굴을 재어 오관 · 삼정 · 십이궁을 차례로 보고, 초상을 그리고 있어요', stages: ['얼굴 재기', '관상 풀이 · 초상', '관상 감정서'] },
+    result: { title: '관상 감정서', sub: '인화할 디자인을 골라 주세요' },
+    save: { title: '관상 감정서를 가져가세요', sub: '4×6 사진으로 인화하고 휴대폰에도 받을 수 있어요' },
+    creative: '옛 관상서(『신상전편』)의 법도로 재미로 풀어 본 전통 관상이에요. 건강 · 인연 · 앞날을 판정하지 않아요. 얼굴은 기기 안에서만 재고 저장하지 않아요',
+    intro: '/assets/kiosk-expansion/face.webp', script: '觀相', designs: ['초상 감정서', '상도(相圖)'],
+    card: { tag: 'FACE!', desc: '얼굴을 재어 오관 · 삼정 · 십이궁 · 유년으로 관상을 풀고, 조선 초상과 함께 관상 감정서로 4×6 인화.', color: '#b3261e', badges: ['얼굴 실측', 'AI 초상', '4×6 감정서'] },
   },
   {
     id: 'nh-saju', kind: 'reading', event: true, reading: { subject: 'face', birth: true }, name: '정미년 사주 이야기', wordmark: 'SAJU!',

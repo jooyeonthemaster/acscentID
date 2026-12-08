@@ -27,6 +27,7 @@ import { FG_MIN_LOADING_MS } from '@/lib/funground/demo'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { HousingAsk, HousingCapture, HousingMaking, HousingResult, HousingSave } from './HousingScreens'
 import { HAND_STATE_TEXT, HandTrack, PalmGuide, type HandState } from './hand-track'
+import { FACE_STATE_TEXT, FaceTrack, type FaceState } from './face-track'
 
 type Step = 'capture' | 'options' | 'generating' | 'result' | 'save'
 type Shot = HTMLCanvasElement | HTMLImageElement
@@ -212,8 +213,9 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
   onNext: () => void
   /** 펀그라운드 에디토리얼(단계 라벨 · 카운트 중 오른쪽 큰 숫자) — 없으면 예전 그대로 */
   fge?: FgeArt | null
-  /** 'hand' — 손금: 카메라 위에 손 뼈대를 실시간으로 그리고 패널에 상태 한 줄(hand-track.tsx) */
-  track?: 'hand'
+  /** 'hand' — 손금: 카메라 위에 손 뼈대를 실시간으로 그리고 패널에 상태 한 줄(hand-track.tsx)
+   *  'face' — 관상: 얼굴 선을 실시간으로 그리고, 정면 · 타원 안이면 초록으로(face-track.tsx — 상태는 카메라 칸 아래쪽 한 줄) */
+  track?: 'hand' | 'face'
 }) {
   const { program } = ctx
   const need = program.capture.shots
@@ -230,6 +232,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
   const camInPanel = video && !camInRound
   const [count, setCount] = useState<number | null>(null)
   const [handState, setHandState] = useState<HandState | null>(null)
+  const [faceState, setFaceState] = useState<FaceState | null>(null)
   const { source: camSource, liveRef: camLive, videoRef: camVideo } = camera
   const handSource = useCallback(() => (camSource === 'dslr' ? camLive.current : camVideo.current), [camSource, camLive, camVideo])
   const [flash, setFlash] = useState(false)
@@ -305,14 +308,16 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
         </figure>
       ))}
       {!done && (
-        <div className="pg-cam pg-cam--live" data-live data-hand={track === 'hand' && camera.state === 'ready' ? handState ?? undefined : undefined} style={{ gridColumn: active + 1, gridRow: 1 }}>
+        <div className="pg-cam pg-cam--live" data-live data-hand={track === 'hand' && camera.state === 'ready' ? handState ?? undefined : undefined} data-face={track === 'face' && camera.state === 'ready' ? faceState ?? undefined : undefined} style={{ gridColumn: active + 1, gridRow: 1 }}>
           <video ref={camera.videoRef} muted playsInline autoPlay className="pg-cam-video" hidden={camera.source === 'dslr'} />
           <canvas ref={camera.liveRef} className="pg-cam-video" hidden={camera.source !== 'dslr'} />
           {track === 'hand' && camera.state === 'ready' && <HandTrack source={handSource} mirrored={camera.source !== 'dslr'} onState={setHandState} />}
+          {track === 'face' && camera.state === 'ready' && <FaceTrack source={handSource} mirrored={camera.source !== 'dslr'} onState={setFaceState} />}
           {track === 'hand' ? <PalmGuide /> : <div className={`pg-guide pg-guide--${program.capture.group ? 'group' : program.capture.people === 2 && need === 1 ? 2 : 1}`} aria-hidden="true"><i /><i /></div>}
           {camera.state === 'starting' && <p className="pg-cam-note">카메라를 켜는 중…</p>}
           {/* 영상판 사주는 카메라가 둥근 구리거울 안에 떠서, 이 표시가 거울 속 버튼처럼 보였다 — 그리지 않는다(2026-11-18 사용자 지시) */}
-          {camera.state === 'ready' && !camInRound && <p className="pg-cam-ready"><i />카메라 준비 완료</p>}
+          {camera.state === 'ready' && !camInRound && !(track === 'face' && faceState) && <p className="pg-cam-ready"><i />카메라 준비 완료</p>}
+          {track === 'face' && camera.state === 'ready' && faceState && count === null && <p className="pg-face-state" data-state={faceState} role="status"><i aria-hidden="true" />{FACE_STATE_TEXT[faceState]}</p>}
           {need > 1 && <p className="pg-cam-turn">{active === 0 ? '첫 번째 사람' : '두 번째 사람'} · 촬영 중</p>}
           {count !== null && count > 0 && <b className="pg-count" aria-live="assertive">{count}</b>}
         </div>

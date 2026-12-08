@@ -24,8 +24,44 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
+/**
+ * 받는 중인 파일 — 같은 주소를 동시에 둘이 받으면 하나를 같이 기다린다.
+ * 예전에는 각자 조각을 받아 같은 partial 에 쌓아(같은 자리 조각이 두 번) 엔진 파일이 깨진 채 보관함에 들어갔다
+ * (2026-12-08 관상 FACE! — 얼굴 · 머리카락 엔진을 함께 미리 받는 새 기기에서 「WebAssembly … maximum function size」).
+ * 나중에 온 쪽이 'now' 면 받는 빠르기를 올린다. 먼저 시작한 쪽이 멈추면(첫 화면을 떠남) 기다리던 쪽이 이어 받는다.
+ */
+const inflight = new Map<string, { promise: Promise<Blob>; pace: AssetPace; signal: AbortSignal }>()
+
+function untilAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(new DOMException('aborted', 'AbortError'))
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new DOMException('aborted', 'AbortError'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+  })
+}
+
 /** 보관함에 있으면 그것을(망을 쓰지 않는다), 없으면 조각으로 받아 보관함에 넣는다 */
 export async function getCachedAsset(url: string, signal: AbortSignal, pace: AssetPace): Promise<Blob> {
+  for (;;) {
+    const running = inflight.get(url)
+    if (running) {
+      if (pace === 'now') running.pace = 'now'
+      try { return await untilAbort(running.promise, signal) } catch (error) {
+        if (signal.aborted) throw error
+        // 먼저 받던 쪽이 멈췄다 — 받은 조각부터 이어서 내가 받는다
+        if (running.signal.aborted) continue
+        throw error
+      }
+    }
+    const job = { pace, signal, promise: Promise.resolve(new Blob()) }
+    job.promise = download(url, signal, () => job.pace).finally(() => { if (inflight.get(url) === job) inflight.delete(url) })
+    inflight.set(url, job)
+    return job.promise
+  }
+}
+
+async function download(url: string, signal: AbortSignal, paceOf: () => AssetPace): Promise<Blob> {
   const store = typeof caches === 'undefined' ? null : await caches.open(ASSET_CACHE).catch(() => null)
   const kept = await store?.match(url).catch(() => undefined)
   if (kept) return kept.blob()
@@ -34,12 +70,12 @@ export async function getCachedAsset(url: string, signal: AbortSignal, pace: Ass
     await store?.put(url, new Response(blob, { headers: { 'content-type': blob.type } })).catch(() => {})
     return blob
   }
-  const { chunk, gap } = PACE[pace]
   for (;;) {
+    const { chunk, gap } = PACE[paceOf()]
     const part = partial.get(url)
     const from = part?.received ?? 0
     if (part && from >= part.total) return keep(new Blob(part.chunks, { type: part.type }))
-    const res = await fetch(url, { signal, cache: 'no-store', priority: pace === 'idle' ? 'low' : 'auto', headers: { Range: `bytes=${from}-${from + chunk - 1}` } } as RequestInit)
+    const res = await fetch(url, { signal, cache: 'no-store', priority: paceOf() === 'idle' ? 'low' : 'auto', headers: { Range: `bytes=${from}-${from + chunk - 1}` } } as RequestInit)
     const type = res.headers.get('content-type') ?? 'application/octet-stream'
     // 부분 요청을 무시하고 통째로 준 서버 — 받은 것을 그대로 쓴다
     if (res.status === 200) return keep(new Blob([await res.arrayBuffer()], { type }))
