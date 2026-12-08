@@ -80,6 +80,30 @@ const SAJU: VideoPlan = {
 }
 
 /**
+ * PALM! 손금 — 상의원 수방 자수 나인 「소담」(2026-12-08): 눈 내리는 수방 뜰 → 수방 안 둥근 자수틀(촬영 — 카메라가 빈 비단 안에)
+ * → 오색 실타래 옆에서 수놓기(생성 3~6초 — 제자리 짧은 이동) → 새해 아침빛(결과 — 소담이 오른쪽을 가리키고, 결과는 족자 UI) → 두 손 모아 배웅하고 다시 뜰.
+ * 손금은 기기에서 재어 규칙표로 풀고(palm-reading.ts), 결과 족자에는 손만 오린 손금 감정서가 걸린다. 원본 design-review/nh-palm-art(시트 · 그림 · spec palm-clips.json · clips)
+ */
+const PALM: VideoPlan = {
+  base: '/assets/booth-programs/nh-palm-video',
+  start: 'yard', firstFlow: 'hoop',
+  steps: { capture: 'hoop', generating: 'thread', result: 'gift', save: 'gift' },
+  pics: { yard: 'yard', hoop: 'hoop', thread: 'thread', gift: 'gift' },
+  idles: 2,
+  moves: {
+    // 0.25초 간격 프레임으로 잰 out · in(2026-12-08)
+    'yard>hoop': { src: 'move-hoop', out: 2.25, in: 5.25, len: 8 },
+    // 같은 수방 옆자리로 — 인물이 화면에 남는 짧은 이동(생성이 3~6초라 짧게, 2~3초 옆자리로 번지는 구간만 빨리 — 약 3.4초)
+    'hoop>thread': { src: 'move-thread', out: 2, in: 3, len: 5, walk: 1.3 },
+    // 수를 마치자 촛불빛 → 새해 아침빛(저속촬영), 일어나 왼쪽에 선다 — 2~4.25초는 촛불빛이 아침빛으로 번지는 구간이라 빨리(인물은 그 자리)
+    'thread>gift': { src: 'move-gift', out: 2, in: 4.25, len: 8, walk: 1.4 },
+    // 합장해 배웅 → 오른쪽으로 걸어 나감(3.25) → 뜰로 → 왼쪽에서 걸어 들어옴(4.25)
+    'gift>yard': { src: 'move-yard', out: 4, in: 5.25, len: 8 },
+  },
+  // 결과 장면에는 받침대 · 종이가 없다 — 소담이 왼쪽에서 오른쪽을 가리키고, 결과는 오른쪽에 펼쳐지는 족자(saju-scroll.tsx palm)
+}
+
+/**
  * LATER! 나중 박사의 타임캡슐(일반 프로그램, 늘 영상판 — LaterFlow.tsx) — 실험실 하나: 박사의 창고 → 손님이 캡슐에 타면 일인칭 조종석 → 레버가 덜컥 · 시간 터널
  * → 창밖 2036 · 2046 · 2056(손님이 버튼으로 넘긴다) → 착륙 · 연기 속에 그을린 박사(네 컷 · 프레임 · 인화) → 그을음 닦고 처음으로.
  * 박사는 캡슐에서 내릴 때까지 안 나온다(사용자 지시). 이동 영상은 걷기 구간이 없어 out = in = len, walk 는 영상 전체 빠르기.
@@ -128,7 +152,7 @@ const CHEESE: VideoPlan = {
   via: { 'camera>screen': 'monitor', 'screen>print': 'monitor', 'screen>camera': 'monitor', 'screen>lounge': 'monitor' },
 }
 
-export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'nh-face': FACE, 'nh-saju': SAJU, later: LATER, cheese: CHEESE }
+export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'nh-face': FACE, 'nh-saju': SAJU, 'nh-palm': PALM, later: LATER, cheese: CHEESE }
 
 /**
  * CHEESE! 펀그라운드 별내판(주소 site=funground, 2026-12-05) — 온유 조각은 그대로, 처음 장면만 펀그라운드 건물 복도의 스튜디오 문 앞(hall)으로.

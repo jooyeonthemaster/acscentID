@@ -25,6 +25,7 @@ import { FgeOptions, FgeResult, useFgEditorial, type FgeArt } from './funground-
 import { FgPrintOverlay } from '@/components/funground/FgResultSheet'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { HousingAsk, HousingCapture, HousingMaking, HousingResult, HousingSave } from './HousingScreens'
+import { HAND_STATE_TEXT, HandTrack, PalmGuide, type HandState } from './hand-track'
 
 type Step = 'capture' | 'options' | 'generating' | 'result' | 'save'
 type Shot = HTMLCanvasElement | HTMLImageElement
@@ -202,7 +203,7 @@ function PrintPreview({ src }: { src: string }) {
 
 // ───────────────────────── 촬영 ─────────────────────────
 
-export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
+export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track }: {
   ctx: FlowCtx
   shots: (Shot | null)[]
   shotUrls: (string | null)[]
@@ -210,6 +211,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
   onNext: () => void
   /** 펀그라운드 에디토리얼(단계 라벨 · 카운트 중 오른쪽 큰 숫자) — 없으면 예전 그대로 */
   fge?: FgeArt | null
+  /** 'hand' — 손금: 카메라 위에 손 뼈대를 실시간으로 그리고 패널에 상태 한 줄(hand-track.tsx) */
+  track?: 'hand'
 }) {
   const { program } = ctx
   const need = program.capture.shots
@@ -220,10 +223,14 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
   const camera = useCamera({ enabled: !done, allowDslr })
   const [delay, setDelay] = useState<3 | 5>(3)
   /** 부스 영상판(&lab=video — ctx.report 가 있다): 타이머는 3초 고정, 휴대폰 사진 · 촬영하기를 한 줄에(2026-11-18 사용자 지시).
-   *  카메라도 오른쪽 패널 안에 — 사주는 영상 속 구리거울 안에 카메라가 뜨므로 그대로 둔다 */
+   *  카메라도 오른쪽 패널 안에 — 사주는 영상 속 구리거울, 손금은 둥근 자수틀 안에 카메라가 뜨므로 그대로 둔다 */
   const video = Boolean(ctx.report)
-  const camInPanel = video && program.id !== 'nh-saju'
+  const camInRound = video && (program.id === 'nh-saju' || program.id === 'nh-palm')
+  const camInPanel = video && !camInRound
   const [count, setCount] = useState<number | null>(null)
+  const [handState, setHandState] = useState<HandState | null>(null)
+  const { source: camSource, liveRef: camLive, videoRef: camVideo } = camera
+  const handSource = useCallback(() => (camSource === 'dslr' ? camLive.current : camVideo.current), [camSource, camLive, camVideo])
   const [flash, setFlash] = useState(false)
   // 새해 이야기(reading)는 체크 상자 없이 「촬영하기」를 누르면 동의한 것으로 본다(안내 문구만 둔다, 2026-11-17 사용자 지시 — ANSAN 과 같은 방식)
   /** 주거복지대전 프로그램 — 체크 상자 · 타이머 없이 바로 촬영. 동의 문구는 화면에 내지 않는다(2026-12-07 사용자: 「동의 문구는 싹다 삭제해도 돼」, 버튼도 「촬영하기」) */
@@ -297,13 +304,14 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
         </figure>
       ))}
       {!done && (
-        <div className="pg-cam pg-cam--live" data-live style={{ gridColumn: active + 1, gridRow: 1 }}>
+        <div className="pg-cam pg-cam--live" data-live data-hand={track === 'hand' && camera.state === 'ready' ? handState ?? undefined : undefined} style={{ gridColumn: active + 1, gridRow: 1 }}>
           <video ref={camera.videoRef} muted playsInline autoPlay className="pg-cam-video" hidden={camera.source === 'dslr'} />
           <canvas ref={camera.liveRef} className="pg-cam-video" hidden={camera.source !== 'dslr'} />
-          <div className={`pg-guide pg-guide--${program.capture.group ? 'group' : program.capture.people === 2 && need === 1 ? 2 : 1}`} aria-hidden="true"><i /><i /></div>
+          {track === 'hand' && camera.state === 'ready' && <HandTrack source={handSource} mirrored={camera.source !== 'dslr'} onState={setHandState} />}
+          {track === 'hand' ? <PalmGuide /> : <div className={`pg-guide pg-guide--${program.capture.group ? 'group' : program.capture.people === 2 && need === 1 ? 2 : 1}`} aria-hidden="true"><i /><i /></div>}
           {camera.state === 'starting' && <p className="pg-cam-note">카메라를 켜는 중…</p>}
           {/* 영상판 사주는 카메라가 둥근 구리거울 안에 떠서, 이 표시가 거울 속 버튼처럼 보였다 — 그리지 않는다(2026-11-18 사용자 지시) */}
-          {camera.state === 'ready' && !(ctx.report && ctx.program.id === 'nh-saju') && <p className="pg-cam-ready"><i />카메라 준비 완료</p>}
+          {camera.state === 'ready' && !camInRound && <p className="pg-cam-ready"><i />카메라 준비 완료</p>}
           {need > 1 && <p className="pg-cam-turn">{active === 0 ? '첫 번째 사람' : '두 번째 사람'} · 촬영 중</p>}
           {count !== null && count > 0 && <b className="pg-count" aria-live="assertive">{count}</b>}
         </div>
@@ -335,6 +343,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
         eyebrow={need > 1 ? `${shots.filter(Boolean).length} / ${need}` : fge ? '02 / 촬영' : undefined}
       />
       {fge && count !== null && <b className="pgf-count" aria-hidden="true">{count || '찰칵'}</b>}
+      {track === 'hand' && !done && camera.state === 'ready' && handState && <p className="pg-hand-state" data-state={handState} role="status"><i aria-hidden="true" />{HAND_STATE_TEXT[handState]}</p>}
       {camInPanel && visual}
       {faceWarning && <p className="pg-warn" role="alert"><AlertTriangle size={18} aria-hidden="true" />{faceWarning}</p>}
       {error && <p className="pg-error-text" role="alert">{error}</p>}

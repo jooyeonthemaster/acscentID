@@ -141,6 +141,20 @@ canvas.pg-cam-video { transform: none; } /* DSLR 라이브뷰는 use-camera 가 
 .pg-cam-note { position: relative; display: grid; justify-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 700; color: #cfcfd4; }
 .pg-cam-ready { position: absolute; left: 14px; top: 14px; margin: 0; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 13px; font-weight: 700; }
 .pg-cam-ready i { width: 10px; height: 10px; border-radius: 50%; background: #3ddc84; }
+/* 손금 실시간 손 따라 그리기(hand-track.tsx) — 카메라와 같은 자리 · 같은 자르기, 웹캠이면 같이 거울 */
+.pg-hand { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; z-index: 1; }
+.pg-hand[data-mirrored] { transform: scaleX(-1); }
+/* 손바닥 자리 점선(얼굴 타원 대신) — 손을 찾으면 옅어지고, 잘 잡히면 거의 사라진다(금실 뼈대가 대신 보인다) */
+.pg-guide--hand svg { height: 76%; width: auto; overflow: visible; transition: opacity .35s ease; }
+.pg-guide--hand path { fill: rgba(255, 255, 255, .06); stroke: rgba(255, 255, 255, .9); stroke-width: 3px; stroke-dasharray: 10 8; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.pg-cam--live[data-hand]:not([data-hand='none']) .pg-guide--hand svg { opacity: .35; }
+.pg-cam--live[data-hand='ok'] .pg-guide--hand svg { opacity: .12; }
+.pg-cam--live[data-hand] { transition: box-shadow .35s ease, border-color .35s ease; }
+.pg-cam--live[data-hand='ok'] { box-shadow: 0 0 0 4px #3ccf6e, 0 0 36px rgba(60, 207, 110, .55); }
+.pg-hand-state { display: flex; align-items: center; gap: 12px; margin: 14px 0 0; font-size: 24px; font-weight: 700; line-height: 1.35; color: inherit; opacity: .85; transition: color .3s ease, opacity .3s ease; }
+.pg-hand-state i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: currentColor; opacity: .45; }
+.pg-hand-state[data-state='ok'] { opacity: 1; color: var(--book-accent, #b8860b); }
+.pg-hand-state[data-state='ok'] i { opacity: 1; background: #2fae5c; box-shadow: 0 0 0 5px rgba(47, 174, 92, .25); }
 .pg-cam-retake { position: absolute; right: 12px; bottom: 12px; background: rgba(0, 0, 0, 0.6); color: #fff; border-color: transparent; }
 .pg-cam--off { gap: 10px; align-content: center; color: #9b9ba3; font-size: 18px; font-weight: 700; background: #e9e9ec; }
 .pg[data-program='runway'] .pg-cam--off, .pg[data-program='idol-makeup'] .pg-cam--off, .pg[data-program='music-video'] .pg-cam--off { background: #1d1d22; color: #8d8d96; }

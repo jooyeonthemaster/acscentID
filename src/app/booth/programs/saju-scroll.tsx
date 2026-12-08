@@ -6,13 +6,15 @@
 //   하율이 받침대를 가리키는 결과 장면에 도착하면(ProgramApp data-arrived) 위 축이 내려오고 → 비단이 위에서 아래로 펼쳐지며 아래 축이 따라 내려가고 → 글 · 카드 · 버튼이 떠오른다.
 //   족자는 화면 오른쪽에 걸려 받침대를 덮는다 — 영상 위 UI 라 하율의 손이 카드 위로 오지 않는다. 모양 · 시간은 saju-scroll.css.
 //   작은 설명 글(윗줄 · 창작 안내)은 영상판 규칙대로 넣지 않는다(2026-11-18 사용자 지시: 작게 쓰인 설명은 다 뺀다) — 필요하면 eyebrow · note 로.
+// PALM! 손금 영상판도 같은 족자(2026-12-08, variant 'palm') — 인화물이 세로 4×6 이라 족자 폭을 좁히고(소담의 손짓이 가리지 않게) 비단은 자줏빛.
 import type { ReactNode } from 'react'
 import { Home } from 'lucide-react'
 import './saju-scroll.css'
 
-export function SajuScroll({ card, eyebrow, keyword, title, note, onHome, onPrint }: {
-  /** 인화될 사주 카드(밤하늘, 1800×1200) */
+export function SajuScroll({ card, variant = 'saju', eyebrow, keyword, title, note, onHome, onPrint }: {
+  /** 인화될 카드 — 사주: 밤하늘 접는 카드(가로 1800×1200), 손금: 손금 감정서(세로 4×6, palm-print.ts) */
   card: string
+  variant?: 'saju' | 'palm'
   eyebrow?: ReactNode
   /** 덕담 키워드(큰 붓글씨) · 그 아래 한 줄 */
   keyword: string
@@ -23,8 +25,9 @@ export function SajuScroll({ card, eyebrow, keyword, title, note, onHome, onPrin
   onHome: () => void
   onPrint: () => void
 }) {
+  const palm = variant === 'palm'
   return (
-    <div className="ss" role="dialog" aria-label={`2027 정미년 사주 카드 — ${keyword}`}>
+    <div className={palm ? 'ss ss--palm' : 'ss'} role="dialog" aria-label={`2027 정미년 ${palm ? '손금 감정서' : '사주 카드'} — ${keyword}`}>
       <div className="ss-scroll">
         <i className="ss-rod ss-rod--top" aria-hidden="true" />
         <div className="ss-silk">
@@ -34,7 +37,7 @@ export function SajuScroll({ card, eyebrow, keyword, title, note, onHome, onPrin
               <h2>{keyword}</h2>
               <p className="ss-title">{title}</p>
             </header>
-            <div className="ss-card"><img src={card} alt="인화될 2027 정미년 사주 카드" width={1800} height={1200} /></div>
+            <div className="ss-card"><img src={card} alt={`인화될 2027 정미년 ${palm ? '손금 감정서' : '사주 카드'}`} width={palm ? 1200 : 1800} height={palm ? 1800 : 1200} /></div>
             {note && <p className="ss-note" role="note">{note}</p>}
             <div className="ss-actions">
               <button type="button" className="pg-btn pg-btn--line" onClick={onHome}><Home size={20} />처음으로</button>

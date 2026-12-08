@@ -61,3 +61,27 @@
 .pg[data-arrived] .ss-paper > * { opacity: 1; transform: none; transition: opacity .5s ease 1.35s, transform .6s cubic-bezier(.2, .8, .2, 1) 1.35s; }
 .pg[data-arrived] .ss-paper > .ss-card { transition-delay: 1.45s; }
 .pg[data-arrived] .ss-paper > :is(.ss-note, .ss-actions) { transition-delay: 1.6s; }
+
+/* PALM! 손금(variant palm, 2026-12-08) — 세로 4×6 새해 카드라 족자를 좁게(화면의 약 35%): 소담이 결과 장면에서 가로 55% 까지 손짓하므로 그 오른쪽에 건다.
+   비단은 소담의 치마빛(자주), 금선 · 축은 사주와 같다 */
+.ss--palm { --ss-silk: #3d1428; width: min(35%, 680px); }
+.ss--palm .ss-paper { background: linear-gradient(rgba(36, 8, 22, .5), rgba(36, 8, 22, .76)); }
+.ss--palm .ss-scroll::before { width: 44%; }
+
+/* PALM! 족자 안쪽 — 관상 결과와 같은 한지 쪽(2026-12-08 사용자 지시: 마지막 결과물이 혼자 모던하다 → 관상 결과물처럼 동양풍).
+   상아색 한지 · 자줏빛 두 줄 테 · 먹색 붓글씨 덕담 · 인장 같은 버튼. 비단 · 축은 그대로 */
+.ss--palm .ss-paper { --pp-ink: #2a1f16; --pp-accent: #93284f; color: var(--pp-ink); padding: 26px 30px 26px;
+  background:
+    radial-gradient(ellipse 140% 90% at 50% 0%, rgba(255, 255, 255, .55), transparent 60%),
+    radial-gradient(circle at 20% 80%, rgba(160, 120, 70, .08), transparent 40%),
+    repeating-linear-gradient(97deg, rgba(120, 90, 50, .035) 0 2px, transparent 2px 7px),
+    #efe5cf;
+  box-shadow: inset 0 0 0 9px #efe5cf, inset 0 0 0 10.5px var(--pp-accent), inset 0 0 0 13px #efe5cf, inset 0 0 0 14px rgba(147, 40, 79, .7); }
+.ss--palm .ss-head h2 { color: #1d140d; text-shadow: none; font-size: 46px; }
+.ss--palm .ss-title { color: var(--pp-accent); }
+.ss--palm .ss-head { padding-bottom: 8px; border-bottom: 1px solid rgba(140, 70, 40, .22); }
+.ss--palm .ss-card img { box-shadow: 0 0 0 1px rgba(120, 70, 35, .35), 0 10px 26px rgba(70, 40, 15, .28); }
+.ss--palm .ss-note { color: #7d6a55; }
+.pg.pg .ss--palm .ss-actions .pg-btn { border-radius: 3px; font-size: 19px; letter-spacing: .08em; }
+.pg.pg .ss--palm .ss-actions .pg-btn--line { background: transparent; color: var(--pp-ink); border: 1px solid rgba(42, 31, 22, .45); }
+.pg.pg .ss--palm .ss-actions .pg-btn--accent { background: var(--pp-accent); color: #f8efdd; border: 0; box-shadow: inset 0 0 0 3px rgba(255, 236, 210, .28), 0 6px 16px rgba(90, 15, 40, .3); }

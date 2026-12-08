@@ -107,7 +107,7 @@ function cover(ctx: Ctx, pic: ReadingPrintInput['photo'], focus: ReadingPrintInp
 }
 
 /** 찍은 사진을 초상 분위기로 — 낮은 채도의 따뜻한 세피아(화소를 직접 바꾼다: 사파리도 같게) */
-function sepia(ctx: Ctx, x: number, y: number, w: number, h: number) {
+export function sepia(ctx: Ctx, x: number, y: number, w: number, h: number) {
   const img = ctx.getImageData(x, y, w, h)
   const d = img.data
   for (let i = 0; i < d.length; i += 4) {
@@ -121,7 +121,7 @@ function sepia(ctx: Ctx, x: number, y: number, w: number, h: number) {
 }
 
 /** 한지 결 — 아주 옅은 점 */
-function grain(ctx: Ctx, x: number, y: number, w: number, h: number, n: number, alpha: number) {
+export function grain(ctx: Ctx, x: number, y: number, w: number, h: number, n: number, alpha: number) {
   for (let i = 0; i < n; i++) { ctx.fillStyle = `rgba(90,70,40,${Math.random() * alpha})`; ctx.fillRect(x + Math.random() * w, y + Math.random() * h, 2, 2) }
 }
 
@@ -146,7 +146,7 @@ export function verticalColumns(text: string, max: number): string[] {
 }
 
 /** 세로 한 줄 — x 는 줄 가운데, y 는 첫 글자 윗변. 그린 높이를 돌려준다 */
-function verticalLine(ctx: Ctx, text: string, x: number, y: number, step: number, draw = true): number {
+export function verticalLine(ctx: Ctx, text: string, x: number, y: number, step: number, draw = true): number {
   let cy = y
   ctx.textAlign = 'center'
   ctx.textBaseline = 'top'
@@ -160,7 +160,7 @@ function verticalLine(ctx: Ctx, text: string, x: number, y: number, step: number
 }
 
 /** 글자 둘레에 한지색 번짐 — 초상 위에서도 읽히게 */
-function withHalo(ctx: Ctx, color: string, blur: number, draw: () => void) {
+export function withHalo(ctx: Ctx, color: string, blur: number, draw: () => void) {
   ctx.save()
   ctx.shadowColor = color
   ctx.shadowBlur = blur

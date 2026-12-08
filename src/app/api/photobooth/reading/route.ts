@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { findProgram } from '@/lib/booth/programs/catalog'
 import { buildReadingPrompt, isFaceTopic, isReadingProgram, localStory, parseStory, readFacts, sajuViewOf, type ReadingInput, type ReadingStory } from '@/lib/booth/programs/reading'
+import { palmReportOf, palmStoryOf, readPalmMeasure } from '@/lib/booth/programs/palm-reading'
 import { parseFgBirth } from '@/lib/funground/saju-reading'
 import { IdolError, spendIdolTicket } from '@/lib/booth/idol-generate'
 import { extractJsonObject, generateParsed } from '@/lib/kiosk/program-core'
@@ -49,6 +50,14 @@ export async function POST(request: NextRequest) {
     const photo = program.id !== 'nh-saju' && typeof body?.photo === 'string' && /^data:image\/jpeg;base64,/.test(body.photo) && body.photo.length <= 1_000_000 ? body.photo as string : null
     input.photo = Boolean(photo)
     spendIdolTicket(body?.ticket)
+
+    // 손금 감정(2026-12-08) — 기기가 잰 손 · 손금 선 값으로 규칙표가 푼다(palm-reading.ts). AI · 사진 없음
+    const palm = program.id === 'nh-palm' ? readPalmMeasure(body?.palm) : null
+    if (palm) {
+      const report = palmReportOf({ values: palm.values, hand: palm.hand, count: palm.count }, palm.fate)
+      console.log(`[${requestId}] nh-palm 손금 ${report.hero.key} · ${report.shape.hanja}`)
+      return NextResponse.json({ story: palmStoryOf(report), engine: 'local' }, { headers: { 'Cache-Control': 'no-store' } })
+    }
 
     const local = localStory(input)
     const reply = (story: ReadingStory, engine: 'ai' | 'local') => NextResponse.json({ story, engine, ...(input.saju ? { saju: input.saju } : {}) }, { headers: { 'Cache-Control': 'no-store' } })

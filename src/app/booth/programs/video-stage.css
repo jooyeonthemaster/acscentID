@@ -71,20 +71,25 @@
 .pg[data-video][data-kind] .pg-birth--single:has(.pg-birth-cal > :nth-child(3)) .pg-birth-keypad { grid-auto-rows: 46px; }
 .pg[data-video][data-kind] .pg-birth--single:has(.pg-birth-cal > :nth-child(3)) .pg-birth-display { font-size: 48px; padding-bottom: 2px; }
 .pg[data-video][data-kind] .pg-birth--single .pg-birth-note { margin: 0; font-size: 12px; line-height: 1.45; }
-/* 사주 촬영 — 카메라를 영상 속 둥근 구리거울 자리에(1920×1080 기준 가운데 820 · 475, 지름 약 500) */
-.pg[data-video][data-program='nh-saju'] .pg-capture-step .pg-capture { position: fixed; left: 42.7%; top: 44%; width: 26%; height: auto; aspect-ratio: 1; translate: -50% -50%; display: grid; grid-template: 1fr / 1fr; }
+/* 사주 · 손금 촬영 — 카메라를 영상 속 둥근 자리에(사주 구리거울 1920×1080 기준 가운데 820 · 475, 지름 약 500 /
+   손금 둥근 자수틀의 빈 비단 가운데 812 · 520, 비단 지름 약 576 — 나무 테가 보이게 카메라는 540, 2026-12-08) */
+.pg[data-video][data-program='nh-saju'] { --round-x: 42.7%; --round-y: 44%; --round-w: 26%; --round-rim: rgba(214, 160, 92, .85); }
+.pg[data-video][data-program='nh-palm'] { --round-x: 42.3%; --round-y: 48.1%; --round-w: 28.1%; --round-rim: rgba(196, 150, 92, .9); }
+.pg[data-video]:is([data-program='nh-saju'], [data-program='nh-palm']) .pg-capture-step .pg-capture { position: fixed; left: var(--round-x); top: var(--round-y); width: var(--round-w); height: auto; aspect-ratio: 1; translate: -50% -50%; display: grid; grid-template: 1fr / 1fr; }
 /* 찍은 사진 칸 · 카메라 칸은 거울 하나에 겹친다 */
-.pg[data-video][data-program='nh-saju'] .pg-capture-step .pg-capture > * { grid-area: 1 / 1 !important; }
-.pg[data-video][data-program='nh-saju'] .pg-capture-step .pg-cam { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; border: 6px solid rgba(214, 160, 92, .85); box-shadow: 0 0 40px rgba(255, 190, 110, .35), 0 20px 50px rgba(0, 0, 0, .4); }
-.pg[data-video][data-program='nh-saju'] .pg-capture-step .pg-cam :is(video, canvas, img) { width: 100%; height: 100%; object-fit: cover; }
+.pg[data-video]:is([data-program='nh-saju'], [data-program='nh-palm']) .pg-capture-step .pg-capture > * { grid-area: 1 / 1 !important; }
+.pg[data-video]:is([data-program='nh-saju'], [data-program='nh-palm']) .pg-capture-step .pg-cam { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; border: 6px solid var(--round-rim); box-shadow: 0 0 40px rgba(255, 190, 110, .35), 0 20px 50px rgba(0, 0, 0, .4); }
+.pg[data-video]:is([data-program='nh-saju'], [data-program='nh-palm']) .pg-capture-step .pg-cam :is(video, canvas, img) { width: 100%; height: 100%; object-fit: cover; }
+/* 손이 알맞은 자리에 오면 수틀 안 테가 초록으로(2026-12-08 사용자 지시) */
+.pg[data-video][data-program='nh-palm'] .pg-capture-step .pg-cam--live[data-hand='ok'] { border-color: #3ccf6e; box-shadow: 0 0 0 3px rgba(60, 207, 110, .45), 0 0 70px rgba(60, 207, 110, .6), 0 20px 50px rgba(0, 0, 0, .4); }
 /* 촬영을 떠날 때 거울 속 사진이 스르륵(ReadingFlow pg-mirror-fade) — 위 거울 칸과 같은 자리 · 같은 테 */
 .pg-mirror-fade { display: none; }
-.pg[data-video][data-program='nh-saju'] .pg-mirror-fade {
-  display: block; position: fixed; left: 42.7%; top: 44%; width: 26%; aspect-ratio: 1; translate: -50% -50%; z-index: 2; pointer-events: none;
-  border-radius: 50%; overflow: hidden; border: 6px solid rgba(214, 160, 92, .85); box-shadow: 0 0 40px rgba(255, 190, 110, .35), 0 20px 50px rgba(0, 0, 0, .4);
+.pg[data-video]:is([data-program='nh-saju'], [data-program='nh-palm']) .pg-mirror-fade {
+  display: block; position: fixed; left: var(--round-x); top: var(--round-y); width: var(--round-w); aspect-ratio: 1; translate: -50% -50%; z-index: 2; pointer-events: none;
+  border-radius: 50%; overflow: hidden; border: 6px solid var(--round-rim); box-shadow: 0 0 40px rgba(255, 190, 110, .35), 0 20px 50px rgba(0, 0, 0, .4);
   animation: pg-mirror-fade .9s ease-in both;
 }
-.pg[data-video][data-program='nh-saju'] .pg-mirror-fade img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pg[data-video]:is([data-program='nh-saju'], [data-program='nh-palm']) .pg-mirror-fade img { width: 100%; height: 100%; object-fit: cover; display: block; }
 @keyframes pg-mirror-fade { from { opacity: 1; } to { opacity: 0; } }
 
 /* 결과 패널은 족자(받침대 종이)를 다 걸어 펼친 뒤에 — 결과 장면에 도착하면(ProgramApp data-arrived) 초상이 비단에 번지는 동안 기다렸다 떠오른다(2026-11-18 사용자 지시) */

@@ -782,15 +782,16 @@ export const PROGRAMS: ProgramDef[] = [
   {
     id: 'nh-palm', kind: 'reading', event: true, reading: { subject: 'palm' }, name: '새해 손금 이야기', wordmark: 'PALM!',
     headline: '손바닥을 펼치면\n새해 이야기가 열려요', lead: '얼굴 옆으로 손바닥을 펴고 한 컷 — 손을 펼친 모양에서 착안한 새해 덕담을 사진과 함께 인화해 드려요',
-    steps: ['손 펴고 촬영', '이야기 쓰기', '새해 카드'], startCta: '손바닥 펼치기',
+    steps: ['손 펴고 촬영', '손금 재기', '손금 감정서'], startCta: '손바닥 펼치기',
     capture: { title: '얼굴 옆으로\n손바닥을 활짝 펴 주세요', hint: '손바닥이 카메라를 보게, 손가락까지 화면 안에 들어오게 해 주세요', people: 1, shots: 1 },
     options: { title: '', sub: '', cta: '', groups: [] },
-    generating: { title: '손 위에 새해 이야기를\n쓰고 있어요', sub: '손을 펼친 모양에서 착안한 덕담을 쓰고 있어요', stages: ['손 모양 확인', '이야기 쓰는 중', '새해 카드 완성'] },
-    result: { title: '2027 새해 손금 이야기', sub: '인화할 디자인을 골라 주세요' },
-    save: { title: '새해 카드를 가져가세요', sub: '4×6 사진으로 인화하고 휴대폰에도 받을 수 있어요' },
-    creative: '손금에서 착안한 재미로 보는 창작 이야기예요. 실제 손금 선을 읽지 않아요',
-    intro: '/assets/kiosk-expansion/palm.webp', script: '2027 丁未年', designs: ['WHITE · 컬러', 'BLACK · 흑백'],
-    card: { tag: 'PALM!', desc: '얼굴 옆에 손바닥을 펴고 한 컷 — 손을 펼친 모양에서 착안한 새해 덕담을 사진과 함께 4×6 으로.', color: '#3b4a7a', badges: ['AI 글', '사진 그대로', '4×6 인화'] },
+    generating: { title: '손을 재고\n손금을 긋고 있어요', sub: '손 모양 · 손가락 · 세 큰 손금 · 운명선을 차례로 재고 있어요', stages: ['손 모양 확인', '손금 긋는 중', '손금 감정서 완성'] },
+    result: { title: '2027 새해 손금 감정서', sub: '인화할 디자인을 골라 주세요' },
+    save: { title: '손금 감정서를 가져가세요', sub: '4×6 사진으로 인화하고 휴대폰에도 받을 수 있어요' },
+    // 2026-12-08 — 손을 재어 옛 손금서 · 서양 수상학 법도로 푼다(palm-reading.ts). 인화물은 손만 오린 동양풍 감정서(palm-print.ts)
+    creative: '옛 손금서와 서양 수상학의 법도로 재미로 풀어 본 손금이에요. 수명 · 건강 · 인연은 보지 않아요',
+    intro: '/assets/kiosk-expansion/palm.webp', script: '2027 丁未年', designs: ['감정서', '掌圖 · 손금 그림'],
+    card: { tag: 'PALM!', desc: '손바닥을 펴고 한 컷 — 손 모양 · 손가락 · 세 큰 손금을 재어, 내 손만 오린 손금 감정서를 4×6 으로.', color: '#3b4a7a', badges: ['손 실측', '손금 감정서', '4×6 인화'] },
   },
   // ───── 주거복지대전(2026-12-16 · 양재 aT센터) 로봇 부스 — 사주 대신 주거 처방(event: 운영 모드는 modes.ts 행사 항목, 데모 랜딩에는 넣지 않음) ─────
   // 문항 · 정책 · 처방 규칙은 housing-policy.ts, 흐름 PolicyFlow.tsx, 인화 policy-print.ts. 화면 · 인화 크기는 로봇 부스에서 쓰려던 nh-saju 와 같다(1280×720 · 4×6)

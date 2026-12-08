@@ -10,6 +10,8 @@
 // 손금은 그림을 AI 로 만들지 않는다 — 대기는 AI 글 3~6초(늦으면 10초에 미리 쓴 문장). 촬영 · 저장 화면은 사진 프로그램(PhotoFlow)과 같은 부품.
 // 관상(2026-11-17~): 촬영 직후 /api/photobooth/portrait 로 동양풍 초상을 만들기 시작하고(주제를 고르는 동안, 보통 10초),
 //   글과 초상을 함께 받아 초상 위에 붓글씨로 얹는다(portrait-print.ts). 초상을 못 받으면 찍은 사진을 세피아로 같은 원판에.
+// 손금(2026-12-08~): 촬영 직후 기기 안에서 손 · 손금 선을 재고(palm-scan.ts) 규칙표로 푼다(palm-reading.ts, AI 없음).
+//   만드는 중에는 손금이 그어지고(PalmChart), 결과는 풀이 아홉 쪽(PalmResultPages) 다음 손만 오린 손금 감정서(palm-cutout.ts · palm-print.ts).
 
 import { AlertTriangle, Camera, Check, Clock, Delete, Home, Printer, RefreshCw, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -30,6 +32,13 @@ import { loadSajuPrintAssets, renderSajuPrint } from './saju-print'
 import { SajuScroll } from './saju-scroll'
 import { Creative, Modal, OptionGroups, PanelHead, Split, Stages, useElapsed, usePlain } from './ui'
 import { loadImage } from './video'
+import { cutHand } from './palm-cutout'
+import { renderPalmPrint } from './palm-print'
+import { scanPalm, type PalmScan } from './palm-scan'
+import { PALM_ANALYSIS_MS, PalmChart } from './PalmChart'
+import { PalmResultPages, PALM_RESULT_PAGES, type PalmResultData } from './PalmResultPages'
+import { palmReportOf, type PalmReport } from '@/lib/booth/programs/palm-reading'
+import './palm.css'
 
 type Step = 'birth' | 'capture' | 'topic' | 'generating' | 'result' | 'save'
 type Shot = HTMLCanvasElement | HTMLImageElement
@@ -97,7 +106,7 @@ async function readShot(url: string, subject: 'face' | 'palm'): Promise<Read> {
   }
 }
 
-interface Made { story: ReadingStory; engine: 'ai' | 'local'; saju?: SajuView; prints: [string, string]; /** AI 초상(받았으면) — 영상판 족자에 그린다 */ art?: string }
+interface Made { story: ReadingStory; engine: 'ai' | 'local'; saju?: SajuView; prints: [string, string]; /** AI 초상(받았으면) — 영상판 족자에 그린다 */ art?: string; /** 손금 — 잰 손 · 손금 선으로 푼 풀이(손을 못 찾았으면 없음) */ palm?: PalmResultData }
 
 /** 생년월일 칸의 옅은 예시(연 · 월 · 일 8자리) */
 const BIRTH_EXAMPLE = '19900515'
@@ -119,6 +128,10 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
   const [portrait, setPortrait] = useState<Promise<string | null> | null>(null)
   const withPortrait = program.id === 'nh-face' || program.id === 'nh-saju'
   const [readWarning, setReadWarning] = useState<string | null>(null)
+  /** 손금 — 촬영이 끝나자마자 손 · 손금 선을 잰다(palm-scan.ts). 풀이 쪽(一~九) 다음이 손금 감정서 */
+  const palmMode = program.id === 'nh-palm'
+  const [palmScan, setPalmScan] = useState<Promise<PalmScan | null> | null>(null)
+  const [resultPage, setResultPage] = useState(0)
 
   // 사진 읽는 도구를 미리 받아 둔다(첫 손님도 기다리지 않게)
   useEffect(() => {
@@ -131,8 +144,8 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
   const { setStep: showStep, setDirty, report } = ctx
   /** 영상판 관상 — 결과는 초상 포스터 하나, 인쇄하기를 누르면 바로 인쇄 */
   const simple = Boolean(report) && program.id === 'nh-face'
-  /** 영상판 사주 — 결과는 위에서 펼쳐지는 족자 한 폭(밤하늘 카드 하나, 고르기 없음 · saju-scroll.tsx) */
-  const scroll = Boolean(report) && program.id === 'nh-saju'
+  /** 영상판 사주 · 손금 — 결과는 위에서 펼쳐지는 족자 한 폭(카드 하나, 고르기 없음 · saju-scroll.tsx). 손금은 감정서 한 가지 */
+  const scroll = Boolean(report) && (program.id === 'nh-saju' || program.id === 'nh-palm')
   // 영상판 — 단계가 바뀌면 장면을, 결과 · 저장에서는 고른 인화물을 족자에 얹게 알린다
   // 관상은 AI 초상을 족자 비단에 그리고, 사주는 고른 사주 카드(인화물)를 받침대 종이에 얹는다
   // 그리기 전에 알린다(useLayoutEffect) — 새 단계 화면이 한 프레임이라도 장면보다 먼저 보이지 않게(영상이 넘어간 뒤에 패널이 열린다)
@@ -150,6 +163,7 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
     const read = url ? readShot(url, subject) : null
     setReading(read)
     setPortrait(shot && withPortrait ? requestPortrait(ctx, shot, read) : null)
+    setPalmScan(shot && palmMode ? scanPalm(shot).catch((error) => { console.warn('[palm-scan]', error instanceof Error ? error.message : error); return null }) : null)
     setReadWarning(null)
   }
   const afterCapture = async () => {
@@ -167,7 +181,7 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
       {step === 'birth' && <BirthStep initial={birth} single={Boolean(report)} onBack={ctx.requestHome} onNext={(b) => { setBirth(b); setStep('capture') }} />}
       {step === 'capture' && (
         <>
-          <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={() => void afterCapture()} />
+          <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={() => void afterCapture()} track={subject === 'palm' ? 'hand' : undefined} />
           {readWarning && (
             <Modal label="손바닥을 다시 찍어 주세요" onClose={() => setReadWarning(null)}>
               <h3>손바닥이 잘 안 보여요</h3>
@@ -200,7 +214,8 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
         <Generate
           ctx={ctx} shot={shots[0]} shotUrl={shotUrls[0]!} subject={subject} birth={birth}
           topic={(choices.topic ?? 'work') as FaceTopic} reading={reading} portrait={withPortrait ? portrait ?? Promise.resolve(null) : null}
-          onDone={(m) => { setMade(m); setDesign(0); setStep('result'); ctx.onResult() }}
+          palmScan={palmMode ? palmScan : null}
+          onDone={(m) => { setMade(m); setDesign(0); setResultPage(0); setStep('result'); ctx.onResult() }}
           onBack={() => setStep(program.id === 'nh-face' ? 'topic' : 'capture')}
         />
       )}
@@ -223,14 +238,18 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
           </div>
         </Split>
       )}
-      {step === 'result' && made && scroll && <>
+      {step === 'result' && made?.palm && resultPage < PALM_RESULT_PAGES && (
+        // 손금 — 풀이 아홉 쪽(손 모양 → 손가락 → 네 손금 → 종합), 마지막 쪽 다음이 손금 감정서(2026-12-08)
+        <PalmResultPages data={made.palm} page={resultPage} setPage={setResultPage} onHome={ctx.requestHome} onCard={() => setResultPage(PALM_RESULT_PAGES)} />
+      )}
+      {step === 'result' && made && scroll && (!made.palm || resultPage >= PALM_RESULT_PAGES) && <>
         {/* 덮인 책 — 이동하는 동안 보이고, 도착해 족자가 펼쳐질 때 사라진다(book-panel.css pg-book-only) */}
         <Split className="pg-book-only" visual={<div />}>{null}</Split>
-        <SajuScroll card={made.prints[0]} keyword={made.story.keyword} title={made.story.title} onHome={ctx.requestHome} onPrint={() => setStep('save')} />
+        <SajuScroll card={made.prints[0]} variant={program.id === 'nh-palm' ? 'palm' : 'saju'} keyword={made.story.keyword} title={made.story.title} onHome={ctx.requestHome} onPrint={() => setStep('save')} />
       </>}
-      {step === 'result' && made && !simple && !scroll && (
+      {step === 'result' && made && !simple && !scroll && (!made.palm || resultPage >= PALM_RESULT_PAGES) && (
         <Split className="pg-result pg-reading-result" visual={<div className="pg-print-preview"><img src={made.prints[design]} alt="인화될 새해 카드" width={600} height={900} /></div>}>
-          <PanelHead title={program.result.title} sub={program.result.sub} eyebrow={made.engine === 'ai' ? 'AI가 쓴 새해 이야기' : '미리 써 둔 새해 이야기'} />
+          <PanelHead title={program.result.title} sub={program.result.sub} eyebrow={made.palm ? `손 ${made.palm.report.measured}곳을 재어 본 손금` : made.engine === 'ai' ? 'AI가 쓴 새해 이야기' : '미리 써 둔 새해 이야기'} />
           <div className="pg-reading-story">
             <b>{made.story.keyword}</b>
             <span>{made.story.title}</span>
@@ -251,7 +270,7 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
           <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>
         </Split>
       )}
-      {step === 'save' && made && <SaveStep ctx={ctx} image={made.prints[simple ? 0 : design]} printNow={simple} />}
+      {step === 'save' && made && <SaveStep ctx={ctx} image={made.prints[simple || scroll ? 0 : design]} printNow={simple} />}
     </>
   )
 }
@@ -262,7 +281,7 @@ function Photo({ url }: { url: string | null }) {
 
 // ───────────────────────── 생성 ─────────────────────────
 
-function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait, onDone, onBack }: {
+function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait, palmScan = null, onDone, onBack }: {
   ctx: FlowCtx
   shot: Shot
   shotUrl: string
@@ -272,6 +291,8 @@ function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait
   reading: Promise<Read> | null
   /** 관상 초상(먼저 시작한 요청) — null 이면 초상 없는 프로그램 */
   portrait: Promise<string | null> | null
+  /** 손금 — 기기에서 잰 손 · 손금 선(먼저 시작한 것). null 이면 재지 않는 프로그램 */
+  palmScan?: Promise<PalmScan | null> | null
   onDone: (m: Made) => void
   onBack: () => void
 }) {
@@ -284,21 +305,27 @@ function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait
   const elapsed = useElapsed(!error)
   const doneRef = useRef(onDone)
   doneRef.current = onDone
+  /** 손금 — 잰 손(정밀 분석 그림) · 풀이(기기에서 바로 — 서버와 같은 표) */
+  const [palm, setPalm] = useState<{ scan: PalmScan; report: PalmReport } | null>(null)
 
   useEffect(() => {
     const abort = new AbortController()
     ctx.setBusy(true)
     setError(null); setStage(0)
     ;(async () => {
+      const started = Date.now()
       try {
-        const read = await (reading ?? readShot(shotUrl, subject))
+        const [read, ps] = await Promise.all([reading ?? readShot(shotUrl, subject), palmScan ?? null])
+        const palmDone = ps ? { scan: ps, report: palmReportOf(ps.measure, Boolean(ps.lines.find((l) => l.id === 'fate')?.present)) } : null
+        if (palmDone && !abort.signal.aborted) setPalm(palmDone)
         setStage(1)
         const ticket = await ctx.getTicket()
         // 사주는 사진을 보내지 않는다(생일만) — 사진은 카드에만
-        const photo = program.reading?.birth ? undefined : toRequestJpeg(shot, 640)
+        // 손금은 잰 값만 보낸다(사진 · 점은 보내지 않는다 — 규칙표가 푼다)
+        const photo = program.reading?.birth || palmDone ? undefined : toRequestJpeg(shot, 640)
         const res = await fetch('/api/photobooth/reading', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abort.signal,
-          body: JSON.stringify({ ticket, program: program.id, topic: program.id === 'nh-face' ? topic : undefined, birth: birth ?? undefined, facts: read.facts, photo }),
+          body: JSON.stringify({ ticket, program: program.id, topic: program.id === 'nh-face' ? topic : undefined, birth: birth ?? undefined, facts: read.facts, photo, palm: palmDone ? { values: palmDone.scan.measure.values, hand: palmDone.scan.measure.hand, count: palmDone.scan.measure.count, fate: Boolean(palmDone.scan.lines.find((l) => l.id === 'fate')?.present) } : undefined }),
         })
         const data = await res.json().catch(() => ({}))
         if (!res.ok || !data.story) throw new Error(data.error || `새해 이야기를 만들지 못했어요 (${res.status}).`)
@@ -312,12 +339,18 @@ function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait
         const input = { photo: image, focus: read.focus, story, saju, tag, wide: subject === 'palm' }
         // 사주: 가로 6×4 접는 카드(왼쪽 초상 · 오른쪽 오행 색 원국과 풀이, saju-print.ts)
         const faces = painted && program.id === 'nh-face' ? await faceBoxOf(painted) : null
-        const prints: [string, string] = program.id === 'nh-saju'
+        // 손금 — 손만 오려 낸 그림(palm-cutout.ts)으로 동양풍 감정서(palm-print.ts, 2026-12-08 사용자 지시: 관상 결과물처럼)
+        const handCut = palmDone ? await cutHand(image, palmDone.scan).catch((e) => { console.warn('[palm-cutout]', e instanceof Error ? e.message : e); return null }) : null
+        const prints: [string, string] = palmDone
+          ? [0, 1].map((d) => renderPalmPrint(program, d as 0 | 1, { report: palmDone.report, scan: palmDone.scan, cut: handCut })) as [string, string]
+          : program.id === 'nh-saju'
           ? [0, 1].map((d) => renderSajuPrint(program, d as 0 | 1, { ...input, photo: painted ?? image, portrait: Boolean(painted) })) as [string, string]
           : portrait
           ? [0, 1].map((d) => renderPortraitPrint(program, d as 0 | 1, { ...input, photo: painted ?? image, portrait: Boolean(painted), faces })) as [string, string]
           : [renderReadingPrint(program, 0, input), renderReadingPrint(program, 1, input)]
-        if (!abort.signal.aborted) doneRef.current({ story, engine: data.engine === 'ai' ? 'ai' : 'local', saju, prints, art: painted?.src })
+        // 손금은 정밀 분석(PalmChart)이 다 지나간 뒤에 결과로
+        if (palmDone) { const rest = PALM_ANALYSIS_MS - (Date.now() - started); if (rest > 0) await new Promise((r) => window.setTimeout(r, rest)) }
+        if (!abort.signal.aborted) doneRef.current({ story, engine: data.engine === 'ai' ? 'ai' : 'local', saju, prints, art: painted?.src, palm: palmDone ? { ...palmDone, photo: shotUrl } : undefined })
       } catch (cause) {
         if (abort.signal.aborted) return
         setError(cause instanceof Error ? cause.message : '새해 이야기를 만들지 못했어요.')
@@ -347,13 +380,17 @@ function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait
   return (
     <Split className="pg-generating" visual={<div className="pg-scan"><Photo url={shotUrl} /><i aria-hidden="true" /></div>}>
       <PanelHead title={program.generating.title} sub={program.generating.sub} />
+      {/* 손금 — 잰 손에 손금이 그어진다(palm-scan.ts · PalmChart). 그동안은 분석 단계 목록이 지난 초 · 단계를 대신한다 */}
+      {palm && <PalmChart scan={palm.scan} photo={shotUrl} report={palm.report} />}
       {/* 모노 갤러리 대기 — 지난 초(실제 값)를 크게, 가는 선이 오간다(가짜 % 없음) */}
-      <div className="pg-reading-wait" role="status" aria-live="polite">
-        <p className="pg-reading-elapsed">{elapsed}<span>초</span></p>
-        <i className="pg-reading-line" aria-hidden="true" />
-        {!plain && <p>{portrait ? '초상까지 보통 10~20초 걸려요' : '보통 5~10초 걸려요'}</p>}
-      </div>
-      <Stages labels={program.generating.stages} active={stage} />
+      {!palm && <>
+        <div className="pg-reading-wait" role="status" aria-live="polite">
+          <p className="pg-reading-elapsed">{elapsed}<span>초</span></p>
+          <i className="pg-reading-line" aria-hidden="true" />
+          {!plain && <p>{portrait ? '초상까지 보통 10~20초 걸려요' : '보통 5~10초 걸려요'}</p>}
+        </div>
+        <Stages labels={program.generating.stages} active={stage} />
+      </>}
       <Creative text={READING_NOTICE} />
     </Split>
   )

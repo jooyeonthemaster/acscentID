@@ -9,6 +9,8 @@
 .pg[data-video] { --book-spine: 30px; --book-title: '이야기 책'; --book-cover: #1d2450; --book-accent: #27346f; --book-thread: #dcc48e; }
 .pg[data-video][data-program='nh-saju'] { --book-title: '정미년 사주 이야기'; --book-cover: #1d2450; --book-accent: #27346f; --book-thread: #dcc48e; }
 .pg[data-video][data-program='nh-face'] { --book-title: '새해 관상 이야기'; --book-cover: #5a2219; --book-accent: #a8291f; --book-thread: #e6cf9f; }
+/* 손금 — 소담의 자줏빛 치마 · 분홍 저고리에 맞춘 자줏빛 표지(2026-12-08) */
+.pg[data-video][data-program='nh-palm'] { --book-title: '새해 손금 이야기'; --book-cover: #4a1630; --book-accent: #93284f; --book-thread: #e8cfa0; }
 
 /* 3D 원근은 표지 transform 안에(perspective()) — .pg-split 에 perspective 를 주면 그 안 position: fixed(사주 구리거울 카메라)의 기준이 바뀐다 */
 
@@ -171,9 +173,9 @@
    배포처 주소(jsDelivr, noonnu 안내 코드) 그대로 쓴다 — 파일을 저장소에 넣지 않는다. 약 3.6MB, 처음 한 번 받으면 캐시.
    남기는 것: 워드마크(SAJU! · FACE! 영문 표기) · 낙관 丁未(한자 글꼴) · 인화물 안 글(캔버스로 그린다). 궁서는 굵기가 하나라 가짜 굵게는 끈다 */
 @font-face { font-family: 'nh-gungseo'; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-04@1.0/ChosunGs.woff') format('woff'); font-weight: normal; font-display: swap; }
-.pg[data-video]:is([data-program='nh-saju'], [data-program='nh-face']) { --nh-gungseo: 'nh-gungseo', 'Gungsuh', '궁서', 'GungSeo', serif; font-synthesis-weight: none; }
-.pg[data-video]:is([data-program='nh-saju'], [data-program='nh-face']) :is(.pg-top, .pg-body) :not(.pg-wordmark, .pg-wordmark *, svg, svg *),
-.pg[data-video]:is([data-program='nh-saju'], [data-program='nh-face']) .pg-split > .pg-book-cover::before {
+.pg[data-video]:is([data-program='nh-saju'], [data-program='nh-face'], [data-program='nh-palm']) { --nh-gungseo: 'nh-gungseo', 'Gungsuh', '궁서', 'GungSeo', serif; font-synthesis-weight: none; }
+.pg[data-video]:is([data-program='nh-saju'], [data-program='nh-face'], [data-program='nh-palm']) :is(.pg-top, .pg-body) :not(.pg-wordmark, .pg-wordmark *, svg, svg *),
+.pg[data-video]:is([data-program='nh-saju'], [data-program='nh-face'], [data-program='nh-palm']) .pg-split > .pg-book-cover::before {
   font-family: var(--nh-gungseo) !important; font-weight: 400 !important; letter-spacing: 0;
 }
 /* 줄바꿈을 읽기 편하게(2026-11-19 사용자 지시) — 모든 영상판 화면 글: 낱말 가운데서 끊지 않고(keep-all),
@@ -183,4 +185,4 @@
 /* pretty 는 태그 선택자만(특이도 낮게) — 클래스를 섞으면 덕담(.pg-reading-wish, p) 같은 큰 글의 balance 를 이겨 버린다 */
 .pg[data-video] :is(.pg-top, .pg-body) :is(p, li) { text-wrap: pretty; }
 /* 궁서는 글자 폭이 넓어 줄이 자주 바뀐다 — 낱말 가운데서 끊기지 않게 */
-.pg[data-video]:is([data-program='nh-saju'], [data-program='nh-face']) :is(.pg-top, .pg-body) { word-break: keep-all; overflow-wrap: anywhere; }
+.pg[data-video]:is([data-program='nh-saju'], [data-program='nh-face'], [data-program='nh-palm']) :is(.pg-top, .pg-body) { word-break: keep-all; overflow-wrap: anywhere; }
