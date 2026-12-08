@@ -38,6 +38,7 @@ import { AsvStart, AsvTopBar } from './AsvParts'
 import { FgeStart, FgeTopBar, useFgEditorial } from './funground-editorial'
 import { CHEESE_FG, preloadVideoPlan, useLab, VIDEO_PLANS, VideoStage, type StageArt } from './video-stage'
 import { LaterFlow, LaterStart } from './LaterFlow'
+import { RobotStandby } from './RobotStandby'
 import { CheeseFlow, CheeseStart } from './CheeseFlow'
 import './programs.css'
 import './housing-fonts.css'
@@ -55,6 +56,15 @@ const BASE_H = 720
 const IDLE_MS = 45_000
 const IDLE_PROMPT_S = 30
 const ADMIN_HOLD_MS = 1500
+/** 한복 로봇 대기화면(RobotStandby) — 사주 · 관상 · 손금 영상판만. 첫 화면에서 이만큼 손이 없으면 눈만 남은 얼굴로(2026-12-08 사용자 지시).
+ *  시험할 때는 주소에 &standby=<초> */
+const ROBOT_STANDBY = new Set<ProgramId>(['nh-saju', 'nh-face', 'nh-palm'])
+const STANDBY_MS = 60_000
+function standbyMs() {
+  if (typeof window === 'undefined') return STANDBY_MS
+  const s = Number(new URLSearchParams(window.location.search).get('standby'))
+  return s > 0 ? s * 1000 : STANDBY_MS
+}
 
 type Screen = 'start' | 'pass' | 'flow'
 
@@ -108,6 +118,8 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
   const [idlePrompt, setIdlePrompt] = useState(false)
   const [help, setHelp] = useState(false)
   const [admin, setAdmin] = useState(false)
+  const [standby, setStandby] = useState(false)
+  const standbyOn = Boolean(plan) && ROBOT_STANDBY.has(program.id)
   const ticketRef = useRef<string | null>(null)
   const shotRef = useRef<string | null>(null)
   const lastInput = useRef(0)
@@ -184,6 +196,20 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
     return () => window.clearInterval(timer)
   }, [screen, busy, idlePrompt, admin, idleMs])
 
+  // 대기화면 — 첫 화면에서 손이 없으면(관리자 · 안내창이 떠 있으면 빼고)
+  useEffect(() => {
+    if (!standbyOn || screen !== 'start' || standby || admin || help || confirmExit) return
+    lastInput.current = Date.now()
+    const wait = standbyMs()
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastInput.current > wait) setStandby(true)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [standbyOn, screen, standby, admin, help, confirmExit])
+  /** 체험 중 손님이 떠나 확인 창 시간이 다 되면 — 처음으로 돌리고 바로 대기화면 */
+  const idleTimeout = useCallback(() => { home(); if (standbyOn) setStandby(true) }, [home, standbyOn])
+  const wakeUp = useCallback(() => { lastInput.current = Date.now(); setStandby(false) }, [])
+
   const start = () => {
     if (passRequired) setScreen('pass')
     else setScreen('flow')
@@ -229,7 +255,8 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
         )}
         {/* 펀그라운드는 다른 4종(전용 화면 · 노트북판)과 같은 안내창 — 같은 크기 두 단추(2026-12-08 UX 점검 #17) */}
         {idlePrompt && fgSite && createPortal(<FgIdleDialog fixed scale={fgScale} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} />, document.body)}
-        {idlePrompt && !fgSite && <IdlePrompt seconds={IDLE_PROMPT_S} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} />}
+        {idlePrompt && !fgSite && <IdlePrompt seconds={IDLE_PROMPT_S} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} onTimeout={idleTimeout} />}
+        {standby && <RobotStandby program={program} onWake={wakeUp} />}
         {help && (
           <Modal label="도움말" onClose={() => setHelp(false)}>
             <h3>도움말</h3>
@@ -354,17 +381,17 @@ function PassScreen({ onBack, onTicket }: { onBack: () => void; onTicket: (ticke
   )
 }
 
-function IdlePrompt({ onStay, onHome, seconds }: { onStay: () => void; onHome: () => void; seconds: number }) {
+function IdlePrompt({ onStay, onHome, onTimeout, seconds }: { onStay: () => void; onHome: () => void; /** 시간이 다 됐을 때(없으면 onHome) */ onTimeout?: () => void; seconds: number }) {
   const [left, setLeft] = useState(seconds)
   useEffect(() => {
     const started = Date.now()
     const timer = window.setInterval(() => {
       const next = seconds - Math.floor((Date.now() - started) / 1000)
       setLeft(next)
-      if (next <= 0) { window.clearInterval(timer); onHome() }
+      if (next <= 0) { window.clearInterval(timer); (onTimeout ?? onHome)() }
     }, 250)
     return () => window.clearInterval(timer)
-  }, [onHome, seconds])
+  }, [onHome, onTimeout, seconds])
   return (
     <Modal label="계속 이용하고 계신가요?">
       <h3>계속 이용하고 계신가요?</h3>

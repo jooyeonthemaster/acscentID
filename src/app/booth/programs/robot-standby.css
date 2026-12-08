@@ -1,0 +1,49 @@
+/* 한복 로봇 대기화면(RobotStandby.tsx) — 모니터 테두리와 이어지게 검은 바탕, 얼굴은 눈 두 개뿐 */
+.rs-root {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483600; /* 데모 워터마크(kdm-watermark 2147483000)보다 위 */
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 45%, #12141c 0%, #07080c 62%, #000 100%);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  animation: rs-in 0.6s ease-out both;
+}
+.rs-root[data-leaving] { animation: rs-out 0.38s ease-in both; }
+@keyframes rs-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rs-out { to { opacity: 0; } }
+.rs-root:focus { outline: none; }
+
+.rs-face { width: 100%; height: 100%; display: block; }
+
+/* 흰자 — 아주 옅은 빛(로봇 눈) */
+.rs-white { fill: #f6f3ec; }
+.rs-glow { fill: #f6f3ec; opacity: 0.08; filter: blur(14px); }
+.rs-lid-shade { fill: #000; opacity: 0.12; }
+
+/* 눈동자 — 먹빛 갈색, 옮길 때는 부드럽게 */
+.rs-iris { transition: transform 0.42s cubic-bezier(0.45, 0, 0.25, 1); }
+.rs-iris-ring { fill: #2a1d14; }
+.rs-iris-fill { fill: #4a3222; }
+.rs-pupil { fill: #0b0806; }
+.rs-shine { fill: #fff; opacity: 0.95; }
+
+/* 깜빡임(RobotStandby.tsx 의 animate) — 눈 중심 기준으로 위아래로 접힌다 */
+.rs-eye { transform-box: view-box; }
+
+.rs-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6vh;
+  margin: 0;
+  text-align: center;
+  font: 500 clamp(18px, 2.3vh, 30px) / 1.4 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  letter-spacing: 0.08em;
+  color: rgba(246, 243, 236, 0.55);
+}
+.rs-hint span { animation: rs-hint 2.8s ease-in-out infinite; }
+@keyframes rs-hint { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }

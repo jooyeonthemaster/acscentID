@@ -184,7 +184,9 @@ try {
   $doc.add_PrintPage({
     param($sender, $e)
     $b = $e.PageBounds
-    $e.Graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    # 바이큐빅은 원판(1200×1800)을 용지(약 1240×1844)로 살짝 키울 때 진한 글자 둘레에 밝은 테를 만든다(감정서 글자, 2026-12-08 실물)
+    # → 넘침이 없는 고품질 쌍선형. 3% 확대라 흐려지지 않는다
+    $e.Graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBilinear
     $e.Graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
     # 무테 인화 — 비율을 지키며 용지를 꽉 채운다(가장자리 아주 조금 잘림)
     $scale = [Math]::Max($b.Width / $img.Width, $b.Height / $img.Height)
