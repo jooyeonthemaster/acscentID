@@ -45,8 +45,8 @@ test('정책 없음 — 흐름 · 서버 · 인화 · 화면 코드와 프로그
   const program = findProgram('housing-tojeong')!
   const words = [program.name, program.headline, program.lead, program.generating.sub, program.save.title, program.save.sub, program.creative, program.card?.desc, ...(program.card?.badges ?? [])].join(' ')
   assert.doesNotMatch(words, /정책|마이홈|처방|공식 안내/)
-  // 인화물에 QR 이 없다 — 저장 단계는 다른 포토부스처럼 SaveStep 기본(고른 인화 원판 → 폰 저장 QR)
-  assert.match(code('src/app/booth/programs/TojeongFlow.tsx'), /<SaveStep ctx=\{ctx\} image=\{made\.print\} \/>/)
+  // 인화물에 QR 이 없다 — 저장 단계는 MOVE IN! · FAMILY! 와 같은 인화 화면(HousingSave — 인화 원판 → 폰 저장 QR, 2026-12-08 3차)
+  assert.match(code('src/app/booth/programs/TojeongFlow.tsx'), /<HousingSave ctx=\{ctx\} image=\{made\.print\} \/>/)
   assert.doesNotMatch(code('src/app/booth/programs/tojeong-print.ts'), /qr/i)
 })
 

@@ -7,20 +7,20 @@
 //   → 결과(괘사 · 집 운 · 띠 칸 · 목판본 미리보기 — 디자인 고르기 없음) → 저장(SaveStep — 다른 포토부스처럼 인화 원판을 폰 저장 QR 로 · 4×6 인화).
 // 2026-12-07(최종 견적 16판) 사용자 결정: 주거복지 정책 이야기는 전부 뺐다 — 정책 고르기 · 정책 목록 · 폰 정책 안내(hp=) · 인화물 QR 없음.
 // 합성 사진을 못 받으면 찍은 사진으로 — 손님을 막지 않는다. 답은 결과를 만드는 데만 쓰고 저장하지 않는다.
+// 2026-12-08 3차: 모든 화면을 MOVE IN! · FAMILY! 와 같은 새 틀로(HousingScreens.tsx — 질문 HousingAsk · 촬영 HousingCapture · 만드는 중 HousingMaking · 결과 HousingResult · 인화 HousingSave).
 
-import { AlertTriangle, ArrowLeft, Armchair, Briefcase, Building2, Camera, Check, Hammer, KeyRound, RefreshCw, RotateCcw, ShieldCheck, Sprout, Wallet, type LucideIcon } from 'lucide-react'
+import { Armchair, Briefcase, Building2, Hammer, KeyRound, ShieldCheck, Sprout, Wallet, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
-  SITES, TOJEONG_QUESTIONS, localTojeongText, luckyOf, verseOf, ZODIACS, zodiacArt,
+  SITES, TOJEONG_QUESTIONS, localTojeongText, tojeongChoiceOf, luckyOf, verseOf, ZODIACS, zodiacArt,
   type TojeongAnswers, type TojeongKey, type TojeongText,
 } from '@/lib/booth/programs/housing-tojeong'
 import { PHOTO_PLANS } from '@/lib/kiosk/expansion/photo'
 import { readPhoto } from '@/app/kiosk/experience/expansion/read-photo'
 import { preloadVision } from '@/app/kiosk/experience/kx-vision'
 import { toRequestJpeg, type FlowCtx } from './flow'
-import { CaptureStep, SaveStep } from './PhotoFlow'
+import { HousingAsk, HousingCapture, HousingMaking, HousingResult, HousingSave } from './HousingScreens'
 import { loadTojeongPrintAssets, renderTojeongPrint } from './tojeong-print'
-import { PanelHead, Split, Stages, useElapsed } from './ui'
 import { loadImage } from './video'
 
 type Step = 'ask' | 'capture' | 'generating' | 'result' | 'save'
@@ -119,9 +119,9 @@ export function TojeongFlow({ ctx }: { ctx: FlowCtx }) {
 
   return (
     <>
-      {step === 'ask' && <AskStep index={q} answers={answers} onChoose={choose} onBack={back} onNext={forward} />}
+      {step === 'ask' && <AskStep ctx={ctx} index={q} answers={answers} onChoose={choose} onBack={back} onNext={forward} />}
       {step === 'capture' && (
-        <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={confirmShot} />
+        <HousingCapture ctx={ctx} shot={shots[0]} shotUrl={shotUrls[0]} setShot={(s) => setShot(0, s)} onNext={confirmShot} step={2} />
       )}
       {step === 'generating' && shots[0] && complete(answers) && (
         <Generate
@@ -131,39 +131,34 @@ export function TojeongFlow({ ctx }: { ctx: FlowCtx }) {
         />
       )}
       {step === 'result' && made && complete(answers) && (
-        <Split className="pg-result hp-result tj-result" visual={<div className="pg-print-preview"><img src={made.print} alt="인화될 우리 집 토정비결" width={600} height={900} /></div>}>
-          <PanelHead title={program.result.title} />
-          <section className="tj-verse" aria-label="올해 우리 집 괘">
-            <p className="tj-verse-hanja" lang="zh-Hant">{verseOf(answers).hanja}</p>
-            <p className="tj-verse-reading">{verseOf(answers).reading.replace(' ', ' · ')}</p>
-          </section>
-          <section className="hp-advice" aria-label="올해 우리 집 운">
-            <small>{made.engine === 'ai' ? 'AI가 푼 올해 우리 집 운' : '미리 써 둔 올해 우리 집 운'}</small>
-            <p>{made.text.fortune}</p>
-          </section>
-          <section className="tj-zodiac" aria-label="올해 나의 띠">
-            <img src={zodiacArt(answers.zodiac)} alt="" width={132} height={132} />
-            <div>
-              <small>올해 나의 띠</small>
-              <strong><b lang="zh-Hant">{ZODIACS[answers.zodiac].hanja}</b>{ZODIACS[answers.zodiac].label}</strong>
-              <p>{ZODIACS[answers.zodiac].line}</p>
+        <HousingResult
+          ctx={ctx} image={made.print} title={program.result.title}
+          back="처음부터" onBack={ctx.requestHome} next="인화하기" onNext={() => setStep('save')}
+        >
+          <section className="tj-hz-result" aria-label="올해 우리 집 괘 · 운 · 띠">
+            <p className="tj-hz-hanja" lang="zh-Hant">{verseOf(answers).hanja}</p>
+            <p className="tj-hz-reading">{verseOf(answers).reading.replace(' ', ' · ')}</p>
+            <p className="tj-hz-fortune">{made.text.fortune}</p>
+            <div className="tj-hz-zodiac">
+              <img src={zodiacArt(answers.zodiac)} alt="" width={96} height={96} />
+              <div>
+                <b><span lang="zh-Hant">{ZODIACS[answers.zodiac].hanja}</span> {ZODIACS[answers.zodiac].label}의 한 해</b>
+                <p>{ZODIACS[answers.zodiac].line}</p>
+              </div>
             </div>
           </section>
-          <div className="pg-actions">
-            <button type="button" className="pg-btn pg-btn--line" onClick={ctx.requestHome}><Camera size={20} />처음부터</button>
-            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>
-          </div>
-        </Split>
+        </HousingResult>
       )}
       {/* 저장 — 다른 포토부스처럼 인화 원판을 올려 폰 저장 QR(정책 안내 없음) */}
-      {step === 'save' && made && <SaveStep ctx={ctx} image={made.print} />}
+      {step === 'save' && made && <HousingSave ctx={ctx} image={made.print} />}
     </>
   )
 }
 
 // ───────────────────────── 질문(한 화면에 하나) ─────────────────────────
 
-function AskStep({ index, answers, onChoose, onBack, onNext }: {
+function AskStep({ ctx, index, answers, onChoose, onBack, onNext }: {
+  ctx: FlowCtx
   index: number
   answers: Partial<TojeongAnswers>
   onChoose: (key: TojeongKey, id: string) => void
@@ -171,40 +166,21 @@ function AskStep({ index, answers, onChoose, onBack, onNext }: {
   onNext: () => void
 }) {
   const question = TOJEONG_QUESTIONS[index]
-  const picked = answers[question.key]
+  const last = index === TOJEONG_QUESTIONS.length - 1
+  // 띠는 한자 칸, 그림이 있으면 그림 칸, 나머지는 글 칸(아이콘이 있으면 번호 대신)
+  const look = question.choices.some((c) => c.glyph) ? 'glyph' : question.choices.every((c) => c.image) ? 'tile' : 'card'
   return (
-    <Split
-      className="hp-ask tj-ask"
-      visual={
-        <div className="hp-choices" data-count={question.choices.length} data-key={question.key} role="radiogroup" aria-label={question.title.replace('\n', ' ')}>
-          {question.choices.map((c) => {
-            const Icon = c.icon ? ICONS[c.icon] : null
-            const on = picked === c.id
-            return (
-              <button key={c.id} type="button" role="radio" aria-checked={on} className={`hp-choice${c.image ? ' hp-choice--art' : ''}${c.glyph ? ' tj-choice--glyph' : ''}`} onClick={() => onChoose(question.key, c.id)}>
-                {c.glyph ? <span className="tj-glyph" lang="zh-Hant" aria-hidden="true">{c.glyph}</span>
-                  : c.image ? <img src={c.image} alt="" aria-hidden="true" />
-                  : Icon ? <span className="hp-choice-icon" aria-hidden="true"><Icon size={56} strokeWidth={1.8} /></span> : null}
-                <span className="hp-choice-label">{c.label}{c.sub && <small>{c.sub}</small>}</span>
-                {on && <span className="hp-choice-check" aria-hidden="true"><Check size={22} strokeWidth={3} /></span>}
-              </button>
-            )
-          })}
-        </div>
-      }
-    >
-      <PanelHead title={question.title} sub={question.sub} />
-      <div className="hp-progress-row">
-        <ol className="hp-progress" aria-hidden="true">
-          {TOJEONG_QUESTIONS.map((x, i) => <li key={x.key} data-state={i < index ? 'done' : i === index ? 'active' : 'todo'} />)}
-        </ol>
-        <p className="hp-count"><b>{index + 1}</b><span>/ {TOJEONG_QUESTIONS.length}</span></p>
-      </div>
-      <div className="pg-actions">
-        <button type="button" className="pg-btn pg-btn--line" onClick={onBack}><ArrowLeft size={20} />{index === 0 ? '처음으로' : '이전'}</button>
-        <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" disabled={!picked} onClick={onNext}>{index === TOJEONG_QUESTIONS.length - 1 ? '촬영하러 가기' : '다음'}<span aria-hidden="true">→</span></button>
-      </div>
-    </Split>
+    <HousingAsk
+      ctx={ctx} step={1} count={`${index + 1} / ${TOJEONG_QUESTIONS.length}`} title={question.title} sub={question.sub ?? (look === 'card' ? '하나만 골라 주세요' : undefined)}
+      look={look}
+      items={question.choices.map((c) => {
+        const Icon = c.icon ? ICONS[c.icon] : null
+        return { id: c.id, label: c.label, sub: c.sub, image: c.image, glyph: c.glyph, icon: Icon && question.key !== 'concern' ? <Icon size={44} strokeWidth={1.8} /> : undefined }
+      })}
+      picked={answers[question.key]} onPick={(id) => onChoose(question.key, id)}
+      back={index === 0 ? '처음으로' : '이전'} onBack={onBack}
+      next={last ? '이 터로' : '다음'} onNext={onNext}
+    />
   )
 }
 
@@ -224,7 +200,6 @@ function Generate({ ctx, answers, shot, shotUrl, reading, scene, onDone, onBack 
   const [stage, setStage] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const elapsed = useElapsed(!error)
   const doneRef = useRef(onDone)
   doneRef.current = onDone
 
@@ -274,27 +249,13 @@ function Generate({ ctx, answers, shot, shotUrl, reading, scene, onDone, onBack 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt])
 
-  if (error) {
-    return (
-      <Split className="pg-generating pg-generating--error" visual={<figure className="pg-photo-frame"><img src={shotUrl} alt="촬영한 사진" /></figure>}>
-        <div className="pg-error-icon" aria-hidden="true"><AlertTriangle size={44} /></div>
-        <PanelHead title="잠시 문제가 생겼어요" sub="촬영한 사진과 고른 답은 그대로예요" />
-        <p className="pg-error-text" role="alert">{error}</p>
-        <div className="pg-stack">
-          <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setAttempt((n) => n + 1)}><RefreshCw size={20} />다시 만들기</button>
-          <button type="button" className="pg-btn pg-btn--line pg-btn--wide" onClick={onBack}><RotateCcw size={20} />다시 촬영</button>
-          <button type="button" className="pg-btn pg-btn--line pg-btn--wide" onClick={ctx.home}>체험 마치기</button>
-        </div>
-      </Split>
-    )
-  }
+  // 명당 그림을 왼쪽 사진 자리에 — 고른 터에 우리 집을 세우는 중(목업 06). 바탕은 찍은 사진을 흐리게
   return (
-    <Split className="pg-generating hp-generating" visual={<div className="pg-scan"><figure className="pg-photo-frame"><img src={shotUrl} alt="촬영한 사진" /></figure><i aria-hidden="true" /></div>}>
-      <PanelHead title={program.generating.title} sub={program.generating.sub} />
-      <div className="hp-wait" role="status" aria-live="polite">
-        <p className="hp-elapsed">{elapsed}<span>초</span></p>
-      </div>
-      <Stages labels={program.generating.stages} active={stage} />
-    </Split>
+    <HousingMaking
+      ctx={ctx} step={3} bg={shotUrl} thumb={tojeongChoiceOf('site', answers.site)?.image}
+      title={'올해 우리 집 괘를\n짓는 중이에요'} sub={`${SITES[answers.site].label} 명당에 우리 집을 세우고 있어요`}
+      stages={program.generating.stages} active={stage} expect={25}
+      error={error} onRetry={() => setAttempt((n) => n + 1)} onRetake={onBack}
+    />
   )
 }

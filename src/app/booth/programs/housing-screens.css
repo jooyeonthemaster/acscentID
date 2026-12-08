@@ -1,14 +1,21 @@
-/* 주거복지대전 MOVE IN! · FAMILY! 촬영 · 인화 화면(2026-12-08 2차, HousingScreens.tsx · 목업 「4_부스화면UI_개선안」).
-   두 화면 모두 무대(.pg-stage 1280×720, transform 이 있어 position:fixed 가 무대 기준) 전체를 덮는다 — 위 막대(.pg-top)는 아래에 깔려 보이지 않는다.
-   창(.pg-modal z 20) 보다 아래(z 10). 색은 프로그램마다 하나(--hzs-accent), 활자는 인화물과 같다(워드마크 Bodoni · 글 Wanted Sans · 제목 마루부리). */
+/* 주거복지대전 부스 3종(토정비결 · MOVE IN! · FAMILY!) 화면 — HousingScreens.tsx.
+   2026-12-08 2차: 촬영 · 인화(목업 「4_부스화면UI_개선안」). 2026-12-08 3차(사용자: 「이 UI 가 마음에 든다 — 모든 단계를 여기에 맞춰」,
+   목업 design-review/housing-screens-v4-20261208): 시작 · 고르기 · 만드는 중 · 결과도 같은 틀로.
+   모든 화면이 무대(.pg-stage 1280×720, transform 이 있어 position:fixed 가 무대 기준) 전체를 덮는다 — 위 막대(.pg-top)는 아래에 깔려 보이지 않는다.
+   창(.pg-modal z 20) 보다 아래(z 10). 밝은 화면 크림 #F3EFE7 · 어두운 화면(카메라 · 만드는 중) 먹 #1B1D20.
+   색은 프로그램마다 하나(--hzs-accent), 활자 Wanted Sans · 워드마크 Bodoni(토정비결은 한자 hz-chiron). 앞으로 버튼은 고정 자리(x 971 · y 611 · 260×64). */
 
 .pg[data-program='housing-movein'] { --hzs-accent: #1e2d4a; }
 .pg[data-program='housing-family'] { --hzs-accent: #1c3fa8; }
+.pg[data-program='housing-tojeong'] { --hzs-accent: #c0391f; }
 
-.pg .hzs-cap, .pg .hzs-save {
+.pg .hzs-cap, .pg .hzs-save, .pg .hzs-screen {
   position: fixed; inset: 0; z-index: 10; overflow: hidden;
   font-family: 'hz-wanted', 'Pretendard', 'Apple SD Gothic Neo', sans-serif; letter-spacing: -0.01em;
 }
+.pg .hzs-light { background: #f3efe7; color: #17181c; }
+.pg .hzs-dark { background: #1b1d20; color: #fff; }
+.pg :where(.hzs-screen, .hzs-save) :where(h1, h2, p, ol, ul) { margin: 0; }
 
 /* ── 위 줄(두 화면 같은 자리) — 워드마크 · 단계 알약 3개(지금만 흰색) · 처음으로 ── */
 .pg .hzs-top { position: absolute; left: 0; right: 0; top: 0; z-index: 4; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 88px; padding: 0 40px; color: #fff; }
@@ -17,7 +24,12 @@
 .pg .hzs-pills li { height: 40px; padding: 0 18px; border-radius: 999px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.2); color: #fff; font-size: 17px; font-weight: 600; white-space: nowrap; }
 .pg .hzs-pills li[data-on] { background: #fff; color: #111; font-weight: 800; }
 .pg .hzs-home { justify-self: end; height: 48px; padding: 0 22px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.85); background: rgba(0, 0, 0, 0.12); color: #fff; font-size: 18px; font-weight: 700; }
-.pg .hzs-top[data-dark] .hzs-pills li { background: rgba(255, 255, 255, 0.16); }
+.pg .hzs-top[data-dark] .hzs-pills li:not([data-on]) { background: rgba(255, 255, 255, 0.16); }
+.pg .hzs-word:lang(zh-Hant) { font-family: 'hz-chiron', serif; font-weight: 700; letter-spacing: 0.3em; }
+.pg :is(.hzs-light, .hzs-save) .hzs-top { color: #17181c; }
+.pg :is(.hzs-light, .hzs-save) .hzs-pills li { background: rgba(23, 24, 28, 0.08); color: #4a4a4a; }
+.pg :is(.hzs-light, .hzs-save) .hzs-pills li[data-on] { background: var(--hzs-accent); color: #fff; }
+.pg :is(.hzs-light, .hzs-save) .hzs-home { border-color: #17181c; background: transparent; color: #17181c; }
 
 /* ── 촬영 ── */
 .pg .hzs-cap { background: #1b1d20; color: #fff; }
@@ -70,10 +82,6 @@
 
 /* ── 인화 ── */
 .pg .hzs-save { background: #f3efe7; color: #17181c; }
-.pg .hzs-save .hzs-top { color: #17181c; }
-.pg .hzs-save .hzs-pills li { background: rgba(23, 24, 28, 0.08); color: #4a4a4a; }
-.pg .hzs-save .hzs-pills li[data-on] { background: var(--hzs-accent); color: #fff; }
-.pg .hzs-save .hzs-home { border-color: #17181c; background: transparent; color: #17181c; }
 .pg .hzs-print { position: absolute; left: 96px; top: 104px; margin: 0; width: 392px; height: 588px; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.05), 0 18px 40px rgba(40, 30, 15, 0.22); background: #fff; }
 .pg .hzs-print img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pg .hzs-side { position: absolute; left: 576px; right: 72px; top: 132px; display: grid; justify-items: start; align-content: start; }
@@ -92,3 +100,123 @@
 .pg .hzs-qr-text small { font-size: 20px; font-weight: 500; color: #4a4a4a; }
 .pg .hzs-qr-text .hzs-btn { border-color: #17181c; background: transparent; color: #17181c; }
 .pg .hzs-again { margin-top: 34px; height: 60px; padding: 0 30px; border-color: #17181c; background: transparent; color: #17181c; font-size: 21px; }
+
+/* ═══ 3차(2026-12-08) — 시작 · 고르기 · 만드는 중 · 결과 ═══ */
+
+/* 밝은 화면의 테 단추는 먹 테 */
+.pg .hzs-light .hzs-btn:not(.hzs-btn--solid) { border-color: #17181c; background: transparent; color: #17181c; }
+.pg .hzs-btn--solid:disabled { opacity: 0.35; }
+.pg .hzs-next span { font-weight: 600; }
+/* 뒤로(테 단추) — 앞으로와 같은 줄 왼쪽 */
+.pg .hzs-back { position: absolute; left: 40px; top: 611px; z-index: 3; height: 64px; padding: 0 28px; font-size: 21px; }
+.pg .hzs-back--side { left: 576px; }
+
+/* 흰 종이 한 장(인화물 견본 · 만드는 중 사진) */
+.pg .hzs-paper { position: absolute; margin: 0; background: #fff; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.05), 0 18px 40px rgba(40, 30, 15, 0.22); overflow: hidden; }
+.pg .hzs-paper img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* ── 시작 ── */
+.pg .hzs-start-prints .hzs-paper { width: 330px; height: 495px; }
+.pg .hzs-start-prints .hzs-paper[data-i='0'] { left: 70px; top: 132px; transform: rotate(-3deg); }
+.pg .hzs-start-prints .hzs-paper[data-i='1'] { left: 300px; top: 112px; transform: rotate(2.5deg); }
+.pg .hzs-start-text { position: absolute; left: 700px; right: 56px; top: 150px; }
+.pg .hzs-eyebrow { font-size: 20px; font-weight: 700; letter-spacing: 0.12em; color: var(--hzs-accent); }
+.pg .hzs-start-text h1 { margin-top: 14px; font-size: 62px; font-weight: 800; line-height: 1.12; letter-spacing: -0.03em; word-break: keep-all; }
+.pg .hzs-start-text[data-small] h1 { font-size: 54px; }
+.pg .hzs-start-text h1 span { display: block; }
+.pg .hzs-start-sub { margin-top: 12px; font-size: 24px; font-weight: 500; line-height: 1.4; color: #4a4a4a; word-break: keep-all; }
+.pg .hzs-how { display: flex; align-items: center; margin-top: 34px; padding: 0; list-style: none; font-size: 20px; font-weight: 700; white-space: nowrap; }
+.pg .hzs-how li { display: flex; align-items: center; }
+.pg .hzs-how li + li::before { content: ''; width: 22px; height: 2px; margin: 0 10px; background: #bdb5a6; }
+.pg .hzs-how b { display: inline-grid; place-items: center; width: 34px; height: 34px; margin-right: 10px; border-radius: 50%; background: var(--hzs-accent); color: #fff; font-size: 17px; font-weight: 800; }
+.pg .hzs-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; padding: 0; list-style: none; }
+.pg .hzs-chips li { height: 40px; padding: 0 16px; border-radius: 99px; display: grid; place-items: center; background: rgba(23, 24, 28, 0.07); font-size: 18px; font-weight: 600; color: #2b2b2b; }
+
+/* ── 고르기 ── */
+.pg .hzs-ask-head { position: absolute; left: 40px; right: 40px; top: 100px; display: flex; align-items: flex-end; gap: 22px; }
+.pg .hzs-ask-count { padding-bottom: 12px; font-size: 22px; font-weight: 800; color: var(--hzs-accent); white-space: nowrap; }
+.pg .hzs-ask-head h2 { font-size: 52px; font-weight: 800; line-height: 1.12; letter-spacing: -0.03em; white-space: nowrap; }
+.pg .hzs-ask-head p { margin: 0 0 10px auto; font-size: 22px; font-weight: 500; color: #4a4a4a; text-align: right; word-break: keep-all; }
+.pg .hzs-grid { position: absolute; left: 40px; right: 40px; top: 206px; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 16px 24px; }
+.pg .hzs-choice { position: relative; flex: none; width: 384px; height: 180px; padding: 0; border: 0; border-radius: 18px; overflow: hidden; background: #fff; color: #17181c; font-family: inherit; text-align: left; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.05), 0 6px 16px rgba(40, 30, 15, 0.08); transition: box-shadow 0.15s; }
+.pg .hzs-choice[aria-checked='true'] { box-shadow: 0 0 0 6px var(--hzs-accent); }
+.pg .hzs-check { position: absolute; right: 12px; top: 12px; z-index: 2; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--hzs-accent); color: #fff; }
+/* 그림 칸 — 아래 이름 · 한 줄(그림 위 어둡게) */
+.pg .hzs-grid[data-look='tile'] .hzs-choice img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; }
+.pg .hzs-choice-lab { position: absolute; left: 0; right: 0; bottom: 0; display: grid; padding: 40px 18px 14px; background: linear-gradient(0deg, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0)); color: #fff; }
+.pg .hzs-choice-lab b { font-size: 24px; font-weight: 800; }
+.pg .hzs-choice-lab small { font-size: 17px; font-weight: 500; opacity: 0.92; }
+/* 글 칸 — 번호(또는 그림 글자) · 이름 · 한 줄 */
+.pg .hzs-grid[data-look='card'] { gap: 20px 24px; }
+.pg .hzs-grid[data-look='card'] .hzs-choice { height: 176px; display: flex; flex-direction: column; justify-content: center; padding: 0 26px; }
+.pg .hzs-grid[data-look='card'] .hzs-choice b { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+.pg .hzs-grid[data-look='card'] .hzs-choice small { margin-top: 4px; font-size: 18px; font-weight: 500; color: #4a4a4a; }
+.pg .hzs-choice-no { margin-bottom: 6px; font-size: 20px; font-weight: 800; color: var(--hzs-accent); }
+.pg .hzs-choice-icon { margin-bottom: 10px; color: var(--hzs-accent); line-height: 0; }
+/* 띠 — 한자 6칸 × 2줄 */
+.pg .hzs-grid[data-look='glyph'] { gap: 18px 16px; }
+.pg .hzs-grid[data-look='glyph'] .hzs-choice { width: calc((100% - 80px) / 6); height: 176px; display: grid; place-content: center; justify-items: center; text-align: center; }
+.pg .hzs-glyph { font-family: 'hz-chiron', serif; font-weight: 700; font-size: 70px; line-height: 1; color: #17181c; }
+.pg .hzs-choice[aria-checked='true'] .hzs-glyph { color: var(--hzs-accent); }
+.pg .hzs-grid[data-look='glyph'] .hzs-choice b { margin-top: 12px; font-size: 22px; font-weight: 800; }
+
+/* ── 만드는 중 ── */
+.pg .hzs-making-bg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(28px) saturate(0.9); transform: scaleX(1); }
+.pg .hzs-making-shade { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.25); }
+.pg .hzs-making-shade::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.15) 26%, rgba(0, 0, 0, 0) 44%), linear-gradient(0deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 32%); }
+.pg .hzs-making-thumb { left: 96px; top: 150px; width: 300px; height: 420px; transform: rotate(-2deg); background: #000; }
+.pg .hzs-making-thumb img { opacity: 0.92; }
+.pg .hzs-making-thumb i { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: #fff; box-shadow: 0 0 18px 4px rgba(255, 255, 255, 0.7); animation: hzs-scan 2.4s ease-in-out infinite alternate; }
+@keyframes hzs-scan { from { top: 6%; } to { top: 94%; } }
+.pg .hzs-making-text { position: absolute; left: 470px; right: 80px; top: 190px; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.25); }
+.pg .hzs-making-text h2 { font-size: 60px; font-weight: 800; line-height: 1.12; letter-spacing: -0.03em; word-break: keep-all; }
+.pg .hzs-making-text h2 span { display: block; }
+.pg .hzs-making-sub { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 24px; font-weight: 500; line-height: 1.4; color: rgba(255, 255, 255, 0.92); word-break: keep-all; }
+.pg .hzs-making-note { margin-top: 10px; font-size: 20px; color: rgba(255, 255, 255, 0.75); }
+.pg .hzs-bar--dark { margin-top: 40px; color: rgba(255, 255, 255, 0.9); }
+.pg .hzs-bar--dark::before { background: rgba(255, 255, 255, 0.25); }
+.pg .hzs-bar--dark i { background: #fff; transition: width 0.25s linear; }
+/* 어두운 화면의 앞으로(다시 만들기)는 흰 단추 — 짙은 프로그램 색(남색)은 흐린 사진 위에서 안 보였다 */
+.pg .hzs-making .hzs-btn--solid { border-color: #fff; background: #fff; color: #111; }
+.pg .hzs-stages { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; padding: 0; list-style: none; text-shadow: none; }
+.pg .hzs-stages li { height: 44px; padding: 0 18px; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, 0.16); color: rgba(255, 255, 255, 0.75); font-size: 18px; font-weight: 700; }
+.pg .hzs-stages li[data-state='done'] { background: rgba(61, 220, 132, 0.9); color: #0b2a17; }
+.pg .hzs-stages li[data-state='on'] { background: #fff; color: #111; }
+.pg .hzs-making-notice { position: absolute; left: 260px; right: 300px; bottom: 34px; text-align: center; font-size: 19px; color: rgba(255, 255, 255, 0.85); }
+
+/* ── 결과 ── */
+.pg .hzs-result-text { position: absolute; left: 576px; right: 56px; top: 124px; }
+.pg .hzs-result-text h2 { font-size: 56px; font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; word-break: keep-all; }
+.pg .hzs-result-text .hzs-side-sub { margin-top: 12px; }
+.pg .hzs-result-note { margin-top: 12px; font-size: 18px; font-weight: 500; color: #4a4a4a; word-break: keep-all; }
+.pg .hzs-designs { position: absolute; left: 576px; top: 300px; display: flex; gap: 24px; }
+.pg .hzs-design { position: relative; width: 212px; height: 282px; padding: 0; border: 0; border-radius: 18px; background: #fff; color: #17181c; font-family: inherit; box-shadow: 0 6px 16px rgba(40, 30, 15, 0.08); }
+.pg .hzs-design[aria-checked='true'] { box-shadow: 0 0 0 5px var(--hzs-accent); }
+.pg .hzs-design img { position: absolute; left: 31px; top: 18px; width: 150px; height: 225px; object-fit: cover; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12); }
+.pg .hzs-design b { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 20px; font-weight: 800; }
+
+/* 토정비결 결과 — 괘(한자 큰 글) · 읽기 · 올해 우리 집 운 · 띠 칸 */
+.pg .tj-hz-result { position: absolute; left: 576px; right: 56px; top: 210px; }
+.pg .tj-hz-hanja { font-family: 'hz-chiron', serif; font-weight: 700; font-size: 64px; line-height: 1; letter-spacing: 0.06em; color: var(--hzs-accent); white-space: nowrap; }
+.pg .tj-hz-reading { margin-top: 12px; font-size: 24px; font-weight: 700; }
+.pg .tj-hz-fortune { margin-top: 16px; font-size: 23px; font-weight: 500; line-height: 1.5; color: #2b2b2b; word-break: keep-all; }
+.pg .tj-hz-zodiac { display: flex; align-items: center; gap: 18px; margin-top: 22px; padding: 14px 18px; border-radius: 18px; background: #fff; box-shadow: 0 6px 16px rgba(40, 30, 15, 0.08); }
+.pg .tj-hz-zodiac img { flex: none; width: 96px; height: 96px; object-fit: cover; border-radius: 12px; }
+.pg .tj-hz-zodiac b { font-size: 24px; font-weight: 800; }
+.pg .tj-hz-zodiac b span { font-family: 'hz-chiron', serif; color: var(--hzs-accent); }
+.pg .tj-hz-zodiac p { margin-top: 6px; font-size: 19px; line-height: 1.4; color: #4a4a4a; word-break: keep-all; }
+/* 글 칸이 셋뿐(나이대)이면 두 줄 높이로 — 아래가 비지 않게 */
+.pg .hzs-grid[data-look='card'][data-count='3'] .hzs-choice { height: 372px; justify-content: flex-end; padding-bottom: 34px; }
+.pg .hzs-grid[data-look='card'][data-count='3'] .hzs-choice-icon { margin-bottom: auto; padding-top: 40px; }
+.pg .hzs-grid[data-look='card'][data-count='3'] .hzs-choice-icon svg { width: 96px; height: 96px; }
+.pg .hzs-grid[data-look='card'][data-count='3'] .hzs-choice b { font-size: 34px; }
+.pg .hzs-grid[data-look='card'][data-count='3'] .hzs-choice small { font-size: 22px; }
+
+/* 창(체험을 마칠까요? · 도움말 · 다시 찍어 주세요 · 그만 쉴까요?) — 새 화면과 같은 둥근 크림 판 · 알약 단추.
+   housing-theme.css(각진 종이)보다 앞에 실릴 수 있어 .pg 를 두 번 써서 앞선다 */
+.pg.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) :is(.pg-modal > *, .pg-modal-card) { border-radius: 24px; background: #f3efe7; color: #17181c; font-family: 'hz-wanted', 'Pretendard', sans-serif; }
+.pg.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-modal-card h3 { font-family: 'hz-wanted', 'Pretendard', sans-serif; font-weight: 800; letter-spacing: -0.03em; color: #17181c; }
+.pg.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-modal .pg-btn { border-radius: 999px; font-family: 'hz-wanted', 'Pretendard', sans-serif; font-weight: 800; }
+.pg.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-modal .pg-btn--accent { background: var(--hzs-accent); border-color: var(--hzs-accent); color: #fff; }
+.pg.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-modal .pg-btn--line { border: 2px solid #17181c; color: #17181c; background: transparent; }
+.pg.pg:is([data-program='housing-tojeong'], [data-program='housing-movein'], [data-program='housing-family']) .pg-help svg { color: var(--hzs-accent); }

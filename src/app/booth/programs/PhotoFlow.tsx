@@ -24,7 +24,7 @@ import { FUNGROUND_SITE, fungroundWebcamOnly, isFungroundSite } from '@/lib/fung
 import { FgeOptions, FgeResult, useFgEditorial, type FgeArt } from './funground-editorial'
 import { FgPrintOverlay } from '@/components/funground/FgResultSheet'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
-import { HousingCapture, HousingSave } from './HousingScreens'
+import { HousingAsk, HousingCapture, HousingMaking, HousingResult, HousingSave } from './HousingScreens'
 
 type Step = 'capture' | 'options' | 'generating' | 'result' | 'save'
 type Shot = HTMLCanvasElement | HTMLImageElement
@@ -90,7 +90,16 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
           onRetake={() => setStep('capture')} onGo={() => setStep('generating')}
         />
       )}
-      {step === 'options' && !fge && (
+      {/* MOVE IN! — 고르기 · 만드는 중 · 결과도 새 틀(2026-12-08 3차, HousingScreens.tsx) */}
+      {step === 'options' && !fge && program.id === 'housing-movein' && (
+        <HousingAsk
+          ctx={ctx} step={2} title={program.options.title} sub="고른 집 배경에 모두를 그대로 옮겨요" look="tile"
+          items={program.options.groups[0].options.map((o) => ({ id: o.id, label: o.label, sub: o.sub, image: o.image }))}
+          picked={choices.home} onPick={(id) => setChoices((c) => ({ ...c, home: id }))}
+          back="다시 찍기" onBack={() => setStep('capture')} next="이 집으로 입주" onNext={() => setStep('generating')}
+        />
+      )}
+      {step === 'options' && !fge && program.id !== 'housing-movein' && (
         <Split
           className="pg-options"
           visual={<ShotsVisual urls={shotUrls} program={program.id} />}
@@ -129,7 +138,16 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
           printable={{ image: result.prints[design], label: '꿈의 직업 포토', fileName: 'funground-dream', printer: 'photo', withQr: printWithQr }}
         />
       )}
-      {step === 'result' && result && !fge && (
+      {step === 'result' && result && !fge && program.id === 'housing-movein' && (
+        <HousingResult
+          ctx={ctx} image={result.prints[design]} title={program.result.title} sub="인화할 디자인을 골라 주세요"
+          note={result.comment ? `“${result.comment}”` : undefined}
+          designs={result.prints.map((src, i) => ({ src, label: program.designs[i] }))} design={design} onDesign={(i) => setDesign(i as 0 | 1)}
+          back="다시 찍기" onBack={() => { setResult(null); shots.forEach((_, i) => setShot(i, null)); setStep('capture') }}
+          next="이 디자인으로 인화" onNext={() => setStep('save')}
+        />
+      )}
+      {step === 'result' && result && !fge && program.id !== 'housing-movein' && (
         <Split className="pg-result" visual={<PrintPreview src={result.prints[design]} />}>
           <PanelHead title={program.result.title} sub={program.result.sub} />
           {result.comment && <p className="pg-comment"><span aria-hidden="true">“</span>{result.comment}<span aria-hidden="true">”</span></p>}
@@ -500,6 +518,15 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt])
 
+  if (program.id === 'housing-movein') {
+    return (
+      <HousingMaking
+        ctx={ctx} bg={shotUrls[0]} title="새 집에 입주하는 중이에요" sub={program.generating.sub}
+        stages={program.generating.stages} active={stage} expect={15}
+        error={error} onRetry={() => setAttempt((n) => n + 1)} onRetake={onStyle} retakeLabel="집 다시 고르기"
+      />
+    )
+  }
   if (error) {
     return (
       <Split className="pg-generating pg-generating--error" visual={<ShotsVisual urls={shotUrls} program={program.id} />}>

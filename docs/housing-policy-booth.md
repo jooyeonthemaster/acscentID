@@ -119,6 +119,19 @@
 - 그림: FAMILY! 첫 화면 예시 `public/assets/booth-programs/housing-family.webp` 를 새 인화 두 장으로, 데모 카드 `tojeong.webp` · `movein.webp` · `family.webp`(첫 화면) · `room.webp` · `print-movein.webp` · `print-family.webp` · `tojeong-robot.webp`(같은 자리 x 157 · y 209 · 327×184)를 새 화면으로 다시 만들었다. 카드 색(`housing-demo.ts`)과 운영 카드 색(`catalog.ts` MOVE IN! · 토정비결)도 프로그램 색으로.
 - 12-08 사용자 지시: MOVE IN! 첫 화면 예시 `housing-movein.webp`(열쇠 든 AI 가족 그림 — 오려 붙이기와 안 맞음)를 새 인화 견본 두 장(한옥 · 입주 기념 액자 + 전원주택 · 표지, 가상 인물 오려 붙이기)으로, 데모 카드 `movein.webp` 도 다시. FAMILY! 만드는 중 「2026 → 2036, 우리 가족을 만나러 가요」는 30px 에서 「요」만 줄이 넘어가 28px · 줄바꿈 없음으로.
 
+### 모든 단계를 새 촬영 · 인화 화면 틀로 — 4종 (2026-12-08 밤 3차, 사용자 지시)
+사용자: 「이 촬영 · 인화 화면 UI 가 마음에 든다 — 다른 단계도 모두 여기에 맞춰」 → 목업(`design-review/housing-screens-v4-20261208/`, 「좋네. 이대로」) → 코드.
+- **부스 3종(토정비결 · MOVE IN! · FAMILY!)** — 시작부터 인화까지 모두 무대 전체를 덮는 `HousingScreens.tsx` 화면(`housing-screens.css` `.hzs-*`): 크림 #F3EFE7 · 흰 둥근 칸 · 알약 단추 · Wanted Sans 굵은 제목 · Bodoni 워드마크(토정비결은 한자 `土亭秘訣`) · 위 줄 단계 알약 · 앞으로 버튼 고정 자리(x 971 · y 611).
+  - `HousingStart`(ProgramApp, `HOUSING_SCREENS`) — 왼쪽 인화물 견본 두 장(`public/assets/booth-programs/housing/booth-housing-start-*.webp`) · 머리말 · 제목 · 세 단계 · 알약, 위 오른쪽 도움말.
+  - `HousingAsk` — 토정비결 질문 5개(띠는 한자 6칸 × 2, 그림은 3칸, 글은 3칸 · 나이대 셋은 큰 칸) · MOVE IN! 우리 집 6칸.
+  - `HousingMaking` — 찍은 사진을 흐리게 깐 어두운 화면 · 왼쪽 사진(토정비결은 고른 명당 그림) · 진행 막대(보통 걸리는 시간 MOVE IN! 15초 · 토정비결 25초 · FAMILY! 40초로 채우고 95%에서 멈춤) · 단계 알약. 오류도 같은 화면(다시 만들기 · 다시 촬영).
+  - `HousingResult` — 왼쪽 인화 원판 크게 · 오른쪽 디자인 카드 두 장(MOVE IN! · FAMILY!) 또는 괘 · 집 운 · 띠 칸(토정비결).
+  - 토정비결도 촬영 · 인화를 MOVE IN! · FAMILY! 와 같은 `HousingCapture`(단계 2) · `HousingSave` 로. 창(처음으로 · 도움말)도 둥근 크림 판.
+  - 다른 프로그램 화면은 그대로 — PhotoFlow 는 `program.id === 'housing-movein'` 일 때만 새 화면.
+- **ROOM!(키오스크)** — 공용 부품(ExpansionFrame 등)은 그대로 두고 `housing-room.css` 끝의 「3차」 묶음으로 겉만: 위 줄 `R O O M` · 처음으로 알약 · 도움말, 「이전」은 아래 왼쪽 알약, 그림이 칸을 채우는 둥근 선택 칸, 블렌딩 대기는 그림을 화면 가득 어둡게, 결과는 향료마다 흰 칸. 질문 번호 「1 / 7」을 다시 넣었다(목업대로 — 12-02 에 뺐던 것).
+  - 스크롤 없이 한 화면: 560×996 · 600×1067 · 622×996 · 622×900 모두 결과 · 질문 7개 넘침 0(그림 칸 높이를 화면 높이로 묶음).
+- 검증: tsc · eslint · `test:housing-tojeong` 통과(저장 화면 검사를 HousingSave 로). 돈 드는 API 를 가로챈 실제 화면 캡처 — `design-review/housing-screens-v4-20261208/after/`.
+
 ### 인화 · 촬영 · 인화 화면 다시 디자인 2차 — MOVE IN! · FAMILY! (2026-12-08 2차, 사용자 지시 「포토부스 인화 3종 + 촬영 · 인화 화면」)
 - 목업 `~/Downloads/포토부스_리디자인_목업/`(1 MOVE IN! · 2 FAMILY! · 4 부스 화면 UI, 600×900 → 원판 ×2). 1차(아래 절)가 여전히 장식이 많다 → **사진이 주인공, 글자는 작은 제호 + 큰 숫자 하나**. 행사명 · 기관 로고 · 목업 맨 아래 「2026 주거복지대전 · AI 체험존」 줄은 넣지 않는다.
 - 공통(`housing-print-kit.ts`): 글 단계 3개 안 · #4a4a4a 보다 연한 글 없음 · 줄 2px 이상 그대로. 새 「인화 톤」 `printTone(ctx, x, y, w, h, TONES.<이름>)` — 사진 칸만 복사해 ctx.filter(채도 · 대비 · 세피아 · 밝기 · 흑백)로 다시 그리고 입자. `TONES` editorial(MOVE IN! ①) · nameplate(②) · mono(FAMILY! ①) · studio(②) · hanji(토정비결). 글꼴 `BY_PROGRAM`: MOVE IN! Bodoni Moda · 마루부리 · Wanted Sans · 나눔손글씨 펜, FAMILY! Wanted Sans · Bodoni Moda · 마루부리.

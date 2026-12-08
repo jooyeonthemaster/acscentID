@@ -32,6 +32,7 @@ import { ReadingFlow } from './ReadingFlow'
 import { PolicyFlow } from './PolicyFlow'
 import { FamilyFlow } from './FamilyFlow'
 import { TojeongFlow } from './TojeongFlow'
+import { HOUSING_SCREENS, HousingStart } from './HousingScreens'
 import { Modal, PlainText, QuietText, Wordmark, BookCover } from './ui'
 import { AsvStart, AsvTopBar } from './AsvParts'
 import { FgeStart, FgeTopBar, useFgEditorial } from './funground-editorial'
@@ -199,7 +200,7 @@ export function ProgramApp({ id, demo }: { id: ProgramId; demo: boolean }) {
           : fge ? <FgeTopBar step={screen === 'start' ? 1 : screen === 'pass' ? 2 : step} onHome={requestHome} />
             : <TopBar program={program} screen={screen} step={step} onHome={requestHome} onHelp={() => setHelp(true)} />}
         <main className="pg-body"><PlainText.Provider value={Boolean(plan)}><QuietText.Provider value={Boolean(program.quiet)}>
-          {screen === 'start' && (later ? <LaterStart program={program} onStart={start} /> : cheese ? <CheeseStart program={program} onStart={start} /> : program.kind === 'strip' ? <AsvStart program={program} onStart={start} /> : fge ? <FgeStart program={program} art={fge} onStart={start} /> : <StartScreen program={program} onStart={start} plain={Boolean(plan)} quiet={Boolean(program.quiet)} />)}
+          {screen === 'start' && (later ? <LaterStart program={program} onStart={start} /> : cheese ? <CheeseStart program={program} onStart={start} /> : program.kind === 'strip' ? <AsvStart program={program} onStart={start} /> : fge ? <FgeStart program={program} art={fge} onStart={start} /> : HOUSING_SCREENS.has(program.id) ? <HousingStart program={program} onStart={start} onHelp={() => setHelp(true)} /> : <StartScreen program={program} onStart={start} plain={Boolean(plan)} quiet={Boolean(program.quiet)} />)}
           {screen === 'pass' && <PassScreen onBack={home} onTicket={(t) => { ticketRef.current = t; setScreen('flow') }} />}
           {screen === 'flow' && (
             cheese ? <CheeseFlow key={session} ctx={ctx} />

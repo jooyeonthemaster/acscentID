@@ -1,19 +1,19 @@
 'use client'
-/* eslint-disable @next/next/no-img-element -- 찍은 사진 · 합성한 data: 원판(최적화할 원격 그림이 아니다) */
 
 // 주거복지대전 「미래가족 상상」(kind 'family', 운영계획(안) 2026-11-27) — 가족이 함께 한 컷 → 10년 뒤 우리 집 거실 가족사진 → 4×6 · QR.
-//   촬영(HousingCapture — 화면 가득 거울 카메라 · 1~4명) → 생성 → 결과(디자인 2종) → 인화(HousingSave — 진행 막대 · QR · 4×6 인화). 촬영 · 인화 화면은 2026-12-08 2차(HousingScreens.tsx)
+//   촬영(HousingCapture — 화면 가득 거울 카메라 · 1~4명) → 생성(HousingMaking) → 결과(HousingResult — 디자인 2종) → 인화(HousingSave — 진행 막대 · QR · 4×6 인화).
+//   촬영 · 인화 화면은 2026-12-08 2차, 만드는 중 · 결과는 3차(모두 HousingScreens.tsx)
 // 생성 = ANSAN · LATER! 의 나이 들기 엔진(/api/photobooth/timecapsule — 사람 읽기 · 사람마다 얼굴 참고 · 모두 같은 햇수만큼)에
 //   program 'housing-family' · years [10] 을 보내 우리 집 거실 장면 한 장(timecapsule-prompt.ts HOME_SCENE). 못 받으면 같은 표로 한 번 더.
 // 5명 이상 · 얼굴을 나눌 수 없으면 서버가 422 로 다시 찍기 이유를 준다(표를 쓰지 않는다).
 
-import { AlertTriangle, Camera, Check, RefreshCw, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { stripRetakeCopy, type StripResponse, type StripRetake } from '@/lib/booth/programs/timecapsule-strip'
 import { toRequestJpeg, type FlowCtx } from './flow'
-import { HousingCapture, HousingSave } from './HousingScreens'
+import { HousingCapture, HousingMaking, HousingResult, HousingSave } from './HousingScreens'
 import { FAMILY_LATER_YEAR, FAMILY_NOW_YEAR, loadFamilyPrintAssets, renderFamilyPrint } from './family-print'
-import { Modal, PanelHead, Split, Stages, useElapsed } from './ui'
+import { Modal } from './ui'
 import { loadImage } from './video'
 import { FACE_BLEND_ON, blendAdultFaces, preloadFaceBlend } from './family-faceblend'
 import { faceLandmarks } from '@/lib/booth/face-detect'
@@ -76,35 +76,12 @@ export function FamilyFlow({ ctx }: { ctx: FlowCtx }) {
         />
       )}
       {step === 'result' && made && (
-        // 결과 — 왼쪽 종이 한 쪽(10년 뒤 큰 사진 · 오늘 작은 사진 · 한 줄 · 창작 안내), 오른쪽 디자인 두 장(앨범 · 표지) — 2026-12-07 A안
-        <Split
-          className="pg-result hf-result"
-          visual={
-            <div className="hf-album">
-              <div className="hf-book">
-                <figure className="hf-photo hf-photo--future"><img src={made.future} alt="10년 뒤 우리 가족" /><figcaption>10년 뒤 우리 가족, {FAMILY_LATER_YEAR}</figcaption></figure>
-                {shotUrls[0] && <figure className="hf-photo hf-photo--now"><img src={shotUrls[0]} alt="오늘 찍은 사진" /><figcaption>오늘의 우리, {FAMILY_NOW_YEAR}</figcaption></figure>}
-                <p className="hf-note">10년 뒤에도<br />우리 집에서 함께해요<b>{FAMILY_NOW_YEAR} → {FAMILY_LATER_YEAR}</b></p>
-              </div>
-              {program.creative && <p className="hf-notice">{program.creative}</p>}
-            </div>
-          }
-        >
-          <PanelHead title={program.result.title} />
-          <div className="pg-designs" role="radiogroup" aria-label="디자인">
-            {made.prints.map((src, i) => (
-              <button key={i} type="button" role="radio" aria-checked={design === i} className="pg-design" onClick={() => setDesign(i as 0 | 1)}>
-                <img src={src} alt="" width={152} height={228} />
-                <span>{program.designs[i]}</span>
-                {design === i && <i aria-hidden="true"><Check size={20} strokeWidth={3} /></i>}
-              </button>
-            ))}
-          </div>
-          <div className="pg-actions">
-            <button type="button" className="pg-btn pg-btn--line" onClick={ctx.requestHome}><Camera size={20} />처음부터</button>
-            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>
-          </div>
-        </Split>
+        // 결과 — 왼쪽 고른 디자인의 인화 원판, 오른쪽 디자인 두 장(흑백 가족사진관 · 컬러 스튜디오) — 2026-12-08 3차
+        <HousingResult
+          ctx={ctx} image={made.prints[design]} title={program.result.title} sub="인화할 디자인을 골라 주세요" note={program.creative ? 'AI가 만든 재미로 보는 상상 사진이에요' : undefined}
+          designs={made.prints.map((src, i) => ({ src, label: program.designs[i] }))} design={design} onDesign={(i) => setDesign(i as 0 | 1)}
+          back="처음부터" onBack={ctx.requestHome} next="이 디자인으로 인화" onNext={() => setStep('save')}
+        />
       )}
       {step === 'save' && made && <HousingSave ctx={ctx} image={made.prints[design]} />}
     </>
@@ -123,7 +100,6 @@ function Generate({ ctx, shot, shotUrl, onDone, onRetake, onBack }: {
   const [stage, setStage] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const elapsed = useElapsed(!error)
   const doneRef = useRef(onDone)
   doneRef.current = onDone
   const retakeRef = useRef(onRetake)
@@ -185,28 +161,11 @@ function Generate({ ctx, shot, shotUrl, onDone, onRetake, onBack }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt])
 
-  if (error) {
-    return (
-      <Split className="pg-generating pg-generating--error" visual={<figure className="pg-photo-frame"><img src={shotUrl} alt="촬영한 사진" /></figure>}>
-        <div className="pg-error-icon" aria-hidden="true"><AlertTriangle size={44} /></div>
-        <PanelHead title="잠시 문제가 생겼어요" />
-        <p className="pg-error-text" role="alert">{error}</p>
-        <div className="pg-stack">
-          <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setAttempt((n) => n + 1)}><RefreshCw size={20} />다시 만들기</button>
-          <button type="button" className="pg-btn pg-btn--line pg-btn--wide" onClick={onBack}><RotateCcw size={20} />다시 촬영</button>
-          <button type="button" className="pg-btn pg-btn--line pg-btn--wide" onClick={ctx.home}>체험 마치기</button>
-        </div>
-      </Split>
-    )
-  }
   return (
-    <Split className="pg-generating hp-generating" visual={<div className="pg-scan"><figure className="pg-photo-frame"><img src={shotUrl} alt="촬영한 사진" /></figure><i aria-hidden="true" /></div>}>
-      <PanelHead title={program.generating.title} />
-      <div className="hp-wait" role="status" aria-live="polite">
-        <p className="hp-elapsed">{elapsed}<span>초</span></p>
-        <p className="hf-gen-years">{FAMILY_NOW_YEAR} → {FAMILY_LATER_YEAR}, 우리 가족을 만나러 가요</p>
-      </div>
-      <Stages labels={program.generating.stages} active={stage} />
-    </Split>
+    <HousingMaking
+      ctx={ctx} bg={shotUrl} title={'10년 뒤로 가는 중이에요'} sub={`${FAMILY_NOW_YEAR} → ${FAMILY_LATER_YEAR}, 우리 가족을 만나러 가요`}
+      stages={program.generating.stages} active={stage} expect={40} notice={program.creative}
+      error={error} onRetry={() => setAttempt((n) => n + 1)} onRetake={onBack}
+    />
   )
 }

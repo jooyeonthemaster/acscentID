@@ -101,10 +101,12 @@ function QuizMode({ id, questions, start, build, request, resultTitle, art, wait
   if (page === 'ai') return <AiWait id={id} art={wait} state={ai.state} onRetry={() => analyze(answers)} onSkip={() => { ai.skip(); setPage('result') }} onBack={() => { ai.reset(); setPage('quiz') }} />
   if (page === 'quiz') {
     const last = step === questions.length - 1
-    // ROOM!(주거복지대전): 「1 / 7」 같은 작은 글은 빼고(진행 막대가 있다), 「두 개까지」 같은 고르는 방법만 둔다
+    // ROOM!(주거복지대전): 부제는 「두 개까지」 같은 고르는 방법만. 「1 / 7」은 2026-12-08 3차 목업대로 진행 막대 아래 따로(ex-room-count)
     return <ExpansionFrame title={q.title} subtitle={q.note ?? (id === 'housing-scent' ? undefined : `${step + 1} / ${questions.length}`)} onBack={() => (step ? setStep(step - 1) : setPage('start'))}
       actions={<PrimaryButton disabled={!answered(q, answers[q.key])} onClick={() => (last ? analyze(answers) : setStep(step + 1))}>{last ? `${resultTitle} 보기` : '다음'} <ArrowRight size={22} /></PrimaryButton>}>
       <div className="ex-progress" aria-label={`총 ${questions.length}문항 중 ${step + 1}번째`}>{questions.map((_, i) => <span key={i} data-done={i <= step || undefined} />)}</div>
+      {/* ROOM! — 위 줄 진행 막대 아래 「1 / 7」(2026-12-08 3차 목업 — housing-room.css 가 제목 위로 올린다) */}
+      {id === 'housing-scent' && <p className="ex-room-count" aria-hidden="true">{step + 1} / {questions.length}</p>}
       <QuestionPage key={q.key} question={q} art={(option) => art(q.key, option)} value={answers[q.key]} onChange={(value) => { setAnswers((a) => ({ ...a, [q.key]: value })); ai.reset() }} />
     </ExpansionFrame>
   }

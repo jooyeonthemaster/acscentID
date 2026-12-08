@@ -8,8 +8,9 @@
 // MOVE IN!(PhotoFlow, program.id 'housing-movein' 일 때만) · FAMILY!(FamilyFlow) 두 곳만 쓴다 — 다른 프로그램 화면은 그대로.
 // 겉모양은 housing-screens.css(.hzs-*), 프로그램 색은 data-program 으로(MOVE IN! #1E2D4A · FAMILY! #1C3FA8).
 
-import { AlertTriangle, CameraOff, ImagePlus, Loader2, Printer, RefreshCw, RotateCcw } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { AlertTriangle, CameraOff, Check, ImagePlus, Loader2, Printer, RefreshCw, RotateCcw } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import type { ProgramDef } from '@/lib/booth/programs/catalog'
 import { countFaces, liveFaceBoxes } from '@/lib/booth/face-detect'
 import { formatResultKeep, resultTokenTtlHours } from '@/lib/photobooth/result-photo'
 import { useCamera } from './use-camera'
@@ -31,8 +32,10 @@ const FACE_EVERY = 400
 /** 4×6 한 장이 출력구에 나오기까지(초) — 예전 안내 「1분쯤 뒤 출구에서 나와요」와 같은 값. 프린터가 끝을 알려 주지 않아 시간으로만 채운다 */
 export const PRINT_SECONDS = 60
 
-const WORD: Record<string, string> = { 'housing-movein': 'MOVE IN', 'housing-family': 'FAMILY' }
+const WORD: Record<string, string> = { 'housing-movein': 'MOVE IN', 'housing-family': 'FAMILY', 'housing-tojeong': '土亭秘訣' }
 const COUNT_WORD = ['', '한 분', '두 분', '세 분', '네 분']
+/** 새 화면(시작부터 인화까지 모두)을 쓰는 프로그램 — ProgramApp · 각 흐름이 이걸로 고른다 */
+export const HOUSING_SCREENS = new Set(['housing-movein', 'housing-family', 'housing-tojeong'])
 
 function guide(faces: number | null): { title: string; sub: string } {
   const sub = '준비되면 가운데 버튼을 눌러 주세요 · 3초 뒤 찍혀요'
@@ -54,23 +57,30 @@ function toStage(b: Box, vw: number, vh: number, mirror: boolean) {
   return { left: ox + x0 * w, top: oy + (b.y0 - padY) * h, width: (x1 - x0) * w, height: (b.y1 - b.y0 + padY * 1.3) * h }
 }
 
-function TopRow({ ctx, step, dark }: { ctx: FlowCtx; step: 1 | 2 | 3; dark?: boolean }) {
-  const { program } = ctx
+/** 위 줄 — 워드마크 · 단계 알약(시작 화면은 없음) · 오른쪽 단추(흐름은 처음으로, 시작은 도움말). dark 는 카메라 · 만드는 중 위 */
+function Top({ program, step, dark, right, onRight }: { program: ProgramDef; step: 0 | 1 | 2 | 3; dark?: boolean; right: string; onRight: () => void }) {
   return (
     <header className="hzs-top" data-dark={dark ? '' : undefined}>
-      <span className="hzs-word">{WORD[program.id] ?? program.wordmark}</span>
-      <ol className="hzs-pills" aria-label={`${step} / 3 단계`}>
-        {program.steps.map((label, i) => <li key={label} data-on={i + 1 === step ? '' : undefined}>{i + 1} {label}</li>)}
-      </ol>
-      <button type="button" className="hzs-home" onClick={ctx.requestHome}>처음으로</button>
+      <span className="hzs-word" lang={program.id === 'housing-tojeong' ? 'zh-Hant' : undefined}>{WORD[program.id] ?? program.wordmark}</span>
+      {step > 0 ? (
+        <ol className="hzs-pills" aria-label={`${step} / 3 단계`}>
+          {program.steps.map((label, i) => <li key={label} data-on={i + 1 === step ? '' : undefined}>{i + 1} {label}</li>)}
+        </ol>
+      ) : <span />}
+      <button type="button" className="hzs-home" onClick={onRight}>{right}</button>
     </header>
   )
+}
+function TopRow({ ctx, step, dark }: { ctx: FlowCtx; step: 1 | 2 | 3; dark?: boolean }) {
+  return <Top program={ctx.program} step={step} dark={dark} right="처음으로" onRight={ctx.requestHome} />
 }
 
 // ───────────────────────── 촬영 ─────────────────────────
 
-export function HousingCapture({ ctx, shot, shotUrl, setShot, onNext }: {
+export function HousingCapture({ ctx, shot, shotUrl, setShot, onNext, step = 1 }: {
   ctx: FlowCtx
+  /** 위 단계 알약 — 토정비결은 질문 다음이라 2 */
+  step?: 1 | 2
   shot: Shot | null
   shotUrl: string | null
   setShot: (shot: Shot | null) => void
@@ -145,7 +155,7 @@ export function HousingCapture({ ctx, shot, shotUrl, setShot, onNext }: {
   if (camera.state === 'error' && !done) {
     return (
       <div className="hzs-cap hzs-cap--off">
-        <TopRow ctx={ctx} step={1} dark />
+        <TopRow ctx={ctx} step={step} dark />
         <div className="hzs-off">
           <CameraOff size={88} aria-hidden="true" />
           <h2>카메라가 연결되지 않았어요</h2>
@@ -183,7 +193,7 @@ export function HousingCapture({ ctx, shot, shotUrl, setShot, onNext }: {
         )
       })}
 
-      <TopRow ctx={ctx} step={1} />
+      <TopRow ctx={ctx} step={step} />
       <div className="hzs-guide">
         <h2 aria-live="polite">{text.title}</h2>
         <p>{text.sub}</p>
@@ -304,6 +314,225 @@ export function HousingSave({ ctx, image }: { ctx: FlowCtx; image: string }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={image} alt="" />
       </div>
+    </div>
+  )
+}
+
+// ───────────────────────── 시작 ─────────────────────────
+// 2026-12-08 3차(사용자: 「이 촬영 · 인화 화면 UI 가 마음에 든다 — 다른 단계도 모두 여기에 맞춰」, 목업 design-review/housing-screens-v4-20261208).
+//   왼쪽 인화물 견본 두 장(살짝 기울임) · 오른쪽 머리말 · 제목 · 한 줄 · 세 단계 · 알약 · 앞으로 버튼(고정 자리). 위 줄 오른쪽은 도움말.
+
+const startArt = (name: string) => `/assets/booth-programs/housing/booth-housing-start-${name}.webp`
+const START: Record<string, { eyebrow: string; sub: string; chips: string[]; prints: [string, string]; small?: boolean }> = {
+  'housing-movein': { eyebrow: '포토부스 1 · 입주 기념사진', sub: '혼자도, 가족 · 친구와 함께도 — 찍은 얼굴 그대로 새 집에 입주해요', chips: ['약 2분', '최대 4명', '4×6 인화 · QR'], prints: [startArt('movein-a'), startArt('movein-b')] },
+  'housing-family': { eyebrow: '포토부스 2 · 미래가족 상상', sub: '함께 한 컷 찍으면 AI가 10년 뒤 우리 가족을 거실 사진으로 만들어요', chips: ['약 2분', '최대 4명 · 아기는 안고', '4×6 인화 · QR'], prints: [startArt('family-a'), startArt('family-b')] },
+  'housing-tojeong': { eyebrow: '로봇 부스 · 주거복지 AI 토정비결', sub: '띠와 살고 싶은 명당을 고르고 한 컷 찍으면, 명당에 선 우리 집과 올해 괘를 4×6으로', chips: ['약 2~3분', '생년월일 묻지 않아요', '4×6 인화 · QR'], prints: [startArt('tojeong-a'), startArt('tojeong-b')], small: true },
+}
+
+export function HousingStart({ program, onStart, onHelp }: { program: ProgramDef; onStart: () => void; onHelp: () => void }) {
+  const art = START[program.id]
+  return (
+    <div className="hzs-screen hzs-light hzs-start">
+      <Top program={program} step={0} right="도움말" onRight={onHelp} />
+      {art && (
+        <div className="hzs-start-prints" aria-hidden="true">
+          {art.prints.map((src, i) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <figure key={src} className="hzs-paper" data-i={i}><img src={src} alt="" /></figure>
+          ))}
+        </div>
+      )}
+      <section className="hzs-start-text" data-small={art?.small ? '' : undefined}>
+        {art && <p className="hzs-eyebrow">{art.eyebrow}</p>}
+        <h1>{program.headline.split('\n').map((l, i) => <span key={i}>{l}</span>)}</h1>
+        <p className="hzs-start-sub">{art?.sub ?? program.lead}</p>
+        <ol className="hzs-how">
+          {program.steps.map((s, i) => <li key={s}><b>{i + 1}</b>{s}</li>)}
+        </ol>
+        {art && <ul className="hzs-chips">{art.chips.map((c) => <li key={c}>{c}</li>)}</ul>}
+      </section>
+      <button type="button" className="hzs-btn hzs-btn--solid hzs-next" onClick={onStart}>{program.startCta}<span aria-hidden="true">→</span></button>
+    </div>
+  )
+}
+
+// ───────────────────────── 고르기(토정비결 질문 · MOVE IN! 우리 집) ─────────────────────────
+
+export interface AskItem { id: string; label: string; sub?: string; image?: string; glyph?: string; icon?: ReactNode }
+
+/** 한 화면에 한 질문 — 위 「1 / 5」 · 제목 · 오른쪽 한 줄, 아래 칸들(look: glyph 한자 6칸 × 2 · tile 그림 3칸 · card 글 3칸, 남는 줄은 가운데) */
+export function HousingAsk({ ctx, step, count, title, sub, items, look, picked, onPick, back, onBack, next, onNext }: {
+  ctx: FlowCtx
+  step: 1 | 2 | 3
+  count?: string
+  title: string
+  sub?: string
+  items: AskItem[]
+  look: 'glyph' | 'tile' | 'card'
+  picked: string | undefined
+  onPick: (id: string) => void
+  back: string
+  onBack: () => void
+  next: string
+  onNext: () => void
+}) {
+  return (
+    <div className="hzs-screen hzs-light hzs-ask">
+      <TopRow ctx={ctx} step={step} />
+      <header className="hzs-ask-head">
+        {count && <span className="hzs-ask-count">{count}</span>}
+        <h2>{title.replace(/\n/g, ' ')}</h2>
+        {sub && <p>{sub}</p>}
+      </header>
+      <div className="hzs-grid" data-look={look} data-count={items.length} role="radiogroup" aria-label={title.replace(/\n/g, ' ')}>
+        {items.map((c, i) => {
+          const on = picked === c.id
+          return (
+            <button key={c.id} type="button" role="radio" aria-checked={on} className="hzs-choice" onClick={() => onPick(c.id)}>
+              {look === 'glyph' ? (
+                <><span className="hzs-glyph" lang="zh-Hant" aria-hidden="true">{c.glyph}</span><b>{c.label}</b></>
+              ) : look === 'tile' ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <><img src={c.image} alt="" aria-hidden="true" /><span className="hzs-choice-lab"><b>{c.label}</b>{c.sub && <small>{c.sub}</small>}</span></>
+              ) : (
+                <>{c.icon ? <span className="hzs-choice-icon" aria-hidden="true">{c.icon}</span> : <span className="hzs-choice-no" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>}<b>{c.label}</b>{c.sub && <small>{c.sub}</small>}</>
+              )}
+              {on && <span className="hzs-check" aria-hidden="true"><Check size={22} strokeWidth={3.2} /></span>}
+            </button>
+          )
+        })}
+      </div>
+      <button type="button" className="hzs-btn hzs-back" onClick={onBack}>{back}</button>
+      <button type="button" className="hzs-btn hzs-btn--solid hzs-next" disabled={!picked} onClick={onNext}>{next}<span aria-hidden="true">→</span></button>
+    </div>
+  )
+}
+
+// ───────────────────────── 만드는 중 ─────────────────────────
+
+/** 어두운 화면 — 찍은 사진을 흐리게 깔고, 왼쪽 사진 한 장(지나가는 빛 줄) · 제목 · 진행 막대(보통 걸리는 시간으로 채움) · 단계 알약.
+ *  error 면 같은 자리에 「잠시 문제가 생겼어요」 · 다시 만들기(앞으로 자리) · 다시 촬영 */
+export function HousingMaking({ ctx, step = 2, bg, thumb, title, sub, stages, active, expect, notice, error, onRetry, onRetake, retakeLabel = '다시 촬영' }: {
+  ctx: FlowCtx
+  step?: 1 | 2 | 3
+  /** 흐리게 깔 사진(찍은 사진) */
+  bg: string
+  /** 왼쪽 사진 — 없으면 bg */
+  thumb?: string
+  title: string
+  sub?: string
+  stages: [string, string, string]
+  active: number
+  /** 보통 걸리는 시간(초) — 막대 · 남은 초 어림 */
+  expect: number
+  notice?: string
+  error?: string | null
+  onRetry: () => void
+  onRetake: () => void
+  retakeLabel?: string
+}) {
+  const [started] = useState(() => Date.now())
+  const [now, setNow] = useState(started)
+  useEffect(() => {
+    if (error) return
+    const t = window.setInterval(() => setNow(Date.now()), 250)
+    return () => window.clearInterval(t)
+  }, [error])
+  const elapsed = (now - started) / 1000
+  // 시간으로 채우되 끝(95%)에서 멈춘다 — 단계가 넘어가면 그 단계 몫까지는 채운다
+  const ratio = Math.max(Math.min(0.95, elapsed / expect), Math.min(0.95, active / 3))
+  const left = Math.ceil(expect - elapsed)
+  return (
+    <div className="hzs-screen hzs-dark hzs-making">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="hzs-making-bg" src={bg} alt="" aria-hidden="true" />
+      <div className="hzs-making-shade" aria-hidden="true" />
+      <TopRow ctx={ctx} step={step} dark />
+      <figure className="hzs-paper hzs-making-thumb" data-scan={error ? undefined : ''}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={thumb ?? bg} alt="촬영한 사진" />
+        {!error && <i aria-hidden="true" />}
+      </figure>
+      <section className="hzs-making-text" role="status" aria-live="polite">
+        {error ? (
+          <>
+            <h2>잠시 문제가 생겼어요</h2>
+            <p className="hzs-making-sub" role="alert"><AlertTriangle size={24} aria-hidden="true" />{error}</p>
+            <p className="hzs-making-note">찍은 사진과 고른 답은 그대로예요</p>
+          </>
+        ) : (
+          <>
+            <h2>{title.split('\n').map((l, i) => <span key={i}>{l}</span>)}</h2>
+            {sub && <p className="hzs-making-sub">{sub}</p>}
+            <div className="hzs-bar hzs-bar--dark">
+              <i style={{ width: `${Math.round(ratio * 100)}%` }} />
+              <span>{stages[Math.min(active, 2)]}</span><span>{left > 0 ? `약 ${left}초` : '거의 다 됐어요'}</span>
+            </div>
+            <ol className="hzs-stages">
+              {stages.map((s, i) => <li key={s} data-state={i < active ? 'done' : i === active ? 'on' : undefined}>{i < active && <Check size={18} strokeWidth={3.2} aria-hidden="true" />}{s}</li>)}
+            </ol>
+          </>
+        )}
+      </section>
+      {notice && !error && <p className="hzs-making-notice">{notice}</p>}
+      {error ? (
+        <>
+          <button type="button" className="hzs-btn hzs-back" onClick={onRetake}><RotateCcw size={22} />{retakeLabel}</button>
+          <button type="button" className="hzs-btn hzs-btn--solid hzs-next" onClick={onRetry}><RefreshCw size={22} />다시 만들기</button>
+        </>
+      ) : (
+        <button type="button" className="hzs-btn hzs-back" onClick={ctx.requestHome}>처음으로</button>
+      )}
+    </div>
+  )
+}
+
+// ───────────────────────── 결과 ─────────────────────────
+
+/** 크림 화면 — 왼쪽 인화 원판 크게, 오른쪽 제목 · 한 줄 · (안내) · 디자인 카드 또는 children, 아래 뒤로(테 단추) · 앞으로(고정 자리) */
+export function HousingResult({ ctx, image, title, sub, note, designs, design, onDesign, back, onBack, next, onNext, children }: {
+  ctx: FlowCtx
+  image: string
+  title: string
+  sub?: string
+  /** 카드 위 작은 안내(FAMILY! 상상 사진 · MOVE IN! 축하 한 줄) */
+  note?: ReactNode
+  designs?: { src: string; label: string }[]
+  design?: number
+  onDesign?: (i: number) => void
+  back: string
+  onBack: () => void
+  next: string
+  onNext: () => void
+  children?: ReactNode
+}) {
+  return (
+    <div className="hzs-screen hzs-light hzs-result">
+      <TopRow ctx={ctx} step={3} />
+      <figure className="hzs-print">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={image} alt="인화될 사진" width={600} height={900} />
+      </figure>
+      <section className="hzs-result-text">
+        <h2>{title}</h2>
+        {sub && <p className="hzs-side-sub">{sub}</p>}
+        {note && <p className="hzs-result-note">{note}</p>}
+      </section>
+      {designs && designs.length > 1 && (
+        <div className="hzs-designs" role="radiogroup" aria-label="디자인">
+          {designs.map((d, i) => (
+            <button key={i} type="button" role="radio" aria-checked={design === i} className="hzs-design" onClick={() => onDesign?.(i)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={d.src} alt="" width={150} height={225} />
+              <b>{d.label}</b>
+              {design === i && <span className="hzs-check" aria-hidden="true"><Check size={22} strokeWidth={3.2} /></span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {children}
+      <button type="button" className="hzs-btn hzs-back hzs-back--side" onClick={onBack}>{back}</button>
+      <button type="button" className="hzs-btn hzs-btn--solid hzs-next" onClick={onNext}>{next}<span aria-hidden="true">→</span></button>
     </div>
   )
 }
