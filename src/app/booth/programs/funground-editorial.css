@@ -288,3 +288,13 @@
 .pg[data-site='funground'][data-fgv] .pgf-chiplabel { font-size: 24px; }
 .pg[data-site='funground'][data-fgv] .pgf-chip { min-height: 56px; padding: 0 14px; font-size: 20px; }
 .pg[data-site='funground'][data-fgv] .pgf-btn--go { flex: 1 1 100%; min-height: 64px; font-size: 28px; }
+
+/* DREAM! 결과(2026-12-08 사용자 지시) — 왼쪽은 고른 인화 디자인을 미리보기로(회색 바탕 위 4×6 한 장, 길잡이 작은 창과 안 겹치게 오른쪽에),
+   단추 둘은 6종 같은 자리(1920×1080 무대 인쇄하기 x1266–1551 · QR로 받기 x1573–1859 · y939–1050 → 이 무대 1280×720 으로 2/3) */
+.pg[data-site='funground'] .pgf-result { grid-template-columns: 52% minmax(0, 1fr); }
+.pg[data-site='funground'] .pgf-hero--print { display: flex; align-items: center; justify-content: flex-end; padding-right: 24px; background: #e9e9e9; }
+.pg[data-site='funground'] .pgf-hero--print > img { width: auto; height: 560px; max-height: calc(100% - 40px); object-fit: contain; border: 1px solid #111111; background: #ffffff; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18); animation: pgf-print-in 0.25s ease both; }
+@keyframes pgf-print-in { from { opacity: 0; } to { opacity: 1; } }
+.pg[data-site='funground'] .pgf-result .pgf-panel { padding-bottom: 110px; }
+.pg[data-site='funground'] .pgf-result .pgf-actions { position: absolute; right: 40.67px; bottom: 20px; z-index: 5; width: 395.33px; height: 74px; grid-template-columns: 190px 190.67px; gap: 14.67px; margin: 0; }
+.pg[data-site='funground'] .pgf-result .pgf-actions .pgf-btn { height: 74px; min-height: 0; padding: 0 10px; justify-content: center; font-size: 29px; }

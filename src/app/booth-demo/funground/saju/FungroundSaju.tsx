@@ -27,6 +27,7 @@ import {
 } from '@/lib/funground/saju-reading'
 import { SAJU_PHOTO_ASPECT, renderSajuCard } from '@/lib/funground/saju-card'
 import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
+import { fgWithPrintQr } from '@/lib/funground/fg-card'
 import './fg-saju.css'
 
 type Engine = 'local' | 'ai'
@@ -187,7 +188,7 @@ export function FungroundSaju() {
   const [flash, setFlash] = useState(false)
   const [shotError, setShotError] = useState<string | null>(null)
   /** 결과마다 그린 4×6 카드 — 다른 결과의 카드는 쓰지 않는다 */
-  const [card, setCard] = useState<{ of: FgSajuResult; image: string } | null>(null)
+  const [card, setCard] = useState<{ of: FgSajuResult; image: string; withQr: (url: string) => Promise<string> } | null>(null)
 
   const reset = useCallback(() => {
     setStep('intro')
@@ -241,13 +242,17 @@ export function FungroundSaju() {
     if (!result) return
     let alive = true
     fgStickerWithin(photo, stickerKind)
-      .then((sticker) => renderSajuCard({ result, photo, calendar, sticker }))
-      .then((image) => { if (alive) setCard({ of: result, image }) })
+      .then(async (sticker) => {
+        const image = await renderSajuCard({ result, photo, calendar, sticker })
+        // 인쇄용 — 받기 주소가 나오면 왼쪽 아래 모서리에 QR 을 넣어 다시 그린다(2026-12-08 사용자 지시)
+        const withQr = (url: string) => fgWithPrintQr(url, () => renderSajuCard({ result, photo, calendar, sticker }))
+        if (alive) setCard({ of: result, image, withQr })
+      })
       .catch((cause) => console.warn('[funground-saju] 카드를 그리지 못했어요:', cause))
     return () => { alive = false }
   }, [result, photo, calendar, stickerKind])
   const printable = useMemo<FgPrintable | null>(() => (card && card.of === result
-    ? { image: card.image, label: engine === 'ai' ? 'AI 포춘 카드' : '포춘 카드', fileName: engine === 'ai' ? 'funground-fortune' : 'funground-saju', printer: 'photo' }
+    ? { image: card.image, withQr: card.withQr, label: engine === 'ai' ? 'AI 포춘 카드' : '포춘 카드', fileName: engine === 'ai' ? 'funground-fortune' : 'funground-saju', printer: 'photo' }
     : null), [card, result, engine])
 
   // 설치 기기는 며칠씩 켜 둔다 — 그릴 때마다 오늘을 다시 본다
@@ -569,14 +574,14 @@ export function FungroundSaju() {
             </div>
 
             {/* 나의 일간 이야기 */}
-            <section className="fgsj-block">
+            <section className="fgsj-block fgsj-story">
               <h2 className="fgsj-h2">나의 일간 이야기<small>{dm.title}</small></h2>
               <p className="fgsj-text">{dm.text}</p>
               {chart.isJasiBirth && <p className="fgsj-fine">자시(밤 11시~새벽 1시)에 태어나면 보는 방법에 따라 날 기둥이 달라질 수 있어요.</p>}
             </section>
 
             {/* 많은 · 적은 · 힘이 되는 기운 */}
-            <section className="fgsj-block">
+            <section className="fgsj-block fgsj-story">
               <h2 className="fgsj-h2">나의 기운 이야기<small>오행으로 본 나</small></h2>
               <ul className="fgsj-detail">
                 {[
@@ -593,7 +598,7 @@ export function FungroundSaju() {
             </section>
 
             {/* 2027년 · 공부 · 친구 · 진로 · 꿈 · 마음 — 위 번호 줄의 자세한 이야기 */}
-            <section className="fgsj-block">
+            <section className="fgsj-block fgsj-story">
               <h2 className="fgsj-h2">자세히 보기<small>{FG_YEAR}년 {FG_YEAR_GANJI.label} · 붉은 양의 해</small></h2>
               <ul className="fgsj-detail">
                 {rows.map((r, i) => (
@@ -606,7 +611,7 @@ export function FungroundSaju() {
             </section>
 
             {/* 행운 */}
-            <section className="fgsj-block">
+            <section className="fgsj-block fgsj-luck">
               <h2 className="fgsj-h2">나의 행운<small>힘이 되는 기운 {reading.lucky.element}({FG_ELEMENT_HANJA[reading.lucky.element]})</small></h2>
               <ul className="fgsj-lucky">
                 <li><small>색</small><b><span className="fgsj-swatch" style={{ '--sw': reading.lucky.swatch } as CSSProperties} aria-hidden="true" />{reading.lucky.color}</b></li>

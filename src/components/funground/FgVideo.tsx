@@ -8,7 +8,7 @@
 //   카메라 · 사진 · 결과처럼 그 칸이 일을 하는 장면(pip)에서는 길잡이가 도착해 인사한 뒤 왼쪽 아래 작은 창으로 줄어든다.
 // 켜고 끄기: 펀그라운드 화면은 늘 영상판(설치 기기는 주소에 &lab 을 못 붙인다 — dcce6fd), 주소에 &lab=basic 이면 예전 에디토리얼 화면.
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { VideoStage, preloadVideoPlan, useLab, type Move, type VideoPlan } from '@/app/booth/programs/video-stage'
 import './fg-video.css'
 
@@ -173,7 +173,7 @@ export function FgVideo({ program, step, mode, top, match }: {
   }, [scene, arrived])
   const here = arrived === scene
   const hereRef = useRef(here)
-  useEffect(() => { hereRef.current = here }, [here])
+  useLayoutEffect(() => { hereRef.current = here }, [here])
   // 영상이 늦게 올 때(2026-12-07): 옮기는 동안 화면에 보이는 영상이 1.5초 넘게 한 프레임도 안 나아가면(받는 중 · 멈춤) 도착한 것으로 치고
   // 다음 장면 그림을 덮어 화면 글 · 단추를 띄운다. 영상이 실제로 그 장면에 도착하면(onArrive) 그림을 걷는다
   const [lateFor, setLateFor] = useState<string | null>(null)
@@ -195,7 +195,8 @@ export function FgVideo({ program, step, mode, top, match }: {
   const onArrive = useCallback((s: string) => { setArrived(s); setLateFor((v) => (v === s ? null : v)) }, [])
 
   // 장면을 옮기는 동안(이동 영상) html 에 표시 — 화면 글 · 단추는 영상이 다음 장면에 도착한 뒤에 떠오른다(2026-12-07 사용자 지시, fg-video.css)
-  useEffect(() => {
+  //   그리기 전에(layout) 단다 — 다음 단계 화면이 한 프레임 비치고 숨던 것(2026-12-08)
+  useLayoutEffect(() => {
     const root = document.documentElement
     root.toggleAttribute('data-fgv-moving', !here)
     return () => root.removeAttribute('data-fgv-moving')
@@ -212,7 +213,8 @@ export function FgVideo({ program, step, mode, top, match }: {
   //   맞는 요소가 여럿이면 가장 오른쪽 끝, 크기 0(display: contents)은 뺀다
   const rootRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState<number | null>(null)
-  useEffect(() => {
+  //   단계가 바뀌면 그리기 전에 바로 잰다(장면이 같아 옮기지 않는 단계도 칸 폭이 다를 수 있다 — 0.4초 동안 옆으로 비치던 것, 2026-12-08)
+  useLayoutEffect(() => {
     if (!match) return
     const measure = () => {
       const root = rootRef.current, parent = root?.offsetParent as HTMLElement | null
@@ -228,7 +230,7 @@ export function FgVideo({ program, step, mode, top, match }: {
     measure()
     const t = window.setInterval(measure, 400)
     return () => window.clearInterval(t)
-  }, [match, mode, here])
+  }, [match, mode, here, step])
 
   const line = guide.stepLines?.[step] ?? guide.lines[scene]
   const style = { ...(mode === 'fixed' ? { top } : {}), ...(width ? { width } : {}), '--fg-accent': ACCENT[program][0], '--fg-on-accent': ACCENT[program][1] } as CSSProperties

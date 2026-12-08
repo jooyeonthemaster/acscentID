@@ -19,7 +19,7 @@ import {
   Lightbulb, Loader2, PawPrint, RefreshCw, RotateCcw, Smile, Star, Trees, Users, type LucideIcon,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { FgResultButtons, type FgPrintable } from '@/components/funground/FgResultSheet'
+import { FgResultButtons, fgPrintImage, type FgPrintable } from '@/components/funground/FgResultSheet'
 import { useFgVideoOn } from '@/components/funground/FgVideo'
 import { FgStage, useFgHome, type FgStep } from '@/components/funground/FgStage'
 import { useCamera } from '@/app/booth/programs/use-camera'
@@ -31,7 +31,7 @@ import {
   buildNewsStory, newsDateline, newsMemoRows,
   type NewsAnswers, type NewsDreamId, type NewsLikeId, type NewsSceneId, type NewsStory, type NewsWishId,
 } from '@/lib/funground/news-template'
-import { drawNewsPrint } from './news-print'
+import { drawNewsPrint, type NewsPrintInput } from './news-print'
 import './news.css'
 
 type Engine = 'ai' | 'local'
@@ -217,7 +217,7 @@ export function FungroundNews() {
   const [like, setLike] = useState<NewsLikeId | null>(null)
   const [wish, setWish] = useState<NewsWishId | null>(null)
   const [shot, setShot] = useState<{ canvas: HTMLCanvasElement; url: string } | null>(null)
-  const [result, setResult] = useState<{ image: string; story: NewsStory } | null>(null)
+  const [result, setResult] = useState<{ image: string; story: NewsStory; input: NewsPrintInput } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [count, setCount] = useState<number | null>(null)
@@ -266,7 +266,11 @@ export function FungroundNews() {
   }, [today, engine, ai, backdrop])
 
   const printable = useMemo<FgPrintable | null>(
-    () => (result ? { image: result.image, label: ai ? 'AI 미래 신문' : '2046 별내 신문', fileName: 'funground-future-news', printer: 'photo' } : null),
+    () => (result ? {
+      image: result.image, label: ai ? 'AI 미래 신문' : '2046 별내 신문', fileName: 'funground-future-news', printer: 'photo',
+      // 인쇄물에는 받기 QR(오른쪽 위 귀퉁이) — 휴대폰으로 받는 그림은 QR 없는 처음 그림
+      withQr: async (url: string) => (await drawNewsPrint({ ...result.input, qrUrl: url })).toDataURL('image/jpeg', 0.92),
+    } : null),
     [result, ai],
   )
 
@@ -336,13 +340,14 @@ export function FungroundNews() {
       const person = await job.job
       setProgress((p) => ({ ...p, cutout: true }))
       const [{ story, ai: byAi, note }, art] = await Promise.all([storyJob, backdrop(NEWS_DREAM_BY_ID[a.dream].scene)])
-      const canvas = await drawNewsPrint({
+      const input: NewsPrintInput = {
         story, memo: newsMemoRows(a), dateline: newsDateline(today), today, scene: NEWS_DREAM_BY_ID[a.dream].scene,
         backdrop: art, cutout: person, byline: byAi ? '글 · AI 기자(상상 기사)' : '글 · 미래 신문 편집부',
-      })
+      }
+      const canvas = await drawNewsPrint(input)
       const wait = MIN_MAKING_MS[engine] - (Date.now() - started)
       if (wait > 0) await sleep(wait)
-      setResult({ image: canvas.toDataURL('image/jpeg', 0.92), story })
+      setResult({ image: canvas.toDataURL('image/jpeg', 0.92), story, input })
       setNotice(note)
       setPrintState('idle')
       setStep('result')
@@ -376,10 +381,12 @@ export function FungroundNews() {
   /** 설치 기기(부스 앱)만 — 브라우저는 FgResultButtons 창이 맡는다 */
   const print = async () => {
     const shell = getBoothShell()
-    if (!result || !shell || printState === 'sending' || printState === 'sent') return
+    if (!printable || !shell || printState === 'sending' || printState === 'sent') return
     setPrintState('sending')
     try {
-      const res = await shell.print(result.image)
+      // 받기 주소를 먼저 올리고 QR 을 넣은 지면을 인쇄한다(올리기 실패면 QR 없이)
+      const image = await fgPrintImage(printable).then((made) => made.image, () => printable.image)
+      const res = await shell.print(image)
       setPrintState(res.ok ? 'sent' : 'failed')
     } catch {
       setPrintState('failed')

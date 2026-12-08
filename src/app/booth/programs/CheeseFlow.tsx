@@ -237,7 +237,8 @@ function useThumbs(shots: HTMLCanvasElement[]) {
 
 // ───────────────────────── 프레임 고르기(모니터석) ─────────────────────────
 
-interface CheeseOrder { sheet: string; frame: CheeseFrame; shots: HTMLCanvasElement[]; copies: number }
+/** print: false — 「QR로 받기」로 왔다(바로 인쇄하지 않고 QR 만, 인쇄 칸의 버튼으로 뽑을 수 있다) */
+interface CheeseOrder { sheet: string; frame: CheeseFrame; shots: HTMLCanvasElement[]; copies: number; print?: boolean }
 
 function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrint }: {
   shots: HTMLCanvasElement[]; frameId: string; onFrame: (id: string) => void; copies: number; onCopies: (n: number) => void
@@ -257,7 +258,11 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
     return () => { alive = false }
   }, [shots])
   const preview = sheets[frame.id]
+  // 펀그라운드 — 인쇄하기 · QR로 받기를 다른 5종과 같은 자리(무대 오른쪽 아래)에 둔다(2026-12-08 사용자 지시). 모니터 속에는 장수 · 다시 찍기만
+  const fgSite = useSyncExternalStore(subscribeNever, isFungroundSite, () => false)
+  const order = (print: boolean) => preview && onPrint({ sheet: preview.full, frame, shots, copies, print })
   return (
+    <>
     <ScreenApp say="사진 진짜 잘 나왔어요! 마음에 드는 프레임을 골라 주세요.">
       <div className="ch-app-body">
         <div className="ch-app-view">
@@ -281,12 +286,21 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
             {COPIES.map((n) => <button key={n} type="button" role="radio" aria-checked={copies === n} onClick={() => onCopies(n)}>{n}장</button>)}
           </div>
           <button type="button" className="pg-btn ch-line" onClick={onRetake}><RotateCcw size={18} />다시 찍기</button>
-          <button type="button" className="pg-btn ch-go" disabled={!preview} onClick={() => preview && onPrint({ sheet: preview.full, frame, shots, copies })}>
-            <Printer size={20} /><span>{copies}장 인화</span>
-          </button>
+          {!fgSite && (
+            <button type="button" className="pg-btn ch-go" disabled={!preview} onClick={() => order(true)}>
+              <Printer size={20} /><span>{copies}장 인화</span>
+            </button>
+          )}
         </div>
       </div>
     </ScreenApp>
+    {fgSite && (
+      <div className="ch-take">
+        <button type="button" className="pg-btn ch-go" disabled={!preview} onClick={() => order(true)}>인쇄하기</button>
+        <button type="button" className="pg-btn ch-line" disabled={!preview} onClick={() => order(false)}>QR로 받기</button>
+      </div>
+    )}
+    </>
   )
 }
 
@@ -316,7 +330,7 @@ const PRINT_QR_WAIT_MS = 15_000
 
 function SaveStep({ ctx, order }: { ctx: FlowCtx; order: CheeseOrder }) {
   const { markShot, setDirty } = ctx
-  const { sheet, frame, shots, copies } = order
+  const { sheet, frame, shots, copies, print: printNow = true } = order
   const make = useCallback(async () => savePhoto(await ctx.getTicket(), sheet), [ctx, sheet])
   const saved = useSavedLink(make, true)
   const [printed, setPrinted] = useState<string | null>(null)
@@ -344,14 +358,14 @@ function SaveStep({ ctx, order }: { ctx: FlowCtx; order: CheeseOrder }) {
   const sent = useRef(false)
   const { print } = printer
   useEffect(() => {
-    if (sent.current || !printed) return
+    if (sent.current || !printed || !printNow) return
     sent.current = true
     void print()
-  }, [print, printed])
+  }, [print, printed, printNow])
   useEffect(() => { if (saved.link) { markShot({ downloaded: true }); setDirty(false) } }, [saved.link, markShot, setDirty])
   return (
     <Panel
-      wide className="ch-save" mark="03 · PRINT" say={"사진 나오고 있어요.\n오늘 와 주셔서 고마워요. 또 놀러 오세요!"}
+      wide className="ch-save" mark="03 · PRINT" say={printNow ? "사진 나오고 있어요.\n오늘 와 주셔서 고마워요. 또 놀러 오세요!" : "QR을 찍으면 휴대폰으로 받을 수 있어요.\n오늘 와 주셔서 고마워요. 또 놀러 오세요!"}
       actions={<button type="button" className="pg-btn ch-go" onClick={ctx.requestHome}><Home size={20} /><span>완료 · 처음으로</span></button>}
     >
       <div className="ch-frame-body">

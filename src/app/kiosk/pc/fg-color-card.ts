@@ -85,7 +85,7 @@ export async function drawFgColorCard({ result, px, photo, date = new Date(), st
   card.fitLine('피할 색', RX, y, RW, 24, 900, { color: FG_INK })
   swatches(type.avoid, d.avoidColorNames, y + 34, Math.max(30, Math.min(56, bottom - (y + 34) - 44)), 19)
 
-  const end = card.rows(rows, bottom + 32, { size: 27, min: 21, maxLines: 3 })
+  const end = card.rows(rows, bottom + 32, { size: 27, min: 21, maxLines: 3, reserve: result.keywords.length && !card.qrUrl ? 76 : 0 })  // 인쇄 QR 이 있으면 키워드 줄보다 번호 줄(액세서리까지)을 남긴다
   if (result.keywords.length) card.note('키워드', result.keywords.slice(0, 4).join(' · '), end)
   card.foot('재미로 보는 결과예요')
   const url = card.finish()

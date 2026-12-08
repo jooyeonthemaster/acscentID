@@ -187,3 +187,42 @@
 .fg-stage[data-fgv] .fgsj-seg > button { min-height: 80px; }
 .fg-stage[data-fgv] .fgsj-ask .fgsj-error { min-height: 0; }
 .fg-stage[data-fgv] .fgsj-hour { min-height: 128px; }
+
+/* ── 영상판 결과 — 스크롤 없는 한 화면(2026-12-08 사용자 지시: 「몇 가지 정보는 생략해도 좋음」) ──
+   남김: 라벨 · 큰 제목 · 번호 줄 6개(두 줄로) · 만세력 · 오행 · 행운. 뺌: 넘기기 안내 · 일간 이야기 · 기운 이야기 · 자세히 보기(인쇄 카드 · 휴대폰 결과에는 그대로).
+   단추 둘은 6종 같은 자리(오른쪽 아래, editorial.css) — 그 위까지만 쓴다 */
+.fg-stage[data-fgv] .fgsj-result { padding-bottom: 150px; }
+.fg-stage[data-fgv] .fgsj-result > .fgsj-rphoto { margin-bottom: -122px; }
+.fg-stage[data-fgv] .fgsj-rmain { gap: 12px; }
+.fg-stage[data-fgv] .fgsj-rtitle { font-size: 92px !important; }
+.fg-stage[data-fgv] .fgsj-rtitle > u { background-size: 100% 12px; }
+.fg-stage[data-fgv] .fgsj-fun { font-size: 24px; }
+.fg-stage[data-fgv] .fgsj-scroll { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; overflow: hidden; -webkit-mask-image: none; mask-image: none; }
+.fg-stage[data-fgv] .fgsj-scroll > :is(.fgsj-more, .fgsj-story, .fgsj-foot) { display: none; }
+.fg-stage[data-fgv] .fgsj-rows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 36px; margin: 0; }
+.fg-stage[data-fgv] .fgsj-rows > li { grid-template-columns: 52px 92px minmax(0, 1fr); padding: 9px 0; }
+.fg-stage[data-fgv] .fgsj-rows > li > i { font-size: 34px; }
+.fg-stage[data-fgv] .fgsj-rows > li > b { font-size: 27px; }
+.fg-stage[data-fgv] .fgsj-rows > li > span { overflow: hidden; font-size: 25px; white-space: nowrap; text-overflow: ellipsis; }
+.fg-stage[data-fgv] .fgsj-rows > li > span::before { margin-right: 12px; }
+.fg-stage[data-fgv] .fgsj-scroll .fgsj-block { margin-top: 0; }
+.fg-stage[data-fgv] .fgsj-chartrow { gap: 32px; }
+.fg-stage[data-fgv] .fgsj-scroll .fgsj-h2 { gap: 2px 12px; margin: 0 0 10px; padding-top: 10px; font-size: 26px; }
+.fg-stage[data-fgv] .fgsj-scroll .fgsj-h2 > small { font-size: 18px; }
+.fg-stage[data-fgv] .fgsj-pillar { gap: 4px; padding: 8px 2px 10px; }
+.fg-stage[data-fgv] .fgsj-pillar-label { font-size: 18px; }
+.fg-stage[data-fgv] .fgsj-glyph > b { font-size: 42px; }
+.fg-stage[data-fgv] .fgsj-glyph > i { font-size: 15px; }
+.fg-stage[data-fgv] .fgsj-glyph--none { min-height: 108px; font-size: 20px; }
+.fg-stage[data-fgv] .fgsj-bars { gap: 7px; }
+.fg-stage[data-fgv] .fgsj-bars > li { grid-template-columns: 92px minmax(0, 1fr) 56px; gap: 10px; }
+.fg-stage[data-fgv] .fgsj-bar-name { gap: 6px; font-size: 20px; }
+.fg-stage[data-fgv] .fgsj-bar-name > b { font-size: 26px; }
+.fg-stage[data-fgv] .fgsj-bar { height: 14px; }
+.fg-stage[data-fgv] .fgsj-bar-pct { font-size: 26px; }
+.fg-stage[data-fgv] .fgsj-luck > .fgsj-text { display: none; }
+.fg-stage[data-fgv] .fgsj-lucky { margin: 0; }
+.fg-stage[data-fgv] .fgsj-lucky > li { flex-direction: row; align-items: baseline; gap: 10px; padding: 10px 14px; }
+.fg-stage[data-fgv] .fgsj-lucky small { flex: none; font-size: 18px; }
+.fg-stage[data-fgv] .fgsj-lucky b { gap: 8px; font-size: 22px; }
+.fg-stage[data-fgv] .fgsj-swatch { width: 22px; height: 22px; }

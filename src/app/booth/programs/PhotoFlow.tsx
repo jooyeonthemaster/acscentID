@@ -12,6 +12,7 @@ import { toRequestJpeg, useAlbum, type FlowCtx } from './flow'
 import { loadCanvasFonts } from './fonts'
 import { loadPrintArt, renderProgramPrint, type PrintInput } from './print-designs'
 import { renderDreamPrints } from './dream-print'
+import { fgWithPrintQr } from '@/lib/funground/fg-card'
 import { fgStickerWithin } from '@/lib/funground/fg-sticker'
 import { photoKeepLabel, savePhoto, type SavedLink } from './save'
 import { composeMoveIn, preloadMoveIn } from './movein-composite'
@@ -34,8 +35,13 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
   const [shots, setShots] = useState<(Shot | null)[]>(() => Array(need).fill(null))
   const [shotUrls, setShotUrls] = useState<(string | null)[]>(() => Array(need).fill(null))
   const [choices, setChoices] = useState(() => defaultChoices(program))
-  const [result, setResult] = useState<{ image: HTMLImageElement; prints: [string, string]; comment?: string } | null>(null)
+  const [result, setResult] = useState<{ image: HTMLImageElement; prints: [string, string]; comment?: string; withQr?: (url: string) => Promise<[string, string]> } | null>(null)
   const [design, setDesign] = useState<0 | 1>(0)
+  /** DREAM!(펀그라운드) 인쇄본 — 폰 저장 주소 QR 을 왼쪽 아래에 넣어 다시 그린 고른 디자인(2026-12-08) */
+  const printWithQr = useMemo(() => {
+    const draw = result?.withQr
+    return draw ? (url: string) => draw(url).then((p) => p[design]) : undefined
+  }, [result, design])
   // 펀그라운드 데모(DREAM!)의 에디토리얼 화면(funground-editorial.tsx) — 아니면 null, 아래 화면은 모두 예전 그대로
   const fge = useFgEditorial(program)
   // MOVE IN! 은 기기 안에서 사람을 오려 집 배경에 얹는다(movein-composite.ts) — 오리기 모델 · 배경을 미리 받아 둔다
@@ -131,7 +137,7 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
           {!program.quiet && <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>}
         </Split>
       )}
-      {step === 'save' && result && <SaveStep ctx={ctx} image={result.prints[design]} printNow={fge ? printNow : false} />}
+      {step === 'save' && result && <SaveStep ctx={ctx} image={result.prints[design]} printNow={fge ? printNow : false} printWithQr={printWithQr} />}
     </>
   )
 }
@@ -188,6 +194,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
   /** 주거복지대전 프로그램 — 체크 상자 · 타이머 없이 바로 촬영. 동의 문구는 화면에 내지 않는다(2026-12-07 사용자: 「동의 문구는 싹다 삭제해도 돼」, 버튼도 「촬영하기」) */
   const consentRows = program.kind === 'policy' ? POLICY_CONSENT : program.consent
   const [consent, setConsent] = useState(program.kind === 'reading' || Boolean(consentRows))
+  // 펀그라운드 별내 — 체크 상자 없이 「촬영하기」를 누르면 동의한 것으로 본다(안내 한 줄만, 2026-12-08 사용자 지시 · CHEESE! 와 같은 방식)
+  const consentOk = consent || Boolean(fge)
   const [phone, setPhone] = useState(false)
   const [faceWarning, setFaceWarning] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -197,7 +205,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
   useEffect(() => { setBusy(count !== null) }, [count, setBusy])
 
   const shoot = useCallback(() => {
-    if (count !== null || camera.state !== 'ready' || !consent || done) return
+    if (count !== null || camera.state !== 'ready' || !consentOk || done) return
     setError(null)
     setCount(delay)
     for (let i = 1; i <= delay; i++) {
@@ -225,7 +233,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
         setCount(null)
       }
     }, delay * 1000 + 50))
-  }, [count, camera, consent, done, delay, active, setShot, program.capture.people, program.capture.group, need])
+  }, [count, camera, consentOk, done, delay, active, setShot, program.capture.people, program.capture.group, need])
 
   const retake = (i: number) => { setShot(i, null); setFaceWarning(null) }
   /** 휴대폰에서 받은 사진을 빈 칸부터(빈 칸이 없으면 앞에서부터) 채운다 */
@@ -311,6 +319,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
           ) : program.kind === 'reading' ? (video ? null :
             // 새해 이야기(관상 · 사주 · 손금) — 그림은 만들지 않고 글만 AI 가 쓴다. 사주는 사진을 AI 에 보내지 않는다(카드에만)
             <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 새해 이야기 만들기에 동의한 것으로 봐요. {program.reading?.birth ? '사진은 새해 카드에만 들어가고 AI에 보내지 않아요.' : '찍은 사진은 이야기를 쓰는 데만 쓰고 저장하지 않아요.'} 결과 카드는 QR로 받을 때만 7일 보관해요.</span></p>
+          ) : fge ? (
+            <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 사진 생성에 동의한 것으로 봐요. 찍은 사진은 생성에만 쓰고, 저장을 누른 결과만 {photoKeepLabel()} 보관해요.</span></p>
           ) : (
             <label className="pg-consent">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} disabled={count !== null} />
@@ -320,10 +330,10 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
           {video ? (
             // 영상판 — 왼쪽 휴대폰 사진 · 오른쪽 촬영하기(앞으로 가는 버튼 자리)
             <div className="pg-actions pg-capture-actions">
-              <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null || !consent}>
+              <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null || !consentOk}>
                 <ImagePlus size={20} />휴대폰 사진
               </button>
-              <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consent}>
+              <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consentOk}>
                 <Camera size={22} />{count !== null ? `${count || '찰칵'}…` : '촬영하기'}
               </button>
             </div>
@@ -334,14 +344,14 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge }: {
               <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={shoot} disabled={count !== null || camera.state !== 'ready'}><Camera size={24} />{count !== null ? `${count || '찰칵'}…` : program.capture.group ? '함께 촬영하기' : '촬영하기'}</button>
             </div>
           ) : <>
-            <button type="button" className="pg-btn pg-btn--accent pg-btn--shoot" onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consent}>
+            <button type="button" className="pg-btn pg-btn--accent pg-btn--shoot" onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consentOk}>
               <Camera size={30} />{count !== null ? `${count || '찰칵'}…` : (program.capture.people === 2 && need === 1) || program.capture.group ? '함께 촬영하기' : '촬영하기'}
             </button>
-            <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null || !consent}>
+            <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null || !consentOk}>
               <ImagePlus size={20} />{need > 1 ? '사진 두 장 가져오기' : '휴대폰 사진 가져오기'}
             </button>
           </>}
-          {!consent && <p className="pg-muted">촬영하려면 위 동의를 눌러 주세요.</p>}
+          {!consentOk && <p className="pg-muted">촬영하려면 위 동의를 눌러 주세요.</p>}
         </>
       ) : (
         <div className="pg-actions">
@@ -410,7 +420,7 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
   shotUrls: string[]
   choices: Record<string, string>
   labels: Record<string, string>
-  onDone: (r: { image: HTMLImageElement; prints: [string, string]; comment?: string }) => void
+  onDone: (r: { image: HTMLImageElement; prints: [string, string]; comment?: string; withQr?: (url: string) => Promise<[string, string]> }) => void
   onStyle: () => void
   fge?: FgeArt | null
 }) {
@@ -454,10 +464,13 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
         const comment = typeof data.comment === 'string' ? data.comment : undefined
         const input: PrintInput = { result: image, original, choices, labels, comment }
         // DREAM! 은 FORTUNE! 카드와 같은 틀(dream-print.ts, 2026-11-26) — 나머지 프로그램은 예전 그대로
-        const prints: [string, string] = dreamCard
-          ? await renderDreamPrints({ ...input, sticker: await sticker })
+        const dreamInput = dreamCard ? { ...input, sticker: await sticker } : null
+        const prints: [string, string] = dreamInput
+          ? await renderDreamPrints(dreamInput)
           : [renderProgramPrint(program, 0, input), renderProgramPrint(program, 1, input)]
-        if (!abort.signal.aborted) doneRef.current({ image, prints, comment })
+        // 인쇄본은 폰 저장 주소가 나온 뒤 QR 을 넣어 다시 그린다(폰으로 받는 그림은 QR 없는 처음 그림)
+        const withQr = dreamInput ? (url: string) => fgWithPrintQr(url, () => renderDreamPrints(dreamInput)) : undefined
+        if (!abort.signal.aborted) doneRef.current({ image, prints, comment, withQr })
       } catch (cause) {
         if (abort.signal.aborted) return
         setError(cause instanceof Error ? cause.message : 'AI 사진을 만들지 못했어요.')
@@ -498,9 +511,11 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
 
 // ───────────────────────── 저장 ─────────────────────────
 
-export function SaveStep({ ctx, image, printNow = false, link }: {
+export function SaveStep({ ctx, image, printNow = false, link, printWithQr }: {
   ctx: FlowCtx
   image: string
+  /** 인쇄본에 폰 저장 QR 을 넣어 다시 그리기(펀그라운드 DREAM!) — 있으면 QR 이 나온 뒤 그 그림을 인쇄 · 미리보기 */
+  printWithQr?: (url: string) => Promise<string>
   /** 펀그라운드 에디토리얼 결과 화면의 「인쇄하기」로 왔으면 바로 인쇄(브라우저는 인쇄 미리보기 창) — 그 밖에는 늘 false */
   printNow?: boolean
   /** 폰 저장 주소를 따로 만드는 흐름(주거 처방 — 인화물 QR 과 같은 주소 · 정책 버튼) — 없으면 인화 원판을 올린다 */
@@ -510,7 +525,19 @@ export function SaveStep({ ctx, image, printNow = false, link }: {
   const { program } = ctx
   const make = useCallback(async () => link ? link() : savePhoto(await ctx.getTicket(), image), [ctx, image, link])
   const saved = useSavedLink(make, true)
-  const printer = usePrint(image, () => ctx.markShot({ printed: true }))
+  const [qrPrint, setQrPrint] = useState<{ of: string; image: string } | null>(null)
+  const savedLink = saved.link
+  useEffect(() => {
+    if (!printWithQr || !savedLink) return
+    let alive = true
+    printWithQr(savedLink.url)
+      .then((made) => { if (alive) setQrPrint({ of: savedLink.url, image: made }) })
+      .catch((cause) => { console.warn('[booth] QR 인쇄본을 그리지 못했어요:', cause); if (alive) setQrPrint({ of: savedLink.url, image }) })
+    return () => { alive = false }
+  }, [printWithQr, savedLink, image])
+  // QR 판을 기다리는 동안은 인쇄하지 않는다(저장 주소를 못 받으면 QR 없이)
+  const printImage = !printWithQr ? image : qrPrint && qrPrint.of === savedLink?.url ? qrPrint.image : saved.error ? image : null
+  const printer = usePrint(printImage, () => ctx.markShot({ printed: true }))
   const { markShot, setDirty } = ctx
   useEffect(() => { if (saved.link) { markShot({ downloaded: true }); setDirty(false) } }, [saved.link, markShot, setDirty])
   // 펀그라운드 데모를 노트북 · 폰 브라우저로 열면(프린터 없음) 인쇄하기 = 인쇄 미리보기 창 + 같은 QR(인쇄 창 대신, 2026-11-14 사용자 지시)
@@ -519,12 +546,13 @@ export function SaveStep({ ctx, image, printNow = false, link }: {
   const printedNow = useRef(false)
   useEffect(() => {
     if (!printNow || printedNow.current) return
+    if (previewOnly) { printedNow.current = true; markShot({ printed: true }); return }
+    if (!printImage) return
     printedNow.current = true
-    if (previewOnly) markShot({ printed: true })
-    else void printer.print()
-    // 저장 화면에 들어올 때 한 번만
+    void printer.print()
+    // 저장 화면에 들어올 때 한 번만(인쇄본이 준비되면)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [printImage])
   return (
     <Split className="pg-save" visual={<PrintPreview src={image} />}>
       <PanelHead title={program.save.title} sub={program.save.sub} />
@@ -546,7 +574,7 @@ export function SaveStep({ ctx, image, printNow = false, link }: {
         <Modal label="인쇄 미리보기" onClose={() => setPreview(false)}>
           <div className="pg-fg-sheet">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="pg-fg-sheet-print" src={image} alt="인쇄할 4×6 사진 미리보기" />
+            <img className="pg-fg-sheet-print" src={printImage ?? image} alt="인쇄할 4×6 사진 미리보기" />
             <div className="pg-fg-sheet-side">
               <h3>인쇄 미리보기</h3>
               <p className="pg-muted">설치 기기에서는 「인쇄하기」를 누르면 4×6 사진이 바로 인쇄돼요. 지금은 미리보기로 보여 드려요.</p>
@@ -562,7 +590,7 @@ export function SaveStep({ ctx, image, printNow = false, link }: {
                 <p><b><Smartphone size={18} aria-hidden="true" />휴대폰으로 받기</b>{saved.error ? saved.error : saved.link ? '휴대폰 카메라로 QR을 찍으면 저장할 수 있어요.' : 'QR을 만드는 중이에요…'}</p>
               </div>
               <div className="pg-fg-sheet-actions">
-                <a className="pg-btn pg-btn--line" href={image} download={`funground-${program.id}.jpg`}><Download size={18} />이 기기에 저장</a>
+                <a className="pg-btn pg-btn--line" href={printImage ?? image} download={`funground-${program.id}.jpg`}><Download size={18} />이 기기에 저장</a>
                 <button type="button" className="pg-btn pg-btn--accent" onClick={() => setPreview(false)}><X size={18} />닫기</button>
               </div>
             </div>
@@ -571,7 +599,7 @@ export function SaveStep({ ctx, image, printNow = false, link }: {
       )}
       <div className="pg-print-area" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={image} alt="" />
+        <img src={printImage ?? image} alt="" />
       </div>
     </Split>
   )

@@ -69,6 +69,7 @@ import { PcHubBack, PcHubFooter, usePcHub } from '../pc/PcHub'
 import { ColorShareSheet } from '../pc/ColorShareSheet'
 import { drawColorCard } from '../pc/color-card'
 import { drawFgColorCard } from '../pc/fg-color-card'
+import { fgWithPrintQr } from '@/lib/funground/fg-card'
 import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
 import { isFungroundSite } from '@/lib/funground/demo'
 import '../pc/color-pc.css'
@@ -2354,6 +2355,13 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
 
               {chapters[chapterIdx]?.render()}
 
+              {pc && isColorResult(result) && chapterIdx === chapters.length - 1 && isFungroundSite() ? (
+                // 펀그라운드 — 6종 같은 자리 · 같은 단추 둘(2026-12-08 사용자 지시): 검정 「인쇄하기」 · 흰 「QR로 받기」, 둘 다 같은 미리보기 · QR 창. 처음으로는 위 막대에
+                <div className="ksk-actions fg-take">
+                  <button className="ksk-btn ksk-btn-primary" onClick={() => setSharing(true)}>인쇄하기</button>
+                  <button className="ksk-btn" onClick={() => setSharing(true)}>QR로 받기</button>
+                </div>
+              ) : (
               <div className="ksk-actions" style={{ paddingBottom: 6 }}>
                 <button
                   className="ksk-btn"
@@ -2377,6 +2385,7 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
                   </button>
                 )}
               </div>
+              )}
             </div>
           </div>
         )}
@@ -2444,6 +2453,10 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
             // 펀그라운드 데모(주소 site=funground) — 4×6 「AI 퍼스널 컬러 카드」(FORTUNE! 카드와 같은 틀 + 앞에 AI 캐릭터 스티커, 2026-11-26)
             ? drawFgColorCard({ result, px, photo, sticker: await fgStickerWithin(photo, 'ai') })
             : drawColorCard({ result, px, ui: pu, name: name.trim(), photo, date: new Intl.DateTimeFormat(KIOSK_LANGS.find((l) => l.id === lang)?.htmlLang ?? 'ko', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date()) }))}
+          buildWithQr={isFungroundSite()
+            // 인쇄 카드 왼쪽 아래에 받기 QR(2026-12-08 — 모든 결과물 한쪽 모서리에 QR)
+            ? async (url) => fgWithPrintQr(url, async () => drawFgColorCard({ result, px, photo, sticker: await fgStickerWithin(photo, 'ai') }))
+            : undefined}
           label={px.color.receipt.title}
           closeLabel={t.close}
           onClose={() => setSharing(false)}

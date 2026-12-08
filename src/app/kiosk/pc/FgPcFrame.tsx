@@ -6,6 +6,7 @@
 // 프로그램 화면(KioskClassic · ExperienceApp)은 고치지 않는다 — 단계는 화면의 표시(data-program-step · data-page)를 읽어 01 · 02 · 03 으로 묶는다.
 
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { FG_ACCENT, FgTopBar, fgReturnToStart, type FgStep } from '@/components/funground/FgStage'
 import { anton } from '@/app/booth/programs/fonts'
 import { FgVideo, useFgVideoOn } from '@/components/funground/FgVideo'
@@ -62,16 +63,19 @@ export function FgPcFrame({ program, onHome }: { program: FgPcProgram; onHome: (
   }, [program])
 
   // 화면이 바뀔 때마다 단계를 다시 읽는다(프로그램 상태는 셸 안에 있어 DOM 표시로 본다)
+  const detailRef = useRef('')
   useEffect(() => {
-    const update = () => {
+    const update = (sync = true) => {
       const next = readStep(program)
       setStep(next)
-      setDetail(readDetail(program))
+      // 단계 바뀜은 그리기 전에 바로 반영 — 영상 층이 「옮기는 중」을 달기 전에 다음 단계 화면이 한 프레임 비치던 것(2026-12-08)
+      const d = readDetail(program)
+      if (d !== detailRef.current) { detailRef.current = d; if (sync) flushSync(() => setDetail(d)); else setDetail(d) }
       setKioskIdle(Boolean(document.querySelector('.ksk-root[data-layout="pc"] .pg-idle, .kx-root[data-layout="pc"] .kx-idle')))
       document.documentElement.dataset.fgStep = String(next)
     }
-    update()
-    const observer = new MutationObserver(update)
+    update(false)
+    const observer = new MutationObserver(() => update())
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-program-step', 'data-page'] })
     return () => observer.disconnect()
   }, [program])

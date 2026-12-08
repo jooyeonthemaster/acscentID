@@ -6,7 +6,8 @@
 
 import { bricolage, jetbrains } from './fonts'
 import { photoClip, rect, text, today, type Pic } from './print-designs'
-import { qrBlock, qrKeepLabel, type StripQr } from './strip-print'
+import { qrKeepLabel, type StripQr } from './strip-print'
+import { drawPrintQr, PRINT_QR_BOX } from '@/lib/print-qr'
 
 export const CHEESE_W = 1200
 export const CHEESE_H = 1800
@@ -83,7 +84,9 @@ export function renderCheese(frame: CheeseFrame, shots: Pic[], qr: StripQr | nul
   text(ctx, 'CHEESE!', left, BAND_Y + 104, `800 84px ${D()}`, frame.ink, 'left', (c) => { c.fontStretch = 'condensed'; c.letterSpacing = '-1px' })
   text(ctx, `PHOTO STUDIO  ·  ${today()}`, left + 2, BAND_Y + 150, `500 22px ${M()}`, frame.sub, 'left', (c) => { c.letterSpacing = '3px' })
   if (qr) {
-    const box = qrBlock(ctx, qr, CHEESE_W - SIDE - 8, FOOT, 6)
+    // 판 크기는 모든 인화물 같게(src/lib/print-qr.ts, 2026-12-08) — 판 오른쪽 · 아래 끝은 예전 자리
+    const size = drawPrintQr(ctx, qr, CHEESE_W - SIDE - 2 - PRINT_QR_BOX, FOOT + 6 - PRINT_QR_BOX, { radius: 6, ink: '#0b0d10' })
+    const box = { x: CHEESE_W - SIDE - 2 - size, y: FOOT + 6 - size, size }
     text(ctx, '휴대폰으로 사진 받기', box.x - 18, box.y + box.size / 2 - 4, `700 21px ${K}`, frame.ink, 'right')
     text(ctx, `${qrKeepLabel(qr)} 보관 →`, box.x - 18, box.y + box.size / 2 + 26, `500 19px ${K}`, frame.sub, 'right')
   } else {

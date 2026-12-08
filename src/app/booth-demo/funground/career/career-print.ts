@@ -72,7 +72,7 @@ export async function drawCareerPrint(input: CareerPrintInput): Promise<string> 
   }
 
   // ── 탐색해 볼 직업 01 · 02 · 03 / 첫 도전 ──
-  const end = card.rows(careers.map((c) => ({ label: c.name, text: c.desc })), bottom + 32, { size: 28, min: 22, maxLines: 2, rowH: 60, stack: true })
+  const end = card.rows(careers.map((c) => ({ label: c.name, text: c.desc })), bottom + 32, { size: 28, min: 22, maxLines: 2, rowH: 60, stack: true, reserve: 76 })
   card.note('첫 도전', first, end)
   card.foot('재미로 보는 탐색이에요')
   return card.finish()

@@ -120,7 +120,7 @@ export async function renderSajuCard({ result, photo, calendar, printedAt = new 
   }
 
   // ───────── 01 2027년 · 02~06 공부 · 친구 · 진로 · 꿈 · 마음 ─────────
-  const y = card.rows(rows, TOP + PH_H + 32)
+  const y = card.rows(rows, TOP + PH_H + 32, { reserve: 76 })
 
   // ───────── 행운 한 줄 ─────────
   card.note('행운', `${reading.lucky.color} · ${reading.lucky.item} · ${reading.lucky.habit}`, y, { swatch: reading.lucky.swatch })

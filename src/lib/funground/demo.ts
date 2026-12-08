@@ -92,7 +92,7 @@ export const FUNGROUND_PROGRAMS: FungroundProgram[] = [
   },
   {
     // 2026-12-05 — 견적 26-260(11-26)에 들어간 AI 없는 네 컷 포토. 부스 영상판(포토그래퍼 온유) 그대로, 펀그라운드에서는 건물 복도 장면에서 시작(video-stage.tsx CHEESE_FG)
-    key: 'a-cheese', plan: 'a', no: 6, tag: 'CHEESE!', name: '네 컷 포토', desc: '포토그래퍼 온유와 함께 네 컷을 찍고, 프레임을 골라 4×6 사진으로 받아요. AI 없이 찍은 그대로예요.', phase: 1, build: 'existing', badges: ['AI 없음', '네 컷', '4×6 인화'], color: '#111111', screen: '/assets/booth-demo/program-cheese.webp',
+    key: 'a-cheese', plan: 'a', no: 6, tag: 'CHEESE!', name: '네 컷 포토', desc: '포토그래퍼 온유와 함께 네 컷을 찍고, 프레임을 골라 4×6 사진으로 받아요. AI 없이 찍은 그대로예요.', phase: 1, build: 'existing', badges: ['AI 없음', '네 컷', '4×6 인화'], color: '#111111', screen: shot('a-cheese'),
     targets: [{ kind: 'booth', id: 'cheese' }],
   },
   // B안(기기 안 처리형, 견적 26-218 — COLOR! · NEXT! · FORTUNE! · FUTURE NEWS!)은 2026-12-07 사용자 지시로 뺐다. 화면 코드는 남아 주소로만 열린다

@@ -185,9 +185,10 @@ export function FgeResult({ program, art, image, prints, comment, design, onDesi
 }) {
   return (
     <div className="pgf-split pgf-result pg-result">
-      <div className="pgf-hero pgf-hero--photo">
+      {/* 왼쪽 — 고른 인화 디자인(포스터 · 명함)을 그대로 미리 보여 준다(2026-12-08 사용자 지시). 인화물이 없으면 만든 사진 */}
+      <div className="pgf-hero pgf-hero--print">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={image} alt="만든 꿈의 직업 사진" />
+        <img key={design} src={prints[design] ?? image} alt={`${program.designs[design] ?? '인화'} 미리보기`} />
       </div>
       <div className="pgf-panel">
         <div className="pgf-labelrow"><span className="pgf-label">{label}</span></div>

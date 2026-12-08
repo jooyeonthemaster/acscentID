@@ -7,7 +7,12 @@
 // 토큰: 흰 바탕 #FFF · 글자 #111 · 보조 #6B6B6B, 강조색은 프로그램마다 하나(FgStage FG_ACCENT). 라임 · 주황 위엔 검정 글자, 파랑 · 보라 위엔 흰 글자.
 // 글꼴: 영문 Anton(next/font) · 한글 머리말 Black Han Sans · 본문 Pretendard — 화면 CSS 가 없는 페이지(노트북판 · 부스)도 있어 여기서 직접 받는다.
 // 브라우저 전용(document · canvas).
+// 인쇄 QR(2026-12-08 사용자 지시 「모든 결과물 한 쪽 코너에는 큐알코드가 인쇄되어 들어가게」): 결과를 먼저 올려 받기 주소를 얻은 뒤
+//   fgWithPrintQr(주소, 그리기) 로 다시 그리면 끝 띠 왼쪽 아래 모서리에 QR(+ 「휴대폰으로 받기 · 24시간」)이 들어가고 라벨은 그 오른쪽으로 밀린다.
+//   휴대폰으로 받는 그림은 QR 없는 처음 그림 그대로.
 
+import QRCode from 'qrcode'
+import { drawPrintQr, PRINT_QR_BOX } from '@/lib/print-qr'
 import { anton } from '@/app/booth/programs/fonts'
 
 export const FG_CARD_W = 1200
@@ -21,6 +26,28 @@ export const FG_PAPER = '#ffffff'
 const W = FG_CARD_W
 const H = FG_CARD_H
 const M = FG_CARD_M
+
+// ───────── 인쇄 QR ─────────
+let printQrUrl: string | null = null
+
+/** 그리는 동안(카드를 만드는 동안) 끝 띠에 이 주소의 QR 을 넣는다 — 그리기가 끝나면 원래대로 */
+export async function fgWithPrintQr<T>(url: string, draw: () => Promise<T> | T): Promise<T> {
+  const prev = printQrUrl
+  printQrUrl = url
+  try { return await draw() } finally { printQrUrl = prev }
+}
+
+/** 인쇄 QR 판 크기(px) — 모든 인화물 같은 크기(src/lib/print-qr.ts) */
+export const FG_PRINT_QR = PRINT_QR_BOX
+
+/** 인쇄 QR — 판의 왼쪽 아래 모서리를 (x, bottom)에. 판 한 변(px)을 돌려준다 */
+export function fgDrawPrintQr(ctx: CanvasRenderingContext2D, url: string, x: number, bottom: number): number {
+  const { modules } = QRCode.create(url, { errorCorrectionLevel: 'M' })
+  return drawPrintQr(ctx, { size: modules.size, dark: (r, c) => !!modules.get(r, c) }, x, bottom - PRINT_QR_BOX)
+}
+
+/** QR 아래 끝(카드 아래에서 50px) */
+const QR_BOTTOM = H - 50
 
 /** 카드 강조색(FgStage FG_ACCENT 와 같은 값)과 그 위 글자색 */
 export const FG_CARD_ACCENT = {
@@ -140,6 +167,12 @@ export class FgCard {
   private layer: HTMLCanvasElement | null = null
   /** 줄마다 스티커가 시작하는 왼쪽 x(없으면 W) */
   private edge: Float32Array | null = null
+  /** 끝 띠에 넣을 인쇄 QR 주소(fgWithPrintQr 안에서 만든 카드만) */
+  readonly qrUrl: string | null = printQrUrl
+  /** 인쇄 QR 한 변(없으면 0) */
+  readonly qrSide: number = printQrUrl ? PRINT_QR_BOX : 0
+  /** 글이 내려갈 수 있는 끝 — QR 을 넣으면 그 위까지(번호 줄 · 한 줄 메모가 QR 을 덮지 않게) */
+  get floor(): number { return this.qrUrl ? QR_BOTTOM - this.qrSide - 16 : H }
 
   constructor(program: FgCardProgram, fonts: FgCardFonts) {
     this.canvas = document.createElement('canvas')
@@ -252,55 +285,73 @@ export class FgCard {
    * 01 02 03 … 번호 줄 — 위아래 선, 줄마다 가는 선. 글이 길면 작게 · 여러 줄(maxLines)까지. 스티커가 지나가는 줄은 그 앞에서 끝낸다. 끝 y 를 돌려준다.
    * stack: 머리말을 굵게 한 줄 쓰고 글은 그 아래(직업 이름 — 한 줄 설명처럼 머리말이 긴 줄)
    */
-  rows(rows: FgRow[], y: number, { rowH = 66, size = 32, min = 24, maxLines = 2, bottom = H, stack = false }: { rowH?: number; size?: number; min?: number; maxLines?: number; bottom?: number; stack?: boolean } = {}) {
+  rows(rows: FgRow[], y: number, { rowH = 66, size = 32, min = 24, maxLines = 2, bottom, reserve = 0, stack = false }: {
+    rowH?: number; size?: number; min?: number; maxLines?: number; bottom?: number
+    /** 번호 줄 아래에 남길 높이(뒤에 note 를 쓰면 약 76) — bottom 을 안 주면 floor 에서 뺀다 */
+    reserve?: number; stack?: boolean
+  } = {}) {
     const { ctx, f } = this
+    const end = bottom ?? this.floor - reserve
     const inline = !stack && rows.some((r) => r.label)
     const textX = inline ? M + 304 : M + 92
+    /** 줄 높이 rh 로 줄마다 글 · 높이를 정한다(그리지 않음) */
+    const layout = (rh: number) => {
+      let ry = y
+      return rows.map((r) => {
+        const headH = stack && r.label ? 50 : 0
+        // 이 줄의 오른쪽 끝(스티커 앞) — 여러 줄이 될 수 있는 높이까지 본다
+        const right = this.limit(ry, ry + headH + rh + 40)
+        const maxW = right - textX
+        // 한 줄로 들어가면 한 줄, 안 되면 작은 글자로 여러 줄(줄 높이를 늘린다)
+        // 한 줄은 조금(86%까지)만 줄이고, 그래도 넘치면 거의 같은 크기로 줄을 나눈다(줄마다 글자 크기가 들쭉날쭉하지 않게)
+        this.font(600, size)
+        let s = size
+        const oneMin = Math.max(min, Math.round(size * 0.86))
+        while (s > oneMin && ctx.measureText(r.text).width > maxW) { s -= 1; this.font(600, s) }
+        const one = ctx.measureText(r.text).width <= maxW
+        if (!one) { s = Math.max(min, Math.round(size * 0.94)); this.font(600, s) }
+        const lead = Math.round(s * 1.3)
+        let lines = one ? [r.text] : wrapKeepAll(ctx, r.text, maxW)
+        if (lines.length > maxLines) {
+          lines = lines.slice(0, maxLines)
+          let last = lines[maxLines - 1]
+          while (last && ctx.measureText(`${last}…`).width > maxW) last = last.slice(0, -1)
+          lines[maxLines - 1] = `${last.trimEnd()}…`
+        }
+        const pad = Math.max(16, 28 - (rowH - rh))
+        const h = headH + (lines.length > 1 ? Math.max(rh, lines.length * lead + pad) : rh)
+        const row = { r, ry, h, headH, s, lead, lines, maxW, shift: Math.round((rh - rowH) / 2) }
+        ry += h
+        return row
+      })
+    }
+    // 아래 끝을 넘으면 줄 높이를 조금씩(52까지) 줄여 본다 — 그래도 넘치는 줄은 뺀다
+    let rh = rowH
+    let laid = layout(rh)
+    const over = () => laid.length > 0 && laid[laid.length - 1].ry + laid[laid.length - 1].h > end
+    while (over() && rh > 52) { rh -= 2; laid = layout(rh) }
     this.rule(M, y, W - M * 2, 2)
     let ry = y
-    let full = false
-    rows.forEach((r, i) => {
-      if (full) return
-      const headH = stack && r.label ? 50 : 0
-      // 이 줄의 오른쪽 끝(스티커 앞) — 여러 줄이 될 수 있는 높이까지 본다
-      const right = this.limit(ry, ry + headH + rowH + 40)
-      const maxW = right - textX
-      // 한 줄로 들어가면 한 줄, 안 되면 작은 글자로 여러 줄(줄 높이를 늘린다)
-      // 한 줄은 조금(86%까지)만 줄이고, 그래도 넘치면 거의 같은 크기로 줄을 나눈다(줄마다 글자 크기가 들쭉날쭉하지 않게)
-      this.font(600, size)
-      let s = size
-      const oneMin = Math.max(min, Math.round(size * 0.86))
-      while (s > oneMin && ctx.measureText(r.text).width > maxW) { s -= 1; this.font(600, s) }
-      const one = ctx.measureText(r.text).width <= maxW
-      if (!one) { s = Math.max(min, Math.round(size * 0.94)); this.font(600, s) }
-      const lead = Math.round(s * 1.3)
-      let lines = one ? [r.text] : wrapKeepAll(ctx, r.text, maxW)
-      if (lines.length > maxLines) {
-        lines = lines.slice(0, maxLines)
-        let last = lines[maxLines - 1]
-        while (last && ctx.measureText(`${last}…`).width > maxW) last = last.slice(0, -1)
-        lines[maxLines - 1] = `${last.trimEnd()}…`
-      }
-      const h = headH + (lines.length > 1 ? Math.max(rowH, lines.length * lead + 28) : rowH)
-      if (ry + h > bottom) { full = true; return }
+    for (const [i, { r, h, headH, s, lead, lines, maxW, shift }] of laid.entries()) {
+      if (ry + h > end) break
       if (i) this.rule(M, ry, W - M * 2)
       this.font(400, 40, f.display)
       this.fill(FG_INK)
-      ctx.fillText(pad2(i + 1), M, ry + 12)
+      ctx.fillText(pad2(i + 1), M, ry + 12 + shift)
       if (r.label && inline) {
-        this.fitLine(r.label, M + 92, ry + 18, 150, 32, 900, { min: 24 })
+        this.fitLine(r.label, M + 92, ry + 18 + shift, 150, 32, 900, { min: 24 })
         this.font(600, 32)
         this.fill(FG_INK)
-        ctx.fillText('—', M + 250, ry + 18)
+        ctx.fillText('—', M + 250, ry + 18 + shift)
       } else if (r.label) {
-        this.fitLine(r.label, textX, ry + 14, maxW, 36, 900, { min: 28 })
+        this.fitLine(r.label, textX, ry + 14 + shift, maxW, 36, 900, { min: 28 })
       }
       this.font(600, s)
       this.fill(stack ? FG_SOFT : FG_INK)
-      const ty = ry + headH + (lines.length > 1 ? 15 : 18) + (size - s) / 2
+      const ty = ry + headH + (lines.length > 1 ? 15 : 18) + (size - s) / 2 + (lines.length > 1 ? Math.min(0, shift) : shift)
       lines.forEach((line, n) => ctx.fillText(line, textX, ty + n * lead))
       ry += h
-    })
+    }
     this.rule(M, ry, W - M * 2)
     return ry
   }
@@ -309,6 +360,7 @@ export class FgCard {
   note(head: string, text: string, y: number, { swatch }: { swatch?: string } = {}) {
     const { ctx } = this
     const top = y + 22
+    if (top + 48 > this.floor) return y
     this.font(900, 30)
     this.fill(FG_INK)
     ctx.fillText(head, M, top + 8)
@@ -344,9 +396,25 @@ export class FgCard {
   /** 끝 — 굵은 선 · 강조색 라벨(「재미로 보는 …」) · FUN GROUND(스티커가 그 자리를 가리면 뺀다) */
   foot(note: string) {
     const { ctx, f } = this
-    const fy = H - 60 - 50
-    this.rule(M, fy - 24, W - M * 2, 2)
-    const noteW = this.label(note, M, fy, 30, 18, 50)
+    let fy = H - 60 - 50
+    // 인쇄 QR — 왼쪽 아래 모서리. 그 오른쪽에 선 · 「휴대폰으로 받기 · 24시간」 · 라벨(QR 위 끝 ~ 아래 끝 안에)
+    let lx = M
+    if (this.qrUrl) {
+      const side = fgDrawPrintQr(ctx, this.qrUrl, M - 8, QR_BOTTOM)
+      const top = QR_BOTTOM - side
+      lx = M - 8 + side + 22
+      this.rule(lx, top, W - M - lx, 2)
+      this.font(900, 26)
+      this.fill(FG_INK)
+      ctx.fillText('휴대폰으로 받기', lx, top + 14)
+      this.font(700, 22)
+      this.fill(FG_SOFT)
+      ctx.fillText('QR을 찍으면 24시간 동안 받을 수 있어요', lx, top + 48)
+      fy = QR_BOTTOM - 50
+    } else {
+      this.rule(lx, fy - 24, W - M - lx, 2)
+    }
+    const noteW = this.label(note, lx, fy, 30, 18, 50) + (lx - M)
     this.font(400, 34, f.display)
     const markW = ctx.measureText('FUN GROUND').width
     // 스티커가 제자리(오른쪽 끝)를 가리면 뺀다 — 머리에 FUN GROUND 가 있다

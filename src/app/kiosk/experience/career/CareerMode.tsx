@@ -19,6 +19,7 @@ import { canvasBlob, drawCover, fillLines, fontsReady, kxFontFamily, loadImage, 
 import { PC_PHOTO_NOTE } from '@/lib/kiosk/pc'
 import { useDemoLink, useFungroundLink } from '../../pc/demo-link'
 import { drawCareerPrint } from '@/app/booth-demo/funground/career/career-print'
+import { fgWithPrintQr } from '@/lib/funground/fg-card'
 import { pickCareerCombo } from '@/lib/funground/career-combos'
 import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
 import { loadVision, photoCanvas, preloadVision } from '../kx-vision'
@@ -285,29 +286,35 @@ export default function CareerMode() {
   // 관상 읽기가 끝나 AI 풀이로 넘어갔거나 [관상 없이 계속]을 눌렀을 때(step 'ai' · 'result'). 얼굴을 못 찾아 다시 찍은 사진은 보내지 않는다
   const stickerReady = step === 'ai' || step === 'result'
   useEffect(() => { if (fgTheme && facePhoto && stickerReady) void fgSticker(facePhoto, 'ai') }, [fgTheme, facePhoto, stickerReady])
+  /** 펀그라운드 카드 그리기 — 인쇄용(QR)은 fgWithPrintQr 안에서 다시 그린다 */
+  const drawFgCareer = useCallback(async (): Promise<string> => {
+    if (!result) throw new Error('결과가 없습니다')
+    const combo = pickCareerCombo(result.axes)
+    const top = result.careers[0]
+    const image = await drawCareerPrint({
+      ai: true,
+      photo: facePhoto,
+      sticker: await fgStickerWithin(facePhoto, 'ai'),
+      tags: result.axes.slice(0, 2).map((axis) => t.axes[axis]),
+      mbti,
+      combo: analysis
+        ? { title: analysis.headline, axes: `${t.axes[result.axes[0]]} × ${t.axes[result.axes[1]]}`, body: [analysis.insight, ...analysis.tips] }
+        : { title: combo.title, axes: `${t.axes[combo.primary]} × ${t.axes[combo.secondary]}`, body: combo.body },
+      careers: result.careers.map((id) => ({ name: t.careers[id].name, desc: t.careers[id].desc })),
+      first: t.careers[top].first,
+      date: new Date(),
+    })
+    return image
+  }, [result, t, analysis, facePhoto, mbti])
+  const buildWithQr = useCallback(async (url: string) => (await fetch(await fgWithPrintQr(url, drawFgCareer))).blob(), [drawFgCareer])
   const build = useCallback(async (): Promise<KxShareFile[]> => {
     if (!result) throw new Error('결과가 없습니다')
     if (fgTheme) {
       // 펀그라운드 데모(노트북판) — 4×6 「AI 미래 직업 탐색 카드」(FORTUNE! 카드와 같은 틀, 2026-11-26). AI 풀이가 없으면 B안의 축 조합 풀이로
-      const combo = pickCareerCombo(result.axes)
-      const top = result.careers[0]
-      const image = await drawCareerPrint({
-        ai: true,
-        photo: facePhoto,
-        sticker: await fgStickerWithin(facePhoto, 'ai'),
-        tags: result.axes.slice(0, 2).map((axis) => t.axes[axis]),
-        mbti,
-        combo: analysis
-          ? { title: analysis.headline, axes: `${t.axes[result.axes[0]]} × ${t.axes[result.axes[1]]}`, body: [analysis.insight, ...analysis.tips] }
-          : { title: combo.title, axes: `${t.axes[combo.primary]} × ${t.axes[combo.secondary]}`, body: combo.body },
-        careers: result.careers.map((id) => ({ name: t.careers[id].name, desc: t.careers[id].desc })),
-        first: t.careers[top].first,
-        date: new Date(),
-      })
-      return [{ name: 'funground-career.jpg', type: 'image/jpeg', label: 'AI 미래 직업 탐색 카드', blob: await (await fetch(image)).blob() }]
+      return [{ name: 'funground-career.jpg', type: 'image/jpeg', label: 'AI 미래 직업 탐색 카드', blob: await (await fetch(await drawFgCareer())).blob() }]
     }
     return [{ name: 'career-guide.jpg', type: 'image/jpeg', label: t.cardLabel, blob: await drawGuideCard(t, result, clueTags, analysis, pc ? facePhoto : null) }]
-  }, [result, t, clueTags, analysis, pc, facePhoto, fgTheme, mbti])
+  }, [result, t, clueTags, analysis, pc, facePhoto, fgTheme, drawFgCareer])
 
   /** AI 분석 — 규칙이 고른 직업 셋과 답·관상 사진(있으면)을 보내 풀이를 받는다. 실패하거나 건너뛰면 풀이 없이 결과로 */
   const analyze = useCallback(async (photo: string | null, faceTraits: FaceTrait[]) => {
@@ -480,7 +487,7 @@ export default function CareerMode() {
               onClick={() => { const photo = missShot; setNoFace(false); setMissShot(null); setTraits([]); setFacePhoto(photo); void analyze(photo, []) }}>{FG_NO_FACE_CONTINUE}</button>
           )}
           <button type="button" className="kx-btn kx-btn--primary" disabled={Boolean(shot) || cam.state !== 'ready' || cam.countdown !== null} onClick={() => cam.shoot((photo) => void read(photo))}>
-            <ScanFace size={26} strokeWidth={2} aria-hidden="true" />{t.faceShoot}
+            <ScanFace size={26} strokeWidth={2} aria-hidden="true" />{fgTheme ? '촬영하기' : t.faceShoot /* 펀그라운드 — 「관상 보기」 대신(2026-12-08 사용자 지시) */}
           </button>
         </div>
         <KxFoot>{t.faceDisclaimer}</KxFoot>
@@ -666,7 +673,7 @@ export default function CareerMode() {
           </div>
         </div>
       )}
-      <KxSaveSheet open={saving} cacheKey={shareKey} build={build} onClose={() => setSaving(false)} title={t.saveTitle} preview={printPreview} />
+      <KxSaveSheet open={saving} cacheKey={shareKey} build={build} buildWithQr={fgTheme ? buildWithQr : undefined} onClose={() => setSaving(false)} title={t.saveTitle} preview={printPreview} />
       <KxReceiptSheet open={printing} cacheKey={shareKey} build={build} receipt={receipt} onClose={() => setPrinting(false)} />
     </KxPage>
   )

@@ -11,6 +11,7 @@ import { drawCoverFocal } from '@/lib/photobooth/compose'
 import { drawPeople } from '@/lib/funground/theme-photo'
 import { NEWS_DISCLAIMER, type NewsSceneId, type NewsStory } from '@/lib/funground/news-template'
 import { fontsReady, roundRect, wrapLines } from '@/app/kiosk/experience/kx-canvas'
+import { fgDrawPrintQr, FG_PRINT_QR } from '@/lib/funground/fg-card'
 
 const W = 1200
 const H = 1800
@@ -54,6 +55,8 @@ export interface NewsPrintInput {
   cutout: HTMLCanvasElement | null
   /** 기사 쓴 곳 — 지면에 작게(AI 기자 · 편집부) */
   byline: string
+  /** 인쇄용 — 받기 주소. 있으면 오른쪽 위 귀퉁이 상자에 QR · 「휴대폰으로 받기 · 24시간」(2026-12-08 사용자 지시) */
+  qrUrl?: string
 }
 
 /** 화면 본문 글꼴(next/font Wanted Sans) — 펀그라운드 틀(.fg-viewport)에서 읽는다 */
@@ -185,23 +188,30 @@ export async function drawNewsPrint(input: NewsPrintInput): Promise<HTMLCanvasEl
 
   // ── 제호 · 귀퉁이 상자 ──
   const earW = 176
-  const earTop = 74
-  const earH = 128
+  // 인쇄용(QR)이면 귀 상자를 키운다 — QR 판(모든 인화물 같은 144px)이 들어가게
+  const earTop = input.qrUrl ? 66 : 74
+  const earH = input.qrUrl ? 156 : 128
+  const earMid = earTop + (earH - 128) / 2
   // 왼쪽 귀: FUTURE NEWS! 2046 특별판
   ctx.strokeStyle = INK
   ctx.lineWidth = 2
   ctx.strokeRect(PAD, earTop, earW, earH)
-  write('FUTURE', PAD + earW / 2, earTop + 42, S(900, 30), RED, 'center')
-  write('NEWS!', PAD + earW / 2, earTop + 76, S(900, 30), RED, 'center')
-  rule(earTop + 90, 1.5, PAD + 22, earW - 44)
-  write(`${dateline.year} 특별판`, PAD + earW / 2, earTop + 116, S(700, 20), SOFT, 'center')
-  // 오른쪽 귀: FUN GROUND 별내
+  write('FUTURE', PAD + earW / 2, earMid + 42, S(900, 30), RED, 'center')
+  write('NEWS!', PAD + earW / 2, earMid + 76, S(900, 30), RED, 'center')
+  rule(earMid + 90, 1.5, PAD + 22, earW - 44)
+  write(`${dateline.year} 특별판`, PAD + earW / 2, earMid + 116, S(700, 20), SOFT, 'center')
+  // 오른쪽 귀: FUN GROUND 별내 — 인쇄용(qrUrl)이면 QR · 휴대폰으로 받기(신문의 QR 자리)
   const rx = W - PAD - earW
   ctx.strokeRect(rx, earTop, earW, earH)
-  write('FUN', rx + earW / 2, earTop + 42, S(900, 30), INK, 'center')
-  write('GROUND', rx + earW / 2, earTop + 76, S(900, 30), INK, 'center')
-  rule(earTop + 90, 1.5, rx + 22, earW - 44)
-  write('별내에서 만든 신문', rx + earW / 2, earTop + 116, S(700, 18), SOFT, 'center')
+  if (input.qrUrl) {
+    // QR 판만 가운데 — 안내 글은 아래 날짜 줄 오른쪽(「미래에서 온 특별판」 자리)
+    fgDrawPrintQr(ctx, input.qrUrl, rx + (earW - FG_PRINT_QR) / 2, earTop + earH - (earH - FG_PRINT_QR) / 2)
+  } else {
+    write('FUN', rx + earW / 2, earTop + 42, S(900, 30), INK, 'center')
+    write('GROUND', rx + earW / 2, earTop + 76, S(900, 30), INK, 'center')
+    rule(earTop + 90, 1.5, rx + 22, earW - 44)
+    write('별내에서 만든 신문', rx + earW / 2, earTop + 116, S(700, 18), SOFT, 'center')
+  }
   // 제호
   let mastSize = 98
   ctx.font = M(900, mastSize)
@@ -214,7 +224,7 @@ export async function drawNewsPrint(input: NewsPrintInput): Promise<HTMLCanvasEl
   rule(243, 2)
   write(`${dateline.date} ${dateline.weekday}`, PAD, 278, S(700, 24), INK)
   write(dateline.issue, W / 2, 278, S(700, 24), INK, 'center')
-  write('미래에서 온 특별판', W - PAD, 278, S(700, 24), INK, 'right')
+  write(input.qrUrl ? 'QR로 휴대폰에 받기 · 24시간 ↑' : '미래에서 온 특별판', W - PAD, 278, S(700, 24), INK, 'right')
   rule(294, 2)
 
   // ── 1면 특종 · 호칭 · 기사 쓴 곳 ──

@@ -1,16 +1,16 @@
-/* 펀그라운드 공통 대화창(FgDialogs.tsx) — 1920×1080 무대 기준 px. 부스(.pg[data-site='funground'] .pg-modal)와 같은 모양을 1.5배로 */
+/* 펀그라운드 공통 대화창(FgDialogs.tsx) — 모든 규칙을 .fgd 아래로: 전용 화면의 .fg-stage :where(button){font/color: inherit} 가 뒤에 실려 단추 글자를 작게 · 검정으로 덮었다(12/08) — 1920×1080 무대 기준 px. 부스(.pg[data-site='funground'] .pg-modal)와 같은 모양을 1.5배로 */
 .fgd { position: absolute; inset: 0; z-index: 90; display: grid; place-items: center; padding: 40px; background: rgba(17, 17, 17, 0.55); }
 .fgd[data-fixed] { position: fixed; }
-.fgd-card {
+.fgd .fgd-card {
   display: flex; flex-direction: column; gap: 28px; width: min(760px, 92%); padding: 48px; border: 3px solid #111111; border-radius: 4px; background: #ffffff; color: #111111; text-align: center;
   font-family: 'FG Pretendard', Pretendard, 'Apple SD Gothic Neo', sans-serif;
 }
-.fgd-card h3 { margin: 0; font: 400 54px/1.2 'FG Black Han Sans', 'Black Han Sans', 'Apple SD Gothic Neo', sans-serif; letter-spacing: -0.02em; }
-.fgd-card p { margin: 0; font: 600 28px/1.45 'FG Pretendard', Pretendard, sans-serif; color: #111111; }
-.fgd-ring { --left: 1; display: grid; place-items: center; width: 210px; height: 210px; margin: 0 auto; border-radius: 50%; background: conic-gradient(var(--fg-accent, #111111) calc(var(--left) * 360deg), #eeeeee 0); }
-.fgd-ring b { display: grid; place-items: center; width: 168px; height: 168px; border-radius: 50%; background: #ffffff; font: 900 72px/1 'FG Pretendard', Pretendard, sans-serif; }
-.fgd-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-.fgd-actions--stack { grid-template-columns: 1fr; }
-.fgd-btn { min-height: 104px; padding: 0 28px; border: 3px solid #111111; border-radius: 4px; background: #ffffff; color: #111111; font: 800 34px/1 'FG Pretendard', Pretendard, sans-serif; cursor: pointer; }
-.fgd-btn--main { background: #111111; color: #ffffff; }
-.fgd-btn:active { transform: translateY(1px); }
+.fgd .fgd-card h3 { margin: 0; font: 400 54px/1.2 'FG Black Han Sans', 'Black Han Sans', 'Apple SD Gothic Neo', sans-serif; letter-spacing: -0.02em; }
+.fgd .fgd-card p { margin: 0; font: 600 28px/1.45 'FG Pretendard', Pretendard, sans-serif; color: #111111; }
+.fgd .fgd-ring { --left: 1; display: grid; place-items: center; width: 210px; height: 210px; margin: 0 auto; border-radius: 50%; background: conic-gradient(var(--fg-accent, #111111) calc(var(--left) * 360deg), #eeeeee 0); }
+.fgd .fgd-ring b { display: grid; place-items: center; width: 168px; height: 168px; border-radius: 50%; background: #ffffff; font: 900 72px/1 'FG Pretendard', Pretendard, sans-serif; }
+.fgd .fgd-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.fgd .fgd-actions--stack { grid-template-columns: 1fr; }
+.fgd .fgd-btn { min-height: 104px; padding: 0 28px; border: 3px solid #111111; border-radius: 4px; background: #ffffff; color: #111111; font: 800 34px/1 'FG Pretendard', Pretendard, sans-serif; cursor: pointer; }
+.fgd .fgd-btn--main { background: #111111; color: #ffffff; }
+.fgd .fgd-btn:active { transform: translateY(1px); }

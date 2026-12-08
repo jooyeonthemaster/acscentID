@@ -19,6 +19,8 @@ export interface FgPrintable {
   fileName: string
   /** photo: 4×6 포토 프린터 · receipt: 영수증 프린터(80mm) */
   printer: 'photo' | 'receipt'
+  /** 인쇄용 — 받기 주소의 QR 을 모서리에 넣어 다시 그린 그림(2026-12-08). 없으면 image 그대로 인쇄 */
+  withQr?: (url: string) => Promise<string>
 }
 
 const toBlob = async (dataUrl: string) => (await fetch(dataUrl)).blob()
@@ -57,15 +59,32 @@ function shareOnce(printable: FgPrintable): Promise<KxShare> {
   return job
 }
 
+/** 인쇄할 그림 — 먼저 올려(QR 없는 그림이 휴대폰으로 간다) 받기 주소를 얻고, 그 QR 을 모서리에 넣어 다시 그린다. 같은 그림은 한 번만 */
+const printed = new Map<string, Promise<{ share: KxShare; image: string }>>()
+export function fgPrintImage(printable: FgPrintable): Promise<{ share: KxShare; image: string }> {
+  let job = printed.get(printable.image)
+  if (!job) {
+    job = shareOnce(printable).then(async (share) => ({
+      share,
+      image: printable.withQr ? await printable.withQr(share.url).catch((cause) => { console.warn('[funground] QR 인쇄물을 그리지 못했어요:', cause); return printable.image }) : printable.image,
+    }))
+    job.catch(() => printed.delete(printable.image))
+    printed.set(printable.image, job)
+  }
+  return job
+}
+
 export function FgResultSheet({ printable, onClose }: { printable: FgPrintable; onClose: () => void }) {
   const [share, setShare] = useState<KxShare | null>(null)
+  /** 미리보기 · 저장 그림 — QR 을 넣은 인쇄용(만들어지기 전에는 처음 그림) */
+  const [shown, setShown] = useState(printable.image)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let alive = true
-    shareOnce(printable)
-      .then((made) => { if (alive) { setShare(made); setError(null) } })
+    fgPrintImage(printable)
+      .then((made) => { if (alive) { setShare(made.share); setShown(made.image); setError(null) } })
       .catch(() => { if (alive) setError('QR을 만들지 못했어요. 잠시 뒤 다시 해 주세요.') })
     return () => { alive = false }
   }, [printable, attempt])
@@ -78,7 +97,7 @@ export function FgResultSheet({ printable, onClose }: { printable: FgPrintable; 
       <div className="fg-sheet-card" onClick={(e) => e.stopPropagation()}>
         <figure className="fg-sheet-preview" data-printer={printable.printer}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={printable.image} alt={`${printable.label} 미리보기`} />
+          <img src={shown} alt={`${printable.label} 미리보기`} />
           <figcaption>{printable.printer === 'photo' ? '4×6 사진 미리보기' : '영수증 미리보기'}</figcaption>
         </figure>
         <div className="fg-sheet-side">
@@ -105,7 +124,7 @@ export function FgResultSheet({ printable, onClose }: { printable: FgPrintable; 
             </div>
           </div>
           <div className="fg-sheet-actions">
-            <a className="fg-btn fg-btn--ghost" href={printable.image} download={`${printable.fileName}.${typeOf(printable.image) === 'image/png' ? 'png' : 'jpg'}`}>
+            <a className="fg-btn fg-btn--ghost" href={shown} download={`${printable.fileName}.${typeOf(shown) === 'image/png' ? 'png' : 'jpg'}`}>
               <Download size={38} aria-hidden="true" />이 기기에 저장
             </a>
             <button type="button" className="fg-btn fg-btn--primary" onClick={onClose}><X size={38} aria-hidden="true" />닫기</button>

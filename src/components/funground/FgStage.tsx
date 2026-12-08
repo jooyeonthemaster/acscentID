@@ -157,7 +157,7 @@ export function FgStage({ children, onHome, homeLabel = '처음으로', tone, cl
         <div className="fg-body">{children}</div>
         {confirm && onHome && <FgConfirmHome busy={idle?.busy} onStay={() => setConfirm(false)} onHome={() => { setConfirm(false); onHome() }} />}
         {prompt && onHome && <FgIdleDialog onStay={stay} onHome={() => { stay(); onHome() }} />}
-        {video && <FgVideo mode="stage" program={video.program} step={video.step} match={video.match ?? '.fg-body .fge-split:not(.fgsj-ask) > :first-child, .fg-body .fgsj-result > :first-child, .fg-body .fnw-result > :first-child'} />}
+        {video && <FgVideo mode="stage" program={video.program} step={video.step} match={video.match ?? '.fg-body .fge-split:not(.fgsj-ask) > :first-child, .fg-body .fgsj-result > :first-child, .fg-body .fnw-result > :first-child, .fg-body .fnw-shotgrid > :first-child'} />}
       </div>
       {demo && <BoothWatermark />}
     </div>

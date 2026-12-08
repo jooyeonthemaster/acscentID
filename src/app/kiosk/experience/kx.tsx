@@ -334,11 +334,13 @@ export function KxCamView({ cam, photo, children, badge, flash }: {
  * 휴대폰으로 받기 창 — 열리면 결과 파일을 만들어 올리고 QR 을 보여 준다.
  * 손님이 받기를 눌렀을 때만 서버에 올라간다(24시간 보관).
  */
-export function KxSaveSheet({ open, cacheKey, build, onClose, title, desc, preview = false }: {
+export function KxSaveSheet({ open, cacheKey, build, buildWithQr, onClose, title, desc, preview = false }: {
   open: boolean
   /** 결과가 바뀌면 달라지는 값 — 같으면 다시 올리지 않는다 */
   cacheKey: string
   build: () => Promise<KxShareFile[]>
+  /** 인쇄용 — 받기 주소 QR 을 넣은 결과 그림(펀그라운드). 미리보기 · 저장은 이것, 휴대폰으로 받는 그림은 build(QR 없음) */
+  buildWithQr?: (url: string) => Promise<Blob>
   onClose: () => void
   title?: string
   desc?: string
@@ -355,7 +357,12 @@ export function KxSaveSheet({ open, cacheKey, build, onClose, title, desc, previ
   /** 미리보기 — 올리는 것과 같은 파일. 같은 결과는 다시 그리지 않는다 */
   const [drawn, setDrawn] = useState<{ key: string; file: KxShareFile; files: KxShareFile[] } | null>(null)
   const drawnRef = useRef(drawn)
-  const image = useBlobUrl(preview && drawn?.key === cacheKey ? drawn.file.blob : null)
+  const printedRef = useRef('')
+  const qrBuilder = useRef(buildWithQr)
+  useEffect(() => { qrBuilder.current = buildWithQr }, [buildWithQr])
+  /** 올린 뒤 받기 QR 을 넣어 다시 그린 인쇄 그림 */
+  const [printed, setPrinted] = useState<{ key: string; blob: Blob } | null>(null)
+  const image = useBlobUrl(preview ? (printed?.key === cacheKey ? printed.blob : drawn?.key === cacheKey ? drawn.file.blob : null) : null)
 
   useEffect(() => {
     if (!open) return
@@ -371,7 +378,14 @@ export function KxSaveSheet({ open, cacheKey, build, onClose, title, desc, previ
     // 미리보기는 올리기(QR)를 기다리지 않는다 — 그림을 먼저 그려 보이고, 이미 올린 결과면 그 파일로 올리지 않고 QR 만
     const made = preview ? files().then((ready) => share(cacheKey, async () => ready)) : share(cacheKey, files)
     made
-      .then((made) => { if (alive) setDone({ run, qr: made.qr }) })
+      .then(async (made) => {
+        if (alive) setDone({ run, qr: made.qr })
+        if (preview && qrBuilder.current && printedRef.current !== `${cacheKey}|${made.url}`) {
+          const blob = await qrBuilder.current(made.url).catch((cause) => { console.warn('[kiosk] QR 인쇄 그림을 그리지 못했어요:', cause); return null })
+          if (blob) printedRef.current = `${cacheKey}|${made.url}`
+          if (alive && blob) setPrinted({ key: cacheKey, blob })
+        }
+      })
       .catch((error) => { console.error('[kiosk] 결과를 올리지 못했습니다:', error); if (alive) setDone({ run, qr: null }) })
     return () => { alive = false }
   }, [open, cacheKey, run, share, preview])

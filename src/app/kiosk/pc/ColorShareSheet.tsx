@@ -13,12 +13,14 @@ import { KX_COMMON } from '../experience/kx-i18n'
 import { useDemoLink } from './demo-link'
 import { PRINT_PREVIEW_TEXT, PrintPreviewCard, useBlobUrl } from './PrintPreview'
 
-export function ColorShareSheet({ open, lang, cacheKey, build, label, closeLabel, onClose }: {
+export function ColorShareSheet({ open, lang, cacheKey, build, buildWithQr, label, closeLabel, onClose }: {
   open: boolean
   lang: KioskLang
   /** 결과가 바뀌면 달라지는 값 — 같으면 다시 올리지 않는다 */
   cacheKey: string
   build: () => Promise<Blob>
+  /** 인쇄용 — 받기 주소 QR 을 넣은 카드(펀그라운드). 휴대폰으로 받는 그림은 build(QR 없음) */
+  buildWithQr?: (url: string) => Promise<Blob>
   /** 휴대폰 화면에 보이는 파일 이름 */
   label: string
   closeLabel: string
@@ -30,12 +32,16 @@ export function ColorShareSheet({ open, lang, cacheKey, build, label, closeLabel
   const kept = useRef(new Map<string, KxShare>())
   const builder = useRef(build)
   useEffect(() => { builder.current = build }, [build])
+  const qrBuilder = useRef(buildWithQr)
+  useEffect(() => { qrBuilder.current = buildWithQr }, [buildWithQr])
   const run = `${cacheKey}#${attempt}`
   const demo = useDemoLink()
   /** 데모 — 미리보기로 보이는 카드 그림(올리는 것과 같은 JPG). 같은 결과는 다시 그리지 않는다 */
   const [drawn, setDrawn] = useState<{ key: string; blob: Blob } | null>(null)
   const drawnRef = useRef(drawn)
-  const image = useBlobUrl(demo && drawn?.key === cacheKey ? drawn.blob : null)
+  /** 데모 — 올린 뒤 받기 QR 을 넣어 다시 그린 인쇄 그림(있으면 미리보기 · 저장은 이것) */
+  const [printed, setPrinted] = useState<{ key: string; blob: Blob } | null>(null)
+  const image = useBlobUrl(demo ? (printed?.key === cacheKey ? printed.blob : drawn?.key === cacheKey ? drawn.blob : null) : null)
 
   useEffect(() => {
     if (!open) return
@@ -63,6 +69,10 @@ export function ColorShareSheet({ open, lang, cacheKey, build, label, closeLabel
         const share = await uploadShare('color', lang, [{ name: 'personal-color.jpg', type: 'image/jpeg', label, blob }])
         kept.current.set(cacheKey, share)
         if (alive) setMade({ key: run, share })
+        if (demo && qrBuilder.current) {
+          const withQr = await qrBuilder.current(share.url).catch((cause) => { console.warn('[kiosk] QR 인쇄 카드를 그리지 못했어요:', cause); return null })
+          if (alive && withQr) setPrinted({ key: cacheKey, blob: withQr })
+        }
       } catch (error) {
         console.error('[kiosk] 퍼스널 컬러 결과를 올리지 못했습니다:', error)
         if (alive) setMade({ key: run, share: null })

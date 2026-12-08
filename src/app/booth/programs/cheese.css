@@ -295,3 +295,15 @@
 /* QR — 칸은 위(.ch-save-cards .pg-qr-code 150px) 그대로, 에디토리얼 공통 규칙의 170px 그림이 칸 밖으로 나가지 않게 */
 .pg[data-cheese][data-site='funground'] .ch-save-cards .pg-qr-code { border-radius: 0; }
 .pg[data-cheese][data-site='funground'] .ch-save-cards .pg-qr-code img { width: 142px; height: 142px; }
+
+/* 펀그라운드 — 인쇄하기 · QR로 받기: 다른 5종과 같은 자리(무대 1280×720 오른쪽 아래 40.67 · 20, 395×74 — 1920 화면 x 1266~1859 · y 939~1050, 2026-12-08).
+   모니터가 켜진 뒤(data-arrived) 같이 나타난다 */
+.pg[data-cheese] .ch-take {
+  position: absolute; right: 40.67px; bottom: 20px; z-index: 5; display: grid; width: 395.33px; height: 74px;
+  grid-template-columns: 190px 190.67px; gap: 14.67px;
+}
+.pg[data-cheese]:not([data-arrived]) .ch-take { opacity: 0; pointer-events: none; }
+.pg[data-cheese][data-arrived] .ch-take { animation: ch-screen-on 0.7s ease-out both; }
+.pg[data-cheese] .ch-take .pg-btn { min-height: 74px; height: 74px; margin: 0; padding: 0; border-radius: 4px; font: 900 29px/1 var(--pgf-text); letter-spacing: -0.02em; justify-content: center; }
+.pg[data-cheese] .ch-take .ch-go { background: #111111; color: #ffffff; border: 2px solid #111111; }
+.pg[data-cheese] .ch-take .ch-line { background: #ffffff; color: #111111; border: 2px solid #111111; }
