@@ -102,16 +102,18 @@
 .kv-talk[data-wide]:has(.mkv-palette) .kv-body { clear: both; margin-top: calc(8 * var(--u)); gap: calc(8 * var(--u)); }
 /* 팔레트 케이스 — 짙은 자두색 콤팩트, 금빛 테 */
 .mkv-palette { min-width: 0; padding: calc(8 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u)); border-radius: calc(18 * var(--u)); border: 1px solid rgba(233, 205, 170, .6); background: linear-gradient(160deg, #4d2846, #2a1426); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 calc(6 * var(--u)) calc(16 * var(--u)) rgba(60, 20, 50, .25); color: #fff4ee; }
-.mkv-pans { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; }
-.kv .mkv-pans button { display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--u)); min-width: 0; padding: calc(5 * var(--u)) 0 calc(4 * var(--u)); border: 0; border-radius: calc(12 * var(--u)); background: transparent; color: rgba(255, 244, 238, .66); font: inherit; font-size: calc(12 * var(--u)); font-weight: 700; letter-spacing: -.05em; line-height: 1.1; white-space: nowrap; cursor: pointer; transition: background-color .2s ease, color .2s ease; }
-.kv .mkv-pans button[data-on] { background: rgba(255, 255, 255, .14); color: #fff; }
-.kv .mkv-pans button:active { transform: scale(.94); }
-.mkv-pans i { display: block; width: min(calc(36 * var(--u)), 100%); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .55), transparent 42%), var(--pan); box-shadow: 0 0 0 2px #d9c09f, inset 0 2px calc(5 * var(--u)) rgba(0, 0, 0, .35); transition: transform .2s var(--kx-spring, ease), opacity .2s ease, box-shadow .2s ease; }
-.mkv-pans i[data-kind='lash'] { background: repeating-linear-gradient(100deg, #2b2523 0 2px, #4b403b 2px 4px); }
-.mkv-pans i[data-kind='shape'] { background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .45), transparent 42%), linear-gradient(135deg, #e7c2a6 0 48%, var(--pan) 52%); }
-.mkv-pans button[data-off] i { opacity: .5; filter: saturate(.4); }
-.mkv-pans button[data-on] i { transform: scale(1.08); box-shadow: 0 0 0 2px #fff, 0 0 0 calc(4 * var(--u)) var(--kv-tone-light, #f3c6dc), inset 0 2px calc(5 * var(--u)) rgba(0, 0, 0, .3); opacity: 1; filter: none; }
-.mkv-pans small { max-width: 100%; overflow: hidden; text-overflow: clip; }
+.mkv-pans { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; padding: calc(4 * var(--u)) calc(4 * var(--u)) 0; border-radius: calc(12 * var(--u)); background: linear-gradient(#fbf3ef, #ead8d6); box-shadow: inset 0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(75, 36, 71, .28), inset 0 -1px 0 rgba(255, 255, 255, .6); }
+/* 화장품이 놓인 받침 — 고른 화장품은 집어 든 듯 떠오르며 기울고, 아래 금빛 그림자 */
+.kv .mkv-pans button { position: relative; display: grid; place-items: end center; min-width: 0; height: calc(68 * var(--u)); padding: 0 0 calc(4 * var(--u)); border: 0; border-radius: calc(12 * var(--u)); background: transparent; cursor: pointer; transition: background-color .2s ease; }
+.kv .mkv-pans button::after { content: ''; position: absolute; left: 18%; right: 18%; bottom: calc(2 * var(--u)); height: calc(5 * var(--u)); border-radius: 50%; background: rgba(75, 36, 71, .35); filter: blur(calc(2 * var(--u))); transition: opacity .25s ease, transform .25s ease; }
+.mkv-pans svg { position: relative; z-index: 1; display: block; width: min(calc(40 * var(--u)), 100%); height: auto; overflow: visible; filter: drop-shadow(0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(75, 36, 71, .3)); transform-origin: 50% 90%; transition: transform .3s var(--kx-spring, ease), opacity .25s ease, filter .25s ease; }
+.kv .mkv-pans button[data-on] { background: radial-gradient(ellipse at 50% 80%, rgba(240, 164, 182, .55), rgba(240, 164, 182, 0) 70%); }
+.kv .mkv-pans button[data-on]::after { opacity: .5; transform: scale(.75); }
+.mkv-pans button[data-on] svg { transform: translateY(calc(-6 * var(--u))) rotate(-10deg) scale(1.08); filter: drop-shadow(0 calc(6 * var(--u)) calc(5 * var(--u)) rgba(0, 0, 0, .45)); animation: mkv-use 1.1s ease-in-out .3s; }
+/* 집어 든 화장품을 톡톡 — 바르는 손짓 */
+@keyframes mkv-use { 25% { transform: translateY(calc(-8 * var(--u))) rotate(-16deg) scale(1.08); } 50% { transform: translateY(calc(-5 * var(--u))) rotate(-6deg) scale(1.08); } 75% { transform: translateY(calc(-8 * var(--u))) rotate(-14deg) scale(1.08); } }
+.mkv-pans button[data-off]:not([data-on]) svg { opacity: .7; filter: saturate(.6) drop-shadow(0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(0, 0, 0, .35)); }
+.kv .mkv-pans button:active svg { transform: scale(.92); }
 /* 아래 칸 — 지금 단계의 색 팬 · 농도 */
 .mkv-tray { min-width: 0; display: grid; gap: calc(6 * var(--u)); margin-top: calc(6 * var(--u)); padding: calc(8 * var(--u)) calc(10 * var(--u)); border-radius: calc(12 * var(--u)); background: rgba(255, 255, 255, .08); }
 .mkv-shades { display: flex; align-items: center; justify-content: center; gap: calc(9 * var(--u)); min-width: 0; }

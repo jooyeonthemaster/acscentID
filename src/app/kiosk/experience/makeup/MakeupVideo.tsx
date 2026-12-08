@@ -18,6 +18,7 @@ import '@/app/kiosk/video/stage.css'
 import type { KioskLang } from '@/lib/kiosk/i18n'
 import { LINERS, MAX_HAIR_AI, PALETTE, PARTS, START_LEVELS, swatches, useMakeupFlow } from './MakeupMode'
 import type { MakeupPart, MakeupTool } from './text'
+import { Cosmetic, CosmeticDefs } from './Cosmetic'
 import './makeup.css'
 
 const PROGRAM = VIDEO_PROGRAMS.makeup
@@ -38,7 +39,7 @@ const STAGE_LINE: Record<MakeupTool, Record<KioskLang, string>> = {
 }
 const PREV: Record<KioskLang, string> = { ko: '이전', en: 'Back', ja: '戻る', 'zh-Hans': '上一步', 'zh-Hant': '上一步' }
 const NEXT: Record<KioskLang, string> = { ko: '다음', en: 'Next', ja: '次へ', 'zh-Hans': '下一步', 'zh-Hant': '下一步' }
-/** 팔레트 위 칸 팬의 색 — 고른 색. 속눈썹은 마스카라, 얼굴형은 셰이딩 */
+/** 팔레트 위 칸 화장품에 묻는 색 — 고른 색. 속눈썹은 마스카라 검정, 얼굴형은 셰이딩 갈색 */
 const panColor = (id: MakeupTool, picks: Record<Exclude<MakeupTool, 'lash' | 'shape'>, number>) => (id === 'lash' ? '#2b2523' : id === 'shape' ? '#b48467' : swatches(id)[picks[id]])
 
 export default function MakeupVideo() {
@@ -100,13 +101,13 @@ export default function MakeupVideo() {
       const colorName = tool === 'liner' ? t.liners[picked] : tool === 'brow' ? t.brows[picked] : tool === 'hair' ? t.hairs[picked] : tool === 'lash' ? t.lashHint : tool === 'shape' ? t.shapeHint : t.colors[tool][picked]
       const hint = tool === 'hair' && hairFail ? `${t.hairAiFailed[0]} ${t.hairAiFailed[1]}` : tool === 'hair' && wantHair && !hairReady ? t.hairFinding : tool === 'hair' && hairReady && !hairMask ? t.hairNone : colorName
       return <>
-        {/* 화장 팔레트(2026-11-19 사용자 지시) — 위 칸은 단계마다 고른 색의 팬, 아래 칸은 지금 단계의 색 · 농도. 얼굴을 가리지 않게 낮게 */}
+        {/* 화장 팔레트(2026-11-19 사용자 지시) — 위 칸은 단계마다 그 화장품(고른 색이 묻은 립스틱 · 마스카라 …, 글자 없음), 아래 칸은 지금 단계의 색 · 농도. 얼굴을 가리지 않게 낮게 */}
         <div className="mkv-palette">
+          <CosmeticDefs />
           <div className="mkv-pans" role="tablist">
             {ORDER.map((id) => (
-              <button key={id} type="button" role="tab" aria-selected={tool === id} data-on={tool === id || undefined} data-off={levels[id] === 0 || undefined} onClick={() => goStage(id)}
-                style={{ '--pan': panColor(id, picks) } as CSSProperties}>
-                <i data-kind={id} aria-hidden="true" /><small>{toolName(id)}</small>
+              <button key={id} type="button" role="tab" aria-selected={tool === id} aria-label={toolName(id)} data-on={tool === id || undefined} data-off={levels[id] === 0 || undefined} onClick={() => goStage(id)}>
+                <Cosmetic id={id} color={panColor(id, picks)} shades={id === 'eye' ? PALETTE.eye.filter((_, i) => i !== picks.eye) : undefined} />
               </button>
             ))}
           </div>
