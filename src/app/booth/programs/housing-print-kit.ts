@@ -1,4 +1,5 @@
-// 주거복지대전 인화(캔버스) 공통 도구 — MOVE IN!(movein-print.ts) · FAMILY!(family-print.ts)만 쓴다. 토정비결 인화는 목판본 그대로(tojeong-print.ts).
+// 주거복지대전 인화(캔버스) 공통 도구 — MOVE IN!(movein-print.ts) · FAMILY!(family-print.ts) · 토정비결 ① 현대 한지 인쇄물(tojeong-print.ts, 12-08 2차부터).
+// 2026-12-08 2차: 사진 칸 마지막에 한 번 입히는 「인화 톤」(printTone · TONES — 채도 · 대비 · 세피아 · 밝기 + 고운 필름 입자)을 더했다.
 // 2026-12-08 인화 다시 디자인(주거복지대전_인화디자인_수정프롬프트_1208): 12/07 A안(가는 Cormorant 워드마크 · 매트 액자 · 띠)이 촌스럽다 →
 //   4×6(1200×1800 · 300dpi · DNP DS-RX1 무테) 공통 규칙을 여기 둔다.
 //   - 안전 여백 SAFE 60px: 글 · 로고 · 도장은 가장자리 60px 안쪽. 사진 · 색 면은 끝까지(무테 재단 여유).
@@ -313,6 +314,42 @@ export function grain(ctx: Ctx, x: number, y: number, w: number, h: number, alph
   ctx.fillStyle = ctx.createPattern(grainTile, 'repeat')!
   ctx.fillRect(x, y, w, h)
   ctx.restore()
+}
+
+/** 인화 톤 세기 — 1 이면 그대로. gray 1 이면 흑백 */
+export interface Tone { sat?: number; con?: number; sepia?: number; bright?: number; gray?: number; grain?: number }
+/** 인화 톤별 세기(2026-12-08 2차) — 사진 칸에 마지막에 한 번. 사람 · 배경이 같은 질감으로 묶여야 「오려 붙인 느낌」이 준다 */
+export const TONES = {
+  /** MOVE IN! ① 에디토리얼 홈 */
+  editorial: { sat: 0.82, con: 1.06, sepia: 0.1, bright: 1.02, grain: 0.085 },
+  /** MOVE IN! ② 우리 집 문패 */
+  nameplate: { sat: 0.85, con: 1.05, sepia: 0.06, grain: 0.08 },
+  /** FAMILY! ① 흑백 가족사진관 */
+  mono: { gray: 1, con: 1.15, bright: 1.03, grain: 0.1 },
+  /** FAMILY! ② 컬러 스튜디오 */
+  studio: { sat: 0.95, con: 1.08, grain: 0.08 },
+  /** 토정비결 ① 현대 한지 인쇄물 */
+  hanji: { sat: 0.7, sepia: 0.18, con: 1.02, grain: 0.09 },
+} satisfies Record<string, Tone>
+
+/** 인화 톤 — 캔버스의 (x, y, w, h) 칸을 채도 · 대비 · 세피아 · 밝기로 한 번 다듬고 고운 필름 입자를 얹는다(사진을 칸에 그린 뒤 부른다) */
+export function printTone(ctx: Ctx, x: number, y: number, w: number, h: number, t: Tone) {
+  const X = Math.round(x), Y = Math.round(y), W = Math.round(w), H = Math.round(h)
+  const c = document.createElement('canvas'); c.width = W; c.height = H
+  c.getContext('2d')!.drawImage(ctx.canvas, X, Y, W, H, 0, 0, W, H)
+  const f = [
+    t.gray ? `grayscale(${t.gray})` : '',
+    t.sat !== undefined && t.sat !== 1 ? `saturate(${t.sat})` : '',
+    t.con !== undefined && t.con !== 1 ? `contrast(${t.con})` : '',
+    t.sepia ? `sepia(${t.sepia})` : '',
+    t.bright !== undefined && t.bright !== 1 ? `brightness(${t.bright})` : '',
+  ].filter(Boolean).join(' ')
+  ctx.save()
+  ctx.beginPath(); ctx.rect(X, Y, W, H); ctx.clip()
+  ctx.filter = f || 'none'
+  ctx.drawImage(c, X, Y)
+  ctx.restore()
+  if (t.grain) grain(ctx, X, Y, W, H, t.grain)
 }
 
 /** 따뜻한 색(필름 느낌) — 아주 옅게 */

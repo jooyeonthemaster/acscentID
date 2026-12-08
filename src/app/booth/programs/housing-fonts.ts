@@ -37,10 +37,10 @@ const F: Record<string, Face[]> = {
 
 /** 프로그램 → 인화에 쓰는 글꼴 묶음 */
 const BY_PROGRAM: Record<string, (keyof typeof F)[]> = {
-  'housing-tojeong': ['chiron', 'songmyung', 'gowun'],
-  'housing-movein': ['bodoni', 'maru', 'pretendard'], // 2026-12-08 우리 집 잡지(Bodoni 제호) · 입주 증명서(마루부리) — housing-print-kit.ts
+  'housing-tojeong': ['chiron', 'songmyung', 'gowun', 'maru'], // 2026-12-08 2차 현대 한지 인쇄물 — 읽기 · 본문 마루부리
+  'housing-movein': ['bodoni', 'maru', 'wanted', 'pen', 'pretendard'], // 2026-12-08 2차 에디토리얼 홈(Bodoni · Wanted 날짜 · 펜 손글씨) · 우리 집 문패 — housing-print-kit.ts
   'housing-2046': ['wanted', 'orbit'],
-  'housing-family': ['wanted', 'bodoni', 'pen', 'pretendard'], // 2026-12-08 밀착 인화(손글씨 펜) · 2036 표지(Wanted Sans 로고 · 제목)
+  'housing-family': ['wanted', 'bodoni', 'maru', 'pretendard'], // 2026-12-08 2차 흑백 가족사진관(Bodoni 연도 · 마루부리) · 컬러 스튜디오(Wanted Sans · Bodoni 이탤릭)
   room: ['cormorant', 'maru', 'pretendard'],
 }
 

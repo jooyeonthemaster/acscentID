@@ -7,6 +7,12 @@
 //   ① 목판본 — 옛 책 한 쪽: 한지 · 먹 겹줄 광곽 · 왼쪽 끝 쪽빛 실 다섯 바늘 매듭. 왼쪽 위 겹줄 사진판, 오른쪽에 괘사를 큰 한자 두 줄(세로) + 붉은 한글 읽기,
 //      사진 아래 괘 뜻 · 올해 우리 집 운(풀이) · 붉은 도장 꼬리표(길한 것), 아래 띠 칸(광곽 바닥까지), 위 오른쪽 붉은 丁未 도장
 //   ② 산가지 괘 — 왼쪽 쪽빛 천 표지 띠 + 검은 제첨(土亭秘訣 세로 쪽지). 사진 옆에 上卦 · 中卦 · 下卦 산가지 셋 → 큰 가로 괘사 · 붉은 읽기 · 뜻 → 운 → 길한 것 → 띠 칸 → 「재미로 보는 풀이」
+// 2026-12-08 2차(목업 ~/Downloads/포토부스_리디자인_목업/3_토정비결_개선안 E안): 부스 ① 을 「현대 한지 인쇄물」로 — 컨셉(옛 책 · 한지 · 직인)은 두고
+//   박스 안의 박스 · 꼬리표 3개 · 세로쓰기 2줄 · 실 매듭 · 겹줄 광곽을 걷어 냈다. 한지 바탕(#F2EBDC, 섬유 아주 옅게) 위에 머리줄 한 줄
+//   「住居福祉 AI 土亭秘訣 · 2027 丁未年」 → 사진(1024×660, 인화 톤) + 아래 명당 한 줄 → 괘사 뒤 구(고민 괘, 예: 開門萬福)를 가로로 크게(hz-chiron 172) ·
+//   오른쪽 붉은 丁未 직인 → 읽기 · 뜻(46) → 올해 우리 집 운(38, 두 줄) → 2px 줄 · 띠 칸(띠 그림 320 + 「未 양띠의 한 해」 + 띠 풀이 · 새해 덕담 세 줄) →
+//   2px 줄 · 길한 자리 · 색 · 들이면 좋은 것 한 줄 → 날짜. 붉은색은 직인과 길한 것 이름 · 띠 한자에만. 글이 넘치면 사진을 600 까지 줄이고, 그래도 넘치면 띠 칸 글을 줄인다.
+//   예전 목판본은 지우지 않았다 — TOJEONG_LOOK 을 'woodblock' 으로 바꾸면 ① 이 목판본으로 돌아간다.
 // 넣는 것: 합성 사진 + 2027 丁未年 · 날짜 + 괘사(한자 · 읽기 · 뜻) + 집 운(AI 또는 미리 쓴 글) + 띠 · 길한 것 + 띠 그림 · 띠 풀이 + 새해 덕담.
 // 2026-12-07 사용자 지시로 「AI가 만든 합성 사진」 꼬리표 · 「옛 토정비결 형식을 빌려 재미로 보는 풀이예요」 한 줄도 뺐다. 부스에서는 ① 목판본만 쓴다(② 는 코드만 남김).
 // 넣지 않는 것: 주거복지 정책 · 마이홈포털 · 콜센터 · QR(2026-12-07 사용자 결정), 행사 이름 · 기관 로고.
@@ -16,6 +22,7 @@ import type { ProgramDef } from '@/lib/booth/programs/catalog'
 import { CONCERN_VERSE, SITES, TOJEONG_YEAR } from '@/lib/booth/programs/housing-tojeong'
 import { HZ, loadHousingPrintFonts } from './housing-fonts'
 import { wrap } from './reading-print'
+import { PH, PW, TONES, maru, printTone, reportPhoto, reportSeal, tracking } from './housing-print-kit'
 
 export const TOJEONG_W = 1200
 export const TOJEONG_H = 1800
@@ -64,13 +71,18 @@ export function loadTojeongPrintAssets(): Promise<void> {
   return ready
 }
 
-/** 원판 한 장 → JPEG data URL */
-export function renderTojeongPrint(program: Pick<ProgramDef, 'name' | 'wordmark'>, design: 0 | 1, input: TojeongPrintInput): string {
+/** 부스 ① 의 모양 — 'hanji' 현대 한지 인쇄물(2026-12-08 2차) · 'woodblock' 예전 목판본 */
+export type TojeongLook = 'hanji' | 'woodblock'
+export const TOJEONG_LOOK: TojeongLook = 'hanji'
+
+/** 원판 한 장 → JPEG data URL. look 은 검수용(목판본 비교) — 부스는 TOJEONG_LOOK */
+export function renderTojeongPrint(program: Pick<ProgramDef, 'name' | 'wordmark'>, design: 0 | 1, input: TojeongPrintInput, look: TojeongLook = TOJEONG_LOOK): string {
   const canvas = document.createElement('canvas')
   canvas.width = TOJEONG_W; canvas.height = TOJEONG_H
   const ctx = canvas.getContext('2d')!
   const date = input.date ?? new Date()
-  if (design === 0) drawWoodblock(ctx, program, input, date)
+  if (design === 0 && look === 'hanji') drawHanjiModern(ctx, input, date)
+  else if (design === 0) drawWoodblock(ctx, program, input, date)
   else drawCountingRods(ctx, program, input, date)
   return canvas.toDataURL('image/jpeg', 0.93)
 }
@@ -275,7 +287,162 @@ function artPanel(ctx: Ctx, input: TojeongPrintInput, x: number, y: number, w: n
   return h
 }
 
-// ───────────────────────── ① 목판본 ─────────────────────────
+// ───────────────────────── ① 현대 한지 인쇄물(2026-12-08 2차) ─────────────────────────
+
+const E = { paper: '#F2EBDC', ink: '#17140f', head: '#3a3226', body: '#2f2821', grey: '#4a4a4a', red: '#C0391F', L: 88, R: 1112 } as const
+
+/** 괘사에서 크게 쓸 네 글자 · 읽기 · 뜻 — 「명당 구 고민 구」 두 구면 뒤 구(올해 우리 집 괘), 앞 구(명당)는 사진 아래 한 줄로 */
+export function verseParts(verse: TojeongPrintInput['verse']) {
+  const h = verse.hanja.split(' '), r = verse.reading.split(' '), m = verse.meaning.split(', ')
+  const two = h.length >= 2 && r.length >= 2 && m.length >= 2
+  return two
+    ? { big: h[1], reading: r[1], meaning: m.slice(1).join(', '), site: { hanja: h[0], reading: r[0], meaning: m[0] } }
+    : { big: h[0], reading: r[0] ?? verse.reading, meaning: verse.meaning, site: null }
+}
+
+/** 한지 — 미색 바탕에 섬유 · 얼룩을 아주 옅게(목판본 한지를 40% 로) */
+function hanjiLight(ctx: Ctx) {
+  ctx.fillStyle = E.paper; ctx.fillRect(0, 0, PW, PH)
+  const c = document.createElement('canvas'); c.width = PW; c.height = PH
+  hanji(c.getContext('2d')!, PW, PH)
+  ctx.save(); ctx.globalAlpha = 0.4; ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(c, 0, 0); ctx.restore()
+}
+
+/** 줄 나누기 — 넘치면 마지막 줄 끝을 「…」로 */
+function linesWithin(ctx: Ctx, text: string, width: number, max: number): string[] {
+  const lines = balanced(ctx, text, width)
+  if (lines.length <= max) return lines
+  const out = lines.slice(0, max)
+  let last = out[max - 1]
+  while (last.length > 1 && ctx.measureText(`${last}…`).width > width) last = last.slice(0, -1)
+  out[max - 1] = `${last.replace(/[\s,.]+$/, '')}…`
+  return out
+}
+
+/** 직인 — 붉은 정사각(白文) · 안쪽 종이색 겹선 · 丁 未 두 줄, 조금 기울여 */
+function chop(ctx: Ctx, cx: number, cy: number, size: number, chars: string) {
+  ctx.save()
+  ctx.translate(cx, cy); ctx.rotate((-4 * Math.PI) / 180)
+  const h = size / 2
+  ctx.fillStyle = E.red; ctx.fillRect(-h, -h, size, size)
+  ctx.strokeStyle = E.paper; ctx.lineWidth = 3; ctx.strokeRect(-h + 10, -h + 10, size - 20, size - 20)
+  ctx.lineWidth = 2; ctx.strokeRect(-h + 16, -h + 16, size - 32, size - 32)
+  ctx.fillStyle = E.paper; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = hanja(56, 800)
+  ;[...chars].slice(0, 2).forEach((ch, i) => ctx.fillText(ch, 0, (i - 0.5) * 58 + 2))
+  // 인주가 덜 묻은 자리 — 종이색 티끌
+  const rnd = seeded(211)
+  for (let i = 0; i < 150; i++) {
+    ctx.globalAlpha = 0.3 + rnd() * 0.5
+    ctx.beginPath(); ctx.arc((rnd() - 0.5) * size, (rnd() - 0.5) * size, 0.6 + rnd() * 1.6, 0, Math.PI * 2); ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawHanjiModern(ctx: Ctx, input: TojeongPrintInput, date: Date) {
+  hanjiLight(ctx)
+  const { L, R } = E, W = R - L
+  const v = verseParts(input.verse)
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'
+
+  // 머리줄
+  ctx.font = hanja(30, 500); tracking(ctx, 5.4); ctx.fillStyle = E.head
+  ctx.fillText('住居福祉 AI 土亭秘訣', L, 96)
+  ctx.textAlign = 'right'; ctx.fillText(`${TOJEONG_YEAR.year} ${TOJEONG_YEAR.hanja}`, R + 5.4, 96)
+  tracking(ctx, 0); ctx.textAlign = 'left'
+
+  // 아래부터 잰다 — 괘사(172) · 읽기 · 운 · 띠 칸 · 길한 것 · 날짜. 남는 만큼 사진(660 → 600), 그래도 모자라면 띠 칸 글 줄 수를 줄인다
+  const BIG = 172
+  ctx.font = maru(46, 600)
+  const readText = `${v.reading} · ${v.meaning}`
+  const readPx = fitSize(ctx, readText, W, 46, 38, (n) => maru(n, 600))
+  ctx.font = maru(38, 400)
+  const fortune = linesWithin(ctx, input.fortune, W, 3) // 운은 자르지 않는다(56자 상한 — 보통 두 줄)
+  const artW = 320, tx = 392, tw = R - tx
+  ctx.font = maru(38, 400)
+  const zText = [input.zodiacLine, input.advice].filter(Boolean).join(', ')
+  let zLines = linesWithin(ctx, zText, tw, 4)
+  const DATE_BASE = PH - 64 // 글 아래 끝이 안전 여백(60) 안
+  const measure = (photoH: number, zl: number) => {
+    const photoB = 152 + photoH
+    const siteB = photoB + 44
+    const bigTop = (v.site ? siteB : photoB) + 34
+    const readB = bigTop + BIG * 0.86 + 72
+    const fortB = readB + 60 + (fortune.length - 1) * 54
+    const rule1 = fortB + 40
+    const zoneH = Math.max(artW, 60 + 62 + zl * 50)
+    const rule2 = rule1 + 30 + zoneH + 26
+    const luckyB = rule2 + 58
+    return { photoB, siteB, bigTop, readB, fortB, rule1, rule2, luckyB, ok: luckyB + 74 <= DATE_BASE }
+  }
+  let photoH = 660
+  let plan = measure(photoH, zLines.length)
+  while (!plan.ok && photoH > 600) { photoH -= 10; plan = measure(photoH, zLines.length) }
+  while (!plan.ok && zLines.length > 1) { ctx.font = maru(38, 400); zLines = linesWithin(ctx, zText, tw, zLines.length - 1); plan = measure(photoH, zLines.length) }
+
+  // 사진 — 꽉, 인화 톤
+  drawCover(ctx, input.photo, input.composed ? null : input.focus, L, 152, W, photoH)
+  printTone(ctx, L, 152, W, photoH, TONES.hanji)
+  reportPhoto('명당 우리 집', L, 152, W, photoH)
+  // 명당 한 줄(사진 아래 오른쪽)
+  if (v.site) {
+    ctx.font = maru(30, 500); ctx.fillStyle = E.grey; ctx.textAlign = 'right'
+    ctx.fillText(`명당 ${v.site.reading} — ${v.site.meaning}`, R, plan.siteB)
+    ctx.textAlign = 'left'
+  }
+  // 괘사 — 가로로 크게 · 오른쪽 직인
+  ctx.font = hanja(BIG, 700); tracking(ctx, 10); ctx.fillStyle = E.ink
+  const bm = ctx.measureText(v.big)
+  ctx.fillText(v.big, 80, plan.bigTop + bm.actualBoundingBoxAscent)
+  tracking(ctx, 0)
+  const sealC = { x: PW - 92 - 74, y: plan.bigTop + 8 + 74 }
+  chop(ctx, sealC.x, sealC.y, 148, TOJEONG_YEAR.hanja.slice(0, 2))
+  reportSeal(sealC.x, sealC.y, 148)
+  // 읽기 · 뜻 · 올해 우리 집 운
+  ctx.font = maru(readPx, 600); ctx.fillStyle = E.ink
+  ctx.fillText(readText, L, plan.readB)
+  ctx.font = maru(38, 400); ctx.fillStyle = E.body
+  fortune.forEach((l, i) => ctx.fillText(l, L, plan.readB + 60 + i * 54))
+  // 띠 칸
+  ctx.fillStyle = E.ink; ctx.fillRect(L, plan.rule1 - 1, W, 2)
+  const zTop = plan.rule1 + 30
+  if (input.art) {
+    const off = document.createElement('canvas'); off.width = artW; off.height = artW
+    const o = off.getContext('2d')!
+    drawCover(o, input.art, null, 0, 0, artW, artW)
+    o.globalCompositeOperation = 'destination-in'
+    const g = o.createRadialGradient(artW / 2, artW / 2, artW * 0.3, artW / 2, artW / 2, artW * 0.52)
+    g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)')
+    o.fillStyle = g; o.fillRect(0, 0, artW, artW)
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(off, L - 8, zTop); ctx.restore()
+  }
+  const zx = input.art ? tx : L, zw = input.art ? tw : W
+  ctx.font = hanja(48, 800); ctx.fillStyle = E.red
+  ctx.fillText(input.zodiac.hanja, zx, zTop + 60)
+  const gw = ctx.measureText(input.zodiac.hanja).width
+  ctx.font = maru(48, 700); ctx.fillStyle = E.ink
+  ctx.fillText(` ${input.zodiac.label}의 한 해`, zx + gw, zTop + 60)
+  ctx.font = maru(38, 400); ctx.fillStyle = E.body
+  const zl = zw === tw ? zLines : linesWithin(ctx, zText, zw, zLines.length)
+  zl.forEach((l, i) => ctx.fillText(l, zx, zTop + 60 + 62 + i * 50))
+  // 길한 것 한 줄 — 이름만 붉은 굵은 글씨
+  ctx.fillStyle = E.ink; ctx.fillRect(L, plan.rule2 - 1, W, 2)
+  const items: [string, string][] = [['길한 자리', input.lucky.direction], ['길한 색', input.lucky.color], ['들이면 좋은 것', input.lucky.item]]
+  const widths = items.map(([k, val]) => { ctx.font = maru(32, 700); const a = ctx.measureText(`${k} `).width; ctx.font = maru(32, 500); return a + ctx.measureText(val).width })
+  const gap = (W - widths.reduce((a, b) => a + b, 0)) / 2
+  let lx = L
+  items.forEach(([k, val], i) => {
+    ctx.font = maru(32, 700); ctx.fillStyle = E.red; ctx.fillText(`${k} `, lx, plan.luckyB)
+    const kw = ctx.measureText(`${k} `).width
+    ctx.font = maru(32, 500); ctx.fillStyle = E.ink; ctx.fillText(val, lx + kw, plan.luckyB)
+    lx += widths[i] + gap
+  })
+  // 날짜
+  ctx.font = maru(30, 500); ctx.fillStyle = E.grey; tracking(ctx, 2)
+  ctx.fillText(`${date.getFullYear()}. ${date.getMonth() + 1}. ${date.getDate()}`, L, DATE_BASE)
+  tracking(ctx, 0)
+}
+
+// ───────────────────────── ① 목판본(TOJEONG_LOOK 'woodblock') ─────────────────────────
 
 /** 붉은 도장 꼬리표(띠 · 길한 것) — 흐르게 놓고 넘치면 다음 줄. 높이를 재고(draw=false) 그린다 */
 function stampLabels(ctx: Ctx, input: TojeongPrintInput, x: number, y: number, w: number, k: number, draw: boolean): number {

@@ -1,19 +1,18 @@
 'use client'
 
-// 주거복지대전 「미래가족 상상」 4×6(1200×1800) 인화 원판 두 가지 — 10년 뒤 우리 집 가족사진(AI) + 오늘 찍은 사진.
-// 2026-12-08 다시 디자인(주거복지대전_인화디자인_수정프롬프트_1208 · 공통 규칙 housing-print-kit.ts): 12/07 A안(매트 액자 두 장이 다툼 · 가는 워드마크 · 띠)이 촌스럽다 →
-//   ① 밀착 인화 — 흰 인화지 위 세로 35mm 필름 띠(양쪽 구멍 · 가장자리 글 SAFETY FILM · 12 → 22 프레임 번호), 3:2 두 칸(위 2026 오늘 · 아래 2036),
-//      칸마다 주황 7세그먼트 날짜 각인('26 12 16 · '36 12 16), 2036 칸에 붉은 색연필 네모와 「10년 뒤 우리!」, 아래 종이에 손글씨 한 줄 · 2026 → 2036 · 창작 안내.
-//   ② 2036 표지 — 위 2036 사진 풀블리드(1200×860), 왼쪽 위 빨간 네모 로고 FAMILY, 아래 종이에 큰 제목 「10년 뒤 / 우리 가족」 · 특집 줄 · 발행일,
-//      오른쪽 아래 작은 2026 사진 「10년 전 오늘」, 맨 아래 창작 안내.
-// 글자는 30px 아래로 줄지 않는다(넘치면 두 줄). 넣지 않는 것: 행사 이름 · 기관 로고. 창작 이미지 안내는 원판에 늘 넣는다.
+// 주거복지대전 「미래가족 상상」 4×6(1200×1800) 인화 원판 두 가지 — 오늘 찍은 사진(2026) + 10년 뒤 우리 집 가족사진(AI, 2036).
+// 2026-12-08 2차 다시 디자인(목업 ~/Downloads/포토부스_리디자인_목업/2_FAMILY_개선안 C · D안): 1차(밀착 인화 · 2036 표지 — 필름 구멍 · 색연필 네모 ·
+//   7세그먼트 날짜 · 손글씨 · 빨간 로고 · 특집 줄)가 장식이 많고 두 사진이 크기로 다퉜다 → 2026 과 2036 을 「같은 크기로 위아래」에 놓고 비교가 곧 재미.
+//   ① 흑백 가족사진관(D안) — 흰 종이(#FAFAF8), 두 사진 모두 1056×600 흑백(위 2026 · 아래 2036), 사진 아래 큰 Bodoni 연도 + 「지금, 우리」 · 「10년 뒤, 우리」,
+//      맨 아래 2px 줄 · 「10년 뒤에도, 우리 집에서」(마루부리) · 창작 안내. 흑백이라 웹캠 사진과 AI 사진의 질감 차이가 크게 준다.
+//   ② 컬러 스튜디오(C안) — 코발트(#1C3FA8) 한 색 바탕, 두 사진 모두 932×672(위 2026 · 아래 2036), 오른쪽 세로 연도(2026 흰색 · 2036 주황),
+//      맨 아래 「10년 뒤에도, 우리 집에서」(Wanted Sans 60 흰색) · 창작 안내(#DCE3F7) · 「Family」(Bodoni 이탤릭).
+//   두 사진은 얼굴 상자 기준으로 잘라 두 칸의 얼굴 크기 · 눈높이를 맞춘다(faces — FamilyFlow 가 기기 안 얼굴 특징점으로 읽는다). 사진 칸마다 인화 톤.
+// 글자는 30px 아래로 줄지 않는다. 넣지 않는 것: 행사 이름 · 기관 로고. 창작 이미지 안내는 원판에 늘 넣는다.
 
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
 import { loadHousingPrintFonts } from './housing-fonts'
-import {
-  KIT, MIN_PX, PH, PW, SAFE, BODY_PX, block, bodoni, cover, dateParts, fit, grain, longDate, paper, pen, reportPhoto, rule, sans, sevenSeg,
-  tracking, wanted, warm,
-} from './housing-print-kit'
+import { MIN_PX, PH, PW, TONES, block, bodoni, maru, printTone, reportPhoto, rule, tracking, wanted, wrap } from './housing-print-kit'
 
 export const FAMILY_W = PW
 export const FAMILY_H = PH
@@ -29,16 +28,18 @@ export interface FamilyPrintInput {
   notice: string
   /** 오늘 사진의 머리 상자(0~1, 사람 읽기) — 3:2 로 자를 때 얼굴을 가운데로. 없으면 가운데 */
   heads?: { box: { x0: number; y0: number; x1: number; y1: number } }[]
+  /** 얼굴 상자(0~1, 기기 안 얼굴 특징점) — 오늘 · 10년 뒤 두 사진을 같은 얼굴 크기 · 눈높이로 자른다(2026-12-08 2차). 없으면 heads · 가운데 */
+  faces?: { now: FaceBox[]; future: FaceBox[] }
   date?: Date
 }
 
 type Ctx = CanvasRenderingContext2D
+type Pic = HTMLImageElement | HTMLCanvasElement
+export interface FaceBox { x0: number; y0: number; x1: number; y1: number }
 
-/** 표지 빨강 — 테라코타 #B0582E 와 견줘 골랐다(2026-12-08, 작은 로고 면에서 테라코타는 갈색으로 읽혀 표지 느낌이 약했다) */
-const COVER_RED = '#c0322a'
-const FILM_EDGE = '#e9a43c'
-const GREASE = '#ff4b3a'
-const YEARS = `${FAMILY_NOW_YEAR} → ${FAMILY_LATER_YEAR}`
+const COBALT = '#1C3FA8'
+const ORANGE = '#FF6A3D'
+const LINE = '10년 뒤에도, 우리 집에서'
 
 let ready: Promise<void> | null = null
 export function loadFamilyPrintAssets(): Promise<void> {
@@ -50,155 +51,118 @@ export function renderFamilyPrint(_program: ProgramDef, design: 0 | 1, input: Fa
   const canvas = document.createElement('canvas')
   canvas.width = FAMILY_W; canvas.height = FAMILY_H
   const ctx = canvas.getContext('2d')!
-  if (design === 0) contact(ctx, input)
-  else magazine(ctx, input)
+  if (design === 0) mono(ctx, input)
+  else studio(ctx, input)
   return canvas.toDataURL('image/jpeg', 0.93)
 }
 
-/** 오늘 사진에서 얼굴들 가운데(0~1) */
-function faceCenter(input: FamilyPrintInput): { cx: number; cy: number } {
-  const h = input.heads?.filter((v) => v.box.x1 > v.box.x0) ?? []
-  if (!h.length) return { cx: 0.5, cy: 0.42 }
-  const x0 = Math.min(...h.map((v) => v.box.x0)), x1 = Math.max(...h.map((v) => v.box.x1))
-  const y0 = Math.min(...h.map((v) => v.box.y0)), y1 = Math.max(...h.map((v) => v.box.y1))
-  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 + 0.06 }
-}
+const size = (pic: Pic) => (pic instanceof HTMLImageElement ? [pic.naturalWidth, pic.naturalHeight] : [pic.width, pic.height])
+type Rect = { x: number; y: number; w: number; h: number }
 
-/** ① 밀착 인화 */
-function contact(ctx: Ctx, input: FamilyPrintInput) {
-  const date = input.date ?? new Date()
-  const { m, d } = dateParts(date)
-  const md = `${String(m).padStart(2, '0')} ${String(d).padStart(2, '0')}`
-  paper(ctx, KIT.white, 0, 0, PW, PH, '#9a9182')
-
-  // 필름 띠
-  const sx = 20, sw = PW - 40, sy = 30, fx = 100, fw = 1000, fh = Math.round(fw / 1.5), gap = 100
-  const f1 = 74, f2 = f1 + fh + gap, se = f2 + fh + 40
-  ctx.fillStyle = KIT.film; ctx.fillRect(sx, sy, sw, se - sy)
-  // 구멍(양쪽)
-  ctx.fillStyle = KIT.white
-  for (let y = sy + 16; y < se - 30; y += 48) {
-    roundRect(ctx, 28, y, 28, 22, 5); roundRect(ctx, PW - 56, y, 28, 22, 5)
+/** 오늘 · 10년 뒤 두 사진을 frame 비율(aspect)로 자를 자리 — 가장 큰 얼굴 높이가 두 칸에서 같은 몫이 되게(얼굴이 작은 쪽을 당겨 키운다,
+ *  1.6배 넘게는 키우지 않는다), 얼굴들 가운데를 가로 가운데 · 세로 45% 에(눈높이를 맞춘다). 얼굴을 못 읽은 사진은 가운데 위쪽 */
+export function alignedCrops(now: Pic, future: Pic, faces: { now: FaceBox[]; future: FaceBox[] } | undefined, aspect: number, frameH: number): [Rect, Rect] {
+  const info = ([pic, fs]: [Pic, FaceBox[]]) => {
+    const [iw, ih] = size(pic)
+    const h0 = Math.min(ih, iw / aspect)
+    if (!fs.length) return { iw, ih, h0, face: 0, cx: iw / 2, cy: ih * 0.42, gw: 0 }
+    const x0 = Math.min(...fs.map((f) => f.x0)) * iw, x1 = Math.max(...fs.map((f) => f.x1)) * iw
+    const y0 = Math.min(...fs.map((f) => f.y0)) * ih, y1 = Math.max(...fs.map((f) => f.y1)) * ih
+    return { iw, ih, h0, face: Math.max(...fs.map((f) => (f.y1 - f.y0) * ih)), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, gw: x1 - x0 }
   }
-  // 칸 — 위 오늘(2026), 아래 10년 뒤(2036)
-  const c = faceCenter(input)
-  cover(ctx, input.now, fx, f1, fw, fh, c.cy, c.cx)
-  cover(ctx, input.future, fx, f2, fw, fh, 0.45)
-  reportPhoto('2026 오늘', fx, f1, fw, fh); reportPhoto('2036 10년 뒤', fx, f2, fw, fh)
-  for (const y of [f1, f2]) { warm(ctx, fx, y, fw, fh, 0.08); grain(ctx, fx, y, fw, fh, 0.07) }
-  sevenSeg(ctx, `'${String(FAMILY_NOW_YEAR).slice(2)} ${md}`, fx + fw - 36, f1 + fh - 30, 54)
-  sevenSeg(ctx, `'${String(FAMILY_LATER_YEAR).slice(2)} ${md}`, fx + fw - 36, f2 + fh - 30, 54)
-
-  // 가장자리 글 — 왼쪽 SAFETY FILM, 오른쪽 프레임 번호(12 → 22 : 10년)
-  ctx.fillStyle = FILM_EDGE; ctx.font = sans(MIN_PX, 700); ctx.textBaseline = 'middle'
-  edge(ctx, 'SAFETY FILM', 79, f1 + fh * 0.5)
-  edge(ctx, 'SAFETY FILM', 79, f2 + fh * 0.5)
-  edge(ctx, '12    ▸12A', PW - 79, f1 + fh * 0.5)
-  edge(ctx, '22    ▸22A', PW - 79, f2 + fh * 0.5)
-  ctx.textBaseline = 'alphabetic'
-
-  // 붉은 색연필 — 2036 칸 둘레 네모 + 칸 사이 「10년 뒤 우리!」
-  grease(ctx, fx - 14, f2 - 14, fw + 28, fh + 28)
-  ctx.save()
-  ctx.translate(PW - 150, f2 - 36); ctx.rotate(-0.04)
-  ctx.font = pen(72); ctx.fillStyle = GREASE; ctx.textAlign = 'right'
-  ctx.fillText('10년 뒤 우리!', 0, 0)
-  ctx.restore()
-
-  // 아래 종이 — 손글씨 한 줄 · 연도 · 창작 안내
-  const by = se + 84
-  ctx.textAlign = 'left'; ctx.font = pen(66); ctx.fillStyle = KIT.ink
-  ctx.fillText('10년 뒤에도, 우리 집에서', SAFE + 12, by)
-  ctx.textAlign = 'right'; ctx.font = bodoni(42, 700); ctx.fillStyle = KIT.terracotta
-  ctx.fillText(YEARS, PW - SAFE - 12, by - 4)
-  ctx.textAlign = 'left'
-  block(ctx, input.notice, PW / 2, by + 56, PW - (SAFE + 12) * 2, (px) => sans(px, 500), MIN_PX, KIT.ink, 'center', MIN_PX, 1.3)
-}
-
-/** 필름 가장자리 글(세로, 아래에서 위로) */
-function edge(ctx: Ctx, value: string, x: number, cy: number) {
-  ctx.save(); ctx.translate(x, cy); ctx.rotate(-Math.PI / 2)
-  ctx.textAlign = 'center'; tracking(ctx, 4); ctx.fillText(value, 0, 0); tracking(ctx, 0)
-  ctx.restore()
-}
-
-function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill()
-}
-
-/** 색연필 네모 — 손으로 두 번 그은 듯 흔들리는 굵은 줄 */
-function grease(ctx: Ctx, x: number, y: number, w: number, h: number) {
-  let seed = 1236
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5 }
-  ctx.save()
-  ctx.strokeStyle = GREASE; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
-  for (let pass = 0; pass < 2; pass++) {
-    ctx.globalAlpha = pass ? 0.55 : 0.9; ctx.lineWidth = pass ? 5 : 9
-    const pts: [number, number][] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x + 30, y - 6]]
-    ctx.beginPath()
-    pts.forEach(([px, py], i) => {
-      const jx = px + rnd() * 14, jy = py + rnd() * 14
-      if (!i) { ctx.moveTo(jx, jy); return }
-      const [qx, qy] = pts[i - 1]
-      ctx.quadraticCurveTo((qx + px) / 2 + rnd() * 18, (qy + py) / 2 + rnd() * 18, jx, jy)
-    })
-    ctx.stroke()
+  const a = info([now, faces?.now ?? []]), b = info([future, faces?.future ?? []])
+  const target = Math.max(a.face ? a.face / a.h0 : 0, b.face ? b.face / b.h0 : 0)
+  const rect = (v: ReturnType<typeof info>): Rect => {
+    let h = v.h0
+    if (v.face && target) h = Math.min(v.h0, Math.max(v.face / target, frameH / 1.6, (v.gw * 1.25) / aspect))
+    const w = h * aspect
+    const x = Math.max(0, Math.min(v.iw - w, v.cx - w / 2))
+    const y = Math.max(0, Math.min(v.ih - h, v.cy - h * 0.45))
+    return { x, y, w, h }
   }
-  ctx.restore()
+  return [rect(a), rect(b)]
 }
 
-/** ② 2036 표지 */
-function magazine(ctx: Ctx, input: FamilyPrintInput) {
-  const date = input.date ?? new Date()
-  const later = new Date(date); later.setFullYear(date.getFullYear() + 10)
-  paper(ctx, '#f7f3ec', 0, 0, PW, PH, '#9a8a70')
-  const ph = 940
-  cover(ctx, input.future, 0, 0, PW, ph, 0.42)
-  reportPhoto('2036 표지 사진', 0, 0, PW, ph)
+/** 얼굴을 못 읽었을 때 — 오늘 사진의 머리 상자(사람 읽기)로 대신 */
+function nowFaces(input: FamilyPrintInput): FamilyPrintInput['faces'] {
+  if (input.faces) return input.faces
+  const heads = input.heads?.filter((v) => v.box.x1 > v.box.x0).map((v) => v.box) ?? []
+  return { now: heads, future: [] }
+}
 
-  // 빨간 네모 로고
-  ctx.font = wanted(104, 900); tracking(ctx, 2)
-  const lw = ctx.measureText('FAMILY').width
-  const bx = SAFE, by = SAFE, bw = Math.round(lw + 48), bh = 128
-  ctx.fillStyle = COVER_RED; ctx.fillRect(bx, by, bw, bh)
-  ctx.fillStyle = '#ffffff'; ctx.textBaseline = 'alphabetic'
-  ctx.fillText('FAMILY', bx + 24, by + 104)
-  tracking(ctx, 0)
+function photo(ctx: Ctx, pic: Pic, r: Rect, x: number, y: number, w: number, h: number, name: string, tone: typeof TONES[keyof typeof TONES]) {
+  ctx.drawImage(pic, r.x, r.y, r.w, r.h, x, y, w, h)
+  printTone(ctx, x, y, w, h, tone)
+  reportPhoto(name, x, y, w, h)
+}
 
-  // 아래 종이 — 발행일 · 큰 제목(왼쪽) · 작은 2026 사진(오른쪽) · 특집 줄
-  const x = SAFE + 6
-  const dy = ph + 76
-  ctx.font = bodoni(34, 700); ctx.fillStyle = COVER_RED; tracking(ctx, 5)
-  ctx.fillText(longDate(later), x, dy)
-  tracking(ctx, 0)
-  const iw = 340, ih = 227, ix = PW - SAFE - iw, iy = dy + 54
-  const hx = x - 6, hw = ix - 50 - hx
-  ctx.font = wanted(164, 900); tracking(ctx, -4)
-  const hpx = fit(ctx, ['10년 뒤', '우리 가족'], (px) => wanted(px, 900), 164, hw, 120)
-  ctx.fillStyle = KIT.ink
-  ctx.fillText('10년 뒤', hx, dy + 40 + hpx)
-  ctx.fillText('우리 가족', hx, dy + 40 + hpx + hpx * 1.08)
-  tracking(ctx, 0)
+/** ① 흑백 가족사진관 */
+function mono(ctx: Ctx, input: FamilyPrintInput) {
+  ctx.fillStyle = '#FAFAF8'; ctx.fillRect(0, 0, PW, PH)
+  const X = 72, W = 1056, H = 600
+  const [rn, rf] = alignedCrops(input.now, input.future, nowFaces(input), W / H, H)
+  const rows: [number, Pic, Rect, string, string][] = [
+    [72, input.now, rn, String(FAMILY_NOW_YEAR), '지금, 우리'],
+    [840, input.future, rf, String(FAMILY_LATER_YEAR), '10년 뒤, 우리'],
+  ]
+  for (const [y, pic, r, year, label] of rows) {
+    photo(ctx, pic, r, X, y, W, H, `${year}`, TONES.mono)
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'
+    ctx.font = bodoni(92, 500); ctx.fillStyle = '#111'
+    const base = y + H + 28 + ctx.measureText(year).actualBoundingBoxAscent
+    ctx.fillText(year, X - 4, base)
+    ctx.font = wanted(30, 500); tracking(ctx, 4.2); ctx.fillStyle = '#4a4a4a'; ctx.textAlign = 'right'
+    ctx.fillText(label, X + W + 4.2, base - 8)
+    tracking(ctx, 0); ctx.textAlign = 'left'
+  }
+  // 맨 아래 — 2px 줄 · 한 줄(마루부리) · 창작 안내(길면 한 줄 따로 · 두 줄까지)
+  const bottom = PH - 72
+  ctx.font = wanted(30, 500)
+  const nl = wrap(ctx, input.notice, W, (px) => wanted(px, 500), MIN_PX, MIN_PX).lines
+  ctx.font = maru(44, 600)
+  const lw = ctx.measureText(LINE).width
+  ctx.font = wanted(30, 500)
+  const side = nl.length === 1 && lw + 40 + ctx.measureText(nl[0]).width <= W
+  const noteTop = side ? bottom : bottom - (nl.length - 1) * 42
+  const lineBase = side ? bottom : noteTop - 58
+  rule(ctx, X, X + W, lineBase - 70, '#111', 2)
+  ctx.font = maru(44, 600); ctx.fillStyle = '#111'
+  ctx.fillText(LINE, X, lineBase)
+  ctx.font = wanted(30, 500); ctx.fillStyle = '#4a4a4a'
+  if (side) { ctx.textAlign = 'right'; ctx.fillText(nl[0], X + W, bottom); ctx.textAlign = 'left' }
+  else nl.forEach((l, i) => ctx.fillText(l, X, noteTop + i * 42))
+}
+
+/** 세로 연도 — 위에서 아래로 읽게 90도 돌려서, 오른쪽 끝 right · 위 top 에 맞춘다 */
+function verticalYear(ctx: Ctx, year: string, right: number, top: number, color: string) {
   ctx.save()
-  ctx.shadowColor = 'rgba(40, 30, 20, 0.25)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6
-  ctx.fillStyle = '#fff'; ctx.fillRect(ix - 10, iy - 10, iw + 20, ih + 20)
+  ctx.font = wanted(60, 700); tracking(ctx, 3.6)
+  const m = ctx.measureText(year)
+  // 시계 방향 90도 — 글의 위쪽(ascent)이 오른쪽으로 간다. 기준선을 오른쪽 끝에서 ascent 만큼 안쪽에
+  ctx.translate(right - m.actualBoundingBoxAscent, top); ctx.rotate(Math.PI / 2)
+  ctx.fillStyle = color; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'
+  ctx.fillText(year, 0, 0)
   ctx.restore()
-  const c = faceCenter(input)
-  cover(ctx, input.now, ix, iy, iw, ih, c.cy, c.cx)
-  reportPhoto('2026 작은 사진', ix, iy, iw, ih)
-  ctx.font = sans(MIN_PX + 2, 700); ctx.fillStyle = KIT.ink; ctx.textAlign = 'right'
-  ctx.fillText('10년 전 오늘', PW - SAFE, iy + ih + 52)
-  ctx.textAlign = 'left'
-  const ly = Math.round(dy + 40 + hpx * 2.08 + 104)
-  ctx.font = sans(BODY_PX + 2, 800); ctx.fillStyle = COVER_RED
-  ctx.fillText('특집', x, ly)
-  const fw = ctx.measureText('특집').width
-  rule(ctx, x + fw + 16, x + fw + 19, ly - 14, COVER_RED, 30)
-  ctx.font = sans(BODY_PX + 2, 600); ctx.fillStyle = KIT.ink
-  ctx.fillText(`${FAMILY_LATER_YEAR}년, 우리 집 거실에서`, x + fw + 36, ly)
+  tracking(ctx, 0)
+}
 
-  // 창작 안내 — 맨 아래
-  const ny = PH - SAFE - 52
-  rule(ctx, SAFE, PW - SAFE, ny - 50, KIT.ink, 2)
-  block(ctx, input.notice, x, ny, PW - x - SAFE, (px) => sans(px, 500), MIN_PX, KIT.ink, 'left', MIN_PX, 1.3)
+/** ② 컬러 스튜디오 */
+function studio(ctx: Ctx, input: FamilyPrintInput) {
+  ctx.fillStyle = COBALT; ctx.fillRect(0, 0, PW, PH)
+  const X = 80, W = 932, H = 672
+  const [rn, rf] = alignedCrops(input.now, input.future, nowFaces(input), W / H, H)
+  photo(ctx, input.now, rn, X, 80, W, H, String(FAMILY_NOW_YEAR), TONES.studio)
+  photo(ctx, input.future, rf, X, 788, W, H, String(FAMILY_LATER_YEAR), TONES.studio)
+  verticalYear(ctx, String(FAMILY_NOW_YEAR), PW - 60, 80, '#ffffff') // 목업은 오른쪽 52px — 글 안전 여백 60px 에 맞췄다
+  verticalYear(ctx, String(FAMILY_LATER_YEAR), PW - 60, 788, ORANGE)
+  // 맨 아래 — 큰 한 줄 · 창작 안내(왼쪽) · Family(오른쪽, 안내 마지막 줄과 같은 기준선)
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'
+  ctx.font = wanted(60, 700); ctx.fillStyle = '#ffffff'
+  ctx.fillText(LINE, X, 1592)
+  ctx.font = bodoni(44, 500).replace(/^500/, 'italic 500')
+  const fw = ctx.measureText('Family').width
+  const n = block(ctx, input.notice, X, 1660, PW - X - 80 - fw - 40, (px) => wanted(px, 500), MIN_PX, '#DCE3F7', 'left', MIN_PX, 1.36)
+  ctx.font = bodoni(44, 500).replace(/^500/, 'italic 500'); ctx.fillStyle = '#ffffff'; ctx.textAlign = 'right'
+  ctx.fillText('Family', PW - 80, n.last)
+  ctx.textAlign = 'left'
 }

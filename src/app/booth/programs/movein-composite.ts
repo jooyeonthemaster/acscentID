@@ -9,16 +9,26 @@
 // 오리기가 실패하면 찍은 사진을 그대로 배경 대신 쓴다(손님을 막지 않는다).
 
 import { cutoutWebcamPerson, warmupWebcamCutout } from '@/lib/funground/cutout'
+import { faceLandmarks } from '@/lib/booth/face-detect'
 import { fingerprint, setMoveInLayers } from './movein-layers'
 
-// 2026-12-08 인화 다시 디자인 — ① 우리 집 잡지가 원판 전체(4×6 1200×1800)에 풀블리드로 깔아서 합성도 1200×1800(배경 원본 그대로).
-//   사람은 예전처럼 아래에 붙이고 세로 60% 안 — 위 40%(하늘 · 천장 · 벽)는 제호 자리. 사람 층은 movein-layers.ts 로 인화에 넘긴다.
-//   (예전 1200×1500 은 액자 사진 칸 비율이었다. 합성 사진은 인화 원판 말고는 쓰는 곳이 없다 — QR 은 고른 인화 원판을 저장)
+// 2026-12-08 인화 다시 디자인 — 합성은 1200×1800(배경 원본 그대로). 합성 사진은 인화 원판 입력과 서버 한 줄 축하에만 쓴다(QR 은 고른 인화 원판).
+// 2026-12-08 2차(「얼굴만 아래에 붙은 느낌」 줄이기): 사람을 크게 — 오린 사람 상자의 아래 끝을 합성 아래 끝(1800)에 두고, 머리 꼭대기가
+//   PERSON_TOP(620) 근처에 오게 키운다. 인화 ① 사진 칸(위 0~1380)에서 가슴 위가 칸 높이의 50~60%, 몸은 칸 아래로 잘린다.
+//   ② 문패(1080×1320 비율)는 사람 상자 기준으로 잘라 쓴다(movein-print.ts). 잘린 가슴 끝(1800)은 두 원판 모두 칸 밖이다.
+//   + 가장자리 2px 부드럽게 · 창 쪽에서 오는 옅은 가장자리 빛 · 어깨 뒤 옅은 그림자 · 허리 아래 넓은 접지 그림자 ·
+//   사람 밝기 · 색을 배경 쪽으로 조금 더(웹캠의 차가운 색). 인화 톤 · 입자는 인화가 사진 칸에 한 번 입힌다(housing-print-kit printTone).
 export const MOVEIN_W = 1200
 export const MOVEIN_H = 1800
 
 const BG = (home: string) => `/assets/booth-programs/housing/booth-housing-movein-bg-${home}.webp`
-const HOMES = ['apartment', 'house', 'first', 'hanok', 'country', 'villa']
+export const HOMES = ['apartment', 'house', 'first', 'hanok', 'country', 'villa']
+/** 머리 꼭대기가 오는 높이(합성 1200×1800) — 인화 ① 사진 칸 1380 에서 가슴 위가 55% 쯤 */
+const PERSON_TOP = 620
+/** 가장 큰 얼굴(이마~턱)의 높이 목표 — 목업 A안 얼굴 크기 */
+const FACE_PX = 260
+/** 잘린 가슴 끝이 이보다 아래(② 문패 사진 칸 아래 끝 1470 쯤 · ① 1380) — 칸 안에 잘린 자리가 보이지 않게 */
+const CUT_MIN = 1480
 
 /** 촬영 화면에서 미리 — 오리기 모델 · 배경 그림을 받아 둔다(첫 손님도 기다리지 않게) */
 export function preloadMoveIn(): void {
@@ -58,6 +68,34 @@ function alphaBox(canvas: HTMLCanvasElement): { x0: number; y0: number; x1: numb
 }
 const luma = ([r, g, b]: [number, number, number]) => 0.299 * r + 0.587 * g + 0.114 * b
 
+/** 사람 가장자리를 안쪽으로 px 만큼 부드럽게 — 알파만 흐린 마스크로 다시 잘라 낸다(색 · 얼굴 픽셀은 그대로) */
+function feather(src: HTMLCanvasElement, px: number): HTMLCanvasElement {
+  const m = document.createElement('canvas'); m.width = src.width; m.height = src.height
+  const mc = m.getContext('2d')!
+  mc.filter = `blur(${px}px)`; mc.drawImage(src, 0, 0); mc.filter = 'none'
+  const out = document.createElement('canvas'); out.width = src.width; out.height = src.height
+  const o = out.getContext('2d')!
+  o.drawImage(src, 0, 0)
+  o.globalCompositeOperation = 'destination-in'; o.drawImage(m, 0, 0)
+  return out
+}
+
+/** 창 쪽(dir -1 왼쪽 · 1 오른쪽) 가장자리에 옅은 빛 — 사람 테두리 안쪽 몇 px 만 밝게 */
+function rimLight(person: HTMLCanvasElement, dir: -1 | 1) {
+  const w = person.width, h = person.height, k = Math.max(1, w / 640)
+  const r = document.createElement('canvas'); r.width = w; r.height = h
+  const rc = r.getContext('2d')!
+  rc.drawImage(person, 0, 0)
+  rc.globalCompositeOperation = 'source-in'; rc.fillStyle = '#fff6e8'; rc.fillRect(0, 0, w, h)
+  // 빛 쪽으로 밀린 사람 모양을 빼면 빛 쪽 테두리만 남는다
+  rc.globalCompositeOperation = 'destination-out'; rc.drawImage(person, -dir * 5 * k, 3 * k)
+  const p = person.getContext('2d')!
+  p.save()
+  p.globalCompositeOperation = 'source-atop'; p.globalAlpha = 0.32; p.filter = `blur(${2.5 * k}px)`
+  p.drawImage(r, 0, 0)
+  p.restore()
+}
+
 /** 찍은 사진(data URL) + 고른 집 → 1200×1800 JPEG data URL. 오린 사람 층은 setMoveInLayers 로 인화에 남긴다 */
 export async function composeMoveIn(photo: string, home: string): Promise<string> {
   const W = MOVEIN_W, H = MOVEIN_H
@@ -73,6 +111,11 @@ export async function composeMoveIn(photo: string, home: string): Promise<string
 
   setMoveInLayers(null)
   let person: HTMLCanvasElement | null = null
+  // 얼굴 크기(0~1, 찍은 사진 높이 비율) — 사람 크기를 얼굴 기준으로 맞춘다. 못 읽으면 사람 상자 기준
+  const faces = (await faceLandmarks(shot).catch(() => [])).map((f) => {
+    const xs = f.map((p) => p.x / shot.naturalWidth), ys = f.map((p) => p.y / shot.naturalHeight)
+    return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), h: Math.max(...ys) - Math.min(...ys) }
+  })
   try {
     const cut = await cutoutWebcamPerson(shot)
     if (cut.coverage >= 0.03) person = cut.canvas
@@ -85,34 +128,53 @@ export async function composeMoveIn(photo: string, home: string): Promise<string
     // 오리기 실패 — 찍은 사진을 그대로(얼굴 가운데 기준으로 세로로 잘라)
     drawCover(ctx, shot, 0, 0, W, H, 0.4)
   } else {
-    // 크기 · 자리 — 가로는 화면의 88% 안, 세로는 60% 안(집이 넉넉히 보이게). 아래(가슴 · 허리)는 사진 아래 끝에 붙인다
-    const s = Math.min((W * 0.88) / person.width, (H * 0.6) / person.height)
+    // 크기 · 자리 — 가장 큰 얼굴 높이(이마~턱 특징점)를 FACE_PX 쯤으로. 다만 오린 사람의 아래 끝(웹캠 화면 아래에서 잘린 가슴 · 허리)은
+    //   늘 인화 사진 칸 밖(CUT_MIN~합성 아래 끝)에, 머리 꼭대기는 PERSON_TOP 근처에 오게 범위를 둔다. 가로는 96% 안(여럿이면 작아진다)
+    const pb = alphaBox(person)
+    const bw = Math.max(1, pb.x1 - pb.x0), bh = Math.max(1, pb.y1 - pb.y0)
+    const faceH = faces.length ? Math.max(...faces.map((f) => f.h)) * person.height : 0
+    const want = faceH > 0 ? FACE_PX / faceH : (H - PERSON_TOP - 260) / bh
+    const s = Math.min(Math.max(want, (CUT_MIN - PERSON_TOP - 140) / bh), (H - PERSON_TOP + 100) / bh, (W * 0.96) / bw, 3)
     const pw = person.width * s, ph = person.height * s
-    const px = (W - pw) / 2, py = H - ph
-    // 색 맞추기 — 사람 뒤 배경과 사람의 평균 밝기 · 색을 비교해 조금만 당긴다(얼굴 모양은 그대로)
-    const bgMean = meanColor(bgc, px, py, pw, ph), pMean = meanColor(person)
-    const bright = Math.max(0.9, Math.min(1.15, Math.pow(luma(bgMean) / Math.max(1, luma(pMean)), 0.3)))
+    const px = W / 2 - ((pb.x0 + pb.x1) / 2) * s
+    const bottom = Math.max(CUT_MIN, Math.min(H, PERSON_TOP + bh * s))
+    const py = bottom - pb.y1 * s
+    // 색 맞추기 — 사람 뒤 배경과 사람의 평균 밝기 · 색을 비교해 당긴다(얼굴 모양 · 픽셀 자리는 그대로)
+    const bgMean = meanColor(bgc, px + pb.x0 * s, py + pb.y0 * s, bw * s, Math.min(bh * s, H - (py + pb.y0 * s)))
+    const pMean = meanColor(person)
+    const bright = Math.max(0.88, Math.min(1.18, Math.pow(luma(bgMean) / Math.max(1, luma(pMean)), 0.45)))
+    // 웹캠은 배경보다 파랗다 — 배경이 더 따뜻하면 사람을 조금 데운다
+    const warmth = Math.max(0, Math.min(0.14, ((bgMean[0] - bgMean[2]) - (pMean[0] - pMean[2])) / 260))
     const tinted = document.createElement('canvas'); tinted.width = person.width; tinted.height = person.height
     const t = tinted.getContext('2d')!
-    t.filter = `brightness(${bright.toFixed(3)})`; t.drawImage(person, 0, 0); t.filter = 'none'
+    t.filter = `brightness(${bright.toFixed(3)}) saturate(0.94)`; t.drawImage(person, 0, 0); t.filter = 'none'
     t.globalCompositeOperation = 'source-atop'
-    t.fillStyle = `rgba(${bgMean.map((v) => Math.round(v)).join(',')},0.07)`; t.fillRect(0, 0, tinted.width, tinted.height)
-    // 그림자 — 뒤로 부드럽게(떠 보이지 않게)
+    t.fillStyle = `rgba(${bgMean.map((v) => Math.round(v)).join(',')},0.1)`; t.fillRect(0, 0, tinted.width, tinted.height)
+    if (warmth > 0) { t.globalCompositeOperation = 'soft-light'; t.fillStyle = `rgba(255,170,90,${warmth.toFixed(3)})`; t.fillRect(0, 0, tinted.width, tinted.height) }
+    t.globalCompositeOperation = 'source-over'
+    const soft = feather(tinted, 2)
+    // 빛 방향 — 배경 왼쪽 · 오른쪽 위 절반 중 밝은 쪽이 창
+    const lightLeft = luma(meanColor(bgc, 0, 0, W / 2, H * 0.6)) >= luma(meanColor(bgc, W / 2, 0, W / 2, H * 0.6))
+    rimLight(soft, lightLeft ? -1 : 1)
+    // 그림자 — 어깨 뒤(빛 반대쪽으로 아주 조금) + 허리 아래 넓고 옅은 접지 그림자
     ctx.save()
-    ctx.shadowColor = 'rgba(20,16,12,0.28)'; ctx.shadowBlur = 40; ctx.shadowOffsetX = 10; ctx.shadowOffsetY = 12
-    ctx.drawImage(tinted, px, py, pw, ph)
+    ctx.shadowColor = 'rgba(28,22,16,0.22)'; ctx.shadowBlur = 46; ctx.shadowOffsetX = lightLeft ? 14 : -14; ctx.shadowOffsetY = 8
+    ctx.drawImage(soft, px, py, pw, ph)
     ctx.restore()
-    // 아래 끝을 살짝 어둡게(가슴에서 잘린 자리가 자연스럽게)
-    const fade = ctx.createLinearGradient(0, H - 160, 0, H)
-    fade.addColorStop(0, 'rgba(20,16,12,0)'); fade.addColorStop(1, 'rgba(20,16,12,0.18)')
-    ctx.fillStyle = fade; ctx.fillRect(0, H - 160, W, 160)
-    // 인화용 사람 층(그림자 없이, 아래 그늘은 사람에만) — ① 잡지 표지에서 머리를 제호 앞으로, ② 증명서에서 사람 중심 자르기
+    // 접지 그림자는 인화 사진 칸 아래 끝(① 1380 · ② 1470 쯤) 둘레 — 몸 양옆 바닥이 살짝 어두워 서 있는 것처럼
+    const gy = 1500, gx = px + ((pb.x0 + pb.x1) / 2) * s, grx = Math.min(W * 0.7, bw * s * 0.78), gry = 300
+    const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, grx)
+    g.addColorStop(0, 'rgba(28,22,16,0.26)'); g.addColorStop(1, 'rgba(28,22,16,0)')
+    ctx.save(); ctx.translate(0, gy); ctx.scale(1, gry / grx); ctx.translate(0, -gy); ctx.fillStyle = g; ctx.fillRect(gx - grx, gy - grx, grx * 2, grx * 2); ctx.restore()
+    ctx.drawImage(soft, px, py, pw, ph)
+    // 인화용 사람 층 — ② 문패에서 사람 중심으로 자르기
     const front = document.createElement('canvas'); front.width = W; front.height = H
     const f = front.getContext('2d', { willReadFrequently: true })!
-    f.drawImage(tinted, px, py, pw, ph)
-    f.globalCompositeOperation = 'source-atop'; f.fillStyle = fade; f.fillRect(0, H - 160, W, 160)
-    f.globalCompositeOperation = 'source-over'
-    setMoveInLayers({ front, box: alphaBox(front), print: fingerprint(out) })
+    f.drawImage(soft, px, py, pw, ph)
+    // 얼굴 상자(찍은 사진 0~1 → 오린 사람 캔버스 → 합성 원판) — 오린 캔버스는 찍은 사진과 같은 비율이다
+    const at = (fx: number, fy: number) => [px + fx * person.width * s, py + fy * person.height * s]
+    const faceBoxes = faces.map((f) => { const [x0, y0] = at(f.x0, f.y0), [x1, y1] = at(f.x1, f.y1); return { x0, y0, x1, y1 } })
+    setMoveInLayers({ front, box: alphaBox(front), faces: faceBoxes, print: fingerprint(out) })
   }
 
   return out.toDataURL('image/jpeg', 0.9)

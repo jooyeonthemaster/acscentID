@@ -24,6 +24,7 @@ import { FUNGROUND_SITE, fungroundWebcamOnly, isFungroundSite } from '@/lib/fung
 import { FgeOptions, FgeResult, useFgEditorial, type FgeArt } from './funground-editorial'
 import { FgPrintOverlay } from '@/components/funground/FgResultSheet'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
+import { HousingCapture, HousingSave } from './HousingScreens'
 
 type Step = 'capture' | 'options' | 'generating' | 'result' | 'save'
 type Shot = HTMLCanvasElement | HTMLImageElement
@@ -77,8 +78,10 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
 
   return (
     <>
-      {step === 'capture' && (
-        <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={() => setStep('options')} fge={fge} />
+      {step === 'capture' && (program.id === 'housing-movein'
+        // MOVE IN! 만 — 화면 가득 거울 카메라 촬영 화면(2026-12-08 2차, HousingScreens.tsx). 다른 프로그램은 그대로
+        ? <HousingCapture ctx={ctx} shot={shots[0]} shotUrl={shotUrls[0]} setShot={(s) => setShot(0, s)} onNext={() => setStep('options')} />
+        : <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={() => setStep('options')} fge={fge} />
       )}
       {step === 'options' && fge && (
         <FgeOptions
@@ -149,7 +152,9 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
           {!program.quiet && <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>}
         </Split>
       )}
-      {step === 'save' && result && <SaveStep ctx={ctx} image={result.prints[design]} printNow={fge ? printNow : false} printWithQr={printWithQr} />}
+      {step === 'save' && result && (program.id === 'housing-movein'
+        ? <HousingSave ctx={ctx} image={result.prints[design]} />
+        : <SaveStep ctx={ctx} image={result.prints[design]} printNow={fge ? printNow : false} printWithQr={printWithQr} />)}
     </>
   )
 }

@@ -167,3 +167,29 @@ export async function faceRectsInCell(src: Source, dx: number, dy: number, dw: n
     return []
   }
 }
+
+// ───────────────────────── 촬영 화면 실시간 얼굴 상자(2026-12-08, 주거복지대전 MOVE IN! · FAMILY! 촬영 화면) ─────────────────────────
+
+let liveCanvas: HTMLCanvasElement | null = null
+/**
+ * 카메라 화면(video · DSLR 라이브뷰 캔버스)에서 얼굴 상자 — 0~1(화면 그대로의 좌표, 거울 처리 전). 조각을 나눠 보지 않고 한 번만 본다(빠르게).
+ * 위 사진용 함수와 같은 모델을 같이 쓴다. 모델을 못 쓰면 null
+ */
+export async function liveFaceBoxes(src: HTMLVideoElement | HTMLCanvasElement): Promise<{ x0: number; y0: number; x1: number; y1: number }[] | null> {
+  const w0 = src instanceof HTMLVideoElement ? src.videoWidth : src.width
+  const h0 = src instanceof HTMLVideoElement ? src.videoHeight : src.height
+  if (!w0 || !h0) return null
+  try {
+    const marker = await getLandmarker('IMAGE')
+    const k = Math.min(1, 640 / Math.max(w0, h0))
+    liveCanvas ??= document.createElement('canvas')
+    liveCanvas.width = Math.round(w0 * k); liveCanvas.height = Math.round(h0 * k)
+    liveCanvas.getContext('2d')!.drawImage(src, 0, 0, liveCanvas.width, liveCanvas.height)
+    return marker.detect(liveCanvas).faceLandmarks.map((m) => {
+      const xs = m.map((p) => p.x), ys = m.map((p) => p.y)
+      return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }
+    })
+  } catch {
+    return null
+  }
+}

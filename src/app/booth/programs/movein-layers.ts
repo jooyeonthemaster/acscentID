@@ -1,5 +1,5 @@
 // MOVE IN! 합성 층 보관 — composeMoveIn(movein-composite.ts)이 만든 「사람 층」을 인화(movein-print.ts)가 다시 쓴다(2026-12-08).
-//   ① 우리 집 잡지: 배경 → 제호 → 오린 사람 순서로 그려 머리가 제호 앞으로 나오게, ② 입주 증명서: 사람 중심으로 사진 자르기.
+//   12-08 2차: ① 에디토리얼 홈 · ② 우리 집 문패 모두 사람 상자로 사진 자르기(잘린 가슴 끝이 보이지 않게), ② 문패는 얼굴 상자를 피해 놓는다.
 //   합성 사진은 서버를 거쳐(한 줄 축하 · JPEG 다듬기) 돌아오므로, 돌아온 사진의 작은 밝기 지문이 맞을 때만 쓴다
 //   (다른 손님 · 다시 만들기 · 오리기 실패면 null → 인화는 사진만으로 그린다).
 // 공용 파일(PhotoFlow · print-designs)을 바꾸지 않으려고 모듈 안에 마지막 한 벌만 둔다 — 부스 한 대에 손님 한 명씩이다.
@@ -9,6 +9,8 @@ export interface MoveInLayers {
   front: HTMLCanvasElement
   /** 사람이 있는 곳(알파 > 0.5)의 상자 — 합성 원판 좌표 */
   box: { x0: number; y0: number; x1: number; y1: number }
+  /** 얼굴 상자들 — 합성 원판 좌표(2026-12-08 2차: ② 문패가 얼굴을 피하게). 못 읽었으면 빈 배열 */
+  faces: { x0: number; y0: number; x1: number; y1: number }[]
   /** 합성 원판의 밝기 지문(GRID_W × GRID_H) */
   print: number[]
 }

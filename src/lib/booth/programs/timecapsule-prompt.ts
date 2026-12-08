@@ -25,9 +25,17 @@ const SCENES: Record<StripYears, { scene: string; clothes: string }> = {
  * home: 주거복지대전 「미래가족 상상」(housing-family) — 10년 뒤 우리 집 거실 가족사진(이삿날 · 미래 도시가 아닌 평범한 집, MOVE IN! · 2046! 과 다르게)
  */
 export type StripScene = 'festival' | 'home'
+// 2026-12-08 2차(인화 다시 디자인): 결과가 모델하우스 · 광고 사진 같아 오늘 사진과 나란히 놓으면 따로 놀았다 →
+//   꾸미지 않은 실제 집 거실, 오늘 사진과 같은 구도(가슴 위 · 같은 좌우 순서 · 눈높이 카메라), 편안한 표정, 정면 부드러운 플래시 빛, 고운 필름 질감(HOME_STYLE)
 const HOME_SCENE = {
-  scene: 'together in the warm, sunlit living room of their own Korean apartment home in the year 2036 — a comfortable sofa, light wood floor, a big window with a green park and apartment buildings outside, houseplants and a few blank picture frames on the shelf; an everyday family photo at home, nothing futuristic',
+  scene: 'together in the real, lived-in living room of their own ordinary Korean apartment in the year 2036 — a well-used sofa, everyday things left around, a plain wall and a window behind them, a few houseplants; an unstaged family snapshot at home, NOT a model house, showroom, catalogue or advertising photo, nothing futuristic',
   clothes: 'comfortable everyday home clothes in soft colors',
+}
+/** home(주거복지대전 FAMILY!)만 — 오늘 사진(IMAGE 1)과 위아래로 나란히 인화된다. 구도 · 빛 · 질감을 오늘 사진과 맞춘다 */
+const HOME_STYLE = {
+  composition: (n: number) => `COMPOSITION: one shared, natural scene; landscape 3:2 photo that fills the whole frame edge to edge (no borders, frames, split panels or collage). Match the framing of IMAGE 1 so the two photos can be compared side by side: ${n === 1 ? 'the person is' : 'everyone is'} framed from the chest up with large, clearly visible faces, in the same left-to-right order and the same arrangement as IMAGE 1, camera straight on at eye level, facing the camera — never a full-body shot, no legs or feet, no selfie arm. Allow only natural changes in a child's height.`,
+  expression: '- Relaxed, natural expressions — calm, gentle smiles as in a real family photo; no exaggerated wide grins or posed model smiles.',
+  photography: 'PHOTOGRAPHY: realistic, unretouched family photograph taken with a soft frontal on-camera flash (even, gentle light on the faces, soft shadow behind), sharp focus on the eyes, natural skin texture, true-to-life muted colors and fine film grain. Not glossy, not cinematic, no advertising or stock-photo look. Keep distinctive facial details instead of smoothing or beautifying them away.',
 }
 
 /** 성장·노화는 각 사람의 고유 얼굴에 적용한다. 일반적인 턱선·코·얼굴 폭으로 바꾸라고 지시하지 않는다. */
@@ -95,12 +103,13 @@ export function buildStepPrompt(years: StripYears, people: StripPerson[] | null,
     `- Everyone ages by the same ${years} years from their own current age, preserving the age gaps. The references show them TODAY; produce their older selves with age-appropriate development and natural aging while keeping identity as the first priority.`,
     '- Only people whose new age is 12 or younger have child proportions; teenagers have teen proportions, and adults have adult proportions. A baby who was held in arms may stand beside the others when older.',
     '- Preserve each person\'s characteristic hair length, parting, bangs and overall hairstyle from their own reference, including children growing into teenagers or adults. Keep short hair short and long hair long; allow natural thinning, recession or graying without replacing the hairstyle or inventing a new haircut. Keep each person\'s characteristic expression.',
+    ...(variant === 'home' ? [HOME_STYLE.expression] : []),
     '',
     `SCENE: ${scene}.`,
-    `COMPOSITION: one shared, natural scene; landscape 3:2 photo that fills the whole frame edge to edge (no borders, frames, split panels or collage). A close ${n === 1 ? 'portrait' : 'group portrait'}: ${n === 1 ? 'the person is' : 'everyone is'} framed from the chest or waist up with large, clearly visible faces, facing the camera — never a full-body shot, no legs or feet in the picture. Keep the same left-to-right order and similar arrangement as IMAGE 1, allowing natural changes in a child's height.`,
+    variant === 'home' ? HOME_STYLE.composition(n) : `COMPOSITION: one shared, natural scene; landscape 3:2 photo that fills the whole frame edge to edge (no borders, frames, split panels or collage). A close ${n === 1 ? 'portrait' : 'group portrait'}: ${n === 1 ? 'the person is' : 'everyone is'} framed from the chest or waist up with large, clearly visible faces, facing the camera — never a full-body shot, no legs or feet in the picture. Keep the same left-to-right order and similar arrangement as IMAGE 1, allowing natural changes in a child's height.`,
     'NOBODY ELSE in the picture: no bystanders, visitors or other people anywhere, even far away in the background (robots and drones are fine).',
     `STYLING: modest, age-appropriate clothes; optional subtle details of ${clothes}. Clothing and scenery are secondary to preserving the people. Keep the original clothes if changing them would weaken resemblance.`,
-    'PHOTOGRAPHY: realistic photograph, sharp focus on the eyes, natural skin texture and soft light. Keep distinctive facial details instead of smoothing or beautifying them away.',
+    variant === 'home' ? HOME_STYLE.photography : 'PHOTOGRAPHY: realistic photograph, sharp focus on the eyes, natural skin texture and soft light. Keep distinctive facial details instead of smoothing or beautifying them away.',
     'DO NOT add text, captions, logos, watermarks, signs or readable letters or numbers anywhere.',
     'FINAL CHECK: match every output person back to their own person and face reference in IMAGE 1, one by one. The group count, positions, individual identities and elapsed years must all agree.',
   )

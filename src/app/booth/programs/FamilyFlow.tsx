@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- 찍은 사진 · 합성한 data: 원판(최적화할 원격 그림이 아니다) */
 
 // 주거복지대전 「미래가족 상상」(kind 'family', 운영계획(안) 2026-11-27) — 가족이 함께 한 컷 → 10년 뒤 우리 집 거실 가족사진 → 4×6 · QR.
-//   촬영(PhotoFlow CaptureStep · 1~4명 · 「동의하고 촬영」) → 생성 → 결과(디자인 2종) → 저장(SaveStep — QR · 4×6 인화)
+//   촬영(HousingCapture — 화면 가득 거울 카메라 · 1~4명) → 생성 → 결과(디자인 2종) → 인화(HousingSave — 진행 막대 · QR · 4×6 인화). 촬영 · 인화 화면은 2026-12-08 2차(HousingScreens.tsx)
 // 생성 = ANSAN · LATER! 의 나이 들기 엔진(/api/photobooth/timecapsule — 사람 읽기 · 사람마다 얼굴 참고 · 모두 같은 햇수만큼)에
 //   program 'housing-family' · years [10] 을 보내 우리 집 거실 장면 한 장(timecapsule-prompt.ts HOME_SCENE). 못 받으면 같은 표로 한 번 더.
 // 5명 이상 · 얼굴을 나눌 수 없으면 서버가 422 로 다시 찍기 이유를 준다(표를 쓰지 않는다).
@@ -11,11 +11,18 @@ import { AlertTriangle, Camera, Check, RefreshCw, RotateCcw } from 'lucide-react
 import { useEffect, useRef, useState } from 'react'
 import { stripRetakeCopy, type StripResponse, type StripRetake } from '@/lib/booth/programs/timecapsule-strip'
 import { toRequestJpeg, type FlowCtx } from './flow'
-import { CaptureStep, SaveStep } from './PhotoFlow'
+import { HousingCapture, HousingSave } from './HousingScreens'
 import { FAMILY_LATER_YEAR, FAMILY_NOW_YEAR, loadFamilyPrintAssets, renderFamilyPrint } from './family-print'
 import { Modal, PanelHead, Split, Stages, useElapsed } from './ui'
 import { loadImage } from './video'
 import { blendAdultFaces, preloadFaceBlend } from './family-faceblend'
+import { faceLandmarks } from '@/lib/booth/face-detect'
+
+/** 얼굴 특징점 → 얼굴 상자(0~1) */
+function faceBoxes(marks: { x: number; y: number }[][], img: HTMLImageElement) {
+  const W = img.naturalWidth, H = img.naturalHeight
+  return marks.map((f) => ({ x0: Math.min(...f.map((p) => p.x)) / W, y0: Math.min(...f.map((p) => p.y)) / H, x1: Math.max(...f.map((p) => p.x)) / W, y1: Math.max(...f.map((p) => p.y)) / H }))
+}
 
 type Step = 'capture' | 'generating' | 'result' | 'save'
 type Shot = HTMLCanvasElement | HTMLImageElement
@@ -48,7 +55,7 @@ export function FamilyFlow({ ctx }: { ctx: FlowCtx }) {
     <>
       {step === 'capture' && (
         <>
-          <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={() => setStep('generating')} />
+          <HousingCapture ctx={ctx} shot={shots[0]} shotUrl={shotUrls[0]} setShot={(s) => setShot(0, s)} onNext={() => setStep('generating')} />
           {retake && (
             <Modal label="다시 찍어 주세요" onClose={() => setRetake(null)}>
               <h3>{retake.title}</h3>
@@ -99,7 +106,7 @@ export function FamilyFlow({ ctx }: { ctx: FlowCtx }) {
           </div>
         </Split>
       )}
-      {step === 'save' && made && <SaveStep ctx={ctx} image={made.prints[design]} />}
+      {step === 'save' && made && <HousingSave ctx={ctx} image={made.prints[design]} />}
     </>
   )
 }
@@ -158,7 +165,10 @@ function Generate({ ctx, shot, shotUrl, onDone, onRetake, onBack }: {
         const blended = await blendAdultFaces(aiImg, nowImg, heads)
         const future = blended ? blended.toDataURL('image/jpeg', 0.92) : made
         const futureImg = blended ? await loadImage(future) : aiImg
-        const input = { future: futureImg, now: nowImg, notice: program.creative ?? '', heads } // heads: 오늘 사진을 3:2 로 자를 때 얼굴 가운데(2026-12-08)
+        // 두 사진의 얼굴 상자(기기 안 얼굴 특징점) — 인화 두 칸의 얼굴 크기 · 눈높이를 맞춘다(2026-12-08 2차). 못 읽으면 heads(사람 읽기)로
+        const [nowMarks, futureMarks] = await Promise.all([faceLandmarks(nowImg), faceLandmarks(futureImg)])
+        const faces = { now: faceBoxes(nowMarks, nowImg), future: faceBoxes(futureMarks, futureImg) }
+        const input = { future: futureImg, now: nowImg, notice: program.creative ?? '', heads, faces: faces.now.length ? faces : undefined }
         const prints: [string, string] = [renderFamilyPrint(program, 0, input), renderFamilyPrint(program, 1, input)]
         if (!abort.signal.aborted) doneRef.current({ prints, future })
       } catch (cause) {

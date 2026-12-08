@@ -1,0 +1,94 @@
+/* 주거복지대전 MOVE IN! · FAMILY! 촬영 · 인화 화면(2026-12-08 2차, HousingScreens.tsx · 목업 「4_부스화면UI_개선안」).
+   두 화면 모두 무대(.pg-stage 1280×720, transform 이 있어 position:fixed 가 무대 기준) 전체를 덮는다 — 위 막대(.pg-top)는 아래에 깔려 보이지 않는다.
+   창(.pg-modal z 20) 보다 아래(z 10). 색은 프로그램마다 하나(--hzs-accent), 활자는 인화물과 같다(워드마크 Bodoni · 글 Wanted Sans · 제목 마루부리). */
+
+.pg[data-program='housing-movein'] { --hzs-accent: #1e2d4a; }
+.pg[data-program='housing-family'] { --hzs-accent: #1c3fa8; }
+
+.pg .hzs-cap, .pg .hzs-save {
+  position: fixed; inset: 0; z-index: 10; overflow: hidden;
+  font-family: 'hz-wanted', 'Pretendard', 'Apple SD Gothic Neo', sans-serif; letter-spacing: -0.01em;
+}
+
+/* ── 위 줄(두 화면 같은 자리) — 워드마크 · 단계 알약 3개(지금만 흰색) · 처음으로 ── */
+.pg .hzs-top { position: absolute; left: 0; right: 0; top: 0; z-index: 4; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 88px; padding: 0 40px; color: #fff; }
+.pg .hzs-word { justify-self: start; font-family: 'hz-bodoni', 'Bodoni Moda', Didot, serif; font-weight: 400; font-size: 30px; letter-spacing: 0.32em; white-space: nowrap; }
+.pg .hzs-pills { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pg .hzs-pills li { height: 40px; padding: 0 18px; border-radius: 999px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.2); color: #fff; font-size: 17px; font-weight: 600; white-space: nowrap; }
+.pg .hzs-pills li[data-on] { background: #fff; color: #111; font-weight: 800; }
+.pg .hzs-home { justify-self: end; height: 48px; padding: 0 22px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.85); background: rgba(0, 0, 0, 0.12); color: #fff; font-size: 18px; font-weight: 700; }
+.pg .hzs-top[data-dark] .hzs-pills li { background: rgba(255, 255, 255, 0.16); }
+
+/* ── 촬영 ── */
+.pg .hzs-cap { background: #1b1d20; color: #fff; }
+.pg .hzs-cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pg .hzs-cam[hidden] { display: none; }
+.pg .hzs-cam--mirror { transform: scaleX(-1); }
+.pg .hzs-shade { position: absolute; inset: 0; pointer-events: none; background:
+  linear-gradient(180deg, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0.22) 26%, rgba(0, 0, 0, 0) 44%),
+  linear-gradient(0deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 30%); }
+
+.pg .hzs-guide { position: absolute; left: 40px; top: 104px; z-index: 3; max-width: 720px; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.35); }
+.pg .hzs-guide h2 { margin: 0; font-size: 56px; font-weight: 800; line-height: 1.12; letter-spacing: -0.03em; word-break: keep-all; }
+.pg .hzs-guide p { margin: 10px 0 0; font-size: 22px; font-weight: 500; line-height: 1.4; color: rgba(255, 255, 255, 0.92); word-break: keep-all; }
+.pg .hzs-guide .hzs-warn { display: inline-flex; align-items: center; gap: 10px; margin-top: 16px; padding: 10px 16px; border-radius: 12px; background: #fff3d6; color: #5e4612; font-size: 20px; font-weight: 700; text-shadow: none; }
+
+.pg .hzs-face { position: absolute; z-index: 2; border: 3px solid rgba(255, 255, 255, 0.95); border-radius: 18px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18); pointer-events: none; transition: left 0.3s ease, top 0.3s ease, width 0.3s ease, height 0.3s ease; }
+.pg .hzs-face span { position: absolute; left: -3px; top: -40px; height: 32px; padding: 0 12px; border-radius: 999px; display: grid; place-items: center; background: #3ddc84; color: #0b2a17; font-size: 17px; font-weight: 800; white-space: nowrap; }
+
+.pg .hzs-starting { position: absolute; inset: 0; z-index: 2; margin: 0; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 24px; font-weight: 600; }
+
+.pg .hzs-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 56px; padding: 0 24px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.85); background: rgba(0, 0, 0, 0.18); color: #fff; font-family: inherit; font-size: 20px; font-weight: 700; white-space: nowrap; }
+.pg .hzs-btn:disabled { opacity: 0.45; }
+.pg .hzs-btn--solid { border-color: var(--hzs-accent); background: var(--hzs-accent); color: #fff; }
+.pg .hzs-btn--small { height: 44px; padding: 0 16px; font-size: 17px; }
+
+.pg .hzs-phone { position: absolute; left: 40px; bottom: 40px; z-index: 3; }
+.pg .hzs-shutter { position: absolute; left: 50%; bottom: 32px; z-index: 3; width: 140px; height: 140px; margin-left: -70px; border-radius: 50%; border: 8px solid rgba(255, 255, 255, 0.45); background: #fff; background-clip: padding-box; color: #111; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.35); display: grid; place-items: center; font-family: inherit; font-size: 26px; font-weight: 800; }
+.pg .hzs-shutter:disabled { opacity: 0.6; }
+.pg .hzs-count-people { position: absolute; right: 40px; bottom: 38px; z-index: 3; margin: 0; display: grid; justify-items: end; line-height: 1.05; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+.pg .hzs-count-people small { font-size: 22px; font-weight: 600; color: rgba(255, 255, 255, 0.9); }
+.pg .hzs-count-people b { font-size: 52px; font-weight: 800; letter-spacing: -0.02em; }
+
+.pg .hzs-count { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; font-size: 360px; font-weight: 800; line-height: 1; color: #fff; text-shadow: 0 10px 50px rgba(0, 0, 0, 0.45); pointer-events: none; animation: hzs-pop 1s ease-out; }
+@keyframes hzs-pop { from { transform: scale(1.25); opacity: 0.3; } 30% { transform: scale(1); opacity: 1; } to { transform: scale(0.96); opacity: 0.9; } }
+.pg .hzs-flash { position: absolute; inset: 0; z-index: 6; background: #fff; animation: hzs-flash 0.26s ease-out forwards; pointer-events: none; }
+@keyframes hzs-flash { from { opacity: 0.95; } to { opacity: 0; } }
+
+/* 찍은 뒤 — 앞으로 버튼은 주거복지대전 고정 자리(programs.css data-quiet: x 971 · y 611 · 260×64) */
+.pg .hzs-next { position: absolute; left: 971px; top: 611px; z-index: 3; width: 260px; height: 64px; padding: 0 14px; border-radius: 999px; font-size: 22px; }
+.pg .hzs-retake { position: absolute; left: 40px; top: 611px; z-index: 3; height: 64px; }
+
+/* 카메라 없음 */
+.pg .hzs-cap--off { background: #22262b; }
+.pg .hzs-off { position: absolute; inset: 88px 0 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; }
+.pg .hzs-off h2 { margin: 6px 0 0; font-size: 44px; font-weight: 800; }
+.pg .hzs-off p { margin: 0; font-size: 22px; color: rgba(255, 255, 255, 0.9); }
+.pg .hzs-off-row { display: flex; gap: 14px; margin-top: 14px; }
+.pg .hzs-off-row .hzs-btn { height: 64px; }
+.pg .hzs-off .hzs-off-note { font-size: 20px; }
+
+/* ── 인화 ── */
+.pg .hzs-save { background: #f3efe7; color: #17181c; }
+.pg .hzs-save .hzs-top { color: #17181c; }
+.pg .hzs-save .hzs-pills li { background: rgba(23, 24, 28, 0.08); color: #4a4a4a; }
+.pg .hzs-save .hzs-pills li[data-on] { background: var(--hzs-accent); color: #fff; }
+.pg .hzs-save .hzs-home { border-color: #17181c; background: transparent; color: #17181c; }
+.pg .hzs-print { position: absolute; left: 96px; top: 104px; margin: 0; width: 392px; height: 588px; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.05), 0 18px 40px rgba(40, 30, 15, 0.22); background: #fff; }
+.pg .hzs-print img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pg .hzs-side { position: absolute; left: 576px; right: 72px; top: 132px; display: grid; justify-items: start; align-content: start; }
+.pg .hzs-side h2 { margin: 0; font-family: 'hz-wanted', 'Pretendard', sans-serif; font-size: 56px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; word-break: keep-all; }
+.pg .hzs-side-sub { margin: 14px 0 0; font-size: 24px; font-weight: 500; color: #4a4a4a; }
+.pg .hzs-bar { position: relative; width: 100%; margin-top: 30px; padding-top: 22px; display: flex; justify-content: space-between; font-size: 20px; font-weight: 600; color: #4a4a4a; }
+.pg .hzs-bar::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 10px; border-radius: 99px; background: rgba(30, 45, 74, 0.14); }
+.pg .hzs-bar i { position: absolute; left: 0; top: 0; height: 10px; border-radius: 99px; background: var(--hzs-accent); transition: width 0.25s linear; }
+.pg .hzs-print-btn { margin-top: 26px; height: 64px; padding: 0 30px; font-size: 22px; }
+.pg .hzs-qr { display: flex; align-items: center; gap: 26px; margin-top: 34px; }
+.pg .hzs-qr-code { flex: none; width: 196px; height: 196px; display: grid; place-items: center; background: #fff; border-radius: 14px; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06), 0 8px 20px rgba(40, 30, 15, 0.1); color: #4a4a4a; }
+.pg .hzs-qr-code img { display: block; width: 176px; height: 176px; }
+.pg .hzs-qr-text { display: grid; gap: 6px; justify-items: start; }
+.pg .hzs-qr-text b { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+.pg .hzs-qr-text p { margin: 0; font-size: 22px; font-weight: 500; color: #2b2b2b; }
+.pg .hzs-qr-text small { font-size: 20px; font-weight: 500; color: #4a4a4a; }
+.pg .hzs-qr-text .hzs-btn { border-color: #17181c; background: transparent; color: #17181c; }
+.pg .hzs-again { margin-top: 34px; height: 60px; padding: 0 30px; border-color: #17181c; background: transparent; color: #17181c; font-size: 21px; }
