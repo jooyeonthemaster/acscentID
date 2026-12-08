@@ -68,9 +68,16 @@ function Part({ office, v, hero, classic = false }: { office: OfficeId | keyof t
 
 /** 한 쪽의 머리 · 몸 — FaceResultPages(한 쪽씩) · 로봇판 책(robot-book.tsx, 두 쪽 펼침)이 같이 쓴다.
  *  zoom: 잰 부위 확대 그림을 쪽에 넣는다(영상판은 족자에 그리므로 data.scroll 이 있으면 뺀다 — 로봇판 책은 늘 넣는다) */
-export function facePage(data: FaceResultData, page: number, { zoom: withZoom = !data.scroll }: { zoom?: boolean } = {}) {
+export function facePage(data: FaceResultData, page: number, { zoom: withZoom = !data.scroll, portrait }: {
+  zoom?: boolean
+  /** 로봇판 책 — 합성한 동양풍 초상. 그 그림에서 얼굴을 찾았으면(data.scroll) 확대 그림을 초상에서 잘라 보인다(못 찾으면 찍은 사진) */
+  portrait?: string
+} = {}) {
   const r = data.report
-  const zoom = (part: ZoomPart) => withZoom ? <FaceZoom chart={data.chart} photo={data.photo} width={data.width} height={data.height} part={part} report={r} /> : null
+  const art = portrait && data.scroll ? { ...data.scroll, photo: portrait } : null
+  const zoom = (part: ZoomPart) => !withZoom ? null : art
+    ? <FaceZoom chart={art.chart} photo={art.photo} width={art.width} height={art.height} part={part} report={r} art={{ aspect: part === 'face' || part === 'all' ? 3 : 5 }} />
+    : <FaceZoom chart={data.chart} photo={data.photo} width={data.width} height={data.height} part={part} report={r} />
   const titles = ['얼굴 바탕과 삼정', '눈썹과 미간', '눈과 귀', '코와 인중', '입과 턱', '종합 — 그대의 관상']
   const P = (office: OfficeId) => <Part office={office} v={r.offices[office]} hero={r.hero.office === office} classic={r.hero.office === office} />
   const body = <>

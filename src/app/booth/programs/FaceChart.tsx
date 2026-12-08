@@ -231,13 +231,15 @@ function ZoomMarks({ chart, part, report, tingSide = 'right', delay = 0, k = 1 }
   )
 }
 
-export function FaceZoom({ chart, photo, width, height, part, report }: {
+export function FaceZoom({ chart, photo, width, height, part, report, art }: {
   chart: ChartGeometry
   photo: string
   width: number
   height: number
   part: ZoomPart
   report: FaceReport
+  /** 로봇판 책 — photo 가 합성한 동양풍 초상(chart 는 그 그림에서 다시 찾은 얼굴). 이 가로세로 비로 그림 안에서 넓혀 잘라 보이고, 세피아 · 베일을 뺀다(2026-12-09 사용자 지시) */
+  art?: { aspect: number }
 }) {
   const a = chart.anchors
   const faceW = Math.hypot(a.cheekL.x - a.cheekR.x, a.cheekL.y - a.cheekR.y)
@@ -259,8 +261,9 @@ export function FaceZoom({ chart, photo, width, height, part, report }: {
     const y0 = a.nasion.y - unit * 4, y1 = a.chin.y + unit * (part === 'mouth' ? 13 : 6)
     vb = { x: a.cheekR.x - unit * 22, y: y0, w: faceW + unit * 44, h: y1 - y0 }
   }
+  if (art) vb = fitInside(vb, art.aspect, width, height)
   return (
-    <figure className={`pg-face-zoom pg-face-zoom--${part}`}>
+    <figure className={`pg-face-zoom pg-face-zoom--${part}${art ? ' pg-face-zoom--art' : ''}`}>
       <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="잰 부위">
         <image href={photo} x={0} y={0} width={width} height={height} className="pg-face-chart-photo" preserveAspectRatio="none" />
         <rect x={vb.x} y={vb.y} width={vb.w} height={vb.h} className="pg-face-chart-veil" />
@@ -268,6 +271,18 @@ export function FaceZoom({ chart, photo, width, height, part, report }: {
       </svg>
     </figure>
   )
+}
+
+/** 그림 확대 상자 — 칸 비(aspect)만큼 가로로 넓히고(그림이 허락하는 만큼), 그림 밖으로 나가지 않게 밀어 넣는다 */
+function fitInside(vb: { x: number; y: number; w: number; h: number }, aspect: number, width: number, height: number) {
+  let { x, y, w, h } = vb
+  if (h > height) { y += (h - height) / 2; h = height }
+  if (w > width) { x += (w - width) / 2; w = width }
+  const want = Math.min(width, h * aspect)
+  if (want > w) { x -= (want - w) / 2; w = want }
+  x = Math.max(0, Math.min(width - w, x))
+  y = Math.max(0, Math.min(height - h, y))
+  return { x, y, w, h }
 }
 
 /**

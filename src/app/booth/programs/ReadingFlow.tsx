@@ -415,7 +415,7 @@ function bookPages(id: string, made: Made, birth: FgBirth | null): BookPage[] {
     const face = made.face
     return [
       opener(made.art ?? face.photo, '그대의 관상'),
-      ...Array.from({ length: FACE_RESULT_PAGES }, (_, i) => ({ key: `face-${i}`, ...facePage(face, i, { zoom: true }) })),
+      ...Array.from({ length: FACE_RESULT_PAGES }, (_, i) => ({ key: `face-${i}`, ...facePage(face, i, { zoom: true, portrait: made.art }) })),
       card('七', '관상 감정서'),
     ]
   }
