@@ -114,7 +114,7 @@ if ($Cut2Inch) {
 
 # DNP 가 아닌 프린터 — 이 한 건만 사진 품질로 (위 머리말)
 $photo = 'skip'
-$isDnp = [bool]($papers | Where-Object { $_.PaperName -eq 'PR (4x6)' })
+$isDnp = [bool]($papers | Where-Object { $_.PaperName -eq 'PR (4x6)' }) -or ($doc.PrinterSettings.PrinterName -match 'DS-?RX1|DS-?620|DS-?820|DNP')
 if (-not $cutOn -and -not $isDnp) {
   try {
     Add-Type -AssemblyName System.Printing
@@ -169,10 +169,12 @@ try {
     $imgPortrait = $img.Height -ge $img.Width
     $paperPortrait = $doc.DefaultPageSettings.PaperSize.Height -ge $doc.DefaultPageSettings.PaperSize.Width
     $doc.DefaultPageSettings.Landscape = ($imgPortrait -ne $paperPortrait)
-    # 300dpi 가 있으면 고른다 (DS-RX1 원판이 300dpi) — 띠지는 잘린 조합 그대로 두려고 건드리지 않는다
-    # (DNP 만 — 잉크젯은 300dpi 가 '초안' 품질일 수 있어 드라이버 · 위 사진 품질 설정에 맡긴다)
+    # DNP 는 가장 높은 해상도로 — DS620 은 300x300 = High-speed, 300x600 = High-quality(드라이버 「인쇄 품질」).
+    # 예전에는 300x300 으로 못 박아 드라이버에서 High-quality 를 골라도 인쇄마다 High-speed 로 돌아갔다(2026-12-08 사주 포토부스 DS620).
+    # 띠지는 잘린 조합 그대로 두려고 건드리지 않는다. 잉크젯은 드라이버 · 위 사진 품질 설정에 맡긴다
     if ($isDnp) {
-      $res = $doc.PrinterSettings.PrinterResolutions | Where-Object { $_.X -eq 300 -and $_.Y -eq 300 } | Select-Object -First 1
+      $res = $doc.PrinterSettings.PrinterResolutions | Where-Object { $_.X -gt 0 -and $_.Y -gt 0 } |
+        Sort-Object -Property @{ Expression = { $_.X * $_.Y } } -Descending | Select-Object -First 1
       if ($res) { $doc.DefaultPageSettings.PrinterResolution = $res }
     }
   }
@@ -200,7 +202,7 @@ try {
 
   $doc.Print()
   $p = $doc.DefaultPageSettings
-  "printed|$($doc.PrinterSettings.PrinterName)|$($p.PaperSize.PaperName)|$($p.PaperSize.Width)x$($p.PaperSize.Height)|landscape=$($p.Landscape)|img=$($img.Width)x$($img.Height)|copies=$Copies|cut=$cut|photo=$photo"
+  "printed|$($doc.PrinterSettings.PrinterName)|$($p.PaperSize.PaperName)|$($p.PaperSize.Width)x$($p.PaperSize.Height)|landscape=$($p.Landscape)|img=$($img.Width)x$($img.Height)|copies=$Copies|cut=$cut|photo=$photo|res=$($p.PrinterResolution.X)x$($p.PrinterResolution.Y)"
 } finally {
   $img.Dispose()
 }
