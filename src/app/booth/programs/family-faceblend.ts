@@ -22,6 +22,9 @@ type Source = HTMLImageElement | HTMLCanvasElement
 type Heads = NonNullable<StripResponse['heads']>
 
 export const FACE_BLEND_RATIO = 0.75
+/** 섞기를 쓰는지 — 2026-12-08 사용자 지시로 끔: 어둡고 작은 웹캠 얼굴 · 고개 각도가 다르면 얼굴이 흐리고 눈이 겹쳐 「붙여 넣은 것」처럼 보였다.
+ *  크기 · 각도 검사를 넣어 고친 뒤 다시 켠다(true 로 바꾸면 예전 그대로 75%) */
+export const FACE_BLEND_ON = false
 const ADULT_AGE = 18
 /** MediaPipe 478점 — 눈 바깥 끝 2 · 코끝 · 입꼬리 2 */
 const KEY = [33, 263, 1, 61, 291]

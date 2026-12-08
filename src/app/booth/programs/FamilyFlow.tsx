@@ -15,7 +15,7 @@ import { HousingCapture, HousingSave } from './HousingScreens'
 import { FAMILY_LATER_YEAR, FAMILY_NOW_YEAR, loadFamilyPrintAssets, renderFamilyPrint } from './family-print'
 import { Modal, PanelHead, Split, Stages, useElapsed } from './ui'
 import { loadImage } from './video'
-import { blendAdultFaces, preloadFaceBlend } from './family-faceblend'
+import { FACE_BLEND_ON, blendAdultFaces, preloadFaceBlend } from './family-faceblend'
 import { faceLandmarks } from '@/lib/booth/face-detect'
 
 /** 얼굴 특징점 → 얼굴 상자(0~1) */
@@ -40,7 +40,7 @@ export function FamilyFlow({ ctx }: { ctx: FlowCtx }) {
   const [design, setDesign] = useState<0 | 1>(0)
   const [retake, setRetake] = useState<{ title: string; tip?: string } | null>(null)
   // 인화 글꼴 · 원본 얼굴 섞기 모델(얼굴 특징점 · SFace)을 촬영 화면에서 미리
-  useEffect(() => { void loadFamilyPrintAssets(); preloadFaceBlend() }, [])
+  useEffect(() => { void loadFamilyPrintAssets(); if (FACE_BLEND_ON) preloadFaceBlend() }, [])
 
   const { setStep: showStep, setDirty } = ctx
   useEffect(() => { showStep(step === 'capture' ? 1 : step === 'generating' ? 2 : 3) }, [step, showStep])
@@ -161,8 +161,9 @@ function Generate({ ctx, shot, shotUrl, onDone, onRetake, onBack }: {
         if (abort.signal.aborted) return
         setStage(2)
         const [aiImg, nowImg] = await Promise.all([loadImage(made), loadImage(shotUrl), loadFamilyPrintAssets()])
-        // 어른 얼굴에 찍은 원본 얼굴 75% 섞기(2026-12-07 사용자 결정 — family-faceblend.ts). 못 하면 AI 사진 그대로
-        const blended = await blendAdultFaces(aiImg, nowImg, heads)
+        // 어른 얼굴에 찍은 원본 얼굴 75% 섞기(2026-12-07 사용자 결정 — family-faceblend.ts). 못 하면 AI 사진 그대로.
+        //   2026-12-08 사용자 지시로 꺼 둠(FACE_BLEND_ON — 얼굴이 흐리고 눈이 겹쳐 보였다) → AI 사진 그대로
+        const blended = FACE_BLEND_ON ? await blendAdultFaces(aiImg, nowImg, heads) : null
         const future = blended ? blended.toDataURL('image/jpeg', 0.92) : made
         const futureImg = blended ? await loadImage(future) : aiImg
         // 두 사진의 얼굴 상자(기기 안 얼굴 특징점) — 인화 두 칸의 얼굴 크기 · 눈높이를 맞춘다(2026-12-08 2차). 못 읽으면 heads(사람 읽기)로
