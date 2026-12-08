@@ -831,7 +831,8 @@ export const PROGRAMS: ProgramDef[] = [
   // 흐름 FamilyFlow.tsx, 인화 family-print.ts, 생성 /api/photobooth/timecapsule(program 'housing-family' · years [10] · 장면 home). 기존 FAMILY!(future-family — 성인 두 명 → 상상 속 가족)와 다른 프로그램
   {
     id: 'housing-family', kind: 'family', event: true, quiet: true, name: '미래가족 상상', wordmark: 'FAMILY!',
-    consent: geminiConsent('10년 뒤 가족사진 한 장 만들기(사람마다 얼굴 자리 · 나이 읽기 포함)'),
+    // 2026-12-08 생성 모델 GPT Image 2.6(안 되면 Gemini 3 Pro) — 사람 읽기는 Gemini 그대로(timecapsule-server.ts HOME_ATTEMPTS)
+    consent: [['받는 곳', 'OpenRouter(미국)를 거쳐 OpenAI · Google Gemini(미국)'], ...geminiConsent('10년 뒤 가족사진 한 장 만들기(사람마다 얼굴 자리 · 나이 읽기 포함)').slice(1)],
     headline: '10년 뒤 우리 가족,\n우리 집에서 만나요', lead: '함께 한 컷 찍으면 AI가 10년 뒤 우리 가족을 우리 집 거실 사진으로 만들어 4×6으로 뽑아 드려요',
     steps: ['함께 촬영', '10년 뒤로', '가족사진 인화'], startCta: '10년 뒤로 가 보기',
     capture: { title: '모두 화면 안에\n들어와 주세요', hint: '혼자도, 가족 · 친구와 함께도 좋아요(최대 4명). 아기는 안고 찍어도 돼요', people: 1, shots: 1, group: true },
