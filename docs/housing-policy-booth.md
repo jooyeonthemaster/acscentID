@@ -152,6 +152,11 @@
 - 그림: 첫 화면 예시 `housing-movein.webp` · `housing-family.webp`(1380×1200, 새 인화 두 장), 데모 카드 `movein.webp` · `family.webp`(960×540, 첫 화면), `print-movein.webp` · `print-family.webp`(600×900) 다시 만듦 — 가상 인물 시험 사진.
 - 남은 것: 12/12 실제 프린터 시험 인화(무테 재단 · 쪽빛 겹줄 테두리가 잘리지 않는지 · 7세그먼트 · 도장 색 · 손글씨 굵기 · 30px 글이 읽히는지 · 필름 검정이 뭉개지지 않는지). 7세그먼트 날짜는 2036 사진의 얼굴 자리를 모르고 늘 오른쪽 아래 — 사람이 오른쪽 아래까지 앉은 사진이면 얼굴에 걸릴 수 있다.
 
+### FAMILY! — 생성 모델 GPT Image 2.6 (2026-12-08 저녁, 사용자 결정)
+- 섞기를 끄자 Gemini 3 Pro 가 「완전히 다른 사람」을 그렸다(사용자 운영 시험). 12-07 모델 비교(`design-review/family-model-test-20261207/` — 어른 얼굴 유사도 GPT Image 2.6 0.765 · Gemini 3 Pro 0.65, 나이 +10.0 · +3.2세)와 12-08 R&D 시험 3장(`design-review/housing-print-v3-20261208/family-model/compare-models.jpg` — 어둡게 줄인 혼자 사진 · 신혼부부)에서 GPT Image 2.6 이 같은 사람으로 보이고 10년만큼 나이 들었다.
+- `timecapsule-server.ts` `HOME_ATTEMPTS`: 장면 home(housing-family)만 GPT Image 2.6(55초) → 안 되면 Gemini 3 Pro(40초). 다른 장면(ANSAN · LATER!)은 그대로. 장당 약 $0.04~0.07, 24~38초. 사람 읽기는 Gemini 그대로. 받는 곳(`catalog.ts` consent)은 「OpenRouter(미국)를 거쳐 OpenAI · Google Gemini(미국)」. 얼굴 섞기는 꺼 둔 채.
+- 4819931 운영 배포(첫 빌드는 Vercel 이 Google 글꼴 Noto Sans JP 를 못 받아 실패 → 같은 커밋 다시 배포로 됨).
+
 ### FAMILY! — 어른 얼굴에 원본 얼굴 75% 섞기 (2026-12-07 밤, 사용자 결정)
 - **2026-12-08 꺼 둠**(사용자 지시): 운영 시험(어두운 사무실 · 웹캠 · 고개 숙임 · 혼자)에서 2036 얼굴이 흐리고 눈이 겹쳐 「붙여 넣은 것」처럼 보였다 — 작은 웹캠 얼굴을 큰 생성 얼굴에 늘려 붙이고, 5점 맞춤이라 고개 각도가 다르면 눈이 어긋난다. `family-faceblend.ts` `FACE_BLEND_ON = false` → AI 사진 그대로. 크기 · 각도 검사를 넣어 고친 뒤 다시 켠다.
 - 얼굴 일관성 조사(생성 뒤 원본 얼굴을 다시 덮는 방식이 우리 부스에 맞다) → 시험(`design-review/family-faceblend-test-20261207/`): Gemini 3 Pro 나이 들기 결과의 어른 얼굴에 원본 얼굴을 50 · 75 · 100% — **75%** 가 가장 자연스러움(어른 얼굴 21개 ArcFace 0.719 → 0.778, 추정 나이 +6.0 → +2.7세 — 10년은 흰머리 · 머리 모양 · 분위기로 남는다). 사용자 결정.
