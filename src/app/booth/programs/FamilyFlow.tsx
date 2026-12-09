@@ -76,7 +76,7 @@ export function FamilyFlow({ ctx }: { ctx: FlowCtx }) {
         />
       )}
       {step === 'result' && made && (
-        // 결과 — 왼쪽 고른 디자인의 인화 원판, 오른쪽 디자인 두 장(흑백 가족사진관 · 컬러 스튜디오) — 2026-12-08 3차
+        // 결과 — 왼쪽 고른 디자인의 인화 원판, 오른쪽 디자인 두 장(미래에서 온 엽서 · 컬러 스튜디오) — 2026-12-08 3차
         <HousingResult
           ctx={ctx} image={made.prints[design]} title={program.result.title} sub="인화할 디자인을 골라 주세요" note={program.creative ? 'AI가 만든 재미로 보는 상상 사진이에요' : undefined}
           designs={made.prints.map((src, i) => ({ src, label: program.designs[i] }))} design={design} onDesign={(i) => setDesign(i as 0 | 1)}

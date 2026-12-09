@@ -324,31 +324,51 @@ export const TONES = {
   editorial: { sat: 0.82, con: 1.06, sepia: 0.1, bright: 1.02, grain: 0.085 },
   /** MOVE IN! ② 우리 집 문패 */
   nameplate: { sat: 0.85, con: 1.05, sepia: 0.06, grain: 0.08 },
-  /** FAMILY! ① 흑백 가족사진관 */
-  mono: { gray: 1, con: 1.15, bright: 1.03, grain: 0.1 },
+  /** FAMILY! ① 2036 미래에서 온 엽서(2026-12-09 흑백 가족사진관 대신) — 옛 엽서처럼 살짝 바랜 따뜻한 색 */
+  postcard: { sat: 0.88, con: 1.05, sepia: 0.1, bright: 1.02, grain: 0.08 },
   /** FAMILY! ② 컬러 스튜디오 */
   studio: { sat: 0.95, con: 1.08, grain: 0.08 },
   /** 토정비결 ① 현대 한지 인쇄물 */
   hanji: { sat: 0.7, sepia: 0.18, con: 1.02, grain: 0.09 },
 } satisfies Record<string, Tone>
 
-/** 인화 톤 — 캔버스의 (x, y, w, h) 칸을 채도 · 대비 · 세피아 · 밝기로 한 번 다듬고 고운 필름 입자를 얹는다(사진을 칸에 그린 뒤 부른다) */
+type M3 = [number, number, number, number, number, number, number, number, number]
+/** CSS 필터 행렬(Filter Effects 명세) — grayscale · saturate · sepia */
+const grayM = (a: number): M3 => { const k = 1 - a; return [0.2126 + 0.7874 * k, 0.7152 - 0.7152 * k, 0.0722 - 0.0722 * k, 0.2126 - 0.2126 * k, 0.7152 + 0.2848 * k, 0.0722 - 0.0722 * k, 0.2126 - 0.2126 * k, 0.7152 - 0.7152 * k, 0.0722 + 0.9278 * k] }
+const satM = (s: number): M3 => [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s, 0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s, 0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s]
+const sepiaM = (a: number): M3 => { const k = 1 - a; return [0.393 + 0.607 * k, 0.769 - 0.769 * k, 0.189 - 0.189 * k, 0.349 - 0.349 * k, 0.686 + 0.314 * k, 0.168 - 0.168 * k, 0.272 - 0.272 * k, 0.534 - 0.534 * k, 0.131 + 0.869 * k] }
+
+/**
+ * 인화 톤 — 캔버스의 (x, y, w, h) 칸을 흑백 · 채도 · 대비 · 세피아 · 밝기로 한 번 다듬고 고운 필름 입자를 얹는다(사진을 칸에 그린 뒤 부른다).
+ * 2026-12-09: 캔버스 ctx.filter 는 Safari 가 지원하지 않아 데모에서 흑백 · 색 보정이 통째로 빠졌다(사용자 확인 — 「흑백이 흑백으로 안 나온다」)
+ *   → 같은 CSS 필터 식(명세 행렬 · sRGB · 함수마다 0~1 자르기)을 픽셀로 직접 계산한다. 브라우저와 상관없이 같은 인화가 나온다.
+ */
 export function printTone(ctx: Ctx, x: number, y: number, w: number, h: number, t: Tone) {
   const X = Math.round(x), Y = Math.round(y), W = Math.round(w), H = Math.round(h)
-  const c = document.createElement('canvas'); c.width = W; c.height = H
-  c.getContext('2d')!.drawImage(ctx.canvas, X, Y, W, H, 0, 0, W, H)
-  const f = [
-    t.gray ? `grayscale(${t.gray})` : '',
-    t.sat !== undefined && t.sat !== 1 ? `saturate(${t.sat})` : '',
-    t.con !== undefined && t.con !== 1 ? `contrast(${t.con})` : '',
-    t.sepia ? `sepia(${t.sepia})` : '',
-    t.bright !== undefined && t.bright !== 1 ? `brightness(${t.bright})` : '',
-  ].filter(Boolean).join(' ')
-  ctx.save()
-  ctx.beginPath(); ctx.rect(X, Y, W, H); ctx.clip()
-  ctx.filter = f || 'none'
-  ctx.drawImage(c, X, Y)
-  ctx.restore()
+  const steps: ((v: [number, number, number]) => void)[] = []
+  const mat = (m: M3) => (v: [number, number, number]) => {
+    const [r, g, b] = v
+    v[0] = Math.min(1, Math.max(0, m[0] * r + m[1] * g + m[2] * b))
+    v[1] = Math.min(1, Math.max(0, m[3] * r + m[4] * g + m[5] * b))
+    v[2] = Math.min(1, Math.max(0, m[6] * r + m[7] * g + m[8] * b))
+  }
+  const lin = (slope: number, icpt: number) => (v: [number, number, number]) => { for (let i = 0; i < 3; i++) v[i] = Math.min(1, Math.max(0, v[i] * slope + icpt)) }
+  if (t.gray) steps.push(mat(grayM(t.gray)))
+  if (t.sat !== undefined && t.sat !== 1) steps.push(mat(satM(t.sat)))
+  if (t.con !== undefined && t.con !== 1) steps.push(lin(t.con, 0.5 - 0.5 * t.con))
+  if (t.sepia) steps.push(mat(sepiaM(t.sepia)))
+  if (t.bright !== undefined && t.bright !== 1) steps.push(lin(t.bright, 0))
+  if (steps.length && W > 0 && H > 0) {
+    const img = ctx.getImageData(X, Y, W, H), d = img.data
+    // 같은 색은 같은 결과 — 256³ 를 다 만들 수는 없어 그 자리에서 계산(1056×600 한 칸 수십 ms)
+    const v: [number, number, number] = [0, 0, 0]
+    for (let i = 0; i < d.length; i += 4) {
+      v[0] = d[i] / 255; v[1] = d[i + 1] / 255; v[2] = d[i + 2] / 255
+      for (const s of steps) s(v)
+      d[i] = Math.round(v[0] * 255); d[i + 1] = Math.round(v[1] * 255); d[i + 2] = Math.round(v[2] * 255)
+    }
+    ctx.putImageData(img, X, Y)
+  }
   if (t.grain) grain(ctx, X, Y, W, H, t.grain)
 }
 
