@@ -148,6 +148,8 @@
 .pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-group-items { display: flex; gap: 12px; grid-template-columns: none; }
 .pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-opt { width: 156px; height: 178px; min-height: 0; flex: none; }
 .pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-opt-label { font-size: 19px; }
+/* 패가 넷인 묶음(운 · 요즘 마음)은 자리가 남아 패를 넓힌다 — 「설렘 · 새 출발」 · 「冬白 · 갈무리하는 겨울빛」이 두 줄로 꺾였다(2026-12-09 사용자 지적). 여섯인 나이대는 그대로 */
+.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-group-items:not(:has(> :nth-child(5))) .pg-opt { width: 184px; }
 .pg.pg[data-robot][data-kind] .pg-body .pg-face-pick > .pg-panel > .pg-actions { position: fixed; left: 58px; right: 58px; top: 226px; display: flex; justify-content: space-between; margin: 0; padding: 0; pointer-events: none; }
 .pg.pg[data-robot][data-kind] .pg-body .pg-face-pick > .pg-panel > .pg-actions .pg-btn { pointer-events: auto; width: 250px; flex: none; }
 
