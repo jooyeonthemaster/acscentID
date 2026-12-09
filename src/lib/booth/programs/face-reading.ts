@@ -439,31 +439,33 @@ export const PALACES = [
 export type PalaceId = (typeof PALACES)[number]['id']
 export const isPalace = (v: unknown): v is PalaceId => typeof v === 'string' && PALACES.some((p) => p.id === v)
 
-export interface PalaceReading { id: PalaceId; hanja: string; ko: string; where: string; classic?: Classic; reading: string; advice: string }
+export interface PalaceReading { id: PalaceId; hanja: string; ko: string; where: string; classic?: Classic; reading: string; advice: string
+  /** 어느 풀이 갈래인지 — 로봇판 결과 책 읽어 주기가 녹음 줄을 고른다(hidden = 이마가 가려 주인공 부위로 대신 봄) */
+  tone?: 'hidden' | 'H' | 'L' | 'M' }
 
 function palaceOf(id: PalaceId, c: Ctx, hero: Verdict): PalaceReading {
   const p = PALACES.find((x) => x.id === id)!
   const base = { id, hanja: p.hanja, ko: p.ko, where: p.sub }
   const heroName = hero.type ? `${hero.type.hanja}(${hero.type.ko})` : hero.label
   if (id === 'work') {
-    if (c.v.upper == null && !c.b.foreheadCheek) return { ...base, classic: { text: '一官成十年之貴顯', src: '神相全編 · 五官' }, reading: `일복을 보는 이마가 가려서 가장 뚜렷한 ${heroName}으로 대신 봤어요. 한 부위만 뚜렷해도 10년이 좋다고 했으니, 일복은 거기서 와요.`, advice: '새해에는 가장 자신 있는 일 하나를 앞에 내세워 보세요.' }
-    if (is(c, 'upper', 'H') || is(c, 'foreheadCheek', 'H')) return { ...base, classic: { text: '天庭高聳，少年富貴可期', src: '神相全編 · 神異賦' }, reading: '일복을 보는 이마가 넓고 높아요. 맡은 일에서 이름이 먼저 알려지는 얼굴이에요.', advice: '미뤄 둔 큰일 하나를 새해 첫 달에 먼저 맡아 보세요.' }
-    if (is(c, 'upper', 'L') || is(c, 'foreheadCheek', 'L')) return { ...base, classic: { text: '一官成十年之貴顯', src: '神相全編 · 五官' }, reading: `일복을 보는 이마가 단정해요. 한 부위만 뚜렷해도 10년이 좋다고 했으니, 일복은 ${heroName}에서 와요.`, advice: '잘하는 한 가지를 더 깊게 파는 해로 삼아 보세요.' }
-    return { ...base, classic: { text: '額為天，欲闊而圓，名曰有天者貴', src: '神相全編 · 相額' }, reading: '일복을 보는 이마가 고르고 둥글어요. 꾸준히 쌓은 것이 차례로 인정받는 얼굴이에요.', advice: '올해 한 일을 한 장으로 정리해 두면 그게 다음 기회가 돼요.' }
+    if (c.v.upper == null && !c.b.foreheadCheek) return { ...base, tone: 'hidden', classic: { text: '一官成十年之貴顯', src: '神相全編 · 五官' }, reading: `일복을 보는 이마가 가려서 가장 뚜렷한 ${heroName}으로 대신 봤어요. 한 부위만 뚜렷해도 10년이 좋다고 했으니, 일복은 거기서 와요.`, advice: '새해에는 가장 자신 있는 일 하나를 앞에 내세워 보세요.' }
+    if (is(c, 'upper', 'H') || is(c, 'foreheadCheek', 'H')) return { ...base, tone: 'H', classic: { text: '天庭高聳，少年富貴可期', src: '神相全編 · 神異賦' }, reading: '일복을 보는 이마가 넓고 높아요. 맡은 일에서 이름이 먼저 알려지는 얼굴이에요.', advice: '미뤄 둔 큰일 하나를 새해 첫 달에 먼저 맡아 보세요.' }
+    if (is(c, 'upper', 'L') || is(c, 'foreheadCheek', 'L')) return { ...base, tone: 'L', classic: { text: '一官成十年之貴顯', src: '神相全編 · 五官' }, reading: `일복을 보는 이마가 단정해요. 한 부위만 뚜렷해도 10년이 좋다고 했으니, 일복은 ${heroName}에서 와요.`, advice: '잘하는 한 가지를 더 깊게 파는 해로 삼아 보세요.' }
+    return { ...base, tone: 'M', classic: { text: '額為天，欲闊而圓，名曰有天者貴', src: '神相全編 · 相額' }, reading: '일복을 보는 이마가 고르고 둥글어요. 꾸준히 쌓은 것이 차례로 인정받는 얼굴이에요.', advice: '올해 한 일을 한 장으로 정리해 두면 그게 다음 기회가 돼요.' }
   }
   if (id === 'money') {
-    if (is(c, 'noseW', 'H')) return { ...base, classic: { text: '夫庫欲高豐厚……庫厚而隆', src: '神相全編 · 鼻' }, reading: '재물을 보는 콧방울(재물 창고)이 넉넉해요. 들어온 돈을 잘 지키는 얼굴이에요.', advice: '새해에는 새는 돈부터 막으면 쌓이는 해가 돼요.' }
-    if (is(c, 'noseW', 'L')) return { ...base, classic: { text: '竅小庫齊之相，好聚而不捨', src: '神相全編 · 鼻' }, reading: '재물을 보는 콧방울이 날렵하고 가지런해요. 한번 들어온 돈을 쉽게 내보내지 않는 얼굴이에요.', advice: '작게 모으는 통장 하나를 새로 만들어 보세요.' }
-    return { ...base, classic: { text: '準頭圓……蘭臺、廷尉二部相應', src: '神相全編 · 鼻' }, reading: '재물을 보는 코끝과 콧방울이 고르게 어울려요. 버는 만큼 차곡차곡 남는 얼굴이에요.', advice: '돈이 들어오는 날과 나가는 날을 한 장에 적어 보세요.' }
+    if (is(c, 'noseW', 'H')) return { ...base, tone: 'H', classic: { text: '夫庫欲高豐厚……庫厚而隆', src: '神相全編 · 鼻' }, reading: '재물을 보는 콧방울(재물 창고)이 넉넉해요. 들어온 돈을 잘 지키는 얼굴이에요.', advice: '새해에는 새는 돈부터 막으면 쌓이는 해가 돼요.' }
+    if (is(c, 'noseW', 'L')) return { ...base, tone: 'L', classic: { text: '竅小庫齊之相，好聚而不捨', src: '神相全編 · 鼻' }, reading: '재물을 보는 콧방울이 날렵하고 가지런해요. 한번 들어온 돈을 쉽게 내보내지 않는 얼굴이에요.', advice: '작게 모으는 통장 하나를 새로 만들어 보세요.' }
+    return { ...base, tone: 'M', classic: { text: '準頭圓……蘭臺、廷尉二部相應', src: '神相全編 · 鼻' }, reading: '재물을 보는 코끝과 콧방울이 고르게 어울려요. 버는 만큼 차곡차곡 남는 얼굴이에요.', advice: '돈이 들어오는 날과 나가는 날을 한 장에 적어 보세요.' }
   }
   if (id === 'people') {
-    if (is(c, 'browLen', 'H')) return { ...base, classic: { text: '眉長過目，忠直有祿', src: '神相全編 · 眉' }, reading: '사람 운을 보는 눈썹이 눈보다 길게 뻗었어요. 친구와 동료가 오래 곁에 머무는 얼굴이에요.', advice: '올해 고마웠던 사람에게 먼저 연락해 보세요.' }
-    if (is(c, 'browLen', 'L')) return { ...base, classic: { text: '眉欲疏而秀', src: '神相全編 · 相眉' }, reading: '사람 운을 보는 눈썹이 짧고 깔끔해요. 많이 사귀기보다 깊이 사귀어 오래 가는 얼굴이에요.', advice: '가까운 한 사람과 보낼 시간을 먼저 잡아 보세요.' }
-    return { ...base, classic: { text: '眉角入鬢，為人聰俊', src: '神相全編 · 眉' }, reading: '사람 운을 보는 눈썹이 고르게 뻗었어요. 잘 어울려서 어디서든 사람을 얻는 얼굴이에요.', advice: '새로 만난 사람의 이름을 먼저 불러 주세요.' }
+    if (is(c, 'browLen', 'H')) return { ...base, tone: 'H', classic: { text: '眉長過目，忠直有祿', src: '神相全編 · 眉' }, reading: '사람 운을 보는 눈썹이 눈보다 길게 뻗었어요. 친구와 동료가 오래 곁에 머무는 얼굴이에요.', advice: '올해 고마웠던 사람에게 먼저 연락해 보세요.' }
+    if (is(c, 'browLen', 'L')) return { ...base, tone: 'L', classic: { text: '眉欲疏而秀', src: '神相全編 · 相眉' }, reading: '사람 운을 보는 눈썹이 짧고 깔끔해요. 많이 사귀기보다 깊이 사귀어 오래 가는 얼굴이에요.', advice: '가까운 한 사람과 보낼 시간을 먼저 잡아 보세요.' }
+    return { ...base, tone: 'M', classic: { text: '眉角入鬢，為人聰俊', src: '神相全編 · 眉' }, reading: '사람 운을 보는 눈썹이 고르게 뻗었어요. 잘 어울려서 어디서든 사람을 얻는 얼굴이에요.', advice: '새로 만난 사람의 이름을 먼저 불러 주세요.' }
   }
-  if (is(c, 'foreheadCheek', 'H') || is(c, 'browTilt', 'H')) return { ...base, classic: { text: '天倉峻起多財祿', src: '神相全編 · 五官' }, reading: '도전 운을 보는 이마 양옆이 넓어요. 멀리 나가고 새로 시작할수록 복이 따르는 얼굴이에요.', advice: '새해에는 처음 가 보는 곳에서 일을 시작해 보세요.' }
-  if (is(c, 'foreheadCheek', 'L')) return { ...base, reading: '도전 운을 보는 이마 양옆이 단정해요. 한곳에 뿌리를 깊이 내릴수록 기회가 찾아오는 얼굴이에요.', advice: '지금 자리에서 한 걸음만 넓혀 보세요.' }
-  return { ...base, classic: { text: '眉角入鬢，為人聰俊', src: '神相全編 · 眉' }, reading: '도전 운을 보는 이마 양옆이 고르게 열렸어요. 준비한 만큼 움직이면 길이 열리는 얼굴이에요.', advice: '미뤄 둔 도전 하나를 골라 이번 달에 첫걸음을 떼 보세요.' }
+  if (is(c, 'foreheadCheek', 'H') || is(c, 'browTilt', 'H')) return { ...base, tone: 'H', classic: { text: '天倉峻起多財祿', src: '神相全編 · 五官' }, reading: '도전 운을 보는 이마 양옆이 넓어요. 멀리 나가고 새로 시작할수록 복이 따르는 얼굴이에요.', advice: '새해에는 처음 가 보는 곳에서 일을 시작해 보세요.' }
+  if (is(c, 'foreheadCheek', 'L')) return { ...base, tone: 'L', reading: '도전 운을 보는 이마 양옆이 단정해요. 한곳에 뿌리를 깊이 내릴수록 기회가 찾아오는 얼굴이에요.', advice: '지금 자리에서 한 걸음만 넓혀 보세요.' }
+  return { ...base, tone: 'M', classic: { text: '眉角入鬢，為人聰俊', src: '神相全編 · 眉' }, reading: '도전 운을 보는 이마 양옆이 고르게 열렸어요. 준비한 만큼 움직이면 길이 열리는 얼굴이에요.', advice: '미뤄 둔 도전 하나를 골라 이번 달에 첫걸음을 떼 보세요.' }
 }
 
 // ───────── 유년(流年) — 나이대(손님이 고른 것) ─────────

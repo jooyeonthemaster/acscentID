@@ -3,9 +3,13 @@
 // 한복 로봇 대기화면 — 사주 · 관상 · 손금 영상판(로봇 부스, 2026-12-08 사용자 지시).
 // 로봇 머리의 가로 모니터가 곧 얼굴이라, 검은 바탕에 큰 눈 두 개만 둔다. 눈동자가 이리저리 둘러보고(왔다 갔다) 가끔 깜빡인다.
 // 화면 어디든 누르면 깨어나 첫 화면으로 — 깨우는 터치가 시작 단추를 누르지 않게, 사라지는 동안에도 이 막이 터치를 받는다.
+// 말 걸기(2026-12-09): 카메라에 로봇 쪽을 본 얼굴이 잡히면 눈이 그 사람을 따라가고, 「거기 지나가시는 손님! … 한번 보고 가세요」라고 부른다
+//   (robot-passerby.ts). 새로 나타난 사람에게 한 번, 계속 서 있으면 45초마다 한 번, 화면 앞까지 오면 「화면을 한 번 눌러 주세요」.
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
+import { LINES, Mouth, ROBOT_BASE, type RobotKind } from './robot-stage'
+import { usePasserby, type Passerby } from './robot-passerby'
 import './robot-standby.css'
 
 /** 눈 중심(viewBox 1600×900) · 흰자 크기 · 눈동자가 움직일 수 있는 폭 */
@@ -89,8 +93,73 @@ function Eye({ cx, gaze, blink }: { cx: number; gaze: Gaze; blink: number }) {
   )
 }
 
-export function RobotStandby({ program, onWake }: { program: ProgramDef; onWake: () => void }) {
-  const { gaze, blink } = useLookAround()
+/** 말 걸기 간격 — 부른 뒤 쉬는 시간 · 같은 사람이 계속 있을 때 다시 부르는 시간 · 사람이 사라졌다고 보는 시간 · 대기화면이 된 뒤 처음 쉬는 시간 */
+const CALL_REST_MS = 20000
+const CALL_AGAIN_MS = 45000
+const GONE_MS = 3000
+const START_REST_MS = 3000
+/** 이만큼 크게 보여야 부른다(2~3m 안) · 화면 앞(눌러 주세요) */
+const CALL_SIZE = 0.05
+const NEAR_SIZE = 0.12
+
+function useCallOut(kind: RobotKind | undefined, seen: Passerby | null) {
+  const [line, setLine] = useState<{ key: string; text: string } | null>(null)
+  const seenRef = useRef(seen)
+  useEffect(() => { seenRef.current = seen })
+  useEffect(() => {
+    if (!kind) return
+    const born = Date.now()
+    let lastCall = 0, lastSeen = 0, arrived = 0, nearSaid = false, alt = 0, talking = false, done = 0
+    const audio = new Audio()
+    const speak = (key: string) => {
+      const text = LINES[key]
+      if (!text) return
+      talking = true
+      setLine({ key, text })
+      const end = () => { if (!talking) return; talking = false; setLine(null); window.clearTimeout(done) }
+      audio.src = `${ROBOT_BASE}/voice/${key}.mp3`
+      audio.onended = end
+      // 소리를 못 내면(자동재생 막힘 등) 자막만 말하는 만큼 띄운다
+      const silent = () => { window.clearTimeout(done); done = window.setTimeout(end, Math.max(1800, text.length * 110)) }
+      audio.onerror = silent
+      audio.play().catch(silent)
+    }
+    const tick = () => {
+      const now = Date.now(), p = seenRef.current
+      if (!p || p.size < CALL_SIZE) {
+        if (now - lastSeen > GONE_MS) { arrived = 0; nearSaid = false }
+        return
+      }
+      if (!arrived) arrived = now
+      lastSeen = now
+      if (talking || now - born < START_REST_MS) return
+      const fresh = arrived > lastCall
+      if (now - lastCall >= CALL_REST_MS && (fresh || now - lastCall >= CALL_AGAIN_MS)) {
+        lastCall = now; nearSaid = false
+        speak(`${kind}-call-${(alt++ % 2) + 1}`)
+      } else if (p.size >= NEAR_SIZE && !nearSaid && now - lastCall >= 6000) {
+        nearSaid = true
+        speak('common-call-near')
+      }
+    }
+    const id = window.setInterval(tick, 300)
+    return () => { window.clearInterval(id); window.clearTimeout(done); audio.pause(); audio.src = ''; talking = false }
+  }, [kind])
+  return line
+}
+
+export function RobotStandby({ program, kind, onWake }: {
+  program: ProgramDef
+  /** 사주 · 관상 · 손금 — 주면 카메라로 사람을 찾아 말을 건다 */
+  kind?: RobotKind
+  onWake: () => void
+}) {
+  const look = useLookAround()
+  const seen = usePasserby(Boolean(kind))
+  const line = useCallOut(kind, seen)
+  // 사람이 보이면 그 사람을 본다(눈동자 이동 폭 안에서)
+  const gaze = seen && seen.size >= CALL_SIZE ? { x: Math.max(-1, Math.min(1, seen.x * 1.4)), y: Math.max(-0.4, Math.min(0.5, seen.y * 0.6 + 0.1)) } : look.gaze
+  const blink = look.blink
   const [leaving, setLeaving] = useState(false)
   const done = useRef(false)
   const wake = () => {
@@ -122,8 +191,9 @@ export function RobotStandby({ program, onWake }: { program: ProgramDef; onWake:
         <ellipse cx={EYES[0] - 40} cy={EYE_Y + 230} rx={120} ry={60} fill="url(#rs-cheek)" />
         <ellipse cx={EYES[1] + 40} cy={EYE_Y + 230} rx={120} ry={60} fill="url(#rs-cheek)" />
         {EYES.map((cx) => <Eye key={cx} cx={cx} gaze={gaze} blink={blink} />)}
+        {line && <Mouth talking cx={800} />}
       </svg>
-      <p className="rs-hint"><span>화면을 눌러 시작하세요</span></p>
+      {line ? <p key={line.key + line.text} className="rs-say">{line.text}</p> : <p className="rs-hint"><span>화면을 눌러 시작하세요</span></p>}
     </div>,
     document.body,
   )

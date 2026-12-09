@@ -47,6 +47,7 @@ import './face.css'
 import { scanPalm, type PalmScan } from './palm-scan'
 import { PALM_ANALYSIS_MS, PalmChart } from './PalmChart'
 import { palmPage, PalmResultPages, PALM_RESULT_PAGES, type PalmResultData } from './PalmResultPages'
+import { faceNarration, palmNarration, sajuNarration } from './robot-narration'
 import { RobotBook, type BookPage } from './robot-book'
 import { palmReportOf, type PalmReport } from '@/lib/booth/programs/palm-reading'
 import './palm.css'
@@ -350,7 +351,8 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
         />
       )}
       {step === 'result' && made && book && (
-        <RobotBook label={`${program.wordmark} ${program.name}`} pages={bookPages(program.id, made, birth)} onHome={ctx.requestHome} onPrint={() => setStep('save')} />
+        <RobotBook label={`${program.wordmark} ${program.name}`} pages={bookPages(program.id, made, birth)} onHome={ctx.requestHome} onPrint={() => setStep('save')}
+          onSpread={(i) => { const keys = bookNarration(program.id, made, birth)?.[i]; if (keys) ctx.cue?.(`narrate:${i === 0 ? 1 : 0}:${keys.join(',')}`) }} />
       )}
       {step === 'result' && made && !book && simple && made.face && (
         // 영상판 관상 — 네 쪽 풀이(얼굴 바탕 → 눈썹 · 눈 → 코 · 입 · 귀 → 종합), 마지막 쪽에서 인쇄하기(2026-12-08)
@@ -413,6 +415,16 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
 }
 
 /** 로봇판 책의 쪽들 — 여는 쪽(그림 · 덕담 키워드) → 풀이 쪽들 → 인화될 카드. 사주는 원국 · 새해 이야기 */
+/** 로봇판 결과 책 읽어 주기 — 펼침마다 녹음 줄 키(robot-narration.ts). 얼굴 · 손을 못 찾은 새해 이야기 책 · 원국을 못 세운 사주는 읽지 않는다(펼침 차례가 다르다) */
+function bookNarration(id: string, made: Made, birth: FgBirth | null): string[][] | null {
+  if (id === 'nh-face') return made.face ? faceNarration(made.face.report) : null
+  if (id === 'nh-palm') return made.palm ? palmNarration(made.palm.report) : null
+  if (id !== 'nh-saju') return null
+  let v = made.saju
+  if (!v && birth) { try { v = sajuViewOf(birth) } catch { v = undefined } }
+  return v ? sajuNarration(v) : null
+}
+
 function bookPages(id: string, made: Made, birth: FgBirth | null): BookPage[] {
   const opener = (art: string | undefined, eyebrow: string): BookPage => ({
     key: 'open', className: 'rb-open-page',

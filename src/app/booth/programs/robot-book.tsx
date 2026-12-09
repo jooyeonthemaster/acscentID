@@ -29,7 +29,12 @@ function Sheet({ page, side, no, hint = false }: { page: BookPage | undefined; s
       delete panel.dataset.tight
       panel.style.removeProperty('zoom')
       for (let level = 1; level <= 3 && panel.scrollHeight > panel.clientHeight + 1; level++) panel.dataset.tight = String(level)
-      if (panel.scrollHeight > panel.clientHeight + 1) panel.style.setProperty('zoom', String(Math.max(0.9, panel.clientHeight / panel.scrollHeight)))
+      // 통째로 줄이기 — 줄인 뒤 다시 재서 몇 번 더(글이 줄어들며 줄바꿈이 바뀐다). 0.9 에서 멈추던 것이 관상 五(입과 턱)를 아래로 자르고 있었다(12/09 실기)
+      let zoom = 1
+      for (let i = 0; i < 5 && panel.scrollHeight > panel.clientHeight + 1 && zoom > 0.7; i++) {
+        zoom = Math.max(0.7, zoom * (panel.clientHeight / panel.scrollHeight) - 0.005)
+        panel.style.setProperty('zoom', zoom.toFixed(3))
+      }
     }
     fit()
     const timers = [300, 1000].map((ms) => window.setTimeout(fit, ms))
@@ -51,8 +56,10 @@ function Sheet({ page, side, no, hint = false }: { page: BookPage | undefined; s
   )
 }
 
-export function RobotBook({ pages, label, onHome, onPrint }: {
+export function RobotBook({ pages, label, onHome, onPrint, onSpread }: {
   pages: BookPage[]
+  /** 펼침이 바뀔 때(처음 열릴 때 0 포함) — 로봇이 그 펼침을 읽어 준다(robot-narration.ts) */
+  onSpread?: (spread: number) => void
   /** 책 이름(읽기 도구용) */
   label: string
   onHome: () => void
@@ -71,6 +78,9 @@ export function RobotBook({ pages, label, onHome, onPrint }: {
     const t = window.setTimeout(() => setNudge(0), 700)
     return () => window.clearTimeout(t)
   }, [nudge])
+  const spreadSeen = useRef(onSpread)
+  useEffect(() => { spreadSeen.current = onSpread })
+  useEffect(() => { spreadSeen.current?.(spread) }, [spread])
   const go = (dir: 1 | -1) => {
     if (flip) return
     const next = spread + dir

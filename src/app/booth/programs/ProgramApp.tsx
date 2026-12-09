@@ -300,7 +300,7 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
         {/* 펀그라운드는 다른 4종(전용 화면 · 노트북판)과 같은 안내창 — 같은 크기 두 단추(2026-12-08 UX 점검 #17) */}
         {idlePrompt && fgSite && createPortal(<FgIdleDialog fixed scale={fgScale} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} />, document.body)}
         {idlePrompt && !fgSite && <IdlePrompt seconds={robotOn ? 20 : IDLE_PROMPT_S} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} onTimeout={idleTimeout} />}
-        {standby && <RobotStandby program={program} onWake={wakeUp} />}
+        {standby && <RobotStandby program={program} kind={ROBOT_KIND[program.id]} onWake={wakeUp} />}
         {help && (
           <Modal label="도움말" onClose={() => setHelp(false)}>
             <h3>도움말</h3>

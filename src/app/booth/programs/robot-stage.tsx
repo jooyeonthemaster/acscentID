@@ -9,12 +9,14 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { ProgramId } from '@/lib/booth/programs/catalog'
 import { useStageBgm } from './stage-bgm'
+import { NARRATION_LINES } from './robot-narration'
 import './robot.css'
 
 export type RobotKind = 'saju' | 'face' | 'palm'
 export const ROBOT_KIND: Partial<Record<ProgramId, RobotKind>> = { 'nh-saju': 'saju', 'nh-face': 'face', 'nh-palm': 'palm' }
 
-const BASE = '/assets/booth-programs/robot'
+export const ROBOT_BASE = '/assets/booth-programs/robot'
+const BASE = ROBOT_BASE
 /** 배경음악은 영상판과 같은 곡(nh-*-video/bgm.m4a) */
 const BGM: Record<RobotKind, string> = {
   saju: '/assets/booth-programs/nh-saju-video/bgm.m4a',
@@ -27,7 +29,7 @@ const ZODIAC: Record<string, [string, string, string]> = {
   용: ['dragon', '당당한', '辰'], 뱀: ['snake', '지혜로운', '巳'], 말: ['horse', '씩씩한', '午'], 양: ['goat', '다정한', '未'],
   원숭이: ['monkey', '재주 많은', '申'], 닭: ['rooster', '꼼꼼한', '酉'], 개: ['dog', '의리 있는', '戌'], 돼지: ['pig', '복 많은', '亥'],
 }
-const LINES: Record<string, string> = {
+export const LINES: Record<string, string> = {
   'saju-greet': '어서 오세요. 정미년 새해 사주, 제가 봐 드릴게요.',
   'saju-birth': '아래 숫자판을 위아래로 밀어서 태어난 날을 맞춰 주세요.',
   'saju-birth-check': '이 날짜가 맞나요? 맞으면 오른쪽 「네, 맞아요」를, 아니면 아래 숫자판을 밀어 주세요.',
@@ -54,6 +56,14 @@ const LINES: Record<string, string> = {
   // 세 프로그램 공통(2026-12-09 검토 R1-10 · R1-13)
   'common-review': '잘 나왔나요? 마음에 들면 오른쪽 「이 사진으로」를 눌러 주세요.',
   'common-idle': '아직 계신가요? 계속하시려면 「계속 이용하기」를 눌러 주세요.',
+  // 대기화면 말 걸기 — 카메라에 얼굴이 보이면(RobotStandby · robot-passerby.ts, 2026-12-09 사용자 지시). 영상판 대기화면도 같은 로봇 얼굴이라 같이 쓴다
+  'saju-call-1': '거기 지나가시는 손님! 새해 사주, 한번 보고 가세요.',
+  'saju-call-2': '저와 눈이 마주쳤네요! 태어난 날만 알려 주시면 새해 운을 봐 드려요.',
+  'face-call-1': '거기 지나가시는 손님! 관상 한번 보고 가세요. 사진 한 장이면 돼요.',
+  'face-call-2': '저와 눈이 마주쳤네요! 손님 얼굴에 어떤 복이 있는지 봐 드릴게요.',
+  'palm-call-1': '거기 지나가시는 손님! 손금 한번 보고 가세요. 손바닥만 보여 주시면 돼요.',
+  'palm-call-2': '저와 눈이 마주쳤네요! 새해 손금, 제가 봐 드릴게요.',
+  'common-call-near': '화면을 한 번 눌러 주시면 바로 시작해요.',
 }
 /** 단계 → 그 단계에 들어설 때 할 말(없으면 말없이) */
 const STEP_LINE: Record<string, string> = { start: 'greet', birth: 'birth', capture: 'capture', topic: 'topic', generating: 'generating', result: 'result', save: 'save' }
@@ -109,7 +119,7 @@ function Eye({ cx, look, gaze, blink, iris }: { cx: number; look: Look; gaze: Ga
 const IRIS: Record<RobotKind, string> = { saju: '#3a3f6e', face: '#4a3222', palm: '#6a2f3a' }
 
 /** 말하는 입 — 금빛 선이 출렁인다(말이 없으면 옅은 미소 선) */
-function Mouth({ talking, cx }: { talking: boolean; cx: number }) {
+export function Mouth({ talking, cx }: { talking: boolean; cx: number }) {
   const [t, setT] = useState(0)
   useEffect(() => {
     if (!talking) return
@@ -136,11 +146,15 @@ function useVoice(mute: boolean) {
     let seq = 0
     /** 말 묶음 번호 — 새로 말하거나 멈추면 지난 묶음의 남은 타이머는 아무것도 안 한다 */
     let turn = 0
+    /** 지금 말하는 중인가 — 이어 붙이기(add)가 끊지 않고 뒤에 잇는다 */
+    let busy = false
+    const known = (k: string) => Boolean(LINES[k] ?? NARRATION_LINES[k])
     const next = (mine: number) => {
       if (mine !== turn) return
       const key = queue.shift()
-      if (!key) { setTalking(false); return }
-      const text = LINES[key]
+      if (!key) { busy = false; setTalking(false); return }
+      busy = true
+      const text = LINES[key] ?? NARRATION_LINES[key]
       setLine({ key, text, n: ++seq })
       audio ??= new Audio()
       audio.src = `${BASE}/voice/${key}.mp3`
@@ -151,9 +165,12 @@ function useVoice(mute: boolean) {
       setTalking(true)
       audio.play().catch(silent)
     }
+    const say = (keys: string[]) => { audio?.pause(); queue = keys.filter(known); next(++turn) }
     return {
-      say(keys: string[]) { audio?.pause(); queue = keys.filter((k) => LINES[k]); next(++turn) },
-      stop() { audio?.pause(); queue = []; turn++ },
+      say,
+      /** 하던 말 뒤에 잇는다(말이 없으면 바로) — 결과 책 첫 펼침 설명을 「…나왔어요!」 인사 뒤에 */
+      add(keys: string[]) { if (!busy) say(keys); else queue.push(...keys.filter(known)) },
+      stop() { audio?.pause(); queue = []; busy = false; turn++ },
     }
   }, [])
   useEffect(() => {
@@ -162,7 +179,7 @@ function useVoice(mute: boolean) {
     setTalking(false); setLine(null)
   }, [mute, voice])
   useEffect(() => () => voice.stop(), [voice])
-  return { say: voice.say, line, talking }
+  return { say: voice.say, add: voice.add, line, talking }
 }
 
 /** 둘러보기 — 첫 화면에서 손님을 찾는 눈길(대기화면과 같은 버릇, 조금 차분히) */
@@ -193,7 +210,7 @@ export function RobotStage({ kind, step, mute, wakes, cue }: {
   /** 흐름이 알린 일(사주 띠 'zodiac:말') — n 이 바뀔 때마다 */
   cue: { key: string; n: number } | null
 }) {
-  const { say, line, talking } = useVoice(mute)
+  const { say, add, line, talking } = useVoice(mute)
   useStageBgm(mute ? null : BGM[kind], talking)
   const [blink, setBlink] = useState(0)
   const [touch, setTouch] = useState<Gaze | null>(null)
@@ -226,10 +243,18 @@ export function RobotStage({ kind, step, mute, wakes, cue }: {
   useEffect(() => {
     if (mute || !cue || cue.n === spoken.current || cue.key.startsWith('zodiac:')) return
     spoken.current = cue.n
+    // 결과 책 읽어 주기 — narrate:<첫 펼침 1|0>:<키,키> (robot-narration.ts). 첫 펼침은 결과 인사 뒤에 잇고, 넘길 때는 하던 말을 끊고 새 펼침 말
+    if (cue.key.startsWith('narrate:')) {
+      const [, first, list] = cue.key.split(':')
+      const keys = list ? list.split(',') : []
+      if (first === '1') add(keys)
+      else say(keys)
+      return
+    }
     const key = cue.key === 'birth-check' ? 'saju-birth-check' : cue.key === 'review' ? 'common-review' : cue.key === 'idle' ? 'common-idle' : cue.key === 'warn' ? `${kind}-warn`
       : cue.key.startsWith('face-pick:') ? ['face-topic', 'face-age', 'face-mood'][Number(cue.key.slice(10))] : undefined
     if (key) say([key])
-  }, [cue, mute, kind, say])
+  }, [cue, mute, kind, say, add])
   // 띠 알아보기를 다 말하면 반짝임을 거둔다(메달은 촬영 내내 이마에)
   useEffect(() => { if (wide && line && !line.key.includes('zodiac')) setWide(false) }, [wide, line])
 
