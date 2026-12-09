@@ -32,3 +32,6 @@
 .kx-root .rv-take .ex-button--secondary { background: var(--kv-glass); color: var(--kv-ink); border: 1px solid var(--kv-line-c); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 /* 영수증 · 휴대폰 받기 창이 대사판(.kv-box, 뒤에 그려짐) 밑에 깔렸다 — 선택지 묶음을 위로 */
 .rv .kv-body { position: relative; z-index: 2; }
+/* 받기 버튼 줄이 떠오르는 움직임(transform)이 끝난 뒤에도 남아(fill both) 영수증 창(fixed)의 기준이 그 줄 둘레로 잡혀
+   창이 처방전 자리에 작게 걸렸다(2026-12-09 사용자 「미리보기 팝업 위치가 이상」) — 끝나면 움직임을 풀어 화면 전체가 기준이 되게 */
+.rv .kv-body > .rv-take { animation-fill-mode: backwards; }
