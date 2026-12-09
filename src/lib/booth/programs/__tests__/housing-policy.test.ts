@@ -334,12 +334,12 @@ test('주거복지대전 촬영 화면 동의 안내 한 줄 — consent 데이�
 test('주거복지대전 데모 사이트 — 최종 견적(16판) 4종 · 배치 순서 · 노트북 웹캠 주소 · 카드 그림 파일', async () => {
   const { HOUSING_DEMOS, housingDemoHref } = await import('../../housing-demo')
   // 2026-12-07: 2046! 은 카드에서 빠졌다(프로그램 · 주소는 그대로). 로봇 부스는 토정비결(HOME FIT! 은 주소로만)
-  assert.deepEqual(HOUSING_DEMOS.map((d) => d.mode), ['housing-tojeong', 'housing-movein', 'housing-family', 'studio-housing-scent'])
+  assert.deepEqual(HOUSING_DEMOS.map((d) => d.mode), ['housing-tojeong', 'housing-movein', 'housing-family', 'studio-housing-scent', 'studio-housing-scent'])
   for (const id of ['housing-2046', 'housing-policy']) assert.ok(findProgram(id), `${id} 프로그램은 남아 있다`)
   for (const d of HOUSING_DEMOS) {
     const href = housingDemoHref(d)
     if (d.device === 'booth') assert.match(href, /^\/booth\?mode=[\w-]+&demo=1&camera=webcam$/, href)
-    else assert.match(href, /^\/kiosk\?mode=studio-housing-scent&demo=1$/, href)
+    else assert.match(href, d.lab ? /^\/kiosk\?mode=studio-housing-scent&demo=1&lab=video$/ : /^\/kiosk\?mode=studio-housing-scent&demo=1$/, href)
     for (const f of [d.screen, d.print].filter(Boolean) as string[]) assert.ok(existsSync(join(process.cwd(), 'public', f)), f)
   }
   assert.match(housingDemoHref(HOUSING_DEMOS[0], 'k123'), /demo=clean&k=k123&camera=webcam/)
