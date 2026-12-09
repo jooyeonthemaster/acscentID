@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { ProgramId } from '@/lib/booth/programs/catalog'
 import { useStageBgm } from './stage-bgm'
 import { NARRATION_LINES } from './robot-narration'
+import { robotVoice } from './robot-voice'
 import { gazeAt, useCallOut, type Passerby } from './robot-passerby'
 import './robot.css'
 
@@ -34,13 +35,13 @@ export const LINES: Record<string, string> = {
   'saju-greet': '어서 오세요. 정미년 새해 사주, 제가 봐 드릴게요.',
   'saju-birth': '아래 숫자판을 위아래로 밀어서 태어난 날을 맞춰 주세요.',
   'saju-birth-check': '이 날짜가 맞나요? 맞으면 오른쪽 「네, 맞아요」를, 아니면 아래 숫자판을 밀어 주세요.',
-  'saju-capture': '이제 제 이마 위 카메라를 봐 주세요!',
+  'saju-capture': '이제 제 이마 위 카메라를 봐 주세요! 얼굴선이 초록색이 되면 자동으로 찍어요.',
   'saju-generating': '별자리를 따라 사주를 세우고 있어요. 잠시만요.',
   'saju-result': '새해 이야기가 나왔어요! 오른쪽 장을 누르면 다음 장으로 넘어가요.',
   'saju-save': '카드가 나오고 있어요. 새해 복 많이 받으세요!',
   ...Object.fromEntries(Object.entries(ZODIAC).map(([name, [key, trait]]) => [`saju-zodiac-${key}`, `아, ${name}띠시군요! ${trait} 기운이 느껴져요.`])),
   'face-greet': '어서 오세요. 오늘 얼굴로 관상을 봐 드릴게요.',
-  'face-capture': '고개를 똑바로 들고, 제 이마 위 카메라를 봐 주세요.',
+  'face-capture': '고개를 똑바로 들고, 제 이마 위 카메라를 봐 주세요. 얼굴선이 초록색이 되면 자동으로 찍어요.',
   'face-topic': '어느 운이 궁금하세요? 아래 패 하나를 골라 주세요.',
   'face-age': '나이대를 골라 주세요. 그 나이에 운이 머무는 얼굴 자리를 봐 드려요.',
   'face-mood': '요즘 마음은 어떤 빛인가요? 가장 가까운 것을 골라 주세요.',
@@ -49,13 +50,16 @@ export const LINES: Record<string, string> = {
   'face-result': '다 그렸어요! 오른쪽 장을 누르면 다음 장으로 넘어가요.',
   'face-save': '감정서가 나오고 있어요. 좋은 일만 가득하세요!',
   'palm-greet': '어서 오세요. 손금으로 새해 운을 봐 드릴게요.',
-  'palm-capture': '손바닥을 활짝 펴서 제 이마 위 카메라 쪽으로 보여 주세요. 화면에는 손을 대지 마세요.',
+  'palm-capture': '손바닥을 활짝 펴서 제 이마 위 카메라 쪽으로 보여 주세요. 손금이 잘 보이면 자동으로 찍어요.',
   'palm-warn': '손바닥이 잘 안 보여요. 다시 찍어 볼까요?',
   'palm-generating': '한 올 한 올, 손금을 수놓고 있어요.',
   'palm-result': '손금 풀이가 다 나왔어요! 오른쪽 장을 누르면 다음 장으로 넘어가요.',
   'palm-save': '올 한 해도 술술 잘 풀리시길 바랄게요!',
   // 세 프로그램 공통(2026-12-09 검토 R1-10 · R1-13)
   'common-review': '잘 나왔나요? 마음에 들면 오른쪽 「이 사진으로」를 눌러 주세요.',
+  // 자동 촬영(2026-12-09) — 얼굴 · 손이 1초 동안 좋으면 로봇이 알리고 3초 세어 찍는다
+  'common-auto': '좋아요, 그대로 계세요. 바로 찍을게요!',
+  'palm-auto': '좋아요, 손을 그대로 두세요. 바로 찍을게요!',
   'common-idle': '아직 계신가요? 계속하시려면 「계속 이용하기」를 눌러 주세요.',
   // 대기화면 말 걸기 — 카메라에 얼굴이 보이면(RobotStandby · robot-passerby.ts, 2026-12-09 사용자 지시). 영상판 대기화면도 같은 로봇 얼굴이라 같이 쓴다
   'saju-call-1': '거기 지나가시는 손님! 새해 사주, 한번 보고 가세요.',
@@ -69,7 +73,7 @@ export const LINES: Record<string, string> = {
 /** 단계 → 그 단계에 들어설 때 할 말(없으면 말없이) */
 const STEP_LINE: Record<string, string> = { start: 'greet', birth: 'birth', capture: 'capture', topic: 'topic', generating: 'generating', result: 'result', save: 'save' }
 /** 감은 눈 자리에 도는 금박 고리(이미지 생성 요소) — 사주 천문 고리 · 관상 붓 원 · 손금 오색 매듭 */
-const RING: Record<RobotKind, string> = { saju: 'ring-star.jpg', face: 'ring-brush.jpg', palm: 'ring-thread.webp' }
+const RING: Record<RobotKind, string> = { saju: 'ring-star.webp', face: 'ring-brush.webp', palm: 'ring-thread.webp' }
 
 /** 눈 — viewBox 1600×900(대기화면과 같은 자리 · 크기). 무대 1280×720 에서는 0.8배 */
 const EYES = [560, 1040] as const
@@ -164,8 +168,9 @@ function useVoice(mute: boolean) {
       if (mine !== turn) return
       const key = queue.shift()
       mark(key ?? null)
-      if (!key) { busy = false; setTalking(false); return }
+      if (!key) { busy = false; robotVoice.talking = false; setTalking(false); return }
       busy = true
+      robotVoice.talking = true
       const text = LINES[key] ?? NARRATION_LINES[key]
       setLine({ key, text, n: ++seq })
       audio ??= new Audio()
@@ -185,7 +190,7 @@ function useVoice(mute: boolean) {
       say,
       /** 하던 말 뒤에 잇는다(말이 없으면 바로) — 결과 책 첫 펼침 설명을 「…나왔어요!」 인사 뒤에 */
       add(keys: string[]) { if (!busy) say(keys); else queue.push(...keys.filter(known)) },
-      stop() { audio?.pause(); queue = []; busy = false; turn++; mark(null) },
+      stop() { audio?.pause(); queue = []; busy = false; robotVoice.talking = false; turn++; mark(null) },
     }
   }, [])
   useEffect(() => {
@@ -272,7 +277,7 @@ export function RobotStage({ kind, step, mute, wakes, cue, seen = null }: {
       else say(keys)
       return
     }
-    const key = cue.key === 'birth-check' ? 'saju-birth-check' : cue.key === 'review' ? 'common-review' : cue.key === 'idle' ? 'common-idle' : cue.key === 'warn' ? `${kind}-warn`
+    const key = cue.key === 'birth-check' ? 'saju-birth-check' : cue.key === 'review' ? 'common-review' : cue.key === 'auto-shot' ? (kind === 'palm' ? 'palm-auto' : 'common-auto') : cue.key === 'idle' ? 'common-idle' : cue.key === 'warn' ? `${kind}-warn`
       : cue.key.startsWith('face-pick:') ? ['face-topic', 'face-age', 'face-mood'][Number(cue.key.slice(10))] : undefined
     if (key) say([key])
   }, [cue, mute, kind, say, add])

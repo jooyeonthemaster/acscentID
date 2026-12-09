@@ -115,10 +115,11 @@ export function RobotBook({ pages, label, onHome, onPrint, onSpread }: {
         )}
         <i className="rb-book-spine" aria-hidden="true" />
       </div>
+      {/* 이전 장은 왼쪽 끝, 처음으로는 가운데, 다음 장(마지막은 인쇄하기)은 오른쪽 끝 — 넘기는 방향대로(2026-12-09 사용자 지시, 세 프로그램 공통) */}
       <nav className="rb-book-nav">
-        <button type="button" className="pg-btn pg-btn--line" onClick={onHome}><Home size={20} />처음으로</button>
+        <button type="button" className="pg-btn pg-btn--line rb-book-prev" onClick={() => go(-1)} disabled={s === 0 || Boolean(flip)}><ChevronLeft size={20} />이전 장</button>
+        <button type="button" className="pg-btn pg-btn--line rb-book-home" onClick={onHome}><Home size={20} />처음으로</button>
         <div className="rb-book-turn">
-          <button type="button" className="pg-btn pg-btn--line" onClick={() => go(-1)} disabled={s === 0 || Boolean(flip)}><ChevronLeft size={20} />이전 장</button>
           <span className="rb-book-count">{s + 1} / {spreads}</span>
           {last
             ? <button type="button" className="pg-btn pg-btn--accent" onClick={onPrint} disabled={Boolean(flip)} data-nudge={nudge ? nudge % 2 : undefined}><Printer size={20} />인쇄하기</button>

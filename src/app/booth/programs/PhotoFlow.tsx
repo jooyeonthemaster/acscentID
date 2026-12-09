@@ -29,6 +29,7 @@ import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { HousingAsk, HousingCapture, HousingMaking, HousingResult, HousingSave } from './HousingScreens'
 import { HAND_STATE_TEXT, HandTrack, PalmGuide, type HandState } from './hand-track'
 import { FACE_STATE_TEXT, FaceTrack, type FaceState } from './face-track'
+import { robotVoice } from './robot-voice'
 
 type Step = 'capture' | 'options' | 'generating' | 'result' | 'save'
 type Shot = HTMLCanvasElement | HTMLImageElement
@@ -282,6 +283,25 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
       }
     }, delay * 1000 + 50))
   }, [count, camera, consentOk, done, delay, active, setShot, program.capture.people, program.capture.group, need])
+
+  // 로봇판 자동 촬영(2026-12-09 사용자 지시: 얼굴이 제대로 들어오면 자동으로, 음성으로도 안내) — 얼굴 · 손 상태가 「좋아요」로 1초 이어지면
+  // 로봇이 「좋아요, 바로 찍을게요」 하고 3초를 센다(촬영하기를 누른 것과 같다). 로봇이 안내 · 띠 이야기를 하는 동안은 기다렸다가 말이 끝난 뒤부터 1초를 잰다
+  const autoState = !ctx.robot ? null : track === 'face' ? faceState : track === 'hand' ? handState : null
+  const autoReady = autoState === 'ok' && count === null && !done && !phone && camera.state === 'ready' && consentOk
+  const { cue } = ctx
+  useEffect(() => {
+    if (!autoReady) return
+    let since = 0
+    const id = window.setInterval(() => {
+      if (robotVoice.talking) { since = 0; return }
+      since ||= Date.now()
+      if (Date.now() - since < 1000) return
+      window.clearInterval(id)
+      cue?.('auto-shot')
+      shoot()
+    }, 150)
+    return () => window.clearInterval(id)
+  }, [autoReady, cue, shoot])
 
   const retake = (i: number) => { setShot(i, null); setFaceWarning(null) }
   /** 휴대폰에서 받은 사진을 빈 칸부터(빈 칸이 없으면 앞에서부터) 채운다 */

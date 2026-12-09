@@ -49,14 +49,31 @@
 .pg.pg[data-robot] .pg-split > .pg-book-cover { display: none; }
 .pg.pg[data-robot][data-arrived] .pg-split > .pg-panel > * { transition: opacity .3s ease .1s; }
 
-/* 옻칠 판 단추(앞으로 가는 것) · 한지 판 단추(그 밖) — 눈 둘레에 놓이는 단계들만 */
-.pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) .pg-btn {
-  min-height: 0; height: 74px; padding: 0 10px; border-radius: 0; background: none; box-shadow: none; border-style: solid; font-family: var(--nh-gungseo, serif); font-size: 22px; font-weight: 400; letter-spacing: .02em; white-space: nowrap; }
-.pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) .pg-btn--accent {
-  border-width: 14px 37px; border-image: url(/assets/booth-programs/robot/plate.webp) 35 95 35 95 fill stretch; color: #f6ecd8; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .5)); }
-.pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) .pg-btn--line {
-  border-width: 14px; border-image: url(/assets/booth-programs/robot/panel.webp) 45 fill stretch; color: #2a1f16; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .45)); }
-.pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) .pg-btn:disabled { opacity: .5; filter: grayscale(.5); }
+/* 음각 나무 패 단추 — 호패 · 마패처럼 글을 나무에 파 넣었다(2026-12-09 사용자: 「모든 단추를 음각으로 새긴 패로, 퀄리티가 중요」, 세 프로그램 공통).
+   패: 앞으로 가는 것은 붉은 끈을 꿴 대추나무(plaque-dark), 그 밖은 삼끈을 꿴 회양목(plaque-light) — 둘 다 둘레에 얕은 홈 테두리.
+   그림은 Gemini 3 Pro Image 로 검정 바탕에 그린 빈 패를 오림(design-review/robot-booth-mockup art.mjs hp-dark-a · hp-light-a → cut.py). 끈 · 구멍 · 홈 모서리는 border-image 가장자리 조각이라 폭이 달라도 늘지 않는다 — 높이(--h)에 맞춰 조각 너비를 비례로.
+   글은 음각 — 짙은 칠(먹 · 금니 · 주칠) 한 겹 + 아래 가장자리 옅은 빛 1px 하나만. 위아래 그림자를 겹치고 칠을 반투명으로 했더니 큰 화면에서 글자가 겹쳐 3D 안경 없이 보는 듯 어지러웠고(사용자 지적),
+   SVG 필터로 홈을 파 보니 크롬이 1배 해상도로 그려 2배 화면에서 뭉개졌다 */
+.pg.pg.pg.pg[data-robot][data-kind] .pg-btn {
+  --h: 74px; min-height: 0; height: var(--h); padding: 0 6px; border-radius: 0; background: none; box-shadow: none; border-style: solid; border-color: transparent;
+  font-family: var(--nh-gungseo, serif); font-size: calc(var(--h) * .31); font-weight: 400; letter-spacing: .04em; white-space: nowrap; transition: translate .15s ease; }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-btn--accent {
+  border-width: calc(var(--h) * .192) calc(var(--h) * .192) calc(var(--h) * .192) calc(var(--h) * .593);
+  border-image: url(/assets/booth-programs/robot/plaque-dark.webp) 60 60 60 185 fill stretch; color: #dcb462; text-shadow: 0 1px 0 rgba(0, 0, 0, .45); filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .55)); }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-btn--accent svg { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .45)); }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-btn:not(.pg-btn--accent) {
+  border-width: calc(var(--h) * .16) calc(var(--h) * .16) calc(var(--h) * .166) calc(var(--h) * .431);
+  border-image: url(/assets/booth-programs/robot/plaque-light.webp) 50 50 52 135 fill stretch; color: #3b200b; text-shadow: 0 1px 0 rgba(255, 246, 226, .5); filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .5)); }
+.pg.pg.pg.pg[data-robot][data-kind] :is(.pg-btn:not(.pg-btn--accent), .pg-birth-hour) svg { filter: drop-shadow(0 1px 0 rgba(255, 246, 226, .5)); }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-btn:active:not(:disabled) { translate: 0 2px; }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-btn:disabled { opacity: .5; }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-btn:disabled { filter: grayscale(.6); }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-btn :is(b, strong, small, span) { color: inherit; text-shadow: inherit; }
+/* 자리마다 높이만 — 시작 82 · 받기 66 · 책 아래 54 · 창(모달) 66 */
+.pg.pg.pg.pg.pg[data-robot][data-kind] .pg-start .pg-btn--hero { --h: 82px; }
+.pg.pg.pg.pg.pg[data-robot][data-kind] :is(.pg-save, .pg-modal) .pg-btn { --h: 66px; }
+.pg.pg.pg.pg.pg[data-robot][data-kind] .rb-book-nav .pg-btn { --h: 54px; padding: 0 14px; gap: 6px; }
+.pg.pg.pg.pg.pg[data-robot][data-kind] .rb-book-nav :is(.pg-btn--accent, .rb-book-prev) { min-width: 210px; }
 /* 그 단계들의 패널은 판 없이 — 안의 것들을 무대 자리에 직접 놓는다 */
 .pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) { display: block; padding: 0; }
 .pg.pg[data-robot][data-kind] .pg-body :is(.pg-start, .pg-birth, .pg-capture-step, .pg-face-pick) > .pg-panel {
@@ -82,13 +99,16 @@
 .pg.pg[data-robot][data-kind] .pg-body .pg-birth--single > .pg-panel .pg-birth-opts { position: fixed; left: 58px; top: 222px; width: 268px; display: grid; grid-template-columns: 1fr; gap: 12px; }
 .pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-cal { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-cal:has(> :nth-child(3)) { grid-template-columns: 1fr 1fr 1fr; }
-.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-split > .pg-panel .pg-birth-cal button,
-.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-cal button,
-.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-hour {
-  min-height: 0; height: 62px; padding: 0 6px; border-radius: 4px; border: 1.5px solid rgba(216, 181, 107, .5); background: rgba(0, 0, 0, .28); color: rgba(243, 231, 204, .8);
-  font-family: var(--nh-gungseo, serif); font-size: 22px; font-weight: 400; justify-content: center; }
-.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-cal button[aria-checked='true'] { background: linear-gradient(#2b3772, #1b2350); border-color: #d8b56b; color: #f6ecd8; box-shadow: inset 0 0 0 2px rgba(216, 181, 107, .35); }
-.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-hour b { font-weight: 400; color: #f3dca0; }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-cal button,
+.pg.pg.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-hour {
+  --h: 62px; min-height: 0; height: var(--h); padding: 0; border-radius: 0; background: none; box-shadow: none; border-style: solid; border-color: transparent;
+  border-width: calc(var(--h) * .16) calc(var(--h) * .16) calc(var(--h) * .166) calc(var(--h) * .431);
+  border-image: url(/assets/booth-programs/robot/plaque-light.webp) 50 50 52 135 fill stretch; color: #3b200b; text-shadow: 0 1px 0 rgba(255, 246, 226, .5);
+  font-family: var(--nh-gungseo, serif); font-size: 22px; font-weight: 400; justify-content: center; filter: drop-shadow(0 6px 9px rgba(0, 0, 0, .5)); transition: translate .2s ease, filter .2s ease; }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-hour b { font-weight: 400; color: inherit; }
+/* 양력 · 음력 · 윤달 — 안 고른 패는 어둡게 내려앉고, 고른 패는 들리며 글 홈에 주칠(붉은 칠) */
+.pg.pg.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-cal button[aria-checked='false'] { filter: sepia(.35) brightness(.55) saturate(.8) drop-shadow(0 3px 4px rgba(0, 0, 0, .5)); }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-body .pg-birth--single .pg-birth-cal button[aria-checked='true'] { translate: 0 -4px; color: #a3261a; text-shadow: 0 1px 0 rgba(255, 246, 226, .5); filter: drop-shadow(0 9px 11px rgba(0, 0, 0, .55)) drop-shadow(0 0 8px rgba(236, 190, 100, .45)); }
 .pg.pg[data-robot][data-kind] .pg-body .pg-birth--single > .pg-panel > .pg-birth-keypad {
   position: fixed; left: 50%; bottom: 22px; translate: -50% 0; display: grid; grid-template-columns: repeat(12, 76px); grid-auto-rows: 78px; gap: 7px; flex: none; margin: 0; }
 .pg.pg[data-robot][data-kind] .pg-body .pg-birth--single > .pg-panel > .pg-birth-keypad button {
@@ -141,15 +161,27 @@
 
 /* 관상 고르기 — 눈 아래 한지 패 한 줄. 손님이 패를 누르면 눈이 그쪽을 본다(robot-stage.tsx) */
 .pg.pg[data-robot][data-kind] .pg-body .pg-face-pick > .pg-panel > :is(.pg-creative) { display: none; }
-.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick > .pg-panel > .pg-groups { position: fixed; left: 50%; bottom: 46px; translate: -50% 0; width: auto; flex: none; display: block; margin: 0; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick > .pg-panel > .pg-groups { position: fixed; left: 50%; bottom: 40px; translate: -50% 0; width: auto; flex: none; display: block; margin: 0; }
 .pg.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-groups > .pg-group { display: block; flex: none; height: auto; }
 .pg.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-groups .pg-group-items { flex: none; height: auto; min-height: 0; }
 .pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-group > :not(.pg-group-items) { display: none; }
-.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-group-items { display: flex; gap: 12px; grid-template-columns: none; }
-.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-opt { width: 156px; height: 178px; min-height: 0; flex: none; }
-.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-opt-label { font-size: 19px; }
-/* 패가 넷인 묶음(운 · 요즘 마음)은 자리가 남아 패를 넓힌다 — 「설렘 · 새 출발」 · 「冬白 · 갈무리하는 겨울빛」이 두 줄로 꺾였다(2026-12-09 사용자 지적). 여섯인 나이대는 그대로 */
-.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-group-items:not(:has(> :nth-child(5))) .pg-opt { width: 184px; }
+.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-group-items { display: flex; gap: 14px; grid-template-columns: none; align-items: flex-end; }
+/* 궁 · 나이 · 기색 패는 세로 호패(hopae.webp — 위 가운데 구멍에 붉은 끈) — 그림 없이 이름을 음각으로. 고른 패는 들리고 글 홈에 주칠(2026-12-09 사용자: 음각 패, 컬러 그림 없어도 됨).
+   패 너비(--w)에 맞춰 네 둘레를 같은 배율로 — 끈 · 둥근 모서리가 찌그러지지 않는다. 넷인 묶음은 넓게(「설렘 · 새 출발」 한 줄), 여섯인 나이대는 좁게 */
+.pg.pg.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-opt {
+  --w: 184px; width: var(--w); height: 182px; min-height: 0; flex: none; padding: 0 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  border-radius: 0; background: none; box-shadow: none; border-style: solid; border-color: transparent;
+  border-width: calc(var(--w) * .2556) calc(var(--w) * .1222) calc(var(--w) * .1222) calc(var(--w) * .1222);
+  border-image: url(/assets/booth-programs/robot/hopae.webp) 115 55 55 55 fill stretch;
+  color: #3b200b; text-shadow: 0 1px 0 rgba(255, 246, 226, .5); text-align: center; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .5)); transition: translate .2s ease, filter .2s ease; }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-group-items:has(> :nth-child(5)) .pg-opt { --w: 150px; height: 178px; }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-opt[aria-checked='true'] { translate: 0 -10px; color: #a3261a; text-shadow: 0 1px 0 rgba(255, 246, 226, .5); filter: drop-shadow(0 16px 16px rgba(0, 0, 0, .55)) drop-shadow(0 0 12px rgba(236, 190, 100, .55)); }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-opt :is(.pg-opt-art, .pg-opt-img, .pg-opt-swatch, .pg-opt-check) { display: none; }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-opt .pg-opt-label { position: static; display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0; padding: 0; background: none;
+  font-family: var(--nh-gungseo, serif); font-size: 21px; font-weight: 400; line-height: 1.25; color: inherit; text-shadow: inherit; word-break: keep-all; }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-opt .pg-opt-label small { font-family: var(--nh-gungseo, serif); font-size: 14px; line-height: 1.35; color: inherit; text-shadow: inherit; opacity: 1; }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-group-items:has(> :nth-child(5)) .pg-opt .pg-opt-label { font-size: 20px; }
+.pg.pg.pg.pg[data-robot][data-kind] .pg-body .pg-face-pick .pg-group-items:has(> :nth-child(5)) .pg-opt .pg-opt-label small { font-size: 13px; }
 .pg.pg[data-robot][data-kind] .pg-body .pg-face-pick > .pg-panel > .pg-actions { position: fixed; left: 58px; right: 58px; top: 226px; display: flex; justify-content: space-between; margin: 0; padding: 0; pointer-events: none; }
 .pg.pg[data-robot][data-kind] .pg-body .pg-face-pick > .pg-panel > .pg-actions .pg-btn { pointer-events: auto; width: 250px; flex: none; }
 
@@ -223,12 +255,10 @@
 @keyframes rb-under { from { opacity: 1; } to { opacity: 0; } }
 
 /* 아래 줄 — 처음으로 · 이전 장 · 쪽수 · 다음 장(마지막은 인쇄하기) */
-.rb-book-nav { flex: none; padding: 0 40px; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 58px; }
-.rb-book-turn { display: flex; align-items: center; gap: 14px; }
+.rb-book-nav { flex: none; padding: 0 40px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; height: 58px; }
+.rb-book-nav > .rb-book-prev { justify-self: start; }
+.rb-book-turn { justify-self: end; display: flex; align-items: center; gap: 14px; }
 .rb-book-count { min-width: 64px; text-align: center; font-family: var(--nh-serif); font-size: 22px; color: #f3e7cc; letter-spacing: .06em; }
-.pg.pg.pg[data-robot][data-kind] .pg-body .rb-book-nav .pg-btn { height: 54px; min-height: 0; padding: 0 22px; border-radius: 4px; font-family: var(--nh-gungseo, serif); font-size: 20px; font-weight: 400; gap: 6px; }
-.pg.pg.pg[data-robot][data-kind] .pg-body .rb-book-nav .pg-btn--line { background: rgba(0, 0, 0, .3); border: 1.5px solid rgba(216, 181, 107, .55); color: #f3e7cc; }
-.pg.pg.pg[data-robot][data-kind] .pg-body .rb-book-nav .pg-btn--accent { min-width: 200px; background: var(--book-accent, #27346f); border: 1.5px solid #d8b56b; color: #f8efdd; box-shadow: inset 0 0 0 3px rgba(255, 236, 210, .2); }
 .pg.pg.pg[data-robot][data-kind] .pg-body .rb-book-nav .pg-btn:disabled { opacity: .35; }
 
 /* 여는 쪽 — 그림 · 덕담 키워드 */

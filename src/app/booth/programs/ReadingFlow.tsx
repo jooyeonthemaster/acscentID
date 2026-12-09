@@ -293,7 +293,7 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
       {step === 'birth' && <BirthStep initial={birth} single={Boolean(report)} roll={Boolean(ctx.robot)} onAsk={() => ctx.cue?.('birth-check')} onBack={ctx.requestHome} onNext={(b) => { setBirth(b); ctx.cue?.(`zodiac:${sajuViewOf(b).zodiac}`); setStep('capture') }} />}
       {step === 'capture' && (
         <>
-          <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={() => void afterCapture()} track={subject === 'palm' ? 'hand' : faceMode ? 'face' : undefined} />
+          <CaptureStep ctx={ctx} shots={shots} shotUrls={shotUrls} setShot={setShot} onNext={() => void afterCapture()} track={subject === 'palm' ? 'hand' : faceMode || ctx.robot ? 'face' : undefined} />
           {/* 로봇판 사주 — 찍기 전에는 생년월일을 고치러 돌아갈 수 있다(검토 R1-08). 넣은 값 · 양음력 · 시간은 그대로 */}
           {book && needsBirth && !shots[0] && <button type="button" className="pg-btn pg-btn--line rb-birth-back" onClick={() => setStep('birth')}>← 생년월일 고치기</button>}
           {readWarning && (
