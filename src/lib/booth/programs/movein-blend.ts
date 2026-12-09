@@ -20,22 +20,23 @@ const HOME_SCENE: Record<string, string> = {
 
 const KEEP = 'Keep every person\'s face exactly identical to the reference — same facial structure, eyes, nose, mouth, expression, skin tone, age, hairstyle, glasses and clothes. They must be recognisable as the very same individuals, not lookalikes. Same number of people, nobody added or removed. No text, no watermark.'
 
-/** 시험의 A2 지시문 그대로(바꾸면 시험을 다시 한다) */
+/** 2차 시험의 D 지시문 그대로(바꾸면 시험을 다시 한다) — 같은 구도 + 인물 사진 심도(배경 흐림) + 창 · 하늘 역광.
+ *  12-09 1차(A2: 빛만 맞추기)는 사람이 크게 앞에 있는데 배경이 끝까지 선명하고 얼굴이 앞에서 고르게 밝아 「배경지에 붙인 사진」 같았다(사용자) */
 export function moveInBlendPrompt(home: string): string {
   const scene = HOME_SCENE[home] ?? HOME_SCENE.apartment
-  return `Image 1 is a fake-looking composite: the people were shot by a webcam under flat, cool indoor light and pasted onto a photo of ${scene}. Image 2 is the original webcam photo (identity reference). Turn image 1 into one convincing real photograph taken on the spot with a full-frame camera. Completely re-light the people with the scene's own light — the key light comes from the same direction and has the same colour as the sun or window light in the background, with a brighter lit side, a soft shadow side, warm bounce light from the ground or floor and a subtle rim light on hair and shoulders. Match the white balance, contrast, sharpness, depth of field and grain of the background; add natural contact and ambient-occlusion shadows; complete the bodies below the cut in the same clothes. The camera framing, each person's position, size and pose, and the background scene stay the same. Change only light, colour and finish on the faces — never their features. ${KEEP}`
+  return `Image 1 is a fake-looking composite: the people were shot by a webcam under flat, cool indoor light and pasted onto a photo of ${scene} — they look like a cut-out stuck on a backdrop. Image 2 is the original webcam photo (identity reference). Re-shoot image 1 as one genuine portrait photograph taken on the spot. The people stand about one metre in front of the camera and are photographed with a 50 mm lens at f/1.8, so the home behind them falls into soft, natural background blur with gentle bokeh while the people are crisply in focus — the same place, rendered the way a real camera renders a background at that distance. The bright window, sky or sunlit area behind them is the main light: the people are softly backlit, with a warm glowing rim of light on hair, ears and shoulders, light wrapping around the edges of their faces, the side of the face toward the light brighter and the other side in soft shadow, and slightly lower exposure on their faces than on the bright background, as in a real backlit photo. One shared warm colour grade, contrast, haze and fine film grain across the whole frame so the people and the place clearly belong to one exposure. Complete the bodies below the cut in the same clothes. Keep the camera framing and each person's position, size, head angle and pose. Change only light, colour, focus and finish — never facial features. ${KEEP}`
 }
 
 const housingKey = () => process.env.OPENROUTER_HOUSING_API_KEY || process.env.OPENROUTER_ITAEWONPHOTOBOOTH_API_KEY || process.env.OPENROUTER_PHOTOBOOTH_API_KEY || ''
 
-/** 합성(1200×1800 JPEG) + 웹캠 원본 → 다시 찍은 사진. 한 번만(GPT Image 2.6, 70초) — 안 되면 null */
+/** 합성(1200×1800 JPEG) + 웹캠 원본 → 다시 찍은 사진. 한 번만(GPT Image 2.6, 95초 — 시험은 30초 안팎인데 12-09 운영 첫 건이 59초) — 안 되면 null */
 export async function blendMoveIn(composite: string, webcam: string, home: string): Promise<GeneratedImage | null> {
   const value = housingKey()
   if (!value) return null
   try {
     return await generateWithModels({
       key: { value, title: "AC'SCENT photobooth housing-movein" }, log: 'movein-blend',
-      attempts: [['gpt-image-2.6-sunburst', 70_000]], prompt: moveInBlendPrompt(home), photos: [composite, webcam],
+      attempts: [['gpt-image-2.6-sunburst', 95_000]], prompt: moveInBlendPrompt(home), photos: [composite, webcam],
       label: `home=${home}`, aspect: '2:3', extra: { quality: 'high' },
     })
   } catch (error) {

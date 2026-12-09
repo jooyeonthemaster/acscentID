@@ -550,7 +550,7 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge 
     return (
       <HousingMaking
         ctx={ctx} bg={shotUrls[0]} title="새 집에 입주하는 중이에요" sub={program.generating.sub}
-        stages={program.generating.stages} active={stage} expect={40}
+        stages={program.generating.stages} active={stage} expect={50}
         error={error} onRetry={() => setAttempt((n) => n + 1)} onRetake={onStyle} retakeLabel="집 다시 고르기"
       />
     )

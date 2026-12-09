@@ -6,19 +6,21 @@
 //   (FAMILY! 에서 끈 이유 — 각도 · 크기 차이 — 가 여기는 없다).
 // 덮을 원본은 오려 붙인 합성(같은 1200×1800 자리에 찍은 얼굴 픽셀 그대로)이다.
 // 검사 — 하나라도 어긋나면 합성 그대로(손님을 막지 않는다):
-//   얼굴 수가 같다 · 얼굴 폭이 0.75~1.35배 · 코끝이 얼굴 폭의 1.5배 안에서 움직였다(작은 얼굴은 조금만 움직여도 폭 1배를 넘는다 — 시험 couple-dim 1.05) · (특징값을 구하면) 같은 사람 유사도 0.35 이상
-//   시험에서 10장 중 1장이 사람을 작게 전신으로 다시 그렸다(얼굴 0.51배) — 이런 것을 거른다.
+//   얼굴 수가 같다 · 얼굴 폭이 0.5~1.5배 · 코끝이 얼굴 폭의 3배 안에서 움직였다 · (특징값을 구하면) 같은 사람 유사도 0.35 이상
+//   12-09 2차(D: 배경 흐림 + 역광)는 구도를 조금 바꿀 때가 있다 — 시험 얼굴 0.67~1.03배, 한 사람이면 몸을 더 보이게 뒤로 물린다.
+//   그래서 짝은 자리보다 특징값(같은 사람끼리)으로 짓고(특징값 모델이 없으면 자리로), 0.5배 아래(사람을 작게 전신으로 — 인화에서 얼굴이 안 보인다)는 거른다.
+// 인화 자르기 상자도 새 사진 얼굴로 다시 잡는다 — 다시 찍은 사진은 몸이 아래까지 이어져 「잘린 가슴 끝」이 없다.
 
 import { faceLandmarks } from '@/lib/booth/face-detect'
-import { dot, embed, getSface, pasteFaceDetail } from './family-faceblend'
+import { bestPairing, dot, embed, getSface, pasteFaceDetail } from './family-faceblend'
 import { MOVEIN_H, MOVEIN_W } from './movein-composite'
 import { fingerprint, moveInLayersFor, setMoveInLayers } from './movein-layers'
 
 type P = { x: number; y: number }
 
 const RATIO = 1
-const MIN_SCALE = 0.75, MAX_SCALE = 1.35
-const MAX_SHIFT = 1.5
+const MIN_SCALE = 0.5, MAX_SCALE = 1.5
+const MAX_SHIFT = 3
 const SAME_PERSON = 0.35
 
 const load = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
@@ -31,7 +33,7 @@ const mainFaces = (faces: P[][]) => {
   return faces.filter((f) => width(f) >= big * 0.4).sort((a, b) => a[1].x - b[1].x)
 }
 
-/** 짝 — 합성 얼굴마다 코끝이 가장 가까운 다시 찍은 얼굴(자리를 지키라고 했으니 위치로). 겹치면 null */
+/** 짝(특징값 모델이 없을 때) — 합성 얼굴마다 코끝이 가장 가까운 다시 찍은 얼굴. 겹치면 null */
 function pairByPosition(fo: P[][], fg: P[][]): number[] | null {
   const used = new Set<number>()
   const pick: number[] = []
@@ -58,36 +60,42 @@ export async function finishMoveIn(compositeUrl: string, blendUrl: string): Prom
     gen.getContext('2d')!.drawImage(blendImg, 0, 0, W, H)
     const [fo, fg] = await Promise.all([faceLandmarks(comp).then(mainFaces), faceLandmarks(gen).then(mainFaces)])
     if (!fo.length || fo.length !== fg.length) { console.warn('[movein-blend] 얼굴 수가 달라 합성 그대로', fo.length, fg.length); return compositeUrl }
-    const pick = pairByPosition(fo, fg)
-    if (!pick) return compositeUrl
+    // 짝 · 같은 사람 — 특징값 모델을 못 받으면 자리로 짝짓고 같은 사람 검사는 건너뛴다(구도 검사는 한다)
+    const model = await getSface()
+    let pick: number[] | null
+    let sims: number[] = []
+    if (model) {
+      const eo = await Promise.all(fo.map((f) => embed(model.ort, model.session, comp, f)))
+      const eg = await Promise.all(fg.map((f) => embed(model.ort, model.session, gen, f)))
+      const m = eo.map((a) => eg.map((b) => dot(a, b)))
+      pick = bestPairing(m)
+      sims = pick.map((j, i) => m[i][j])
+    } else pick = pairByPosition(fo, fg)
+    if (!pick || pick.length !== fo.length) return compositeUrl
+    const pair = pick
     for (let i = 0; i < fo.length; i++) {
       const o = fo[i], g = fg[pick[i]], wo = width(o)
       const scale = width(g) / wo, shift = Math.hypot(g[1].x - o[1].x, g[1].y - o[1].y) / wo
       if (scale < MIN_SCALE || scale > MAX_SCALE || shift > MAX_SHIFT) {
-        console.warn('[movein-blend] 구도가 바뀌어 합성 그대로', i, scale.toFixed(2), shift.toFixed(2)); return compositeUrl
+        console.warn('[movein-blend] 구도가 너무 바뀌어 합성 그대로', i, scale.toFixed(2), shift.toFixed(2)); return compositeUrl
       }
-    }
-    // 같은 사람인지 — 특징값 모델을 못 받으면 건너뛴다(구도 검사는 이미 넘었다)
-    const model = await getSface()
-    if (model) {
-      for (let i = 0; i < fo.length; i++) {
-        const [eo, eg] = await Promise.all([embed(model.ort, model.session, comp, fo[i]), embed(model.ort, model.session, gen, fg[pick[i]])])
-        const sim = dot(eo, eg)
-        if (sim < SAME_PERSON) { console.warn('[movein-blend] 다른 사람처럼 그려 합성 그대로', i, sim.toFixed(2)); return compositeUrl }
-      }
+      if (sims.length && sims[i] < SAME_PERSON) { console.warn('[movein-blend] 다른 사람처럼 그려 합성 그대로', i, sims[i].toFixed(2)); return compositeUrl }
     }
     const out = document.createElement('canvas'); out.width = W; out.height = H
     const octx = out.getContext('2d', { willReadFrequently: true })!
     octx.drawImage(gen, 0, 0)
     let done = 0
-    fo.forEach((o, i) => { if (pasteFaceDetail(octx, gen, comp, o, fg[pick[i]], RATIO)) done++ })
+    fo.forEach((o, i) => { if (pasteFaceDetail(octx, gen, comp, o, fg[pair[i]], RATIO)) done++ })
     if (done !== fo.length) return compositeUrl
     const url = out.toDataURL('image/jpeg', 0.92)
-    // 인화 사람 층 — 사람 상자는 합성 것(구도가 그대로), 얼굴 상자는 다시 찍은 자리로, 지문은 새 사진으로
+    // 인화 사람 층 — 얼굴 상자 · 사람 상자 모두 다시 찍은 사진에서(구도가 조금 바뀔 수 있다), 지문은 새 사진으로.
+    //   사람 상자 위 = 가장 높은 얼굴 위끝에서 얼굴 높이 0.45 위(머리카락), 아래 = 사진 끝(몸이 아래까지 이어진다)
     const layers = moveInLayersFor(comp)
     if (layers) {
       const faces = fg.map((f) => ({ x0: Math.min(...f.map((p) => p.x)), y0: Math.min(...f.map((p) => p.y)), x1: Math.max(...f.map((p) => p.x)), y1: Math.max(...f.map((p) => p.y)) }))
-      setMoveInLayers({ ...layers, faces, print: fingerprint(await load(url)) })
+      const top = Math.min(...faces.map((f) => f.y0 - (f.y1 - f.y0) * 0.45))
+      const box = { x0: Math.min(...faces.map((f) => f.x0)), y0: Math.max(0, top), x1: Math.max(...faces.map((f) => f.x1)), y1: H }
+      setMoveInLayers({ ...layers, box, faces, print: fingerprint(await load(url)) })
     }
     return url
   } catch (error) {
