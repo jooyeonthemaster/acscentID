@@ -27,7 +27,6 @@ export const VIDEO_SOON_GUIDE: Record<string, string> = {
   'studio-travel': '여행 가이드 바다',
   'studio-face': '얼굴 이야기 화가 연우',
   'studio-couple': '커플 포토플래너 다온',
-  'studio-housing-scent': '홈 퍼퓨머 새봄',
   'studio-housing-home': '미래 건축가 도담',
   'studio-housing-mate': '이웃 매니저 모아',
   'idol-ending-fairy': '음악방송 PD 세라',

@@ -1,0 +1,34 @@
+/* ROOM! 영상판(RoomVideo.tsx) — 영상판 공용 틀(src/app/kiosk/video/stage.css) 위에 ROOM! 만의 것: 문항 카드 줄 수 · 블렌딩 막대 · 처방전 · 받기 버튼.
+   처방전(.ex-room-rx)은 기본 ROOM!(housing-room.css)의 매트 종이를 그대로 쓰고, 유리판 위에 종이 한 장처럼 얹는다. */
+
+/* 영수증 · 휴대폰 받기 창(kx-sheet)이 대사판 안에 들어 있어 판 크기로 잘리지 않게 — 화면 전체가 fixed 의 기준(SIP! 과 같다) */
+.kv.rv { contain: layout; }
+.rv .kv-talk .kx-sheet { position: fixed; }
+
+/* 몇 번째 질문 */
+.rv-count { justify-self: start; margin: 0; padding: 4px 12px; border-radius: 999px; font-size: 14px; font-weight: 700; letter-spacing: .12em; color: var(--kv-tone-light); background: rgba(12, 10, 8, .5); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+/* 문항 카드 — 넷이면 한 줄 넷, 다섯 · 여섯이면 셋씩 두 줄(그림을 낮게) */
+.kv .rv-cards { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.kv .rv-cards[data-n='5'], .kv .rv-cards[data-n='6'] { grid-template-columns: repeat(3, 1fr); }
+.kv .rv-cards img { aspect-ratio: 1 / 1; }
+.kv .rv-cards[data-n='5'] img, .kv .rv-cards[data-n='6'] img { aspect-ratio: 3 / 2; }
+.kv .rv-cards b { padding: 8px 4px 10px; font-size: 16px; line-height: 1.3; word-break: keep-all; min-height: 2.6em; display: grid; place-items: center; }
+.kv .rv-cards button[data-on] b { color: #fff; background: color-mix(in srgb, var(--kv-tone) 70%, transparent); }
+.kv .rv-cards button[data-on]::after { content: '✓'; position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--kv-tone); color: #fff; font-size: 15px; font-weight: 800; }
+
+/* 블렌딩 — 진행 막대(세이지) · 지금 하는 일 · 남은 초 */
+.rv-bar { position: relative; display: flex; justify-content: space-between; align-items: center; height: 56px; padding: 0 18px; border-radius: 18px; overflow: hidden; border: 1px solid var(--kv-line-c); background: var(--kv-glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); font-size: 17px; font-weight: 600; }
+.rv-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--kv-tone) 78%, transparent); transition: width .25s linear; }
+.rv-bar span { position: relative; }
+.rv-bar span + span { font-size: 15px; opacity: .75; font-variant-numeric: tabular-nums; }
+
+/* 결과 — 처방전 종이 · 받기 버튼 */
+/* 처방전 — 기본 ROOM! 결과(흰 칸 · 먹 제목 · 흐린 베이스 줄)는 밝은 종이 위 모양이라, 크림 종이 한 장을 깔아 영상 위에서도 읽히게 */
+.rv-rx { padding: 16px 16px 14px; border-radius: 22px; background: rgba(246, 241, 231, .94); color: #1e2b2f; box-shadow: 0 14px 34px rgba(0, 0, 0, .35); }
+.kx-root .rv-take { gap: 10px; }
+.kx-root .rv-take .ex-button { flex: 1 1 50%; min-height: 70px; border-radius: 20px; font-size: 20px; font-weight: 700; gap: 8px; }
+.kx-root .rv-take .ex-button:not(.ex-button--secondary) { background: var(--kv-main-bg); color: var(--kv-main-ink); border: 0; }
+.kx-root .rv-take .ex-button--secondary { background: var(--kv-glass); color: var(--kv-ink); border: 1px solid var(--kv-line-c); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+/* 영수증 · 휴대폰 받기 창이 대사판(.kv-box, 뒤에 그려짐) 밑에 깔렸다 — 선택지 묶음을 위로 */
+.rv .kv-body { position: relative; z-index: 2; }

@@ -6,14 +6,16 @@
 // 향 처방·성향 향수는 사진을 찍지 않는다. AI 를 기다리지 않으면 규칙 기본 레시피(60/40)로 나온다.
 
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { ArrowRight, RefreshCw } from 'lucide-react'
 import { applyAiAnalysis, type AiAnalysis } from '@/lib/kiosk/expansion/ai'
 import {
   HOME_SCENES, HOME_STYLES, homeRanked, homeResult, homeRuleRecipe, MATE_QUESTIONS, mateCandidates, mateRanked, mateResult, mateRuleRecipe, mateSummary, rankMates,
-  SCENT_QUESTIONS, scentRanked, scentResult, scentRuleRecipe, scentSummary, type Answers, type HomeScene, type HomeStyle, type MateType,
+  type Answers, type HomeScene, type HomeStyle, type MateType,
 } from '@/lib/kiosk/expansion/housing'
 import { choiceArt, sceneArt, styleArt, WAIT_ART } from '@/lib/kiosk/expansion/housing-art'
-import { FAMILY_KO, noteGrams, PREFER_COUNT, preferIds, recipeBase, toRecipe, type ScentRecipe } from '@/lib/kiosk/expansion/recipe'
+import { PREFER_COUNT, preferIds, toRecipe } from '@/lib/kiosk/expansion/recipe'
+import { answered, ROOM_QUESTIONS, ROOM_WAIT_MS, ROOM_WAIT_STEPS, RoomRecipe, roomBuild, roomRequest } from './room-scent'
 import { IMAGE_LABEL, type ImageParams } from '@/lib/kiosk/expansion/image-prompts'
 import { PHOTO_PLANS, readingLine, type PhotoReading } from '@/lib/kiosk/expansion/photo'
 import type { ExperienceResult, Question } from '@/lib/kiosk/expansion/types'
@@ -47,25 +49,8 @@ function QuestionPage({ question: q, value, onChange, art }: { question: Questio
   </section>
 }
 
-/** ROOM! 결과의 조향 처방전 — 「룸스프레이 10ml 레시피」 · 향료마다 번호 · 이름 · 계열 / 그램 / 비율 막대 · 베이스(2026-12-03 목업) */
-function RoomRecipe({ recipe }: { recipe: ScentRecipe }) {
-  return <section className="ex-room-rx" aria-label={`${recipe.product} 레시피`}>
-    <h3>{recipe.product} 레시피</h3>
-    <ul>{recipe.notes.map((n) => <li key={n.id} aria-label={`${n.no}번 ${n.name} ${noteGrams(n)} ${n.ratio}%`}>
-      <span className="ex-room-rx-name"><b><em>No.{n.no}</em> {n.name}</b><small>{FAMILY_KO[n.family]}</small></span>
-      <strong className="ex-room-rx-g">{noteGrams(n)}</strong>
-      {/* 비율 막대 — 숫자(%)는 막대 끝 안쪽에 */}
-      <span className="ex-room-rx-bar" aria-hidden="true"><i style={{ width: `${n.ratio}%` }}><span>{n.ratio}%</span></i></span>
-    </li>)}</ul>
-    <p className="ex-room-rx-base">+ {recipeBase(recipe)} <em>{recipe.baseMl}ml</em></p>
-  </section>
-}
-
-/** ROOM! 블렌딩 대기 — 일부러 30초(2026-12-08 사용자: 「로딩이 의도적으로 30초쯤」). AI 가 늦으면 끝날 때까지 97%에서 기다린다 */
-const ROOM_WAIT_MS = 30_000
 const ROOM_WAIT_VIDEO = '/assets/kiosk-expansion/housing/housing-wait-blend.mp4'
 const ROOM_WAIT_POSTER = '/assets/kiosk-expansion/housing/housing-wait-blend-portrait.webp'
-const ROOM_WAIT_STEPS: [number, string][] = [[0, '고른 답을 읽는 중'], [7_000, '향료 30종을 맡아 보는 중'], [16_000, '어울리는 두 가지를 고르는 중'], [24_000, '비율을 맞추는 중']]
 
 /** ROOM! 블렌딩 대기 화면 — 비커에 향 방울이 떨어지는 반복 영상(Wan 3.0, 처음 = 끝 프레임이라 이음매 없음)을 화면 가득, 아래 제목 · 단계 · 진행 막대 */
 function RoomWait({ art, ready, onDone, onSkip }: { art: AiWaitArt; ready: boolean; onDone: () => void; onSkip: () => void }) {
@@ -91,7 +76,6 @@ function RoomWait({ art, ready, onDone, onSkip }: { art: AiWaitArt; ready: boole
   </ExpansionFrame>
 }
 
-const answered = (q: Question, value: Answers[string] | undefined) => q.type === 'multi' ? Array.isArray(value) && value.length > 0 : typeof value === 'string' && value !== ''
 
 /** 향 처방·성향 향수 공통 — 시작 → 문항(한 화면에 하나) → AI 분석·블렌딩 → 결과(조향 레시피) */
 function QuizMode({ id, questions, start, build, request, resultTitle, art, wait }: {
@@ -164,17 +148,13 @@ function QuizMode({ id, questions, start, build, request, resultTitle, art, wait
 export function ScentMode() {
   return <QuizMode
     id="housing-scent"
-    questions={SCENT_QUESTIONS.map((q) => ({ key: q.key, title: q.title, note: q.note, type: q.multi ? 'multi' : 'single', max: q.multi, required: true, options: q.options.map(({ id, label, note }) => ({ id, label, note })) }))}
+    questions={ROOM_QUESTIONS}
     resultTitle="우리 집 향"
     art={(question, option) => choiceArt('scent', question, option)}
     wait={{ src: WAIT_ART.scent, title: '우리 집에 맞는 향을 블렌딩하고 있어요', sub: '향료 30종 중 둘을 골라 비율을 맞추는 중 · 보통 5~10초', skip: '기다리지 않고 기본 레시피 보기' }}
     start={{ headline: '우리 집에 꼭 맞는 향을 처방해 드려요', description: '사는 집과 햇빛, 작은 고민, 원하는 분위기를 알려 주시면 AI가 향료 30종 중 둘을 골라 우리 집 조향 레시피를 짜 드려요. 사진은 찍지 않아요.', steps: ['질문 일곱 개', 'AI 블렌딩', '레시피 인쇄'] }}
-    request={(answers) => ({ answers: scentSummary(answers), candidates: [], context: '손님의 주거 환경에 맞춘 홈 프래그런스 블렌드를 짠다. 결과는 조향 레시피 영수증으로 인쇄된다.', recipe: { prefer: preferIds(scentRanked(answers)) } })}
-    build={(answers, analysis) => {
-      const recipe = analysis?.recipe ? toRecipe(analysis.recipe, true, 'roomSpray') : scentRuleRecipe(answers)
-      const result = scentResult(answers, recipe)
-      return analysis ? applyAiAnalysis(result, analysis) : result
-    }}
+    request={roomRequest}
+    build={roomBuild}
   />
 }
 
@@ -253,6 +233,10 @@ export function HomeMode() {
   </ExpansionFrame>
 }
 
+// ROOM! 영상판(&lab=video, 2026-12-09) — 조향사 하린이 새 집을 돌며 같은 문항 · AI · 레시피를 영상 위에서(room-video/RoomVideo). 기본 화면은 그대로
+const RoomVideo = dynamic(() => import('./room-video/RoomVideo'), { ssr: false })
+const videoLab = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('lab') === 'video'
+
 export default function HousingModes({ id }: { id: HousingId }) {
-  return id === 'housing-scent' ? <ScentMode /> : id === 'housing-mate' ? <MateMode /> : <HomeMode />
+  return id === 'housing-scent' ? (videoLab() ? <RoomVideo /> : <ScentMode />) : id === 'housing-mate' ? <MateMode /> : <HomeMode />
 }
