@@ -150,18 +150,32 @@ function useVoice(mute: boolean) {
     /** 지금 말하는 중인가 — 이어 붙이기(add)가 끊지 않고 뒤에 잇는다 */
     let busy = false
     const known = (k: string) => Boolean(LINES[k] ?? NARRATION_LINES[k])
+    /** 책 문장 칠하기 — 결과 책 읽어 주기(r-…)는 말하는 문장을 책에서 금빛으로(robot-say.ts). 다른 말 · 멈춤이면 지운다 */
+    let marked: string | null = null
+    const mark = (key: string | null) => {
+      marked = key
+      document.querySelectorAll('.rb-saying').forEach((e) => e.classList.remove('rb-saying'))
+      if (!key?.startsWith('r-')) return
+      // 넘기는 중이면 새 펼침이 아직 안 그려졌을 수 있어 — 못 찾으면 조금 뒤 다시
+      const paint = () => { if (marked !== key) return 0; const found = document.querySelectorAll(`.rb-book [data-say="${key}"]`); found.forEach((e) => e.classList.add('rb-saying')); return found.length }
+      if (!paint()) [450, 1100].forEach((ms) => window.setTimeout(() => { if (!document.querySelector('.rb-saying')) paint() }, ms))
+    }
     const next = (mine: number) => {
       if (mine !== turn) return
       const key = queue.shift()
+      mark(key ?? null)
       if (!key) { busy = false; setTalking(false); return }
       busy = true
       const text = LINES[key] ?? NARRATION_LINES[key]
       setLine({ key, text, n: ++seq })
       audio ??= new Audio()
       audio.src = `${BASE}/voice/${key}.mp3`
-      audio.onended = () => next(mine)
+      // 책 문장 사이는 숨 한 번(녹음은 앞뒤 무음을 잘라 두었다)
+      audio.onended = () => { if (key.startsWith('r-') && queue[0]?.startsWith('r-')) window.setTimeout(() => next(mine), 320); else next(mine) }
       // 소리를 못 받으면 · 자동재생이 막히면(첫 터치 전) 자막만 — 말하는 만큼 입을 움직인 뒤 다음 줄
-      const silent = () => window.setTimeout(() => next(mine), Math.max(1600, text.length * 110))
+      // onerror 와 play() 거절이 함께 올 수 있어 한 번만(두 번 넘기면 한 줄씩 건너뛰었다)
+      let fell = false
+      const silent = () => { if (fell) return; fell = true; window.setTimeout(() => next(mine), Math.max(1600, text.length * 110)) }
       audio.onerror = silent
       setTalking(true)
       audio.play().catch(silent)
@@ -171,7 +185,7 @@ function useVoice(mute: boolean) {
       say,
       /** 하던 말 뒤에 잇는다(말이 없으면 바로) — 결과 책 첫 펼침 설명을 「…나왔어요!」 인사 뒤에 */
       add(keys: string[]) { if (!busy) say(keys); else queue.push(...keys.filter(known)) },
-      stop() { audio?.pause(); queue = []; busy = false; turn++ },
+      stop() { audio?.pause(); queue = []; busy = false; turn++; mark(null) },
     }
   }, [])
   useEffect(() => {
@@ -321,7 +335,8 @@ export function RobotStage({ kind, step, mute, wakes, cue, seen = null }: {
         <Mouth talking={talking} cx={mouthX} />
       </svg>
       {medal && <div className="rb-medal"><b>{medal.hanja}</b><span>{medal.name}</span></div>}
-      {line && <p key={line.n} className="rb-say" data-at={at}>{line.text}</p>}
+      {/* 결과 책 읽어 주기는 책에 적힌 문장을 칠하므로 자막을 따로 띄우지 않는다 */}
+      {line && !line.key.startsWith('r-') && <p key={line.n} className="rb-say" data-at={at}>{line.text}</p>}
       {step === 'generating' && kind === 'saju' && <WaitClock />}
     </div>
   )

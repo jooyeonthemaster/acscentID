@@ -336,3 +336,13 @@
 /* 금박 테 안쪽(배경 그림 기준 x 33~1246 · y 30~688)에 모두 들게 — 관상 패 · 굴림판 · 만드는 중/받기 책 · 결과 책이 바닥 테에 걸쳤다(2026-12-09 사용자 지적).
    바닥에 붙는 것은 bottom 40px 이상(아래 끝 ≤ 680) */
 .pg.pg[data-robot] .pg-body .pg-split { padding: 6px 40px 40px 28px; }
+
+/* 객관적인 풀이(2026-12-09) — 사주 「타고난 기운」 쪽 · 약점 · 조심할 점 줄(먹빛 남색) */
+.rb-nature-image { display: flex; align-items: baseline; gap: 14px; margin: 4px 0 14px; }
+.rb-nature-image b { font-family: 'nh-hanja', 'Noto Serif KR', serif; font-weight: 400; font-size: 64px; line-height: 1; color: var(--book-accent, #27346f); }
+.rb-nature-image span { font-size: 20px; color: #3a2b1e; }
+.rb-facts > div[data-minus] dt { color: #7a5a3a; }
+
+/* 결과 책 읽어 주기 — 로봇이 지금 말하는 문장(화면에 적힌 그대로)을 금빛 형광으로 칠한다(robot-stage.tsx mark · robot-say.ts, 2026-12-09) */
+.pg.pg.pg.pg[data-robot] .rb-book [data-say] { border-radius: 3px; transition: background-color 0.25s ease, box-shadow 0.25s ease; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.pg.pg.pg.pg[data-robot] .rb-book [data-say].rb-saying { background-color: rgba(232, 186, 82, 0.32); box-shadow: 0 0 0 3px rgba(232, 186, 82, 0.32); }

@@ -13,6 +13,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { OFFICES, type FaceReport, type OfficeId, type Verdict } from '@/lib/booth/programs/face-reading'
 import type { ChartGeometry } from './face-chart'
 import { FaceZoom, type ZoomPart } from './FaceChart'
+import { sayKey } from './robot-say'
 import { PanelHead, Split } from './ui'
 
 export interface FaceResultData {
@@ -27,7 +28,7 @@ export interface FaceResultData {
 
 /** 문장마다 한 줄씩 — 온점(. ? !) 뒤에서 줄을 바꾼다(2026-12-08 사용자 지시: 읽기 쉽게). 숫자 속 점(1.66)은 뒤에 빈칸이 없어 그대로 */
 function Lines({ text }: { text: string }) {
-  return <>{text.split(/(?<=[.?!])\s+/).filter(Boolean).map((line, i) => <span key={i} className="pg-face-line">{line}</span>)}</>
+  return <>{text.split(/(?<=[.?!])\s+/).filter(Boolean).map((line, i) => <span key={i} className="pg-face-line" data-say={sayKey(line)}>{line}</span>)}</>
 }
 
 const NUM = ['一', '二', '三', '四', '五', '六'] as const
@@ -35,12 +36,13 @@ export const FACE_RESULT_PAGES = 6
 /** 쪽마다 족자 · 확대 그림에 그릴 부위(ReadingFlow 가 같은 표를 쓴다) */
 export const FACE_PAGE_PART = ['face', 'brow', 'eye', 'nose', 'mouth', 'all'] as const
 
-/** 잘 맞는 일 · 새해 한마디 */
-function More({ plus, tip }: { plus?: string; tip?: string }) {
-  if (!plus && !tip) return null
+/** 잘 맞는 일 · 아쉬운 점 · 새해 한마디(아쉬운 점은 2026-12-09 사용자 지시: 좋은 말만 하지 말고 객관적으로) */
+function More({ plus, minus, tip }: { plus?: string; minus?: string; tip?: string }) {
+  if (!plus && !minus && !tip) return null
   return (
     <dl className="pg-face-more">
       {plus && <div><dt>잘 맞는 일</dt><dd>{plus}</dd></div>}
+      {minus && <div data-minus=""><dt>아쉬운 점</dt><dd data-say={sayKey(minus)}>{minus}</dd></div>}
       {tip && <div><dt>새해 한마디</dt><dd>{tip}</dd></div>}
     </dl>
   )
@@ -61,7 +63,7 @@ function Part({ office, v, hero, classic = false }: { office: OfficeId | keyof t
       {v.observe && <p className="pg-face-observe">잰 값 · {v.observe}</p>}
       {classic && v.classic && <p className="pg-face-classic">「{v.classic.text}」</p>}
       <p className="pg-face-read"><Lines text={v.reading} /></p>
-      <More plus={v.plus} tip={v.tip} />
+      <More plus={v.plus} minus={v.minus} tip={v.tip} />
     </section>
   )
 }
@@ -70,7 +72,7 @@ function Part({ office, v, hero, classic = false }: { office: OfficeId | keyof t
  *  zoom: 잰 부위 확대 그림을 쪽에 넣는다(영상판은 족자에 그리므로 data.scroll 이 있으면 뺀다 — 로봇판 책은 늘 넣는다) */
 export function facePage(data: FaceResultData, page: number, { zoom: withZoom = !data.scroll, portrait, only }: {
   zoom?: boolean
-  /** 로봇판 책 — 부위가 둘인 쪽(一 얼굴 바탕 · 삼정, 二 눈썹 · 미간, 三 눈 · 귀)을 하나씩: 0 = 앞 부위, 1 = 뒤 부위(서서 읽기 좋게 글을 크게, 2026-12-09 검토 R1-11) */
+  /** 로봇판 책 — 부위가 둘인 쪽(一 얼굴 바탕 · 삼정, 二 눈썹 · 미간, 三 눈 · 귀, 四 코 · 인중, 五 입 · 턱)을 하나씩: 0 = 앞 부위, 1 = 뒤 부위(서서 읽기 좋게 글을 크게, 2026-12-09 검토 R1-11 · 아쉬운 점이 들어가 四 · 五도 나눔) */
   only?: 0 | 1
   /** 로봇판 책 — 합성한 동양풍 초상. 그 그림에서 얼굴을 찾았으면(data.scroll) 확대 그림을 초상에서 잘라 보인다(못 찾으면 찍은 사진) */
   portrait?: string
@@ -88,7 +90,7 @@ export function facePage(data: FaceResultData, page: number, { zoom: withZoom = 
         {only !== 1 && <section className="pg-face-part">
           <header><i>{r.shape.zi}字面</i><span>얼굴 바탕 · 五行</span><b>{r.shape.wx}形<small>{r.shape.ko}</small></b></header>
           <p className="pg-face-read"><Lines text={r.shape.reading} /></p>
-          <More plus={r.shape.plus} tip={r.shape.tip} />
+          <More plus={r.shape.plus} minus={r.shape.minus} tip={r.shape.tip} />
         </section>}
         {only !== 0 && <section className="pg-face-part">
           <header><i>三停</i><span>하늘 · 사람 · 땅</span><b>{r.sanTing.upper != null ? `${r.sanTing.upper} : ` : ''}{r.sanTing.middle} : {r.sanTing.lower}</b></header>
@@ -107,13 +109,13 @@ export function facePage(data: FaceResultData, page: number, { zoom: withZoom = 
       </>}
       {page === 3 && <>
         {zoom('nose')}
-        {P('nose')}
-        {r.philtrum && <Part office="philtrum" v={r.philtrum} />}
+        {only !== 1 && P('nose')}
+        {only !== 0 && r.philtrum && <Part office="philtrum" v={r.philtrum} />}
       </>}
       {page === 4 && <>
         {zoom('mouth')}
-        {P('mouth')}
-        {r.chin && <Part office="chin" v={r.chin} />}
+        {only !== 1 && P('mouth')}
+        {only !== 0 && r.chin && <Part office="chin" v={r.chin} />}
       </>}
       {page === 5 && <>
         <div className="pg-reading-story">
@@ -124,6 +126,7 @@ export function facePage(data: FaceResultData, page: number, { zoom: withZoom = 
         <p className="pg-face-sum"><Lines text={r.hero.reading.split(/(?<=[.?!])\s+/).filter(Boolean).slice(-1)[0]?.replace(/^그래서\s+/, '') ?? r.hero.reading} /></p>
         <dl className="pg-face-rows">
           <div><dt>{r.palace.hanja}</dt><dd><Lines text={r.palace.reading} /><em className="pg-face-line">{r.palace.advice}</em></dd></div>
+          {r.weak && <div data-minus=""><dt>短處</dt><dd><span className="pg-face-line">아쉬운 자리 · {r.weak.part} — {r.weak.name}</span><span className="pg-face-line" data-say={sayKey(r.weak.minus)}>{r.weak.minus}</span></dd></div>}
           {r.liuNian && <div><dt>流年</dt><dd><Lines text={r.liuNian.line} /></dd></div>}
           {r.qiSe && <div><dt>{r.qiSe.hanja}</dt><dd><Lines text={r.qiSe.reading} /><em className="pg-face-line">{r.qiSe.advice}</em></dd></div>}
           <div><dt>行運</dt><dd>행운의 색 {r.lucky.color} · 행운의 물건 {r.lucky.item}</dd></div>
@@ -132,9 +135,22 @@ export function facePage(data: FaceResultData, page: number, { zoom: withZoom = 
   </>
   return {
     className: `pg-result pg-reading-result pg-reading-simple pg-face-result pg-face-page pg-face-page--${page}`,
-    title: `${NUM[page]}. ${only != null && page <= 2 ? [['얼굴 바탕', '삼정'], ['눈썹', '미간'], ['눈', '귀']][page][only] : titles[page]}`,
+    title: `${NUM[page]}. ${only != null && page <= 4 ? [['얼굴 바탕', '삼정'], ['눈썹', '미간'], ['눈', '귀'], ['코', '인중'], ['입', '턱']][page][only] : titles[page]}`,
     eyebrow: `관상 풀이 ${page + 1} / ${FACE_RESULT_PAGES} · 얼굴 ${r.measured}곳을 재어 봤어요`,
     body,
+  }
+}
+
+/** 쪽 하나에 들게 — 줄 간격 · 여백부터 data-tight 1~3 으로 좁히고, 그래도 넘치면(영상판은 글씨가 커서) 단추 줄만 빼고 0.8 까지 줄인다. 자르지 않는다(손금도 쓴다) */
+export function fitPanel(panel: HTMLElement) {
+  const kids = [...panel.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !c.classList.contains('pg-actions'))
+  delete panel.dataset.tight
+  kids.forEach((k) => k.style.removeProperty('zoom'))
+  for (let level = 1; level <= 3 && panel.scrollHeight > panel.clientHeight + 1; level++) panel.dataset.tight = String(level)
+  let zoom = 1
+  for (let i = 0; i < 6 && panel.scrollHeight > panel.clientHeight + 1 && zoom > 0.8; i++) {
+    zoom = Math.max(0.8, zoom * (panel.clientHeight / panel.scrollHeight) - 0.01)
+    kids.forEach((k) => k.style.setProperty('zoom', zoom.toFixed(3)))
   }
 }
 
@@ -152,10 +168,7 @@ export function FaceResultPages({ data, page, setPage, preview, onHome, onPrint 
   useLayoutEffect(() => {
     const panel = navRef.current?.closest<HTMLElement>('.pg-panel')
     if (!panel) return
-    const fit = () => {
-      delete panel.dataset.tight
-      for (let level = 1; level <= 3 && panel.scrollHeight > panel.clientHeight + 1; level++) panel.dataset.tight = String(level)
-    }
+    const fit = () => fitPanel(panel)
     fit()
     document.fonts?.ready.then(fit)
   }, [page, data])

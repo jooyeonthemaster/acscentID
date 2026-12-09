@@ -1,69 +1,56 @@
-// 로봇판 결과 책 읽어 주기(2026-12-09 사용자 지시: 결과를 펼쳐 볼 때 음성으로 간략히 설명) — 펼침마다 왼쪽 쪽 한 줄 → 오른쪽 쪽 한 줄.
-// 말은 미리 녹음한 줄(robot-narration.json = 녹음 원고, public/assets/booth-programs/robot/voice/<키>.mp3)을 결과에 맞게 고른다 — 매번 생성하지 않는다
-// (발음을 받아쓰기로 미리 확인 · 넘기자마자 바로 · 현장 인터넷과 무관). 원고 · 녹음 도구: design-review/robot-booth-mockup/voice(narration.md · make.mjs).
-// 말하는 이는 로봇, 듣는 이는 손님 — 손님은 「손님」, 높임말.
+// 로봇판 결과 책 읽어 주기(2026-12-09 사용자 지시: 결과를 펼쳐 볼 때 음성으로 설명) — 펼침마다 왼쪽 쪽 → 오른쪽 쪽.
+// 같은 날 두 번 고침: 「좋은 말만 하지 말고 객관적으로」 → 강점과 아쉬운 점을 함께, 「읽어 주는 말과 화면 글이 달라 이상하다」 → 책에 적힌 문장을 그대로(robot-say.ts).
+// 쪽마다 읽는 것: 풀이의 첫 문장(생김새) · 「그래서 …」(뜻) · 「다만 …」, 그리고 「아쉬운 점」 줄. 말하는 동안 그 문장을 책에서 칠한다.
+// 녹음은 미리(robot-narration.json = 녹음 원고, public/assets/booth-programs/robot/voice/<열쇠>.mp3) — 녹음이 없는 문장(AI 가 쓴 이야기 · 한자 이름이 낀 문장)은 건너뛴다.
 
-import type { FaceReport } from '@/lib/booth/programs/face-reading'
+import type { FaceReport, Verdict } from '@/lib/booth/programs/face-reading'
 import type { PalmReport } from '@/lib/booth/programs/palm-reading'
-import type { SajuView } from '@/lib/booth/programs/reading'
+import { sajuNatureOf, sajuYearOf, type SajuView } from '@/lib/booth/programs/reading'
 import NARRATION from './robot-narration.json'
+import { readOf, sayKey, sayList } from './robot-say'
 
-/** 녹음 키 → 말(자막 · 소리 길이 어림에 쓴다) */
+/** 녹음 열쇠 → 말(녹음 원고) */
 export const NARRATION_LINES: Record<string, string> = NARRATION
 
-const pick = (table: Record<string, string>, label: string | undefined, prefix: string) => {
-  const k = label != null ? table[label] : undefined
-  return k ? `${prefix}${k}` : null
+/** 쪽 열쇠(ReadingFlow bookPages 의 key) → 그 쪽에서 읽을 문장(화면에 적힌 그대로) */
+export type PageSay = Record<string, string[]>
+
+/** 문장들 → 녹음이 있는 열쇠만 */
+export const sayKeys = (texts: string[] | undefined) => (texts ?? []).map(sayKey).filter((k) => k in NARRATION_LINES)
+
+/** 부위 한 칸 — 풀이(첫 문장 · 그래서 · 다만) + 아쉬운 점 */
+const part = (v: Pick<Verdict, 'reading' | 'minus'> | null | undefined) => (v ? sayList(readOf(v.reading), v.minus) : [])
+
+/** 사주 책 — 二 타고난 기운(강점 · 약점) · 三 새해(올해의 흐름 · 조심할 점). 一 원국은 표라 읽지 않는다 */
+export function sajuSay(v: SajuView): PageSay {
+  const nature = sajuNatureOf(v.dayMaster.gan), year = sajuYearOf(v.sipseong)
+  return {
+    nature: sayList(nature.good, nature.weak),
+    story: sayList(year.line, year.caution.replace(/^다만\s*/, '')),
+  }
 }
 
-const GAN: Record<string, string> = { 갑: 'gap', 을: 'eul', 병: 'byeong', 정: 'jeong', 무: 'mu', 기: 'gi', 경: 'gyeong', 신: 'sin', 임: 'im', 계: 'gye' }
-const ELEMENT: Record<string, string> = { 목: 'wood', 화: 'fire', 토: 'earth', 금: 'metal', 수: 'water' }
-const SIPSEONG: Record<string, string> = {
-  비견: 'bigyeon', 겁재: 'geopjae', 식신: 'siksin', 상관: 'sanggwan', 편재: 'pyeonjae', 정재: 'jeongjae', 편관: 'pyeongwan', 정관: 'jeonggwan', 편인: 'pyeonin', 정인: 'jeongin',
-}
-const SHAPE: Record<string, string> = { 申: 'shen', 甲: 'jia', 由: 'you', 田: 'tian', 圓: 'yuan', 目: 'mu', 同: 'tong' }
-const TING: Record<string, string> = { 上停: 'upper', 中停: 'middle', 下停: 'lower', 均: 'even' }
-// 생김새 갈래 — 이름 붙은 유형은 원전 한자(type.hanja), 유형이 없는 것은 label 로 찾는다(label 은 유형이 있으면 「짧고 빼어난 눈썹」 같은 우리말 이름이 된다)
-const BROW: Record<string, string> = { 劍眉: 'sword', 新月眉: 'moon', 一字眉: 'line', 清秀眉: 'long', 臥蠶眉: 'silk', 短促秀眉: 'short', 輕清眉: 'light' }
-const YINTANG: Record<string, string> = { '넉넉히 열린 인당': 'wide', '단정히 모인 인당': 'narrow', '고르게 열린 인당': 'even' }
-const EYE: Record<string, string> = { 鳳眼: 'phoenix', 睡鳳眼: 'sleepy', 龍眼: 'dragon', 牛眼: 'ox', 瑞鳳眼: 'lucky', 象眼: 'elephant', 鵲眼: 'magpie', 鶴眼: 'crane' }
-const EAR: Record<string, string> = { 귀: 'none', 貼腦耳: 'hidden', '감춰진 귀': 'hidden', '높이 솟은 귀': 'high', '구슬 드리운 귀': 'lobe', '제자리에 앉은 귀': 'even' }
-const NOSE: Record<string, string> = { 胡羊鼻: 'ram', 牛鼻: 'ox', 截筒鼻: 'tube', 鹿鼻: 'deer', 虎鼻: 'tiger' }
-const MOUTH: Record<string, string> = { 仰月口: 'moon', 虎口: 'tiger', 牛口: 'ox', 方口: 'square', '작고 단정한 입': 'small', '곧게 다문 입': 'closed', 四字口: 'four', '웃는 입': 'smile' }
-/** 이름 붙은 유형이면 원전 한자, 아니면 label */
-const idOf = (v: { type?: { hanja: string }; label: string }) => v.type?.hanja ?? v.label
-
-const clean = (spreads: (string | null)[][]) => spreads.map((keys) => keys.filter((k): k is string => k != null && k in NARRATION_LINES))
-
-/** 사주 책(표지 + 一 원국 / 二 새해 이야기 + 카드) */
-export function sajuNarration(v: SajuView): string[][] {
-  return clean([
-    [pick(GAN, v.dayMaster.gan, 'n-saju-dm-'), pick(ELEMENT, v.yongsin, 'n-saju-ys-')],
-    [pick(SIPSEONG, v.sipseong, 'n-saju-yr-'), 'n-saju-card'],
-  ])
+/** 관상 책 — 쪽 열쇠는 face-<쪽>-<0 | 1 | all>(부위가 둘인 쪽은 부위 하나에 한 쪽). 종합은 맺는 문장 · 고른 궁 · 아쉬운 자리 */
+export function faceSay(r: FaceReport): PageSay {
+  const sum = r.hero.reading.split(/(?<=[.?!])\s+/).filter(Boolean).slice(-1)[0]?.replace(/^그래서\s+/, '')
+  return {
+    'face-0-0': sayList(readOf(r.shape.reading), r.shape.minus),
+    'face-0-1': readOf(r.sanTing.reading),
+    'face-1-0': part(r.offices.brow), 'face-1-1': part(r.yintang),
+    'face-2-0': part(r.offices.eye), 'face-2-1': part(r.offices.ear),
+    'face-3-0': part(r.offices.nose), 'face-3-all': part(r.offices.nose), 'face-3-1': part(r.philtrum),
+    'face-4-0': part(r.offices.mouth), 'face-4-all': part(r.offices.mouth), 'face-4-1': part(r.chin),
+    'face-5-all': sayList(sum, readOf(r.palace.reading), r.weak?.minus),
+  }
 }
 
-/** 관상 책 — 펼침 차례는 ReadingFlow bookPages(표지 · 一 바탕 / 一 삼정 · 二 눈썹 / 二 미간 · 三 눈 / 三 귀 · 四 코 / 五 입 · 六 종합 / 七 감정서) */
-export function faceNarration(r: FaceReport): string[][] {
-  return clean([
-    [`n-face-hero-${r.hero.office}`, pick(SHAPE, r.shape.zi, 'n-face-shape-')],
-    [pick(TING, r.sanTing.strongest, 'n-face-ting-'), pick(BROW, idOf(r.offices.brow), 'n-face-brow-')],
-    [pick(YINTANG, r.yintang.label, 'n-face-yintang-'), pick(EYE, idOf(r.offices.eye), 'n-face-eye-')],
-    [pick(EAR, idOf(r.offices.ear), 'n-face-ear-'), pick(NOSE, idOf(r.offices.nose), 'n-face-nose-')],
-    [pick(MOUTH, idOf(r.offices.mouth), 'n-face-mouth-'), r.palace ? `n-face-palace-${r.palace.id}-${r.palace.tone ?? 'M'}` : null],
-    ['n-face-card'],
-  ])
-}
-
-/** 손금 책 — 표지 · 一 손 모양 / 二 엄지 · 三 검지와 약지 / 四 새끼 · 五 생명선 / 六 두뇌선 · 七 감정선 / 八 운명선 · 九 종합 / 十 감정서 */
-export function palmNarration(r: PalmReport): string[][] {
-  const n = (key: string | undefined) => (key ? `n-palm-${key}` : null)
-  return clean([
-    [`n-palm-hero-${r.hero.line}`, n(r.shape.key)],
-    [n(r.fingers.thumb.key), n(r.fingers.indexRing.key)],
-    [n(r.fingers.little.key), n(r.lines.life.key)],
-    [n(r.lines.head.key), n(r.lines.heart.key)],
-    [n(r.lines.fate.key), r.closing.startsWith('세 큰 줄') ? 'n-palm-sum-clear' : 'n-palm-sum'],
-    ['n-palm-card'],
-  ])
+/** 손금 책 — palm-0 손 모양 … palm-7 운명선(풀이 + 아쉬운 점) · palm-8 종합(맺는 문장 · 아쉬운 자리) */
+export function palmSay(r: PalmReport): PageSay {
+  const hero = r.hero.reading.split(/(?<=[.!?])\s+/).filter(Boolean)
+  const sum = (hero[r.hero.line === 'head' ? 2 : hero.length - 1] ?? r.hero.reading).replace(/^그래서\s+/, '')
+  return {
+    'palm-0': part(r.shape), 'palm-1': part(r.fingers.thumb), 'palm-2': part(r.fingers.indexRing), 'palm-3': part(r.fingers.little),
+    'palm-4': part(r.lines.life), 'palm-5': part(r.lines.head), 'palm-6': part(r.lines.heart), 'palm-7': part(r.lines.fate),
+    'palm-8': sayList(sum, r.weak.minus),
+  }
 }

@@ -5,7 +5,8 @@
 //   - 판정은 이 표가 한다(같은 손 → 같은 풀이). AI 는 쓰지 않는다.
 //   - 이름 · 원문은 원전 그대로(CLASSIC 표 — 원문을 확인한 것만), 지금 말은 사람이 미리 쓴 해요체 세 문장 + 잘 맞는 일 · 새해 한마디(관상과 같은 결).
 //   - 수명 · 질병 · 혼인 횟수 · 자녀 · 죽음 · 성별 풀이는 쓰지 않는다. 생명선 길이로 수명을 말하지 않는다(실측 연구로 뒷받침되지 않는다).
-//   - 운명선이 없는 손은 흔하다 — 「없다」를 나쁘게 말하지 않는다.
+//   - 운명선이 없는 손은 흔하다 — 「없다」를 나쁘게만 말하지 않는다(아쉬운 점은 말한다).
+//   - 좋은 말만 하지 않는다(2026-12-09 사용자 지시: 객관적으로) — 칸마다 아쉬운 점(minus) 한 줄, 원전 · 서양 책이 약하게 보는 손(weak)은 풀이에서도 약하다고 말한다.
 // 계산만(DOM · 네트워크 없음) — 화면 · 서버 · 시험이 같이 쓴다.
 
 import type { PalmMeasure, PalmValues } from './palm-measure'
@@ -57,6 +58,10 @@ export interface PalmVerdict {
   plus: string
   /** 새해 한마디 — 카드 한 줄은 이 첫 문장 */
   tip: string
+  /** 아쉬운 점 — 그 손 · 줄의 약한 면 */
+  minus: string
+  /** 약하게 보는 손(종합 「아쉬운 자리」를 고른다) */
+  weak?: boolean
   /** 주인공 고르기 — 분포 끝에 가까울수록(0~1) */
   strength: number
 }
@@ -112,21 +117,22 @@ export interface HandShape {
   reading: string
   plus: string
   tip: string
+  minus: string
 }
 
-const SHAPES: Record<Element, { wx: WuXing; hanja: string; western: string; reading: string; plus: string; tip: string; classic?: Classic }> = {
+const SHAPES: Record<Element, { wx: WuXing; hanja: string; western: string; reading: string; plus: string; tip: string; minus: string; classic?: Classic }> = {
   earth: { wx: '土', hanja: '地', western: '서양 손금에서는 네모난 손바닥에 짧은 손가락을 「땅의 손」이라 해요. 손으로 직접 해내는 실속형이에요.',
     reading: '손바닥이 네모나고 손가락이 짧은 편이에요. 손 모양은 타고난 바탕을 보는데, 이런 손은 몸으로 부딪치며 배우는 실속형이라고 봐요. 그래서 오래 고민하기보다 직접 해 보면서 답을 찾아요.',
-    plus: '요리 · 만들기 · 현장 일처럼 손으로 결과를 내는 일', tip: '계획만 세우지 말고 작은 것 하나라도 직접 만들어 보세요.' },
+    plus: '요리 · 만들기 · 현장 일처럼 손으로 결과를 내는 일', tip: '계획만 세우지 말고 작은 것 하나라도 직접 만들어 보세요.', minus: '생각보다 손이 먼저 가서, 계획 없이 덤볐다가 다시 하는 일이 생겨요.' },
   air: { wx: '金', hanja: '風', classic: CLASSIC['shape-air'], western: '서양 손금에서는 네모난 손바닥에 긴 손가락을 「바람의 손」이라 해요. 생각을 말과 글로 잘 옮기는 손이에요.',
     reading: '손바닥은 네모나고 손가락은 긴 편이에요. 손 모양은 타고난 바탕을 보는데, 이런 손은 생각을 정리하는 힘이 좋다고 봐요. 그래서 머릿속 생각을 말이나 글로 잘 풀어내요.',
-    plus: '기획 · 글쓰기 · 강의처럼 생각을 말과 글로 옮기는 일', tip: '새해에는 글을 쓰거나 발표할 기회를 놓치지 마세요.' },
+    plus: '기획 · 글쓰기 · 강의처럼 생각을 말과 글로 옮기는 일', tip: '새해에는 글을 쓰거나 발표할 기회를 놓치지 마세요.', minus: '머리로 따지는 것이 많아 실행이 늦고, 말이 앞선다는 소리를 들을 수 있어요.' },
   fire: { wx: '火', hanja: '火', western: '서양 손금에서는 긴 손바닥에 짧은 손가락을 「불의 손」이라 해요. 먼저 움직여 일을 여는 손이에요.',
     reading: '손바닥은 길고 손가락은 짧은 편이에요. 손 모양은 타고난 바탕을 보는데, 이런 손은 생각보다 몸이 먼저 움직이는 행동파라고 봐요. 그래서 남들이 망설일 때 먼저 일을 시작해요.',
-    plus: '영업 · 창업 · 행사처럼 먼저 움직여야 하는 일', tip: '망설이던 일이 있다면 새해 첫 달에 시작해 보세요.' },
+    plus: '영업 · 창업 · 행사처럼 먼저 움직여야 하는 일', tip: '망설이던 일이 있다면 새해 첫 달에 시작해 보세요.', minus: '시작은 빠르지만 쉽게 싫증 내고, 끝맺음이 약한 편이에요.' },
   water: { wx: '木', hanja: '水', classic: CLASSIC['shape-water'], western: '서양 손금에서는 긴 손바닥에 긴 손가락을 「물의 손」이라 해요. 결을 섬세하게 읽는 손이에요.',
     reading: '손바닥도 길고 손가락도 긴 편이에요. 손 모양은 타고난 바탕을 보는데, 이런 손은 마음이 섬세하고 감각이 예민하다고 봐요. 그래서 남의 기분을 잘 알아차리고 세심하게 챙겨요.',
-    plus: '상담 · 디자인 · 돌봄처럼 섬세한 손길이 필요한 일', tip: '남을 챙기는 만큼 내 마음도 챙기세요. 꼼꼼함이 새해에 인정받아요.' },
+    plus: '상담 · 디자인 · 돌봄처럼 섬세한 손길이 필요한 일', tip: '남을 챙기는 만큼 내 마음도 챙기세요. 꼼꼼함이 새해에 인정받아요.', minus: '예민해서 남의 말에 쉽게 상처받고, 혼자 걱정을 키우기 쉬워요.' },
 }
 
 export function shapeOf(v: PalmValues): HandShape {
@@ -140,9 +146,9 @@ export function shapeOf(v: PalmValues): HandShape {
   if (palm?.bin === 'M' && fing?.bin === 'M' && palm.extreme + fing.extreme < 0.5) {
     return { key: 'shape-even', wx: '水', hanja: '和', ko: '고루 어울린 손', element, why, classic: CLASSIC['shape-even'], western: '서양 손금의 네 가지 손 가운데 두 가지를 고루 가진 손으로 봐요.',
       reading: '손바닥과 손가락 길이가 고르게 어울려요. 손 모양은 타고난 바탕을 보는데, 이런 손은 생각과 행동이 한쪽으로 치우치지 않는다고 봐요. 그래서 성격이 다른 사람들 사이를 잘 이어 줘요.',
-      plus: '조율 · 운영 · 관리처럼 여러 사람을 잇는 일', tip: '새해에는 서로 다른 두 사람을 이어 줄 일이 생겨요. 먼저 나서 보세요.' }
+      plus: '조율 · 운영 · 관리처럼 여러 사람을 잇는 일', tip: '새해에는 서로 다른 두 사람을 이어 줄 일이 생겨요. 먼저 나서 보세요.', minus: '어느 쪽에도 치우치지 않는 만큼, 이것이 내 무기라고 할 만한 것이 흐려지기 쉬워요.' }
   }
-  return { key: `shape-${element}`, wx: s.wx, hanja: s.hanja, ko: ELEMENT_KO[element], element, why, classic: s.classic, western: s.western, reading: s.reading, plus: s.plus, tip: s.tip }
+  return { key: `shape-${element}`, wx: s.wx, hanja: s.hanja, ko: ELEMENT_KO[element], element, why, classic: s.classic, western: s.western, reading: s.reading, plus: s.plus, tip: s.tip, minus: s.minus }
 }
 
 // ───────── 二. 손가락 ─────────
@@ -152,13 +158,13 @@ function thumbOf(v: PalmValues): PalmVerdict {
   const why = [`엄지와 검지 사이 ${v.thumbAngle != null ? Math.round(v.thumbAngle) : '—'}° 벌어짐`, `엄지 길이가 검지의 ${fx(v.thumbLen)}배`]
   if (b?.bin === 'H') return { key: 'thumb-wide', type: '활짝 열린 엄지', why, western: '카이로는 엄지가 넓게 벌어진 손을 「뜻이 홀로 서고 두려움이 없다」고 보았어요.',
     reading: '엄지가 검지에서 활짝 벌어져 있어요. 엄지는 뜻을 세우는 힘을 보는 자리인데, 넓게 벌어진 엄지는 홀로 서는 힘이 강하다고 봐요. 그래서 남의 눈치보다 내 생각대로 밀고 나가요.',
-    plus: '내 이름을 걸고 하는 일 — 자기 사업 · 프리랜서', tip: '처음 만나는 사람에게 먼저 다가가 보세요. 새 길이 열려요.', strength: b.extreme }
+    plus: '내 이름을 걸고 하는 일 — 자기 사업 · 프리랜서', tip: '처음 만나는 사람에게 먼저 다가가 보세요. 새 길이 열려요.', minus: '내 뜻이 강한 만큼 고집이 세고, 남의 조언을 잘 듣지 않기 쉬워요.', strength: b.extreme }
   if (b?.bin === 'L') return { key: 'thumb-close', type: '곁에 붙은 엄지', why, western: '벤험은 엄지를 곁에 붙인 손을 「실용적이고 알뜰하며 신중하다」고 보았어요.',
-    reading: '엄지가 손 옆에 붙어 있어요. 엄지는 뜻을 세우는 힘을 보는 자리인데, 붙은 엄지는 신중하고 알뜰하다고 봐요. 그래서 쉽게 결정하지 않고 돈과 물건을 아껴 써요.',
-    plus: '회계 · 관리 · 살림처럼 꼼꼼히 지키는 일', tip: '급하게 쓰지 말고 모아 두세요. 새해 끝에 든든해요.', strength: b.extreme }
+    reading: '엄지가 손 옆에 붙어 있어요. 엄지는 뜻을 세우는 힘을 보는 자리인데, 붙은 엄지는 신중하지만 스스로 밀고 나가는 힘은 약하다고 봐요. 그래서 쉽게 결정하지 않고 돈과 물건을 아껴 쓰지만, 나설 때를 자주 놓쳐요.',
+    plus: '회계 · 관리 · 살림처럼 꼼꼼히 지키는 일', tip: '급하게 쓰지 말고 모아 두세요. 새해 끝에 든든해요.', minus: '조심성이 지나쳐 기회를 놓치고, 인색하다는 말을 듣기 쉬워요.', weak: true, strength: b.extreme }
   return { key: 'thumb-mid', type: '고르게 벌어진 엄지', why, western: '카이로는 엄지가 길고 알맞게 벌어질수록 뜻이 행동을 이끈다고 보았어요.',
     reading: '엄지가 너무 붙지도 너무 벌어지지도 않았어요. 엄지는 뜻을 세우는 힘을 보는 자리인데, 알맞게 벌어진 엄지는 고집과 양보가 고르다고 봐요. 그래서 남의 말도 듣고 내 뜻도 분명히 말해요.',
-    plus: '회의 · 협상처럼 여러 의견을 모으는 일', tip: '새해 모임에서는 의견을 모으는 역할을 맡아 보세요.', strength: b?.extreme ?? 0 }
+    plus: '회의 · 협상처럼 여러 의견을 모으는 일', tip: '새해 모임에서는 의견을 모으는 역할을 맡아 보세요.', minus: '양쪽을 다 들으려다 결정이 늦어질 때가 있어요.', strength: b?.extreme ?? 0 }
 }
 
 function indexRingOf(v: PalmValues): PalmVerdict {
@@ -167,13 +173,13 @@ function indexRingOf(v: PalmValues): PalmVerdict {
   // 검지 · 약지 비교만 말한다 — 성별 · 호르몬 이야기는 하지 않는다
   if (b?.bin === 'H') return { key: 'index-long', type: '검지가 긴 손', why, western: '카이로는 검지가 긴 손을 「앞에 서서 이끌기를 좋아한다」고 보았어요.',
     reading: '검지가 약지보다 길어요. 검지는 이끄는 힘, 약지는 드러내는 힘을 보는데, 검지가 길면 앞에 서는 힘이 크다고 봐요. 그래서 사람들을 모으고 이끄는 자리가 잘 맞아요.',
-    plus: '팀장 · 반장 · 모임 대표처럼 앞에 서는 일', tip: '누가 대표를 맡아 달라고 하면 새해에는 받아들이세요.', strength: b.extreme }
+    plus: '팀장 · 반장 · 모임 대표처럼 앞에 서는 일', tip: '누가 대표를 맡아 달라고 하면 새해에는 받아들이세요.', minus: '앞에 서려는 마음이 강해, 독선적이라는 말을 듣기 쉬워요.', strength: b.extreme }
   if (b?.bin === 'L') return { key: 'ring-long', type: '약지가 긴 손', why, western: '벤험은 약지가 긴 손을 「예술이나 사업 감각이 앞선다」고 보았어요.',
     reading: '약지가 검지보다 길어요. 검지는 이끄는 힘, 약지는 드러내는 힘을 보는데, 약지가 길면 감각과 표현력이 앞선다고 봐요. 그래서 예쁜 것을 알아보는 눈과 사람을 끄는 재주가 있어요.',
-    plus: '디자인 · 공연 · 장사처럼 솜씨를 보여 주는 일', tip: '새해에는 내 솜씨를 남에게 보여 줄 자리를 만들어 보세요.', strength: b.extreme }
+    plus: '디자인 · 공연 · 장사처럼 솜씨를 보여 주는 일', tip: '새해에는 내 솜씨를 남에게 보여 줄 자리를 만들어 보세요.', minus: '감각을 따르다 보니 충동적으로 쓰거나 모험을 하기 쉬워요.', strength: b.extreme }
   return { key: 'index-even', type: '검지 · 약지가 고른 손', why, classic: CLASSIC['fingers-even'], western: '카이로는 검지와 약지가 같은 손을 「고르게 균형 잡힌 마음」이라 했어요.',
     reading: '검지와 약지 길이가 비슷해요. 검지는 이끄는 힘, 약지는 드러내는 힘을 보는데, 둘이 같으면 두 힘이 고르다고 봐요. 그래서 앞에서 이끌 때와 뒤에서 도울 때를 잘 가려요.',
-    plus: '진행 · 기획 · 운영처럼 여러 역할을 오가는 일', tip: '새해에는 이곳저곳에서 찾는 사람이 많아요. 두루 도와 보세요.', strength: b?.extreme ?? 0 }
+    plus: '진행 · 기획 · 운영처럼 여러 역할을 오가는 일', tip: '새해에는 이곳저곳에서 찾는 사람이 많아요. 두루 도와 보세요.', minus: '두루 잘하는 만큼 한 분야에서 확 튀는 힘은 약한 편이에요.', strength: b?.extreme ?? 0 }
 }
 
 function littleOf(v: PalmValues): PalmVerdict {
@@ -181,13 +187,13 @@ function littleOf(v: PalmValues): PalmVerdict {
   const why = [`새끼 끝이 약지 끝마디 금 높이의 ${v.pinkyReach != null ? Math.round(v.pinkyReach * 100) : '—'}%까지 옴`]
   if (b?.bin === 'H') return { key: 'little-long', type: '긴 새끼손가락', why, western: '카이로는 새끼 끝이 약지 끝마디 금을 넘으면 「말하는 힘」이 있다고 보았어요.',
     reading: '새끼손가락이 길어 약지 끝마디 금을 넘봐요. 새끼손가락은 말하는 힘을 보는 자리인데, 긴 새끼는 말솜씨가 좋다고 봐요. 그래서 조리 있게 말해 남을 잘 설득해요.',
-    plus: '영업 · 상담 · 강의처럼 말로 하는 일', tip: '흥정하거나 부탁할 일은 미루지 말고 새해에 꺼내 보세요.', strength: b.extreme }
+    plus: '영업 · 상담 · 강의처럼 말로 하는 일', tip: '흥정하거나 부탁할 일은 미루지 말고 새해에 꺼내 보세요.', minus: '말솜씨가 좋은 만큼, 말로 넘기려 한다는 오해를 사기 쉬워요.', strength: b.extreme }
   if (b?.bin === 'L') return { key: 'little-short', type: '아담한 새끼손가락', why, western: '새끼 끝이 약지 끝마디 금에 못 미치면 말보다 행동이 앞선다고 봐요.',
-    reading: '새끼손가락이 아담한 편이에요. 새끼손가락은 말하는 힘을 보는 자리인데, 아담한 새끼는 말보다 행동이 앞선다고 봐요. 그래서 말을 아끼는 대신 행동으로 믿음을 줘요.',
-    plus: '현장 · 기술 · 실무처럼 결과로 보여 주는 일', tip: '작은 약속이라도 꼭 지키세요. 새해에 큰 믿음으로 돌아와요.', strength: b.extreme }
+    reading: '새끼손가락이 짧은 편이에요. 새끼손가락은 말하는 힘을 보는 자리인데, 짧은 새끼는 말로 풀어내는 힘이 약하다고 봐요. 그래서 말을 아끼는 대신 행동으로 믿음을 주지만, 할 말을 못 해 손해를 볼 때가 있어요.',
+    plus: '현장 · 기술 · 실무처럼 결과로 보여 주는 일', tip: '작은 약속이라도 꼭 지키세요. 새해에 큰 믿음으로 돌아와요.', minus: '말주변이 약해 내 몫을 제대로 주장하지 못하고 손해를 보기 쉬워요.', weak: true, strength: b.extreme }
   return { key: 'little-mid', type: '고른 새끼손가락', why, western: '새끼 끝이 약지 끝마디 금 언저리면 할 말과 아낄 말을 가린다고 봐요.',
     reading: '새끼손가락 길이가 알맞아요. 새끼손가락은 말하는 힘을 보는 자리인데, 알맞은 새끼는 할 말과 아낄 말을 잘 가린다고 봐요. 그래서 말 한마디로 분위기를 부드럽게 만들어요.',
-    plus: '중재 · 고객 응대처럼 말을 가려 써야 하는 일', tip: '다툼이 생긴 자리가 있으면 새해에는 내가 말로 풀어 보세요.', strength: b?.extreme ?? 0 }
+    plus: '중재 · 고객 응대처럼 말을 가려 써야 하는 일', tip: '다툼이 생긴 자리가 있으면 새해에는 내가 말로 풀어 보세요.', minus: '할 말을 가리다 보니, 꼭 해야 할 쓴소리를 미루기도 해요.', strength: b?.extreme ?? 0 }
 }
 
 // ───────── 三. 세 큰 손금 · 운명선 ─────────
@@ -209,15 +215,15 @@ function heartOf(v: PalmValues): PalmVerdict {
   if (end <= -0.75) return { key: 'heart-jupiter', type: `검지로 뻗은 ${shape} 감정선`, why, classic, strength,
     western: '카이로는 감정선이 검지 아래까지 가면 「정에 한결같고 믿음직하다」고 보았어요.',
     reading: '감정선이 검지 아래까지 길게 뻗었어요. 감정선은 마음을 쓰는 결을 보는 자리인데, 검지까지 가는 선은 정이 한결같다고 봐요. 그래서 한번 좋아한 사람을 오래 아끼고 의리를 지켜요.',
-    plus: '단골 장사 · 상담 · 교육처럼 오래 믿음을 쌓는 일', tip: '오래 알던 사람에게 먼저 연락해 보세요. 새해에 더 가까워져요.' }
+    plus: '단골 장사 · 상담 · 교육처럼 오래 믿음을 쌓는 일', tip: '오래 알던 사람에게 먼저 연락해 보세요. 새해에 더 가까워져요.', minus: '정을 한번 주면 끊지 못해, 맞지 않는 관계에도 오래 매이기 쉬워요.' }
   if (end <= -0.3) return { key: 'heart-between', type: `검지 · 중지 사이로 드는 ${shape} 감정선`, why, classic, strength,
     western: '카이로는 감정선이 검지와 중지 사이로 들면 「차분하지만 아주 깊은 성품」이라 했어요.',
     reading: '감정선이 검지와 중지 사이에서 끝나요. 감정선은 마음을 쓰는 결을 보는 자리인데, 이 자리에서 끝나는 선은 차분하지만 속정이 깊다고 봐요. 그래서 겉으로 드러내지 않아도 주변 사람을 깊이 챙겨요.',
-    plus: '돌봄 · 교육 · 인사처럼 곁에서 오래 돕는 일', tip: '고마운 마음은 새해에 꼭 말로 꺼내 보세요. 사이가 더 단단해져요.' }
+    plus: '돌봄 · 교육 · 인사처럼 곁에서 오래 돕는 일', tip: '고마운 마음은 새해에 꼭 말로 꺼내 보세요. 사이가 더 단단해져요.', minus: '속정을 드러내지 않아, 무심하다는 오해를 사기 쉬워요.' }
   return { key: 'heart-saturn', type: `중지 아래서 맺는 ${shape} 감정선`, why, classic, strength,
     western: '요즘 해설에서는 감정을 앞세우지 않고 실속 있게 다스리는 마음으로 봐요.',
     reading: '감정선이 중지 아래에서 끝나요. 감정선은 마음을 쓰는 결을 보는 자리인데, 이 자리에서 끝나는 선은 감정을 차분히 다스린다고 봐요. 그래서 흔들리는 일이 생겨도 침착하게 따져 봐요.',
-    plus: '관리 · 분석 · 위기 대응처럼 침착함이 필요한 일', tip: '바쁠수록 쉬는 시간을 먼저 정해 두세요. 그 침착함이 오래가요.' }
+    plus: '관리 · 분석 · 위기 대응처럼 침착함이 필요한 일', tip: '바쁠수록 쉬는 시간을 먼저 정해 두세요. 그 침착함이 오래가요.', minus: '감정을 누르다 보니 차갑다는 말을 듣고, 속마음을 털어놓을 곳이 적어요.' }
 }
 
 function headOf(v: PalmValues): PalmVerdict {
@@ -235,15 +241,15 @@ function headOf(v: PalmValues): PalmVerdict {
   if (slope?.bin === 'H') return { key: 'head-moon', type: '손목 쪽으로 흐르는 두뇌선', why, classic: CLASSIC.mind, strength,
     western: '카이로는 손목 쪽으로 기운 두뇌선을 「상상하는 머리」로 보았어요.',
     reading: `두뇌선이 손목 쪽으로 비스듬히 내려가요. 두뇌선은 생각하는 결을 보는 자리인데, 손목 쪽으로 기운 선은 상상력이 풍부하다고 봐요. 그래서 머릿속에 그림을 그리듯 새 생각을 잘 떠올려요.${tail}`,
-    plus: '기획 · 디자인 · 글처럼 새 생각을 내는 일', tip: '떠오른 생각은 바로 메모해 두세요. 새해에 쓸 데가 생겨요.' }
+    plus: '기획 · 디자인 · 글처럼 새 생각을 내는 일', tip: '떠오른 생각은 바로 메모해 두세요. 새해에 쓸 데가 생겨요.', minus: '생각이 꿈쪽으로 흘러 현실 계획이 약하고, 걱정도 상상만큼 커지기 쉬워요.' }
   if (slope?.bin === 'L') return { key: 'head-straight', type: '곧게 가로지르는 두뇌선', why, classic: CLASSIC['head-straight'], strength,
     western: '카이로는 곧게 가로지르는 두뇌선을 「실용적인 머리」로 보았어요.',
     reading: `두뇌선이 손바닥을 곧게 가로질러요. 두뇌선은 생각하는 결을 보는 자리인데, 곧은 선은 현실적이고 셈이 빠르다고 봐요. 그래서 숫자와 사실을 보고 똑 부러지게 판단해요.${tail}`,
-    plus: '재무 · 분석 · 관리처럼 정확함이 필요한 일', tip: '새해 돈 계획은 직접 세워 보세요. 실력이 드러나요.' }
+    plus: '재무 · 분석 · 관리처럼 정확함이 필요한 일', tip: '새해 돈 계획은 직접 세워 보세요. 실력이 드러나요.', minus: '현실만 따지다 보니 융통성이 없다는 말을 듣고, 새로운 방식을 받아들이기 어려워요.' }
   return { key: 'head-gentle', type: len?.bin === 'H' ? '길게 완만한 두뇌선' : '완만히 내려가는 두뇌선', why, classic: CLASSIC.mind, strength,
     western: '카이로의 기준으로는 실용적인 머리와 상상하는 머리의 사이예요.',
     reading: `두뇌선이 완만하게 내려가요. 두뇌선은 생각하는 결을 보는 자리인데, 완만한 선은 따지는 힘과 상상하는 힘을 둘 다 가졌다고 봐요. 그래서 꼼꼼하면서도 새로운 방법을 잘 찾아내요.${tail}`,
-    plus: '연구 · 기획 · 교육처럼 생각을 넓히는 일', tip: '새해에는 공부나 새 기술을 하나 시작해 보세요.' }
+    plus: '연구 · 기획 · 교육처럼 생각을 넓히는 일', tip: '새해에는 공부나 새 기술을 하나 시작해 보세요.', minus: '이것저것 다 살피다가 결정이 늦어질 때가 있어요.' }
 }
 
 function lifeOf(v: PalmValues): PalmVerdict {
@@ -255,15 +261,15 @@ function lifeOf(v: PalmValues): PalmVerdict {
   if (arc?.bin === 'H') return { key: 'life-wide', type: '손바닥 가운데로 크게 휜 생명선', why, classic, strength,
     western: '벤험은 생명선이 넓게 돌면 「따뜻하고 너그러우며 남의 마음을 잘 안다」고 보았어요.',
     reading: '생명선이 손바닥 가운데 쪽으로 크게 휘었어요. 생명선은 기운을 쓰는 결을 보는 자리인데, 크게 휜 선은 활발하고 정이 많다고 봐요. 그래서 사람을 만나고 밖에서 움직일 때 힘이 나요.',
-    plus: '영업 · 행사 · 여행처럼 사람을 많이 만나는 일', tip: '새 모임이나 여행에 나가 보세요. 새해 기회가 거기서 와요.' }
+    plus: '영업 · 행사 · 여행처럼 사람을 많이 만나는 일', tip: '새 모임이나 여행에 나가 보세요. 새해 기회가 거기서 와요.', minus: '밖으로 힘을 많이 쓰는 만큼, 쉬지 않으면 한꺼번에 지쳐요.' }
   if (arc?.bin === 'L') return { key: 'life-close', type: '엄지 곁을 도는 생명선', why, classic, strength,
     western: '엄지 쪽으로 가깝게 도는 선은 힘을 모아 꼭 필요한 데 쓰는 결로 봐요.',
-    reading: '생명선이 엄지 가까이 돌아 내려가요. 생명선은 기운을 쓰는 결을 보는 자리인데, 엄지 곁을 도는 선은 힘을 모아 두었다 쓴다고 봐요. 그래서 한꺼번에 쏟기보다 꼭 필요한 때에 힘을 내요.',
-    plus: '연구 · 기술 · 공부처럼 오래 집중하는 일', tip: '쉬는 날을 먼저 챙기세요. 그래야 새해 끝까지 힘을 내요.' }
+    reading: '생명선이 엄지 가까이 좁게 돌아 내려가요. 생명선은 기운을 쓰는 결을 보는 자리인데, 엄지 곁을 좁게 도는 선은 쓸 수 있는 기운이 넉넉하지 않다고 봐요. 그래서 한꺼번에 쏟기보다 꼭 필요한 때에 힘을 내는 편이에요.',
+    plus: '연구 · 기술 · 공부처럼 오래 집중하는 일', tip: '쉬는 날을 먼저 챙기세요. 그래야 새해 끝까지 힘을 내요.', minus: '기운을 아끼는 결이라 쉽게 지치고, 낯선 자리에 나서기를 꺼리기 쉬워요.', weak: true }
   return { key: 'life-even', type: '고르게 휜 생명선', why, classic, strength,
     western: '알맞게 휘는 선은 밖으로 쓰는 힘과 안으로 모으는 힘이 고른 결로 봐요.',
     reading: '생명선이 알맞게 휘어 엄지 아래를 감싸요. 생명선은 기운을 쓰는 결을 보는 자리인데, 알맞게 휜 선은 쓰는 힘과 모으는 힘이 고르다고 봐요. 그래서 일할 때와 쉴 때의 균형을 잘 잡아요.',
-    plus: '운동 · 공부 · 살림처럼 꾸준함이 쌓이는 일', tip: '새해에는 매일 하는 작은 습관 하나를 정해 보세요.' }
+    plus: '운동 · 공부 · 살림처럼 꾸준함이 쌓이는 일', tip: '새해에는 매일 하는 작은 습관 하나를 정해 보세요.', minus: '무리하지 않는 만큼, 크게 치고 나가야 할 때 한 박자 늦을 수 있어요.' }
 }
 
 function fateOf(v: PalmValues, present: boolean): PalmVerdict {
@@ -273,15 +279,15 @@ function fateOf(v: PalmValues, present: boolean): PalmVerdict {
   if (present && c >= 0.7) return { key: 'fate-clear', type: '곧게 오르는 운명선', why, classic: CLASSIC['fate-clear'], strength: Math.min(1, (c - 0.5) * 2),
     western: '카이로는 손목에서 중지로 곧게 오르는 운명선을 꾸준히 이루는 길로 보았어요.',
     reading: '손목에서 가운뎃손가락 쪽으로 세로 줄이 곧게 올라요. 운명선은 한 길을 가는 힘을 보는 자리인데, 곧게 오르는 선은 목표를 꾸준히 밀고 간다고 봐요. 그래서 한번 정한 일을 끝까지 해내요.',
-    plus: '자격증 · 전문 기술처럼 오래 걸려도 끝을 보는 일', tip: '새해 첫날 세운 계획을 적어 두세요. 끝까지 이어져요.' }
+    plus: '자격증 · 전문 기술처럼 오래 걸려도 끝을 보는 일', tip: '새해 첫날 세운 계획을 적어 두세요. 끝까지 이어져요.', minus: '한 길만 고집하다 길을 바꿔야 할 때를 놓치기 쉬워요.' }
   if (present) return { key: 'fate-mid', type: '아래서 위로 이어지는 운명선', why, classic: CLASSIC['fate-rise'], strength: 0.2,
     western: '벤험은 운명선이 살면서 새로 생기고 바뀌는 선이라 했어요.',
     reading: '세로 줄이 이어졌다 끊겼다 하며 위로 올라요. 운명선은 한 길을 가는 힘을 보는 자리인데, 이런 선은 길을 바꿔 가며 스스로 다진다고 봐요. 그래서 상황이 바뀌어도 금세 새 길을 찾아요.',
-    plus: '새 사업 · 새 분야처럼 변화가 많은 일', tip: '새해에 새로 시작하는 일은 좋은 쪽으로 풀려요. 망설이지 마세요.' }
+    plus: '새 사업 · 새 분야처럼 변화가 많은 일', tip: '새해에 새로 시작하는 일은 좋은 쪽으로 풀려요. 망설이지 마세요.', minus: '길을 자주 바꾸는 만큼 한곳에 쌓이는 것이 적을 수 있어요.' }
   return { key: 'fate-free', type: '운명선이 옅은 손', why, strength: 0.15,
     western: '벤험은 운명선이 옅은 손이 성공한 이들에게도 흔하다며 「온전히 제 힘으로 서는 사람」으로 보았어요.',
     reading: '세로 줄이 옅은 편이에요. 운명선은 한 길을 가는 힘을 보는 자리인데, 이 선이 옅은 손은 스스로 길을 만드는 사람에게 흔하다고 봐요. 그래서 남이 정해 준 틀보다 내 방식대로 할 때 잘돼요.',
-    plus: '창업 · 창작 · 프리랜서처럼 내 방식으로 꾸리는 일', tip: '해 보고 싶던 일을 새해에는 먼저 시작해 보세요.' }
+    plus: '창업 · 창작 · 프리랜서처럼 내 방식으로 꾸리는 일', tip: '해 보고 싶던 일을 새해에는 먼저 시작해 보세요.', minus: '정해진 틀이 없어, 방향을 못 잡고 헤매는 시기가 생기기 쉬워요.', weak: true }
 }
 
 // ───────── 종합 ─────────
@@ -294,6 +300,8 @@ export interface PalmReport {
   lines: Record<LineKey, PalmVerdict>
   /** 주인공 — 가장 뚜렷한 손금 */
   hero: PalmVerdict & { line: LineKey; title: string }
+  /** 아쉬운 자리 — 약하게 보는 칸(weak)이 있으면 그것, 없으면 주인공 아닌 줄 가운데 가장 흐린 것 */
+  weak: { part: string; name: string; minus: string }
   lucky: { color: string; item: string }
   /** 맺음 — 세 큰 줄이 모두 진하면 「三紋瑩淨」 */
   closing: string
@@ -321,12 +329,17 @@ export function palmReportOf(measure: Pick<PalmMeasure, 'values' | 'hand' | 'cou
   const order: LineKey[] = ['heart', 'head', 'life', 'fate']
   const heroId = order.reduce((best, id) => (lines[id].strength > lines[best].strength + 1e-9 ? id : best), order[0])
   const shape = shapeOf(v)
+  const fingers = { thumb: thumbOf(v), indexRing: indexRingOf(v), little: littleOf(v) }
+  const parts: [string, PalmVerdict][] = [['엄지', fingers.thumb], ['새끼손가락', fingers.little], ['생명선', lines.life], ['운명선', lines.fate], ['두뇌선', lines.head], ['감정선', lines.heart], ['검지 · 약지', fingers.indexRing]]
+  const flagged = parts.find(([, x]) => x.weak)
+  const [wPart, wv] = flagged ?? parts.filter(([, x]) => x !== lines[heroId]).reduce((a, b) => (b[1].strength < a[1].strength ? b : a))
   return {
     measured: measure.count,
     hand: measure.hand,
     shape,
-    fingers: { thumb: thumbOf(v), indexRing: indexRingOf(v), little: littleOf(v) },
+    fingers,
     lines,
+    weak: { part: wPart, name: wv.type, minus: wv.minus },
     hero: { ...lines[heroId], line: heroId, title: HERO_TITLE[heroId] },
     lucky: LUCKY[shape.wx],
     ...(deep(v.lifeClear) && deep(v.headClear) && deep(v.heartClear)

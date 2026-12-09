@@ -80,6 +80,8 @@
 .pg[data-program='nh-palm'] .pg-palm-more > div { display: grid; grid-template-columns: 76px 1fr; column-gap: 8px; align-items: baseline; }
 .pg[data-program='nh-palm'] .pg-palm-more dt { font-size: 14px; color: var(--pg-accent); white-space: nowrap; }
 .pg[data-program='nh-palm'] .pg-palm-more dd { margin: 0; font-size: 15px; line-height: 1.5; color: var(--pg-ink); }
+/* 아쉬운 점(2026-12-09 객관적인 풀이) — 먹빛 남색 */
+.pg.pg[data-program='nh-palm'] :is(.pg-palm-more, .pg-palm-rows) > div[data-minus] dt { color: #34406b; }
 /* 서양 수상학 한 줄(옅게) */
 .pg[data-program='nh-palm'] .pg-palm-west { margin: 6px 0 0; font-size: 13px; line-height: 1.55; color: var(--pg-muted); }
 .pg[data-program='nh-palm'] .pg-palm-west > b { font-weight: 400; margin-right: 4px; color: var(--pg-accent); }

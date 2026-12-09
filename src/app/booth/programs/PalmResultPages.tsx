@@ -13,8 +13,10 @@
 import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Home } from 'lucide-react'
 import { keywordOf, LINE_NAMES, type LineKey, type PalmReport, type PalmVerdict } from '@/lib/booth/programs/palm-reading'
+import { fitPanel } from './FaceResultPages'
 import { PalmZoom } from './PalmChart'
 import type { PalmScan } from './palm-scan'
+import { sayKey } from './robot-say'
 import { PanelHead, Split } from './ui'
 
 export interface PalmResultData { report: PalmReport; scan: PalmScan; photo: string }
@@ -71,7 +73,7 @@ function Sentences({ text }: { text: string }) {
   }, [text])
   return (
     <span ref={ref} className="pg-palm-sentences">
-      {parts.map((p, i) => <Fragment key={i}>{i > 0 && <br />}<span>{quoted(p)}{i < parts.length - 1 ? ' ' : ''}</span></Fragment>)}
+      {parts.map((p, i) => <Fragment key={i}>{i > 0 && <br />}<span data-say={sayKey(p)}>{quoted(p)}{i < parts.length - 1 ? ' ' : ''}</span></Fragment>)}
     </span>
   )
 }
@@ -82,10 +84,7 @@ function FitGuard({ page }: { page: number }) {
   useLayoutEffect(() => {
     const panel = ref.current?.closest<HTMLElement>('.pg-panel')
     if (!panel) return
-    const fit = () => {
-      delete panel.dataset.tight
-      for (let level = 1; level <= 3 && panel.scrollHeight > panel.clientHeight + 1; level++) panel.dataset.tight = String(level)
-    }
+    const fit = () => fitPanel(panel)
     fit()
     const timers = [500, 1300].map((ms) => window.setTimeout(fit, ms))
     void document.fonts?.ready.then(fit)
@@ -94,18 +93,19 @@ function FitGuard({ page }: { page: number }) {
   return <span ref={ref} hidden />
 }
 
-/** 잘 맞는 일 · 새해 한마디(관상 More 와 같은 붉은 띠 상자) */
-function More({ plus, tip }: { plus?: string; tip?: string }) {
-  if (!plus && !tip) return null
+/** 잘 맞는 일 · 아쉬운 점 · 새해 한마디(관상 More 와 같은 붉은 띠 상자 · 아쉬운 점은 2026-12-09 객관적인 풀이) */
+function More({ plus, minus, tip }: { plus?: string; minus?: string; tip?: string }) {
+  if (!plus && !minus && !tip) return null
   return (
     <dl className="pg-palm-more">
       {plus && <div><dt>잘 맞는 일</dt><dd>{plus}</dd></div>}
+      {minus && <div data-minus=""><dt>아쉬운 점</dt><dd data-say={sayKey(minus)}>{minus}</dd></div>}
       {tip && <div><dt>새해 한마디</dt><dd><Sentences text={tip} /></dd></div>}
     </dl>
   )
 }
 
-type Reading = Pick<PalmVerdict, 'type' | 'why' | 'classic' | 'western' | 'reading' | 'plus' | 'tip'>
+type Reading = Pick<PalmVerdict, 'type' | 'why' | 'classic' | 'western' | 'reading' | 'plus' | 'tip' | 'minus'>
 
 /** 한 칸 — 관상 부위 칸과 같은 차례: [사진 | 머리줄 · 어디 · 잰 값] → 옛 책 → 풀이 → 잘 맞는 일 · 새해 한마디 → 서양 수상학 */
 function Part({ mark, markClass, sub, v, hero = false, photo, about }: { mark: string; markClass?: string; sub: string; v: Reading; hero?: boolean; photo?: ReactNode; about?: string }) {
@@ -125,7 +125,7 @@ function Part({ mark, markClass, sub, v, hero = false, photo, about }: { mark: s
       </div>
       {v.classic && <p className="pg-palm-classic"><q>{v.classic.text}</q> <span>{v.classic.ko}</span></p>}
       <p className="pg-palm-read"><Sentences text={v.reading} /></p>
-      <More plus={v.plus} tip={v.tip} />
+      <More plus={v.plus} minus={v.minus} tip={v.tip} />
       {v.western && <p className="pg-palm-west"><b>서양 수상학</b> <Sentences text={v.western} /></p>}
     </section>
   )
@@ -159,6 +159,7 @@ export function palmPage(data: PalmResultData, page: number) {
         {(['life', 'head', 'heart', 'fate'] as const).filter((id) => id !== r.hero.line).map((id) => (
           <div key={id}><dt>{LINE_NAMES[id].hanja}</dt><dd><b>{r.lines[id].type}</b><span>{keywordOf(r.lines[id].key)}</span></dd></div>
         ))}
+        <div data-minus=""><dt>短處</dt><dd><b>아쉬운 자리 · {r.weak.part}</b><span data-say={sayKey(r.weak.minus)}>{r.weak.minus}</span></dd></div>
         <div><dt>行運</dt><dd>행운의 색 {r.lucky.color} · 행운의 물건 {r.lucky.item}</dd></div>
       </dl>
       <p className="pg-palm-closing"><Sentences text={r.closing} /><small><q>{r.closingClassic.text}</q> {r.closingClassic.ko}</small></p>

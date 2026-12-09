@@ -17,6 +17,8 @@ export interface BookPage {
   title?: string
   eyebrow?: string
   body: ReactNode
+  /** 이 쪽을 펼쳤을 때 로봇이 읽을 문장 — 쪽에 적힌 그대로(robot-narration.ts · robot-say.ts) */
+  say?: string[]
 }
 
 /** 한 쪽 — 넘치면 줄 간격부터 좁히고(data-tight 1~3, face.css · palm.css), 그래도 넘치면 통째로 줄인다(자르지 않는다) */

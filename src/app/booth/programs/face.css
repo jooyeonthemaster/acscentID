@@ -115,6 +115,8 @@
 .pg[data-program='nh-face'] .pg-face-more > div { display: grid; grid-template-columns: 68px 1fr; column-gap: 8px; align-items: baseline; }
 .pg[data-program='nh-face'] .pg-face-more dt { font-size: 13px; color: var(--pg-accent); white-space: nowrap; }
 .pg[data-program='nh-face'] .pg-face-more dd { margin: 0; font-size: 13.5px; line-height: 1.45; color: #3a2b1e; }
+/* 아쉬운 점(2026-12-09 객관적인 풀이) — 먹빛 남색으로 잘 맞는 일 · 새해 한마디(붉은 글씨)와 구분 */
+.pg.pg[data-program='nh-face'] :is(.pg-face-more, .pg-face-rows) > div[data-minus] dt { color: #34406b; }
 
 /* ── 정밀 분석(만드는 중, FaceChart) ── */
 .pg[data-program='nh-face'] .pg-face-scan { flex-direction: column; gap: 8px; }

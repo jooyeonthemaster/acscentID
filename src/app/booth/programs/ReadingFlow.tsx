@@ -18,7 +18,7 @@ import { AlertTriangle, Camera, Check, Clock, Delete, Home, Printer, RefreshCw, 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { optionOf } from '@/lib/booth/programs/catalog'
 import {
-  FACE_MOOD_LABEL, faceMood, PALM_OPEN_LABEL, palmOpen, READING_NOTICE, sajuViewOf,
+  FACE_MOOD_LABEL, faceMood, PALM_OPEN_LABEL, palmOpen, READING_NOTICE, sajuNatureOf, sajuViewOf, sajuYearOf,
   type FaceTopic, type ReadingFacts, type ReadingStory, type SajuView,
 } from '@/lib/booth/programs/reading'
 import { FG_HOURS, type FgBirth } from '@/lib/funground/saju-reading'
@@ -47,7 +47,8 @@ import './face.css'
 import { scanPalm, type PalmScan } from './palm-scan'
 import { PALM_ANALYSIS_MS, PalmChart } from './PalmChart'
 import { palmPage, PalmResultPages, PALM_RESULT_PAGES, type PalmResultData } from './PalmResultPages'
-import { faceNarration, palmNarration, sajuNarration } from './robot-narration'
+import { faceSay, palmSay, sajuSay, sayKeys } from './robot-narration'
+import { sayKey } from './robot-say'
 import { RobotBook, type BookPage } from './robot-book'
 import { palmReportOf, type PalmReport } from '@/lib/booth/programs/palm-reading'
 import './palm.css'
@@ -352,7 +353,7 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
       )}
       {step === 'result' && made && book && (
         <RobotBook label={`${program.wordmark} ${program.name}`} pages={bookPages(program.id, made, birth)} onHome={ctx.requestHome} onPrint={() => setStep('save')}
-          onSpread={(i) => { const keys = bookNarration(program.id, made, birth)?.[i]; if (keys) ctx.cue?.(`narrate:${i === 0 ? 1 : 0}:${keys.join(',')}`) }} />
+          onSpread={(i) => { const pages = bookPages(program.id, made, birth); const keys = sayKeys([...(pages[2 * i]?.say ?? []), ...(pages[2 * i + 1]?.say ?? [])]); if (keys.length) ctx.cue?.(`narrate:${i === 0 ? 1 : 0}:${keys.join(',')}`) }} />
       )}
       {step === 'result' && made && !book && simple && made.face && (
         // 영상판 관상 — 네 쪽 풀이(얼굴 바탕 → 눈썹 · 눈 → 코 · 입 · 귀 → 종합), 마지막 쪽에서 인쇄하기(2026-12-08)
@@ -415,17 +416,16 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
 }
 
 /** 로봇판 책의 쪽들 — 여는 쪽(그림 · 덕담 키워드) → 풀이 쪽들 → 인화될 카드. 사주는 원국 · 새해 이야기 */
-/** 로봇판 결과 책 읽어 주기 — 펼침마다 녹음 줄 키(robot-narration.ts). 얼굴 · 손을 못 찾은 새해 이야기 책 · 원국을 못 세운 사주는 읽지 않는다(펼침 차례가 다르다) */
-function bookNarration(id: string, made: Made, birth: FgBirth | null): string[][] | null {
-  if (id === 'nh-face') return made.face ? faceNarration(made.face.report) : null
-  if (id === 'nh-palm') return made.palm ? palmNarration(made.palm.report) : null
-  if (id !== 'nh-saju') return null
-  let v = made.saju
-  if (!v && birth) { try { v = sajuViewOf(birth) } catch { v = undefined } }
-  return v ? sajuNarration(v) : null
+/** 결과 책 쪽들 + 쪽마다 로봇이 읽을 문장(화면에 적힌 그대로, robot-narration.ts). 얼굴 · 손을 못 찾은 새해 이야기 책은 카드 안내만 */
+function bookPages(id: string, made: Made, birth: FgBirth | null): BookPage[] {
+  const pages = bookPagesOf(id, made, birth)
+  let v = id === 'nh-saju' ? made.saju : undefined
+  if (id === 'nh-saju' && !v && birth) { try { v = sajuViewOf(birth) } catch { v = undefined } }
+  const say = id === 'nh-face' && made.face ? faceSay(made.face.report) : id === 'nh-palm' && made.palm ? palmSay(made.palm.report) : v ? sajuSay(v) : null
+  return say ? pages.map((p) => ({ ...p, say: say[p.key] ?? p.say })) : pages
 }
 
-function bookPages(id: string, made: Made, birth: FgBirth | null): BookPage[] {
+function bookPagesOf(id: string, made: Made, birth: FgBirth | null): BookPage[] {
   const opener = (art: string | undefined, eyebrow: string): BookPage => ({
     key: 'open', className: 'rb-open-page',
     body: <div className="rb-open">
@@ -435,16 +435,19 @@ function bookPages(id: string, made: Made, birth: FgBirth | null): BookPage[] {
       <span className="rb-open-title">{made.story.title}</span>
     </div>,
   })
-  const card = (num: string, title: string): BookPage => ({
-    key: 'card', className: 'rb-card-page', title: `${num}. ${title}`,
-    body: <><figure className="rb-card"><img src={made.prints[0]} alt={`인화될 ${title}`} /></figure><p className="rb-card-note">「인쇄하기」를 누르면 이 {title}가 나와요</p></>,
-  })
+  const card = (num: string, title: string): BookPage => {
+    const note = `「인쇄하기」를 누르면 이 ${title}가 나와요`
+    return {
+      key: 'card', className: 'rb-card-page', title: `${num}. ${title}`, say: [note],
+      body: <><figure className="rb-card"><img src={made.prints[0]} alt={`인화될 ${title}`} /></figure><p className="rb-card-note" data-say={sayKey(note)}>{note}</p></>,
+    }
+  }
   if (id === 'nh-face' && made.face) {
     const face = made.face
     return [
       opener(made.art ?? face.photo, '그대의 관상'),
-      // 一(얼굴 바탕 · 삼정) · 二(눈썹 · 미간) · 三(눈 · 귀)은 서서 읽기 좋게 부위 하나에 한 쪽씩(검토 R1-11 · R2-02)
-      ...Array.from({ length: FACE_RESULT_PAGES }, (_, i) => (i <= 2 ? [0, 1] as const : [undefined]).map((only) => ({ key: `face-${i}-${only ?? 'all'}`, ...facePage(face, i, { zoom: true, portrait: made.art, only }) }))).flat(),
+      // 부위가 둘인 쪽은 서서 읽기 좋게 부위 하나에 한 쪽씩(검토 R1-11 · R2-02, 2026-12-09 아쉬운 점이 들어가 四 코 · 인중 · 五 입 · 턱도) — 인중 · 턱을 못 쟀으면 한 쪽
+      ...Array.from({ length: FACE_RESULT_PAGES }, (_, i) => (i <= 2 || (i === 3 && face.report.philtrum) || (i === 4 && face.report.chin) ? [0, 1] as const : [undefined]).map((only) => ({ key: `face-${i}-${only ?? 'all'}`, ...facePage(face, i, { zoom: true, portrait: made.art, only }) }))).flat(),
       card('七', '관상 감정서'),
     ]
   }
@@ -476,16 +479,31 @@ function bookPages(id: string, made: Made, birth: FgBirth | null): BookPage[] {
         </dl>
         {v.isThreePillar && <p className="rb-note">태어난 시간을 몰라 세 기둥으로 봤어요</p>}
       </>,
+    }, {
+      // 타고난 기운 — 일간의 강점 · 약점(2026-12-09 사용자 지시: 좋은 말만 하지 말고 객관적으로)
+      key: 'nature', className: 'rb-story-page rb-nature-page', title: '二. 타고난 기운',
+      body: <>
+        <p className="rb-nature-image"><b>{v.dayMaster.hanja}</b><span>{v.dayMaster.gan} 일간 · {sajuNatureOf(v.dayMaster.gan).image}</span></p>
+        <dl className="rb-facts">
+          <div><dt>강점</dt><dd data-say={sayKey(sajuNatureOf(v.dayMaster.gan).good)}>{sajuNatureOf(v.dayMaster.gan).good}</dd></div>
+          <div data-minus=""><dt>약점</dt><dd data-say={sayKey(sajuNatureOf(v.dayMaster.gan).weak)}>{sajuNatureOf(v.dayMaster.gan).weak}</dd></div>
+          <div><dt>도움 기운</dt><dd>{v.yongsin} — 모자란 기운을 채워 주는 오행이에요</dd></div>
+        </dl>
+      </>,
     }] : []),
     {
-      key: 'story', className: 'rb-story-page', title: saju ? '二. 정미년 새해 이야기' : '一. 새해 이야기',
+      key: 'story', className: 'rb-story-page', title: saju ? `${v ? '三' : '一'}. 정미년 새해 이야기` : '一. 새해 이야기',
       body: <>
-        <div className="rb-story">{story.lines.map((line) => <p key={line}>{line}</p>)}</div>
+        {v && <dl className="rb-facts">
+          <div><dt>올해의 흐름</dt><dd data-say={sayKey(sajuYearOf(v.sipseong).line)}>{sajuYearOf(v.sipseong).line}</dd></div>
+          <div data-minus=""><dt>조심할 점</dt><dd data-say={sayKey(sajuYearOf(v.sipseong).caution.replace(/^다만\s*/, ''))}>{sajuYearOf(v.sipseong).caution.replace(/^다만\s*/, '')}</dd></div>
+        </dl>}
+        <div className="rb-story">{story.lines.filter((line) => !v || (line !== sajuYearOf(v.sipseong).line && line !== sajuYearOf(v.sipseong).caution)).map((line) => <p key={line}>{line}</p>)}</div>
         <dl className="rb-facts"><div><dt>행운의 색</dt><dd>{story.lucky.color}</dd></div><div><dt>행운의 물건</dt><dd>{story.lucky.item}</dd></div></dl>
         <p className="rb-wish">{story.wish}</p>
       </>,
     },
-    saju ? card('三', '사주 카드') : card('二', id === 'nh-palm' ? '손금 감정서' : '관상 감정서'),
+    saju ? card(v ? '四' : '二', '사주 카드') : card('二', id === 'nh-palm' ? '손금 감정서' : '관상 감정서'),
   ]
 }
 
