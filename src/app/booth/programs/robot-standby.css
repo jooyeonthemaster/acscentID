@@ -67,3 +67,6 @@
 }
 @keyframes rs-say-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
 .rs-face .rb-mouth { fill: none; stroke: #d8b56b; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.95; }
+
+/* 말 걸기 카메라 상태(&call=debug, robot-passerby.ts) */
+.rb-passer-debug { position: fixed; left: 8px; bottom: 8px; z-index: 2147483647; margin: 0; padding: 4px 10px; border-radius: 4px; background: rgba(0, 0, 0, .75); color: #9fe39f; font: 13px/1.4 ui-monospace, monospace; pointer-events: none; }

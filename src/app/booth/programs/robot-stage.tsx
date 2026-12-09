@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { ProgramId } from '@/lib/booth/programs/catalog'
 import { useStageBgm } from './stage-bgm'
 import { NARRATION_LINES } from './robot-narration'
+import { gazeAt, useCallOut, type Passerby } from './robot-passerby'
 import './robot.css'
 
 export type RobotKind = 'saju' | 'face' | 'palm'
@@ -199,7 +200,7 @@ function useWander(on: boolean) {
   return gaze
 }
 
-export function RobotStage({ kind, step, mute, wakes, cue }: {
+export function RobotStage({ kind, step, mute, wakes, cue, seen = null }: {
   kind: RobotKind
   /** 'start'(첫 화면) 또는 흐름 단계(birth · capture · topic · generating · result · save) */
   step: string
@@ -209,8 +210,14 @@ export function RobotStage({ kind, step, mute, wakes, cue }: {
   wakes: number
   /** 흐름이 알린 일(사주 띠 'zodiac:말') — n 이 바뀔 때마다 */
   cue: { key: string; n: number } | null
+  /** 카메라에 보이는 사람(ProgramApp 의 usePasserby) — 첫 화면에서 눈으로 따라가고 말을 건다 */
+  seen?: Passerby | null
 }) {
   const { say, add, line, talking } = useVoice(mute)
+  // 첫 화면 말 걸기 — 깨어난 · 돌아온 때를 이미 부른 때로(방금 누른 손님에게 「거기 지나가시는 손님!」 하지 않게). 화면 앞 「눌러 주세요」는 대기화면만
+  const talkingRef = useRef(talking)
+  useEffect(() => { talkingRef.current = talking })
+  useCallOut({ on: step === 'start' && !mute, kind, seen, speak: (key) => say([key]), busy: () => talkingRef.current, greeted: true })
   useStageBgm(mute ? null : BGM[kind], talking)
   const [blink, setBlink] = useState(0)
   const [touch, setTouch] = useState<Gaze | null>(null)
@@ -287,7 +294,7 @@ export function RobotStage({ kind, step, mute, wakes, cue }: {
       // 결과 · 받기 — 오른눈은 족자 · 책 뒤(가장자리가 비치지 않게 웃는 눈으로)
       : step === 'result' || step === 'save' ? ['smile', 'smile']
           : wide ? ['wide', 'wide'] : ['open', 'open']
-  const base: Gaze = step === 'start' ? wander
+  const base: Gaze = step === 'start' ? (gazeAt(seen) ?? wander)
     : step === 'birth' || step === 'topic' ? { x: 0, y: 0.9 }
       : step === 'capture' ? (wide ? { x: 0, y: -0.2 } : { x: 0, y: -1 })
         : step === 'result' || step === 'save' ? { x: 0.35, y: 0.15 } : { x: 0, y: 0 }

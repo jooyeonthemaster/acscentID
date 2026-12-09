@@ -40,6 +40,7 @@ import { CHEESE_FG, preloadVideoPlan, useLab, VIDEO_PLANS, VideoStage, type Stag
 import { LaterFlow, LaterStart } from './LaterFlow'
 import { RobotStandby } from './RobotStandby'
 import { ROBOT_KIND, RobotStage } from './robot-stage'
+import { passerbyParam, usePasserby } from './robot-passerby'
 import { CheeseFlow, CheeseStart } from './CheeseFlow'
 import './programs.css'
 import './housing-fonts.css'
@@ -240,6 +241,8 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   /** 체험 중 손님이 떠나 확인 창 시간이 다 되면 — 처음으로 돌리고 바로 대기화면 */
   const idleTimeout = useCallback(() => { home(); if (standbyOn) setStandby(true) }, [home, standbyOn])
   const wakeUp = useCallback(() => { lastInput.current = Date.now(); setStandby(false); setWakes((n) => n + 1) }, [])
+  // 로봇 기기 카메라 — 프로그램이 떠 있는 동안 늘 켜 두고, 첫 화면 · 대기화면에서 다가온 사람을 본다(robot-passerby.ts, 2026-12-09)
+  const passer = usePasserby({ on: standbyOn && !admin, look: (standby || screen === 'start') && !help && !confirmExit, demo })
 
   const start = () => {
     if (passRequired) setScreen('pass')
@@ -249,7 +252,7 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   return (
     <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-quiet={program.quiet ? '' : undefined} data-site={fge ? 'funground' : undefined} data-fgv={fgVideo ? '' : undefined} data-video={(plan && !later && !cheese) || robotOn ? '' : undefined} data-robot={robotOn ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-scene={cheese && scene ? scene : undefined} data-arrived={(plan && scene && arrived === scene) || robotOn ? '' : undefined}>
       <div className="pg-stage" style={{ '--pg-scale': scale } as CSSProperties}>
-        {robotOn && <RobotStage kind={ROBOT_KIND[program.id]!} step={screen === 'flow' ? flowView.step || 'start' : 'start'} mute={standby || admin} wakes={wakes} cue={cue} />}
+        {robotOn && <RobotStage kind={ROBOT_KIND[program.id]!} step={screen === 'flow' ? flowView.step || 'start' : 'start'} mute={standby || admin} wakes={wakes} cue={cue} seen={passer.seen} />}
         {plan && scene && <VideoStage plan={plan} scene={scene} overlay={flowView.overlay} onArrive={setArrived} mute={standby} wake={wakes} />}
         {fgVideo && <FgVideo mode="stage" program="dream" step={screen === 'flow' ? fgStep : 'start'} match=".pg-body :is(.pgf-split, .pg-split) > :first-child" />}
         {/* ANSAN(띠지 kind)은 축제 공식 웹사이트 디자인(AsvParts · asv.css) */}
@@ -300,7 +303,8 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
         {/* 펀그라운드는 다른 4종(전용 화면 · 노트북판)과 같은 안내창 — 같은 크기 두 단추(2026-12-08 UX 점검 #17) */}
         {idlePrompt && fgSite && createPortal(<FgIdleDialog fixed scale={fgScale} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} />, document.body)}
         {idlePrompt && !fgSite && <IdlePrompt seconds={robotOn ? 20 : IDLE_PROMPT_S} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} onTimeout={idleTimeout} />}
-        {standby && <RobotStandby program={program} kind={ROBOT_KIND[program.id]} onWake={wakeUp} />}
+        {standby && <RobotStandby program={program} kind={ROBOT_KIND[program.id]} seen={passer.seen} onWake={wakeUp} />}
+        {passerbyParam() === 'debug' && createPortal(<p className="rb-passer-debug">{passer.status}</p>, document.body)}
         {help && (
           <Modal label="도움말" onClose={() => setHelp(false)}>
             <h3>도움말</h3>
