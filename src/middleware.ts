@@ -22,6 +22,10 @@ const PUBLIC_METADATA_PATHS = new Set([
 const PUBLIC_FILE_PATTERN =
   /\.(png|jpg|jpeg|svg|gif|ico|webp|avif|woff|woff2|ttf|eot|stl|glb|gltf|bin|txt|xml|webmanifest|wasm|tflite|task|onnx|js|mjs|ps1)$/
 
+/** SBS 로봇 쇼 전용 주소 — wm=0 데모 글씨 없음 · stay=1 결과 화면 유지(src/app/booth/robot-show/RobotShowApp.tsx) */
+const ROBOT_SHOW_HOST = 'sbs-gwansang.vercel.app'
+const ROBOT_SHOW_PATH = '/booth?mode=robot-show&demo=1&wm=0&stay=1'
+
 /**
  * Middleware - 다국어 라우팅 + 쿠키 정리 및 세션 관리
  */
@@ -38,6 +42,11 @@ export function middleware(request: NextRequest) {
       status: 410,
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' },
     })
+  }
+  // SBS 로봇 쇼 전용 주소(2026-12-13) — 같은 Vercel 프로젝트에 붙인 도메인. 첫 화면은 로봇 쇼, 포토부스 화면 · API · 파일 밖의 사이트 페이지는 열지 않는다
+  if (host === ROBOT_SHOW_HOST) {
+    const allowed = pathname === '/booth' || pathname.startsWith('/api/') || pathname.startsWith('/_next') || PUBLIC_METADATA_PATHS.has(pathname) || PUBLIC_FILE_PATTERN.test(pathname)
+    if (!allowed) return NextResponse.redirect(new URL(ROBOT_SHOW_PATH, request.url))
   }
   const eventHub = KIOSK_PC_EVENT_HOSTS[host]
   if (eventHub) {
