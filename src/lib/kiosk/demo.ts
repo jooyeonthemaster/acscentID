@@ -55,10 +55,10 @@ const KIOSK_BASE: KioskDemo[] = [
   // 연말 시상식 소믈리에(sommelier-nh)는 기본 카드를 싣지 않고 영상판(해나)만 아래에 — SIP! 소믈리에 옆에 붙는다
   ...EXPANSION_IDS.filter((id) => id !== 'sommelier-nh').map((id): KioskDemo => ({ mode:`studio-${id}`, tag:EXPANSION_META[id].tag, name:EXPANSION_META[id].name, desc:EXPANSION_META[id].note, color:EXPANSION_META[id].color,
     // 체험 18종은 사진 한 장으로 시작하고 AI 가 분석한다. 6종(+ 2036 우리 집의 나)은 사진으로 새 그림까지 만든다(AI 생성)
-    // 주거복지 내비게이터·성향 테스트는 사진 없이 질문만(NO_PHOTO_IDS)
+    // 주거복지 내비게이터·성향 테스트 · 운세 뽑기는 사진 없이(NO_PHOTO_IDS)
     needs: (NO_PHOTO_IDS as readonly string[]).includes(id) ? ['touch', 'analysis'] : ['camera', usesImage(id) ? 'ai' : 'analysis', ...(['product','heritage','vision-wall'].includes(id) ? ['display' as const] : [])],
     // 주거복지대전 제안서(2026-10-26) 묶음: 향 처방 · 제품 인터랙티브(TOUCH!) · 비전 월(VISION!) + 직업 탐색(NEXT!, 위)
-    group: ['housing-scent', 'product', 'vision-wall'].includes(id) ? 'housing' : id.startsWith('housing-') ? 'preferences' : ['science','heritage'].includes(id) ? 'interactive' : ['team','couple','lookalike','palm','face'].includes(id) ? 'social' : 'preferences',
+    group: id === 'fortune' ? 'reading' : ['housing-scent', 'product', 'vision-wall'].includes(id) ? 'housing' : id.startsWith('housing-') ? 'preferences' : ['science','heritage'].includes(id) ? 'interactive' : ['team','couple','lookalike','palm','face'].includes(id) ? 'social' : 'preferences',
   })),
   // ───── 행사에서 쓴 프로그램(2026-11-18 사용자 지시: 지금까지 만든 데모를 모두 랜딩에) ─────
   // 2026-11-25 사용자 지시로 「행사 · 팝업 맞춤」 묶음을 없애고 향 · 와인이라 「취향을 발견하는 시간」에 — SCENT! · 하린 루트 · SIP! 차례

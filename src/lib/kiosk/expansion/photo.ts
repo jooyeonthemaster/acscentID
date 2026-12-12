@@ -63,6 +63,8 @@ export const PHOTO_PLANS: Record<ExpansionId, PhotoPlan> = {
   'housing-scent': face([], '사진을 쓰지 않아요.', false),
   'housing-home': { ...face(['표정', '옷 색'], '표정과 옷 색을 캐리커처와 향의 분위기에 담아요. 얼굴은 그림을 만드는 데만 쓰고 저장하지 않아요.'), optional: false },
   'housing-mate': face([], '사진을 쓰지 않아요.', false),
+  // 운세 뽑기 — 사진을 찍지 않는다(웹캠 손 흔들기를 켜도 손의 움직임만 보고 사진을 남기지 않는다)
+  fortune: face([], '사진을 쓰지 않아요.', false),
 }
 
 // ───────────────────────── 색 ─────────────────────────

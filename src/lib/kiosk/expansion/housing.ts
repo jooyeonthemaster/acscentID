@@ -11,7 +11,8 @@ import { FAMILIES, FAMILY_KO, findPerfume, rankPerfumes, ruleRecipe, type Family
 import type { ExperienceResult } from './types'
 
 export type Answers = Record<string, string | string[]>
-export const NO_PHOTO_IDS = ['housing-scent', 'housing-mate'] as const
+/** 사진 없이 하는 체험 — 주거복지 둘 + 운세 뽑기(2026-12-09, 통을 흔들어 뽑는 체험) */
+export const NO_PHOTO_IDS = ['housing-scent', 'housing-mate', 'fortune'] as const
 
 /** 가중치 더하기 */
 function addWeights(into: Record<Family, number>, w: FamilyWeights | undefined, times = 1) {

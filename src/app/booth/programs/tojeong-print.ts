@@ -628,9 +628,10 @@ function rodNumbers(input: TojeongPrintInput): [number, number, number] {
   return [(Math.max(0, branch) % 8) + 1, (Math.max(0, site) % 6) + 1, (Math.max(0, concern) % 3) + 1]
 }
 
-/** 산가지 한 칸 — 겹줄 칸 안에 셈막대(5 이상은 가로 막대 하나 + 세로) */
-function rodBox(ctx: Ctx, x: number, y: number, w: number, h: number, n: number) {
-  ctx.strokeStyle = INK
+/** 산가지 한 칸 — 겹줄 칸 안에 셈막대(5 이상은 가로 막대 하나 + 세로).
+ *  look: 색을 바꿔 다른 곳에서도 쓴다(키오스크 운세 뽑기 산통 스킨 — 감열지 흑백이면 모두 검정). 없으면 이 인화물 그대로 */
+export function rodBox(ctx: Ctx, x: number, y: number, w: number, h: number, n: number, look: { ink?: string; rod?: string; numeral?: string } = {}) {
+  ctx.strokeStyle = look.ink ?? INK
   ctx.lineWidth = 3; ctx.strokeRect(x, y, w, h)
   ctx.lineWidth = 1.2; ctx.strokeRect(x + 7, y + 7, w - 14, h - 14)
   const rodW = Math.max(9, w * 0.05), gap = rodW * 1.9
@@ -642,13 +643,13 @@ function rodBox(ctx: Ctx, x: number, y: number, w: number, h: number, n: number)
   const rod = (rx: number, ry: number, rw: number, rh: number) => {
     const g = ctx.createLinearGradient(rx, ry, rx + rw, ry + rh)
     g.addColorStop(0, '#5a4630'); g.addColorStop(0.45, '#2a211a'); g.addColorStop(1, '#14100c')
-    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(rx, ry, rw, rh, Math.min(rw, rh) / 2); ctx.fill()
+    ctx.fillStyle = look.rod ?? g; ctx.beginPath(); ctx.roundRect(rx, ry, rw, rh, Math.min(rw, rh) / 2); ctx.fill()
   }
   for (let i = 0; i < vertical; i++) rod(x0 + i * gap, y0, rodW, rodH)
   if (n > 5) rod(x + w * 0.2, y + h * 0.2, w * 0.6, rodW)
   // 수(一~八) — 칸 오른쪽 아래 작은 붉은 한자
   const fs = Math.min(30, h * 0.24)
-  ctx.font = hanja(fs, 800); ctx.fillStyle = RED; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic'
+  ctx.font = hanja(fs, 800); ctx.fillStyle = look.numeral ?? RED; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic'
   ctx.fillText('一二三四五六七八'[n - 1], x + w - 14, y + h - 14)
   ctx.textAlign = 'left'
 }

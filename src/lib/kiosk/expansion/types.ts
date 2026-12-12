@@ -1,5 +1,5 @@
 import type { ScentRecipe } from './recipe'
-export const EXPANSION_IDS = ["sommelier","cocktail","barista","taste-dna","style-profiler","coord","lookalike","science","palm","aura","product","team","vision-wall","heritage","travel","face","couple","housing-scent","housing-home","housing-mate","sommelier-nh"] as const
+export const EXPANSION_IDS = ["sommelier","cocktail","barista","taste-dna","style-profiler","coord","lookalike","science","palm","aura","product","team","vision-wall","heritage","travel","face","couple","housing-scent","housing-home","housing-mate","sommelier-nh","fortune"] as const
 export type ExpansionId = (typeof EXPANSION_IDS)[number]
 export const isExpansionId = (id: string): id is ExpansionId => (EXPANSION_IDS as readonly string[]).includes(id)
 export const EXPANSION_META = {
@@ -173,6 +173,15 @@ export const EXPANSION_META = {
     "note": "사진 + 단맛·산미·바디·종류 → AI가 오늘의 시음 와인 10병 중 한 병을 골라 번호로 알려 줘요",
     "category": "식음료",
     "hero": "/assets/kiosk-expansion/sommelier.webp"
+  },
+  // 운세 뽑기(2026-12-09 초안) — 통을 흔들어 번호 막대를 뽑고 영수증 운세지를 받는다. 데이터 fortune-data.ts · 규칙 fortune.ts, 화면 app/kiosk/experience/expansion/fortune, docs/kiosk-fortune.md
+  "fortune": {
+    "name": "운세 뽑기",
+    "tag": "LUCKY!",
+    "color": "#B3262E",
+    "note": "통을 흔들어 번호 막대를 뽑으면 길쭉한 운세지가 영수증으로 나와요 · 30초 체험",
+    "category": "운세",
+    "hero": "/assets/kiosk-expansion/fortune.webp"
   }} as const
 export type PreferenceId = 'sommelier' | 'cocktail' | 'barista' | 'taste-dna' | 'style-profiler' | 'coord' | 'aura' | 'travel'
 export type Answers = Record<string, string | string[] | number>
