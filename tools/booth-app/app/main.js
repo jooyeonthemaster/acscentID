@@ -73,6 +73,8 @@ const DEFAULTS = {
   /** 그림 보내는 방식 'column'(ESC *, 기본) | 'raster'(GS v 0) · 끝에서 커터까지 미는 줄 수 */
   receiptImageMode: 'column',
   receiptFeedEnd: 7,
+  /** column 방식에서 줄무늬 안의 빈칸을 보내지 않고 ESC $ 로 건너뛴다(보내는 양 30% 안팎 ↓) — 글자가 옆으로 밀려 나오는 프린터면 false */
+  receiptSkipBlank: true,
   /** 헤드 도트 폭 — 0 = 시리얼 512, 윈도우 프린터는 이름에 58 이 있으면 384(58mm) 아니면 576(80mm). 원판(512)보다 넓으면 가운데 정렬 · 좁으면 줄인다 */
   receiptDots: 0,
   /** 흑백 나누는 밝기(0~255) — 낮출수록 연하게, 올릴수록 진하게 */
@@ -738,28 +740,46 @@ function receiptToEscPos(png) {
       segs.push({ buf: Buffer.concat([Buffer.from([0x1d, 0x76, 0x30, 0x00, bytesPerRow & 0xff, bytesPerRow >> 8, rows & 0xff, rows >> 8]), band]), image: true })
     }
   } else {
+    // 줄무늬 안의 빈칸 건너뛰기(receiptSkipBlank, 기본 켬): 잉크 있는 구간만 ESC $(가로 위치, 점 단위)로 옮겨 가며 ESC * 로 보낸다.
+    // 시리얼은 115200bps 에서도 초당 11KB 남짓이라 보내는 양이 곧 인쇄 시간 — 글자 영수증은 30% 안팎 준다. 끄면 예전처럼 왼쪽부터 마지막 잉크까지 통째로.
+    const skipBlank = config.receiptSkipBlank !== false
+    const GAP = 16 // 이보다 짧은 빈칸은 그냥 보낸다(ESC $ + ESC * 머리 9바이트 = 3칸 — 명령 수도 줄인다)
     segs.push({ buf: Buffer.from([0x1b, 0x33, 24]), image: false }) // 줄 간격 24점 = 줄무늬 높이
+    const has = new Uint8Array(dots)
     for (let y0 = 0; y0 < height; y0 += 24) {
-      let last = -1
-      for (let x = dots - 1; x >= 0 && last < 0; x--) for (let k = 0; k < 24 && y0 + k < height; k++) if (ink[(y0 + k) * dots + x]) { last = x; break }
-      if (last < 0) {
+      has.fill(0)
+      for (let x = 0; x < dots; x++) for (let k = 0; k < 24 && y0 + k < height; k++) if (ink[(y0 + k) * dots + x]) { has[x] = 1; break }
+      const runs = [] // [시작, 끝(포함)]
+      for (let x = 0; x < dots; x++) {
+        if (!has[x]) continue
+        const last = runs[runs.length - 1]
+        if (last && (!skipBlank || x - last[1] - 1 < GAP)) last[1] = x
+        else runs.push([skipBlank ? x : 0, x])
+      }
+      if (!runs.length) {
         segs.push({ buf: Buffer.from([0x1b, 0x4a, Math.min(24, height - y0)]), image: false }) // 빈 줄무늬 — 종이만
         continue
       }
-      const n = last + 1
-      const data = Buffer.alloc(n * 3)
-      for (let x = 0; x < n; x++) {
-        for (let k = 0; k < 3; k++) {
-          let byte = 0
-          for (let b = 0; b < 8; b++) {
-            const y = y0 + k * 8 + b
-            if (y < height && ink[y * dots + x]) byte |= 0x80 >> b
+      const parts = []
+      for (const [x0, x1] of runs) {
+        const n = x1 - x0 + 1
+        const data = Buffer.alloc(n * 3)
+        for (let x = 0; x < n; x++) {
+          for (let k = 0; k < 3; k++) {
+            let byte = 0
+            for (let b = 0; b < 8; b++) {
+              const y = y0 + k * 8 + b
+              if (y < height && ink[y * dots + x0 + x]) byte |= 0x80 >> b
+            }
+            data[x * 3 + k] = byte
           }
-          data[x * 3 + k] = byte
         }
+        scrubRealtime(data)
+        if (skipBlank) parts.push(Buffer.from([0x1b, 0x24, x0 & 0xff, x0 >> 8])) // ESC $ — 줄 왼쪽 끝에서 x0 점
+        parts.push(Buffer.from([0x1b, 0x2a, 33, n & 0xff, n >> 8]), data)
       }
-      scrubRealtime(data)
-      segs.push({ buf: Buffer.concat([Buffer.from([0x1b, 0x2a, 33, n & 0xff, n >> 8]), data, Buffer.from([0x0a])]), image: true })
+      parts.push(Buffer.from([0x0a]))
+      segs.push({ buf: Buffer.concat(parts), image: true })
     }
     segs.push({ buf: Buffer.from([0x1b, 0x32]), image: false }) // 줄 간격 기본으로
   }
@@ -786,22 +806,30 @@ function sendSerial(segs) {
       if (modeErr) return reject(new Error(`${port} 설정 실패: ${modeErr.message}`))
       const kbps = Number(config.receiptThrottle ?? 8)
       const SLICE = 256
-      const sliceDelay = kbps > 0 ? Math.max(1, Math.round((SLICE / (kbps * 1024)) * 1000)) : 0
+      const sliceMs = kbps > 0 ? (SLICE / (kbps * 1024)) * 1000 : 0
       const stream = fs.createWriteStream(`\\\\.\\${port}`)
       let idx = 0
       stream.on('error', reject)
       stream.on('finish', resolve)
+      // 벽시계 기준으로 흘린다 — 조각마다 setTimeout(31ms)를 걸면 윈도우 타이머(15.6ms 눈금)에 31~47ms 로 늘어 8KB/s 가 실제로는 5.5KB/s 남짓이 된다(1.1.6).
+      // due = 다음 조각을 보내도 되는 시각. 밀렸으면(프린터 XOFF · 포트가 느림) 따라잡느라 몰아 보내지 않게 50ms 앞까지만 당긴다.
+      let due = Date.now()
       const writeSliced = (buf, off, done) => {
         if (off >= buf.length) return done()
         const ok = stream.write(buf.subarray(off, off + SLICE))
-        const cont = () => setTimeout(() => writeSliced(buf, off + SLICE, done), sliceDelay)
+        due = Math.max(due, Date.now() - 50) + sliceMs
+        const cont = () => {
+          const wait = due - Date.now()
+          if (wait > 1) setTimeout(() => writeSliced(buf, off + SLICE, done), wait)
+          else writeSliced(buf, off + SLICE, done)
+        }
         if (ok) cont()
         else stream.once('drain', cont)
       }
       const next = () => {
         if (idx >= segs.length) return stream.end()
         const seg = segs[idx++]
-        if (seg.image && sliceDelay > 0) writeSliced(seg.buf, 0, next)
+        if (seg.image && sliceMs > 0) writeSliced(seg.buf, 0, next)
         else if (stream.write(seg.buf)) next()
         else stream.once('drain', next)
       }
@@ -825,7 +853,10 @@ ipcMain.handle('kiosk:print', (_e, data) => {
       const bytes = segs.reduce((a, s) => a + s.buf.length, 0)
       if (receipt.kind === 'spooler') await sendSpooler(Buffer.concat(segs.map((s) => s.buf)))
       else await sendSerial(segs)
-      log('영수증 인쇄', ticket, receiptLabel(), `${bytes} bytes`, `${((Date.now() - started) / 1000).toFixed(1)}s`)
+      const sec = (Date.now() - started) / 1000
+      // 시리얼은 보내는 양 ÷ 속도가 곧 인쇄 시간 — 느리면 여기 baud · KB/s 를 본다(9600bps 면 115200 의 1/12)
+      const pace = receipt.kind === 'serial' ? ` · ${(bytes / 1024 / Math.max(sec, 0.001)).toFixed(1)}KB/s(상한 ${Number(config.receiptThrottle ?? 8) || '없음'}${config.receiptSkipBlank === false ? '' : ' · 빈칸 건너뜀'})` : ''
+      log('영수증 인쇄', ticket, receiptLabel(), `${bytes} bytes`, `${sec.toFixed(1)}s${pace}`)
       return { success: true, ticket, bytes }
     } catch (e) {
       log('영수증 인쇄 실패', ticket, receiptLabel(), e.message)
