@@ -58,6 +58,9 @@ export interface BoothMode {
   robot?: boolean
 }
 
+/** SBS 로봇 쇼 모드 id — 프로그램 넷을 로비에서 고른다(src/app/booth/robot-show/RobotShowApp.tsx) */
+export const ROBOT_SHOW_MODE = 'robot-show'
+
 /** 로봇판이 있는 프로그램(사주 로봇 포토부스) */
 const ROBOT_PROGRAM_IDS: readonly ProgramId[] = ['nh-saju', 'nh-face', 'nh-palm']
 

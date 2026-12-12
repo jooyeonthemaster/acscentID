@@ -11,7 +11,8 @@ export const maxDuration = 120
 /**
  * ANSAN 타임캡슐(2026 안산사이언스밸리 과학축제 AI 포토존) — 부스 전용, 비로그인
  * POST /api/photobooth/timecapsule  { ticket, photo: 'data:image/jpeg;base64,…'(가로 3:2), years?: [10, 20, 30], program?: 'later' }
- * program 'later'(LATER! 일반판)는 사이트 기본 키로 만든다(stripKey) — ANSAN 은 부스 전용 키
+ * program 'later'(LATER! 일반판)는 사이트 기본 키로 만든다(stripKey) — ANSAN 은 부스 전용 키. show: 'robot'(SBS 로봇 쇼)은 OPENROUTER_ROBOT_SHOW_API_KEY
+ * birthYear?(태어난 해 · 혼자일 때만) — 사람 읽기의 나이 어림 대신 그 해로 나이를 정한다(SBS 로봇 쇼 시대여행)
  * program 'housing-family'(주거복지대전 미래가족 상상)는 years [10] 한 장 · 우리 집 거실 장면(timecapsule-prompt.ts HOME_SCENE)
  * → { people, images: [{ years, image: 'data:image/jpeg;base64,…' | null }] }  (못 만든 칸은 null — 부스가 그 칸만 다시 부탁)
  *
@@ -34,8 +35,12 @@ export async function POST(request: NextRequest) {
 
     // 표는 먼저 확인만 — 인원이 넘쳐 다시 찍게 되는 경우엔 쓰지 않는다
     readIdolTicket(body?.ticket)
-    const key = stripKey(body?.program)
+    // SBS 로봇 쇼 시대여행(robot-show, show: 'robot')은 이 쇼 키로 — 없으면 LATER! 키
+    const key = (body?.show === 'robot' && process.env.OPENROUTER_ROBOT_SHOW_API_KEY) || stripKey(body?.program)
     const plan = await planStrip(photo, key)
+    // SBS 로봇 쇼 시대여행 — 손님이 고른 태어난 해(birthYear)가 있으면 혼자 찍은 사진의 나이를 그것으로(AI 나이 어림이 빗나가면 세 장이 다 어긋난다, 2026-12-13)
+    const born = Number(body?.birthYear), thisYear = new Date().getFullYear()
+    if (Number.isInteger(born) && born >= 1920 && born <= thisYear && plan.people?.length === 1) plan.people[0].age = thisYear - born
     if (spendIdolTicket(body?.ticket) === DEMO_TICKET_OWNER) await takeDemoGeneration(typeof body?.program === 'string' ? body.program : undefined)
     // 주거복지대전 미래가족 상상 — 10년 뒤 한 장, 우리 집 거실 장면
     const family = body?.program === 'housing-family'

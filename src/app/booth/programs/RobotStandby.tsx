@@ -5,7 +5,7 @@
 // 화면 어디든 누르면 깨어나 첫 화면으로 — 깨우는 터치가 시작 단추를 누르지 않게, 사라지는 동안에도 이 막이 터치를 받는다.
 // 말 걸기(2026-12-09): 카메라에 로봇 쪽을 본 얼굴이 잡히면 눈이 그 사람을 따라가고, 「거기 지나가시는 손님! … 한번 보고 가세요」라고 부른다
 //   (robot-passerby.ts — 카메라는 ProgramApp 이 늘 켜 두고 보이는 사람을 넘겨준다). 새로 나타난 사람에게 한 번, 계속 서 있으면 45초마다 한 번, 화면 앞까지 오면 「화면을 한 번 눌러 주세요」.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
 import { LINES, Mouth, ROBOT_BASE, type RobotKind } from './robot-stage'
@@ -102,13 +102,14 @@ function useStandbyVoice() {
     const end = () => { if (!st.talking) return; st.talking = false; window.clearTimeout(st.done); setLine(null) }
     return {
       busy: () => st.talking,
-      speak(key: string) {
-        const text = LINES[key]
+      /** own — 로봇판 말(LINES) 대신 이 글 · 소리(SBS 로봇 쇼의 대기화면 말) */
+      speak(key: string, own?: { text: string; src: string }) {
+        const text = own?.text ?? LINES[key]
         if (!text || !audio) return
         st.talking = true
         setLine({ key, text })
         const silent = () => { window.clearTimeout(st.done); st.done = window.setTimeout(end, Math.max(1800, text.length * 110)) }
-        audio.src = `${ROBOT_BASE}/voice/${key}.mp3`
+        audio.src = own?.src ?? `${ROBOT_BASE}/voice/${key}.mp3`
         audio.onended = end
         audio.onerror = silent
         audio.play().catch(silent)
@@ -120,8 +121,14 @@ function useStandbyVoice() {
   return { line, ...voice }
 }
 
-export function RobotStandby({ program, kind, seen = null, onWake }: {
+export function RobotStandby({ program, kind, seen = null, onWake, ambient, hello, onHello }: {
   program: ProgramDef
+  /** 카메라에 사람이 보이면 하는 인사 하나(SBS 로봇 쇼 — 「안녕하세요. 저는 로봇 관상가입니다.」, 2026-12-12 밤). 주면 kind 의 말 걸기 대신 이것만 */
+  hello?: { key: string; text: string; src: string }
+  /** hello 를 말한 때 — 깨운 뒤 로비에서 같은 인사를 되풀이하지 않게 */
+  onHello?: () => void
+  /** 사람이 안 보여도 가끔 혼잣말(SBS 로봇 쇼, 2026-12-12) — 이 목록을 차례로 every 초(기본 22~34초)마다. 첫마디는 4초 뒤 */
+  ambient?: { key: string; text: string; src: string }[]
   /** 사주 · 관상 · 손금 — 주면 보이는 사람에게 말을 건다 */
   kind?: RobotKind
   /** 카메라에 보이는 사람(ProgramApp 의 usePasserby) */
@@ -130,7 +137,16 @@ export function RobotStandby({ program, kind, seen = null, onWake }: {
 }) {
   const look = useLookAround()
   const { line, speak, busy } = useStandbyVoice()
-  useCallOut({ on: Boolean(kind), kind, seen, speak, busy, near: true })
+  // hello 가 있으면 말 걸기 차례(새로 온 사람 한 번 · 계속 있으면 45초 · 부른 뒤 20초 쉼)는 같게, 말은 그 인사 하나만
+  const callSpeak = useCallback((key: string) => { if (hello) { speak(hello.key, hello); onHello?.() } else speak(key) }, [hello, speak, onHello])
+  useCallOut({ on: Boolean(kind || hello), kind: hello ? 'hello' : kind, seen, speak: callSpeak, busy, near: !hello })
+  useEffect(() => {
+    if (!ambient?.length) return
+    let n = 0, timer = 0
+    const next = (ms: number) => { timer = window.setTimeout(() => { if (!busy()) { const a = ambient[n++ % ambient.length]; speak(a.key, a) } next(22_000 + Math.random() * 12_000) }, ms) }
+    next(4000)
+    return () => window.clearTimeout(timer)
+  }, [ambient, busy, speak])
   // 사람이 보이면 그 사람을 본다
   const gaze = gazeAt(seen) ?? look.gaze
   const blink = look.blink

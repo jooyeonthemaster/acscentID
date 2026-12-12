@@ -1,0 +1,353 @@
+/* SBS 로봇 쇼(RobotShowApp.tsx, 2026-12-12) — 무대 1280×720 px 기준.
+   눈은 대기화면과 같은 자리 · 크기(가운데 448 · 832, 높이 336). 로비 패는 눈 양옆, 거울 · 수틀은 눈 아래. 결과는 한지 한 장이 화면을 덮는다. */
+@font-face { font-family: 'nh-gungseo'; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-04@1.0/ChosunGs.woff') format('woff'); font-weight: normal; font-display: swap; }
+
+.sh { --gung: 'nh-gungseo', 'Gungsuh', '궁서', serif; --serif: var(--pg-f-gowun), 'Nanum Myeongjo', serif; --gold: #dcb462; --ink: #2a1f16; background: #000; }
+.sh .sh-stage { background: var(--sh-bg) center / cover no-repeat, #0d0b09; color: #f3e7cc; }
+/* 결과 한지 — 그림의 테두리 · 모서리 장식이 글 · 단추와 겹치지 않게 화면 밖으로 키운다(한지 결만 남김) */
+.sh[data-step='result'] .sh-stage { background-size: 124% 132%; }
+.sh-face { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.sh-face .rb-white { fill: #f6f3ec; }
+.sh-face .rb-glow { fill: #f6f3ec; opacity: .08; filter: blur(14px); }
+.sh-face .rb-lid-shade { fill: #000; opacity: .12; }
+.sh-face .rb-iris { transition: transform .42s cubic-bezier(.45, 0, .25, 1); }
+.sh-face .rb-eye { transform-box: view-box; }
+.sh-face .rb-arc { fill: none; stroke: #f6f3ec; stroke-linecap: round; filter: drop-shadow(0 0 10px rgba(246, 243, 236, .25)); }
+.sh .rb-mouth { fill: none; stroke: #d8b56b; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: .55; transition: opacity .3s ease; }
+.sh .rb-mouth[data-talking] { opacity: .95; }
+.sh-ring { mix-blend-mode: screen; transform-box: view-box; animation: sh-spin 14s linear infinite, sh-in .8s ease-out both; }
+@keyframes sh-spin { to { rotate: 360deg; } }
+@keyframes sh-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* 로봇 말 자막 — 금빛 궁서 */
+.sh-say { position: absolute; z-index: 5; left: 180px; right: 180px; margin: 0; text-align: center; font: 400 28px/1.4 var(--gung); color: #f3e7cc; text-shadow: 0 2px 14px rgba(0, 0, 0, .8); word-break: keep-all; text-wrap: balance; pointer-events: none; animation: sh-say .35s ease-out both; }
+.sh-say[data-at='top'] { top: 40px; }
+.sh-say[data-at='bottom'] { bottom: 62px; left: 330px; right: 330px; font-size: 24px; } /* 로비 — 양쪽 카드 사이, 아래 테두리 위 */
+@keyframes sh-say { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+
+/* ── 단추 — 옻칠 패(금 테) ── */
+.sh-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 60px; min-width: 200px; padding: 0 26px; border: 1.5px solid rgba(220, 180, 98, .55); border-radius: 10px;
+  background: linear-gradient(#2b2119, #16100b); color: #f1dfb6; font: 400 22px/1 var(--gung); letter-spacing: .03em; box-shadow: inset 0 1px 0 rgba(255, 230, 170, .15), 0 10px 22px rgba(0, 0, 0, .5); cursor: pointer; }
+.sh-btn:active:not(:disabled) { translate: 0 2px; }
+.sh-btn:disabled { opacity: .45; cursor: default; }
+.sh-btn--go { background: linear-gradient(#8f2a1c, #5c160d); border-color: rgba(240, 200, 120, .8); color: #fbe9c3; }
+.sh-btn--paper { background: linear-gradient(#fbf3e2, #eadcc0); color: var(--ink); border-color: rgba(120, 80, 30, .45); box-shadow: 0 6px 14px rgba(60, 40, 10, .18); }
+
+/* ── 로비 ── */
+.sh-lobby { position: absolute; inset: 0; z-index: 2; }
+.sh-lobby-title { position: absolute; top: 66px; left: 0; right: 0; margin: 0; text-align: center; font: 400 36px/1.2 var(--gung); color: #f3e2b8; letter-spacing: .06em; text-shadow: 0 3px 18px rgba(0, 0, 0, .7); }
+.sh-lobby-title span { display: inline-block; padding: 0 34px; background: linear-gradient(90deg, transparent, rgba(220, 180, 98, .7) 18%, rgba(220, 180, 98, .7) 82%, transparent) center bottom / 100% 1px no-repeat; padding-bottom: 10px; }
+.sh-card { position: absolute; width: 268px; height: 236px; display: grid; justify-items: center; align-content: center; gap: 4px; padding: 10px 0 0; border: 1.5px solid rgba(220, 180, 98, .55); border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 30%, rgba(80, 58, 30, .55), rgba(10, 8, 6, .85) 70%), #0e0b08; color: #f3e2b8; cursor: pointer;
+  box-shadow: inset 0 0 0 5px rgba(0, 0, 0, .35), inset 0 0 0 6px rgba(220, 180, 98, .25), 0 16px 34px rgba(0, 0, 0, .6); transition: translate .18s ease, box-shadow .18s ease; animation: sh-card .6s cubic-bezier(.2, 1.2, .4, 1) both; }
+.sh-card[data-side='left'] { left: 40px; }
+.sh-card[data-side='right'] { right: 40px; }
+.sh-card[data-row='0'] { top: 136px; }
+.sh-card[data-row='1'] { top: 396px; }
+.sh-card[data-kind='palm'] { animation-delay: .08s; } .sh-card[data-kind='idol'] { animation-delay: .16s; } .sh-card[data-kind='later'] { animation-delay: .24s; }
+@keyframes sh-card { from { opacity: 0; scale: .85; } to { opacity: 1; scale: 1; } }
+.sh-card img { width: 128px; height: 128px; mix-blend-mode: screen; filter: drop-shadow(0 0 12px rgba(230, 190, 110, .35)); animation: sh-glow 3.2s ease-in-out infinite; }
+.sh-card[data-kind='palm'] img { animation-delay: .8s; } .sh-card[data-kind='idol'] img { animation-delay: 1.6s; } .sh-card[data-kind='later'] img { animation-delay: 2.4s; }
+@keyframes sh-glow { 0%, 100% { filter: drop-shadow(0 0 8px rgba(230, 190, 110, .25)); } 50% { filter: drop-shadow(0 0 20px rgba(240, 200, 120, .6)); } }
+.sh-card b { font: 400 40px/1.1 var(--gung); letter-spacing: .08em; color: #f6e3b4; }
+.sh-card small { font: 400 16px/1.2 var(--serif); color: rgba(243, 226, 184, .75); }
+.sh-card:active { translate: 0 3px; box-shadow: inset 0 0 0 5px rgba(0, 0, 0, .35), inset 0 0 0 6px rgba(240, 200, 120, .7), 0 8px 18px rgba(0, 0, 0, .6); }
+.sh-card[data-kind='idol'] { border-color: rgba(240, 140, 200, .55); }
+.sh-card[data-kind='later'] { border-color: rgba(120, 210, 200, .5); }
+
+/* ── 촬영 · 만드는 중 — 눈 아래 둥근 거울(손금은 수틀) ── */
+.sh-capture, .sh-making { position: absolute; inset: 0; z-index: 2; }
+.sh-round { position: absolute; left: 640px; top: 500px; width: 270px; height: 270px; translate: -50% -50%; animation: sh-rise .7s cubic-bezier(.2, .9, .3, 1) both; }
+.sh-round::before { content: ''; position: absolute; inset: -50%; z-index: 3; pointer-events: none; background: url(/assets/booth-programs/robot/mirror.webp) center / contain no-repeat; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .55)); }
+[data-palm] > .sh-round { top: 470px; width: 310px; height: 310px; }
+[data-palm] > .sh-round::before { inset: auto; left: -4.65%; top: -4.65%; width: 109.3%; height: 135.8%; z-index: -1; background: url(/assets/booth-programs/robot/hoop.webp) center top / 100% 100% no-repeat; }
+.sh-round--still { animation: none; }
+@keyframes sh-rise { from { translate: -50% 40%; opacity: 0; } to { translate: -50% -50%; opacity: 1; } }
+.sh-cam { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: #111; display: grid; place-items: center; transition: box-shadow .35s ease; }
+.sh-round[data-good] .sh-cam { box-shadow: 0 0 0 4px rgba(60, 207, 110, .75), 0 0 50px rgba(60, 207, 110, .5); }
+.sh-cam > * { grid-area: 1 / 1; }
+.sh-cam :is(video, canvas, img) { width: 100%; height: 100%; object-fit: cover; }
+.sh-cam img { display: block; }
+.sh-cam .pg-hand { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.sh-cam .pg-guide--hand { position: absolute; inset: 8%; }
+.sh-cam-note { margin: 0; padding: 0 30px; text-align: center; font: 400 18px/1.4 var(--serif); color: #eee; z-index: 2; }
+.sh-count { z-index: 4; font: 400 150px/1 var(--gung); color: #fff; text-shadow: 0 6px 30px rgba(0, 0, 0, .6); animation: sh-pop 1s ease-out infinite; }
+@keyframes sh-pop { from { scale: 1.25; opacity: .4; } 30% { scale: 1; opacity: 1; } to { scale: .9; opacity: 1; } }
+.sh-flash { position: absolute; inset: 0; z-index: 5; background: #fff; animation: sh-flash .26s ease-out both; }
+@keyframes sh-flash { from { opacity: 1; } to { opacity: 0; } }
+.sh-status { position: absolute; left: 0; right: 0; bottom: 34px; z-index: 4; margin: 0 auto; width: max-content; max-width: 560px; padding: 8px 22px; border-radius: 999px; background: rgba(0, 0, 0, .55); border: 1px solid rgba(220, 180, 98, .4);
+  font: 400 20px/1.3 var(--serif); color: #f3e7cc; text-align: center; }
+.sh-status[data-good] { border-color: rgba(60, 207, 110, .8); color: #c9f5d6; }
+.sh-actions { position: absolute; left: 60px; right: 60px; bottom: 24px; z-index: 5; display: flex; justify-content: space-between; pointer-events: none; }
+.sh-actions .sh-btn { pointer-events: auto; }
+.sh-actions--inline { position: static; justify-content: center; gap: 16px; pointer-events: auto; }
+.sh-error { position: absolute; left: 50%; top: 96px; translate: -50% 0; z-index: 6; width: 640px; padding: 18px 24px 20px; border-radius: 14px; background: rgba(12, 9, 6, .88); border: 1px solid rgba(220, 180, 98, .5); text-align: center; }
+.sh-error p { margin: 0 0 14px; font: 400 20px/1.45 var(--serif); color: #f3e7cc; }
+
+/* 만드는 중 — 잰 점이 하나씩 떠오르고 빛줄이 위아래로 훑는다 */
+.sh-marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.sh-marks circle { fill: #ffe7a6; opacity: 0; animation: sh-dot .5s ease-out forwards; filter: drop-shadow(0 0 3px rgba(255, 220, 140, .9)); }
+@keyframes sh-dot { to { opacity: .9; } }
+.sh-line { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: sh-draw 1.2s ease-out forwards; filter: drop-shadow(0 0 4px rgba(0, 0, 0, .5)); }
+.sh-line[data-line='life'] { stroke: #e0483a; } .sh-line[data-line='head'] { stroke: #3d8bfd; } .sh-line[data-line='heart'] { stroke: #f06ab0; } .sh-line[data-line='fate'] { stroke: #f0c040; }
+.sh-line--still { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; opacity: .9; }
+@keyframes sh-draw { to { stroke-dashoffset: 0; } }
+.sh-scanline { position: absolute; left: 0; right: 0; top: 0; height: 18%; z-index: 3; pointer-events: none; background: linear-gradient(transparent, rgba(255, 220, 140, .45), transparent); animation: sh-scan 2.2s ease-in-out infinite alternate; }
+@keyframes sh-scan { from { translate: 0 -30%; } to { translate: 0 480%; } }
+
+/* ── 결과 한 장 — 한지가 화면을 덮는다. 왼쪽 사진 · 별명, 오른쪽 첫인상 · 일곱 줄 · 종합 ── */
+.sh-sheet { position: absolute; inset: 0; z-index: 3; color: var(--ink); animation: sh-unroll .7s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes sh-unroll { from { opacity: 0; clip-path: inset(0 50% 0 50%); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+.sh-sheet-head { position: absolute; left: 60px; right: 60px; top: 30px; height: 50px; display: flex; align-items: center; justify-content: space-between; }
+.sh-sheet-head h1 { margin: 0; font: 400 32px/1 var(--gung); letter-spacing: .06em; color: #6e1d12; }
+.sh[data-kind='idol'] .sh-sheet-head h1 { color: #8a1f6a; }
+.sh[data-kind='later'] .sh-sheet-head h1 { color: #1f5e5b; }
+.sh-mini { position: relative; display: inline-flex; align-items: center; gap: 12px; height: 46px; padding: 0 16px 0 14px; border-radius: 999px; background: #1a130d; box-shadow: 0 6px 14px rgba(40, 25, 10, .25); }
+.sh-mini i { width: 17px; height: 21px; border-radius: 50%; background: #f6f3ec; box-shadow: inset 3px 2px 0 1px #4a3222; }
+.sh-mini svg { width: 56px; height: 24px; }
+.sh-mini .rb-mouth { stroke-width: 9; }
+
+.sh-left { position: absolute; left: 60px; top: 92px; width: 360px; }
+.sh-photo { position: relative; margin: 0; width: 360px; height: 480px; border-radius: 6px; overflow: hidden; background: #ddd; box-shadow: 0 0 0 6px #fbf6ea, 0 0 0 7.5px rgba(110, 29, 18, .45), 0 14px 30px rgba(60, 40, 10, .3); }
+.sh-photo img, .sh-photo-svg { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sh-photo figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 0 8px; text-align: center; font: 400 15px/1 var(--serif); color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .55)); }
+.sh-spot circle { fill: #8f2a1c; stroke: #fff3d6; stroke-width: 2.5; vector-effect: non-scaling-stroke; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+.sh-spot text { fill: #fff3d6; text-anchor: middle; font-family: var(--serif); font-weight: 700; }
+/* 지금 읽는 줄의 번호 — 금빛으로 부풀었다 줄었다 */
+.sh-spot { transform-box: fill-box; transform-origin: center; }
+.sh-spot[data-on] { animation: sh-spot-on 1.1s ease-in-out infinite; }
+.sh-spot[data-on] circle { fill: #c08a2c; stroke: #fff8e4; stroke-width: 4; filter: drop-shadow(0 0 10px rgba(236, 190, 100, .95)); }
+@keyframes sh-spot-on { 50% { transform: scale(1.25); } }
+.sh-nick { margin: 18px 0 0; display: grid; justify-items: center; gap: 2px; text-align: center; }
+.sh-nick small { font: 400 15px/1.2 var(--serif); color: #7d6a55; letter-spacing: .06em; }
+.sh-nick b { font: 400 34px/1.15 var(--gung); color: #6e1d12; letter-spacing: .02em; }
+
+.sh-right { position: absolute; left: 456px; right: 56px; top: 88px; bottom: 24px; display: flex; flex-direction: column; }
+.sh-first { margin: 0 0 8px; padding: 6px 12px; border-left: 3px solid rgba(143, 42, 28, .5); font: 400 var(--fs, 16.5px)/1.5 var(--serif); font-style: italic; color: #4d3b2a; border-radius: 0 6px 6px 0; }
+.sh-rows { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.sh-rows li { display: grid; grid-template-columns: 106px 1fr; gap: 10px; align-items: start; padding: 4px 8px 4px 4px; border-radius: 6px; transition: background .3s ease, opacity .3s ease; }
+.sh-badge { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-top: 1px; padding: 0 10px 0 4px; border-radius: 999px; background: #3a2a1c; color: #f6e3b4; font: 400 15px/1 var(--gung); white-space: nowrap; }
+.sh-badge i { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; background: #8f2a1c; color: #fff3d6; font: 700 14px/1 var(--serif); font-style: normal; }
+.sh-rows p { margin: 0; font: 400 var(--fs, 16.5px)/1.5 var(--serif); color: var(--ink); word-break: keep-all; }
+.sh-sum { margin-top: 8px; padding: 9px 14px; border-radius: 8px; background: rgba(143, 42, 28, .07); border: 1px solid rgba(143, 42, 28, .28); display: grid; gap: 3px; }
+.sh-sum p { margin: 0; padding: 1px 4px; border-radius: 4px; font: 400 calc(var(--fs, 16.5px) + .5px)/1.5 var(--serif); font-weight: 700; color: #4a1a10; word-break: keep-all; transition: background .3s ease, opacity .3s ease; }
+.sh-sheet-actions { margin-top: auto; display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.sh-sheet-actions small { margin-right: auto; font: 400 13px/1.3 var(--serif); color: #8a7860; }
+.sh-sheet-actions .sh-btn { height: 52px; min-width: 0; font-size: 19px; padding: 0 20px; }
+/* 읽는 줄 — 금빛 칠, 나머지는 살짝 흐리게 */
+.sh-sheet[data-reading] :is(.sh-rows li, .sh-sum p, .sh-first):not([data-on]) { opacity: .4; }
+/* 몇 미터 떨어진 방송 카메라에도 읽는 줄이 보이게 — 진한 금빛 + 굵은 왼쪽 띠(검토 S1-11) */
+.sh-sheet [data-on] { background: linear-gradient(90deg, rgba(232, 176, 72, .78), rgba(236, 190, 100, .4)); box-shadow: inset 6px 0 0 #a8741c, 0 4px 14px rgba(120, 80, 20, .25); }
+.sh-sheet .sh-first[data-on] { border-left-color: transparent; }
+
+/* 시대여행(LATER!) 결과 — 큰 사진(읽는 줄의 해) + 오늘 · 10 · 20 · 30년 뒤 작은 칸 */
+.sh-later { display: grid; gap: 10px; }
+.sh-later + .sh-nick { margin-top: 34px; }
+.sh-later-main { position: relative; margin: 0; width: 360px; height: 280px; border-radius: 6px; overflow: hidden; background: #2a2620; box-shadow: 0 0 0 6px #fbf6ea, 0 0 0 7.5px rgba(110, 29, 18, .45), 0 14px 30px rgba(60, 30, 10, .25); }
+.sh-later-main img { display: block; width: 100%; height: 100%; object-fit: cover; animation: sh-later-in .5s ease both; }
+@keyframes sh-later-in { from { opacity: 0; scale: 1.03; } to { opacity: 1; scale: 1; } }
+.sh-later-main figcaption { position: absolute; left: 10px; top: 10px; display: flex; align-items: baseline; gap: 8px; padding: 5px 12px 6px; border-radius: 999px; background: rgba(20, 14, 8, .72); color: #f6e3b4; font: 400 16px/1 var(--gung); }
+.sh-later-main figcaption b { font: 700 18px/1 var(--serif); letter-spacing: .04em; color: #fff3d6; }
+.sh-later-miss { display: grid; place-items: center; height: 100%; margin: 0; font: 400 15px/1.4 var(--serif); color: #e9dcc0; }
+.sh-later-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.sh-later-thumbs button { display: grid; gap: 4px; padding: 0; border: 0; background: none; cursor: pointer; box-shadow: none; }
+.sh-later-thumbs img, .sh-later-thumbs i { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; background: #cfc4ae; outline: 2px solid rgba(110, 29, 18, .25); opacity: .7; transition: opacity .3s ease, outline-color .3s ease; }
+.sh-later-thumbs span { font: 400 15px/1.2 var(--serif); color: #7d6a55; text-align: center; }
+.sh-sheet .sh-later-thumbs button[data-on] { background: none; box-shadow: none; }
+.sh-later-thumbs button[data-on] img, .sh-later-thumbs button[data-on] i { opacity: 1; outline: 3px solid #c08a2c; }
+.sh-later-thumbs button[data-on] span { color: #6e1d12; font-weight: 700; }
+.sh-later-note { margin: 2px 0 0; font: 400 14px/1.3 var(--serif); color: #8a7860; text-align: center; }
+
+/* ── 음각 나무 패(2026-12-12 사용자: 「원래 나무패에 음각으로 그려 넣은 디자인을 살려, 네 프로그램 모두」) ──
+   원래 로봇판(robot.css)과 같은 그림 · 같은 원칙: 앞으로 가는 단추는 붉은 끈 대추나무(plaque-dark · 금니 글), 그 밖은 삼끈 회양목(plaque-light · 먹 글),
+   로비 넷은 세로 호패(hopae · 위 붉은 끈). 글은 음각 — 짙은 칠 한 겹 + 아래 옅은 빛 1px(겹 그림자 · 반투명은 어지럽다는 지적이 있었다) */
+.sh .sh-btn {
+  --h: 64px; height: var(--h); min-width: 210px; padding: 0 8px; gap: 8px; border-radius: 0; background: none; box-shadow: none; border-style: solid; border-color: transparent;
+  border-width: calc(var(--h) * .16) calc(var(--h) * .16) calc(var(--h) * .166) calc(var(--h) * .431);
+  border-image: url(/assets/booth-programs/robot/plaque-light.webp) 50 50 52 135 fill stretch; color: #3b200b; text-shadow: 0 1px 0 rgba(255, 246, 226, .5);
+  font: 400 calc(var(--h) * .33)/1 var(--gung); letter-spacing: .04em; white-space: nowrap; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .5)); }
+.sh .sh-btn svg { filter: drop-shadow(0 1px 0 rgba(255, 246, 226, .5)); }
+.sh .sh-btn--go {
+  border-width: calc(var(--h) * .192) calc(var(--h) * .192) calc(var(--h) * .192) calc(var(--h) * .593);
+  border-image: url(/assets/booth-programs/robot/plaque-dark.webp) 60 60 60 185 fill stretch; color: #dcb462; text-shadow: 0 1px 0 rgba(0, 0, 0, .45); filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .55)); }
+.sh .sh-btn--go svg { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .45)); }
+.sh .sh-btn--paper { background: none; box-shadow: none; }
+.sh .sh-btn:disabled { opacity: .5; filter: grayscale(.6); }
+.sh .sh-sheet-actions .sh-btn { --h: 58px; min-width: 230px; padding: 0 8px; font-size: calc(var(--h) * .33); }
+
+/* 로비 — 세로 호패 넷. 이름 · 그림 · 한 줄 설명을 나무에 새겼다 */
+.sh .sh-card {
+  width: 236px; height: 252px; padding: 0; gap: 2px; align-content: center; border-radius: 0; background: none; box-shadow: none;
+  border-style: solid; border-color: transparent; border-width: 60px 28px 26px; border-image: url(/assets/booth-programs/robot/hopae.webp) 115 55 55 55 fill stretch;
+  filter: drop-shadow(0 12px 16px rgba(0, 0, 0, .6)); transition: translate .18s ease, filter .18s ease; }
+.sh .sh-card[data-side='left'] { left: 56px; }
+.sh .sh-card[data-side='right'] { right: 56px; }
+.sh .sh-card[data-row='0'] { top: 120px; }
+.sh .sh-card[data-row='1'] { top: 392px; }
+.sh .sh-card:active { translate: 0 3px; box-shadow: none; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .6)); }
+.sh .sh-card :is(b, small) { color: #3b200b; text-shadow: 0 1px 0 rgba(255, 246, 226, .5); }
+.sh .sh-card b { font: 400 36px/1.1 var(--gung); letter-spacing: .1em; margin-top: 4px; }
+.sh .sh-card small { font: 400 15px/1.25 var(--gung); letter-spacing: .02em; opacity: 1; }
+.sh-card-em { display: block; filter: drop-shadow(0 1px 0 rgba(255, 246, 226, .55)); }
+.sh-card-em i { display: block; width: 96px; height: 96px; background: #4a2a10; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; -webkit-mask-mode: luminance; mask-mode: luminance; opacity: .9; }
+
+/* 관상 줄 — 『신상전편』 유형 이름 · 풀이 · 아쉬운 점(2026-12-12 원래 관상 풀이로 되돌림) */
+.sh-row-face { display: grid; gap: 1px; }
+.sh .sh-tag { margin-right: 7px; font: 400 max(13px, calc(var(--fs, 16.5px) - 1px))/1 var(--gung); font-style: normal; color: #8f2a1c; letter-spacing: .02em; white-space: nowrap; }
+.sh .sh-minus { padding: 0 4px; border-radius: 4px; color: #5d4936; }
+.sh-sheet[data-reading] .sh-rows li[data-on] .sh-minus:not([data-on]) { opacity: .75; }
+
+/* ───────── 2026-12-12 검토 1회차 반영(design-review/robot-show-sbs/review/round-1) ───────── */
+/* 읽는 줄 꼬리표도 금빛 · 읽는 줄 글은 더 진하게(S1-11) */
+.sh-rows li[data-on] .sh-badge { background: #c08a2c; color: #2a1608; }
+.sh-rows li[data-on] .sh-badge i { background: #6e1d12; }
+.sh-rows li[data-on] p { color: #1c120a; }
+/* 관상 · 손금 — 한 줄 안에서 말하는 문장만 한 번 더(S1-15). 줄 바탕 위라 띠 없이 */
+.sh-sheet .sh-sent[data-on] { background: rgba(255, 236, 190, .7); box-shadow: none; border-radius: 3px; }
+.sh-sheet .sh-minus[data-on] { background: rgba(255, 236, 190, .7); box-shadow: none; }
+/* 꼬리표 칸 — 시대여행 「10년 뒤 · 볼」 · 손금 「새끼손가락」이 들어가게(S1-27) */
+.sh[data-kind='later'] .sh-rows li { grid-template-columns: 144px 1fr; }
+.sh[data-kind='palm'] .sh-rows li { grid-template-columns: 122px 1fr; }
+
+/* 촬영 — 카메라 자리 표식(S1-10). 카운트다운 중에는 크게 깜빡 */
+.sh-camhint { position: absolute; z-index: 5; top: 6px; left: 50%; translate: -50% 0; margin: 0; padding: 4px 14px 5px; border-radius: 0 0 8px 8px; background: rgba(13, 11, 9, .9); border: 1px solid var(--gold); border-top: 0; font: 400 20px/1 var(--gung); color: #f3e7cc; text-shadow: 0 2px 10px rgba(0, 0, 0, .8); pointer-events: none; }
+.sh-camhint[data-count] { font-size: 28px; animation: sh-blink .6s steps(2, jump-none) infinite; }
+@keyframes sh-blink { 50% { opacity: .25; } }
+.sh[data-step='capture'] .sh-say[data-at='top'] { top: 48px; }
+/* 안 찍히는 채로 조용할 때 안내(S1-03) — 자막 자리, 녹음 없음 */
+.sh .sh-say--hint { color: #ffe9a8; }
+/* 눌러 달라는 단추 — 살짝 밝아졌다 어두워짐(S1-03 · S1-25) */
+.sh .sh-btn[data-pulse] { animation: sh-pulse 1.2s ease-in-out infinite; }
+@keyframes sh-pulse { 50% { filter: brightness(1.25); } }
+/* 들어온 지 0.8초는 단추를 막되, 흐려 보이지는 않게(S1-14) */
+.sh .sh-actions[data-arming] .sh-btn:disabled { opacity: 1; filter: none; }
+
+/* 만드는 중 오류 — 다시 찍기만 남으면 가운데에, 「곧 다시 찍어요」(S1-04) */
+.sh-error p small { display: block; margin-top: 6px; font-size: 16px; color: #e7cf98; }
+.sh-error .sh-actions--inline:has([data-solo]) { justify-content: center; }
+
+/* 결과 사진 — 비켜 찍은 번호와 부위를 잇는 선(S1-17) · 숨은 운명선 점선 원(S1-12) · 손을 통째로 넣을 때 위아래 바탕(S1-16) */
+.sh-spot-lead { stroke: #fff3d6; stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: .8; }
+.sh-spot[data-ghost] circle { fill-opacity: .7; }
+.sh-photo-svg[data-meet] { background: #2a2620; }
+/* 시대여행 — 못 만든 해의 작은 칸(S1-13) */
+.sh-later-thumbs button:disabled { cursor: default; }
+.sh-later-thumbs i { display: grid !important; place-items: center; font: 400 18px/1 var(--serif); font-style: normal; color: #9b8a70; background: #efe4cc !important; }
+.sh-later-main figcaption { max-width: calc(100% - 20px); flex-wrap: wrap; word-break: keep-all; border-radius: 14px; }
+
+/* 소리가 막혔을 때(S1-25) */
+.sh-muted { position: fixed; right: 16px; top: 4px; z-index: 50; margin: 0; padding: 6px 12px; border-radius: 8px; background: rgba(0, 0, 0, .7); color: #ffe9a8; font: 400 14px/1.2 var(--pg-f-gowun, serif); pointer-events: none; }
+/* 만드는 중 오류 — 빛줄 · 점이 계속 돌면 아직 만드는 중처럼 보인다(검토 S2-13) */
+.sh-making[data-error] :is(.sh-scanline, .sh-marks) { display: none; }
+
+/* ── 결과 오른쪽 = 장표(2026-12-13 사용자: 특징이 하나씩 디졸브로 넘어가게 · 글씨를 크게) ── */
+.sh-steps { margin: 0 0 12px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.sh-steps button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid rgba(110, 29, 18, .22); border-radius: 999px; background: rgba(255, 250, 238, .75); color: #8a7860; font: 400 16px/1 var(--gung); cursor: pointer; transition: background .5s ease, color .5s ease, border-color .5s ease; }
+.sh-steps button:has(i) { padding-left: 5px; }
+.sh-steps button i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #cdbd9f; color: #fff; font: 700 13px/1 var(--serif); font-style: normal; transition: background .5s ease; }
+.sh-steps button[data-done] { color: #5d4936; }
+.sh-steps button[data-done] i { background: #a0533f; }
+.sh-steps button[data-cur] { background: #3a2a1c; border-color: #3a2a1c; color: #f6e3b4; }
+.sh-steps button[data-cur] i { background: #c08a2c; color: #2a1608; }
+.sh-steps button:disabled { cursor: default; }
+.sh-stage { position: relative; flex: 1; min-height: 0; margin-bottom: 14px; }
+.sh-slide { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: calc(var(--fs, 30px) * .55); padding: 10px 20px 10px 28px; border-left: 4px solid rgba(143, 42, 28, .35);
+  opacity: 0; translate: 0 12px; transition: opacity .8s ease, translate .8s ease; pointer-events: none; overflow: hidden; }
+.sh-slide[data-cur] { opacity: 1; translate: 0 0; pointer-events: auto; }
+.sh-slide-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.sh-slide-head i { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #8f2a1c; color: #fff3d6; font: 700 25px/1 var(--serif); font-style: normal; }
+.sh-slide-head b { font: 400 40px/1.1 var(--gung); color: #3a2a1c; letter-spacing: .02em; }
+.sh .sh-slide .sh-tag { margin: 0; font: 400 28px/1.2 var(--gung); color: #8f2a1c; white-space: normal; }
+.sh-slide-main { margin: 0; font: 400 var(--fs, 30px)/1.55 var(--serif); color: #1c120a; word-break: keep-all; }
+.sh-slide-minus { margin: 0; font: 400 calc(var(--fs, 30px) * .84)/1.55 var(--serif); color: #6b5641; word-break: keep-all; }
+.sh-slide-sum { font-weight: 700; color: #4a1a10; }
+/* 지금 읽는 문장 — 형광펜처럼 아래 절반만 */
+.sh-slide [data-say] { background: linear-gradient(transparent 60%, rgba(236, 190, 100, .6) 60%); border-radius: 0; box-shadow: none; }
+.sh[data-kind='idol'] .sh-slide-head i { background: #8a1f6a; }
+.sh[data-kind='later'] .sh-slide-head i { background: #1f5e5b; }
+
+/* ── 인쇄(2026-12-13) — 결과 장 단추 셋(인쇄하기 · 처음부터 듣기 · 다른 체험 고르기), 알림 글은 왼쪽 별명 아래로 ── */
+.sh .sh-fine { display: block; margin-top: 10px; text-align: center; font: 400 13px/1.3 var(--serif); color: #8a7860; }
+.sh .sh-sheet-actions small { font-size: 15px; color: #6e1d12; }
+.sh .sh-sheet-actions .sh-btn { min-width: 0; flex: 0 0 232px; }
+.sh-spin { animation: sh-spin 1s linear infinite; }
+@keyframes sh-spin { to { rotate: 360deg; } }
+.sh-print-area { display: none; }
+@media print {
+  @page { size: 4in 6in; margin: 0; }
+  html, body { background: #fff !important; }
+  body * { visibility: hidden !important; }
+  .sh-print-area, .sh-print-area * { visibility: visible !important; }
+  .sh-print-area { display: block !important; position: fixed; left: 0; top: 0; width: 4in; height: 6in; z-index: 99999; background: #fff; }
+  .sh-print-area img { display: block; width: 100%; height: 100%; object-fit: contain; }
+}
+.sh .sh-sheet-actions { position: relative; }
+.sh .sh-sheet-actions small { position: absolute; right: 4px; bottom: 100%; margin: 0 0 4px; }
+
+/* ── 부위 선(2026-12-13) — 이목구비 · 손바닥 둘레 · 손금 네 줄. 읽는 부위는 금빛으로 다시 긋고, 나머지는 옅게 ── */
+.sh-feat { --c: #fff3d6; --c-on: #ffd36a; }
+.sh-feat[data-line='life'] { --c: #e0483a; --c-on: #ff5a48; }
+.sh-feat[data-line='head'] { --c: #3d8bfd; --c-on: #59a0ff; }
+.sh-feat[data-line='heart'] { --c: #f06ab0; --c-on: #ff7dc0; }
+.sh-feat[data-line='fate'] { --c: #f0c040; --c-on: #ffd350; }
+.sh-feat path { fill: none; stroke: var(--c); stroke-width: var(--w); stroke-linecap: round; stroke-linejoin: round; opacity: .85; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .65)); transition: opacity .4s; }
+.sh-feats[data-some] .sh-feat:not([data-on]) path { opacity: .3; }
+.sh-feat[data-on] path { stroke: var(--c-on); stroke-width: var(--w-on); opacity: 1; filter: drop-shadow(0 0 6px rgba(255, 205, 100, .95)) drop-shadow(0 0 2px rgba(0, 0, 0, .6));
+  stroke-dasharray: 1; stroke-dashoffset: 1; animation: sh-draw 1.1s ease-out forwards; }
+
+/* ── 줄바꿈(2026-12-13) — 문장마다 한 덩이: 줄 끝 자리가 모자라면 다음 문장은 새 줄에서. 문장 안은 낱말 단위 · 외톨이 낱말 줄 피하기 ── */
+.sh-slide :is(.sh-slide-main, .sh-slide-minus) { word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }
+.sh-sent-box { display: inline-block; max-width: 100%; text-wrap: balance; }
+.sh-slide .sh-sent { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+/* ── 청동 거울(2026-12-13) — 카메라 원이 거울 안 구멍을 가득 채우게. 거울 그림(900px)의 구멍 지름은 62.3% —
+   거울은 그대로(541px), 카메라 원을 346px 로 키워 테두리 밑으로 4px 쯤 들어가게 한다. 손금 수틀은 그대로 ── */
+.sh-capture:not([data-palm]) > .sh-round, .sh-making:not([data-palm]) > .sh-round { width: 346px; height: 346px; }
+.sh-capture:not([data-palm]) > .sh-round::before, .sh-making:not([data-palm]) > .sh-round::before { inset: -28.2%; }
+/* 좋은 자세 표시(초록)가 거울 테두리에 가리지 않게 — 원 안쪽에 */
+.sh-round[data-good] .sh-cam { box-shadow: none; }
+.sh-cam::after { content: ''; position: absolute; inset: 5px; z-index: 2; border-radius: 50%; pointer-events: none; transition: box-shadow .35s ease; }
+.sh-round[data-good] .sh-cam::after { box-shadow: inset 0 0 0 5px rgba(60, 207, 110, .8), inset 0 0 40px rgba(60, 207, 110, .45); }
+
+/* ── 근거 칸(2026-12-13) — 법칙 · 잰 값 · 옛 책. 말로 읽지 않는 글이라 작고 차분하게 ── */
+.sh-basis { margin-top: 4px; padding-top: 12px; border-top: 1px dashed rgba(110, 29, 18, .3); display: grid; gap: 6px; }
+.sh-basis p { margin: 0; display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: baseline; font: 400 16px/1.5 var(--serif); color: #5b4836; word-break: keep-all; text-wrap: pretty; }
+.sh-basis b { justify-self: start; padding: 1px 8px; border-radius: 4px; background: rgba(110, 29, 18, .1); color: #6e1d12; font: 400 14px/1.5 var(--gung); white-space: nowrap; }
+.sh-basis em { font-style: normal; font-family: 'nh-hanja', var(--serif); color: #6e1d12; }
+.sh-basis small { color: #8a7860; font-size: 13px; }
+
+/* ── 태어난 해 고르기(2026-12-13) — 시대여행 첫 단계. 앞 세 자리 롤 + 끝자리 롤(위아래로 돌림 · 처음 1980) ── */
+.sh-born { position: absolute; inset: 0; z-index: 4; }
+.sh-born-panel { position: absolute; left: 50%; top: 380px; translate: -50% -50%; padding: 14px 44px 20px; border-radius: 18px; background: rgba(14, 10, 7, .86); border: 1.5px solid rgba(220, 180, 98, .55); box-shadow: 0 20px 50px rgba(0, 0, 0, .55); display: grid; justify-items: center; gap: 6px; animation: sh-rise .5s cubic-bezier(.2, .9, .3, 1) both; }
+.sh-born-reels { display: flex; align-items: center; gap: 14px; }
+.sh-born-unit { margin-left: 8px; font: 400 44px/1 var(--gung); color: #f3e2b8; }
+.sh-born-age { margin: 0; font: 400 22px/1.3 var(--serif); color: rgba(243, 226, 184, .85); }
+.sh-reel { display: grid; justify-items: center; gap: 2px; outline: none; }
+.sh-reel-arrow { width: 100%; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--gold); cursor: pointer; }
+.sh-reel-arrow:disabled { opacity: .2; cursor: default; }
+/* 롤 창 — 가운데 한 칸 + 위아래 반 칸씩 보인다(높이 = 2.6칸) */
+.sh-reel-win { position: relative; width: var(--reel-w, 176px); height: calc(86px * 2.6); overflow: hidden; border-radius: 12px; touch-action: none; cursor: grab; user-select: none; perspective: 520px;
+  background: linear-gradient(#0a0705, #1d1510 50%, #0a0705); border: 1.5px solid rgba(220, 180, 98, .45); box-shadow: inset 0 14px 18px rgba(0, 0, 0, .7), inset 0 -14px 18px rgba(0, 0, 0, .7);
+  -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
+.sh-born .sh-reel-win { --reel-w: 300px; }
+.sh-reel-win[data-drag] { cursor: grabbing; }
+/* 가운데 칸 띠 */
+.sh-reel-win::before { content: ''; position: absolute; left: 6px; right: 6px; top: 50%; height: 86px; translate: 0 -50%; border-top: 1.5px solid rgba(236, 196, 110, .75); border-bottom: 1.5px solid rgba(236, 196, 110, .75); background: rgba(220, 180, 98, .08); pointer-events: none; }
+.sh-reel-win span { position: absolute; left: 0; right: 0; top: 50%; height: 86px; margin-top: -43px; display: grid; place-items: center; font: 400 70px/1 var(--gung); letter-spacing: .06em; color: #c9b48a; transition: transform .28s cubic-bezier(.2, .9, .3, 1), opacity .28s, color .2s; pointer-events: none; }
+.sh-reel-win[data-drag] span { transition: none; }
+.sh-reel-win span[data-on] { color: var(--gold); text-shadow: 0 0 18px rgba(236, 190, 100, .45); }
+.sh-reel-win span[data-off] { color: rgba(201, 180, 138, .25); }
+.sh-reel:focus-visible .sh-reel-win { border-color: #f6dc9c; }
+.sh-born-go { display: flex; gap: 14px; }
+.sh-born-go .sh-btn { pointer-events: auto; }
+
+/* 인쇄 안내 말(결과 장) */
+.sh-print-say { position: absolute; left: 0; right: 0; top: -8px; z-index: 4; margin: 0; padding: 7px 18px; border-radius: 10px; background: rgba(42, 31, 22, .9); color: #f6e3b4; font: 400 17px/1.4 var(--gung); text-align: center; word-break: keep-all; text-wrap: balance; animation: sh-say .35s ease-out both; }
+.sh-right[data-printing] .sh-steps { visibility: hidden; }
+
+/* ── 시대여행 사진(2026-12-13) — 작은 칸 넷 대신 큰 사진 한 장이 해마다 디졸브 ── */
+.sh-later-main { height: 400px; }
+.sh-later-main img { position: absolute; inset: 0; animation: none; opacity: 0; scale: 1.04; transition: opacity .9s ease, scale 1.6s ease; }
+.sh-later-main img[data-on] { opacity: 1; scale: 1; }
+.sh-later-main figcaption { z-index: 2; animation: sh-say .5s ease-out both; }
+.sh-later-note { margin-top: 6px; }

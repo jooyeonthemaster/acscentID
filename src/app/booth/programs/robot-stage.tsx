@@ -83,12 +83,12 @@ const RY = 170
 const REACH_X = 62
 const REACH_Y = 34
 
-type Gaze = { x: number; y: number }
-type Look = 'open' | 'smile' | 'closed' | 'wide'
+export type Gaze = { x: number; y: number }
+export type Look = 'open' | 'smile' | 'closed' | 'wide'
 const rand = (min: number, max: number) => min + Math.random() * (max - min)
 const clamp = (v: number) => Math.max(-1, Math.min(1, v))
 
-function Eye({ cx, look, gaze, blink, iris }: { cx: number; look: Look; gaze: Gaze; blink: number; iris: string }) {
+export function Eye({ cx, look, gaze, blink, iris }: { cx: number; look: Look; gaze: Gaze; blink: number; iris: string }) {
   const ref = useRef<SVGGElement>(null)
   useEffect(() => {
     if (!blink || look !== 'open' || !ref.current?.animate) return

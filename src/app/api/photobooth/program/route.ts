@@ -76,7 +76,11 @@ export async function POST(request: NextRequest) {
         ])
         return NextResponse.json({ image, ...(blend ? { blend: blend.image } : {}), ...(comment ? { comment } : {}) }, { headers: { 'Cache-Control': 'no-store' } })
       }
-    } else image = await generateBoothImage(buildProgramPrompt(program, choices, photos.length, people), photos[0], photos.slice(1), programImageOptions(program, people))
+    } else {
+      // SBS 로봇 쇼(2026-12-12, body.show='robot') — 키가 따로 있으면 그 키로(로컬은 R&D 키). 없으면 부스 전용 키
+      const showKey = body?.show === 'robot' ? process.env.OPENROUTER_ROBOT_SHOW_API_KEY : undefined
+      image = await generateBoothImage(buildProgramPrompt(program, choices, photos.length, people), photos[0], photos.slice(1), { ...programImageOptions(program, people), ...(showKey ? { key: showKey } : {}) })
+    }
     const comment = hasComment(program) ? await writeComment(program, choices, image) : undefined
     return NextResponse.json({ image, ...(comment ? { comment } : {}) }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {

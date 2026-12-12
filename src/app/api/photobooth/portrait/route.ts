@@ -40,14 +40,16 @@ export async function POST(request: NextRequest) {
     const { payload, pass } = readIdolTicket(body?.ticket)
     const used = made.get(payload) ?? 0
     if (used >= PORTRAIT_USES) throw new IdolError('이번 이용권으로 만들 수 있는 초상을 다 만들었어요.', 429)
-    if (!portraitKey()) throw new IdolError('AI 초상 키가 아직 설정되지 않았어요.', 503)
+    // SBS 로봇 쇼(robot-show, show: 'robot')는 이 쇼 키로 — 없으면 원래 초상 키
+    const key = (body?.show === 'robot' && process.env.OPENROUTER_ROBOT_SHOW_API_KEY) || portraitKey()
+    if (!key) throw new IdolError('AI 초상 키가 아직 설정되지 않았어요.', 503)
     if (pass === DEMO_TICKET_OWNER) await takeDemoGeneration()
     made.set(payload, used + 1)
     if (made.size > 2000) for (const key of [...made.keys()].slice(0, 1000)) made.delete(key)
 
     const people = portraitPeople(body?.people)
     const result = await generateWithModels({
-      key: { value: portraitKey(), title: `AC'SCENT photobooth ${program}` }, log: 'nh-portrait',
+      key: { value: key, title: `AC'SCENT photobooth ${program}` }, log: 'nh-portrait',
       attempts: PORTRAIT_ATTEMPTS, prompt: PROMPTS[program](people), photos: [photo], label: `${program} ${people}명`,
     })
     return NextResponse.json({ image: result.image }, { headers: { 'Cache-Control': 'no-store' } })

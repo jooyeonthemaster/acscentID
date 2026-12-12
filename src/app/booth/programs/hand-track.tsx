@@ -45,16 +45,20 @@ export function handStateOf(marks: Pt[], right: boolean, aspect: number): HandSt
   return open >= 3 ? 'ok' : 'closed'
 }
 
-export function HandTrack({ source, mirrored, onState }: {
+export function HandTrack({ source, mirrored, onState, goodColor }: {
   /** 지금 카메라 화면 — 웹캠 video 또는 DSLR 라이브뷰 canvas */
   source: () => HTMLVideoElement | HTMLCanvasElement | null
   /** 웹캠은 CSS 로 거울처럼 보이므로 그림도 같이 뒤집는다(DSLR 캔버스는 이미 거울) */
   mirrored: boolean
   onState: (state: HandState | null) => void
+  /** 좋은 상태의 손 선 색 — 기본 금빛. SBS 로봇 쇼는 「손이 초록색이 되면」이라 말해서 초록(얼굴선과 같은 색) */
+  goodColor?: string
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const report = useRef(onState)
   useEffect(() => { report.current = onState })
+  const color = useRef(goodColor)
+  useEffect(() => { color.current = goodColor })
 
   useEffect(() => {
     let alive = true, raf = 0, engine: HandLandmarker | null = null
@@ -108,7 +112,7 @@ export function HandTrack({ source, mirrored, onState }: {
       const g = canvas.getContext('2d')!
       g.clearRect(0, 0, w, h)
       if (!shown || glow < 0.02) { if (!target) shown = null; return }
-      draw(g, shown.map((s) => ({ x: s.x * w, y: s.y * h })), h, glow, held === 'ok')
+      draw(g, shown.map((s) => ({ x: s.x * w, y: s.y * h })), h, glow, held === 'ok', color.current)
     }
     raf = requestAnimationFrame(frame)
     return () => { alive = false; cancelAnimationFrame(raf); report.current(null) }
@@ -118,7 +122,7 @@ export function HandTrack({ source, mirrored, onState }: {
 }
 
 /** 금실 뼈대 — 손바닥은 옅게 채우고, 손가락은 빛나는 실, 마디는 작은 매듭 */
-function draw(g: CanvasRenderingContext2D, p: Pt[], h: number, alpha: number, good: boolean) {
+function draw(g: CanvasRenderingContext2D, p: Pt[], h: number, alpha: number, good: boolean, goodColor = '#ffd27a') {
   const line = h * 0.007
   g.save()
   g.globalAlpha = alpha
@@ -130,8 +134,8 @@ function draw(g: CanvasRenderingContext2D, p: Pt[], h: number, alpha: number, go
   g.fillStyle = good ? 'rgba(255, 214, 150, 0.22)' : 'rgba(255, 236, 205, 0.12)'
   g.fill()
 
-  const color = good ? '#ffd27a' : 'rgba(255, 240, 215, 0.9)'
-  g.shadowColor = good ? 'rgba(255, 190, 90, 0.95)' : 'rgba(255, 220, 170, 0.6)'
+  const color = good ? goodColor : 'rgba(255, 240, 215, 0.9)'
+  g.shadowColor = good ? (goodColor === '#ffd27a' ? 'rgba(255, 190, 90, 0.95)' : goodColor) : 'rgba(255, 220, 170, 0.6)'
   g.shadowBlur = line * (good ? 4 : 2.5)
   g.strokeStyle = color
   g.lineWidth = line
