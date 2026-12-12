@@ -1,0 +1,189 @@
+'use client'
+
+// 관리자 창 「이 기기 설정」 — 프로그램과 상관없이 이 부스에만 쓰는 공통 설정(2026-12-09 사용자 지시).
+//   부스 이름 · 카메라 · 소리 크기 · 돌아가는 시간 · 대기화면 시간 · 화면 크기 · 기기 점검 · 부스 앱 · 다시 불러오기.
+//   값은 이 기기 localStorage(src/lib/booth/device-prefs.ts). 화면 크기만 부스 앱(config.json)에 저장된다.
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Camera, RefreshCw, Stethoscope, Volume2 } from 'lucide-react'
+import {
+  BOOTH_NAME_MAX, IDLE_CHOICES, STANDBY_CHOICES, VOLUME_CHOICES, useDevicePrefs, writeDevicePrefs,
+} from '@/lib/booth/device-prefs'
+import { playTestTone } from '@/lib/booth/device-audio'
+
+/** 부스 앱 화면 배율 선택지 — 큰 모니터일수록 키운다 (매장 1920x1080 모니터는 150%) */
+const SCREEN_ZOOM_OPTIONS = [1, 1.25, 1.5, 1.75] as const
+
+interface Cam { id: string; label: string }
+
+async function listCameras(): Promise<Cam[]> {
+  const read = async () => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput')
+  let cams = await read()
+  // 카메라 권한 전에는 이름이 비어 있다 — 한 번 열었다 닫고 다시 읽는다
+  if (cams.some((c) => !c.label)) {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+      s.getTracks().forEach((t) => t.stop())
+      cams = await read()
+    } catch { /* 권한 없음 — 번호로 보인다 */ }
+  }
+  return cams.map((c, i) => ({ id: c.deviceId, label: c.label || `카메라 ${i + 1}` }))
+}
+
+function CameraRow() {
+  const prefs = useDevicePrefs()
+  const [cams, setCams] = useState<Cam[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [preview, setPreview] = useState(false)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+
+  const load = useCallback(() => {
+    setError(null)
+    listCameras().then(setCams).catch(() => { setCams([]); setError('카메라 목록을 읽지 못했어요.') })
+  }, [])
+  useEffect(() => { const t = window.setTimeout(load, 0); return () => window.clearTimeout(t) }, [load])
+
+  // 고른 카메라 미리보기 — 어느 카메라인지 눈으로 확인(창을 닫거나 끄면 놓는다)
+  useEffect(() => {
+    if (!preview) return
+    let stream: MediaStream | null = null
+    let alive = true
+    navigator.mediaDevices.getUserMedia({ video: prefs.cameraId ? { deviceId: { exact: prefs.cameraId } } : true, audio: false })
+      .then((s) => {
+        if (!alive) { s.getTracks().forEach((t) => t.stop()); return }
+        stream = s
+        if (videoRef.current) { videoRef.current.srcObject = s; void videoRef.current.play().catch(() => undefined) }
+      })
+      .catch(() => setError('이 카메라를 열지 못했어요. 다른 화면이 쓰고 있거나 빠져 있어요.'))
+    return () => { alive = false; stream?.getTracks().forEach((t) => t.stop()) }
+  }, [preview, prefs.cameraId])
+
+  const choose = (cam: Cam | null) => {
+    try { writeDevicePrefs({ cameraId: cam?.id ?? '', cameraLabel: cam?.label ?? '' }); setError(null) } catch (e) { setError((e as Error).message) }
+  }
+  const missing = prefs.cameraId && cams !== null && !cams.some((c) => c.id === prefs.cameraId)
+
+  return (
+    <section className="bad-common-row bad-common-row--wide">
+      <b><Camera size={20} aria-hidden="true" /> 카메라</b>
+      <div className="bad-common-opts bad-common-opts--wrap">
+        <button type="button" className="rt-choice" aria-pressed={!prefs.cameraId} onClick={() => choose(null)}>기본 카메라</button>
+        {(cams ?? []).map((cam) => (
+          <button key={cam.id} type="button" className="rt-choice" aria-pressed={prefs.cameraId === cam.id} onClick={() => choose(cam)}>{cam.label}</button>
+        ))}
+        {missing && <button type="button" className="rt-choice" aria-pressed="true" disabled>{prefs.cameraLabel || '고른 카메라'} (빠져 있음)</button>}
+      </div>
+      <div className="bad-common-tools">
+        <button type="button" className="rt-btn" onClick={load}><RefreshCw size={18} aria-hidden="true" /> 목록 새로고침</button>
+        <button type="button" className="rt-btn" aria-pressed={preview} onClick={() => setPreview((v) => !v)}>{preview ? '미리보기 끄기' : '미리보기'}</button>
+      </div>
+      {preview && <video ref={videoRef} className="bad-cam-preview" muted playsInline />}
+      <span className="bad-note">
+        {cams === null ? '카메라를 찾는 중…' : `${cams.length}대 연결됨 · 다음 촬영부터 적용돼요. 캐논 DSLR(라이브뷰 연결)이 켜져 있으면 DSLR 이 먼저예요.`}
+        {missing ? ' 고른 카메라가 지금 빠져 있어 다른 카메라로 찍어요.' : ''}
+      </span>
+      {error && <span className="bad-note bad-note--err" role="alert">{error}</span>}
+    </section>
+  )
+}
+
+function NameRow() {
+  const prefs = useDevicePrefs()
+  const [draft, setDraft] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+  const value = draft ?? prefs.name
+  const save = () => {
+    if (draft === null) return
+    try { writeDevicePrefs({ name: draft }); setSaved(true); window.setTimeout(() => setSaved(false), 1500) } catch { /* 저장 공간 없음 */ }
+    setDraft(null)
+  }
+  return (
+    <section className="bad-common-row">
+      <b>부스 이름</b>
+      <div className="bad-common-tools">
+        <input
+          className="rt-field bad-common-name" value={value} maxLength={BOOTH_NAME_MAX} placeholder="예: 1번 부스 · 상암 왼쪽"
+          onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+        />
+        {draft !== null && draft !== prefs.name && <button type="button" className="rt-btn rt-btn--primary" onClick={save}>저장</button>}
+        {saved && <span className="bad-note">저장했어요</span>}
+      </div>
+      <span className="bad-note">관리자 창 위와 통계에 보여요. 이 부스에만 저장돼요.</span>
+    </section>
+  )
+}
+
+export function DeviceCommon({ screenZoom, onZoom, appVersion }: {
+  screenZoom: number | null
+  onZoom: (factor: number) => void
+  appVersion: string | null
+}) {
+  const prefs = useDevicePrefs()
+  const set = (patch: Parameters<typeof writeDevicePrefs>[0]) => { try { writeDevicePrefs(patch) } catch { /* 저장 공간 없음 */ } }
+  return (
+    <div className="bad-common rt-scroll">
+      <NameRow />
+      <section className="bad-common-row">
+        <b><Volume2 size={20} aria-hidden="true" /> 소리 크기</b>
+        <div className="bad-common-opts">
+          {VOLUME_CHOICES.map((v) => (
+            <button key={v} type="button" className="rt-choice" aria-pressed={prefs.volume === v} onClick={() => set({ volume: v })}>
+              {v === 0 ? '음소거' : `${Math.round(v * 100)}%`}
+            </button>
+          ))}
+          <button type="button" className="rt-btn" onClick={playTestTone}>소리 시험</button>
+        </div>
+        <span className="bad-note">길잡이 대사 · 배경음악 · 효과음 모두. 바로 적용돼요.</span>
+      </section>
+      <CameraRow />
+      <section className="bad-common-row">
+        <b>손님이 멈추면 안내까지</b>
+        <div className="bad-common-opts">
+          {IDLE_CHOICES.map((s) => (
+            <button key={s} type="button" className="rt-choice" aria-pressed={prefs.idleSec === s} onClick={() => set({ idleSec: s })}>
+              {s === 0 ? '기본' : `${s}초`}
+            </button>
+          ))}
+        </div>
+        <span className="bad-note">손이 이만큼 멈추면 「계속할까요?」가 뜨고, 그래도 없으면 처음으로 돌아가요. 기본은 프로그램 45초 · 매장 화면 30초(편집 · QR 화면은 더 길게).</span>
+      </section>
+      <section className="bad-common-row">
+        <b>대기화면까지</b>
+        <div className="bad-common-opts">
+          {STANDBY_CHOICES.map((s) => (
+            <button key={s} type="button" className="rt-choice" aria-pressed={prefs.standbySec === s} onClick={() => set({ standbySec: s })}>
+              {s === 0 ? '기본(1분)' : s < 60 ? `${s}초` : `${s / 60}분`}
+            </button>
+          ))}
+        </div>
+        <span className="bad-note">첫 화면에 손님이 없으면 대기화면(한복 로봇 등)으로. 대기화면이 있는 프로그램만.</span>
+      </section>
+      <section className="bad-common-row">
+        <b>화면 크기</b>
+        {screenZoom !== null ? (
+          <div className="bad-common-opts">
+            {SCREEN_ZOOM_OPTIONS.map((factor) => (
+              <button key={factor} type="button" onClick={() => onZoom(factor)} aria-pressed={Math.abs(screenZoom - factor) < 0.01} className="rt-choice">
+                {Math.round(factor * 100)}%
+              </button>
+            ))}
+          </div>
+        ) : <span className="bad-note">부스 앱에서만 바꿀 수 있어요(지금은 브라우저).</span>}
+      </section>
+      <section className="bad-common-row">
+        <b><Stethoscope size={20} aria-hidden="true" /> 기기 점검</b>
+        <button type="button" className="rt-btn" onClick={() => window.location.assign('/booth/diag')}>카메라 · 프린터 · 인터넷 점검 열기</button>
+        <span className="bad-note">점검 화면 위 「부스 화면으로」를 누르면 돌아와요.</span>
+      </section>
+      <section className="bad-common-row">
+        <b>부스 앱</b>
+        <span className="bad-note">{appVersion ? `버전 ${appVersion} · 켤 때와 손님이 없을 때 저절로 업데이트돼요` : '브라우저에서 보는 중'}</span>
+      </section>
+      <section className="bad-common-row">
+        <b>화면 다시 불러오기</b>
+        <button type="button" className="rt-btn" onClick={() => window.location.reload()}>지금 다시 불러오기</button>
+        <span className="bad-note">화면이 멈추거나 이상할 때. 고른 프로그램 · 설정은 그대로예요.</span>
+      </section>
+    </div>
+  )
+}

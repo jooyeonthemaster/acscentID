@@ -8,6 +8,7 @@
 import { ScreenDesignContext } from '@/components/mac/design-context'
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { isScreenUi, type DeviceSettings, type ScreenTarget, type ScreenUi } from './types'
+import { currentBoothModeId, readProgramLook } from '@/lib/booth/device-look'
 
 const cacheKey = (target: ScreenTarget) => `acscent-shared-backgrounds-v1-${target}`
 
@@ -17,7 +18,10 @@ function cachedSettings(target: ScreenTarget): GateSettings | null {
   try {
     const raw = localStorage.getItem(cacheKey(target))
     const settings = raw ? JSON.parse(raw)?.settings?.[target] : null
-    return isScreenUi(settings?.ui) ? { ui: settings.ui, mode: typeof settings.mode === 'string' ? settings.mode : null } : null
+    const found = isScreenUi(settings?.ui) ? { ui: settings.ui, mode: typeof settings.mode === 'string' ? settings.mode : null } : null
+    // 포토부스는 지금 모드(기본 포토부스 · IDOL! 등)에 이 기기에서 고른 화면 디자인이 먼저(src/lib/booth/device-look.ts)
+    const own = target === 'booth' ? readProgramLook(currentBoothModeId(found?.mode)).ui : undefined
+    return own ? { ui: own, mode: found?.mode ?? null } : found
   } catch { return null }
 }
 

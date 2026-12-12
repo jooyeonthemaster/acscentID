@@ -23,7 +23,6 @@ import { drawIdolDesign } from '@/lib/booth/idol-layouts'
 import { makePrintQr, renderIdolPrint, uploadResultPhoto, type IdolPrintArgs } from '@/lib/booth/print-qr'
 import { DEFAULT_IDOL_CONCEPT, findIdolConcept } from '@/lib/booth/idol-concepts'
 import { preloadFaceDetect } from '@/lib/booth/face-detect'
-import { BoothModeControls } from '@/components/screen/BoothModeControls'
 import { BoothLangSwitcher } from '@/components/photobooth/BoothLangSwitcher'
 import { IdolPosterTitle } from '@/components/photobooth/IdolPosterTitle'
 import { attractHeadline, boothText, conceptText, guestError, passErrorText, withBoothLang, BOOTH_LANGS, isCjkLang, type BoothLang } from '@/lib/booth/i18n'
@@ -51,7 +50,6 @@ import {
   Ticket,
   Users,
   QrCode,
-  Power,
 } from 'lucide-react'
 import {
   BUNDLED_TEMPLATES,
@@ -90,9 +88,11 @@ import { useScreenUiSwitch } from '@/lib/screen-backgrounds/ui-switch'
 import { isProgramId } from '@/lib/booth/programs/catalog'
 import { screenFontFamily } from '@/lib/screen-fonts/catalog'
 import { ScreenFontFace } from '@/lib/screen-fonts/FontFace'
-import { DeviceDesignControls } from '@/components/screen/DeviceDesignControls'
-import { DeviceAdminTools } from '@/components/screen/DeviceAdminTools'
-import { useQuitConfirm } from '@/components/screen/QuitConfirm'
+import { useBoothAdminRequest } from '@/lib/booth/admin-bus'
+import { BoothAdminDialog } from '../BoothAdminDialog'
+import { useProgramLook } from '@/lib/booth/device-look'
+import { cameraVideoConstraint, useDevicePrefs } from '@/lib/booth/device-prefs'
+import { countBoothStat, setStatsMode } from '@/lib/booth/stats'
 
 // 4x6인치 @300dpi (세로)
 const CANVAS_W = PRINT.W
@@ -103,10 +103,6 @@ const POLL_INTERVAL_MS = 2500
 const PASS_QR_RETRY_MS = 8000
 /** 이용권 화면에서 DSLR 초점을 다시 잡는 간격 (AF 자체가 약 1.2초) */
 const DSLR_QR_AF_MS = 2500
-/** 관리자 핫스팟을 이만큼 눌러야 열린다 — 손님이 모서리를 스쳐도 안 열리게 */
-const ADMIN_HOLD_MS = 1500
-/** 부스 앱 화면 배율 선택지 — 큰 모니터일수록 키운다 (매장 1920x1080 모니터는 150%) */
-const SCREEN_ZOOM_OPTIONS = [1, 1.25, 1.5, 1.75] as const
 /* 처음 화면 복귀 — 키오스크(/kiosk)와 같은 규칙: 30초 조용하면 10초 안내 팝업, 그래도 없으면 처음으로.
    두 기기가 한 공간에 있어 손님이 같은 방식으로 겪게 한다. */
 const IDLE_SILENT_S = 30
@@ -414,25 +410,21 @@ export function BoothClassic() {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'uploading' | 'failed'>('idle')
   const [isAttract, setIsAttract] = useState(false)
   const [flash, setFlash] = useState(false)
+  const screenSettings = useScreenBackgrounds('booth')
   const {
-    backgrounds,
     activeBackground: backgroundRecord,
-    selectedId: backgroundId,
-    loading: backgroundsLoading,
-    error: backgroundsError,
-    refresh: refreshBackgrounds,
-    liveEvent: screenLiveEvent,
     baseSettings: deviceBaseSettings,
-    selectBackground,
     settings: deviceSettings,
-    saveSettings,
     synced: backgroundsSynced,
-    unlock: unlockBackgroundAdmin,
-    sharedMode: boothSharedMode,
-    deviceMode: boothDeviceMode,
-  } = useScreenBackgrounds('booth')
+  } = screenSettings
   // 운영 모드(매장 ↔ 행사, src/lib/booth/modes.ts) — 행사 모드면 첫 화면 문구·편집 화면 무대 메이크업이 바뀐다
   const boothMode = findBoothMode(deviceBaseSettings.mode)
+  const { idleSec } = useDevicePrefs()
+  // 이 부스 통계(관리자 창 「통계」) — 손님이 첫 화면을 떠나면 시작 1번(처음으로 돌아갈 때까지 한 번), 결과 · 인화는 아래에서
+  useEffect(() => { setStatsMode(boothMode.id); return () => setStatsMode(null) }, [boothMode.id])
+  useEffect(() => {
+    if (step !== 'home' && !statStartedRef.current) { statStartedRef.current = true; countBoothStat('start') }
+  }, [step])
   /** 이 운영 모드에서 이용권 번호를 받는가 — 스토어 어드민 '운영 모드 · 이용권 번호'(src/lib/booth/pass-policy.ts) */
   const passRequired = boothPassRequired(deviceBaseSettings)
   const stageMakeup = boothMode.stageMakeup ?? null
@@ -468,22 +460,13 @@ export function BoothClassic() {
     if (stageMakeup) preloadFaceDetect()
   }, [stageMakeup])
   // 행사 모드는 매장 이벤트를 무시한다 — 와우 생카에 묶인 프레임도 목록에서 뺀다(배경·글꼴과 같은 규칙)
-  const modeFrames = useMemo(() => (boothMode.storeEvents ? frames : frames.filter((f) => !f.screen_event_id)), [frames, boothMode.storeEvents])
+  // 이 부스 · 이 모드에서 끈 프레임은 빼고(관리자 「프로그램 설정」, src/lib/booth/device-look.ts)
+  const hiddenFrames = useProgramLook(boothMode.id).hiddenFrames
+  const modeFrames = useMemo(() => {
+    const shown = hiddenFrames?.length ? frames.filter((f) => !hiddenFrames.includes(f.id)) : frames
+    return boothMode.storeEvents ? shown : shown.filter((f) => !f.screen_event_id)
+  }, [frames, boothMode.storeEvents, hiddenFrames])
   const [backgroundAdminOpen, setBackgroundAdminOpen] = useState(false)
-  const [backgroundAdminUnlocked, setBackgroundAdminUnlocked] = useState(false)
-  const [backgroundPassword, setBackgroundPassword] = useState('')
-  const [backgroundPasswordError, setBackgroundPasswordError] = useState('')
-  const [backgroundUnlocking, setBackgroundUnlocking] = useState(false)
-  const [backgroundSaving, setBackgroundSaving] = useState<string | null>(null)
-  const [backgroundActionError, setBackgroundActionError] = useState('')
-  const backgroundAuthRequest = useRef(0)
-  const backgroundDialogRef = useRef<HTMLDivElement>(null)
-  const [adminHolding, setAdminHolding] = useState(false)
-  const adminHoldRef = useRef<number | undefined>(undefined)
-  const adminHoldTriggered = useRef(false)
-  const [exitNotice, setExitNotice] = useState<string | null>(null)
-  /** 부스 앱의 현재 화면 배율 (브라우저에서 열면 null — 선택지를 숨긴다) */
-  const [screenZoom, setScreenZoom] = useState<number | null>(null)
 
   /** 손님이 위치·크기를 조정할 오버레이가 있는가 (카드 모드에서 조정이 아예 막혀 있었다) */
   const overlayAdjustable =
@@ -520,172 +503,14 @@ export function BoothClassic() {
     setTemplates([...data.templates, ...BUNDLED_TEMPLATES])
   })
 
-  const chooseBackground = useCallback(async (id: string) => {
-    if (!backgroundAdminUnlocked || backgroundSaving) return
-    setBackgroundSaving(id)
-    setBackgroundActionError('')
-    try {
-      await selectBackground(id)
-    } catch (error) {
-      setBackgroundActionError(error instanceof Error ? error.message : '배경을 저장하지 못했습니다. 다시 시도해주세요.')
-    } finally {
-      setBackgroundSaving(null)
-    }
-  }, [backgroundAdminUnlocked, backgroundSaving, selectBackground])
-
-  // ---------- 매장 관리자 (우하단 길게 누르기 → 비밀번호 → 배경·앱 종료) ----------
+  // ---------- 관리자 창 (오른쪽 아래 길게 → BoothAdminDialog: 비밀번호 · 홈 · 프로그램 · 묶음 · 운영 안내 · 이 기기 설정) ----------
   const openAdmin = useCallback(() => {
-    backgroundAuthRequest.current += 1
     setIsAttract(false)
     setBackgroundAdminOpen(true)
-    setBackgroundAdminUnlocked(false)
-    setBackgroundPassword('')
-    setBackgroundPasswordError('')
-    setBackgroundActionError('')
-    setBackgroundUnlocking(false)
-    setExitNotice(null)
-    void refreshBackgrounds()
-  }, [refreshBackgrounds])
-
-  const closeAdmin = useCallback(() => {
-    backgroundAuthRequest.current += 1
-    setBackgroundAdminOpen(false)
-    setBackgroundAdminUnlocked(false)
-    setBackgroundPassword('')
-    setBackgroundPasswordError('')
-    setBackgroundUnlocking(false)
-    setExitNotice(null)
   }, [])
-
-  const cancelAdminHold = useCallback(() => {
-    if (adminHoldRef.current) window.clearTimeout(adminHoldRef.current)
-    adminHoldRef.current = undefined
-    setAdminHolding(false)
-  }, [])
-
-  const startAdminHold = useCallback(
-    (event: React.PointerEvent<HTMLButtonElement>) => {
-      // 손가락이 조금 움직여도 취소되지 않게 포인터를 붙잡는다
-      event.currentTarget.setPointerCapture?.(event.pointerId)
-      cancelAdminHold()
-      adminHoldTriggered.current = false
-      setAdminHolding(true)
-      adminHoldRef.current = window.setTimeout(() => {
-        adminHoldRef.current = undefined
-        setAdminHolding(false)
-        adminHoldTriggered.current = true
-        openAdmin()
-      }, ADMIN_HOLD_MS)
-    },
-    [cancelAdminHold, openAdmin]
-  )
-
-  /** 비밀번호 키패드 — 터치 부스엔 물리 키보드가 없다. 6자리가 차면 바로 확인 */
-  const pressAdminKey = useCallback(
-    async (key: string) => {
-      if (backgroundUnlocking) return
-      const next =
-        key === 'back' ? backgroundPassword.slice(0, -1) : (backgroundPassword + key).slice(0, 6)
-      if (next.length < 6) {
-        setBackgroundPassword(next)
-        setBackgroundPasswordError('')
-        return
-      }
-      setBackgroundPassword('')
-      setBackgroundUnlocking(true)
-      const requestId = ++backgroundAuthRequest.current
-      try {
-        const unlocked = await unlockBackgroundAdmin(next)
-        if (requestId !== backgroundAuthRequest.current) return
-        if (unlocked) {
-          setBackgroundAdminUnlocked(true)
-          setBackgroundPasswordError('')
-          getBoothShell()
-            ?.info()
-            .then((info) => setScreenZoom(info.zoomFactor ?? 1))
-            .catch(() => setScreenZoom(null))
-        } else {
-          setBackgroundPasswordError('비밀번호가 올바르지 않습니다')
-        }
-      } catch (error) {
-        if (requestId === backgroundAuthRequest.current) {
-          setBackgroundPasswordError(error instanceof Error ? error.message : '관리자 인증에 실패했습니다. 연결을 확인해주세요.')
-        }
-      } finally {
-        if (requestId === backgroundAuthRequest.current) setBackgroundUnlocking(false)
-      }
-    },
-    [backgroundPassword, backgroundUnlocking, unlockBackgroundAdmin]
-  )
-
-  // 키보드가 꽂혀 있으면 숫자키로도 입력
-  useEffect(() => {
-    if (!backgroundAdminOpen) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        closeAdmin()
-      } else if (!backgroundAdminUnlocked && (/^[0-9]$/.test(event.key) || event.key === 'Backspace')) {
-        event.preventDefault()
-        void pressAdminKey(event.key === 'Backspace' ? 'back' : event.key)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [backgroundAdminOpen, backgroundAdminUnlocked, pressAdminKey, closeAdmin])
-
-  useEffect(() => {
-    if (!backgroundAdminOpen) return
-    const previous = document.activeElement as HTMLElement | null
-    const dialog = backgroundDialogRef.current
-    dialog?.querySelector<HTMLButtonElement>('button')?.focus()
-    const keepFocus = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab' || !dialog) return
-      const controls = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button:not([disabled])'))
-      const first = controls[0], last = controls[controls.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last?.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first?.focus()
-      }
-    }
-    dialog?.addEventListener('keydown', keepFocus)
-    return () => {
-      dialog?.removeEventListener('keydown', keepFocus)
-      previous?.focus()
-    }
-  }, [backgroundAdminOpen])
-
-  useEffect(() => () => {
-    if (adminHoldRef.current) window.clearTimeout(adminHoldRef.current)
-    backgroundAuthRequest.current += 1
-  }, [])
-
-  const selectScreenZoom = useCallback(async (factor: number) => {
-    const shell = getBoothShell()
-    if (!shell) return
-    const result = await shell.setZoom(factor).catch(() => null)
-    if (result?.ok) setScreenZoom(result.zoomFactor)
-  }, [])
-
-  /** 앱 종료 — 부스 앱(exe)은 카메라를 놓고 꺼진다. 브라우저는 스스로 닫을 수 없는 경우가 많다 */
-  const quitBooth = useCallback(async () => {
-    const shell = getBoothShell()
-    if (shell) {
-      setExitNotice('카메라 연결을 풀고 종료합니다')
-      await shell.quit().catch(() => {})
-      return
-    }
-    window.close()
-    window.setTimeout(
-      () => setExitNotice('브라우저에서는 여기서 닫을 수 없어요. 키보드 Alt+F4 로 닫아주세요'),
-      400
-    )
-  }, [])
-  // 앱 종료는 한 번 더 묻는다(QuitConfirm)
-  const [askQuitBooth, quitConfirmNode] = useQuitConfirm(quitBooth)
+  const closeAdmin = useCallback(() => setBackgroundAdminOpen(false), [])
+  // 여는 길은 화면 맨 바깥의 오른쪽 아래 길게 누르기 하나(BoothAdminLayer → admin-bus, 어느 단계에서든 — 2026-12-09)
+  useBoothAdminRequest(openAdmin)
 
   // 첫 화면 밖으로 나가면 대기 화면을 닫는다 — 대기 화면으로 가는 건 아래 무입력 규칙(안내 후 처음으로)이 맡는다
   useEffect(() => {
@@ -719,7 +544,10 @@ export function BoothClassic() {
   }, [])
 
   // ---------- 처음으로 ----------
+  /** 이 손님을 통계에 「시작」으로 셌나 — 처음으로 돌아가면 다시 센다 */
+  const statStartedRef = useRef(false)
   const resetAll = useCallback(() => {
+    statStartedRef.current = false
     setStep('home')
     // 앞 손님이 고른 프레임을 다음 손님에게 넘기지 않는다 (편집 화면에서 다시 기본값으로 잡힌다)
     setSelectedFrame(null)
@@ -863,11 +691,12 @@ export function BoothClassic() {
     backgroundAdminOpen
   useEffect(() => {
     if (idlePaused) return
+    // 「이 기기 설정」의 돌아가는 시간 — 기본 단계는 그 값, 편집 · QR 단계는 원래 값보다 짧아지지 않게
     const silent =
-      step === 'qr' ? QR_IDLE_SILENT_S
-        : saveQrOpen ? SAVE_QR_IDLE_SILENT_S
-          : step === 'compose' || step === 'result' ? EDIT_IDLE_SILENT_S
-            : IDLE_SILENT_S
+      step === 'qr' ? Math.max(QR_IDLE_SILENT_S, idleSec)
+        : saveQrOpen ? Math.max(SAVE_QR_IDLE_SILENT_S, idleSec)
+          : step === 'compose' || step === 'result' ? Math.max(EDIT_IDLE_SILENT_S, idleSec)
+            : idleSec || IDLE_SILENT_S
     const full = (silent + IDLE_WARN_S) * 1000
     idleDeadlineRef.current = Date.now() + (sessionDone ? IDLE_WARN_S * 1000 : full)
     // 화면 어디를 눌러도 시간이 다시 채워지고 안내 팝업은 닫힌다 (키오스크와 동일)
@@ -892,7 +721,7 @@ export function BoothClassic() {
       window.clearInterval(timer)
       setIdleLeft(null)
     }
-  }, [idlePaused, step, sessionDone, saveQrOpen, resetAll])
+  }, [idlePaused, step, sessionDone, saveQrOpen, resetAll, idleSec])
 
   // ---------- 체험 흐름 시작 ----------
   const proceedToMode = useCallback(async (nextMode: Mode) => {
@@ -1368,7 +1197,7 @@ export function BoothClassic() {
     setCameraError(null)
     navigator.mediaDevices
       .getUserMedia({
-        video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: 'user' },
+        video: { width: { ideal: 1920 }, height: { ideal: 1080 }, ...cameraVideoConstraint() }, // 「이 기기 설정」에서 고른 카메라
         audio: false,
       })
       .then((stream) => {
@@ -1759,6 +1588,7 @@ export function BoothClassic() {
   // ---------- 완료 / 인쇄 ----------
   /** 촬영 내역 기록 — 사진은 보내지 않고 메타데이터만. 실패해도 손님 흐름을 막지 않는다 */
   const logShot = useCallback(async () => {
+    countBoothStat('done')
     try {
       const res = await fetch('/api/photobooth/shot', {
         method: 'POST',
@@ -1847,7 +1677,7 @@ export function BoothClassic() {
       const result = await shell.print(resultUrl ?? undefined)
       setPrintStatus(result.ok ? 'sent' : 'failed')
       // 사진이 다 나올 때까지 기다린 뒤에 복귀 안내를 띄운다
-      if (result.ok) setPrintWaitLeft(PRINT_WAIT_S)
+      if (result.ok) { setPrintWaitLeft(PRINT_WAIT_S); countBoothStat('print') }
       if (!result.ok) console.error('[photobooth] 인쇄 실패:', result.error)
     } catch (error) {
       console.error('[photobooth] 인쇄 실패:', error)
@@ -1915,7 +1745,6 @@ export function BoothClassic() {
         '--booth-display-tracking': activeBackground.displayTracking,
       } as React.CSSProperties}
     >
-      {quitConfirmNode}
       <ScreenFontFace ids={[deviceSettings.font]} />
       {/* 4x6 인쇄 전용 영역 */}
       <style>{`
@@ -3201,250 +3030,11 @@ export function BoothClassic() {
         )}
       </AnimatePresence>
 
-      {/* 매장 관리자용 숨김 핫스팟 — 누르거나 1.5초 길게 누르면 동일한 인증창 */}
-      <button
-        type="button"
-        aria-label="매장 관리자 설정 열기"
-        disabled={shooting || finishing || passLoading || printStatus === 'printing'}
-        onPointerDown={startAdminHold}
-        onPointerUp={cancelAdminHold}
-        onPointerCancel={cancelAdminHold}
-        onClick={() => {
-          if (!adminHoldTriggered.current) openAdmin()
-          adminHoldTriggered.current = false
-        }}
-        onContextMenu={(event) => event.preventDefault()}
-        className="fixed bottom-0 right-0 z-[60] h-20 w-20 select-none opacity-0 focus-visible:opacity-100 focus-visible:ring-4 focus-visible:ring-yellow-300 [touch-action:none] [-webkit-touch-callout:none]"
-      />
-      {adminHolding && (
-        <div className="pointer-events-none fixed bottom-3 right-3 z-[61] h-14 w-14">
-          <svg viewBox="0 0 56 56" className="h-full w-full -rotate-90">
-            <circle cx="28" cy="28" r="23" fill="rgba(0,0,0,0.45)" stroke="rgba(255,255,255,0.2)" strokeWidth="4" />
-            <motion.circle
-              cx="28"
-              cy="28"
-              r="23"
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth="4"
-              strokeLinecap="round"
-              initial={{ pathLength: 0 }}
-              animate={{ pathLength: 1 }}
-              transition={{ duration: ADMIN_HOLD_MS / 1000, ease: 'linear' }}
-            />
-          </svg>
-        </div>
-      )}
 
       <AnimatePresence>
+        {/* 관리자 창 — 매장 · 프로그램 화면과 같은 창(BoothAdminDialog, 2026-12-09 개편). 클래식 화면엔 .rt 틀이 없어 standalone */}
         {backgroundAdminOpen && (
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label="포토부스 매장 관리자"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-6 backdrop-blur-md"
-            onPointerDown={(event) => {
-              if (event.target === event.currentTarget) closeAdmin()
-            }}
-          >
-            <motion.div
-              ref={backgroundDialogRef}
-              initial={{ y: 24, scale: 0.97 }}
-              animate={{ y: 0, scale: 1 }}
-              exit={{ y: 20, scale: 0.97 }}
-              className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-neutral-950 p-7 text-white shadow-2xl"
-            >
-              <div className="mb-5 flex shrink-0 items-center justify-between">
-                <div>
-                  <p className="text-sm font-bold tracking-[0.18em] text-white/40">매장 관리자</p>
-                  <h2 className="mt-1 text-2xl font-black">
-                    {backgroundAdminUnlocked ? '부스 설정' : '비밀번호 입력'}
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  aria-label="닫기"
-                  onClick={closeAdmin}
-                  className="flex h-14 w-14 items-center justify-center rounded-full border border-white/15 text-white/65 hover:bg-white/10 hover:text-white"
-                >
-                  <X className="h-6 w-6" />
-                </button>
-              </div>
-
-              {!backgroundAdminUnlocked ? (
-                <div className="mx-auto max-w-sm pb-2 text-center">
-                  <p className="mb-5 text-lg text-white/60">관리자 비밀번호 6자리를 눌러주세요</p>
-                  <div className="mb-3 flex justify-center gap-3" aria-label={`${backgroundPassword.length}자리 입력됨`}>
-                    {Array.from({ length: 6 }, (_, i) => (
-                      <span
-                        key={i}
-                        className={`h-4 w-4 rounded-full border-2 transition-colors ${
-                          i < backgroundPassword.length ? 'border-white bg-white' : 'border-white/30'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <p className="mb-4 min-h-6 text-base font-semibold text-red-400" role="status">
-                    {backgroundUnlocking ? '인증 확인 중…' : backgroundPasswordError}
-                  </p>
-                  <div className="mx-auto grid max-w-[300px] grid-cols-3 gap-3">
-                    {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
-                      <button
-                        key={digit}
-                        type="button"
-                        disabled={backgroundUnlocking}
-                        onClick={() => pressAdminKey(digit)}
-                        className="h-16 rounded-2xl border border-white/10 bg-white/5 text-2xl font-bold transition-colors hover:bg-white/15 active:bg-white/25"
-                      >
-                        {digit}
-                      </button>
-                    ))}
-                    <div />
-                    <button
-                      type="button"
-                      disabled={backgroundUnlocking}
-                      onClick={() => pressAdminKey('0')}
-                      className="h-16 rounded-2xl border border-white/10 bg-white/5 text-2xl font-bold transition-colors hover:bg-white/15 active:bg-white/25"
-                    >
-                      0
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="지우기"
-                      disabled={backgroundUnlocking}
-                      onClick={() => pressAdminKey('back')}
-                      className="flex h-16 items-center justify-center rounded-2xl border border-white/10 bg-white/5 transition-colors hover:bg-white/15 active:bg-white/25"
-                    >
-                      <Delete className="h-6 w-6" />
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                // 줌 150% 에서도 한 화면: 화면 크기(한 줄) → 배경 목록(남는 높이만큼 스크롤) → 앱 종료·닫기(항상 보임)
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <BoothModeControls value={deviceBaseSettings.mode} sharedMode={boothSharedMode} deviceMode={boothDeviceMode} pass={deviceBaseSettings.pass} onSave={saveSettings} onSelectBackground={selectBackground} disabled={!!backgroundSaving} />
-                  {screenZoom !== null && (
-                    <div className="mb-4 flex shrink-0 items-center gap-4">
-                      <p className="shrink-0 text-lg font-bold">화면 크기</p>
-                      <div className="grid flex-1 grid-cols-4 gap-2">
-                        {SCREEN_ZOOM_OPTIONS.map((factor) => (
-                          <button
-                            key={factor}
-                            type="button"
-                            onClick={() => selectScreenZoom(factor)}
-                            className={`min-h-11 rounded-xl border-2 text-base font-bold transition-colors ${
-                              Math.abs(screenZoom - factor) < 0.01
-                                ? 'border-yellow-300 bg-yellow-300/10 text-yellow-200'
-                                : 'border-white/15 text-white/70 hover:border-white/45'
-                            }`}
-                          >
-                            {Math.round(factor * 100)}%
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  <div className="mb-3 shrink-0">
-                    <DeviceDesignControls settings={deviceBaseSettings} onSave={saveSettings} disabled={!!backgroundSaving} sample="어떤 사진을 찍을까요? ACSCENT PHOTO" compact eventFont={screenLiveEvent?.font ? { title: screenLiveEvent.title, font: screenLiveEvent.font } : null} />
-                    <DeviceAdminTools target="booth" onApplied={() => void refreshBackgrounds()} liveTitle={screenLiveEvent?.title} />
-                  </div>
-                  <div className="mb-1 flex shrink-0 items-center justify-between gap-3">
-                    <p className="text-lg font-bold">
-                      화면 배경 · {backgrounds.length}개
-                      <span role="status" className="ml-3 text-sm font-normal text-yellow-200">
-                        {backgroundSaving ? '서버에 저장하는 중…' : backgroundsLoading ? '불러오는 중…' : ''}
-                      </span>
-                    </p>
-                    <button type="button" disabled={backgroundsLoading || !!backgroundSaving} onClick={() => void refreshBackgrounds()}
-                      className="flex min-h-11 items-center gap-2 rounded-xl border border-white/20 px-3 text-sm disabled:opacity-40">
-                      <RefreshCw className={`h-4 w-4 ${backgroundsLoading ? 'animate-spin' : ''}`} /> 새로고침
-                    </button>
-                  </div>
-                  <p className="mb-3 shrink-0 text-sm text-white/50">
-                    선택하면 바로 적용돼요. 관리자 페이지와 같은 목록이며 변경 사항은 자동 반영됩니다.
-                  </p>
-                  {(backgroundActionError || backgroundsError) && (
-                    <p role="alert" className="mb-3 shrink-0 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200">
-                      {backgroundActionError || backgroundsError}
-                    </p>
-                  )}
-                  <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-2 content-start gap-3 overflow-y-auto overscroll-contain p-1 sm:grid-cols-3 md:grid-cols-5">
-                    {backgrounds.map((record) => {
-                      const background = toBoothTheme(record)
-                      return (
-                      <button
-                        key={background.id}
-                        type="button"
-                        disabled={!!backgroundSaving}
-                        aria-pressed={backgroundId === background.id}
-                        onClick={() => void chooseBackground(background.id)}
-                        className={`overflow-hidden rounded-2xl border-2 text-left transition-all ${
-                          backgroundId === background.id
-                            ? 'border-yellow-300 ring-4 ring-yellow-300/15'
-                            : 'border-white/15 hover:border-white/45'
-                        }`}
-                      >
-                        <span className="relative block aspect-video overflow-hidden">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={record.thumbnail_url || background.image}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            className="h-full w-full object-cover"
-                          />
-                          <span
-                            className={`absolute inset-x-2 bottom-2 line-clamp-2 text-sm leading-tight drop-shadow-sm ${background.tone === 'light' ? 'text-[var(--booth-ink)]' : 'text-white'}`}
-                            style={{
-                              fontFamily: background.displayFont,
-                              fontWeight: background.displayWeight,
-                              letterSpacing: background.displayTracking,
-                              color: background.ink,
-                            }}
-                          >
-                            어떤 사진을 찍을까요?
-                          </span>
-                        </span>
-                        <span className="flex min-h-14 items-center justify-between gap-1 bg-white/5 px-3">
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-bold">{background.title}</span>
-                            <span className="mt-0.5 block text-[11px] tracking-wide text-white/40">
-                              {background.fontLabel}
-                            </span>
-                          </span>
-                          {backgroundId === background.id && (
-                            <Check className="h-5 w-5 shrink-0 text-yellow-300" />
-                          )}
-                        </span>
-                      </button>
-                    )})}
-                  </div>
-                  <div className="mt-4 grid shrink-0 grid-cols-[1fr_2fr] gap-3 border-t border-white/10 pt-4">
-                    <button
-                      type="button"
-                      onClick={askQuitBooth}
-                      className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-red-400/60 px-4 text-lg font-black text-red-300 transition-colors hover:bg-red-500/10 active:bg-red-500/20"
-                    >
-                      <Power className="h-5 w-5" /> 앱 종료
-                    </button>
-                    <button
-                      type="button"
-                      onClick={closeAdmin}
-                      className="min-h-14 rounded-2xl bg-white px-6 text-lg font-black text-neutral-950"
-                    >
-                      닫기
-                    </button>
-                  </div>
-                  <p className="mt-2 min-h-5 shrink-0 text-center text-sm text-white/50">
-                    {exitNotice ?? '앱을 종료하면 카메라 연결도 풀려 다른 촬영 프로그램을 바로 쓸 수 있어요'}
-                  </p>
-                </div>
-              )}
-            </motion.div>
-          </motion.div>
+          <BoothAdminDialog key="booth-admin" screen={screenSettings} design="mac" onClose={closeAdmin} standalone />
         )}
       </AnimatePresence>
 

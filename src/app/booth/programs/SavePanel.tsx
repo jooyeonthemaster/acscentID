@@ -11,6 +11,7 @@ import { formatResultKeep, resultTokenTtlHours } from '@/lib/photobooth/result-p
 import { friendlyError, linkAlive, type SavedLink } from './save'
 import { useCountdown } from './flow'
 import { formatTime, usePlain } from './ui'
+import { countBoothStat } from '@/lib/booth/stats'
 
 /** 화면에 QR 을 보여 두는 시간 — 파일 보관(7일 · 펀그라운드 24시간)과 다르다 */
 export const QR_SCREEN_SECONDS = 120
@@ -105,12 +106,12 @@ export function usePrint(image: string | null, onPrinted: () => void, options?: 
     const shell = getBoothShell()
     if (!shell) {
       // 브라우저(데모 등) — 인쇄 창을 연다. 창을 닫으면 끝(실제로 뽑았는지는 모른다)
-      window.setTimeout(() => { window.print(); setState('sent') }, 50)
+      window.setTimeout(() => { window.print(); setState('sent'); countBoothStat('print', copies) }, 50)
       return
     }
     try {
       const result = await shell.print(image, cut || copies > 1 ? { ...(cut ? { cut } : {}), ...(copies > 1 ? { copies } : {}) } : undefined)
-      if (result.ok) setState('sent')
+      if (result.ok) { setState('sent'); countBoothStat('print', copies) } // 이 부스 통계 — 인화지 장수
       else { setState('failed'); setError(result.error || '프린터가 응답하지 않아요.') }
     } catch (cause) {
       setState('failed'); setError(friendlyError(cause, '프린터가 응답하지 않아요.'))

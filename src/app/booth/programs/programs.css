@@ -339,7 +339,6 @@ canvas.pg-cam-video { transform: none; } /* DSLR 라이브뷰는 use-camera 가 
 .pg-sheet-qr { display: flex; gap: 16px; align-items: center; justify-content: center; text-align: left; }
 .pg-sheet-qr img { width: 200px; height: 200px; image-rendering: pixelated; }
 .pg-sheet-qr b { font-size: 20px; }
-.pg-admin-hold { position: absolute; right: 0; bottom: 0; z-index: 5; width: 72px; height: 72px; border: 0; background: transparent; opacity: 0; }
 
 /* ── 인쇄 4×6 — 화면에서 고른 원판 한 장만 ── */
 @media print {

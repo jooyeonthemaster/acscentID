@@ -1,12 +1,13 @@
 'use client'
 
 // 키오스크 현장 관리자 창 — 고객 화면 우측 상단 모서리 → 6자리 PIN 으로 연다. 기존·레트로·맥 셸이 같이 쓴다.
-// 설정을 작업별 탭으로 나눈다: 홈(지금 상태) · 운영 모드 · 화면·글꼴 · 평소 배경 · 행사 배경 · 운영 안내.
-// (목업 ~/Downloads/Kiosk-Admin-Redesign-20261010 · docs/kiosk-admin.md)
+// 2026-12-13 포토부스 관리자 창(BoothAdminDialog · booth/admin)과 같은 틀로 바꿈 — RetroWindow 창 · 위 줄(돌아가기 · 제목 · 앱 종료 · 손님 화면으로) ·
+//   홈(지금 이 키오스크 · 프로그램 바꾸기 · 운영 안내 · 화면 · 배경 · 행사 · 최근) · 프로그램 고르기(그림 카드 · 종류 · 검색 · 「이 키오스크에서 시작」).
+//   화면·글꼴 · 평소 배경 · 행사 배경 · 운영 안내 화면은 예전 화면을 그 틀 안에 그대로 싣는다(KioskAdminViews · kiosk-admin-shell.css).
 //
 // 지켜야 하는 동작(예전 관리자 창과 같다):
 //  · 고르는 즉시 서버에 저장한다 — 전체 저장/취소 단계가 없다. 창을 닫아도 저장한 것은 되돌아가지 않는다.
-//  · 운영 모드는 다음 손님부터 적용된다. 설정은 같은 종류의 키오스크가 모두 따라간다(target=kiosk).
+//  · 프로그램(운영 모드)은 이 키오스크에만 저장하고 화면을 새로 연다(포토부스와 같다). 화면 · 배경 · 행사 설정은 같은 종류의 키오스크가 모두 따라간다(target=kiosk).
 //  · 모드를 바꾸며 전용 배경까지 고르는 모드는 두 번 저장한다 — 모드는 됐는데 배경만 실패할 수 있다(전체 실패가 아니다).
 //  · 화면 디자인을 바꾸면 저장 뒤 페이지가 새로 열린다(useScreenUiSwitch) — 관리자 창도 닫힌다.
 //  · 컬러·타로와 체험 모드(네일·명함·스킨케어…)는 전용 디자인을 쓴다 — 일반 디자인·글꼴·평소 배경은 매장·사주 모드에서 보인다.
@@ -16,18 +17,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  ArrowRight, Brush, CalendarDays, Check, ChevronLeft, ChevronRight, CircleAlert, Compass, Droplets, FlaskConical, GalleryHorizontalEnd, Hand, IdCard, ImageIcon, Info,
-  LockKeyhole as Lock, Mic, MoonStar, Palette, Pencil, Power, RefreshCw, Settings, Store, Type, X,
-  Wine, Martini, Coffee, Utensils, Shirt, Sparkles, Atom, Box, Users, MessagesSquare, Landmark, Plane, Heart, ScanFace, Search, House } from 'lucide-react'
+  ArrowLeft, ArrowRight, Check, CircleAlert, FlaskConical, ImageIcon, Info,
+  LockKeyhole as Lock, Palette, Power, RefreshCw, Settings, Type, X } from 'lucide-react'
+import { PixelIcon, RETRO_FONT_CLASS, RetroWindow } from '@/components/retro'
+import { macFontVars, MAC_SYSTEM_FONT } from '@/components/mac/theme'
+import { ScreenDesignContext } from '@/components/mac/design-context'
+import { retroDesktopVars, toRetroDesktop } from '@/lib/screen-backgrounds/theme'
 import { KIOSK_FONT_CLASS, hanjaFontVar } from '@/app/kiosk/fonts'
 import type { KioskBridge } from '@/lib/kiosk/kiosk-bridge'
-import { EXPERIENCE_META, kioskExperience, type ExperienceId } from '@/lib/kiosk/experience'
-import { EXPANSION_META, isExpansionId } from '@/lib/kiosk/expansion/types'
-import { DEFAULT_KIOSK_MODE, KIOSK_MODES, findKioskMode, isDeviceKioskMode, type KioskMode } from '@/lib/kiosk/modes'
+import { EXPERIENCE_META, kioskExperience } from '@/lib/kiosk/experience'
+import { DEFAULT_KIOSK_MODE, findKioskMode, isDeviceKioskMode, type KioskMode } from '@/lib/kiosk/modes'
 import { kioskProgramTheme } from '@/lib/kiosk/program-theme'
-import { SCREEN_UI_LABELS, type DeviceSettings, type ScreenBackground, type ScreenUi } from '@/lib/screen-backgrounds/types'
+import { SCREEN_UI_LABELS, type DeviceSettings, type ScreenUi } from '@/lib/screen-backgrounds/types'
 import type { LiveEventOverride } from '@/lib/screen-events/types'
-import { MAC_SYSTEM_FONT } from '@/components/mac/theme'
+import type { ScreenBackground } from '@/lib/screen-backgrounds/types'
 import { DEFAULT_RETRO_FONT, findScreenFont, screenFontFamily } from '@/lib/screen-fonts/catalog'
 import { ScreenFontFace } from '@/lib/screen-fonts/FontFace'
 import { AdminEvents } from './AdminEvents'
@@ -36,7 +39,15 @@ import { BreakNoticeTab } from './BreakNoticeTab'
 import { KioskBreakNoticeView } from './KioskBreakNotice'
 import { getBreakNoticeSnapshot, getServerBreakNoticeSnapshot, subscribeBreakNotice, type KioskBreakNotice } from '@/lib/kiosk/break-notice'
 import { AdminLayerProvider, AdminModal, Notice, Spinner, errorStatus, errorText, isAuthError, useAdminLayerRoot, useFocusTrap, type NoticeTone } from './admin-ui'
+import { KIOSK_VIEW_TITLES, KioskAdminHome, KioskProgramPicker, KioskThumb, type KioskAdminCtx, type KioskAdminView } from './KioskAdminViews'
+import { kioskModeInfo, pushRecentKioskMode } from './kiosk-mode-info'
+import dynamic from 'next/dynamic'
+import '@/components/retro/retro.css'
+import '@/components/mac/mac.css'
 import './kiosk-admin.css'
+
+// 운세 뽑기 설정(스킨 · 등급 비율 · 흉 · AI 한 줄 · 손 흔들기 · 경품) — 그 모드일 때만 싣는다. 이 키오스크에만 저장(docs/kiosk-fortune.md)
+const FortuneAdmin = dynamic(() => import('@/app/kiosk/experience/expansion/fortune/FortuneAdmin'), { ssr: false })
 
 /** useScreenBackgrounds('kiosk') 가 주는 것 중 관리자 창이 쓰는 몫 */
 export interface KioskAdminScreen {
@@ -64,33 +75,8 @@ export interface KioskAdminScreen {
   unlock: (pin: string) => Promise<boolean>
 }
 
-type Tab = 'home' | 'mode' | 'look' | 'backgrounds' | 'events' | 'break'
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'home', label: '홈' }, { id: 'mode', label: '운영 모드' }, { id: 'look', label: '화면·글꼴' }, { id: 'backgrounds', label: '평소 배경' }, { id: 'events', label: '행사 배경' },
-  { id: 'break', label: '운영 안내' },
-]
-
-/** 관리자 창에서 부르는 모드 이름과 두 줄 설명 — 목록에 없는 모드(새 행사)는 modes.ts 의 이름·설명을 그대로 쓴다 */
-const MODE_COPY: Record<string, { name: string; lines: [string, string]; Icon: typeof Store }> = {
-  wow: { name: '매장 기본', lines: ['최애 이미지 분석', '사진으로 찾는 나만의 향'], Icon: Store },
-  'kwave-2026': { name: 'K-WAVE 사주', lines: ['사주 분석', '전용 배경 사용'], Icon: MoonStar },
-  'ai-perfumer': { name: 'AI 조향사', lines: ['본인 사진으로 향 레시피', '퍼퓸 10ml 고정 · 전용 배경 사용'], Icon: FlaskConical },
-  'ai-perfumer-video': { name: 'AI 조향사 · 영상판', lines: ['조향사 하린을 따라 향수 하우스 여정', '퍼퓸 10ml 고정 · 영상 화면 · 도장 영수증'], Icon: FlaskConical },
-  'ai-perfumer-harin': { name: '하린 루트', lines: ['조향사 하린과의 미연시 · 향 레시피', '퍼퓸 10ml 고정 · 립싱크 영상'], Icon: Heart },
-  'ai-color': { name: 'AI 퍼스널 컬러', lines: ['사진 한 장으로 컬러 진단', '컬러 전용 디자인 사용'], Icon: Palette },
-  'ai-tarot': { name: 'AI 타로', lines: ['과거 · 현재 · 미래 리딩', '타로 전용 디자인 사용'], Icon: GalleryHorizontalEnd },
-}
-const EXPERIENCE_ICON: Record<ExperienceId, typeof Store> = { nail: Hand, card: IdCard, skin: Droplets, draw: Pencil, voice: Mic, career: Compass, makeup: Brush,
-  sommelier:Wine, 'sommelier-nh':Wine, cocktail:Martini, barista:Coffee, 'taste-dna':Utensils, 'style-profiler':Shirt, coord:Shirt, lookalike:Sparkles, science:Atom, palm:Hand, aura:Sparkles, product:Box, team:Users, 'vision-wall':MessagesSquare, heritage:Landmark, travel:Plane, face:ScanFace, couple:Heart, 'housing-scent':Compass, 'housing-home':House, 'housing-mate':Users
-}
-const modeCopy = (mode: KioskMode): { name: string; lines: [string, string]; Icon: typeof Store } => {
-  if (MODE_COPY[mode.id]) return MODE_COPY[mode.id]
-  // 영상판 운영 모드(「… · 영상판」, src/lib/kiosk/video-modes.ts) — 바탕 프로그램의 그림 · 이름은 modes.ts 의 label
-  if (mode.videoOf) return { name: mode.label, lines: [mode.note, '영상판 · 길잡이 인물 영상 화면'], Icon: modeCopy(findKioskMode(mode.videoOf)).Icon }
-  // 체험 모드(네일·명함·스킨케어…) — 이름·설명은 experience.ts 한 곳에서
-  if (mode.experience) return { name: EXPERIENCE_META[mode.experience].name, lines: [EXPERIENCE_META[mode.experience].note, `${EXPERIENCE_META[mode.experience].tag} 전용 디자인 사용`] as [string, string], Icon: EXPERIENCE_ICON[mode.experience] }
-  return { name: mode.label, lines: [mode.note, mode.defaultBackground ? '전용 배경 사용' : ''] as [string, string], Icon: Settings }
-}
+/** 관리자 창에서 부르는 프로그램 이름 — kiosk-mode-info(프로그램 고르기 카드)와 같은 이름 */
+const modeName = (mode: KioskMode) => kioskModeInfo(mode.id).name
 /**
  * 이 모드가 전용 디자인으로 도는가 — 그 이름('컬러'·'타로'·'네일 디자이너'…). 없으면 화면 디자인·글꼴·배경 설정을 따르는 모드다.
  * 컬러·타로는 셸 안의 전용 테마, 체험 모드는 전용 화면 묶음이라 둘 다 화면·글꼴·배경·행사 설정이 보이지 않는다.
@@ -125,20 +111,28 @@ function AdminWindow({ onClose, screen, kiosk, notice }: { onClose: () => void; 
   /** pin: 비밀번호 받는 중 · ok: 인증됨 · offline: 기기에서 확인(운영 안내·앱 종료만) */
   const [auth, setAuth] = useState<'pin' | 'ok' | 'offline'>('pin')
   const authExpiresAt = useRef(0)
-  /** 인증 10분이 끝나 저장이 거절됐다 — 다시 인증하면 보던 탭으로 돌아간다 */
+  /** 인증 10분이 끝나 저장이 거절됐다 — 다시 인증하면 보던 화면으로 돌아간다 */
   const [expired, setExpired] = useState(false)
-  const [tab, setTab] = useState<Tab>('home')
+  const [view, setView] = useState<KioskAdminView>('home')
+  /** 「프로그램 설정」을 연 모드와, 돌아갈 화면 */
+  const [settingsFor, setSettingsFor] = useState<{ mode: string; back: KioskAdminView } | null>(null)
   const [eventId, setEventId] = useState<string | null>(null)
   const [quit, setQuit] = useState<'ask' | 'browser' | null>(null)
   const [flash, setFlash] = useState('')
+  const [switching, setSwitching] = useState<string | null>(null)
+  const [switchError, setSwitchError] = useState('')
   const layers = useAdminLayerRoot(true, onClose)
-  const { ref: panelRef, onKeyDown: trapKeyDown } = useFocusTrap<HTMLDivElement>(true, `${auth}-${expired}-${tab}`)
-  const bodyRef = useRef<HTMLDivElement>(null)
+  const { ref: panelRef, onKeyDown: trapKeyDown } = useFocusTrap<HTMLDivElement>(true, `${auth}-${expired}-${view}`)
+  const scrollRef = useRef<HTMLDivElement>(null)
 
   const settings = screen.baseSettings
   const mode = findKioskMode(settings.mode)
-  const copy = modeCopy(mode)
   const programTheme = kioskProgramTheme(mode.id)
+  // 포토부스 관리자 창과 같은 규칙 — 화면 디자인이 레트로면 레트로 창, 그 밖(기존 · 맥)은 맥 모양 창
+  const design: 'retro' | 'mac' = settings.ui === 'retro' ? 'retro' : 'mac'
+  const desk = toRetroDesktop(screen.activeBackground, settings.font)
+  const vars = { ...retroDesktopVars(desk), ...(design === 'mac' ? macFontVars(settings.font ? desk.bodyFont : undefined) : {}) } as CSSProperties
+
   const onAuthExpired = useCallback(() => setExpired(true), [])
   const authenticated = (kind: 'ok' | 'offline') => {
     authExpiresAt.current = Date.now() + 10 * 60 * 1000
@@ -156,122 +150,180 @@ function AdminWindow({ onClose, screen, kiosk, notice }: { onClose: () => void; 
     setExpired(true)
     return false
   }
-  const go = useCallback((next: Tab) => { setTab(next); setEventId(null); setFlash('') }, [])
-  // 탭을 바꾸면 본문을 맨 위로
-  useEffect(() => { bodyRef.current?.scrollTo({ top: 0 }) }, [tab, eventId])
+  const go = useCallback((next: KioskAdminView) => { setView(next); setEventId(null); setFlash(''); setSwitchError('') }, [])
+  // 화면을 바꾸면 본문을 맨 위로
+  useEffect(() => { scrollRef.current?.scrollTo({ top: 0 }) }, [view, eventId])
 
+  /**
+   * 이 키오스크를 그 프로그램으로 — 포토부스처럼 기기에 저장하고 화면을 새로 연다(손님 진행 상태를 남기지 않게).
+   * 매장 기본은 이 키오스크의 체험 모드를 끈다. 예전 방식으로 모든 키오스크에 저장된 체험 모드가 남아 있으면 그것도 매장 기본으로 되돌린다.
+   */
+  const switchTo = useCallback(async (id: string) => {
+    if (switching) return
+    setSwitching(id)
+    setSwitchError('')
+    const fail = (message: string) => { setSwitchError(message); setSwitching(null) }
+    if (id === DEFAULT_KIOSK_MODE.id) {
+      if (isDeviceKioskMode(screen.sharedMode)) {
+        try {
+          await screen.saveSettings({ mode: null })
+        } catch (error) {
+          if (isAuthError(error)) { setSwitching(null); setExpired(true); return }
+          fail(`${errorText(error, '바꾸지 못했어요.')} 지금 프로그램을 그대로 유지했어요.`)
+          return
+        }
+      }
+      if (!screen.setDeviceMode(null)) { fail('이 키오스크에 저장하지 못했어요.'); return }
+    } else if (!screen.setDeviceMode(id)) {
+      fail('이 키오스크에 저장하지 못했어요.')
+      return
+    }
+    pushRecentKioskMode(id)
+    onClose()
+    window.setTimeout(() => window.location.reload(), 60)
+  }, [switching, screen, onClose])
+  const openSettings = useCallback((id: string) => { setSettingsFor({ mode: id, back: view }); setView('program'); setSwitchError('') }, [view])
+
+  const ctx: KioskAdminCtx = {
+    current: mode.id, deviceMode: screen.deviceMode, switchTo, switching, switchError, go, openSettings,
+    notice: { active: notice.active, title: notice.title || (notice.kind === 'closed' ? '운영 종료' : '브레이크 타임') },
+    storeThumb: screen.activeBackground.thumbnail_url || screen.activeBackground.image_url || null,
+    dedicated: dedicatedDesign(mode.id),
+    liveEvent: !programTheme && mode.storeEvents ? screen.liveEvent?.title ?? null : null,
+  }
   const askQuit = () => setQuit(kiosk?.isElectron ? 'ask' : 'browser')
 
-  const shell = (content: ReactNode, small = false) => (
+  const shell = (title: string, content: ReactNode, small = false) => (
     <AdminLayerProvider value={layers}>
-      <div className={`kadm ${KIOSK_FONT_CLASS}`} onPointerDown={(event) => { if (event.target === event.currentTarget) layers.dismiss() }}>
-        <div ref={panelRef} className="kadm-panel" data-small={small || undefined} role="dialog" aria-modal="true" aria-label="관리자 설정" tabIndex={-1} onKeyDown={trapKeyDown}>
-          {content}
-          {quit === 'ask' && (
-            <AdminModal label="앱 종료" onClose={() => setQuit(null)} className="kadm-quit">
-              <Power className="kadm-gen-icon" data-tone="danger" size={52} strokeWidth={1.7} aria-hidden="true" />
-              <h3>앱을 종료할까요?</h3>
-              <p>종료하면 손님이 이용할 수 없어요.<br />다시 켜려면 바탕화면의 바로가기를 눌러 주세요.</p>
-              <div className="kadm-modal-actions">
-                <button type="button" className="kadm-btn" data-autofocus onClick={() => { setQuit(null); setFlash('관리자 화면으로 돌아왔어요.') }}>계속 운영</button>
-                <button type="button" className="kadm-btn kadm-btn--danger" onClick={() => { setQuit(null); void kiosk?.quitApp() }}>앱 종료</button>
-              </div>
-            </AdminModal>
-          )}
-          {quit === 'browser' && (
-            <AdminModal label="앱 종료" onClose={() => setQuit(null)} className="kadm-quit">
-              <Info className="kadm-gen-icon" data-tone="info" size={52} strokeWidth={1.7} aria-hidden="true" />
-              <h3>브라우저에서 실행 중이에요</h3>
-              <p>이 환경에서는 앱을 종료할 수 없어요.<br />키오스크 앱에서만 종료할 수 있어요. 브라우저는 창을 닫아 주세요.</p>
-              <div className="kadm-modal-actions"><button type="button" className="kadm-btn kadm-btn--primary" data-autofocus onClick={() => setQuit(null)}>확인</button></div>
-            </AdminModal>
-          )}
+      <ScreenDesignContext.Provider value={design}>
+        <div className={`rt rt--kiosk kadm2 ${RETRO_FONT_CLASS} ${KIOSK_FONT_CLASS}`} data-ui={design} data-tone={desk.tone} style={vars}
+          onPointerDown={(event) => { if (event.target === event.currentTarget) layers.dismiss() }}>
+          <ScreenFontFace ids={[desk.fontId]} />
+          <div ref={panelRef} className="kadm2-dialog" data-small={small || undefined} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={trapKeyDown}>
+            <RetroWindow icon="lock" title="KIOSK ADMIN" onClose={onClose} closeLabel="손님 화면으로" bodyClassName="kadm2-body">
+              {content}
+            </RetroWindow>
+            <div className="kadm kadm--embed">
+              {quit === 'ask' && (
+                <AdminModal label="앱 종료" onClose={() => setQuit(null)} className="kadm-quit">
+                  <Power className="kadm-gen-icon" data-tone="danger" size={52} strokeWidth={1.7} aria-hidden="true" />
+                  <h3>앱을 종료할까요?</h3>
+                  <p>종료하면 손님이 이용할 수 없어요.<br />다시 켜려면 바탕화면의 바로가기를 눌러 주세요.</p>
+                  <div className="kadm-modal-actions">
+                    <button type="button" className="kadm-btn" data-autofocus onClick={() => { setQuit(null); setFlash('관리자 화면으로 돌아왔어요.') }}>계속 운영</button>
+                    <button type="button" className="kadm-btn kadm-btn--danger" onClick={() => { setQuit(null); void kiosk?.quitApp() }}>앱 종료</button>
+                  </div>
+                </AdminModal>
+              )}
+              {quit === 'browser' && (
+                <AdminModal label="앱 종료" onClose={() => setQuit(null)} className="kadm-quit">
+                  <Info className="kadm-gen-icon" data-tone="info" size={52} strokeWidth={1.7} aria-hidden="true" />
+                  <h3>브라우저에서 실행 중이에요</h3>
+                  <p>이 환경에서는 앱을 종료할 수 없어요.<br />키오스크 앱에서만 종료할 수 있어요. 브라우저는 창을 닫아 주세요.</p>
+                  <div className="kadm-modal-actions"><button type="button" className="kadm-btn kadm-btn--primary" data-autofocus onClick={() => setQuit(null)}>확인</button></div>
+                </AdminModal>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
+      </ScreenDesignContext.Provider>
     </AdminLayerProvider>
+  )
+
+  /** 포토부스 관리자 창의 위 줄 — 돌아가기 · 제목 · (홈에서만) 앱 종료 · 손님 화면으로 */
+  const nav = (title: string, back?: { label: string; run: () => void }, quitButton = false) => (
+    <div className="bad-nav">
+      {back && (
+        <button type="button" className="rt-btn" onClick={back.run}><ArrowLeft size={20} aria-hidden="true" /> {back.label}</button>
+      )}
+      <h2>{title}</h2>
+      <span className="bad-nav-sp" />
+      {quitButton && <button type="button" className="rt-btn rt-btn--danger" onClick={askQuit}><Power size={20} aria-hidden="true" /> 앱 종료</button>}
+      <button type="button" className="rt-btn rt-btn--primary" onClick={onClose}><X size={20} aria-hidden="true" /> 손님 화면으로</button>
+    </div>
   )
 
   // ── 인증 ──
   if (auth === 'pin') {
-    return shell(
+    return shell('관리자 인증',
       <PinPad kiosk={kiosk} unlock={screen.unlock} reauth={expired} onClose={onClose}
         onUnlocked={() => authenticated('ok')} onOffline={() => authenticated('offline')} />, true,
     )
   }
 
-  const header = (
-    <header className="kadm-head">
-      <h1><Lock size={30} strokeWidth={1.9} aria-hidden="true" />관리자 설정</h1>
-      <button type="button" className="kadm-chip-btn" onClick={onClose}>운영 화면으로 <X size={18} strokeWidth={2} aria-hidden="true" /></button>
-    </header>
-  )
-  const tabs = (disabled: boolean) => (
-    <nav className="kadm-tabs" role="tablist" aria-label="관리자 설정">
-      {TABS.map((item) => (
-        <button key={item.id} type="button" role="tab" aria-selected={!disabled && tab === item.id} disabled={disabled} onClick={() => go(item.id)}>{item.label}</button>
-      ))}
-    </nav>
-  )
-
   // ── 인터넷 없이 열린 창 — 기기 안의 운영 안내와 앱 종료만 ──
   if (auth === 'offline' && !expired) {
-    return shell(
+    return shell('운영 안내 화면',
       <>
-        {header}
-        <nav className="kadm-tabs" aria-label="관리자 설정"><button type="button" aria-current="page">운영 안내</button></nav>
-        <div className="kadm-body">
-          <Notice tone="warn" title="인터넷 없이 기기에서 인증했어요.">이 키오스크의 운영 안내와 앱 종료만 사용할 수 있어요. 다른 설정은 인터넷 연결 후 변경해 주세요.</Notice>
-          <BreakNoticeTab notice={notice} onClose={onClose} canSave={canSaveBreak} />
+        {nav('운영 안내 화면', undefined, true)}
+        <div className="kadm2-scroll" ref={scrollRef}>
+          <div className="kadm kadm--embed">
+            <div className="kadm-pane">
+              <Notice tone="warn" title="인터넷 없이 기기에서 인증했어요.">이 키오스크의 운영 안내와 앱 종료만 사용할 수 있어요. 다른 설정은 인터넷 연결 후 변경해 주세요.</Notice>
+              <BreakNoticeTab notice={notice} onClose={onClose} canSave={canSaveBreak} />
+            </div>
+          </div>
         </div>
-        <footer className="kadm-foot">
-          <button type="button" className="kadm-btn kadm-btn--quit" onClick={askQuit}><Power size={24} strokeWidth={2} aria-hidden="true" />앱 종료</button>
-          <button type="button" className="kadm-btn kadm-btn--primary" onClick={onClose}>운영 화면으로</button>
-        </footer>
       </>,
     )
   }
 
   // ── 인증 시간이 끝났다 ──
   if (expired) {
-    return shell(
+    return shell('관리자 인증',
       <>
-        {header}{tabs(true)}
-        <div className="kadm-body">
-          <div className="kadm-empty kadm-empty--page">
-            <i><Lock size={48} strokeWidth={1.6} aria-hidden="true" /></i>
-            <b>관리자 인증이 필요해요</b>
-            <span>인증 후 10분이 지났어요.<br />다시 비밀번호를 입력해 주세요. 방금 누른 설정은 저장되지 않았어요.</span>
+        {nav('관리자 인증')}
+        <div className="kad-expired">
+          <Lock size={48} strokeWidth={1.6} aria-hidden="true" />
+          <b>관리자 인증이 필요해요</b>
+          <span>인증 후 10분이 지났어요.<br />다시 비밀번호를 입력해 주세요. 방금 누른 설정은 저장되지 않았어요.</span>
+          <div className="kad-expired-actions">
+            <button type="button" className="rt-btn" onClick={onClose}>닫기</button>
+            <button type="button" className="rt-btn rt-btn--primary" data-autofocus onClick={() => setAuth('pin')}>다시 인증</button>
           </div>
         </div>
-        <footer className="kadm-foot kadm-foot--even">
-          <button type="button" className="kadm-btn" onClick={onClose}>닫기</button>
-          <button type="button" className="kadm-btn kadm-btn--primary" data-autofocus onClick={() => setAuth('pin')}>다시 인증</button>
-        </footer>
-      </>,
+      </>, true,
     )
   }
 
-  return shell(
-    <>
-      {header}{tabs(false)}
-      <div className="kadm-body" ref={bodyRef} role="tabpanel" aria-label={TABS.find((item) => item.id === tab)?.label}>
-        {tab === 'home' && <HomeTab screen={screen} mode={mode} flash={flash} go={go} notice={notice} />}
-        {tab === 'mode' && <ModeTab screen={screen} onAuthExpired={onAuthExpired} />}
-        {tab === 'look' && <LookTab screen={screen} onAuthExpired={onAuthExpired} go={go} />}
-        {tab === 'backgrounds' && <BackgroundsTab screen={screen} onAuthExpired={onAuthExpired} />}
-        {tab === 'break' && <BreakNoticeTab notice={notice} onClose={onClose} canSave={canSaveBreak} />}
-        {tab === 'events' && (
-          <AdminEvents modeName={copy.name} storeEvents={mode.storeEvents && !programTheme} detailId={eventId} onDetail={setEventId}
-            onApplied={() => void screen.refresh()} onAuthExpired={onAuthExpired} onHome={() => go('home')} />
-        )}
-      </div>
-      <footer className="kadm-foot">
-        {tab === 'events' && eventId
-          ? <button type="button" className="kadm-btn" onClick={() => setEventId(null)}><ChevronLeft size={22} strokeWidth={2} aria-hidden="true" />행사 목록으로</button>
-          : <button type="button" className="kadm-btn kadm-btn--quit" onClick={askQuit}><Power size={24} strokeWidth={2} aria-hidden="true" />앱 종료</button>}
-        <button type="button" className="kadm-btn kadm-btn--primary" onClick={onClose}>운영 화면으로 돌아가기</button>
-      </footer>
-    </>,
+  const settingsInfo = settingsFor ? kioskModeInfo(settingsFor.mode) : null
+  const title = view === 'program' && settingsInfo ? `${settingsInfo.wordmark} 설정` : KIOSK_VIEW_TITLES[view]
+  const back = view === 'home' ? undefined
+    : view === 'events' && eventId ? { label: '목록', run: () => setEventId(null) }
+      : view === 'program' && settingsFor && settingsFor.back === 'programs' ? { label: '프로그램', run: () => setView('programs') }
+        : { label: '홈', run: () => go('home') }
+  const legacyNote = !screen.deviceMode && isDeviceKioskMode(screen.sharedMode)
+    ? `지금 프로그램(${kioskModeInfo(mode.id).name})은 예전 방식으로 모든 키오스크에 함께 저장돼 있어요. 매장 기본을 고르면 모든 키오스크가 매장 기본으로 돌아가고, 다른 프로그램을 고르면 이 키오스크만 바뀌어요.`
+    : undefined
+  const embed = (node: ReactNode) => (
+    <div className="kadm2-scroll" ref={scrollRef}>
+      <div className="kadm kadm--embed">{node}</div>
+    </div>
+  )
+
+  return shell(title,
+    <div className="bad-view">
+      {nav(title, back, view === 'home')}
+      {flash && <p className="kadm2-flash" role="status">{flash}</p>}
+      {view === 'home' && (
+        <div className="kadm2-scroll" ref={scrollRef}>
+          <KioskAdminHome ctx={ctx} />
+        </div>
+      )}
+      {view === 'programs' && <KioskProgramPicker ctx={ctx} legacyNote={legacyNote} />}
+      {view === 'program' && settingsFor && (
+        <div className="kadm2-scroll" ref={scrollRef}>
+          <ProgramSettingsView screen={screen} modeId={settingsFor.mode} onAuthExpired={onAuthExpired} />
+        </div>
+      )}
+      {view === 'look' && embed(<LookTab screen={screen} onAuthExpired={onAuthExpired} go={go} />)}
+      {view === 'backgrounds' && embed(<BackgroundsTab screen={screen} onAuthExpired={onAuthExpired} />)}
+      {view === 'break' && embed(<BreakNoticeTab notice={notice} onClose={onClose} canSave={canSaveBreak} />)}
+      {view === 'events' && embed(
+        <AdminEvents modeName={kioskModeInfo(mode.id).name} storeEvents={mode.storeEvents && !programTheme} detailId={eventId} onDetail={setEventId}
+          onApplied={() => void screen.refresh()} onAuthExpired={onAuthExpired} onHome={() => go('home')} />,
+      )}
+    </div>,
   )
 }
 
@@ -360,166 +412,47 @@ function PinPad({ kiosk, unlock, reauth, onUnlocked, onOffline, onClose }: {
 
   const cancelCheck = () => { request.current += 1; setChecking(false); setPin('') }
   return (
-    <div className="kadm-pin">
-      <h1><Lock size={34} strokeWidth={1.9} aria-hidden="true" />{limited ? '잠시 후 다시 시도해 주세요' : '관리자 인증'}</h1>
-      <p className="kadm-pin-sub">
-        {limited ? '입력이 너무 많았어요. 1분 후 다시 입력할 수 있어요.' : reauth ? '인증 후 10분이 지났어요. 관리자 비밀번호 6자리를 다시 입력해 주세요.' : '관리자 비밀번호 6자리를 입력해 주세요.'}
+    <div className="kad-pin">
+      <h2>{limited ? '잠시 후 다시 시도해 주세요' : '관리자 인증'}</h2>
+      <p className="kad-pin-sub">
+        {limited ? '입력이 너무 많았어요. 1분 후 다시 입력할 수 있어요.' : reauth ? '인증 후 10분이 지났어요. 관리자 비밀번호 6자리를 다시 입력해 주세요.' : '관리자 비밀번호 6자리를 눌러 주세요'}
       </p>
-      <div className="kadm-pin-dots" role="img" aria-label={`${pin.length}자리 입력됨`}>
+      <div className="kad-pin-dots rt-field" role="img" aria-label={`${pin.length}자리 입력됨`}>
         {Array.from({ length: 6 }, (_, index) => <i key={index} data-filled={index < pin.length || undefined} />)}
       </div>
-      <div className="kadm-pin-status" aria-live="polite">
-        {checking && <div className="kadm-pin-checking"><Spinner size={30} />인증 확인 중…</div>}
-        {!checking && limited && <div className="kadm-pin-wait">입력 대기</div>}
-        {!checking && !limited && error && (
-          <div className="kadm-pin-error" role="alert"><CircleAlert size={34} strokeWidth={1.9} aria-hidden="true" /><span><b>{error.title}</b>{error.text}</span></div>
-        )}
+      <div className="kad-pin-status" aria-live="polite">
+        {checking && <span>인증 확인 중…</span>}
+        {!checking && limited && <span>입력 대기</span>}
+        {!checking && !limited && error && <div role="alert"><b>{error.title}</b><span>{error.text}</span></div>}
       </div>
-      <div className="kadm-pin-pad">
+      <div className="kad-pin-pad">
         {PIN_KEYS.map((key) => (
-          <button key={key} type="button" data-action={key === '확인' || key === '지우기' || undefined}
+          <button key={key} type="button" className="rt-btn" data-action={key === '확인' || key === '지우기' || undefined} aria-label={key === '지우기' ? '지우기' : undefined}
             disabled={checking || limited || (key === '확인' && pin.length !== 6)} onClick={() => void press(key)}>
-            {key}
+            {key === '지우기' ? <PixelIcon name="backspace" size={34} /> : key}
           </button>
         ))}
       </div>
       {checking
-        ? <button type="button" className="kadm-btn kadm-btn--soft" onClick={cancelCheck}>취소</button>
-        : <button type="button" className="kadm-btn kadm-btn--soft" data-autofocus onClick={onClose}>운영 화면으로 돌아가기</button>}
+        ? <button type="button" className="rt-btn" onClick={cancelCheck}>취소</button>
+        : <button type="button" className="rt-btn" data-autofocus onClick={onClose}>손님 화면으로 돌아가기</button>}
     </div>
   )
 }
 
-// ───────────────────────── 홈 ─────────────────────────
+// ───────────────────────── 프로그램 설정(사주 · 운세 뽑기) ─────────────────────────
 
-function modeArt(mode: KioskMode, background: ScreenBackground): { src: string; cover: boolean } {
-  const theme = kioskProgramTheme(mode.id)
-  if (theme === 'color') return { src: '/assets/kiosk-programs/color-archive-fan.webp', cover: false }
-  if (theme === 'tarot') return { src: '/assets/kiosk-programs/moonlit-tarot-fan.webp', cover: false }
-  if (mode.experience) return { src: `/assets/kiosk-experiences/${mode.experience}-hero.webp`, cover: false }
-  return { src: background.thumbnail_url || background.image_url, cover: true }
-}
-
-function HomeTab({ screen, mode, flash, go, notice }: { screen: KioskAdminScreen; mode: KioskMode; flash: string; go: (tab: Tab) => void; notice: KioskBreakNotice }) {
-  const copy = modeCopy(mode)
-  const theme = dedicatedDesign(mode.id)
-  const art = modeArt(mode, screen.activeBackground)
-  const ui = screen.baseSettings.ui
-  const design = theme ? `${theme} 전용 디자인` : `${SCREEN_UI_LABELS[ui]} · ${findScreenFont(screen.liveEvent?.font ?? screen.baseSettings.font)?.label ?? '기본 글꼴'}`
-  const event = theme || !mode.storeEvents ? '이 모드에서는 사용 안 함' : screen.liveEvent ? `${screen.liveEvent.title} 적용 중` : '적용 중인 행사 없음'
-  const links: { tab: Tab; title: string; text: string; Icon: typeof Settings }[] = [
-    { tab: 'break', title: '휴식·운영 종료 공지', text: notice.active ? '공지 표시 중 · 운영 재개' : '운영 안내 띄우기', Icon: Coffee },
-    { tab: 'mode', title: '운영 모드', text: '손님에게 보여줄 서비스', Icon: Settings },
-    { tab: 'look', title: '화면·글꼴', text: '기본 디자인과 글씨', Icon: Type },
-    { tab: 'backgrounds', title: '평소 배경', text: '행사가 없을 때의 배경', Icon: ImageIcon },
-    { tab: 'events', title: '행사 배경', text: '지금 적용 · 기간 예약', Icon: CalendarDays },
-  ]
-  return (
-    <div className="kadm-pane">
-      {flash && <Notice tone="ok" compact>{flash}</Notice>}
-      <div>
-        <h2 className="kadm-h1">지금 운영 상태</h2>
-        <p className="kadm-sub">화면 설정은 이 매장의 모든 키오스크에 공유돼요.<br />체험 모드와 운영 안내는 이 키오스크에만 저장돼요.</p>
-      </div>
-      <section className="kadm-status">
-        <span className="kadm-status-art" data-cover={art.cover || undefined}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={art.src} alt="" />
-        </span>
-        <div>
-          <p className="kadm-status-name"><b>{copy.name}</b><span className="kadm-pill" data-tone={notice.active ? 'plan' : 'ok'}>{notice.active ? notice.kind === 'closed' ? '운영 종료' : '브레이크 타임' : '현재 운영 중'}</span>{screen.deviceMode && <span className="kadm-pill" data-tone="plan">이 키오스크만</span>}</p>
-          <dl>
-            <div><dt>화면</dt><dd>{design}</dd></div>
-            <div><dt>행사 배경</dt><dd>{event}</dd></div>
-          </dl>
-        </div>
-      </section>
-      <h3 className="kadm-h2">무엇을 바꿀까요?</h3>
-      <div className="kadm-links">
-        {links.map(({ tab, title, text, Icon }) => (
-          <button key={tab} type="button" onClick={() => go(tab)}>
-            <Icon size={40} strokeWidth={1.5} aria-hidden="true" />
-            <ChevronRight size={24} strokeWidth={1.8} aria-hidden="true" />
-            <b>{title}</b>
-            <span>{text}</span>
-          </button>
-        ))}
-      </div>
-      <Notice title="선택한 설정은 즉시 저장돼요.">운영 모드는 다음 손님부터 적용됩니다.</Notice>
-    </div>
-  )
-}
-
-// ───────────────────────── 운영 모드 ─────────────────────────
-
-type ModeSave =
-  | { phase: 'saving'; id: string }
-  | { phase: 'saved'; id: string }
-  | { phase: 'failed'; id: string; message: string }
-
-function ModeTab({ screen, onAuthExpired }: { screen: KioskAdminScreen; onAuthExpired: () => void }) {
-  const [save, setSave] = useState<ModeSave | null>(null)
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState('전체')
-  const modeCategory = (mode: KioskMode) => mode.experience && isExpansionId(mode.experience) ? EXPANSION_META[mode.experience].category : '기존 체험'
-  const categories = ['전체', '기존 체험', ...new Set(Object.values(EXPANSION_META).map(m => m.category))]
-  const filtered = KIOSK_MODES.filter(mode => mode.id !== DEFAULT_KIOSK_MODE.id && (category === '전체' || modeCategory(mode) === category) && `${modeCopy(mode).name} ${mode.note} ${mode.id}`.toLowerCase().includes(query.trim().toLowerCase()))
+/** 그 프로그램만의 설정 — 사주(한자 글꼴 · 영수증 양식, 모든 키오스크 공유)와 운세 뽑기(이 키오스크만). 포토부스 「프로그램 설정」과 같은 자리 */
+function ProgramSettingsView({ screen, modeId, onAuthExpired }: { screen: KioskAdminScreen; modeId: string; onAuthExpired: () => void }) {
   const [sajuBusy, setSajuBusy] = useState<string | null>(null)
   const [sajuNotice, setSajuNotice] = useState<{ tone: NoticeTone; text: string } | null>(null)
+  const info = kioskModeInfo(modeId)
+  const target = findKioskMode(modeId)
   const settings = screen.baseSettings
-  const current = findKioskMode(settings.mode)
-  const busy = save?.phase === 'saving' || Boolean(sajuBusy)
-  /** 예전 방식으로 모든 키오스크에 저장돼 있는 체험 모드를 따르는 중인가 — 이 키오스크에 따로 고른 것이 없을 때 */
-  const legacyShared = !screen.deviceMode && isDeviceKioskMode(screen.sharedMode)
-  const theme = dedicatedDesign(current.id)
-  const name = (id: string) => modeCopy(findKioskMode(id)).name
-  const modeButton = (mode: KioskMode, compact: boolean) => {
-    const item = modeCopy(mode)
-    const on = current.id === mode.id
-    const saving = save?.phase === 'saving' && save.id === mode.id
-    return (
-      <button key={mode.id} type="button" role="radio" aria-checked={on} className="kadm-mode" data-compact={compact || undefined} data-on={on || undefined} data-saving={saving || undefined} disabled={busy} onClick={() => void pick(mode.id)}>
-        <item.Icon size={compact ? 34 : 52} strokeWidth={compact ? 1.5 : 1.3} aria-hidden="true" />
-        <span>
-          <b>{item.name}{on && <span className="kadm-pill" data-tone="ok">{compact ? '운영 중' : '현재 운영 중'}</span>}{saving && <span className="kadm-pill" data-tone="plan">저장 중</span>}</b>
-          <em>{item.lines[0]}</em>
-          {!compact && item.lines[1] && <em>{item.lines[1]}</em>}
-        </span>
-        <span className="kadm-radio kadm-radio--dot" data-on={on || undefined} aria-hidden="true" />
-      </button>
-    )
-  }
-
-  const pick = async (id: string) => {
-    if (busy) return
-    const device = id !== DEFAULT_KIOSK_MODE.id
-    // 이미 이 키오스크에 고른 모드면 그대로 둔다(예전 방식으로 공유된 모드를 누르면 이 키오스크 것으로 옮겨 적는다)
-    if (device ? screen.deviceMode === id : current.id === id) return
-    setSajuNotice(null)
-    const failed = (message: string) => setSave({ phase: 'failed', id, message })
-    if (device) {
-      // 체험 모드 — 고른 이 키오스크에만 저장한다. 모든 키오스크가 함께 쓰는 설정(서버)은 건드리지 않는다
-      if (screen.setDeviceMode(id)) setSave({ phase: 'saved', id })
-      else failed('이 키오스크에 저장하지 못했어요.')
-      return
-    }
-    // 매장 기본 — 이 키오스크의 체험 모드를 끈다. 예전 방식으로 모든 키오스크에 저장된 체험 모드가 남아 있으면 그것도 매장 기본으로 되돌린다
-    if (isDeviceKioskMode(screen.sharedMode)) {
-      setSave({ phase: 'saving', id })
-      try {
-        await screen.saveSettings({ mode: null })
-      } catch (error) {
-        if (isAuthError(error)) { setSave(null); onAuthExpired(); return }
-        failed(errorText(error, '저장하지 못했어요.'))
-        return
-      }
-    }
-    if (screen.setDeviceMode(null)) setSave({ phase: 'saved', id })
-    else failed('이 키오스크에 저장하지 못했어요.')
-  }
+  const busy = Boolean(sajuBusy)
   const saveSaju = async (key: 'hanjaFont' | 'receiptStyle', value: string, label: string) => {
     if (busy) return
-    setSajuBusy(key); setSajuNotice(null); setSave(null)
+    setSajuBusy(key); setSajuNotice(null)
     try {
       await screen.saveSettings({ [key]: value } as Partial<DeviceSettings>)
       setSajuNotice({ tone: 'ok', text: `${label}(으)로 저장했어요.` })
@@ -532,75 +465,44 @@ function ModeTab({ screen, onAuthExpired }: { screen: KioskAdminScreen; onAuthEx
   const receipt = settings.receiptStyle ?? 'sheet'
 
   return (
-    <div className="kadm-pane">
-      <div>
-        <h2 className="kadm-h1">운영 모드</h2>
-        <p className="kadm-sub">선택하면 바로 저장돼요.<br />매장 기본은 모든 키오스크가 함께 쓰고, 체험 모드는 고른 이 키오스크에서만 켜져요.</p>
+    <>
+      <div className="kad-program-head">
+        <KioskThumb info={info} size="sm" />
+        <div><b>{info.wordmark} {info.name}</b><span>{info.note}</span></div>
       </div>
-      {save?.phase === 'saving' && <Notice tone="busy" title="저장 중">{name(save.id)} 모드로 바꾸고 있어요. 잠시만 기다려 주세요.</Notice>}
-      {save?.phase === 'saved' && (
-        <Notice tone="ok" title="저장 완료">
-          {save.id === DEFAULT_KIOSK_MODE.id
-            ? '이 키오스크를 매장 기본으로 돌렸어요. 다음 손님부터 적용됩니다.'
-            : `${name(save.id)} 모드를 이 키오스크에 저장했어요. 다음 손님부터 적용되고, 다른 키오스크는 바뀌지 않아요.`}
-          {findKioskMode(save.id).defaultBackground ? ' 전용 배경으로 보여요.' : dedicatedDesign(save.id) ? ` ${dedicatedDesign(save.id)} 전용 디자인으로 보여요.` : ''}
-        </Notice>
-      )}
-      {save?.phase === 'failed' && (
-        <Notice tone="error" title="저장 실패" action={<button type="button" className="kadm-btn kadm-btn--small kadm-btn--danger" onClick={() => void pick(save.id)}>다시 시도</button>}>
-          {name(save.id)} 모드로 바꾸지 못했어요. 현재 운영 모드({modeCopy(current).name})는 그대로 유지됩니다. {save.message}
-        </Notice>
-      )}
-      {legacyShared && !save && (
-        <Notice tone="warn" compact>
-          지금 모드({modeCopy(current).name})는 예전 방식으로 모든 키오스크에 함께 저장돼 있어요. 매장 기본을 고르면 모든 키오스크가 매장 기본으로 돌아가고, 체험 모드를 고르면 이 키오스크만 바뀌어요.
-        </Notice>
-      )}
-      <div className="kadm-modes" role="radiogroup" aria-label="운영 모드">
-        {/* 운영 모드는 매장 기본 하나(모든 키오스크가 함께 쓴다) — 그 밖의 프로그램(사주·컬러·타로·체험 일곱 가지)은 모두 체험 모드로, 고른 이 키오스크에만 저장한다(수가 많아 두 줄로 작게) */}
-        {KIOSK_MODES.filter((mode) => mode.id === DEFAULT_KIOSK_MODE.id).map((mode) => modeButton(mode, false))}
-        <h3 className="kadm-modes-sub">체험 모드<span>고른 이 키오스크에서만 매장 기본 대신 운영돼요</span></h3>
-        <label className="kadm-mode-search"><Search size={19} aria-hidden="true" /><input type="search" aria-label="체험 모드 검색" placeholder="이름으로 찾기" value={query} onChange={e => setQuery(e.target.value)} />{query && <button type="button" aria-label="검색 지우기" onClick={() => setQuery('')}><X size={19} /></button>}</label>
-        <div className="kadm-mode-categories" aria-label="체험 종류">{categories.map(item => <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}</div>
-        <div className="kadm-modes-grid">
-          {filtered.map((mode) => modeButton(mode, true))}
+      <div className="kadm kadm--embed">
+        <div className="kadm-pane">
+          {target.programs.includes('saju') && (
+            <section className="kadm-block">
+              <h2 className="kadm-h1">사주 표시 설정</h2>
+              <Notice compact>사주 프로그램에서만 표시됩니다. 이 매장의 모든 키오스크에 공유돼요.</Notice>
+              {sajuNotice && <Notice tone={sajuNotice.tone} compact>{sajuNotice.text}</Notice>}
+              <h3 className="kadm-h2">한자 글꼴</h3>
+              <p className="kadm-sub">화면과 영수증의 명식 한자에 적용돼요.</p>
+              <div className="kadm-pair" role="radiogroup" aria-label="한자 글꼴">
+                {([['kaishu', '해서'], ['gothic', '고딕']] as const).map(([id, label]) => (
+                  <button key={id} type="button" role="radio" aria-checked={hanja === id} data-on={hanja === id || undefined} disabled={busy || hanja === id} onClick={() => void saveSaju('hanjaFont', id, `한자 글꼴을 ${label}`)}>
+                    <span className="kadm-pair-head"><span className="kadm-radio kadm-radio--dot" data-on={hanja === id || undefined} aria-hidden="true" />{label}</span>
+                    <span className="kadm-hanja" lang="zh-Hant" style={{ fontFamily: hanjaFontVar(id) }}>甲子 乙丑<br />丙寅 丁卯</span>
+                  </button>
+                ))}
+              </div>
+              <h3 className="kadm-h2">영수증 양식</h3>
+              <p className="kadm-sub">같은 내용을 다른 구성으로 인쇄해요. 아래는 구성만 보여 주는 약도예요.</p>
+              <div className="kadm-pair" role="radiogroup" aria-label="영수증 양식">
+                {([['sheet', '감정서형'], ['prescription', '처방전형']] as const).map(([id, label]) => (
+                  <button key={id} type="button" role="radio" aria-checked={receipt === id} data-on={receipt === id || undefined} disabled={busy || receipt === id} onClick={() => void saveSaju('receiptStyle', id, `영수증 양식을 ${label}`)}>
+                    <span className="kadm-pair-head"><span className="kadm-radio kadm-radio--dot" data-on={receipt === id || undefined} aria-hidden="true" />{label}</span>
+                    <ReceiptSketch style={id} hanja={hanja} />
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {target.experience === 'fortune' && <FortuneAdmin />}
         </div>
-        {!filtered.length && <p className="kadm-sub" role="status">조건에 맞는 체험이 없어요. 검색어나 종류를 바꿔 주세요.</p>}
       </div>
-
-      {current.programs.includes('saju') && (
-        <section className="kadm-block">
-          <h2 className="kadm-h1">사주 표시 설정</h2>
-          <Notice compact>사주 모드에서만 표시됩니다. 이 매장의 모든 키오스크에 공유돼요.</Notice>
-          {sajuNotice && <Notice tone={sajuNotice.tone} compact>{sajuNotice.text}</Notice>}
-          <h3 className="kadm-h2">한자 글꼴</h3>
-          <p className="kadm-sub">화면과 영수증의 명식 한자에 적용돼요.</p>
-          <div className="kadm-pair" role="radiogroup" aria-label="한자 글꼴">
-            {([['kaishu', '해서'], ['gothic', '고딕']] as const).map(([id, label]) => (
-              <button key={id} type="button" role="radio" aria-checked={hanja === id} data-on={hanja === id || undefined} disabled={busy || hanja === id} onClick={() => void saveSaju('hanjaFont', id, `한자 글꼴을 ${label}`)}>
-                <span className="kadm-pair-head"><span className="kadm-radio kadm-radio--dot" data-on={hanja === id || undefined} aria-hidden="true" />{label}</span>
-                <span className="kadm-hanja" lang="zh-Hant" style={{ fontFamily: hanjaFontVar(id) }}>甲子 乙丑<br />丙寅 丁卯</span>
-              </button>
-            ))}
-          </div>
-          <h3 className="kadm-h2">영수증 양식</h3>
-          <p className="kadm-sub">같은 내용을 다른 구성으로 인쇄해요. 아래는 구성만 보여 주는 약도예요.</p>
-          <div className="kadm-pair" role="radiogroup" aria-label="영수증 양식">
-            {([['sheet', '감정서형'], ['prescription', '처방전형']] as const).map(([id, label]) => (
-              <button key={id} type="button" role="radio" aria-checked={receipt === id} data-on={receipt === id || undefined} disabled={busy || receipt === id} onClick={() => void saveSaju('receiptStyle', id, `영수증 양식을 ${label}`)}>
-                <span className="kadm-pair-head"><span className="kadm-radio kadm-radio--dot" data-on={receipt === id || undefined} aria-hidden="true" />{label}</span>
-                <ReceiptSketch style={id} hanja={hanja} />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      <Notice title="운영 모드는 다음 손님부터 적용됩니다.">
-        {theme
-          ? `지금은 ${theme} 전용 디자인으로 운영돼요. 화면·글꼴과 평소 배경에서 고른 것은 매장·사주 모드에서 보여요.`
-          : '선택한 설정은 즉시 저장돼요.'}
-      </Notice>
-    </div>
+    </>
   )
 }
 
@@ -637,7 +539,7 @@ function ReceiptSketch({ style, hanja }: { style: 'sheet' | 'prescription'; hanj
 
 const DESIGNS: ScreenUi[] = ['classic', 'retro', 'mac']
 
-function LookTab({ screen, onAuthExpired, go }: { screen: KioskAdminScreen; onAuthExpired: () => void; go: (tab: Tab) => void }) {
+function LookTab({ screen, onAuthExpired, go }: { screen: KioskAdminScreen; onAuthExpired: () => void; go: (view: KioskAdminView) => void }) {
   const [uiSave, setUiSave] = useState<{ phase: 'saving' | 'failed'; ui: ScreenUi; message?: string } | null>(null)
   const [fontSave, setFontSave] = useState<{ phase: 'saving' | 'saved' | 'failed'; message?: string } | null>(null)
   const [picker, setPicker] = useState(false)
@@ -680,10 +582,9 @@ function LookTab({ screen, onAuthExpired, go }: { screen: KioskAdminScreen; onAu
       <ScreenFontFace ids={[previewFont, eventFont?.font ?? null]} />
       <div className="kadm-pane-head">
         <div>
-          <h2 className="kadm-h1">화면·글꼴</h2>
           <p className="kadm-sub">매장·사주 모드의 기본 화면과 글씨를 바꿔요.</p>
         </div>
-        <span className="kadm-pill" data-tone="plan">{modeCopy(mode).name}</span>
+        <span className="kadm-pill" data-tone="plan">{modeName(mode)}</span>
       </div>
 
       {theme && (
@@ -712,7 +613,7 @@ function LookTab({ screen, onAuthExpired, go }: { screen: KioskAdminScreen; onAu
         </>
       )}
 
-      {modeFont && <Notice compact>지금 화면에는 {modeCopy(mode).name} 전용 배경과 글꼴({modeFont.label})이 보여요. 아래에서 고른 글꼴은 저장되고 매장 기본에서 보여요.</Notice>}
+      {modeFont && <Notice compact>지금 화면에는 {modeName(mode)} 전용 배경과 글꼴({modeFont.label})이 보여요. 아래에서 고른 글꼴은 저장되고 매장 기본에서 보여요.</Notice>}
 
       <h3 className="kadm-h2">화면 디자인</h3>
       {uiSave?.phase === 'failed' && (
@@ -813,7 +714,7 @@ function BackgroundsTab({ screen, onAuthExpired }: { screen: KioskAdminScreen; o
   const showing = theme
     ? `지금 화면에는 ${theme} 전용 디자인이 보여요. 여기서 고른 배경은 저장되고 매장·사주 모드에서 보여요.`
     : screen.modeBackground
-      ? `지금 화면에는 ${modeCopy(mode).name} 전용 배경이 보여요(이 키오스크만). 여기서 고른 배경은 저장되고 매장 기본에서 보여요.`
+      ? `지금 화면에는 ${modeName(mode)} 전용 배경이 보여요(이 키오스크만). 여기서 고른 배경은 저장되고 매장 기본에서 보여요.`
       : screen.liveEvent
         ? `지금 화면에는 ‘${screen.liveEvent.title}’ 행사 배경이 보여요. 여기서 고른 배경은 저장되고, 적용 중인 행사가 없을 때 보여요.`
         : ''
@@ -823,7 +724,6 @@ function BackgroundsTab({ screen, onAuthExpired }: { screen: KioskAdminScreen; o
       <ScreenFontFace ids={screen.backgrounds.map((item) => item.font ?? null)} />
       <div className="kadm-pane-head">
         <div>
-          <h2 className="kadm-h1">평소 배경 <span className="kadm-pill">{modeCopy(mode).name}</span></h2>
           <p className="kadm-sub">행사가 없을 때 보여줄 배경이에요. · {screen.backgrounds.length}개</p>
         </div>
         <button type="button" className="kadm-btn kadm-btn--small" disabled={refreshing || saving || screen.loading} onClick={() => void refresh()}>

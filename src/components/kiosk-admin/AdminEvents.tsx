@@ -6,7 +6,7 @@
 // 행사 설정(적용·글꼴)은 기기별 값이 아니라 행사 공통 값이라 포토부스에도 같이 반영된다.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertCircle, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Coins, ImageIcon, Info, Settings, Wand2, X, ZoomIn } from 'lucide-react'
+import { AlertCircle, CalendarDays, CheckCircle2, ChevronRight, Clock3, Coins, ImageIcon, Info, Settings, Wand2, X, ZoomIn } from 'lucide-react'
 import { findScreenFont, screenFontFamily } from '@/lib/screen-fonts/catalog'
 import { ScreenFontFace } from '@/lib/screen-fonts/FontFace'
 import { isEventLive, isForced, type ScreenEvent } from '@/lib/screen-events/types'
@@ -139,7 +139,6 @@ export function AdminEvents({ modeName, storeEvents, detailId, onDetail, onAppli
   if (!events) {
     return (
       <div className="kadm-pane">
-        <h2 className="kadm-h1">행사 배경</h2>
         {loadError
           ? <Notice tone="warn" title="행사 목록을 불러오지 못했어요." action={<button type="button" className="kadm-btn kadm-btn--small" disabled={loading} onClick={() => void load()}>다시 불러오기</button>}>{loadError}</Notice>
           : <div className="kadm-empty"><Spinner size={34} /><b>행사 목록을 불러오는 중이에요.</b></div>}
@@ -159,7 +158,6 @@ export function AdminEvents({ modeName, storeEvents, detailId, onDetail, onAppli
         <ScreenFontFace ids={fonts} />
         {/* Escape — 상세에서는 목록으로 한 단계만 돌아간다(위에 창이 떠 있으면 그 창부터) */}
         <AdminEscape onClose={() => { setNotice(null); onDetail(null) }} />
-        <button type="button" className="kadm-back" onClick={() => { setNotice(null); onDetail(null) }}><ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />행사 목록</button>
         <h2 className="kadm-h1">{detail.title}</h2>
         <p className="kadm-event-meta"><span>{dates}</span><Pills event={detail} status={status} /></p>
 
@@ -370,7 +368,6 @@ export function AdminEvents({ modeName, storeEvents, detailId, onDetail, onAppli
     <div className="kadm-pane">
       <div className="kadm-pane-head">
         <div>
-          <h2 className="kadm-h1">행사 배경</h2>
           <p className="kadm-sub">현재 운영 모드: {modeName}</p>
         </div>
         <button type="button" className="kadm-btn kadm-btn--small" disabled={loading} onClick={() => void load()}>{loading ? '불러오는 중…' : '새로고침'}</button>

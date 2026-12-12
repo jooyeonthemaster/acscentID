@@ -1,0 +1,142 @@
+/* 포토부스 운영 안내 화면 — 어떤 화면 디자인(레트로 · 맥 · 프로그램) 위에서도 같은 모양. 무대 확대 밖, 화면 기준 */
+.bnt-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482000;
+  display: grid;
+  place-items: center;
+  padding: 5vmin;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 60%),
+    #111215;
+  color: #f4f1ea;
+  font-family: var(--font-wanted), 'Wanted Sans', 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.bnt-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.2vmin;
+  max-width: 82vw;
+  text-align: center;
+  word-break: keep-all;
+}
+.bnt-eyebrow {
+  margin: 0;
+  font-size: 2.1vmin;
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  color: #c9a86a;
+}
+.bnt-icon {
+  display: grid;
+  place-items: center;
+  width: 15vmin;
+  height: 15vmin;
+  border: 1px solid rgba(201, 168, 106, 0.45);
+  border-radius: 50%;
+  color: #e7c98d;
+}
+.bnt-icon svg { width: 52%; height: 52%; }
+.bnt-title {
+  margin: 0.6vmin 0 0;
+  font-size: 7.4vmin;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.bnt-message {
+  margin: 0;
+  font-size: 3.2vmin;
+  line-height: 1.55;
+  color: rgba(244, 241, 234, 0.72);
+  white-space: pre-line;
+}
+.bnt-timer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6vmin;
+  margin-top: 2vmin;
+  padding: 2.4vmin 5vmin;
+  border-radius: 2vmin;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.bnt-timer b {
+  font-size: 11vmin;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: #fff;
+}
+.bnt-timer span { font-size: 2.6vmin; color: rgba(244, 241, 234, 0.7); }
+.bnt-timer--soon span { font-size: 3.6vmin; color: #e7c98d; font-weight: 700; }
+.bnt-card[data-kind='closed'] .bnt-eyebrow { color: #9fb3c8; }
+.bnt-card[data-kind='closed'] .bnt-icon { color: #c4d3e2; border-color: rgba(159, 179, 200, 0.45); }
+.bnt-card[data-kind='check'] .bnt-eyebrow { color: #8fc1a9; }
+.bnt-card[data-kind='check'] .bnt-icon { color: #a9dcc3; border-color: rgba(143, 193, 169, 0.45); }
+
+/* 관리자 창 미리보기 — 16:9 작은 화면 안에(vmin 대신 칸 크기) */
+.bnt-preview {
+  container-type: size;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 60%), #111215;
+  color: #f4f1ea;
+  font-family: var(--font-wanted), 'Wanted Sans', 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+.bnt-card[data-preview] { gap: 2.2cqmin; }
+.bnt-card[data-preview] .bnt-eyebrow { font-size: 2.6cqmin; }
+.bnt-card[data-preview] .bnt-icon { width: 14cqmin; height: 14cqmin; }
+.bnt-card[data-preview] .bnt-title { font-size: 7.4cqmin; }
+.bnt-card[data-preview] .bnt-message { font-size: 3.4cqmin; }
+.bnt-card[data-preview] .bnt-timer { padding: 2.2cqmin 5cqmin; border-radius: 2cqmin; margin-top: 1.4cqmin; }
+.bnt-card[data-preview] .bnt-timer b { font-size: 10cqmin; }
+.bnt-card[data-preview] .bnt-timer span { font-size: 2.8cqmin; }
+
+/* 오른쪽 아래 길게 누르기 칸 — 어느 화면 · 어느 단계에서도(안내 화면 위에서도) */
+.bad-hold {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  z-index: 2147483000;
+  width: 88px;
+  height: 88px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 1;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+.bad-hold:focus { outline: none; }
+.bad-hold-ring {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2147483001;
+  width: 56px;
+  height: 56px;
+  pointer-events: none;
+}
+.bad-hold-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.bad-hold-ring circle { fill: rgba(17, 18, 21, 0.55); stroke: rgba(255, 255, 255, 0.25); stroke-width: 4; }
+.bad-hold-ring circle + circle {
+  fill: none;
+  stroke: #fff;
+  stroke-dasharray: 145;
+  stroke-dashoffset: 145;
+  animation: bad-hold-fill var(--hold-ms, 1500ms) linear forwards;
+}
+@keyframes bad-hold-fill { to { stroke-dashoffset: 0; } }

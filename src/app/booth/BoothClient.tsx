@@ -87,6 +87,10 @@ import {
 import '@/components/retro/retro.css'
 import './booth.css'
 import { BoothAdminDialog } from './BoothAdminDialog'
+import { useBoothAdminRequest } from '@/lib/booth/admin-bus'
+import { useProgramLook } from '@/lib/booth/device-look'
+import { cameraVideoConstraint, useDevicePrefs } from '@/lib/booth/device-prefs'
+import { countBoothStat, setStatsMode } from '@/lib/booth/stats'
 
 // 4x6인치 @300dpi (세로)
 const CANVAS_W = PRINT.W
@@ -98,7 +102,6 @@ const PASS_QR_RETRY_MS = 8000
 /** 이용권 화면에서 DSLR 초점을 다시 잡는 간격 (AF 자체가 약 1.2초) */
 const DSLR_QR_AF_MS = 2500
 /** 관리자 핫스팟을 이만큼 눌러야 열린다 — 손님이 모서리를 스쳐도 안 열리게 */
-const ADMIN_HOLD_MS = 1500
 
 /** 타이틀바 — 단계마다 다른 프로그램 창을 연 것처럼(아이콘 + 짧은 영문 이름) */
 const BOOTH_STEP_META: Record<Step, { icon: PixelIconName; label: string }> = {
@@ -439,6 +442,12 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
   /** 영업용 데모(/booth?mode=…&demo=1, src/lib/booth/demo.ts) — 매장 기기 설정 대신 주소의 모드로, 이용권·기록·관리자 창 없이 */
   const demo = useMemo(() => readBoothDemo(), [])
   const boothMode = findBoothMode(demo?.mode ?? deviceBaseSettings.mode)
+  const { idleSec } = useDevicePrefs()
+  // 이 부스 통계(관리자 창 「통계」) — 손님이 첫 화면을 떠나면 시작 1번(처음으로 돌아갈 때까지 한 번), 결과 · 인화는 아래에서
+  useEffect(() => { setStatsMode(demo ? null : boothMode.id); return () => setStatsMode(null) }, [demo, boothMode.id])
+  useEffect(() => {
+    if (step !== 'home' && !statStartedRef.current) { statStartedRef.current = true; countBoothStat('start') }
+  }, [step])
   /** 이 운영 모드에서 이용권 번호를 받는가 — 스토어 어드민 '운영 모드 · 이용권 번호'(src/lib/booth/pass-policy.ts) */
   const passRequired = !demo && boothPassRequired(deviceBaseSettings)
   const stageMakeup = boothMode.stageMakeup ?? null
@@ -483,12 +492,14 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
     if (stageMakeup) preloadFaceDetect()
   }, [stageMakeup])
   // 행사 모드는 매장 이벤트를 무시한다 — 와우 생카에 묶인 프레임도 목록에서 뺀다(배경·글꼴과 같은 규칙)
-  const modeFrames = useMemo(() => (boothMode.storeEvents ? frames : frames.filter((f) => !f.screen_event_id)), [frames, boothMode.storeEvents])
+  // 이 부스 · 이 모드에서 끈 프레임은 빼고(관리자 「프로그램 설정」, src/lib/booth/device-look.ts)
+  const hiddenFrames = useProgramLook(boothMode.id).hiddenFrames
+  const modeFrames = useMemo(() => {
+    const shown = hiddenFrames?.length ? frames.filter((f) => !hiddenFrames.includes(f.id)) : frames
+    return boothMode.storeEvents ? shown : shown.filter((f) => !f.screen_event_id)
+  }, [frames, boothMode.storeEvents, hiddenFrames])
   // 매장 관리자 창 — 비밀번호·배경·화면 크기·앱 종료는 BoothAdminDialog(프로그램 화면과 같은 창)가 맡는다
   const [backgroundAdminOpen, setBackgroundAdminOpen] = useState(false)
-  const [adminHolding, setAdminHolding] = useState(false)
-  const adminHoldRef = useRef<number | undefined>(undefined)
-  const adminHoldTriggered = useRef(false)
 
   /** 손님이 위치·크기를 조정할 오버레이가 있는가 (카드 모드에서 조정이 아예 막혀 있었다) */
   const overlayAdjustable =
@@ -530,32 +541,8 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
     setBackgroundAdminOpen(false)
   }, [])
 
-  const cancelAdminHold = useCallback(() => {
-    if (adminHoldRef.current) window.clearTimeout(adminHoldRef.current)
-    adminHoldRef.current = undefined
-    setAdminHolding(false)
-  }, [])
-
-  const startAdminHold = useCallback(
-    (event: React.PointerEvent<HTMLButtonElement>) => {
-      // 손가락이 조금 움직여도 취소되지 않게 포인터를 붙잡는다
-      event.currentTarget.setPointerCapture?.(event.pointerId)
-      cancelAdminHold()
-      adminHoldTriggered.current = false
-      setAdminHolding(true)
-      adminHoldRef.current = window.setTimeout(() => {
-        adminHoldRef.current = undefined
-        setAdminHolding(false)
-        adminHoldTriggered.current = true
-        openAdmin()
-      }, ADMIN_HOLD_MS)
-    },
-    [cancelAdminHold, openAdmin]
-  )
-
-  useEffect(() => () => {
-    if (adminHoldRef.current) window.clearTimeout(adminHoldRef.current)
-  }, [])
+  // 여는 길은 화면 맨 바깥의 오른쪽 아래 길게 누르기 하나(BoothAdminLayer → admin-bus, 어느 단계에서든 — 2026-12-09)
+  useBoothAdminRequest(openAdmin)
 
   // 첫 화면 밖으로 나가면 대기 화면을 닫는다 — 대기 화면으로 가는 건 아래 무입력 규칙(안내 후 처음으로)이 맡는다
   useEffect(() => {
@@ -589,7 +576,10 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
   }, [])
 
   // ---------- 처음으로 ----------
+  /** 이 손님을 통계에 「시작」으로 셌나 — 처음으로 돌아가면 다시 센다 */
+  const statStartedRef = useRef(false)
   const resetAll = useCallback(() => {
+    statStartedRef.current = false
     setStep('home')
     // 앞 손님이 고른 프레임을 다음 손님에게 넘기지 않는다 (편집 화면에서 다시 기본값으로 잡힌다)
     setSelectedFrame(null)
@@ -733,11 +723,12 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
     backgroundAdminOpen
   useEffect(() => {
     if (idlePaused) return
+    // 「이 기기 설정」의 돌아가는 시간 — 기본 단계는 그 값, 편집 · QR 단계는 원래 값보다 짧아지지 않게
     const silent =
-      step === 'qr' ? QR_IDLE_SILENT_S
-        : saveQrOpen ? SAVE_QR_IDLE_SILENT_S
-          : step === 'compose' || step === 'result' ? EDIT_IDLE_SILENT_S
-            : IDLE_SILENT_S
+      step === 'qr' ? Math.max(QR_IDLE_SILENT_S, idleSec)
+        : saveQrOpen ? Math.max(SAVE_QR_IDLE_SILENT_S, idleSec)
+          : step === 'compose' || step === 'result' ? Math.max(EDIT_IDLE_SILENT_S, idleSec)
+            : idleSec || IDLE_SILENT_S
     const full = (silent + IDLE_WARN_S) * 1000
     idleDeadlineRef.current = Date.now() + (sessionDone ? IDLE_WARN_S * 1000 : full)
     // 화면 어디를 눌러도 시간이 다시 채워지고 안내 팝업은 닫힌다 (키오스크와 동일)
@@ -762,7 +753,7 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
       window.clearInterval(timer)
       setIdleLeft(null)
     }
-  }, [idlePaused, step, sessionDone, saveQrOpen, resetAll])
+  }, [idlePaused, step, sessionDone, saveQrOpen, resetAll, idleSec])
 
   // ---------- 체험 흐름 시작 ----------
   const proceedToMode = useCallback(async (nextMode: Mode) => {
@@ -1247,7 +1238,7 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
     setCameraError(null)
     navigator.mediaDevices
       .getUserMedia({
-        video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: 'user' },
+        video: { width: { ideal: 1920 }, height: { ideal: 1080 }, ...cameraVideoConstraint() }, // 「이 기기 설정」에서 고른 카메라
         audio: false,
       })
       .then((stream) => {
@@ -1643,6 +1634,7 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
   const logShot = useCallback(async () => {
     // 데모 촬영은 매장 통계에 남기지 않는다
     if (demo) return
+    countBoothStat('done')
     try {
       const res = await fetch('/api/photobooth/shot', {
         method: 'POST',
@@ -1741,7 +1733,7 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
       const result = await shell.print(resultUrl ?? undefined)
       setPrintStatus(result.ok ? 'sent' : 'failed')
       // 사진이 다 나올 때까지 기다린 뒤에 복귀 안내를 띄운다
-      if (result.ok) setPrintWaitLeft(PRINT_WAIT_S)
+      if (result.ok) { setPrintWaitLeft(PRINT_WAIT_S); countBoothStat('print') }
       if (!result.ok) console.error('[photobooth] 인쇄 실패:', result.error)
     } catch (error) {
       console.error('[photobooth] 인쇄 실패:', error)
@@ -2989,40 +2981,6 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
         )}
       </AnimatePresence>
 
-      {/* 매장 관리자용 숨김 핫스팟 — 누르거나 1.5초 길게 누르면 동일한 인증창 */}
-      <button
-        type="button"
-        aria-label="매장 관리자 설정 열기"
-        disabled={shooting || finishing || passLoading || printStatus === 'printing'}
-        onPointerDown={startAdminHold}
-        onPointerUp={cancelAdminHold}
-        onPointerCancel={cancelAdminHold}
-        onClick={() => {
-          if (!adminHoldTriggered.current) openAdmin()
-          adminHoldTriggered.current = false
-        }}
-        onContextMenu={(event) => event.preventDefault()}
-        className="fixed bottom-0 right-0 z-[60] h-20 w-20 select-none opacity-0 focus-visible:opacity-100 focus-visible:ring-4 focus-visible:ring-pink-300 [touch-action:none] [-webkit-touch-callout:none]"
-      />
-      {adminHolding && (
-        <div className="pointer-events-none fixed bottom-3 right-3 z-[61] h-14 w-14">
-          <svg viewBox="0 0 56 56" className="h-full w-full -rotate-90">
-            <circle cx="28" cy="28" r="23" fill="rgba(28,36,85,0.55)" stroke="rgba(255,255,255,0.3)" strokeWidth="4" />
-            <motion.circle
-              cx="28"
-              cy="28"
-              r="23"
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth="4"
-              strokeLinecap="square"
-              initial={{ pathLength: 0 }}
-              animate={{ pathLength: 1 }}
-              transition={{ duration: ADMIN_HOLD_MS / 1000, ease: 'linear' }}
-            />
-          </svg>
-        </div>
-      )}
 
       <AnimatePresence>
         {backgroundAdminOpen && (

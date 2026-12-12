@@ -15,8 +15,8 @@ import { boothPassRequired, requestFreeIdolTicket } from '@/lib/booth/pass-polic
 import { requestDemoTicket } from '@/lib/booth/demo'
 import { useScreenBackgrounds } from '@/lib/screen-backgrounds/use-screen-backgrounds'
 import { BoothAdminDialog } from '../BoothAdminDialog'
+import { useBoothAdminRequest } from '@/lib/booth/admin-bus'
 import { BoothWatermark } from '@/components/photobooth/BoothWatermark'
-import { STRIP_MAX_CHOICES, readStripAuto, readStripMax, writeStripAuto, writeStripMax } from './strip-count'
 import { FONT_VARS } from './fonts'
 import { logProgramShot, markProgramShot } from './save'
 import type { FlowCtx } from './flow'
@@ -51,20 +51,21 @@ import './housing-2046.css'
 import './housing-family.css'
 import './asv.css'
 import './funground-editorial.css'
+import { readDevicePrefs, useDevicePrefs } from '@/lib/booth/device-prefs'
+import { countBoothStat, setStatsMode } from '@/lib/booth/stats'
 
 const BASE_W = 1280
 const BASE_H = 720
 /** 손님 손이 멈춘 뒤 확인 창까지 / 확인 창에서 처음으로까지 */
 const IDLE_MS = 45_000
 const IDLE_PROMPT_S = 30
-const ADMIN_HOLD_MS = 1500
 /** 한복 로봇 대기화면(RobotStandby) — 사주 · 관상 · 손금 영상판만. 첫 화면에서 이만큼 손이 없으면 눈만 남은 얼굴로(2026-12-08 사용자 지시).
  *  시험할 때는 주소에 &standby=<초> */
 const ROBOT_STANDBY = new Set<ProgramId>(['nh-saju', 'nh-face', 'nh-palm'])
 const STANDBY_MS = 60_000
 function standbyMs() {
   if (typeof window === 'undefined') return STANDBY_MS
-  const s = Number(new URLSearchParams(window.location.search).get('standby'))
+  const s = Number(new URLSearchParams(window.location.search).get('standby')) || readDevicePrefs().standbySec // 「이 기기 설정」 대기화면 시간
   return s > 0 ? s * 1000 : STANDBY_MS
 }
 
@@ -142,6 +143,8 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   const [help, setHelp] = useState(false)
   const [admin, setAdmin] = useState(false)
   const [standby, setStandby] = useState(false)
+  // 관리자 창 — 화면 맨 바깥의 오른쪽 아래 길게 누르기(BoothAdminLayer)가 어느 단계에서든 연다(2026-12-09, 예전엔 첫 화면에서만). 데모는 열지 않는다
+  useBoothAdminRequest(() => { if (!demo) { setStandby(false); setAdmin(true) } })
   /** 대기화면에서 깨어난 횟수 — 영상판 길잡이가 첫 화면 인사를 한 번 더 한다(VideoStage wake) */
   const [wakes, setWakes] = useState(0)
   const standbyOn = (Boolean(plan) || robotOn) && ROBOT_STANDBY.has(program.id)
@@ -187,10 +190,14 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
     return ticket
   }, [demo, passRequired])
 
+  // 이 부스 통계(관리자 창 「통계」) — 데모는 세지 않는다. 결과는 손님(session)마다 한 번
+  useEffect(() => { setStatsMode(demo ? null : id); return () => setStatsMode(null) }, [demo, id])
+  const statDoneRef = useRef(-1)
   const onResult = useCallback(() => {
+    if (!demo && statDoneRef.current !== session) { statDoneRef.current = session; countBoothStat('done') }
     if (demo || shotRef.current) return
     void logProgramShot(program.id).then((shot) => { shotRef.current = shot })
-  }, [demo, program.id])
+  }, [demo, program.id, session])
   const markShot = useCallback((patch: { printed?: boolean; downloaded?: boolean }) => { if (!demo) markProgramShot(shotRef.current, patch) }, [demo])
 
   const ctx = useMemo<FlowCtx>(() => ({
@@ -215,9 +222,10 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   }, [])
   // 펀그라운드는 6종 공통 시간(src/components/funground/FgDialogs.tsx — 30초 조용 · 결과 80초 → 10초 안내, 2026-12-07)
   const fgResult = fgSite && ['result', 'save'].includes(fgVideo ? fgStep : flowView.step)
+  const { idleSec } = useDevicePrefs()
   // 로봇판 — 결과 책은 읽는 시간이 길어 120초, 받기(QR · 인쇄)는 다음 손님에게 앞사람 QR 이 오래 남지 않게 30초(2026-12-09 검토 R1-13 · R1-14)
   const robotIdle = robotOn && screen === 'flow' ? (flowView.step === 'result' ? 120_000 : flowView.step === 'save' ? 30_000 : null) : null
-  const idleMs = fgSite ? (fgResult ? FG_IDLE_RESULT_MS : FG_IDLE_SILENT_MS) : robotIdle ?? IDLE_MS
+  const idleMs = fgSite ? (fgResult ? FG_IDLE_RESULT_MS : FG_IDLE_SILENT_MS) : robotIdle ?? (idleSec ? idleSec * 1000 : IDLE_MS)
   useEffect(() => {
     if (screen === 'start' || busy || idlePrompt || admin) return
     lastInput.current = Date.now()
@@ -245,6 +253,7 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   const passer = usePasserby({ on: standbyOn && !admin, look: (standby || screen === 'start') && !help && !confirmExit, demo })
 
   const start = () => {
+    if (!demo) countBoothStat('start')
     if (passRequired) setScreen('pass')
     else setScreen('flow')
   }
@@ -276,7 +285,6 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
                   : <MovieFlow key={session} ctx={ctx} />
           )}
         </QuietText.Provider></PlainText.Provider></main>
-        {!demo && screen === 'start' && <AdminHold onOpen={() => setAdmin(true)} />}
 
         {confirmExit && (
           robotOn ? (
@@ -332,7 +340,6 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
           screen={screenSettings}
           design={screenSettings.settings.ui === 'retro' ? 'retro' : 'mac'}
           onClose={() => setAdmin(false)}
-          extra={program.kind === 'strip' ? <StripMaxControl /> : null}
           standalone
         />
       )}
@@ -461,49 +468,3 @@ function IdlePrompt({ onStay, onHome, onTimeout, seconds }: { onStay: () => void
   )
 }
 
-/** 오른쪽 아래 빈 곳을 1.5초 누르면 STORE ADMIN(매장만) */
-function AdminHold({ onOpen }: { onOpen: () => void }) {
-  const timer = useRef<number | undefined>(undefined)
-  const cancel = () => { window.clearTimeout(timer.current); timer.current = undefined }
-  return (
-    <button
-      type="button" className="pg-admin-hold" aria-label="매장 관리자"
-      onPointerDown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); cancel(); timer.current = window.setTimeout(onOpen, ADMIN_HOLD_MS) }}
-      onPointerUp={cancel} onPointerCancel={cancel} onPointerLeave={cancel}
-    />
-  )
-}
-
-/** ANSAN 사진 — 인화 장수 설정(이 부스에만 저장, strip-count.ts). 관리자 창 왼쪽 맨 위, 운영 모드와 같은 모양(kmc) */
-function StripMaxControl() {
-  const [max, setMax] = useState(() => readStripMax())
-  const [auto, setAuto] = useState(() => readStripAuto())
-  const [failed, setFailed] = useState(false)
-  const pickMax = (n: number) => { if (writeStripMax(n)) { setMax(n); setFailed(false) } else setFailed(true) }
-  const pickAuto = (on: boolean) => { if (writeStripAuto(on)) { setAuto(on); setFailed(false) } else setFailed(true) }
-  return (
-    <section className="kmc" aria-label="사진 인화 장수">
-      <div className="kmc-head">
-        <b>사진 인화 장수</b>
-        <span>이 부스만 · 다음 손님부터 · 인화지 한 장에서 같은 사진 2장(2장 단위)</span>
-      </div>
-      <div className="kmc-row kmc-row--wide">
-        <span>최대 장수</span>
-        <div className="kmc-seg" role="group" aria-label="최대 장수">
-          {STRIP_MAX_CHOICES.map((n) => (
-            <button key={n} type="button" aria-pressed={max === n} onClick={() => pickMax(n)}>{n}장</button>
-          ))}
-        </div>
-      </div>
-      <div className="kmc-row kmc-row--wide">
-        <span>자동 인화수</span>
-        <div className="kmc-seg" role="group" aria-label="자동 인화수">
-          <button type="button" aria-pressed={!auto} onClick={() => pickAuto(false)}>끔</button>
-          <button type="button" aria-pressed={auto} onClick={() => pickAuto(true)}>인원수에 맞춰</button>
-        </div>
-      </div>
-      <p className="kmc-note">{auto ? `찍힌 인원수를 2장 단위로 올린 장수까지 고를 수 있고 처음 값도 그 장수예요(3명이면 4장, 혼자나 둘이면 2장 고정). 최대 ${max}장은 넘지 않아요.` : `손님은 2장부터 ${max}장까지 2장 단위로 골라요.`}</p>
-      {failed && <p className="kmc-error" role="alert">이 부스에 저장하지 못했어요.</p>}
-    </section>
-  )
-}

@@ -5,6 +5,7 @@
 // 화면을 떠나면 카메라·마이크·라이브뷰 반복을 모두 끈다.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { captureDslrStill, fetchDslrFrame, probeDslrBridge } from '@/lib/photobooth/dslr-bridge'
+import { cameraVideoConstraint } from '@/lib/booth/device-prefs'
 
 export type CameraState = 'starting' | 'ready' | 'error'
 
@@ -75,7 +76,7 @@ export function useCamera({ enabled, audio = false, allowDslr = true }: { enable
       }
       try {
         media = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: 'user' },
+          video: { width: { ideal: 1920 }, height: { ideal: 1080 }, ...cameraVideoConstraint() }, // 「이 기기 설정」에서 고른 카메라
           audio: audio ? { echoCancellation: true, noiseSuppression: true } : false,
         })
         if (!alive) { media.getTracks().forEach((t) => t.stop()); return }

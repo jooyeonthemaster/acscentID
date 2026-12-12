@@ -10,6 +10,7 @@ import { useDeviceKioskMode, writeDeviceKioskMode } from '@/lib/kiosk/device-mod
 import { findBoothMode } from '@/lib/booth/modes'
 import { readDeviceBoothMode, subscribeDeviceBoothMode } from '@/lib/booth/device-mode'
 import { parsePassSettings } from '@/lib/booth/pass-policy'
+import { currentBoothModeId, useProgramLook, writeProgramLook } from '@/lib/booth/device-look'
 
 const POLL_MS = 15000
 function initialSnapshot(target: ScreenTarget): BackgroundSnapshot {
@@ -120,6 +121,13 @@ export function useScreenBackgrounds(target: ScreenTarget) {
   }, [refresh])
 
   const selectBackground = useCallback(async (id: string) => {
+    // 포토부스 배경은 이 기기 · 지금 모드에만(2026-12-09, src/lib/booth/device-look.ts) — 추천 글꼴이 있으면 글꼴도 함께
+    if (target === 'booth') {
+      const background = snapshot.backgrounds.find(item => item.id === id)
+      if (!background) throw Object.assign(new Error('선택할 수 없는 배경입니다. 목록을 새로고침해주세요.'), { status: 409 })
+      writeProgramLook(currentBoothModeId(snapshot.settings.booth.mode), { background: id, ...(isFontId(background.font) ? { font: background.font } : {}) })
+      return
+    }
     sequence.current++ // Discard a GET started before this write.
     try {
       await readResponse(await fetch('/api/screen-backgrounds', {
@@ -132,9 +140,14 @@ export function useScreenBackgrounds(target: ScreenTarget) {
       if (alive.current) setError(cause instanceof Error ? cause.message : '배경을 저장하지 못했습니다.')
       throw cause
     }
-  }, [target, refresh])
+  }, [target, refresh, snapshot.backgrounds, snapshot.settings.booth.mode])
 
   const saveSettings = useCallback(async (patch: Partial<DeviceSettings>) => {
+    // 포토부스 화면 디자인 · 글꼴은 이 기기 · 지금 모드에만(device-look.ts). 그 밖(운영 모드 등)은 예전처럼 서버
+    if (target === 'booth' && Object.keys(patch).every(key => key === 'ui' || key === 'font')) {
+      writeProgramLook(currentBoothModeId(snapshot.settings.booth.mode), { ...(patch.ui ? { ui: patch.ui } : {}), ...(Object.hasOwn(patch, 'font') ? { font: patch.font ?? null } : {}) })
+      return
+    }
     sequence.current++
     try {
       await readResponse(await fetch('/api/screen-backgrounds', {
@@ -146,15 +159,22 @@ export function useScreenBackgrounds(target: ScreenTarget) {
       if (alive.current) setError(cause instanceof Error ? cause.message : '화면 설정을 저장하지 못했습니다.')
       throw cause
     }
-  }, [target, refresh])
+  }, [target, refresh, snapshot.settings.booth.mode])
 
-  const selectedId = snapshot.selected[target] || ''
-  const sharedSettings = snapshot.settings[target]
+  const serverSettings = snapshot.settings[target]
   // 키오스크 체험 모드·포토부스 '이 부스만' 운영 모드는 고른 그 기기에만 저장된다(kiosk/device-mode.ts · booth/device-mode.ts)
   // — 있으면 모든 기기가 함께 쓰는 운영 모드(서버 값)보다 먼저다
   const storedKioskMode = useDeviceKioskMode()
   const storedBoothMode = useSyncExternalStore(subscribeDeviceBoothMode, readDeviceBoothMode, () => null)
   const deviceMode = target === 'kiosk' ? storedKioskMode : storedBoothMode
+  // 포토부스는 지금 모드(기본 포토부스 · IDOL! 등)의 이 기기 설정이 먼저(device-look.ts) — 디자인 · 글꼴 · 배경. 없으면 서버 값
+  const programLook = useProgramLook(target === 'booth' ? findBoothMode(deviceMode ?? serverSettings.mode).id : null)
+  const boothLook = target === 'booth' ? programLook : null
+  const lookBackground = boothLook?.background && snapshot.backgrounds.some(item => item.id === boothLook.background) ? boothLook.background : null
+  const selectedId = lookBackground || snapshot.selected[target] || ''
+  const sharedSettings = useMemo(() => (boothLook && (boothLook.ui || boothLook.font !== undefined)
+    ? { ...serverSettings, ...(boothLook.ui ? { ui: boothLook.ui } : {}), ...(boothLook.font !== undefined ? { font: boothLook.font } : {}) }
+    : serverSettings), [serverSettings, boothLook])
   const baseSettings = useMemo(() => (deviceMode ? { ...sharedSettings, mode: deviceMode } : sharedSettings), [sharedSettings, deviceMode])
   // 이벤트 기간이면 이벤트 배경·글꼴이 평소 선택보다 우선한다(docs/screen-events.md). 끝나면 저절로 평소 설정.
   // 매장 이벤트는 매장 운영 모드에서만 — 키오스크·포토부스가 외부 행사(K-WAVE 등) 모드면 와우 생카 배경·글꼴을 띄우지 않는다
@@ -164,15 +184,19 @@ export function useScreenBackgrounds(target: ScreenTarget) {
   // 체험 모드의 전용 배경(K-WAVE)도 그 기기에서만 깐다 — 함께 쓰는 '평소 배경' 선택은 건드리지 않아, 매장 기본으로 돌아가면 원래 배경이 나온다
   const modeBackgroundId = deviceMode ? (kioskMode ? kioskMode.defaultBackground : findBoothMode(deviceMode).defaultBackground) : undefined
   const modeBackground = useMemo(() => (modeBackgroundId ? snapshot.backgrounds.find(item => item.id === modeBackgroundId) ?? null : null), [snapshot.backgrounds, modeBackgroundId])
-  const selectedBackground = useMemo(() => modeBackground || snapshot.backgrounds.find(item => item.id === selectedId) || neutralBackground(target), [snapshot.backgrounds, modeBackground, selectedId, target])
+  // 이 기기에서 그 모드에 고른 배경이 모드 전용 배경(K-WAVE 등)보다 먼저
+  const selectedBackground = useMemo(() => (lookBackground ? snapshot.backgrounds.find(item => item.id === lookBackground) : null) || modeBackground || snapshot.backgrounds.find(item => item.id === selectedId) || neutralBackground(target), [snapshot.backgrounds, lookBackground, modeBackground, selectedId, target])
   const activeBackground = liveEvent?.background ?? selectedBackground
   const modeFont = modeBackground?.font
-  const shownFont = liveEvent?.font ?? (isFontId(modeFont) ? modeFont : null)
+  const ownFont = !!boothLook && (boothLook.font !== undefined || !!lookBackground)
+  const shownFont = liveEvent?.font ?? (!ownFont && isFontId(modeFont) ? modeFont : null)
   const settings = useMemo(() => (shownFont ? { ...baseSettings, font: shownFont } : baseSettings), [baseSettings, shownFont])
   // settings = 화면에 쓰는 값(이벤트·전용 배경 글꼴 우선), baseSettings = 저장된 기기 설정(관리자 창에서 고르는 값, 운영 모드는 이 기기의 체험 모드가 먼저)
   return {
     backgrounds: snapshot.backgrounds, activeBackground, selectedId, settings, baseSettings, liveEvent, synced, loading, error, refresh, selectBackground, saveSettings, unlock,
     /** 모든 기기가 함께 쓰는 운영 모드(서버 값) · 이 기기에만 켠 모드 · 키오스크 체험 모드를 바꾸는 함수(부스는 booth/device-mode.ts 의 writeDeviceBoothMode) · 기기 모드가 깐 전용 배경 */
-    sharedMode: sharedSettings.mode ?? null, deviceMode, setDeviceMode: writeDeviceKioskMode, modeBackground,
+    sharedMode: serverSettings.mode ?? null, deviceMode, setDeviceMode: writeDeviceKioskMode, modeBackground,
+    /** 서버 기기 설정(이 기기 설정을 덮기 전) · 모든 부스가 함께 고른 배경 — 포토부스 관리자 「프로그램 설정」이 기본값으로 보인다 */
+    snapshotSettings: serverSettings, sharedBackgroundId: snapshot.selected[target] || '',
   }
 }
