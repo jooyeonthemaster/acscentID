@@ -10,6 +10,7 @@ export const APP_FILES = [
   ['print-photo.ps1', 'app/print-photo.ps1'],
   ['raw-print.ps1', 'app/raw-print.ps1'],
   ['serial-probe.ps1', 'app/serial-probe.ps1'],
+  ['usb-print.ps1', 'app/usb-print.ps1'],
   ['strip-devmode.b64', 'app/strip-devmode.b64'],
   ['bridge.cjs', '../booth-camera-bridge/bridge.cjs'],
 ]

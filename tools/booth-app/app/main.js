@@ -64,7 +64,9 @@ const DEFAULTS = {
   adminPin: '',
   /** 키오스크 영수증(감열) 프린터 — '' = 켤 때 윈도우 프린터 중에서 찾기, 'none' = 쓰지 않음(QR), 그 밖 = 프린터 이름 */
   receiptPrinter: '',
-  /** 시리얼(COM) 영수증 프린터 — '' = 윈도우 프린터가 없을 때 COM 포트마다 물어 찾기, 'none' = 안 씀, 'COM1' 등 = 그 포트(속도 receiptBaud) */
+  /** USB 로 꽂힌 영수증 프린터에 바로 쓰기(윈도우 프린터 등록 · 드라이버 필요 없음) — 시리얼보다 먼저. false 면 시리얼만 */
+  receiptUsb: true,
+  /** 시리얼(COM) 영수증 프린터 — '' = 윈도우 · USB 프린터가 없을 때 COM 포트마다 물어 찾기, 'none' = 안 씀, 'COM1' 등 = 그 포트(속도 receiptBaud) */
   receiptPort: '',
   receiptBaud: 0,
   /** 시리얼 흐름 제어 'xonxoff' | 'none' | 'hardware' · 그림 보내는 속도(KB/s, 0 = 조절 안 함) */
@@ -75,7 +77,7 @@ const DEFAULTS = {
   receiptFeedEnd: 7,
   /** column 방식에서 줄무늬 안의 빈칸을 보내지 않고 ESC $ 로 건너뛴다(보내는 양 30% 안팎 ↓) — 글자가 옆으로 밀려 나오는 프린터면 false */
   receiptSkipBlank: true,
-  /** 헤드 도트 폭 — 0 = 시리얼 512, 윈도우 프린터는 이름에 58 이 있으면 384(58mm) 아니면 576(80mm). 원판(512)보다 넓으면 가운데 정렬 · 좁으면 줄인다 */
+  /** 헤드 도트 폭 — 0 = USB 직결 · 시리얼 512, 윈도우 프린터는 이름에 58 이 있으면 384(58mm) 아니면 576(80mm). 원판(512)보다 넓으면 가운데 정렬 · 좁으면 줄인다 */
   receiptDots: 0,
   /** 흑백 나누는 밝기(0~255) — 낮출수록 연하게, 올릴수록 진하게 */
   receiptThreshold: 170,
@@ -597,13 +599,15 @@ function nextTicket() {
 }
 ipcMain.handle('kiosk:next-ticket', () => ({ success: true, ticket: nextTicket() }))
 // ── 영수증(감열) 프린터 — 윈도우 프린터(드라이버 · RAW 전송) 또는 시리얼(COM 포트로 직접, 키오스크 내장 프린터는 보통 이쪽)
-// 찾는 차례: config.receiptPrinter(윈도우 프린터 이름) → 윈도우 프린터 중 POS · 감열 이름 → config.receiptPort(COM) → COM 포트 찾기(serial-probe.ps1).
+// 찾는 차례: config.receiptPrinter(윈도우 프린터 이름) → 윈도우 프린터 중 POS · 감열 이름 → config.receiptPort(COM) → USB 직결(usb-print.ps1) → COM 포트 찾기(serial-probe.ps1).
 // 시리얼 전송은 예전 JIMFF 셸(RX831, COM1 · 115200 · XON/XOFF)에서 실측으로 굳힌 방식 그대로: ESC * 33 줄무늬 · DLE 실시간 명령 지우기 · 속도 조절.
-/** { kind: 'spooler', name } | { kind: 'serial', port, baud } | null */
+/** { kind: 'spooler', name } | { kind: 'usb', path } | { kind: 'serial', port, baud } | null */
 let receipt = null
-const receiptLabel = () => (!receipt ? '' : receipt.kind === 'spooler' ? receipt.name : `${receipt.port} ${receipt.baud}bps`)
+const receiptLabel = () => (!receipt ? '' : receipt.kind === 'spooler' ? receipt.name : receipt.kind === 'usb' ? 'USB 직결' : `${receipt.port} ${receipt.baud}bps`)
 /** 윈도우 프린터 중 영수증 프린터 고르기 — 이름 · 드라이버에 감열 · POS 기종 이름이 들어간 것(가상 프린터 제외) */
 const RECEIPT_RE = /pos|receipt|thermal|영수증|감열|tm-|tm[0-9]|srp|bixolon|빅솔론|sewoo|세우|hwasung|화성|hmk|rx8|80\s?mm|58\s?mm|rongta|xprinter|xp-|star tsp|tsp1|citizen|ct-s|sam4s|ellix|gp-|zj-|epson tm/i
+/** 사진 · 사무용 프린터의 USB 이름표 */
+const OFFICE_RE = /escpr|esc\/p-?r|pcl|pjl|postscript|bjl|bjraster|pwg|urf|dnp|photo/i
 const VIRTUAL_RE = /pdf|xps|onenote|fax|팩스|microsoft|send to|anydesk|teamviewer/i
 function runPs(args, timeout) {
   return new Promise((resolve) => {
@@ -640,10 +644,35 @@ async function findSpoolerPrinter() {
   candidates.sort((a, b) => (/usb/i.test(b.PortName) - /usb/i.test(a.PortName)) || (b.Default - a.Default) || (a.WorkOffline - b.WorkOffline))
   return candidates[0] ? { kind: 'spooler', name: candidates[0].Name } : null
 }
+/**
+ * USB 로 바로 꽂힌 영수증 프린터 — 윈도우에 프린터로 등록돼 있지 않아도 된다(드라이버 · 관리자 권한 필요 없음).
+ * 시리얼 속도가 9600 에 묶인 기판(OKPOS K1 · RX831 의 SLK-R10C)도 USB 선만 꽂고 앱을 다시 켜면 빠르다. 못 찾으면 null
+ */
+async function findUsbPrinter() {
+  if (config.receiptUsb === false) return null
+  const { error, out, err } = await runPs(['-File', path.join(__dirname, 'usb-print.ps1'), '-List'], 20000)
+  const devs = out
+    .split(/\r?\n/)
+    .filter((l) => l.startsWith('dev|'))
+    .map((l) => {
+      const [, devPath, status, ...id] = l.split('|')
+      return { path: devPath, status: Number(status), id: id.join('|') }
+    })
+  if (!devs.length) {
+    if (error || !/^done\|/m.test(out)) log('USB 프린터 찾기 실패:', (err || (error && error.message) || '대답 없음').trim().slice(0, 200))
+    return null
+  }
+  log('USB 인쇄 장치', devs.map((d) => `${d.path} [${d.id || '이름표 없음'} · ${d.status >= 0 ? `상태 ${d.status}` : '대답 없음'}]`))
+  // 상태 요청에 대답한 것 → 이름표가 영수증 기종인 것 → 하나뿐이고 윈도우가 다른 프린터로 쓰지 않는 것
+  let hit = devs.find((d) => d.status >= 0) || devs.find((d) => !OFFICE_RE.test(d.id) && (RECEIPT_RE.test(d.id) || /rexod|rmp-/i.test(d.id)))
+  if (!hit && devs.length === 1 && !OFFICE_RE.test(devs[0].id) && !(await listPrinters()).some((p) => /usb/i.test(p.PortName))) hit = devs[0]
+  return hit ? { kind: 'usb', path: hit.path } : null
+}
 /** COM 포트마다 상태 요청을 보내 대답하는 프린터를 찾는다 — 못 찾으면 null */
-async function probeSerial(ports) {
+async function probeSerial(ports, bauds) {
   const args = ['-File', path.join(__dirname, 'serial-probe.ps1')]
   if (ports && ports.length) args.push('-Ports', ports.join(','))
+  if (bauds) args.push('-Bauds', String(bauds))
   const { out, err } = await runPs(args, 60000)
   const lines = out.split(/\r?\n/).filter(Boolean)
   log('COM 포트', lines.filter((l) => !l.startsWith('found|')).join(' / ') || err.slice(0, 200) || '(없음)')
@@ -662,6 +691,10 @@ async function findReceiptPrinter() {
   const port = String(config.receiptPort || '').trim()
   if (port.toLowerCase() === 'none') return null
   if (/^COM\d+$/i.test(port)) return { kind: 'serial', port: port.toUpperCase(), baud: Number(config.receiptBaud) || 115200, fixed: true }
+  return (await findUsbPrinter().catch(() => null)) || cachedSerial()
+}
+/** 지난번 찾은 시리얼 프린터 */
+function cachedSerial() {
   try {
     const c = JSON.parse(fs.readFileSync(SERIAL_CACHE, 'utf8'))
     if (/^COM\d+$/.test(c.port) && c.baud) return { kind: 'serial', port: c.port, baud: c.baud, cached: true }
@@ -672,9 +705,20 @@ async function findReceiptPrinter() {
 }
 /** 창을 띄운 뒤 — 시리얼 프린터를 다시 찾아 보고, 처음 찾았거나 포트 · 속도가 바뀌었으면 화면을 새로 연다(인쇄 단추가 생긴다) */
 async function verifySerialInBackground() {
-  if (process.platform !== 'win32' || (receipt && !receipt.cached && receipt.kind === 'serial') || (receipt && receipt.kind === 'spooler')) return
+  if (process.platform !== 'win32' || (receipt && !receipt.cached && receipt.kind === 'serial') || (receipt && receipt.kind !== 'serial')) return
   if (String(config.receiptPrinter || '').trim() || /^(none|COM\d+)$/i.test(String(config.receiptPort || '').trim())) return
-  const hit = await probeSerial(receipt ? [receipt.port] : null).then((r) => r || (receipt ? probeSerial(null) : null)).catch(() => null)
+  // 윈도우가 막 켜져 USB 를 늦게 알아봤을 수 있다 — 한 번 더 본다
+  const usb = await findUsbPrinter().catch(() => null)
+  if (usb) {
+    const first = !receipt
+    receipt = usb
+    log('영수증 프린터', receiptLabel())
+    if (first) reloadForPrinter()
+    return
+  }
+  let hit = await probeSerial(receipt ? [receipt.port] : null).then((r) => r || (receipt ? probeSerial(null) : null)).catch(() => null)
+  // 느린 속도로 잡혔으면 다른 포트(USB 가 COM 포트로 잡히는 기판)가 빠르게 대답하는지 본다
+  if (hit && hit.baud < 115200) hit = (await probeSerial(null, 115200).catch(() => null)) || hit
   if (!hit) {
     if (receipt) log('지난번 찾은 시리얼 프린터가 지금은 대답하지 않음(전원 · 용지 확인) — 그대로 씁니다', receiptLabel())
     else log('영수증 프린터 없음 — 결과는 휴대폰 QR')
@@ -689,16 +733,19 @@ async function verifySerialInBackground() {
   }
   if (changed) {
     log('영수증 프린터', receiptLabel(), '— 화면을 새로 엽니다(인쇄로)')
-    // 켠 직후라 손님이 없으면 바로, 누가 쓰고 있으면 손님이 없을 때(applyWhenIdle) 새로 연다
-    const atStart = win && !win.isDestroyed()
-      ? await win.webContents.executeJavaScript(`!!document.querySelector('.ksk-attract, [data-program-step="attract"]')`).catch(() => false)
-      : false
-    if (atStart || idleSeconds() >= 10) loadBooth()
-    else pendingReload = true
+    await reloadForPrinter()
   }
 }
+/** 켠 직후라 손님이 없으면 바로, 누가 쓰고 있으면 손님이 없을 때(applyWhenIdle) 화면을 새로 연다 */
+async function reloadForPrinter() {
+  const atStart = win && !win.isDestroyed()
+    ? await win.webContents.executeJavaScript(`!!document.querySelector('.ksk-attract, [data-program-step="attract"]')`).catch(() => false)
+    : false
+  if (atStart || idleSeconds() >= 10) loadBooth()
+  else pendingReload = true
+}
 const receiptDots = () =>
-  Number(config.receiptDots) || (receipt && receipt.kind === 'serial' ? 512 : /58/.test(receiptLabel()) ? 384 : 576)
+  Number(config.receiptDots) || (receipt && receipt.kind !== 'spooler' ? 512 : /58/.test(receiptLabel()) ? 384 : 576)
 
 /** ESC/POS 는 데이터 안의 10 04 · 10 05 · 10 14 를 실시간 명령으로 삼킨다 → 점 하나(0x10)를 지워 깨뜨린다(예전 셸 실측) */
 function scrubRealtime(buf) {
@@ -797,6 +844,38 @@ async function sendSpooler(bytes) {
   throw new Error((err + out || (error && error.message) || '').trim().slice(0, 300))
 }
 
+/** USB 장치에 바로 쓰기 — 실패하면 e.written = 프린터가 받은 바이트(모르면 undefined) */
+async function writeUsb(devPath, bytes) {
+  const file = path.join(os.tmpdir(), `acscent-receipt-${Date.now()}.bin`)
+  fs.writeFileSync(file, bytes)
+  const { error, out, err } = await runPs(['-File', path.join(__dirname, 'usb-print.ps1'), '-Path', devPath, '-File', file], 60000)
+  fs.unlink(file, () => {})
+  if (/^sent\|/m.test(out)) return
+  const fail = out.match(/^fail\|(\d+)\|(.*)$/m)
+  const e = new Error(fail ? fail[2].trim() : (err || (error && error.message) || 'USB 대답 없음').trim().slice(0, 300))
+  if (fail) e.written = Number(fail[1])
+  throw e
+}
+/** USB 로 인쇄 — 한 글자도 못 보냈으면(선이 빠짐 · 다른 구멍에 꽂음) 다시 찾아 보고, 그래도 없으면 시리얼로 */
+async function sendUsb(segs) {
+  const bytes = Buffer.concat(segs.map((s) => s.buf))
+  try {
+    return await writeUsb(receipt.path, bytes)
+  } catch (e) {
+    if (e.written !== 0) throw e
+    const again = await findUsbPrinter().catch(() => null)
+    if (again) {
+      receipt = again
+      return writeUsb(receipt.path, bytes)
+    }
+    const serial = cachedSerial()
+    if (!serial) throw e
+    log('USB 프린터가 없어 시리얼로 인쇄합니다:', e.message)
+    receipt = serial
+    return sendSerial(segs)
+  }
+}
+
 /** COM 포트로 직접 — mode 로 속도 · XON/XOFF 를 맞추고 \\.\COMn 에 쓴다. 그림 조각은 throttle(KB/s)로 고르게 흘린다(어두운 줄 버퍼 넘침 방지) */
 function sendSerial(segs) {
   return new Promise((resolve, reject) => {
@@ -852,6 +931,7 @@ ipcMain.handle('kiosk:print', (_e, data) => {
       const segs = receiptToEscPos(Buffer.from(b64, 'base64'))
       const bytes = segs.reduce((a, s) => a + s.buf.length, 0)
       if (receipt.kind === 'spooler') await sendSpooler(Buffer.concat(segs.map((s) => s.buf)))
+      else if (receipt.kind === 'usb') await sendUsb(segs)
       else await sendSerial(segs)
       const sec = (Date.now() - started) / 1000
       // 시리얼은 보내는 양 ÷ 속도가 곧 인쇄 시간 — 느리면 여기 baud · KB/s 를 본다(9600bps 면 115200 의 1/12)

@@ -26,7 +26,8 @@ try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 $Dst = 'C:\ACSCENT-Kiosk'
 $ExeName = 'ACSCENT-Kiosk.exe'
 $report = New-Object System.Collections.Generic.List[string]
-function R($msg, $color) {
+# 이름을 R 로 줄이지 말 것 — PowerShell 의 r(Invoke-History) 별칭이 함수보다 먼저라 시작하자마자 실패한다
+function Report($msg, $color) {
   $report.Add([string]$msg)
   if ($color) { Write-Host $msg -ForegroundColor $color } else { Write-Host $msg }
 }
@@ -112,30 +113,30 @@ public static class AcsReceiptTest {
 }
 '@
 
-R "AC'SCENT 영수증 프린터 진단 (2026-12-13 02:10) · 실행 $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
+Report "AC'SCENT 영수증 프린터 진단 (2026-12-13 04:23) · 실행 $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
 
 # ── 1) 앱 · 설정 · booth.log
 Step '앱 · 영수증 설정'
 $pkg = "$Dst\resources\app\package.json"
-if (Test-Path $pkg) { R "  앱 버전: $((Get-Content $pkg -Raw -Encoding UTF8 | ConvertFrom-Json).version)" }
-else { R "  앱이 없습니다($Dst) — 키오스크 설치 파일을 먼저 돌리세요" Yellow }
+if (Test-Path $pkg) { Report "  앱 버전: $((Get-Content $pkg -Raw -Encoding UTF8 | ConvertFrom-Json).version)" }
+else { Report "  앱이 없습니다($Dst) — 키오스크 설치 파일을 먼저 돌리세요" Yellow }
 $cfgPath = "$Dst\config.json"
 if (Test-Path $cfgPath) {
   try {
     $cfg = Get-Content $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $keys = @($cfg.PSObject.Properties | Where-Object { $_.Name -like 'receipt*' } | ForEach-Object { "$($_.Name)=$($_.Value)" })
-    if ($keys.Count) { R "  config: $($keys -join ' · ')" } else { R '  config: 영수증 설정 없음(기본값)' }
-  } catch { R "  config.json 을 읽지 못함: $($_.Exception.Message)" Yellow }
+    if ($keys.Count) { Report "  config: $($keys -join ' · ')" } else { Report '  config: 영수증 설정 없음(기본값)' }
+  } catch { Report "  config.json 을 읽지 못함: $($_.Exception.Message)" Yellow }
 }
 $cachePath = "$Dst\receipt-serial.json"
-if (Test-Path $cachePath) { R "  앱이 기억한 프린터: $((Get-Content $cachePath -Raw -Encoding UTF8).Trim())" }
+if (Test-Path $cachePath) { Report "  앱이 기억한 프린터: $((Get-Content $cachePath -Raw -Encoding UTF8).Trim())" }
 
 Step 'booth.log — 영수증 · 프린터 · 버전 줄(최근 25)'
 $logPath = "$Dst\booth.log"
 if (Test-Path $logPath) {
   $lines = @(Get-Content $logPath -Encoding UTF8 -Tail 5000 | Where-Object { $_ -match '영수증|시리얼|프린터|앱 버전|앱 업데이트' } | Select-Object -Last 25)
-  if ($lines.Count) { foreach ($l in $lines) { R "  $l" } } else { R '  (영수증 관련 줄 없음)' }
-} else { R '  booth.log 없음' }
+  if ($lines.Count) { foreach ($l in $lines) { Report "  $l" } } else { Report '  (영수증 관련 줄 없음)' }
+} else { Report '  booth.log 없음' }
 
 # ── 2) 앱 끄기 · 포트 찾기
 Step '키오스크 앱 잠시 끄기(COM 포트를 비우려고) — 끝나면 다시 켭니다'
@@ -144,7 +145,7 @@ foreach ($proc in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $
   $wasRunning = $true
   Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
 }
-if ($wasRunning) { Start-Sleep -Seconds 2; R '  껐습니다' } else { R '  켜져 있지 않았습니다' }
+if ($wasRunning) { Start-Sleep -Seconds 2; Report '  껐습니다' } else { Report '  켜져 있지 않았습니다' }
 
 function Probe($port, $baud) {
   $sp = New-Object IO.Ports.SerialPort $port, $baud, 'None', 8, 'One'
@@ -178,7 +179,7 @@ try { Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | ForEach-Ob
 $ports = @([IO.Ports.SerialPort]::GetPortNames() | Sort-Object { [int]($_ -replace '\D', '') } -Unique)
 $bauds = @(9600, 19200, 38400, 57600, 115200, 230400)
 $hits = @()
-if (-not $ports.Count) { R '  COM 포트가 하나도 없습니다' Yellow }
+if (-not $ports.Count) { Report '  COM 포트가 하나도 없습니다' Yellow }
 foreach ($p in $ports) {
   $ans = @()
   foreach ($b in $bauds) {
@@ -186,7 +187,7 @@ foreach ($p in $ports) {
     if ($r -is [string]) { $ans += '다른 프로그램이 쓰는 중'; break }
     if ($r -ge 0) { $ans += "${b}bps(상태 $r)"; $hits += [pscustomobject]@{ Port = $p; Baud = $b } }
   }
-  R "  · $p  $($names[$p])  →  $(if ($ans.Count) { $ans -join ', ' } else { '대답 없음' })"
+  Report "  · $p  $($names[$p])  →  $(if ($ans.Count) { $ans -join ', ' } else { '대답 없음' })"
 }
 
 $target = $null
@@ -202,7 +203,7 @@ if ($hits.Count) {
 # ── 3) 시험 인쇄
 $results = @{}
 if (-not $target) {
-  R '  프린터가 어느 포트 · 속도에서도 대답하지 않습니다 — 전원 · 용지 덮개를 확인하고 다시 돌려 주세요' Yellow
+  Report '  프린터가 어느 포트 · 속도에서도 대답하지 않습니다 — 전원 · 용지 덮개를 확인하고 다시 돌려 주세요' Yellow
 } else {
   $port = $target.Port; $baud = [int]$target.Baud
   $link = $baud / 10 / 1024
@@ -258,7 +259,7 @@ if (-not $target) {
     $a.AddRange($cut)
     $bytes = $a.ToArray(); $sec = Send $bytes 0
     $results['A'] = @($bytes.Length, $sec)
-    R ("  [A] 글자: {0} bytes · {1:N1}초" -f $bytes.Length, $sec)
+    Report ("  [A] 글자: {0} bytes · {1:N1}초" -f $bytes.Length, $sec)
     Start-Sleep -Milliseconds 1500
 
     $tests = @(
@@ -273,11 +274,11 @@ if (-not $target) {
       $sp.Write($cut, 0, $cut.Length)
       $n = ([byte[]]$t[2]).Length
       $results[$t[0]] = @($n, $sec)
-      R ("  [{0}] {1}: {2} bytes · {3:N1}초 · {4:N1}KB/s" -f $t[0], $t[4], $n, $sec, ($n / 1024 / [Math]::Max($sec, 0.001)))
+      Report ("  [{0}] {1}: {2} bytes · {3:N1}초 · {4:N1}KB/s" -f $t[0], $t[4], $n, $sec, ($n / 1024 / [Math]::Max($sec, 0.001)))
       Start-Sleep -Milliseconds 2500
     }
   } catch {
-    R "  시험 인쇄 중 오류: $($_.Exception.Message)" Yellow
+    Report "  시험 인쇄 중 오류: $($_.Exception.Message)" Yellow
   } finally {
     try { Start-Sleep -Milliseconds 500; $sp.Close() } catch {}
     $sp.Dispose()
@@ -286,19 +287,19 @@ if (-not $target) {
   # ── 판정
   Step '판정'
   if ($baud -lt 115200) {
-    R ("  프린터 통신 속도가 {0}bps — 115200 의 1/{1} 입니다. 프린터 설정을 115200 으로 바꾸면 그만큼 빨라집니다(고장 아님)." -f $baud, [math]::Round(115200 / $baud)) Yellow
+    Report ("  프린터 통신 속도가 {0}bps — 115200 의 1/{1} 입니다. 프린터 설정을 115200 으로 바꾸면 그만큼 빨라집니다(고장 아님)." -f $baud, [math]::Round(115200 / $baud)) Yellow
   }
   if ($results.ContainsKey('C')) {
     $rc = $results['C'][0] / 1024 / [Math]::Max($results['C'][1], 0.001)
     if ($rc -ge 0.8 * $link) {
-      R ("  제한 없이 보내면 {0:N1}KB/s — 케이블 상한({1:N1})만큼 받아 줍니다. 프린터는 정상이고, 느린 건 영수증 전체를 그림으로 케이블에 보내는 양 때문입니다." -f $rc, $link)
+      Report ("  제한 없이 보내면 {0:N1}KB/s — 케이블 상한({1:N1})만큼 받아 줍니다. 프린터는 정상이고, 느린 건 영수증 전체를 그림으로 케이블에 보내는 양 때문입니다." -f $rc, $link)
     } else {
-      R ("  제한 없이 보내도 {0:N1}KB/s — 케이블 상한({1:N1})보다 한참 낮습니다. 프린터가 쉬어 가며 받는 것(인쇄 속도 한계)입니다." -f $rc, $link) Yellow
+      Report ("  제한 없이 보내도 {0:N1}KB/s — 케이블 상한({1:N1})보다 한참 낮습니다. 프린터가 쉬어 가며 받는 것(인쇄 속도 한계)입니다." -f $rc, $link) Yellow
     }
     $rb = $results['B'][0] / 1024 / [Math]::Max($results['B'][1], 0.001)
-    R ("  실제 영수증(약 58KB)으로 치면: 지금 앱 방식 ≈ {0:N0}초 · 제한 없이 ≈ {1:N0}초" -f (58 / [Math]::Max($rb, 0.01)), (58 / [Math]::Max($rc, 0.01)))
+    Report ("  실제 영수증(약 58KB)으로 치면: 지금 앱 방식 ≈ {0:N0}초 · 제한 없이 ≈ {1:N0}초" -f (58 / [Math]::Max($rb, 0.01)), (58 / [Math]::Max($rc, 0.01)))
   }
-  R '  종이 네 장을 보고 알려 주세요: [A] 1) · 2) 중 한글이 제대로 나온 줄 · [C] [D] 그림이 깨지거나 끊기지 않았는지 · 각 장이 나오는 체감 속도'
+  Report '  종이 네 장을 보고 알려 주세요: [A] 1) · 2) 중 한글이 제대로 나온 줄 · [C] [D] 그림이 깨지거나 끊기지 않았는지 · 각 장이 나오는 체감 속도'
 }
 
 # ── 4) 결과 저장 · 앱 다시 켜기

@@ -31,7 +31,14 @@ node tools/booth-app/build-installer.mjs   # → tools/booth-app/release/ACSCENT
   영수증을 ESC * 24점 줄무늬로 보낸다(빈 줄은 종이만 밀기 · 줄 안의 빈칸은 ESC $ 로 건너뛰기 · DLE 실시간 명령 지우기 · 8KB/s). config `receiptPort`('COM1' 고정 · 'none') · `receiptBaud` · `receiptFlow` · `receiptThrottle` · `receiptFeedEnd` · `receiptSkipBlank`.
   시리얼은 115200bps 에서도 초당 11KB 남짓이라 **보내는 양 ÷ 속도가 곧 인쇄 시간**이다(그림 영수증 512×1600 ≈ 58KB ≈ 7~8초). booth.log 「영수증 인쇄 … KB/s」 로 본다.
   더 느리면 「시리얼 영수증 프린터 대답 COMx 9600」 처럼 속도가 낮게 잡힌 것(12배 느림) — 프린터 설정을 115200 으로 바꾸거나 `receiptBaud`.
+  **속도 바꾸는 법은 기판마다 다르다 — 라벨이 같은 RX831 이라도 안의 기판 이름부터 본다.**
+  · 새로 산 OKPOS K1 (2026-12-13): 라벨 · 겉모양은 RX831, 기판은 `SLK-R10C` · 딥스위치 없음 · 누름 버튼 SW1 · SW2. 9600 으로 나와 있었다. SLK 는 세우테크 계열 이름이고 이 모델 설명서는 못 찾았다. 같은 계열은 FEED 를 누른 채 전원을 켜면 설정이 찍히고 버튼 횟수로 고르거나(모델마다 번호 다름), 윈도우용 Memory Saver(miniprinter.com)로 BaudRate 를 바꾼다. 이 기판에서 되는지는 미확인. 렉소드 공개 자료(rexod.net RX831 다운로드)에는 이 기판 설명 · 속도 설정 프로그램이 없다. 앱 1.1.8 부터는 USB 선만 꽂으면 된다(아래).
+  · 기판이 RMC8300II 인 RX831-H120 일 때만: 딥스위치 1·2번 = 속도(ON·ON 115200 / OFF·ON 9600 / ON·OFF 19200 / OFF·OFF 38400), 3번 = 흐름 제어(OFF Xon/Xoff — 앱이 쓰는 방식 / ON DTR), 4번 = 블랙마크 센서(OFF). 출처: REXOD RX831-H120/80 Technical Manual V1.2 p.13.
+  앱은 켤 때마다 속도를 다시 찾는다.
   글자가 옆으로 밀려 나오면 `receiptSkipBlank: false`, 그림이 중간에 끊기면 `receiptThrottle` 을 낮춘다(예전 셸 6).
+- USB 로 바로 꽂힌 영수증 프린터(1.1.8): 윈도우 프린터 등록 · 제조사 드라이버 · 관리자 권한 없이 `usb-print.ps1` 이 USB 인쇄 장치(usbprint.sys)에 직접 쓴다. 켤 때와 4초 뒤에 찾고, 시리얼보다 먼저 쓴다.
+  고르는 차례: 상태 요청(DLE EOT)에 대답 → 이름표(IEEE-1284)가 영수증 기종 → 하나뿐이고 윈도우의 USB 프린터가 따로 없음. 사진 · 사무용 프린터(ESC/P-R · PCL · PostScript …)는 뺀다.
+  인쇄할 때 선이 빠져 한 바이트도 못 보냈으면 다시 찾고, 없으면 시리얼로. 끄기 `receiptUsb: false`. booth.log 「USB 인쇄 장치」 · 「영수증 프린터 USB 직결」.
 - 영수증(감열) 프린터: 앱이 켤 때 윈도우 프린터 중 POS · 감열 기종 이름(HMK · SRP · TM- · XP- · 80mm …)을 찾아, 있으면 결과 화면에서 영수증을 바로 뽑는다
   (영수증 PNG → ESC/POS 래스터 → `raw-print.ps1` 로 RAW 전송 · 부분 절단). 없으면 결과는 휴대폰 QR. 설치 파일이 찾은 프린터로 시험 인쇄를 한 장 뽑는다.
   config `receiptPrinter`(''=자동 · 'none'=끔 · 이름) · `receiptDots`(0=자동 576, 이름에 58 이면 384) · `receiptThreshold`(170, 올리면 진하게). 로그는 booth.log 「영수증 인쇄」.
