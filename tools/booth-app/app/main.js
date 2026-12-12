@@ -69,7 +69,7 @@ const DEFAULTS = {
   /** 시리얼(COM) 영수증 프린터 — '' = 윈도우 · USB 프린터가 없을 때 COM 포트마다 물어 찾기, 'none' = 안 씀, 'COM1' 등 = 그 포트(속도 receiptBaud) */
   receiptPort: '',
   receiptBaud: 0,
-  /** 시리얼 흐름 제어 'xonxoff' | 'none' | 'hardware' · 그림 보내는 속도(KB/s, 0 = 조절 안 함) */
+  /** 시리얼 흐름 제어 'xonxoff' | 'none' | 'hardware' · 그림 보내는 속도(KB/s, 0 = 조절 안 함 — USB 직결도 같은 값) */
   receiptFlow: 'xonxoff',
   receiptThrottle: 8,
   /** 그림 보내는 방식 'column'(ESC *, 기본) | 'raster'(GS v 0) · 끝에서 커터까지 미는 줄 수 */
@@ -846,9 +846,11 @@ async function sendSpooler(bytes) {
 
 /** USB 장치에 바로 쓰기 — 실패하면 e.written = 프린터가 받은 바이트(모르면 undefined) */
 async function writeUsb(devPath, bytes) {
+  // 시리얼과 같은 속도로 — 한꺼번에 부으면 프린터 버퍼가 넘쳐 줄 조각이 겹쳐 찍히고 획이 뭉친다(1.1.8 실기)
+  const kbps = Math.max(0, Number(config.receiptThrottle ?? 8) || 0)
   const file = path.join(os.tmpdir(), `acscent-receipt-${Date.now()}.bin`)
   fs.writeFileSync(file, bytes)
-  const { error, out, err } = await runPs(['-File', path.join(__dirname, 'usb-print.ps1'), '-Path', devPath, '-File', file], 60000)
+  const { error, out, err } = await runPs(['-File', path.join(__dirname, 'usb-print.ps1'), '-Path', devPath, '-File', file, '-Kbps', String(kbps)], 60000 + (kbps > 0 ? (bytes.length / kbps / 1024) * 1000 : 0))
   fs.unlink(file, () => {})
   if (/^sent\|/m.test(out)) return
   const fail = out.match(/^fail\|(\d+)\|(.*)$/m)
@@ -935,7 +937,7 @@ ipcMain.handle('kiosk:print', (_e, data) => {
       else await sendSerial(segs)
       const sec = (Date.now() - started) / 1000
       // 시리얼은 보내는 양 ÷ 속도가 곧 인쇄 시간 — 느리면 여기 baud · KB/s 를 본다(9600bps 면 115200 의 1/12)
-      const pace = receipt.kind === 'serial' ? ` · ${(bytes / 1024 / Math.max(sec, 0.001)).toFixed(1)}KB/s(상한 ${Number(config.receiptThrottle ?? 8) || '없음'}${config.receiptSkipBlank === false ? '' : ' · 빈칸 건너뜀'})` : ''
+      const pace = receipt.kind !== 'spooler' ? ` · ${(bytes / 1024 / Math.max(sec, 0.001)).toFixed(1)}KB/s(상한 ${Number(config.receiptThrottle ?? 8) || '없음'}${config.receiptSkipBlank === false ? '' : ' · 빈칸 건너뜀'})` : ''
       log('영수증 인쇄', ticket, receiptLabel(), `${bytes} bytes`, `${sec.toFixed(1)}s${pace}`)
       return { success: true, ticket, bytes }
     } catch (e) {

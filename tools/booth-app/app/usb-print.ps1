@@ -1,12 +1,15 @@
 ﻿# USB 로 꽂힌 영수증(감열) 프린터 — 윈도우 프린터 등록 · 제조사 드라이버 · 관리자 권한 없이 USB 인쇄 장치(usbprint.sys)에 바로 쓴다.
 # 윈도우는 USB 프린터를 꽂으면 기본 드라이버 usbprint 를 스스로 붙이고, 그 장치 길(\\?\usb#vid_…#{28d78fad-…})은 파일처럼 열어 쓸 수 있다.
 #   powershell -File usb-print.ps1 -List                     장치마다 "dev|<길>|<상태 바이트, 대답 없으면 -1>|<IEEE-1284 이름표>" , 끝에 "done|<개수>"
-#   powershell -File usb-print.ps1 -Path "<길>" -File <.bin>   다 보내면 "sent|<바이트>", 안 되면 "fail|<보낸 바이트>|<이유>"
+#   powershell -File usb-print.ps1 -Path "<길>" -File <.bin> [-Kbps 8]   다 보내면 "sent|<바이트>", 안 되면 "fail|<보낸 바이트>|<이유>"
+# -Kbps = 1초에 보낼 양(KB, 0 = 제한 없음). USB 로 한꺼번에 부으면 받는 버퍼(RX831 4KB)가 넘쳐 꽉 찬 줄 뒤에 줄 조각이 엉뚱한 자리에 겹쳐 찍히고
+# 쉬지 않고 달궈져 획이 뭉친다(2026-12-13 실기) — 시리얼과 같은 속도로 고르게 흘린다.
 # C# 은 윈도우 PowerShell 5.1 이 컴파일한다 — C# 5 문법까지만($"" · out var 금지).
 param(
   [switch]$List,
   [string]$Path = '',
-  [string]$File = ''
+  [string]$File = '',
+  [double]$Kbps = 0
 )
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
@@ -18,6 +21,19 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+/** 벽시계 기준으로 고르게 — 밀렸으면 따라잡느라 몰아 보내지 않게 50ms 앞까지만 당긴다(main.js sendSerial 과 같은 셈) */
+public class AcscentPacer {
+  readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+  readonly double msPerByte;
+  double due;
+  public AcscentPacer(double kbps) { msPerByte = kbps > 0 ? 1000.0 / (kbps * 1024) : 0; }
+  public void After(int bytes) {
+    if (msPerByte <= 0) return;
+    due = Math.Max(due, clock.Elapsed.TotalMilliseconds - 50) + bytes * msPerByte;
+    double wait = due - clock.Elapsed.TotalMilliseconds;
+    if (wait > 1) Thread.Sleep((int)wait);
+  }
+}
 public static class AcscentUsbPrinter {
   static readonly IntPtr INVALID = new IntPtr(-1);
   const uint GENERIC_READ = 0x80000000, GENERIC_WRITE = 0x40000000;
@@ -113,18 +129,21 @@ public static class AcscentUsbPrinter {
   }
 
   /** 다 보내면 "sent|n", 안 되면 "fail|보낸 만큼|이유" */
-  public static string Send(string path, byte[] bytes) {
+  public static string Send(string path, byte[] bytes, double kbps) {
     IntPtr h = Open(path, GENERIC_WRITE);
     if (h == INVALID) return "fail|0|" + Reason();
     int off = 0;
+    int slice = kbps > 0 ? 256 : 4096;
+    var pacer = new AcscentPacer(kbps);
     try {
       while (off < bytes.Length) {
-        var part = new byte[Math.Min(4096, bytes.Length - off)];
+        var part = new byte[Math.Min(slice, bytes.Length - off)];
         Buffer.BlockCopy(bytes, off, part, 0, part.Length);
         int n;
         if (!WriteFile(h, part, part.Length, out n, IntPtr.Zero)) return "fail|" + off + "|" + Reason();
         if (n <= 0) return "fail|" + off + "|프린터가 받지 않음";
         off += n;
+        pacer.After(n);
       }
       return "sent|" + off;
     } finally { CloseHandle(h); }
@@ -146,5 +165,5 @@ if ($List) {
   exit 0
 }
 if (-not $Path -or -not $File) { throw '-List 또는 -Path 와 -File 이 필요합니다' }
-Write-Output ([AcscentUsbPrinter]::Send($Path, [IO.File]::ReadAllBytes($File)))
+Write-Output ([AcscentUsbPrinter]::Send($Path, [IO.File]::ReadAllBytes($File), $Kbps))
 exit 0

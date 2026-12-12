@@ -38,6 +38,7 @@ node tools/booth-app/build-installer.mjs   # → tools/booth-app/release/ACSCENT
   글자가 옆으로 밀려 나오면 `receiptSkipBlank: false`, 그림이 중간에 끊기면 `receiptThrottle` 을 낮춘다(예전 셸 6).
 - USB 로 바로 꽂힌 영수증 프린터(1.1.8): 윈도우 프린터 등록 · 제조사 드라이버 · 관리자 권한 없이 `usb-print.ps1` 이 USB 인쇄 장치(usbprint.sys)에 직접 쓴다. 켤 때와 4초 뒤에 찾고, 시리얼보다 먼저 쓴다.
   고르는 차례: 상태 요청(DLE EOT)에 대답 → 이름표(IEEE-1284)가 영수증 기종 → 하나뿐이고 윈도우의 USB 프린터가 따로 없음. 사진 · 사무용 프린터(ESC/P-R · PCL · PostScript …)는 뺀다.
+  **USB 도 시리얼과 같은 8KB/s 로 고르게 보낸다(1.1.9, config `receiptThrottle`)** — 1.1.8 은 한꺼번에 보냈더니 꽉 찬 줄 뒤에 줄 조각이 엉뚱한 자리에 겹쳐 찍히고 획이 뭉쳤다(RX831 받는 버퍼 4KB).
   인쇄할 때 선이 빠져 한 바이트도 못 보냈으면 다시 찾고, 없으면 시리얼로. 끄기 `receiptUsb: false`. booth.log 「USB 인쇄 장치」 · 「영수증 프린터 USB 직결」.
 - 영수증(감열) 프린터: 앱이 켤 때 윈도우 프린터 중 POS · 감열 기종 이름(HMK · SRP · TM- · XP- · 80mm …)을 찾아, 있으면 결과 화면에서 영수증을 바로 뽑는다
   (영수증 PNG → ESC/POS 래스터 → `raw-print.ps1` 로 RAW 전송 · 부분 절단). 없으면 결과는 휴대폰 QR. 설치 파일이 찾은 프린터로 시험 인쇄를 한 장 뽑는다.
