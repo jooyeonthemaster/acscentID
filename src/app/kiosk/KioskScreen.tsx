@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic'
 import { kioskExperience, previewKioskModeParam } from '@/lib/kiosk/experience'
 import { readDeviceKioskMode } from '@/lib/kiosk/device-mode'
 import { kioskModeDesign } from '@/lib/kiosk/modes'
+import { kioskBaseModeId, syncVideoLab } from '@/lib/kiosk/video-modes'
 import { KioskWatermark } from './KioskWatermark'
 import { AndroidLite } from './AndroidLite'
 
@@ -36,9 +37,11 @@ export function KioskScreen() {
         special={(mode) => {
           // 미리보기 주소 → 이 기기에만 켠 체험 모드 → 모든 키오스크가 함께 쓰는 운영 모드
           const current = previewKioskModeParam() ?? readDeviceKioskMode() ?? mode
+          // 영상판 운영 모드(「… · 영상판」)면 주소에 lab=video 를 붙인다 — 영상판 화면들이 데모와 같은 길로 고른다(video-modes.ts)
+          syncVideoLab(current)
           const id = kioskExperience(current)
           if (id) return <Experience id={id} />
-          if (current === 'ai-color' && videoLab()) return <ColorVideo />
+          if (kioskBaseModeId(current) === 'ai-color' && videoLab()) return <ColorVideo />
           return kioskModeDesign(current) === 'perfumer' ? <Perfumer /> : null
         }}
       />

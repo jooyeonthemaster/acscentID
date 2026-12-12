@@ -1,9 +1,12 @@
 import type { CSSProperties } from 'react'
+import { kioskBaseModeId } from './video-modes'
 
 export type KioskProgramTheme = 'color' | 'tarot'
 
 /** 운영 모드에만 붙는 표시 테마. 공유 배경 설정을 저장하거나 덮어쓰지 않는다. */
-export function kioskProgramTheme(modeId: string): KioskProgramTheme | undefined {
+export function kioskProgramTheme(raw: string): KioskProgramTheme | undefined {
+  // 영상판 운영 모드(ai-color-video)는 바탕 모드의 테마 — video-modes.ts
+  const modeId = kioskBaseModeId(raw)
   if (modeId === 'ai-color') return 'color'
   if (modeId === 'ai-tarot') return 'tarot'
   return undefined

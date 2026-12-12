@@ -6,6 +6,7 @@
 import type { KioskLang } from './i18n'
 import type { ProductType } from '@/types/feedback'
 import { EXPERIENCE_IDS, EXPERIENCE_META, experienceModeId, type ExperienceId } from './experience'
+import { KIOSK_VIDEO_MODES, kioskVideoModeId } from './video-modes'
 
 export type KioskProgramId = 'personal' | 'idol' | 'saju' | 'color' | 'tarot'
 
@@ -79,6 +80,8 @@ export interface KioskMode {
   design?: 'perfumer'
   /** 체험 모드(네일·명함 등) — 기존 화면 셸 대신 전용 화면(src/app/kiosk/experience)이 돈다. programs·attract·receipt 는 쓰이지 않는다 */
   experience?: ExperienceId
+  /** 영상판 운영 모드면 바탕 모드 id — 프로그램은 바탕과 같고 화면만 길잡이 영상(주소 lab=video, video-modes.ts) */
+  videoOf?: string
 }
 
 const AI_PERFUMER: KioskMode = {
@@ -188,7 +191,7 @@ const AI_PERFUMER_VIDEO: KioskMode = {
   note: '행사 · 팝업용 · 조향사 하린의 영상 속에서 향 레시피 (퍼퓸 10ml)',
 }
 
-export const KIOSK_MODES: KioskMode[] = [
+const BASE_KIOSK_MODES: KioskMode[] = [
   {
     id: 'wow',
     label: "AC'SCENT WOW 매장",
@@ -472,6 +475,14 @@ export const KIOSK_MODES: KioskMode[] = [
   })),
 ]
 
+/**
+ * 영상판 운영 모드(2026-12-12) — 바탕 모드를 그대로 쓰고 id · 이름만 「… · 영상판」. 고르면 KioskScreen 이 주소에 lab=video 를 붙여 연다(video-modes.ts).
+ * 관리자 목록에서 바탕 모드 바로 뒤에 놓는다.
+ */
+export const KIOSK_MODES: KioskMode[] = BASE_KIOSK_MODES.flatMap((mode) => {
+  const video = KIOSK_VIDEO_MODES.find((v) => v.base === mode.id)
+  return video ? [mode, { ...mode, id: kioskVideoModeId(mode.id), label: video.label, note: video.note, videoOf: mode.id }] : [mode]
+})
 export const DEFAULT_KIOSK_MODE = KIOSK_MODES[0]
 
 /**

@@ -24,6 +24,11 @@ import { VIDEO_PROGRAMS } from './plans'
 import { TITLE_TAG, VideoArrive, VideoTalk, VideoTitle, VideoTop, useVideoSettle } from './ui'
 import { useVideoStamp, videoReceipt } from './video-receipt'
 import { KIOSK_FONT_CLASS } from '../fonts'
+import { KioskAdminPanel } from '@/components/kiosk-admin/KioskAdminPanel'
+import { getKioskBridge } from '@/lib/kiosk/kiosk-bridge'
+import { useScreenBackgrounds } from '@/lib/screen-backgrounds/use-screen-backgrounds'
+import { useExperienceSwitch } from '@/app/kiosk/experience/useExperienceSwitch'
+import { usePerfumerSwitch } from '@/app/kiosk/perfumer/usePerfumerSwitch'
 import '@/app/kiosk/experience/experience.css'
 import './stage.css'
 
@@ -64,19 +69,53 @@ export default function ColorVideo() {
     // 체험 id 는 카메라 화면 부품에 쓰이지 않는다 — 영수증 QR 은 퍼스널 컬러 결과 카드(share 'color')로 올린다
     id: 'card', lang, setLang, t: kioskText(lang), c: KX_COMMON[lang], home, setScreen: () => {}, pc: false, share,
   }), [lang, home, share])
+  // 매장 · 행사 키오스크 — 운영 모드 「AI 퍼스널 컬러 · 영상판」(ai-color-video)으로 돌 때도 관리자 창을 열어 모드를 바꿀 수 있게(2026-12-12).
+  // 다른 체험 화면과 같은 자리(우측 상단 띠 — 짧게 누르거나 1.5초)와 같은 갈아타기 규칙(시작 화면이거나 관리자 창을 닫을 때 새로고침)
+  const screen = useScreenBackgrounds('kiosk')
+  const kiosk = typeof window !== 'undefined' ? getKioskBridge() : undefined
+  const [adminOpen, setAdminOpen] = useState(false)
+  const [atStart, setAtStart] = useState(true)
+  const onStep = useCallback((s: Step) => setAtStart(s === 'start'), [])
+  const openAdmin = useCallback(() => { setAdminOpen(true); void screen.refresh() }, [screen])
+  useExperienceSwitch(null, screen.baseSettings.mode, screen.synced, atStart, adminOpen)
+  usePerfumerSwitch(false, screen.baseSettings.mode, screen.synced, atStart, adminOpen)
+  const hold = useRef<number | undefined>(undefined)
+  const held = useRef(false)
+  const holdDown = () => {
+    held.current = false
+    window.clearTimeout(hold.current)
+    hold.current = window.setTimeout(() => { held.current = true; openAdmin() }, 1500)
+  }
+  const holdUp = () => { window.clearTimeout(hold.current); hold.current = undefined }
+  useEffect(() => () => window.clearTimeout(hold.current), [])
   return (
     <KxContext.Provider value={context}>
-      <ColorFlow key={session} lang={lang} home={home} />
+      <ColorFlow key={session} lang={lang} home={home} onStep={onStep} />
+      {!adminOpen && (
+        <button
+          type="button"
+          aria-label="매장 관리자 설정 열기"
+          className="kx-hotspot"
+          style={{ position: 'fixed' }}
+          onPointerDown={holdDown}
+          onPointerUp={holdUp}
+          onPointerLeave={holdUp}
+          onPointerCancel={holdUp}
+          onClick={() => { if (!held.current) openAdmin(); held.current = false }}
+        />
+      )}
+      <KioskAdminPanel open={adminOpen} onOpen={openAdmin} onClose={() => setAdminOpen(false)} screen={screen} kiosk={kiosk} />
     </KxContext.Provider>
   )
 }
 
-function ColorFlow({ lang, home }: { lang: KioskLang; home: () => void }) {
+function ColorFlow({ lang, home, onStep }: { lang: KioskLang; home: () => void; onStep?: (step: Step) => void }) {
   const t = kioskText(lang)
   const px = programText(lang)
   const pu = programUiText(lang)
   const tx = px.color
   const [step, setStep] = useState<Step>('start')
+  useEffect(() => { onStep?.(step) }, [step, onStep])
   const [name, setName] = useState('')
   const [gender, setGender] = useState<Gender | ''>('')
   const [typing, setTyping] = useState(false)

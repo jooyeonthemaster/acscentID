@@ -5,6 +5,7 @@
 // 설명: docs/kiosk-experiences.md
 
 import { EXPANSION_IDS, EXPANSION_META } from './expansion/types'
+import { kioskBaseModeId } from './video-modes'
 
 export const EXPERIENCE_IDS = ['nail', 'card', 'skin', 'draw', 'voice', 'career', 'makeup', ...EXPANSION_IDS] as const
 export type ExperienceId = (typeof EXPERIENCE_IDS)[number]
@@ -13,7 +14,9 @@ export type ExperienceId = (typeof EXPERIENCE_IDS)[number]
 export const experienceModeId = (id: ExperienceId) => `studio-${id}`
 
 /** 이 운영 모드가 체험 모드면 그 종류 */
-export function kioskExperience(modeId: string | null | undefined): ExperienceId | undefined {
+export function kioskExperience(raw: string | null | undefined): ExperienceId | undefined {
+  // 영상판 운영 모드(studio-draw-video 등)는 바탕 체험 그대로 — 화면만 영상판(video-modes.ts)
+  const modeId = kioskBaseModeId(raw)
   if (!modeId?.startsWith('studio-')) return undefined
   const id = modeId.slice('studio-'.length)
   return (EXPERIENCE_IDS as readonly string[]).includes(id) ? (id as ExperienceId) : undefined

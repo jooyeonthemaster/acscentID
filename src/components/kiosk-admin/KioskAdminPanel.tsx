@@ -83,8 +83,10 @@ const MODE_COPY: Record<string, { name: string; lines: [string, string]; Icon: t
 const EXPERIENCE_ICON: Record<ExperienceId, typeof Store> = { nail: Hand, card: IdCard, skin: Droplets, draw: Pencil, voice: Mic, career: Compass, makeup: Brush,
   sommelier:Wine, 'sommelier-nh':Wine, cocktail:Martini, barista:Coffee, 'taste-dna':Utensils, 'style-profiler':Shirt, coord:Shirt, lookalike:Sparkles, science:Atom, palm:Hand, aura:Sparkles, product:Box, team:Users, 'vision-wall':MessagesSquare, heritage:Landmark, travel:Plane, face:ScanFace, couple:Heart, 'housing-scent':Compass, 'housing-home':House, 'housing-mate':Users
 }
-const modeCopy = (mode: KioskMode) => {
+const modeCopy = (mode: KioskMode): { name: string; lines: [string, string]; Icon: typeof Store } => {
   if (MODE_COPY[mode.id]) return MODE_COPY[mode.id]
+  // 영상판 운영 모드(「… · 영상판」, src/lib/kiosk/video-modes.ts) — 바탕 프로그램의 그림 · 이름은 modes.ts 의 label
+  if (mode.videoOf) return { name: mode.label, lines: [mode.note, '영상판 · 길잡이 인물 영상 화면'], Icon: modeCopy(findKioskMode(mode.videoOf)).Icon }
   // 체험 모드(네일·명함·스킨케어…) — 이름·설명은 experience.ts 한 곳에서
   if (mode.experience) return { name: EXPERIENCE_META[mode.experience].name, lines: [EXPERIENCE_META[mode.experience].note, `${EXPERIENCE_META[mode.experience].tag} 전용 디자인 사용`] as [string, string], Icon: EXPERIENCE_ICON[mode.experience] }
   return { name: mode.label, lines: [mode.note, mode.defaultBackground ? '전용 배경 사용' : ''] as [string, string], Icon: Settings }
