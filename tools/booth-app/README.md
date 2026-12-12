@@ -26,6 +26,9 @@ node tools/booth-app/build-installer.mjs   # → tools/booth-app/release/ACSCENT
   config 는 `appUrl …/kiosk` · `zoomFactor "fit"`(설계 560×996 이 화면에 다 들어가게) · `cameraBridge false`.
   바탕화면 · 시작프로그램 바로가기, 절전 · 화면 꺼짐 끄기, 끝나면 앱을 켠다. 다시 돌려도 기기 설정은 그대로.
 - 앱은 키오스크 주소에서만 `window.kiosk` 를 건다(preload.js): 매장 기기로 보여 DEMO 워터마크가 없고, 발권 번호는 그날 0001 부터(`ticket.json`).
+- 키오스크 내장 영수증 프린터는 보통 윈도우 프린터가 아니라 COM 포트에 바로 붙어 있다(예전 JIMFF 셸: RX831 · COM1 · 115200 · XON/XOFF).
+  윈도우 프린터가 없으면 앱이 COM 포트마다 상태 요청(DLE EOT, 3바이트)을 보내 대답하는 포트 · 속도를 찾고(`serial-probe.ps1`, 결과는 `receipt-serial.json`),
+  영수증을 ESC * 24점 줄무늬로 보낸다(빈 줄은 종이만 밀기 · DLE 실시간 명령 지우기 · 8KB/s). config `receiptPort`('COM1' 고정 · 'none') · `receiptBaud` · `receiptFlow` · `receiptThrottle` · `receiptFeedEnd`.
 - 영수증(감열) 프린터: 앱이 켤 때 윈도우 프린터 중 POS · 감열 기종 이름(HMK · SRP · TM- · XP- · 80mm …)을 찾아, 있으면 결과 화면에서 영수증을 바로 뽑는다
   (영수증 PNG → ESC/POS 래스터 → `raw-print.ps1` 로 RAW 전송 · 부분 절단). 없으면 결과는 휴대폰 QR. 설치 파일이 찾은 프린터로 시험 인쇄를 한 장 뽑는다.
   config `receiptPrinter`(''=자동 · 'none'=끔 · 이름) · `receiptDots`(0=자동 576, 이름에 58 이면 384) · `receiptThreshold`(170, 올리면 진하게). 로그는 booth.log 「영수증 인쇄」.

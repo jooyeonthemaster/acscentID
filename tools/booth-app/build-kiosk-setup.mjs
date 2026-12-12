@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const ELECTRON_VERSION = '35.7.5'
-/** 키오스크 모드(window.kiosk) · 영수증 인쇄(raw-print.ps1)가 들어간 첫 앱 버전 — 사이트의 앱이 이보다 예전이면 깔지 않는다 */
-const MIN_APP_VERSION = '1.1.4'
+/** 키오스크 모드(window.kiosk) · 영수증 인쇄(raw-print.ps1 · serial-probe.ps1)가 들어간 첫 앱 버전 — 사이트의 앱이 이보다 예전이면 깔지 않는다 */
+const MIN_APP_VERSION = '1.1.6'
 
 // 공개 키 — 앱 자동 업데이트(app/updater.js)와 같은 키로 latest.json 서명을 확인한다
 const updaterSrc = fs.readFileSync(path.join(here, 'app/updater.js'), 'utf8')

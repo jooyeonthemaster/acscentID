@@ -64,7 +64,16 @@ const DEFAULTS = {
   adminPin: '',
   /** 키오스크 영수증(감열) 프린터 — '' = 켤 때 윈도우 프린터 중에서 찾기, 'none' = 쓰지 않음(QR), 그 밖 = 프린터 이름 */
   receiptPrinter: '',
-  /** 헤드 도트 폭 — 0 = 이름에 58 이 있으면 384(58mm), 아니면 576(80mm). 영수증 원판(512)보다 넓으면 가운데 정렬 · 좁으면 줄인다 */
+  /** 시리얼(COM) 영수증 프린터 — '' = 윈도우 프린터가 없을 때 COM 포트마다 물어 찾기, 'none' = 안 씀, 'COM1' 등 = 그 포트(속도 receiptBaud) */
+  receiptPort: '',
+  receiptBaud: 0,
+  /** 시리얼 흐름 제어 'xonxoff' | 'none' | 'hardware' · 그림 보내는 속도(KB/s, 0 = 조절 안 함) */
+  receiptFlow: 'xonxoff',
+  receiptThrottle: 8,
+  /** 그림 보내는 방식 'column'(ESC *, 기본) | 'raster'(GS v 0) · 끝에서 커터까지 미는 줄 수 */
+  receiptImageMode: 'column',
+  receiptFeedEnd: 7,
+  /** 헤드 도트 폭 — 0 = 시리얼 512, 윈도우 프린터는 이름에 58 이 있으면 384(58mm) 아니면 576(80mm). 원판(512)보다 넓으면 가운데 정렬 · 좁으면 줄인다 */
   receiptDots: 0,
   /** 흑백 나누는 밝기(0~255) — 낮출수록 연하게, 올릴수록 진하게 */
   receiptThreshold: 170,
@@ -564,7 +573,7 @@ ipcMain.handle('booth:reload', () => {
 // ── 키오스크 웹이 부르는 기능 (preload.js 의 window.kiosk — 키오스크 주소에서만 건다)
 const TICKET_PATH = path.join(EXE_DIR, 'ticket.json')
 ipcMain.on('kiosk:bootstrap', (event) => {
-  event.returnValue = { version: app.getVersion(), defaultMode: config.defaultMode || '', hasPrinter: Boolean(receiptPrinter) }
+  event.returnValue = { version: app.getVersion(), defaultMode: config.defaultMode || '', hasPrinter: Boolean(receipt) }
 })
 /** 발권 번호 — 그날 0001 부터. 직원이 손님 휴대폰(QR 결과)의 번호를 보고 조향한다(안드로이드 앱과 같다) */
 function nextTicket() {
@@ -585,114 +594,246 @@ function nextTicket() {
   return String(n).padStart(4, '0')
 }
 ipcMain.handle('kiosk:next-ticket', () => ({ success: true, ticket: nextTicket() }))
-// ── 영수증(감열) 프린터
-let receiptPrinter = ''
+// ── 영수증(감열) 프린터 — 윈도우 프린터(드라이버 · RAW 전송) 또는 시리얼(COM 포트로 직접, 키오스크 내장 프린터는 보통 이쪽)
+// 찾는 차례: config.receiptPrinter(윈도우 프린터 이름) → 윈도우 프린터 중 POS · 감열 이름 → config.receiptPort(COM) → COM 포트 찾기(serial-probe.ps1).
+// 시리얼 전송은 예전 JIMFF 셸(RX831, COM1 · 115200 · XON/XOFF)에서 실측으로 굳힌 방식 그대로: ESC * 33 줄무늬 · DLE 실시간 명령 지우기 · 속도 조절.
+/** { kind: 'spooler', name } | { kind: 'serial', port, baud } | null */
+let receipt = null
+const receiptLabel = () => (!receipt ? '' : receipt.kind === 'spooler' ? receipt.name : `${receipt.port} ${receipt.baud}bps`)
 /** 윈도우 프린터 중 영수증 프린터 고르기 — 이름 · 드라이버에 감열 · POS 기종 이름이 들어간 것(가상 프린터 제외) */
-const RECEIPT_RE = /pos|receipt|thermal|영수증|감열|tm-|tm[0-9]|srp|bixolon|빅솔론|sewoo|세우|hwasung|화성|hmk|80\s?mm|58\s?mm|rongta|xprinter|xp-|star tsp|tsp1|citizen|ct-s|sam4s|ellix|gp-|zj-|epson tm/i
+const RECEIPT_RE = /pos|receipt|thermal|영수증|감열|tm-|tm[0-9]|srp|bixolon|빅솔론|sewoo|세우|hwasung|화성|hmk|rx8|80\s?mm|58\s?mm|rongta|xprinter|xp-|star tsp|tsp1|citizen|ct-s|sam4s|ellix|gp-|zj-|epson tm/i
 const VIRTUAL_RE = /pdf|xps|onenote|fax|팩스|microsoft|send to|anydesk|teamviewer/i
-function listPrinters() {
+function runPs(args, timeout) {
   return new Promise((resolve) => {
-    execFile(
-      'powershell.exe',
-      ['-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; @(Get-CimInstance Win32_Printer | Select-Object Name,DriverName,PortName,WorkOffline,Default) | ConvertTo-Json -Compress'],
-      { windowsHide: true, timeout: 15000 },
-      (error, stdout) => {
-        if (error) return resolve([])
-        try {
-          const v = JSON.parse(String(stdout || '[]').trim() || '[]')
-          resolve(Array.isArray(v) ? v : [v])
-        } catch {
-          resolve([])
-        }
-      }
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...args], { windowsHide: true, timeout }, (error, stdout, stderr) =>
+      resolve({ error, out: String(stdout || ''), err: String(stderr || '') })
     )
   })
 }
-async function findReceiptPrinter() {
+async function listPrinters() {
+  const { error, out } = await runPs(
+    ['-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; @(Get-CimInstance Win32_Printer | Select-Object Name,DriverName,PortName,WorkOffline,Default) | ConvertTo-Json -Compress'],
+    15000
+  )
+  if (error) return []
+  try {
+    const v = JSON.parse(out.trim() || '[]')
+    return Array.isArray(v) ? v : [v]
+  } catch {
+    return []
+  }
+}
+async function findSpoolerPrinter() {
   const want = String(config.receiptPrinter || '').trim()
-  if (want.toLowerCase() === 'none' || process.platform !== 'win32') return ''
+  if (want.toLowerCase() === 'none') return null
   const printers = await listPrinters()
-  log('프린터 목록', printers.map((p) => `${p.Name} [${p.DriverName} · ${p.PortName}]`))
+  log('윈도우 프린터 목록', printers.map((p) => `${p.Name} [${p.DriverName} · ${p.PortName}]`))
   if (want) {
     const hit = printers.find((p) => p.Name === want) || printers.find((p) => String(p.Name).toLowerCase().includes(want.toLowerCase()))
     if (!hit) log('설정한 영수증 프린터가 없음:', want)
-    return hit ? hit.Name : ''
+    return hit ? { kind: 'spooler', name: hit.Name } : null
   }
   const candidates = printers.filter((p) => !VIRTUAL_RE.test(`${p.Name} ${p.DriverName}`) && RECEIPT_RE.test(`${p.Name} ${p.DriverName}`))
   // USB 에 꽂힌 것 · 기본 프린터 · 오프라인 아닌 것 순
   candidates.sort((a, b) => (/usb/i.test(b.PortName) - /usb/i.test(a.PortName)) || (b.Default - a.Default) || (a.WorkOffline - b.WorkOffline))
-  return candidates[0] ? candidates[0].Name : ''
+  return candidates[0] ? { kind: 'spooler', name: candidates[0].Name } : null
 }
-const receiptDots = () => Number(config.receiptDots) || (/58/.test(receiptPrinter) ? 384 : 576)
+/** COM 포트마다 상태 요청을 보내 대답하는 프린터를 찾는다 — 못 찾으면 null */
+async function probeSerial(ports) {
+  const args = ['-File', path.join(__dirname, 'serial-probe.ps1')]
+  if (ports && ports.length) args.push('-Ports', ports.join(','))
+  const { out, err } = await runPs(args, 60000)
+  const lines = out.split(/\r?\n/).filter(Boolean)
+  log('COM 포트', lines.filter((l) => !l.startsWith('found|')).join(' / ') || err.slice(0, 200) || '(없음)')
+  const found = lines.find((l) => l.startsWith('found|'))
+  if (!found) return null
+  const [, port, baud, status] = found.split('|')
+  log('시리얼 영수증 프린터 대답', port, baud, `상태 ${status}`)
+  return { kind: 'serial', port, baud: Number(baud) }
+}
+const SERIAL_CACHE = path.join(EXE_DIR, 'receipt-serial.json')
+/** 켤 때 — 창을 띄우기 전에 정한다(웹이 인쇄 · QR 을 이 값으로 고른다). 시리얼은 지난번 찾은 포트를 믿고, 확인은 창을 띄운 뒤 뒤에서 */
+async function findReceiptPrinter() {
+  if (process.platform !== 'win32') return null
+  const spooler = await findSpoolerPrinter()
+  if (spooler || String(config.receiptPrinter || '').trim()) return spooler
+  const port = String(config.receiptPort || '').trim()
+  if (port.toLowerCase() === 'none') return null
+  if (/^COM\d+$/i.test(port)) return { kind: 'serial', port: port.toUpperCase(), baud: Number(config.receiptBaud) || 115200, fixed: true }
+  try {
+    const c = JSON.parse(fs.readFileSync(SERIAL_CACHE, 'utf8'))
+    if (/^COM\d+$/.test(c.port) && c.baud) return { kind: 'serial', port: c.port, baud: c.baud, cached: true }
+  } catch {
+    /* 처음 */
+  }
+  return null
+}
+/** 창을 띄운 뒤 — 시리얼 프린터를 다시 찾아 보고, 처음 찾았거나 포트 · 속도가 바뀌었으면 화면을 새로 연다(인쇄 단추가 생긴다) */
+async function verifySerialInBackground() {
+  if (process.platform !== 'win32' || (receipt && !receipt.cached && receipt.kind === 'serial') || (receipt && receipt.kind === 'spooler')) return
+  if (String(config.receiptPrinter || '').trim() || /^(none|COM\d+)$/i.test(String(config.receiptPort || '').trim())) return
+  const hit = await probeSerial(receipt ? [receipt.port] : null).then((r) => r || (receipt ? probeSerial(null) : null)).catch(() => null)
+  if (!hit) {
+    if (receipt) log('지난번 찾은 시리얼 프린터가 지금은 대답하지 않음(전원 · 용지 확인) — 그대로 씁니다', receiptLabel())
+    else log('영수증 프린터 없음 — 결과는 휴대폰 QR')
+    return
+  }
+  const changed = !receipt || receipt.port !== hit.port || receipt.baud !== hit.baud
+  receipt = hit
+  try {
+    fs.writeFileSync(SERIAL_CACHE, JSON.stringify({ port: hit.port, baud: hit.baud, at: new Date().toISOString() }))
+  } catch {
+    /* 기록 못 해도 이번엔 쓴다 */
+  }
+  if (changed) {
+    log('영수증 프린터', receiptLabel(), '— 화면을 새로 엽니다(인쇄로)')
+    // 켠 직후라 손님이 없으면 바로, 누가 쓰고 있으면 손님이 없을 때(applyWhenIdle) 새로 연다
+    const atStart = win && !win.isDestroyed()
+      ? await win.webContents.executeJavaScript(`!!document.querySelector('.ksk-attract, [data-program-step="attract"]')`).catch(() => false)
+      : false
+    if (atStart || idleSeconds() >= 10) loadBooth()
+    else pendingReload = true
+  }
+}
+const receiptDots = () =>
+  Number(config.receiptDots) || (receipt && receipt.kind === 'serial' ? 512 : /58/.test(receiptLabel()) ? 384 : 576)
 
-/** PNG → ESC/POS(GS v 0 래스터, 128줄씩) + 피드 · 부분 절단. 원판이 헤드보다 넓으면 줄이고, 좁으면 가운데 정렬 */
+/** ESC/POS 는 데이터 안의 10 04 · 10 05 · 10 14 를 실시간 명령으로 삼킨다 → 점 하나(0x10)를 지워 깨뜨린다(예전 셸 실측) */
+function scrubRealtime(buf) {
+  for (let i = 0; i < buf.length - 1; i++) {
+    if (buf[i] === 0x10 && (buf[i + 1] === 0x04 || buf[i + 1] === 0x05 || buf[i + 1] === 0x14)) buf[i] = 0x00
+  }
+}
+/**
+ * PNG → ESC/POS 조각 [{ buf, image }]. 원판이 헤드보다 넓으면 줄이고, 좁으면 가운데 정렬.
+ * column(기본): ESC * 33 — 24점 줄무늬, 클론 프린터까지 가장 잘 먹는다. 빈 줄무늬는 종이만 민다(ESC J), 오른쪽 빈칸은 보내지 않는다.
+ * raster: GS v 0 — 128줄씩.
+ */
 function receiptToEscPos(png) {
-  const dots = receiptDots()
+  const dots = receiptDots() & ~7
   let img = nativeImage.createFromBuffer(png)
   if (img.isEmpty()) throw new Error('영수증 그림을 읽지 못함')
   if (img.getSize().width > dots) img = img.resize({ width: dots, quality: 'best' })
   const { width, height } = img.getSize()
   const px = img.toBitmap() // BGRA
   const left = Math.floor((dots - width) / 2)
-  const bytesPerRow = Math.ceil(dots / 8)
   const threshold = Number(config.receiptThreshold) || 170
-  const BAND = 128
-  const chunks = [Buffer.from([0x1b, 0x40]), Buffer.from([0x1b, 0x61, 0x00])]
-  for (let top = 0; top < height; top += BAND) {
-    const rows = Math.min(BAND, height - top)
-    const band = Buffer.alloc(bytesPerRow * rows)
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < width; x++) {
-        const i = ((top + y) * width + x) * 4
-        const a = px[i + 3] / 255
-        // 투명은 흰 종이로
-        const lum = (0.114 * px[i] + 0.587 * px[i + 1] + 0.299 * px[i + 2]) * a + 255 * (1 - a)
-        if (lum < threshold) band[y * bytesPerRow + ((x + left) >> 3)] |= 0x80 >> ((x + left) & 7)
-      }
+  const ink = new Uint8Array(dots * height) // 1 = 검정, 가운데 정렬된 자리
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4
+      const a = px[i + 3] / 255
+      const lum = (0.114 * px[i] + 0.587 * px[i + 1] + 0.299 * px[i + 2]) * a + 255 * (1 - a) // 투명은 흰 종이
+      if (lum < threshold) ink[y * dots + x + left] = 1
     }
-    chunks.push(Buffer.from([0x1d, 0x76, 0x30, 0x00, bytesPerRow & 0xff, bytesPerRow >> 8, rows & 0xff, rows >> 8]), band)
   }
-  chunks.push(Buffer.from('\n\n\n\n'), Buffer.from([0x1d, 0x56, 0x42, 0x00]))
-  return Buffer.concat(chunks)
+  const segs = [{ buf: Buffer.from([0x1b, 0x40, 0x1b, 0x61, 0x00]), image: false }]
+  if (config.receiptImageMode === 'raster') {
+    const bytesPerRow = dots / 8
+    for (let top = 0; top < height; top += 128) {
+      const rows = Math.min(128, height - top)
+      const band = Buffer.alloc(bytesPerRow * rows)
+      for (let y = 0; y < rows; y++) for (let x = 0; x < dots; x++) if (ink[(top + y) * dots + x]) band[y * bytesPerRow + (x >> 3)] |= 0x80 >> (x & 7)
+      scrubRealtime(band)
+      segs.push({ buf: Buffer.concat([Buffer.from([0x1d, 0x76, 0x30, 0x00, bytesPerRow & 0xff, bytesPerRow >> 8, rows & 0xff, rows >> 8]), band]), image: true })
+    }
+  } else {
+    segs.push({ buf: Buffer.from([0x1b, 0x33, 24]), image: false }) // 줄 간격 24점 = 줄무늬 높이
+    for (let y0 = 0; y0 < height; y0 += 24) {
+      let last = -1
+      for (let x = dots - 1; x >= 0 && last < 0; x--) for (let k = 0; k < 24 && y0 + k < height; k++) if (ink[(y0 + k) * dots + x]) { last = x; break }
+      if (last < 0) {
+        segs.push({ buf: Buffer.from([0x1b, 0x4a, Math.min(24, height - y0)]), image: false }) // 빈 줄무늬 — 종이만
+        continue
+      }
+      const n = last + 1
+      const data = Buffer.alloc(n * 3)
+      for (let x = 0; x < n; x++) {
+        for (let k = 0; k < 3; k++) {
+          let byte = 0
+          for (let b = 0; b < 8; b++) {
+            const y = y0 + k * 8 + b
+            if (y < height && ink[y * dots + x]) byte |= 0x80 >> b
+          }
+          data[x * 3 + k] = byte
+        }
+      }
+      scrubRealtime(data)
+      segs.push({ buf: Buffer.concat([Buffer.from([0x1b, 0x2a, 33, n & 0xff, n >> 8]), data, Buffer.from([0x0a])]), image: true })
+    }
+    segs.push({ buf: Buffer.from([0x1b, 0x32]), image: false }) // 줄 간격 기본으로
+  }
+  // 커터까지 밀고 부분 절단 (커터가 헤드보다 아래라 그만큼 더 민다)
+  segs.push({ buf: Buffer.from([0x1b, 0x64, Math.max(0, Math.min(15, Number(config.receiptFeedEnd ?? 7))), 0x1d, 0x56, 0x42, 0x00]), image: false })
+  return segs
 }
 
-function sendRaw(bytes) {
+async function sendSpooler(bytes) {
   const file = path.join(os.tmpdir(), `acscent-receipt-${Date.now()}.bin`)
   fs.writeFileSync(file, bytes)
+  const { error, out, err } = await runPs(['-File', path.join(__dirname, 'raw-print.ps1'), '-Printer', receipt.name, '-File', file], 60000)
+  fs.unlink(file, () => {})
+  if (!error && /^sent\|/m.test(out)) return
+  throw new Error((err + out || (error && error.message) || '').trim().slice(0, 300))
+}
+
+/** COM 포트로 직접 — mode 로 속도 · XON/XOFF 를 맞추고 \\.\COMn 에 쓴다. 그림 조각은 throttle(KB/s)로 고르게 흘린다(어두운 줄 버퍼 넘침 방지) */
+function sendSerial(segs) {
   return new Promise((resolve, reject) => {
-    execFile(
-      'powershell.exe',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'raw-print.ps1'), '-Printer', receiptPrinter, '-File', file],
-      { windowsHide: true, timeout: 60000 },
-      (error, stdout, stderr) => {
-        fs.unlink(file, () => {})
-        if (!error && /^sent\|/m.test(String(stdout))) return resolve()
-        reject(new Error((String(stderr || '') + String(stdout || '') || (error && error.message) || '').trim().slice(0, 300)))
+    const port = receipt.port.toUpperCase()
+    const flow = config.receiptFlow === 'none' ? ['to=off', 'xon=off', 'odsr=off', 'octs=off', 'dtr=on', 'rts=on', 'idsr=off'] : config.receiptFlow === 'hardware' ? ['to=off', 'xon=off', 'octs=on', 'rts=hs', 'dtr=on'] : ['XON=ON']
+    execFile('cmd.exe', ['/c', 'mode', `${port}:`, `BAUD=${receipt.baud}`, 'PARITY=N', 'DATA=8', 'STOP=1', ...flow], { windowsHide: true, timeout: 10000 }, (modeErr) => {
+      if (modeErr) return reject(new Error(`${port} 설정 실패: ${modeErr.message}`))
+      const kbps = Number(config.receiptThrottle ?? 8)
+      const SLICE = 256
+      const sliceDelay = kbps > 0 ? Math.max(1, Math.round((SLICE / (kbps * 1024)) * 1000)) : 0
+      const stream = fs.createWriteStream(`\\\\.\\${port}`)
+      let idx = 0
+      stream.on('error', reject)
+      stream.on('finish', resolve)
+      const writeSliced = (buf, off, done) => {
+        if (off >= buf.length) return done()
+        const ok = stream.write(buf.subarray(off, off + SLICE))
+        const cont = () => setTimeout(() => writeSliced(buf, off + SLICE, done), sliceDelay)
+        if (ok) cont()
+        else stream.once('drain', cont)
       }
-    )
+      const next = () => {
+        if (idx >= segs.length) return stream.end()
+        const seg = segs[idx++]
+        if (seg.image && sliceDelay > 0) writeSliced(seg.buf, 0, next)
+        else if (stream.write(seg.buf)) next()
+        else stream.once('drain', next)
+      }
+      next()
+    })
   })
 }
 
 let printQueue = Promise.resolve()
 ipcMain.handle('kiosk:print', (_e, data) => {
+  const b64 = String((data && data.receiptImageBase64) || '').replace(/^data:image\/\w+;base64,/, '')
+  if (!receipt) return { success: false, error: '영수증 프린터가 없습니다' }
+  if (!b64) return { success: false, error: '영수증 그림이 없습니다' }
+  const ticket = data && /^\d{4,}$/.test(String(data.ticket || '')) ? String(data.ticket) : nextTicket()
+  // 시리얼은 한 장에 10초 넘게 걸릴 수 있다 — 화면은 PRINT_ANSWER_MS 뒤 먼저 넘기고 인쇄는 뒤에서 마저 한다(결과는 booth.log)
+  const PRINT_ANSWER_MS = 7000
   const job = printQueue.then(async () => {
-    if (!receiptPrinter) return { success: false, error: '영수증 프린터가 없습니다' }
-    const b64 = String((data && data.receiptImageBase64) || '').replace(/^data:image\/\w+;base64,/, '')
-    if (!b64) return { success: false, error: '영수증 그림이 없습니다' }
-    const ticket = data && /^\d{4,}$/.test(String(data.ticket || '')) ? String(data.ticket) : nextTicket()
     const started = Date.now()
     try {
-      const bytes = receiptToEscPos(Buffer.from(b64, 'base64'))
-      await sendRaw(bytes)
-      log('영수증 인쇄', ticket, `${bytes.length} bytes`, `${((Date.now() - started) / 1000).toFixed(1)}s`, receiptPrinter)
-      return { success: true, ticket, bytes: bytes.length }
+      const segs = receiptToEscPos(Buffer.from(b64, 'base64'))
+      const bytes = segs.reduce((a, s) => a + s.buf.length, 0)
+      if (receipt.kind === 'spooler') await sendSpooler(Buffer.concat(segs.map((s) => s.buf)))
+      else await sendSerial(segs)
+      log('영수증 인쇄', ticket, receiptLabel(), `${bytes} bytes`, `${((Date.now() - started) / 1000).toFixed(1)}s`)
+      return { success: true, ticket, bytes }
     } catch (e) {
-      log('영수증 인쇄 실패', ticket, e.message)
+      log('영수증 인쇄 실패', ticket, receiptLabel(), e.message)
       return { success: false, ticket, error: '인쇄 실패: ' + e.message }
     }
   })
   printQueue = job.catch(() => {})
-  return job
+  return Promise.race([job, new Promise((r) => setTimeout(() => r({ success: true, ticket, pending: true }), PRINT_ANSWER_MS))])
 })
 
 ipcMain.handle('kiosk:check-pin', (_e, pin) => Boolean(config.adminPin) && String(pin) === String(config.adminPin))
@@ -725,12 +866,13 @@ app.whenReady().then(async () => {
 
   startBridge()
   if (isKioskUrl) {
-    receiptPrinter = await findReceiptPrinter().catch(() => '')
-    log('영수증 프린터', receiptPrinter ? `${receiptPrinter} (${receiptDots()}dot)` : '없음 — 결과는 휴대폰 QR')
+    receipt = await findReceiptPrinter().catch(() => null)
+    log('영수증 프린터', receipt ? `${receiptLabel()} (${receiptDots()}dot${receipt.cached ? ' · 지난번 찾은 포트' : ''})` : '아직 없음 — COM 포트를 찾아 봅니다(없으면 휴대폰 QR)')
   }
 
   globalShortcut.register('Control+Shift+F12', () => quitApp('비상 단축키'))
   createWindow()
+  if (isKioskUrl) setTimeout(() => void verifySerialInBackground().catch((e) => log('시리얼 프린터 찾기 실패:', e.message)), 4000)
 
   setInterval(() => void checkAppUpdate(15000), APP_UPDATE_EVERY_MS)
   setInterval(() => void checkDeploy(), DEPLOY_CHECK_EVERY_MS)

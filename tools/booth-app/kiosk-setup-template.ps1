@@ -147,6 +147,8 @@ $config = [ordered]@{
   receiptPrinter = ''
   receiptDots = 0
   receiptThreshold = 170
+  receiptPort = ''
+  receiptBaud = 0
 }
 if (Test-Path $configPath) {
   try {
@@ -159,6 +161,8 @@ if (Test-Path $configPath) {
     if ($old.receiptPrinter) { $config.receiptPrinter = [string]$old.receiptPrinter }
     if ($old.receiptDots) { $config.receiptDots = [int]$old.receiptDots }
     if ($old.receiptThreshold) { $config.receiptThreshold = [int]$old.receiptThreshold }
+    if ($old.receiptPort) { $config.receiptPort = [string]$old.receiptPort }
+    if ($old.receiptBaud) { $config.receiptBaud = [int]$old.receiptBaud }
   } catch {}
 }
 [IO.File]::WriteAllText($configPath, ($config | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
@@ -205,10 +209,47 @@ if ($receipt) {
   Remove-Item -Force -ErrorAction SilentlyContinue $testFile
   Say '  안 나오면: 프린터 전원 · 용지 · USB 를 보고, 프린터 드라이버를 깐 뒤 이 파일을 다시 실행하세요.'
   Say "  글자가 잘리거나 밀리면 $configPath 의 receiptDots 를 576(80mm) 또는 384(58mm) 로 적으세요."
-} elseif ($want -ne 'none') {
-  Write-Host '  영수증 프린터를 못 찾았습니다 → 결과는 휴대폰 QR 로 줍니다.' -ForegroundColor Yellow
-  Say '  프린터가 있는데 못 찾았다면: 드라이버를 깔거나, 위 목록의 이름을'
-  Say "  $configPath 의 receiptPrinter 에 적고 앱을 다시 켜세요."
+} elseif ($want -ne 'none' -and [string]$config.receiptPort -ne 'none') {
+  # 키오스크 내장 영수증 프린터는 보통 윈도우 프린터가 아니라 COM 포트에 바로 붙어 있다 — 포트마다 상태 요청으로 찾는다
+  Say '  윈도우 프린터 중에는 없습니다 → COM 포트에서 찾습니다(포트마다 몇 초)…'
+  $probeArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$AppDir\serial-probe.ps1")
+  if ([string]$config.receiptPort -match '^COM\d+$') { $probeArgs += @('-Ports', [string]$config.receiptPort) }
+  $probe = @()
+  $eap = $ErrorActionPreference
+  try { $ErrorActionPreference = 'Continue'; $probe = @(& powershell @probeArgs 2>$null) } catch {} finally { $ErrorActionPreference = $eap }
+  foreach ($l in $probe) {
+    if ($l -like 'port|*') { $f = $l.Split('|'); Say "  · $($f[1])  $($f[2])" }
+    elseif ($l -like 'busy|*') { $f = $l.Split('|', 3); Say "  · $($f[1]) 다른 프로그램이 쓰는 중 — 건너뜀" }
+  }
+  $found = $probe | Where-Object { $_ -like 'found|*' } | Select-Object -First 1
+  if ($found) {
+    $f = $found.Split('|')
+    $port = $f[1]; $baud = [int]$f[2]
+    Write-Host "  영수증 프린터: $port ($baud bps)" -ForegroundColor Green
+    [IO.File]::WriteAllText("$Dst\receipt-serial.json", (@{ port = $port; baud = $baud; at = (Get-Date).ToString('s') } | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding $false))
+    try {
+      $ascii = [Text.Encoding]::ASCII
+      $bytes = [byte[]](
+        @(0x1b, 0x40, 0x1b, 0x61, 0x01, 0x1d, 0x21, 0x11) +
+        $ascii.GetBytes("ACSCENT KIOSK`n") +
+        @(0x1d, 0x21, 0x00) +
+        $ascii.GetBytes("PRINTER OK`n`n$port $baud`n$(Get-Date -Format 'yyyy-MM-dd HH:mm')`n") +
+        @(0x1b, 0x64, 0x07, 0x1d, 0x56, 0x42, 0x00)
+      )
+      $sp = New-Object IO.Ports.SerialPort $port, $baud, 'None', 8, 'One'
+      $sp.Handshake = 'XOnXOff'
+      $sp.WriteTimeout = 5000
+      $sp.Open()
+      try { $sp.Write($bytes, 0, $bytes.Length); Start-Sleep -Milliseconds 800 } finally { $sp.Close() }
+      Say '  시험 인쇄를 보냈습니다 — 종이에 「ACSCENT KIOSK / PRINTER OK」 가 나오는지 보세요'
+    } catch {
+      Write-Host "  시험 인쇄 실패: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+  } else {
+    Write-Host '  영수증 프린터를 못 찾았습니다 → 결과는 휴대폰 QR 로 줍니다.' -ForegroundColor Yellow
+    Say '  프린터 전원 · 용지(덮개)를 확인하고 이 파일을 다시 실행하세요.'
+    Say "  포트를 알면 $configPath 의 receiptPort 에 'COM1' 처럼, 속도는 receiptBaud 에 적고 앱을 다시 켜세요."
+  }
 }
 
 # ── 4-2) 웹캠
