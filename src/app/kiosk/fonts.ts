@@ -9,7 +9,7 @@ import './hanja-font.css'
 
 export const notoSansJP = Noto_Sans_JP({
   subsets: ['latin'],
-  weight: ['400', '500', '700', '800'],
+  weight: 'variable', // 가변 한 벌 — 고정 굵기 여럿이면 Google 이 /l/font?kit=…&skey= 쿼리 URL 을 줘 Turbopack 빌드가 깨진다(2026-12-13 SC · JP)
   variable: '--font-noto-jp',
   display: 'swap',
   preload: false,
@@ -17,7 +17,7 @@ export const notoSansJP = Noto_Sans_JP({
 
 export const notoSansSC = Noto_Sans_SC({
   subsets: ['latin'],
-  weight: ['400', '500', '700', '800'],
+  weight: 'variable', // 가변 한 벌 — 고정 굵기 여럿이면 Google 이 /l/font?kit=…&skey= 쿼리 URL 을 줘 Turbopack 빌드가 깨진다(2026-12-13 SC · JP)
   variable: '--font-noto-sc',
   display: 'swap',
   preload: false,
