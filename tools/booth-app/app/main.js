@@ -14,10 +14,10 @@
  *   - 자동 업데이트(updater.js): 켤 때마다 앱 새 버전을 확인해 있으면 깔고 다시 켠다 · 화면(웹)은 캐시를 비우고 새로 받는다.
  *     켜져 있는 동안은 30분마다 앱 새 버전, 10분마다 웹 새 배포를 보고 손님이 없을 때(5분 동안 입력 없음) 적용한다.
  *     배포: node tools/booth-app/publish.mjs → git push(main)
- *   - 키오스크 모드(appUrl 이 /kiosk): 키오스크 웹이 찾는 window.kiosk 를 건다(preload.js) — 프린터 없이 결과는 휴대폰 QR,
- *     발권 번호는 그날 0001 부터(exe 옆 ticket.json). 화면 배율 'fit' = 설계 560×996 이 다 들어가게. 설치: ACSCENT-Kiosk-Setup.cmd
+ *   - 키오스크 모드(appUrl 이 /kiosk): 키오스크 웹이 찾는 window.kiosk 를 건다(preload.js) — 영수증(감열) 프린터가 있으면
+ *     영수증 PNG 를 ESC/POS 래스터로 바꿔 RAW 로 보내고(raw-print.ps1), 없으면 결과는 휴대폰 QR. 발권 번호는 그날 0001 부터(exe 옆 ticket.json). 화면 배율 'fit' = 설계 560×996 이 다 들어가게. 설치: ACSCENT-Kiosk-Setup.cmd
  */
-const { app, BrowserWindow, ipcMain, globalShortcut, session, screen, powerMonitor } = require('electron')
+const { app, BrowserWindow, ipcMain, globalShortcut, session, screen, powerMonitor, nativeImage } = require('electron')
 const updater = require('./updater')
 const { execFile, fork } = require('child_process')
 const os = require('os')
@@ -62,6 +62,12 @@ const DEFAULTS = {
   defaultMode: '',
   /** 키오스크 웹 관리자 PIN 을 인터넷 없이 확인할 때(앱 종료용) — 비우면 그 확인은 하지 않는다 */
   adminPin: '',
+  /** 키오스크 영수증(감열) 프린터 — '' = 켤 때 윈도우 프린터 중에서 찾기, 'none' = 쓰지 않음(QR), 그 밖 = 프린터 이름 */
+  receiptPrinter: '',
+  /** 헤드 도트 폭 — 0 = 이름에 58 이 있으면 384(58mm), 아니면 576(80mm). 영수증 원판(512)보다 넓으면 가운데 정렬 · 좁으면 줄인다 */
+  receiptDots: 0,
+  /** 흑백 나누는 밝기(0~255) — 낮출수록 연하게, 올릴수록 진하게 */
+  receiptThreshold: 170,
 }
 const clampZoom = (z) => Math.min(2, Math.max(1, Number(z) || 1))
 /** 키오스크 화면 설계 크기 — 모든 키오스크 프로그램이 CSS 560×996 으로 짜여 있다(안드로이드 앱과 같은 셈) */
@@ -466,10 +472,10 @@ ipcMain.handle('booth:reload', () => {
 // ── 키오스크 웹이 부르는 기능 (preload.js 의 window.kiosk — 키오스크 주소에서만 건다)
 const TICKET_PATH = path.join(EXE_DIR, 'ticket.json')
 ipcMain.on('kiosk:bootstrap', (event) => {
-  event.returnValue = { version: app.getVersion(), defaultMode: config.defaultMode || '' }
+  event.returnValue = { version: app.getVersion(), defaultMode: config.defaultMode || '', hasPrinter: Boolean(receiptPrinter) }
 })
 /** 발권 번호 — 그날 0001 부터. 직원이 손님 휴대폰(QR 결과)의 번호를 보고 조향한다(안드로이드 앱과 같다) */
-ipcMain.handle('kiosk:next-ticket', () => {
+function nextTicket() {
   const d = new Date(Date.now() + 9 * 3600e3)
   const today = d.toISOString().slice(0, 10)
   let n = 1
@@ -484,8 +490,119 @@ ipcMain.handle('kiosk:next-ticket', () => {
   } catch (e) {
     log('발권 번호 저장 실패:', e.message)
   }
-  return { success: true, ticket: String(n).padStart(4, '0') }
+  return String(n).padStart(4, '0')
+}
+ipcMain.handle('kiosk:next-ticket', () => ({ success: true, ticket: nextTicket() }))
+// ── 영수증(감열) 프린터
+let receiptPrinter = ''
+/** 윈도우 프린터 중 영수증 프린터 고르기 — 이름 · 드라이버에 감열 · POS 기종 이름이 들어간 것(가상 프린터 제외) */
+const RECEIPT_RE = /pos|receipt|thermal|영수증|감열|tm-|tm[0-9]|srp|bixolon|빅솔론|sewoo|세우|hwasung|화성|hmk|80\s?mm|58\s?mm|rongta|xprinter|xp-|star tsp|tsp1|citizen|ct-s|sam4s|ellix|gp-|zj-|epson tm/i
+const VIRTUAL_RE = /pdf|xps|onenote|fax|팩스|microsoft|send to|anydesk|teamviewer/i
+function listPrinters() {
+  return new Promise((resolve) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; @(Get-CimInstance Win32_Printer | Select-Object Name,DriverName,PortName,WorkOffline,Default) | ConvertTo-Json -Compress'],
+      { windowsHide: true, timeout: 15000 },
+      (error, stdout) => {
+        if (error) return resolve([])
+        try {
+          const v = JSON.parse(String(stdout || '[]').trim() || '[]')
+          resolve(Array.isArray(v) ? v : [v])
+        } catch {
+          resolve([])
+        }
+      }
+    )
+  })
+}
+async function findReceiptPrinter() {
+  const want = String(config.receiptPrinter || '').trim()
+  if (want.toLowerCase() === 'none' || process.platform !== 'win32') return ''
+  const printers = await listPrinters()
+  log('프린터 목록', printers.map((p) => `${p.Name} [${p.DriverName} · ${p.PortName}]`))
+  if (want) {
+    const hit = printers.find((p) => p.Name === want) || printers.find((p) => String(p.Name).toLowerCase().includes(want.toLowerCase()))
+    if (!hit) log('설정한 영수증 프린터가 없음:', want)
+    return hit ? hit.Name : ''
+  }
+  const candidates = printers.filter((p) => !VIRTUAL_RE.test(`${p.Name} ${p.DriverName}`) && RECEIPT_RE.test(`${p.Name} ${p.DriverName}`))
+  // USB 에 꽂힌 것 · 기본 프린터 · 오프라인 아닌 것 순
+  candidates.sort((a, b) => (/usb/i.test(b.PortName) - /usb/i.test(a.PortName)) || (b.Default - a.Default) || (a.WorkOffline - b.WorkOffline))
+  return candidates[0] ? candidates[0].Name : ''
+}
+const receiptDots = () => Number(config.receiptDots) || (/58/.test(receiptPrinter) ? 384 : 576)
+
+/** PNG → ESC/POS(GS v 0 래스터, 128줄씩) + 피드 · 부분 절단. 원판이 헤드보다 넓으면 줄이고, 좁으면 가운데 정렬 */
+function receiptToEscPos(png) {
+  const dots = receiptDots()
+  let img = nativeImage.createFromBuffer(png)
+  if (img.isEmpty()) throw new Error('영수증 그림을 읽지 못함')
+  if (img.getSize().width > dots) img = img.resize({ width: dots, quality: 'best' })
+  const { width, height } = img.getSize()
+  const px = img.toBitmap() // BGRA
+  const left = Math.floor((dots - width) / 2)
+  const bytesPerRow = Math.ceil(dots / 8)
+  const threshold = Number(config.receiptThreshold) || 170
+  const BAND = 128
+  const chunks = [Buffer.from([0x1b, 0x40]), Buffer.from([0x1b, 0x61, 0x00])]
+  for (let top = 0; top < height; top += BAND) {
+    const rows = Math.min(BAND, height - top)
+    const band = Buffer.alloc(bytesPerRow * rows)
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = ((top + y) * width + x) * 4
+        const a = px[i + 3] / 255
+        // 투명은 흰 종이로
+        const lum = (0.114 * px[i] + 0.587 * px[i + 1] + 0.299 * px[i + 2]) * a + 255 * (1 - a)
+        if (lum < threshold) band[y * bytesPerRow + ((x + left) >> 3)] |= 0x80 >> ((x + left) & 7)
+      }
+    }
+    chunks.push(Buffer.from([0x1d, 0x76, 0x30, 0x00, bytesPerRow & 0xff, bytesPerRow >> 8, rows & 0xff, rows >> 8]), band)
+  }
+  chunks.push(Buffer.from('\n\n\n\n'), Buffer.from([0x1d, 0x56, 0x42, 0x00]))
+  return Buffer.concat(chunks)
+}
+
+function sendRaw(bytes) {
+  const file = path.join(os.tmpdir(), `acscent-receipt-${Date.now()}.bin`)
+  fs.writeFileSync(file, bytes)
+  return new Promise((resolve, reject) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'raw-print.ps1'), '-Printer', receiptPrinter, '-File', file],
+      { windowsHide: true, timeout: 60000 },
+      (error, stdout, stderr) => {
+        fs.unlink(file, () => {})
+        if (!error && /^sent\|/m.test(String(stdout))) return resolve()
+        reject(new Error((String(stderr || '') + String(stdout || '') || (error && error.message) || '').trim().slice(0, 300)))
+      }
+    )
+  })
+}
+
+let printQueue = Promise.resolve()
+ipcMain.handle('kiosk:print', (_e, data) => {
+  const job = printQueue.then(async () => {
+    if (!receiptPrinter) return { success: false, error: '영수증 프린터가 없습니다' }
+    const b64 = String((data && data.receiptImageBase64) || '').replace(/^data:image\/\w+;base64,/, '')
+    if (!b64) return { success: false, error: '영수증 그림이 없습니다' }
+    const ticket = data && /^\d{4,}$/.test(String(data.ticket || '')) ? String(data.ticket) : nextTicket()
+    const started = Date.now()
+    try {
+      const bytes = receiptToEscPos(Buffer.from(b64, 'base64'))
+      await sendRaw(bytes)
+      log('영수증 인쇄', ticket, `${bytes.length} bytes`, `${((Date.now() - started) / 1000).toFixed(1)}s`, receiptPrinter)
+      return { success: true, ticket, bytes: bytes.length }
+    } catch (e) {
+      log('영수증 인쇄 실패', ticket, e.message)
+      return { success: false, ticket, error: '인쇄 실패: ' + e.message }
+    }
+  })
+  printQueue = job.catch(() => {})
+  return job
 })
+
 ipcMain.handle('kiosk:check-pin', (_e, pin) => Boolean(config.adminPin) && String(pin) === String(config.adminPin))
 ipcMain.handle('kiosk:quit', () => {
   setTimeout(() => quitApp('키오스크 관리자 종료'), 150)
@@ -515,6 +632,10 @@ app.whenReady().then(async () => {
   if (update && (await installAndRelaunch(update, '켤 때'))) return
 
   startBridge()
+  if (isKioskUrl) {
+    receiptPrinter = await findReceiptPrinter().catch(() => '')
+    log('영수증 프린터', receiptPrinter ? `${receiptPrinter} (${receiptDots()}dot)` : '없음 — 결과는 휴대폰 QR')
+  }
 
   globalShortcut.register('Control+Shift+F12', () => quitApp('비상 단축키'))
   createWindow()

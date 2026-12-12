@@ -14,10 +14,10 @@ contextBridge.exposeInMainWorld('boothShell', {
 })
 
 // 키오스크 웹(/kiosk…)에서만 — 키오스크 웹이 찾는 window.kiosk(src/lib/kiosk/kiosk-bridge.ts 의 계약).
-// 이 윈도우 키오스크에는 영수증 프린터가 없다고 보고 결과는 휴대폰 QR 로 준다(안드로이드 키오스크 앱과 같다).
+// 영수증(감열) 프린터가 있으면 인쇄(main.js 가 켤 때 찾는다), 없으면 결과는 휴대폰 QR(안드로이드 키오스크 앱과 같다).
 // isElectron = "매장 기기 앱 안" — DEMO 워터마크가 걷히고 관리자 창의 앱 종료가 이 앱을 끈다.
 if (/^\/kiosk(\/|$)/.test(location.pathname)) {
-  let boot = { version: '', defaultMode: '' }
+  let boot = { version: '', defaultMode: '', hasPrinter: false }
   try {
     boot = ipcRenderer.sendSync('kiosk:bootstrap') || boot
   } catch {
@@ -27,13 +27,13 @@ if (/^\/kiosk(\/|$)/.test(location.pathname)) {
     isElectron: true,
     locked: true,
     autoPrint: false,
-    hasPrinter: false,
+    hasPrinter: Boolean(boot.hasPrinter),
     receiptMode: 'image',
     receiptDetail: 'full',
-    receiptDelivery: 'qr',
+    receiptDelivery: boot.hasPrinter ? undefined : 'qr',
     defaultMode: boot.defaultMode || undefined,
     version: `windows-${boot.version || '?'}`,
-    printReceipt: async () => ({ success: false, error: '이 기기에는 프린터가 없습니다' }),
+    printReceipt: (data) => ipcRenderer.invoke('kiosk:print', data),
     nextTicket: () => ipcRenderer.invoke('kiosk:next-ticket'),
     saveResult: async () => ({ success: true }),
     quitApp: () => ipcRenderer.invoke('kiosk:quit'),

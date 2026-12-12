@@ -4,7 +4,8 @@
 # 설치 파일 안에는 앱 코드가 없다 — 다 웹에서 받는다. 그래서 이 파일은 한 번 만들면 앱이 바뀌어도 그대로 쓴다.
 #   1) Electron 런타임(GitHub, 약 110MB) — 이미 깔려 있으면 건너뜀
 #   2) 앱 코드 — 우리 사이트의 latest.json(포토부스 앱과 같은 배포)을 받아, 이 파일에 든 공개 키로 서명 확인 뒤 깐다
-#   3) config.json — 시작 주소 /kiosk · 화면 배율 fit · 카메라 브리지 끔 (다시 돌려도 기기에서 바꾼 배율 · 기본 모드 · PIN 은 그대로)
+#   3) config.json — 시작 주소 /kiosk · 화면 배율 fit · 카메라 브리지 끔 (다시 돌려도 기기에서 바꾼 배율 · 기본 모드 · PIN · 프린터 설정은 그대로)
+#   3-1) 영수증(감열) 프린터 찾기 · 시험 인쇄 한 장 — 없으면 결과는 휴대폰 QR (앱도 켤 때마다 다시 찾는다)
 #   4) 바탕화면 · 시작프로그램 바로가기(윈도우에 로그인하면 바로 키오스크) · 절전 끄기 → 앱 켜기
 # 그 뒤로는 앱이 스스로 업데이트한다(켤 때 · 30분마다 앱, 10분마다 웹 — 손님이 없을 때).
 $ErrorActionPreference = 'Stop'
@@ -142,6 +143,9 @@ $config = [ordered]@{
   autoUpdate = $true
   defaultMode = ''
   adminPin = ''
+  receiptPrinter = ''
+  receiptDots = 0
+  receiptThreshold = 170
 }
 if (Test-Path $configPath) {
   try {
@@ -151,11 +155,60 @@ if (Test-Path $configPath) {
     if ($old.adminPin) { $config.adminPin = [string]$old.adminPin }
     if ($null -ne $old.kiosk) { $config.kiosk = [bool]$old.kiosk }
     if ($null -ne $old.autoUpdate) { $config.autoUpdate = [bool]$old.autoUpdate }
+    if ($old.receiptPrinter) { $config.receiptPrinter = [string]$old.receiptPrinter }
+    if ($old.receiptDots) { $config.receiptDots = [int]$old.receiptDots }
+    if ($old.receiptThreshold) { $config.receiptThreshold = [int]$old.receiptThreshold }
   } catch {}
 }
 [IO.File]::WriteAllText($configPath, ($config | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
 Say "  $configPath"
 Say "  시작 주소 $($config.appUrl) · 화면 배율 $($config.zoomFactor)"
+
+# ── 4-1) 영수증(감열) 프린터 — 앱(main.js findReceiptPrinter)과 같은 기준으로 찾아 보여 주고 시험 인쇄
+Step '영수증 프린터'
+$receiptRe = 'pos|receipt|thermal|영수증|감열|tm-|tm[0-9]|srp|bixolon|빅솔론|sewoo|세우|hwasung|화성|hmk|80\s?mm|58\s?mm|rongta|xprinter|xp-|star tsp|tsp1|citizen|ct-s|sam4s|ellix|gp-|zj-|epson tm'
+$virtualRe = 'pdf|xps|onenote|fax|팩스|microsoft|send to|anydesk|teamviewer'
+$printers = @(Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue)
+foreach ($pr in $printers) { Say "  · $($pr.Name)  [$($pr.DriverName) · $($pr.PortName)]" }
+$want = [string]$config.receiptPrinter
+$receipt = $null
+if ($want -eq 'none') {
+  Say '  설정이 none — 영수증을 뽑지 않고 휴대폰 QR 로 줍니다'
+} elseif ($want) {
+  $receipt = $printers | Where-Object { $_.Name -eq $want -or $_.Name -like "*$want*" } | Select-Object -First 1
+  if (-not $receipt) { Write-Host "  설정한 프린터($want)가 없습니다" -ForegroundColor Yellow }
+} else {
+  $receipt = $printers | Where-Object { "$($_.Name) $($_.DriverName)" -match $receiptRe -and "$($_.Name) $($_.DriverName)" -notmatch $virtualRe } |
+    Sort-Object @{ e = { $_.PortName -match 'usb' }; Descending = $true }, @{ e = { $_.Default }; Descending = $true } | Select-Object -First 1
+}
+if ($receipt) {
+  Write-Host "  영수증 프린터: $($receipt.Name)" -ForegroundColor Green
+  # 시험 인쇄 — 영문 몇 줄 + 자르기 (ESC @ · 가운데 · 두 배 글자 · 피드 · 부분 절단)
+  $ascii = [Text.Encoding]::ASCII
+  $bytes = [byte[]](
+    @(0x1b, 0x40, 0x1b, 0x61, 0x01, 0x1d, 0x21, 0x11) +
+    $ascii.GetBytes("ACSCENT KIOSK`n") +
+    @(0x1d, 0x21, 0x00) +
+    $ascii.GetBytes("PRINTER OK`n`n$($receipt.Name)`n$(Get-Date -Format 'yyyy-MM-dd HH:mm')`n`n`n`n") +
+    @(0x1d, 0x56, 0x42, 0x00)
+  )
+  $testFile = Join-Path $env:TEMP 'acscent-printer-test.bin'
+  [IO.File]::WriteAllBytes($testFile, $bytes)
+  try {
+    $out = & powershell -NoProfile -ExecutionPolicy Bypass -File "$AppDir\raw-print.ps1" -Printer $receipt.Name -File $testFile 2>&1
+    if ("$out" -match 'sent\|') { Say '  시험 인쇄를 보냈습니다 — 종이에 「ACSCENT KIOSK / PRINTER OK」 가 나오는지 보세요' }
+    else { Write-Host "  시험 인쇄 실패: $out" -ForegroundColor Yellow }
+  } catch {
+    Write-Host "  시험 인쇄 실패: $($_.Exception.Message)" -ForegroundColor Yellow
+  }
+  Remove-Item -Force -ErrorAction SilentlyContinue $testFile
+  Say '  안 나오면: 프린터 전원 · 용지 · USB 를 보고, 프린터 드라이버를 깐 뒤 이 파일을 다시 실행하세요.'
+  Say "  글자가 잘리거나 밀리면 $configPath 의 receiptDots 를 576(80mm) 또는 384(58mm) 로 적으세요."
+} elseif ($want -ne 'none') {
+  Write-Host '  영수증 프린터를 못 찾았습니다 → 결과는 휴대폰 QR 로 줍니다.' -ForegroundColor Yellow
+  Say '  프린터가 있는데 못 찾았다면: 드라이버를 깔거나, 위 목록의 이름을'
+  Say "  $configPath 의 receiptPrinter 에 적고 앱을 다시 켜세요."
+}
 
 # ── 5) 바로가기 — 바탕화면 · 시작프로그램(로그인하면 바로 키오스크)
 # WScript.Shell 은 한글 경로(OneDrive「바탕 화면」 등)에 저장하지 못한다 → 영문 경로인 앱 폴더에 만들고 옮긴다.
