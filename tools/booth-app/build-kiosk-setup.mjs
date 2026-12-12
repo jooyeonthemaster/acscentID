@@ -65,3 +65,36 @@ for (const dir of [path.join(here, 'release'), path.join(here, '../../public/boo
   fs.writeFileSync(path.join(dir, 'ACSCENT-Kiosk-Setup.cmd'), out, 'utf8')
 }
 console.log(`ACSCENT-Kiosk-Setup.cmd  ${(out.length / 1024).toFixed(0)} KB  (앱 ${MIN_APP_VERSION}~ 를 웹에서 받음, Electron ${ELECTRON_VERSION})`)
+
+// 영수증 프린터 진단 · 속도 시험(ACSCENT-Printer-Test.cmd) — 키오스크에서 더블클릭, 결과를 클립보드로 복사해 보내 준다. 늘 창을 남긴다(pause).
+const testBody = fs.readFileSync(path.join(here, 'printer-test-template.ps1'), 'utf8').replace('__BUILT_AT__', builtAt)
+if (/__[A-Z_]+__/.test(testBody)) throw new Error('채우지 못한 자리: ' + testBody.match(/__[A-Z_]+__/)[0])
+const testHead = [
+  '@echo off',
+  'setlocal',
+  'chcp 65001 >nul',
+  'title ACSCENT Printer Test',
+  'set "ACS_SELF=%~f0"',
+  `powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:ACS_SELF,[Text.Encoding]::UTF8); $i=$t.IndexOf('#'+'==PS=='); & ([ScriptBlock]::Create($t.Substring($i)))"`,
+  'echo.',
+  'pause',
+  'exit /b',
+  '',
+]
+const testPs = [
+  '#==PS==',
+  'try {',
+  testBody,
+  '} catch {',
+  "  Write-Host ''",
+  '  Write-Host "  진단 실패: $($_.Exception.Message)" -ForegroundColor Red',
+  "  Write-Host '  이 창을 사진으로 찍어 보내 주세요.'",
+  '}',
+  '',
+]
+if (/[^\x00-\x7f]/.test(testHead.join('\n'))) throw new Error('cmd 앞부분에 ASCII 아닌 글자')
+const testOut = [...testHead, ...testPs].join('\n').replace(/\r?\n/g, '\r\n')
+for (const dir of [path.join(here, 'release'), path.join(here, '../../public/booth-app')]) {
+  fs.writeFileSync(path.join(dir, 'ACSCENT-Printer-Test.cmd'), testOut, 'utf8')
+}
+console.log(`ACSCENT-Printer-Test.cmd  ${(testOut.length / 1024).toFixed(0)} KB  (영수증 프린터 진단 · 속도 시험)`)
