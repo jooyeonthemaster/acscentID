@@ -5,6 +5,7 @@
 // 그 모드면 화면 디자인(클래식·레트로·맥) 설정과 상관없이 프로그램 전용 화면(src/app/booth/programs)이 뜬다.
 
 import { PROGRAMS, type ProgramId } from './programs/catalog'
+import { JIMFF_MODE } from './jimff/mode'
 
 /** 대기 화면(WELCOME 창) 문구 — 부스 화면은 한국어라, 외국인 손님이 많은 행사 모드는 영어를 한 줄 곁들인다 */
 export interface BoothAttract {
@@ -133,6 +134,23 @@ export const BOOTH_MODES: BoothMode[] = [
       robot: true,
     }
   }),
+  // SBS 예능 「시대침착」 로봇 쇼(2026-12-12) — 로비에서 관상 · 손금 · 아이돌 · 시대여행 넷 중 하나를 고르는 로봇판(src/app/booth/robot-show). BoothScreen 이 따로 싣는다
+  {
+    id: ROBOT_SHOW_MODE,
+    label: 'SBS 로봇 쇼 · 관상 · 손금 · 아이돌 · 시대여행',
+    note: '로비에서 넷 중 고름 · 로봇 얼굴 · 녹음 목소리 · 결과 한 장(약 2분 읽기)',
+    brandLine: 'ROBOT SHOW',
+    storeEvents: false,
+  },
+  // 제천국제음악영화제(JIMFF) 겨울 홍보부스 「JIMFFLEX」(2026-12-23 ~ 2027-01-30 · 제천) — 무대 포토부스: 리모컨 버튼 하나로 네 컷 자동 촬영 · 4×6 인화 · QR.
+  // AI 없음. BoothScreen 이 따로 싣는다(src/app/booth/jimff/JimffApp.tsx). 설정은 그 화면의 운영자 화면(F2)
+  {
+    id: JIMFF_MODE,
+    label: 'JIMFFLEX 포토부스',
+    note: '제천국제음악영화제 겨울 홍보부스 · 리모컨 자동 촬영 1~4컷 · 4×6 인화 · QR',
+    brandLine: 'JIMFFLEX · JIMFF 2026 WINTER',
+    storeEvents: false,
+  },
   // 주거복지대전(2026-12-16 · 양재 aT센터) 로봇 부스 — 사주 대신 HOME FIT! 주거 처방(발주처 요청 2026-12-01). 행사장 부스에서 '이 부스만'으로 고른다. docs/housing-policy-booth.md
   ...PROGRAMS.filter((p) => p.kind === 'policy' || p.kind === 'family' || p.kind === 'tojeong').map((p): BoothMode => ({
     id: p.id,
