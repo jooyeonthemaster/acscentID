@@ -1,0 +1,198 @@
+# AC'SCENT 키오스크 앱 설치(윈도우) — ACSCENT-Kiosk-Setup.cmd 의 PowerShell 부분.
+# build-kiosk-setup.mjs 가 __자리__ 를 채우고 .cmd 앞부분을 붙인다. 이 파일을 직접 돌리지 않는다.
+#
+# 설치 파일 안에는 앱 코드가 없다 — 다 웹에서 받는다. 그래서 이 파일은 한 번 만들면 앱이 바뀌어도 그대로 쓴다.
+#   1) Electron 런타임(GitHub, 약 110MB) — 이미 깔려 있으면 건너뜀
+#   2) 앱 코드 — 우리 사이트의 latest.json(포토부스 앱과 같은 배포)을 받아, 이 파일에 든 공개 키로 서명 확인 뒤 깐다
+#   3) config.json — 시작 주소 /kiosk · 화면 배율 fit · 카메라 브리지 끔 (다시 돌려도 기기에서 바꾼 배율 · 기본 모드 · PIN 은 그대로)
+#   4) 바탕화면 · 시작프로그램 바로가기(윈도우에 로그인하면 바로 키오스크) · 절전 끄기 → 앱 켜기
+# 그 뒤로는 앱이 스스로 업데이트한다(켤 때 · 30분마다 앱, 10분마다 웹 — 손님이 없을 때).
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$Site = 'https://www.acscent.co.kr'
+$AppUrl = "$Site/kiosk"
+$UpdateUrl = "$Site/booth-app/latest.json"
+$Dst = 'C:\ACSCENT-Kiosk'
+$ExeName = 'ACSCENT-Kiosk.exe'
+$ElectronVersion = '__ELECTRON_VERSION__'
+$MinAppVersion = '__MIN_APP_VERSION__'
+$PublicKey = '__PUBLIC_KEY__'
+
+function Say($msg) { Write-Host $msg }
+function Step($msg) { Write-Host ''; Write-Host "== $msg" -ForegroundColor Cyan }
+function Fetch($url, $out) {
+  for ($i = 1; $i -le 3; $i++) {
+    try {
+      Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $out -Headers @{ 'Cache-Control' = 'no-cache'; 'Pragma' = 'no-cache' }
+      return
+    } catch {
+      if ($i -eq 3) { throw "받기 실패 — $url ($($_.Exception.Message))" }
+      Say "  다시 받는 중… ($i/3)"
+      Start-Sleep -Seconds 3
+    }
+  }
+}
+
+Write-Host ''
+Write-Host "  AC'SCENT 키오스크 앱 설치 (__BUILT_AT__)" -ForegroundColor Yellow
+Write-Host "  설치 위치: $Dst"
+Write-Host "  시작 주소: $AppUrl"
+
+# ── 0) 인터넷
+Step '인터넷 확인'
+try {
+  Invoke-WebRequest -UseBasicParsing -Uri $UpdateUrl -Method Head -TimeoutSec 15 | Out-Null
+  Say '  연결됨'
+} catch {
+  throw "우리 사이트($Site)에 연결할 수 없습니다. 와이파이 · 랜선을 확인하고 다시 실행하세요."
+}
+
+# ── 1) 실행 중인 키오스크 앱 끄기
+Step '실행 중인 키오스크 앱 정리'
+Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -eq [IO.Path]::GetFileNameWithoutExtension($ExeName) } | ForEach-Object {
+  Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+  Say "  끔: $($_.ProcessName) ($($_.Id))"
+}
+Start-Sleep -Seconds 2
+New-Item -ItemType Directory -Force -Path $Dst | Out-Null
+
+# ── 2) Electron 런타임
+if (Test-Path "$Dst\$ExeName") {
+  Step '런타임 — 예전에 깐 것을 그대로 씁니다'
+} else {
+  Step "런타임 받기 — Electron $ElectronVersion (약 110MB, 몇 분 걸립니다)"
+  $zip = Join-Path $env:TEMP "electron-v$ElectronVersion-win32-x64.zip"
+  Fetch "https://github.com/electron/electron/releases/download/v$ElectronVersion/electron-v$ElectronVersion-win32-x64.zip" $zip
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $tmp = Join-Path $env:TEMP "acscent-electron-$([guid]::NewGuid().ToString('N'))"
+  [IO.Compression.ZipFile]::ExtractToDirectory($zip, $tmp)
+  robocopy $tmp $Dst /E /NFL /NDL /NJH /NJS /NP | Out-Null
+  if ($LASTEXITCODE -ge 8) { throw "Electron 복사 실패 (robocopy $LASTEXITCODE)" }
+  Move-Item -Force "$Dst\electron.exe" "$Dst\$ExeName"
+  Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $tmp, $zip
+  Say '  완료'
+}
+if (-not (Test-Path "$Dst\$ExeName")) { throw "실행 파일이 없습니다: $Dst\$ExeName" }
+# Electron 기본 앱이 끼지 않게 (resources\app 폴더만 쓴다)
+Remove-Item -Force -ErrorAction SilentlyContinue "$Dst\resources\app.asar", "$Dst\resources\default_app.asar"
+
+# ── 3) 앱 코드 — 웹에서 받아 서명 · sha256 확인 뒤 깐다 (확인은 방금 깐 Electron 의 Node 로)
+Step '앱 코드 받기'
+$work = Join-Path $env:TEMP "acscent-kiosk-$([guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory -Force -Path $work | Out-Null
+$latestFile = Join-Path $work 'latest.json'
+Fetch "$($UpdateUrl)?t=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" $latestFile
+$latest = [IO.File]::ReadAllText($latestFile, [Text.Encoding]::UTF8) | ConvertFrom-Json
+$info = $latest.payload | ConvertFrom-Json
+Say "  최신 버전 $($info.version)"
+$bundleFile = Join-Path $work 'bundle.json'
+Fetch "$Site$($info.bundle)" $bundleFile
+
+$verify = @'
+const crypto = require('crypto'), fs = require('fs'), path = require('path')
+const [latestFile, bundleFile, appDir, pub, minVersion, resultFile] = process.argv.slice(2)
+const done = (msg, code) => { fs.writeFileSync(resultFile, msg); process.exit(code) }
+try {
+  const latest = JSON.parse(fs.readFileSync(latestFile, 'utf8').replace(/^\uFEFF/, ''))
+  const key = crypto.createPublicKey({ key: Buffer.from(pub, 'base64'), format: 'der', type: 'spki' })
+  if (!crypto.verify(null, Buffer.from(latest.payload, 'utf8'), key, Buffer.from(latest.signature, 'base64'))) done('서명이 맞지 않습니다 — 받지 않습니다', 2)
+  const info = JSON.parse(latest.payload)
+  const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0 }
+  if (cmp(info.version, minVersion) < 0) done(`사이트의 앱(${info.version})이 키오스크 모드(${minVersion}~)보다 예전 것입니다`, 3)
+  const buf = fs.readFileSync(bundleFile)
+  if (crypto.createHash('sha256').update(buf).digest('hex') !== info.sha256) done('받은 묶음의 sha256 이 다릅니다 — 받기가 끊겼을 수 있습니다', 4)
+  const bundle = JSON.parse(buf.toString('utf8'))
+  if (bundle.version !== info.version || !bundle.files || !bundle.files['main.js']) done('묶음 내용이 다릅니다', 5)
+  fs.mkdirSync(appDir, { recursive: true })
+  for (const [name, b64] of Object.entries(bundle.files)) {
+    if (!/^[A-Za-z0-9._-]+$/.test(name) || name.startsWith('.')) done(`이상한 파일 이름: ${name}`, 6)
+    fs.writeFileSync(path.join(appDir, name), Buffer.from(b64, 'base64'))
+  }
+  done('OK ' + info.version, 0)
+} catch (e) {
+  done('확인 실패: ' + e.message, 9)
+}
+'@
+$verifyFile = Join-Path $work 'verify.js'
+$resultFile = Join-Path $work 'result.txt'
+[IO.File]::WriteAllText($verifyFile, $verify, (New-Object Text.UTF8Encoding $false))
+$AppDir = "$Dst\resources\app"
+$env:ELECTRON_RUN_AS_NODE = '1'
+try {
+  $p = Start-Process -FilePath "$Dst\$ExeName" -ArgumentList @("`"$verifyFile`"", "`"$latestFile`"", "`"$bundleFile`"", "`"$AppDir`"", $PublicKey, $MinAppVersion, "`"$resultFile`"") -Wait -PassThru -WindowStyle Hidden
+} finally {
+  Remove-Item Env:\ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+}
+$result = if (Test-Path $resultFile) { [IO.File]::ReadAllText($resultFile, [Text.Encoding]::UTF8) } else { "확인 프로그램이 돌지 않았습니다 (종료 코드 $($p.ExitCode))" }
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $work
+if ($result -notmatch '^OK ') { throw "앱 코드 설치 실패: $result" }
+Say "  앱 $($result.Substring(3)) 설치 — 서명 확인됨"
+
+# ── 4) 설정 — 시작 주소는 늘 운영 키오스크. 이미 있으면 화면 배율 · 기본 모드 · PIN · 업데이트 켬/끔은 그대로
+Step '설정'
+$configPath = "$Dst\config.json"
+$config = [ordered]@{
+  appUrl = $AppUrl
+  kiosk = $true
+  zoomFactor = 'fit'
+  cameraBridge = $false
+  autoUpdate = $true
+  defaultMode = ''
+  adminPin = ''
+}
+if (Test-Path $configPath) {
+  try {
+    $old = [IO.File]::ReadAllText($configPath, [Text.Encoding]::UTF8).TrimStart([char]0xFEFF) | ConvertFrom-Json
+    if ($old.zoomFactor) { $config.zoomFactor = $old.zoomFactor }
+    if ($old.defaultMode) { $config.defaultMode = [string]$old.defaultMode }
+    if ($old.adminPin) { $config.adminPin = [string]$old.adminPin }
+    if ($null -ne $old.kiosk) { $config.kiosk = [bool]$old.kiosk }
+    if ($null -ne $old.autoUpdate) { $config.autoUpdate = [bool]$old.autoUpdate }
+  } catch {}
+}
+[IO.File]::WriteAllText($configPath, ($config | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+Say "  $configPath"
+Say "  시작 주소 $($config.appUrl) · 화면 배율 $($config.zoomFactor)"
+
+# ── 5) 바로가기 — 바탕화면 · 시작프로그램(로그인하면 바로 키오스크)
+# WScript.Shell 은 한글 경로(OneDrive「바탕 화면」 등)에 저장하지 못한다 → 영문 경로인 앱 폴더에 만들고 옮긴다.
+Step '바로가기'
+function Make-Shortcut($folder, $label) {
+  try {
+    if (-not $folder) { throw '폴더를 모릅니다' }
+    New-Item -ItemType Directory -Force -Path $folder | Out-Null
+    $tmpLnk = Join-Path $Dst 'acscent-kiosk-shortcut.lnk'
+    $shell = New-Object -ComObject WScript.Shell
+    $lnk = $shell.CreateShortcut($tmpLnk)
+    $lnk.TargetPath = "$Dst\$ExeName"
+    $lnk.WorkingDirectory = $Dst
+    $lnk.IconLocation = "$AppDir\booth.ico,0"
+    $lnk.Description = "ACSCENT Kiosk"
+    $lnk.Save()
+    Move-Item -Force -LiteralPath $tmpLnk -Destination (Join-Path $folder "AC'SCENT 키오스크.lnk")
+    Say "  $label 에 「AC'SCENT 키오스크」"
+  } catch {
+    Write-Host "  $label 바로가기를 못 만들었습니다 ($($_.Exception.Message))" -ForegroundColor Yellow
+  }
+}
+Make-Shortcut ([Environment]::GetFolderPath('Desktop')) '바탕화면'
+Make-Shortcut ([Environment]::GetFolderPath('Startup')) '시작프로그램'
+
+# ── 6) 절전 · 화면 꺼짐 끄기 (전원 연결 상태)
+Step '절전 끄기'
+foreach ($arg in @('monitor-timeout-ac 0', 'standby-timeout-ac 0', 'hibernate-timeout-ac 0', 'disk-timeout-ac 0')) {
+  try { & powercfg /change $arg.Split(' ') 2>$null | Out-Null } catch {}
+}
+Say '  화면 꺼짐 · 절전 · 최대 절전: 안 함'
+
+$size = [math]::Round(((Get-ChildItem $Dst -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
+Write-Host ''
+Write-Host "  설치 완료 — $Dst ($size MB)" -ForegroundColor Green
+Write-Host '  앱 업데이트는 이제 스스로 합니다(켤 때 · 손님 없을 때). 이 파일을 다시 돌릴 일은 없습니다.'
+Write-Host '  끄기: 화면 관리자 창의 「앱 종료」 또는 Ctrl+Shift+F12'
+Write-Host ''
+Say '  키오스크 앱을 켭니다…'
+Start-Process -FilePath "$Dst\$ExeName" -WorkingDirectory $Dst

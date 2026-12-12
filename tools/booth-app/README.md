@@ -17,6 +17,18 @@ node tools/booth-app/build-installer.mjs   # → tools/booth-app/release/ACSCENT
 - 다시 실행해도 된다 — 프린터 · 용지 · 화면 배율 · 전체 화면 설정은 그대로, 시작 주소는 운영 부스로.
 - 끄기: 관리자 창의 「앱 종료」 또는 Ctrl+Shift+F12.
 
+## 윈도우 키오스크로 깔기 (/kiosk · 프린터 없음 · 결과는 휴대폰 QR)
+
+같은 앱을 키오스크 화면용으로 깐다. 설치 파일에 앱 코드가 없고 기기가 웹에서 받으므로, 한 번 만든 파일을 계속 쓴다.
+
+- 키오스크에서 `https://www.acscent.co.kr/booth-app/ACSCENT-Kiosk-Setup.cmd` 를 받거나(USB 로 옮겨도 된다) 더블클릭.
+- 하는 일: Electron(GitHub) · 앱 코드(`/booth-app/latest.json`, 서명 확인)를 받아 `C:\ACSCENT-Kiosk` 에 깔고,
+  config 는 `appUrl …/kiosk` · `zoomFactor "fit"`(설계 560×996 이 화면에 다 들어가게) · `cameraBridge false`.
+  바탕화면 · 시작프로그램 바로가기, 절전 · 화면 꺼짐 끄기, 끝나면 앱을 켠다. 다시 돌려도 기기 설정은 그대로.
+- 앱은 키오스크 주소에서만 `window.kiosk` 를 건다(preload.js): 매장 기기로 보여 DEMO 워터마크가 없고, 결과는 QR, 발권 번호는 그날 0001 부터(`ticket.json`).
+- config 로 기기마다: `defaultMode`(이 기기 기본 체험 모드) · `adminPin`(인터넷 없을 때 관리자 PIN 확인) · `zoomFactor`(숫자로 고정).
+- 설치 파일은 `node tools/booth-app/build-kiosk-setup.mjs`(publish.mjs 가 같이 돌린다). 키오스크 모드가 든 앱은 1.1.3 부터.
+
 ## 자동 업데이트 (그 뒤로는 PC 에 손대지 않는다)
 
 - **켤 때마다**: 화면(웹) 캐시를 비워 최신 배포로 열고, 앱 새 버전이 있으면 받아서 깔고 다시 켠다(인터넷이 없으면 8초 안에 넘어간다).

@@ -60,6 +60,8 @@ fs.writeFileSync(path.join(OUT, 'latest.json'), JSON.stringify({ payload, signat
 
 // 설치 파일도 같은 버전으로
 execFileSync(process.execPath, [path.join(here, 'build-installer.mjs')], { stdio: 'inherit' })
+// 윈도우 키오스크 설치 파일(웹에서 받아 까는 것)도 — 공개 키 · 최소 버전이 들어 있다
+execFileSync(process.execPath, [path.join(here, 'build-kiosk-setup.mjs')], { stdio: 'inherit' })
 
 console.log(`v${version} 준비 완료 → public/booth-app/ (${(bundle.length / 1024).toFixed(0)} KB)`)
 console.log('이제 git add tools/booth-app tools/booth-camera-bridge public/booth-app && git commit && git push')

@@ -14,6 +14,8 @@
  *   - 자동 업데이트(updater.js): 켤 때마다 앱 새 버전을 확인해 있으면 깔고 다시 켠다 · 화면(웹)은 캐시를 비우고 새로 받는다.
  *     켜져 있는 동안은 30분마다 앱 새 버전, 10분마다 웹 새 배포를 보고 손님이 없을 때(5분 동안 입력 없음) 적용한다.
  *     배포: node tools/booth-app/publish.mjs → git push(main)
+ *   - 키오스크 모드(appUrl 이 /kiosk): 키오스크 웹이 찾는 window.kiosk 를 건다(preload.js) — 프린터 없이 결과는 휴대폰 QR,
+ *     발권 번호는 그날 0001 부터(exe 옆 ticket.json). 화면 배율 'fit' = 설계 560×996 이 다 들어가게. 설치: ACSCENT-Kiosk-Setup.cmd
  */
 const { app, BrowserWindow, ipcMain, globalShortcut, session, screen, powerMonitor } = require('electron')
 const updater = require('./updater')
@@ -54,8 +56,22 @@ const DEFAULTS = {
   /** 앱 자동 업데이트 — false 면 끈다(현장 시험용) */
   autoUpdate: true,
   updateUrl: updater.DEFAULT_UPDATE_URL,
+  /** 캐논 DSLR 브리지 — 카메라 없는 키오스크는 false */
+  cameraBridge: true,
+  /** 키오스크 모드에서 이 기기가 기본으로 도는 체험 모드(관리자 창에서 따로 고르지 않았을 때) — 비우면 매장 기본 */
+  defaultMode: '',
+  /** 키오스크 웹 관리자 PIN 을 인터넷 없이 확인할 때(앱 종료용) — 비우면 그 확인은 하지 않는다 */
+  adminPin: '',
 }
 const clampZoom = (z) => Math.min(2, Math.max(1, Number(z) || 1))
+/** 키오스크 화면 설계 크기 — 모든 키오스크 프로그램이 CSS 560×996 으로 짜여 있다(안드로이드 앱과 같은 셈) */
+const KIOSK_DESIGN = { w: 560, h: 996 }
+/** 'fit' = 설계 크기가 화면에 잘림 없이 다 들어가는 배율(내림 — 올리면 딱 맞춘 화면 아래가 잘린다) */
+function zoomFor(z) {
+  if (z !== 'fit') return clampZoom(z)
+  const { width, height } = screen.getPrimaryDisplay().size
+  return Math.max(0.5, Math.min(4, Math.floor(Math.min(width / KIOSK_DESIGN.w, height / KIOSK_DESIGN.h) * 100) / 100))
+}
 
 function readConfig() {
   try {
@@ -65,7 +81,16 @@ function readConfig() {
   }
 }
 const config = readConfig()
-config.zoomFactor = clampZoom(config.zoomFactor)
+if (config.zoomFactor !== 'fit') config.zoomFactor = clampZoom(config.zoomFactor)
+/** 화면에 실제로 거는 배율 — 'fit' 은 화면 크기를 알아야 해서 앱이 준비된 뒤 정한다 */
+let zoom = 1
+const isKioskUrl = (() => {
+  try {
+    return /^\/kiosk(\/|$)/.test(new URL(config.appUrl).pathname)
+  } catch {
+    return false
+  }
+})()
 
 /** 관리자 팝업에서 바꾼 값을 exe 옆 config.json 에 남긴다 (다른 키는 보존) */
 function saveConfig(patch) {
@@ -88,7 +113,7 @@ let bridgeProc = null
 let bridgeRestarts = 0
 
 function startBridge() {
-  if (quitting || bridgeProc || !fs.existsSync(BRIDGE_SCRIPT)) return
+  if (quitting || bridgeProc || config.cameraBridge === false || !fs.existsSync(BRIDGE_SCRIPT)) return
   bridgeProc = fork(BRIDGE_SCRIPT, [], {
     execPath: process.execPath,
     env: {
@@ -281,7 +306,7 @@ function createWindow() {
       nodeIntegration: false,
       spellcheck: false,
       backgroundThrottling: false,
-      zoomFactor: config.zoomFactor,
+      zoomFactor: zoom,
     },
   })
   win.once('ready-to-show', () => {
@@ -292,7 +317,7 @@ function createWindow() {
 
   const wc = win.webContents
   // 배율은 페이지마다 다시 건다 (크로미움은 사이트별로 기억해 새 로드 때 되돌아갈 수 있다)
-  wc.on('dom-ready', () => wc.setZoomFactor(config.zoomFactor))
+  wc.on('dom-ready', () => wc.setZoomFactor(zoom))
   // 터치 두 손가락 확대 금지 (키오스크)
   wc.on('did-finish-load', () => {
     wc.setVisualZoomLevelLimits(1, 1).catch(() => {})
@@ -330,11 +355,12 @@ ipcMain.handle('booth:info', () => ({
   version: app.getVersion(),
   appUrl: config.appUrl,
   printerName: config.printerName || null,
-  zoomFactor: config.zoomFactor,
+  zoomFactor: zoom,
 }))
 
 ipcMain.handle('booth:set-zoom', (event, factor) => {
   const zoomFactor = clampZoom(factor)
+  zoom = zoomFactor
   event.sender.setZoomFactor(zoomFactor)
   try {
     saveConfig({ zoomFactor })
@@ -437,8 +463,38 @@ ipcMain.handle('booth:reload', () => {
   return { ok: true }
 })
 
+// ── 키오스크 웹이 부르는 기능 (preload.js 의 window.kiosk — 키오스크 주소에서만 건다)
+const TICKET_PATH = path.join(EXE_DIR, 'ticket.json')
+ipcMain.on('kiosk:bootstrap', (event) => {
+  event.returnValue = { version: app.getVersion(), defaultMode: config.defaultMode || '' }
+})
+/** 발권 번호 — 그날 0001 부터. 직원이 손님 휴대폰(QR 결과)의 번호를 보고 조향한다(안드로이드 앱과 같다) */
+ipcMain.handle('kiosk:next-ticket', () => {
+  const d = new Date(Date.now() + 9 * 3600e3)
+  const today = d.toISOString().slice(0, 10)
+  let n = 1
+  try {
+    const t = JSON.parse(fs.readFileSync(TICKET_PATH, 'utf8'))
+    if (t.day === today) n = (Number(t.no) || 0) + 1
+  } catch {
+    /* 처음 */
+  }
+  try {
+    fs.writeFileSync(TICKET_PATH, JSON.stringify({ day: today, no: n }))
+  } catch (e) {
+    log('발권 번호 저장 실패:', e.message)
+  }
+  return { success: true, ticket: String(n).padStart(4, '0') }
+})
+ipcMain.handle('kiosk:check-pin', (_e, pin) => Boolean(config.adminPin) && String(pin) === String(config.adminPin))
+ipcMain.handle('kiosk:quit', () => {
+  setTimeout(() => quitApp('키오스크 관리자 종료'), 150)
+  return { ok: true }
+})
+
 app.whenReady().then(async () => {
-  log('시작', { appUrl: config.appUrl, kiosk: config.kiosk, exe: process.execPath })
+  zoom = zoomFor(config.zoomFactor)
+  log('시작', { appUrl: config.appUrl, kiosk: config.kiosk, zoom, kioskBridge: isKioskUrl, exe: process.execPath })
 
   // 매장망에 프록시는 없다 — 윈도우 프록시 자동 검색(WPAD)이 요청마다 끼어들지 않게
   await session.defaultSession.setProxy({ mode: 'direct' })
