@@ -6,6 +6,7 @@
 #   2) 앱 코드 — 우리 사이트의 latest.json(포토부스 앱과 같은 배포)을 받아, 이 파일에 든 공개 키로 서명 확인 뒤 깐다
 #   3) config.json — 시작 주소 /kiosk · 화면 배율 fit · 카메라 브리지 끔 (다시 돌려도 기기에서 바꾼 배율 · 기본 모드 · PIN · 프린터 설정은 그대로)
 #   3-1) 영수증(감열) 프린터 찾기 · 시험 인쇄 한 장 — 없으면 결과는 휴대폰 QR (앱도 켤 때마다 다시 찾는다)
+#   3-2) 웹캠 — 장치가 보이는지, 윈도우 카메라 권한(이 사용자 · 데스크톱 앱)이 꺼져 있으면 켠다. 앱도 켤 때마다 한 번 열어 보고 안 되면 DirectShow 로 바꾼다
 #   4) 바탕화면 · 시작프로그램 바로가기(윈도우에 로그인하면 바로 키오스크) · 절전 끄기 → 앱 켜기
 # 그 뒤로는 앱이 스스로 업데이트한다(켤 때 · 30분마다 앱, 10분마다 웹 — 손님이 없을 때).
 $ErrorActionPreference = 'Stop'
@@ -209,6 +210,35 @@ if ($receipt) {
   Say '  프린터가 있는데 못 찾았다면: 드라이버를 깔거나, 위 목록의 이름을'
   Say "  $configPath 의 receiptPrinter 에 적고 앱을 다시 켜세요."
 }
+
+# ── 4-2) 웹캠
+Step '웹캠'
+$cams = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.Class -in @('Camera', 'Image') })
+if ($cams.Count -gt 0) {
+  foreach ($c in $cams) { Say "  · $($c.FriendlyName)  [$($c.Status)]" }
+  if ($cams | Where-Object { $_.Status -ne 'OK' }) { Write-Host '  상태가 OK 가 아닌 카메라가 있습니다 — USB 를 다시 꽂거나 다른 포트에 꽂아 보세요.' -ForegroundColor Yellow }
+} else {
+  Write-Host '  웹캠이 보이지 않습니다 — USB 를 다시 꽂거나 다른 포트에 꽂은 뒤 이 파일을 다시 실행하세요.' -ForegroundColor Yellow
+}
+$consent = 'Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam'
+$machine = (Get-ItemProperty -ErrorAction SilentlyContinue "HKLM:\$consent").Value
+if ($machine -eq 'Deny') {
+  Write-Host '  윈도우 「카메라 액세스」가 기기 전체에서 꺼져 있습니다.' -ForegroundColor Yellow
+  Write-Host '  관리자 계정으로 설정 → 개인 정보 및 보안 → 카메라 → 「카메라 액세스」를 켜 주세요.' -ForegroundColor Yellow
+}
+foreach ($k in @("HKCU:\$consent", "HKCU:\$consent\NonPackaged")) {
+  try {
+    if (-not (Test-Path $k)) { New-Item -Path $k | Out-Null }
+    if ((Get-ItemProperty -ErrorAction SilentlyContinue $k).Value -ne 'Allow') {
+      Set-ItemProperty -Path $k -Name Value -Value 'Allow' -Type String
+      Say "  카메라 권한 켬 ($(Split-Path $k -Leaf))"
+    }
+  } catch {
+    Write-Host "  카메라 권한을 바꾸지 못했습니다: $($_.Exception.Message)" -ForegroundColor Yellow
+  }
+}
+Say '  윈도우 카메라 권한: 앱 · 데스크톱 앱 허용'
+Say '  다른 프로그램(기기 회사 프로그램 · 카메라 앱 · 화상회의)이 웹캠을 잡고 있으면 키오스크가 못 엽니다 — 꺼 두세요.'
 
 # ── 5) 바로가기 — 바탕화면 · 시작프로그램(로그인하면 바로 키오스크)
 # WScript.Shell 은 한글 경로(OneDrive「바탕 화면」 등)에 저장하지 못한다 → 영문 경로인 앱 폴더에 만들고 옮긴다.

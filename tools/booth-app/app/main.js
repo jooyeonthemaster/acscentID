@@ -68,6 +68,11 @@ const DEFAULTS = {
   receiptDots: 0,
   /** 흑백 나누는 밝기(0~255) — 낮출수록 연하게, 올릴수록 진하게 */
   receiptThreshold: 170,
+  /** 웹캠을 여는 윈도우 방식 — '' = 크로미움 기본(Media Foundation), 'directshow' = 예전 방식.
+   *  키오스크에서 켤 때 웹캠을 한 번 열어 보고, 기본 방식으로 안 열리면 앱이 스스로 'directshow' 로 바꿔 다시 켠다(cameraProbe) */
+  cameraBackend: '',
+  /** 키오스크에서 켤 때 웹캠 점검(장치 목록 · 한 번 열어 보기 → booth.log) — false 면 안 한다 */
+  cameraProbe: true,
 }
 const clampZoom = (z) => Math.min(2, Math.max(1, Number(z) || 1))
 /** 키오스크 화면 설계 크기 — 모든 키오스크 프로그램이 CSS 560×996 으로 짜여 있다(안드로이드 앱과 같은 셈) */
@@ -184,7 +189,14 @@ app.commandLine.appendSwitch('disable-background-timer-throttling')
 app.commandLine.appendSwitch('disable-renderer-backgrounding')
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 // 부스 웹 → localhost 카메라 브리지 요청에 권한 프롬프트가 뜨지 않게
-app.commandLine.appendSwitch('disable-features', 'LocalNetworkAccessChecks')
+// (disable-features 는 한 번에 모아 건다 — 두 번 걸면 앞의 것이 덮인다)
+const disabledFeatures = ['LocalNetworkAccessChecks']
+if (config.cameraBackend === 'directshow') {
+  // 일부 USB 웹캠은 Media Foundation 으로는 안 열리고 DirectShow 로만 열린다
+  disabledFeatures.push('MediaFoundationVideoCapture')
+  app.commandLine.appendSwitch('force-directshow')
+}
+app.commandLine.appendSwitch('disable-features', disabledFeatures.join(','))
 
 let win = null
 let quitting = false
@@ -294,6 +306,82 @@ function applyWhenIdle() {
   }
 }
 
+// ── 웹캠 점검 (키오스크) — 켤 때 한 번. 장치 목록 · 윈도우 카메라 권한 · 실제로 한 번 열어 보기를 booth.log 에 남기고,
+// 크로미움 기본 방식(Media Foundation)으로 안 열리면 DirectShow 로 바꿔 다시 켠다(한 번만). 그래도 안 되면 기본으로 되돌린다.
+let cameraProbed = false
+const CAM_CONSENT = 'Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\webcam'
+function regValue(key) {
+  return new Promise((resolve) => {
+    execFile('reg', ['query', key, '/v', 'Value'], { windowsHide: true, timeout: 8000 }, (error, stdout) => {
+      resolve(error ? '' : ((String(stdout).match(/Value\s+REG_SZ\s+(\S+)/) || [])[1] || ''))
+    })
+  })
+}
+/** 윈도우 개인정보 → 카메라 — 이 사용자의 「앱 · 데스크톱 앱 카메라 액세스」가 꺼져 있으면 켠다(이 키오스크 앱의 카메라라서). 기기 전체(HKLM)는 관리자만 → 로그로 */
+async function ensureCameraConsent() {
+  if (process.platform !== 'win32') return
+  const machine = await regValue(`HKLM\\${CAM_CONSENT}`)
+  const user = await regValue(`HKCU\\${CAM_CONSENT}`)
+  const desktop = await regValue(`HKCU\\${CAM_CONSENT}\\NonPackaged`)
+  log('윈도우 카메라 권한', { 기기: machine || '(없음)', 사용자: user || '(없음)', 데스크톱앱: desktop || '(없음)' })
+  if (machine === 'Deny') log('⚠ 기기 전체 카메라 액세스가 꺼져 있음 — 관리자 계정으로 설정 → 개인정보 → 카메라 → 「카메라 액세스」 켜기')
+  for (const [key, cur] of [[`HKCU\\${CAM_CONSENT}`, user], [`HKCU\\${CAM_CONSENT}\\NonPackaged`, desktop]]) {
+    if (cur !== 'Deny') continue
+    await new Promise((resolve) => execFile('reg', ['add', key, '/v', 'Value', '/t', 'REG_SZ', '/d', 'Allow', '/f'], { windowsHide: true, timeout: 8000 }, (e) => {
+      log(e ? `카메라 권한 켜기 실패 ${key}: ${e.message}` : `카메라 권한 켬 ${key}`)
+      resolve()
+    }))
+  }
+}
+async function probeCamera(wc) {
+  if (wc.isDestroyed()) return
+  await ensureCameraConsent().catch((e) => log('카메라 권한 확인 실패:', e.message))
+  let r
+  try {
+    r = await wc.executeJavaScript(`(async () => {
+      const r = {}
+      try { r.devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput').map((d) => d.label || '(이름 없음)') } catch (e) { r.devices = 'ERR ' + e.name }
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+        const t = s.getVideoTracks()[0], st = t ? t.getSettings() : {}
+        r.ok = (t ? t.label : '?') + ' ' + st.width + 'x' + st.height
+        s.getTracks().forEach((x) => x.stop())
+        try { r.devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput').map((d) => d.label || '(이름 없음)') } catch {}
+      } catch (e) { r.error = e.name + ': ' + e.message }
+      return r
+    })()`)
+  } catch (e) {
+    log('웹캠 점검 실패:', e.message)
+    return
+  }
+  const backend = config.cameraBackend === 'directshow' ? 'DirectShow' : 'Media Foundation'
+  log('웹캠 점검', backend, r)
+  if (r.ok) return
+  if (Array.isArray(r.devices) && r.devices.length === 0) {
+    log('⚠ 웹캠이 안 보임 — USB 를 다시 꽂거나 다른 포트로, 장치 관리자에서 카메라 · 이미징 장치를 확인')
+    return
+  }
+  if (/NotAllowed|Permission|SecurityError/i.test(r.error || '')) {
+    log('⚠ 윈도우가 카메라를 막음 — 설정 → 개인정보 → 카메라 → 「카메라 액세스」 · 「데스크톱 앱이 카메라에 액세스하도록 허용」 켜기')
+    return
+  }
+  if (config.cameraBackend !== 'directshow' && !config.cameraBackendTried) {
+    log('웹캠이 기본 방식으로 안 열림 → DirectShow 로 바꿔 다시 켭니다')
+    saveConfig({ cameraBackend: 'directshow', cameraBackendTried: true })
+    quitting = true
+    globalShortcut.unregisterAll()
+    app.relaunch()
+    app.exit(0)
+    return
+  }
+  if (config.cameraBackend === 'directshow') {
+    log('⚠ DirectShow 로도 웹캠이 안 열림 — 기본 방식으로 되돌립니다(다른 프로그램이 카메라를 쓰고 있는지 확인)')
+    saveConfig({ cameraBackend: '' })
+  } else {
+    log('⚠ 웹캠이 안 열림 — 다른 프로그램이 카메라를 쓰고 있는지 확인')
+  }
+}
+
 function createWindow() {
   const { width, height } = screen.getPrimaryDisplay().bounds
   win = new BrowserWindow({
@@ -335,6 +423,10 @@ function createWindow() {
         loadedDeploy = id || ''
       })
       .catch(() => {})
+    if (isKioskUrl && !cameraProbed && config.cameraProbe !== false) {
+      cameraProbed = true
+      setTimeout(() => void probeCamera(wc), 1500)
+    }
   })
   wc.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
     // -3 = 사용자가 취소(다른 페이지로 이동) — 실패가 아니다

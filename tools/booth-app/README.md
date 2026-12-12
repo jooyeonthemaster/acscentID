@@ -29,6 +29,8 @@ node tools/booth-app/build-installer.mjs   # → tools/booth-app/release/ACSCENT
 - 영수증(감열) 프린터: 앱이 켤 때 윈도우 프린터 중 POS · 감열 기종 이름(HMK · SRP · TM- · XP- · 80mm …)을 찾아, 있으면 결과 화면에서 영수증을 바로 뽑는다
   (영수증 PNG → ESC/POS 래스터 → `raw-print.ps1` 로 RAW 전송 · 부분 절단). 없으면 결과는 휴대폰 QR. 설치 파일이 찾은 프린터로 시험 인쇄를 한 장 뽑는다.
   config `receiptPrinter`(''=자동 · 'none'=끔 · 이름) · `receiptDots`(0=자동 576, 이름에 58 이면 384) · `receiptThreshold`(170, 올리면 진하게). 로그는 booth.log 「영수증 인쇄」.
+- 웹캠: 키오스크 웹은 DSLR 을 찾지 않고 브라우저 웹캠(getUserMedia)만 쓴다. 앱이 켤 때 한 번 열어 보고 booth.log 「웹캠 점검」에 장치 · 결과를 남긴다.
+  윈도우 카메라 권한(이 사용자 · 데스크톱 앱)이 꺼져 있으면 켜고, 기본 방식(Media Foundation)으로 안 열리면 `cameraBackend: "directshow"` 로 바꿔 한 번 다시 켠다.
 - config 로 기기마다: `defaultMode`(이 기기 기본 체험 모드) · `adminPin`(인터넷 없을 때 관리자 PIN 확인) · `zoomFactor`(숫자로 고정).
 - 설치 파일은 `node tools/booth-app/build-kiosk-setup.mjs`(publish.mjs 가 같이 돌린다). 키오스크 모드가 든 앱은 1.1.3, 영수증 인쇄는 1.1.4 부터.
 
