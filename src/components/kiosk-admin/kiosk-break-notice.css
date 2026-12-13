@@ -147,33 +147,6 @@
   font-weight: 600;
   letter-spacing: 0.08em;
 }
-.kbreak-admin {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-width: 100px;
-  min-height: 48px;
-  margin: 0;
-  padding: 10px 16px;
-  border: 1px solid #d1d2d6;
-  border-radius: 999px;
-  background: #ffffff80;
-  color: #535971;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-.kbreak-admin:focus-visible {
-  outline: 3px solid var(--kbreak-accent);
-  outline-offset: 4px;
-}
-.kbreak-admin:active {
-  background: #fff;
-}
 .kbreak-screen-body {
   display: grid;
   flex: 1 0 auto;

@@ -1018,18 +1018,6 @@
 }
 
 /* 우측 상단 관리자 핫스팟 (Electron 셸에서만 의미) */
-.ksk-exit-hotspot {
-  position: absolute;
-  /* 관리자 창 — 우측 상단 모서리(2026-10-09, 예전엔 우측 하단). 바로 아래에 언어 버튼이 있어
-     겹치지 않게 모서리 위쪽의 얇은 띠로 둔다(언어 버튼은 화면 위에서 36px 아래부터) */
-  top: 0;
-  right: 0;
-  width: 96px;
-  height: 36px;
-  z-index: 50;
-  opacity: 0;
-}
-
 /* ── 프로그램 선택 ────────────────────────── */
 .ksk-programs {
   display: flex;
@@ -1567,27 +1555,6 @@
 /* 관리자 창은 테마와 무관한 공용 창이다 — src/components/kiosk-admin (kiosk-admin.css). 여기에는 여는 자리만 둔다. */
 
 /* 우측 상단 숨김 관리자 영역 */
-.ksk-exit-hotspot {
-  position: absolute;
-  /* 관리자 창 — 우측 상단 모서리(2026-10-09, 예전엔 우측 하단). 바로 아래에 언어 버튼이 있어
-     겹치지 않게 모서리 위쪽의 얇은 띠로 둔다(언어 버튼은 화면 위에서 36px 아래부터) */
-  top: 0;
-  right: 0;
-  width: 96px;
-  height: 36px;
-  z-index: 70;
-  border: 0;
-  background: transparent;
-  opacity: 0;
-  cursor: default;
-}
-.ksk-exit-hotspot:focus-visible {
-  opacity: 1;
-  outline: 3px solid var(--ink);
-  outline-offset: -6px;
-  border-radius: 14px;
-}
-
 /* 세로가 조금 짧은 세로 화면(안드로이드 키오스크 560×895 등, 2026-11-21) — 매장 키오스크(560×996)보다 100px 남짓 짧아
    첫 화면 [화면을 터치해 시작하기] 단추가 아래로 잘렸다(SAJU! 107px). 제목 · 카드를 조금씩 줄여 한 화면에 */
 /* 포스터 제목(SAJU!)은 폭(cqw)으로 커진다 — 화면이 매장 키오스크보다 넓으면(안드로이드 622×996) 제목이 커져 시작 단추를 밀어냈다.

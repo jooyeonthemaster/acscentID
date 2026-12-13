@@ -1,7 +1,7 @@
 'use client'
 
 import { useId } from 'react'
-import { Clock3, Coffee, DoorClosed, LockKeyhole } from 'lucide-react'
+import { Clock3, Coffee, DoorClosed } from 'lucide-react'
 import { CLOSED_NOTICE, DEFAULT_BREAK_NOTICE, type KioskBreakNotice } from '@/lib/kiosk/break-notice'
 import { useFocusTrap } from './admin-ui'
 import './kiosk-break-notice.css'
@@ -33,7 +33,7 @@ export function BreakNoticeCard({ notice, preview = false, titleId, messageId }:
   )
 }
 
-export function KioskBreakNoticeView({ notice, onAdmin }: { notice: KioskBreakNotice; onAdmin: () => void }) {
+export function KioskBreakNoticeView({ notice }: { notice: KioskBreakNotice }) {
   const id = useId()
   const { ref, onKeyDown } = useFocusTrap<HTMLDivElement>(notice.active)
   if (!notice.active) return null
@@ -56,9 +56,6 @@ export function KioskBreakNoticeView({ notice, onAdmin }: { notice: KioskBreakNo
     >
       <header className="kbreak-screen-head">
         <span className="kbreak-screen-label">운영 안내</span>
-        <button type="button" className="kbreak-admin" onClick={onAdmin}>
-          <LockKeyhole size={17} strokeWidth={1.8} aria-hidden="true" />관리자
-        </button>
       </header>
       <main className="kbreak-screen-body">
         <BreakNoticeCard notice={notice} titleId={`${id}-title`} messageId={`${id}-message`} />

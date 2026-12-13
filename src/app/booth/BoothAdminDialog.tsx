@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { PixelIcon, RETRO_FONT_CLASS, RetroWindow } from '@/components/retro'
 import { macFontVars } from '@/components/mac/theme'
 import { ScreenDesignContext } from '@/components/mac/design-context'
+import { errorStatus, errorText } from '@/components/kiosk-admin/admin-ui'
 import { useQuitConfirm } from '@/components/screen/QuitConfirm'
 import { KIOSK_FONT_CLASS } from '@/app/kiosk/fonts'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
@@ -70,6 +71,23 @@ export function BoothAdminDialog({ screen, design, onClose, standalone = false }
     return () => { requests.current += 1 }
   }, [refresh])
 
+  /** 앱 종료 — 부스 앱(exe)은 카메라를 놓고 꺼진다. 브라우저는 스스로 닫을 수 없는 경우가 많다 */
+  const quitBooth = useCallback(async () => {
+    const shell = getBoothShell()
+    if (shell) {
+      setExitNotice('카메라 연결을 풀고 종료합니다')
+      await shell.quit().catch(() => {})
+      return
+    }
+    window.close()
+    window.setTimeout(
+      () => setExitNotice('브라우저에서는 여기서 닫을 수 없어요. 키보드 Alt+F4 로 닫아주세요'),
+      400
+    )
+  }, [])
+  // 앱 종료는 한 번 더 묻는다(QuitConfirm)
+  const [askQuit, quitConfirmNode] = useQuitConfirm(quitBooth)
+
   /** 비밀번호 키패드 — 터치 부스엔 물리 키보드가 없다. 6자리가 차면 바로 확인 */
   const pressKey = useCallback(async (key: string) => {
     if (unlocking) return
@@ -82,7 +100,18 @@ export function BoothAdminDialog({ screen, design, onClose, standalone = false }
     setPassword('')
     setUnlocking(true)
     const requestId = ++authRequest.current
+    // 서버에 닿지 못하면 기기(부스 앱)가 기억한 비밀번호로 확인하고 앱 종료만 연다. 처리했으면 true
+    const offline = async () => {
+      const result = await getBoothShell()?.checkPin?.(next).catch(() => null)
+      if (!result) return false
+      if (requestId !== authRequest.current) return true
+      if (result.ok) { setPasswordError('인터넷이 끊겨 지금은 앱 종료만 할 수 있어요'); askQuit() }
+      else setPasswordError(result.waitSec ? `입력이 너무 많았어요. ${result.waitSec}초 뒤에 다시 눌러 주세요` : '비밀번호가 올바르지 않습니다')
+      return true
+    }
     try {
+      // 끊긴 게 확실하면 서버 응답(최대 12초)을 기다리지 않는다
+      if (navigator.onLine === false && (await offline())) return
       const ok = await unlock(next)
       if (requestId !== authRequest.current) return
       if (ok) {
@@ -96,13 +125,16 @@ export function BoothAdminDialog({ screen, design, onClose, standalone = false }
         setPasswordError('비밀번호가 올바르지 않습니다')
       }
     } catch (cause) {
+      if (requestId !== authRequest.current) return
+      // 429 = 서버가 잠시 막은 것 — 인터넷은 된다
+      if (errorStatus(cause) !== 429 && (await offline())) return
       if (requestId === authRequest.current) {
-        setPasswordError(cause instanceof Error ? cause.message : '관리자 인증에 실패했습니다. 연결을 확인해주세요.')
+        setPasswordError(errorText(cause, '관리자 인증에 실패했습니다. 연결을 확인해주세요.'))
       }
     } finally {
       if (requestId === authRequest.current) setUnlocking(false)
     }
-  }, [password, unlocking, unlock])
+  }, [password, unlocking, unlock, askQuit])
 
   // 키보드가 꽂혀 있으면 숫자키로도 입력
   useEffect(() => {
@@ -149,23 +181,6 @@ export function BoothAdminDialog({ screen, design, onClose, standalone = false }
     const result = await shell.setZoom(factor).catch(() => null)
     if (result?.ok) setScreenZoom(result.zoomFactor)
   }, [])
-
-  /** 앱 종료 — 부스 앱(exe)은 카메라를 놓고 꺼진다. 브라우저는 스스로 닫을 수 없는 경우가 많다 */
-  const quitBooth = useCallback(async () => {
-    const shell = getBoothShell()
-    if (shell) {
-      setExitNotice('카메라 연결을 풀고 종료합니다')
-      await shell.quit().catch(() => {})
-      return
-    }
-    window.close()
-    window.setTimeout(
-      () => setExitNotice('브라우저에서는 여기서 닫을 수 없어요. 키보드 Alt+F4 로 닫아주세요'),
-      400
-    )
-  }, [])
-  // 앱 종료는 한 번 더 묻는다(QuitConfirm)
-  const [askQuit, quitConfirmNode] = useQuitConfirm(quitBooth)
 
   const dialog = (
     <motion.div

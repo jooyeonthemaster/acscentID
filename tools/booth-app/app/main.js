@@ -17,9 +17,10 @@
  *   - 키오스크 모드(appUrl 이 /kiosk): 키오스크 웹이 찾는 window.kiosk 를 건다(preload.js) — 영수증(감열) 프린터가 있으면
  *     영수증 PNG 를 ESC/POS 래스터로 바꿔 RAW 로 보내고(raw-print.ps1), 없으면 결과는 휴대폰 QR. 발권 번호는 그날 0001 부터(exe 옆 ticket.json). 화면 배율 'fit' = 설계 560×996 이 다 들어가게. 설치: ACSCENT-Kiosk-Setup.cmd
  */
-const { app, BrowserWindow, ipcMain, globalShortcut, session, screen, powerMonitor, nativeImage } = require('electron')
+const { app, BrowserWindow, ipcMain, globalShortcut, session, screen, powerMonitor, nativeImage, net } = require('electron')
 const updater = require('./updater')
 const { execFile, fork } = require('child_process')
+const crypto = require('crypto')
 const os = require('os')
 const path = require('path')
 const fs = require('fs')
@@ -60,7 +61,7 @@ const DEFAULTS = {
   cameraBridge: true,
   /** 키오스크 모드에서 이 기기가 기본으로 도는 체험 모드(관리자 창에서 따로 고르지 않았을 때) — 비우면 매장 기본 */
   defaultMode: '',
-  /** 키오스크 웹 관리자 PIN 을 인터넷 없이 확인할 때(앱 종료용) — 비우면 그 확인은 하지 않는다 */
+  /** 인터넷 없이 앱을 종료할 때 확인할 관리자 PIN 을 직접 정할 때 — 비우면 마지막으로 관리자 창을 연 PIN(admin-pin.json, 해시) */
   adminPin: '',
   /** 키오스크 영수증(감열) 프린터 — '' = 켤 때 윈도우 프린터 중에서 찾기, 'none' = 쓰지 않음(QR), 그 밖 = 프린터 이름 */
   receiptPrinter: '',
@@ -226,10 +227,52 @@ function loadBooth() {
 function showOffline(reason) {
   if (!win || win.isDestroyed()) return
   win.loadFile(path.join(__dirname, 'offline.html'), {
-    query: { reason: String(reason || ''), url: config.appUrl },
+    query: { reason: String(reason || ''), url: config.appUrl, kiosk: isKioskUrl ? '1' : '' },
   })
+  retryLater()
+}
+
+// 끊긴 동안 — 화면을 새로 열어 보지 않고 뒤에서 연결만 확인한다. 예전처럼 5초마다 화면째 다시 열면 누르던 단추가 사라지고
+// (관리자 비밀번호를 넣을 수 없다) 다시 열린 안내 화면이 멈춰 보이기도 한다.
+const RETRY_MS = 5000
+/** 끊김 화면의 관리자 창이 열려 있다 — 연결돼도 닫을 때까지 넘어가지 않는다(화면이 대답을 안 하면 1분 뒤 풀린다) */
+let offlineHoldUntil = 0
+/** 부스 주소에 닿는가 — 화면을 여는 것과 같은 크로미움 통신으로. 무엇이든 대답이 오면 연결된 것 */
+function reachable(timeoutMs = 8000) {
+  return new Promise((resolve) => {
+    const request = net.request({ method: 'HEAD', url: config.appUrl, redirect: 'manual' })
+    let settled = false
+    const done = (ok) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve(ok)
+      try {
+        request.abort()
+      } catch {
+        /* 이미 끝남 */
+      }
+    }
+    const timer = setTimeout(() => done(false), timeoutMs)
+    request.on('response', () => done(true))
+    request.on('redirect', () => done(true))
+    request.on('error', () => done(false))
+    request.end()
+  })
+}
+function retryLater() {
   clearTimeout(retryTimer)
-  retryTimer = setTimeout(loadBooth, 5000)
+  retryTimer = setTimeout(retryNow, RETRY_MS)
+}
+async function retryNow() {
+  clearTimeout(retryTimer)
+  const ok = await reachable()
+  if (quitting) return ok
+  // 확인하는 사이 이미 손님 화면으로 넘어갔으면 건드리지 않는다
+  if (!win || win.isDestroyed() || !win.webContents.getURL().startsWith('file:')) return ok
+  if (ok && Date.now() > offlineHoldUntil) loadBooth()
+  else retryLater()
+  return ok
 }
 
 async function quitApp(reason) {
@@ -572,6 +615,63 @@ ipcMain.handle('booth:quit', () => {
   setTimeout(() => quitApp('관리자 종료'), 150)
   return { ok: true }
 })
+
+// ── 인터넷이 끊겼을 때의 관리자 — 비밀번호는 원래 서버가 확인한다. 앱 묶음은 누구나 받을 수 있어 비밀번호를 넣어 둘 수 없으므로,
+// 인터넷이 될 때 관리자 창이 맞는 비밀번호로 열리면 그 해시를 이 기기에 남겨(admin-pin.json) 끊겼을 때 종료 확인에 쓴다.
+const PIN_PATH = path.join(EXE_DIR, 'admin-pin.json')
+const PIN_TRIES = 5
+const PIN_LOCK_MS = 60_000
+let pinFails = 0
+let pinLockedUntil = 0
+const hashPin = (pin, salt) => crypto.scryptSync(String(pin), Buffer.from(salt, 'base64'), 32).toString('base64')
+const samePin = (a, b) => crypto.timingSafeEqual(crypto.createHash('sha256').update(a).digest(), crypto.createHash('sha256').update(b).digest())
+function savedPin() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(PIN_PATH, 'utf8'))
+    return typeof saved.salt === 'string' && typeof saved.hash === 'string' ? saved : null
+  } catch {
+    return null
+  }
+}
+/** 이 기기가 아는 비밀번호와 맞는가. known: false = 아직 모름(관리자 창을 연 적이 없음) → 막지 않는다(끊긴 기기를 끌 길은 있어야 한다). 빈 값은 known 만 묻는 것 */
+function checkPin(pin) {
+  const saved = config.adminPin ? null : savedPin()
+  if (!config.adminPin && !saved) return { known: false, ok: true }
+  const waitSec = Math.ceil((pinLockedUntil - Date.now()) / 1000)
+  if (waitSec > 0) return { known: true, ok: false, waitSec }
+  if (!pin) return { known: true, ok: false }
+  if (saved ? samePin(hashPin(pin, saved.salt), saved.hash) : samePin(String(pin), String(config.adminPin))) {
+    pinFails = 0
+    return { known: true, ok: true }
+  }
+  if (++pinFails < PIN_TRIES) return { known: true, ok: false }
+  pinFails = 0
+  pinLockedUntil = Date.now() + PIN_LOCK_MS
+  log('관리자 비밀번호(오프라인) 여러 번 틀림 — 1분 막음')
+  return { known: true, ok: false, waitSec: PIN_LOCK_MS / 1000 }
+}
+ipcMain.handle('booth:check-pin', (_e, pin) => checkPin(pin))
+/** 서버가 맞다고 한 비밀번호 — 웹 관리자 창이 열릴 때마다 온다(바뀌었으면 새 것으로) */
+ipcMain.handle('booth:remember-pin', (_e, pin) => {
+  if (typeof pin !== 'string' || !/^\d{4,12}$/.test(pin)) return { ok: false }
+  try {
+    const saved = savedPin()
+    if (saved && samePin(hashPin(pin, saved.salt), saved.hash)) return { ok: true }
+    const salt = crypto.randomBytes(16).toString('base64')
+    fs.writeFileSync(PIN_PATH, JSON.stringify({ salt, hash: hashPin(pin, salt) }), 'utf8')
+    log('관리자 비밀번호 기억(해시) — 인터넷이 끊겨도 앱 종료 가능')
+    return { ok: true }
+  } catch (e) {
+    log('관리자 비밀번호 기억 실패:', e.message)
+    return { ok: false }
+  }
+})
+/** 끊김 화면(offline.html)의 관리자 창이 열려 있는 동안은 연결돼도 넘어가지 않는다 */
+ipcMain.handle('booth:offline-hold', (_e, on) => {
+  offlineHoldUntil = on ? Date.now() + 60_000 : 0
+})
+/** 끊김 화면의 「지금 다시 시도」 — 연결되면 손님 화면으로, 아니면 { ok: false } */
+ipcMain.handle('booth:offline-retry', async () => ({ ok: await retryNow() }))
 
 ipcMain.handle('booth:reload', () => {
   loadBooth()
@@ -987,7 +1087,7 @@ ipcMain.handle('kiosk:print', (_e, data) => {
   return Promise.race([job, new Promise((r) => setTimeout(() => r({ success: true, ticket, pending: true }), PRINT_ANSWER_MS))])
 })
 
-ipcMain.handle('kiosk:check-pin', (_e, pin) => Boolean(config.adminPin) && String(pin) === String(config.adminPin))
+ipcMain.handle('kiosk:check-pin', (_e, pin) => checkPin(pin).ok)
 ipcMain.handle('kiosk:quit', () => {
   setTimeout(() => quitApp('키오스크 관리자 종료'), 150)
   return { ok: true }

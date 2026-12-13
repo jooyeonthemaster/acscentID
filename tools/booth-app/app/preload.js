@@ -11,6 +11,13 @@ contextBridge.exposeInMainWorld('boothShell', {
   reload: () => ipcRenderer.invoke('booth:reload'),
   /** 관리자 창 「업데이트하기」 — 새 앱 버전이 있으면 설치하고 다시 켠다, 없으면 화면만 새로 연다 */
   update: () => ipcRenderer.invoke('booth:update'),
+  /** 서버가 맞다고 한 관리자 비밀번호를 이 기기에 해시로 남긴다 — 인터넷이 끊겨도 앱을 종료할 수 있게 */
+  rememberPin: (pin) => ipcRenderer.invoke('booth:remember-pin', pin),
+  /** 인터넷 없이 확인 — { known: 이 기기가 비밀번호를 아는가, ok, waitSec: 여러 번 틀려 기다릴 초 } */
+  checkPin: (pin) => ipcRenderer.invoke('booth:check-pin', pin),
+  /** 끊김 화면(offline.html) 전용 — 관리자 창이 열려 있는 동안 넘어가지 않게 · 지금 다시 시도 */
+  offlineHold: (on) => ipcRenderer.invoke('booth:offline-hold', on),
+  offlineRetry: () => ipcRenderer.invoke('booth:offline-retry'),
   /** 화면 배율 (1 = 100%) */
   setZoom: (factor) => ipcRenderer.invoke('booth:set-zoom', factor),
 })

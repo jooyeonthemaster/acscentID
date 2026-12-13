@@ -79,31 +79,9 @@ export default function ColorVideo() {
   const openAdmin = useCallback(() => { setAdminOpen(true); void screen.refresh() }, [screen])
   useExperienceSwitch(null, screen.baseSettings.mode, screen.synced, atStart, adminOpen)
   usePerfumerSwitch(false, screen.baseSettings.mode, screen.synced, atStart, adminOpen)
-  const hold = useRef<number | undefined>(undefined)
-  const held = useRef(false)
-  const holdDown = () => {
-    held.current = false
-    window.clearTimeout(hold.current)
-    hold.current = window.setTimeout(() => { held.current = true; openAdmin() }, 1500)
-  }
-  const holdUp = () => { window.clearTimeout(hold.current); hold.current = undefined }
-  useEffect(() => () => window.clearTimeout(hold.current), [])
   return (
     <KxContext.Provider value={context}>
       <ColorFlow key={session} lang={lang} home={home} onStep={onStep} />
-      {!adminOpen && (
-        <button
-          type="button"
-          aria-label="매장 관리자 설정 열기"
-          className="kx-hotspot"
-          style={{ position: 'fixed' }}
-          onPointerDown={holdDown}
-          onPointerUp={holdUp}
-          onPointerLeave={holdUp}
-          onPointerCancel={holdUp}
-          onClick={() => { if (!held.current) openAdmin(); held.current = false }}
-        />
-      )}
       <KioskAdminPanel open={adminOpen} onOpen={openAdmin} onClose={() => setAdminOpen(false)} screen={screen} kiosk={kiosk} />
     </KxContext.Provider>
   )

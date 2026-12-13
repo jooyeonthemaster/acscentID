@@ -108,6 +108,5 @@ export interface PerfumerCtx {
   idleLeft: number | null
   idleTotal: number
   toast: string | null
-  adminHotspot: ReactNode
   adminPanel: ReactNode
 }

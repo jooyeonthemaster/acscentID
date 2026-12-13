@@ -100,11 +100,40 @@ export function KioskAdminPanel({ open, onOpen, onClose, screen, kiosk }: {
   kiosk: KioskBridge | undefined
 }) {
   const notice = useSyncExternalStore(subscribeBreakNotice, getBreakNoticeSnapshot, getServerBreakNoticeSnapshot)
-  if (typeof document === 'undefined' || (!open && !notice.active)) return null
+  if (typeof document === 'undefined') return null
   // 고객 화면의 테마 CSS·zoom 이 닿지 않게 body 에 띄운다
   return createPortal(open
     ? <AdminWindow onClose={onClose} screen={screen} kiosk={kiosk} notice={notice} />
-    : <KioskBreakNoticeView notice={notice} onAdmin={onOpen} />, document.body)
+    : <>
+        {notice.active && <KioskBreakNoticeView notice={notice} />}
+        <AdminHotspot onOpen={onOpen} />
+      </>, document.body)
+}
+
+/**
+ * 관리자 입구 — 화면 오른쪽 위 모서리의 보이지 않는 자리(2026-12-13 사용자 지시: 어느 화면에서든 열리고, 아는 사람만 누르게).
+ * 키오스크의 모든 화면(매장 · SCENT! · 체험 모드 · 영상판)이 KioskAdminPanel 을 쓰므로 여기 한 곳에서 맨 위에 깐다 —
+ * 분석 · 촬영 카운트다운 · 인쇄 · 영수증 창 · 운영 안내 중에도 열린다. 언어 버튼(위에서 36px 아래)과 겹치지 않는 얇은 띠.
+ */
+function AdminHotspot({ onOpen }: { onOpen: () => void }) {
+  const timer = useRef<number | undefined>(undefined)
+  const release = () => { window.clearTimeout(timer.current); timer.current = undefined }
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-label="매장 관리자 설정 열기"
+      className="kadm-hotspot"
+      // 짧게 눌러도, 길게(1.5초) 눌러도 열린다 — 터치는 길게 누르면 click 이 오지 않는다
+      onPointerDown={() => { release(); timer.current = window.setTimeout(onOpen, 1500) }}
+      onPointerUp={release}
+      onPointerLeave={release}
+      onPointerCancel={release}
+      onContextMenu={(event) => event.preventDefault()}
+      onClick={onOpen}
+    />
+  )
 }
 
 function AdminWindow({ onClose, screen, kiosk, notice }: { onClose: () => void; screen: KioskAdminScreen; kiosk: KioskBridge | undefined; notice: KioskBreakNotice }) {

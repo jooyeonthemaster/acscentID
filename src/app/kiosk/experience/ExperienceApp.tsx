@@ -115,17 +115,7 @@ export function ExperienceApp({ id, pc = false }: { id: ExperienceId; pc?: boole
   // 운영 모드가 바뀌면(다른 체험·매장·사주…) 손님이 없을 때 새로고침해 갈아탄다
   useExperienceSwitch(id, screen.baseSettings.mode, screen.synced && !pc, kind === 'start', adminOpen)
 
-  // 관리자 핫스팟 — 짧게 누르거나 1.5초 누르면 인증창(다른 모드와 같은 자리)
-  const hold = useRef<number | undefined>(undefined)
-  const held = useRef(false)
   const openAdmin = useCallback(() => { setAdminOpen(true); void screen.refresh() }, [screen])
-  const holdDown = () => {
-    held.current = false
-    window.clearTimeout(hold.current)
-    hold.current = window.setTimeout(() => { held.current = true; openAdmin() }, 1500)
-  }
-  const holdUp = () => { window.clearTimeout(hold.current); hold.current = undefined }
-  useEffect(() => () => window.clearTimeout(hold.current), [])
 
   const context = useMemo<KxContextValue>(() => ({ id, lang, setLang, t: kioskText(lang), c: KX_COMMON[lang], home, setScreen: setKind, share, pc }), [id, lang, home, share, pc])
   const expanded = isExpansionId(id)
@@ -150,19 +140,6 @@ export function ExperienceApp({ id, pc = false }: { id: ExperienceId; pc?: boole
         {hub && kind === 'start' && <PcHubBack hub={hub} />}
         {hub && <PcHubFooter hub={hub} />}
       </KxContext.Provider>
-      {/* 처리·카운트다운 중이 아니면 우측 상단 모서리에서 관리자 인증창을 연다(언어 버튼 위의 얇은 띠) */}
-      {!pc && !adminOpen && kind !== 'busy' && (
-        <button
-          type="button"
-          aria-label="매장 관리자 설정 열기"
-          className="kx-hotspot"
-          onPointerDown={holdDown}
-          onPointerUp={holdUp}
-          onPointerLeave={holdUp}
-          onPointerCancel={holdUp}
-          onClick={() => { if (!held.current) openAdmin(); held.current = false }}
-        />
-      )}
       {!pc && <KioskAdminPanel open={adminOpen} onOpen={openAdmin} onClose={() => setAdminOpen(false)} screen={screen} kiosk={kiosk} />}
     </div>
   )

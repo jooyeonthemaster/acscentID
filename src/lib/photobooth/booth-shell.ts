@@ -18,6 +18,10 @@ export interface BoothShell {
   reload(): Promise<{ ok: boolean }>
   /** 새 앱 버전이 있으면 설치하고 앱을 다시 켠다, 없으면 화면만 새로 연다 — 되면 돌아오지 않는다(1.2.0 부터, 예전 앱엔 없다) */
   update?(): Promise<{ ok: boolean; error?: string }>
+  /** 서버가 맞다고 한 관리자 비밀번호를 기기에 해시로 남긴다 — 인터넷이 끊겨도 앱을 종료할 수 있게(1.2.2 부터) */
+  rememberPin?(pin: string): Promise<{ ok: boolean }>
+  /** 인터넷 없이 확인. known false = 이 기기가 아직 비밀번호를 모름(ok 는 true — 종료는 막지 않는다), waitSec = 여러 번 틀려 기다릴 초(1.2.2 부터) */
+  checkPin?(pin: string): Promise<{ known: boolean; ok: boolean; waitSec?: number }>
   /** 화면 배율 (1 = 100%) — 모니터 크기에 맞춰 매장에서 고른다. exe 옆 config.json 에 저장 */
   setZoom(factor: number): Promise<{ ok: boolean; zoomFactor: number }>
 }

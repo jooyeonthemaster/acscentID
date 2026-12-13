@@ -45,8 +45,15 @@ node tools/booth-app/build-installer.mjs   # → tools/booth-app/release/ACSCENT
   config `receiptPrinter`(''=자동 · 'none'=끔 · 이름) · `receiptDots`(0=자동 576, 이름에 58 이면 384) · `receiptThreshold`(170, 올리면 진하게). 로그는 booth.log 「영수증 인쇄」.
 - 웹캠: 키오스크 웹은 DSLR 을 찾지 않고 브라우저 웹캠(getUserMedia)만 쓴다. 앱이 켤 때 한 번 열어 보고 booth.log 「웹캠 점검」에 장치 · 결과를 남긴다.
   윈도우 카메라 권한(이 사용자 · 데스크톱 앱)이 꺼져 있으면 켜고, 기본 방식(Media Foundation)으로 안 열리면 `cameraBackend: "directshow"` 로 바꿔 한 번 다시 켠다.
-- config 로 기기마다: `defaultMode`(이 기기 기본 체험 모드) · `adminPin`(인터넷 없을 때 관리자 PIN 확인) · `zoomFactor`(숫자로 고정).
+- config 로 기기마다: `defaultMode`(이 기기 기본 체험 모드) · `adminPin`(인터넷 없을 때 확인할 관리자 PIN 을 직접 정할 때) · `zoomFactor`(숫자로 고정).
 - 설치 파일은 `node tools/booth-app/build-kiosk-setup.mjs`(publish.mjs 가 같이 돌린다). 키오스크 모드가 든 앱은 1.1.3, 영수증 인쇄는 1.1.4 부터.
+
+## 인터넷이 끊겼을 때 (1.2.2~)
+
+- 끊김 화면(`offline.html`)은 그대로 두고 뒤에서 5초마다 연결만 확인한다. 연결되면 저절로 손님 화면으로 넘어간다.
+- 앱 종료: 손님 화면과 같은 **보이지 않는 자리** — 키오스크는 오른쪽 위를 누르기, 포토부스는 오른쪽 아래를 1.5초 길게 → 관리자 비밀번호 → 앱 종료.
+- 비밀번호는 서버에만 있어, 인터넷이 될 때 관리자 창이 열리면 그 해시를 exe 옆 `admin-pin.json` 에 남겨 확인한다. 아직 한 번도 연 적이 없는 기기는 비밀번호 없이 종료 확인만 묻는다. 5번 틀리면 1분 막는다.
+- 화면이 떠 있는 채로 끊긴 경우도 같다 — 관리자 창이 이 기기에서 비밀번호를 확인하고 종료(키오스크는 운영 안내까지)를 연다.
 
 ## 자동 업데이트 (그 뒤로는 PC 에 손대지 않는다)
 

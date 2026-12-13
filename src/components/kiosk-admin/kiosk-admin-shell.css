@@ -3,6 +3,11 @@
    여기서는 세로 화면(CSS 폭 560px, 실기 1080×1920 · 셸 zoom≈1.93)에 맞춰 배치 · 글자 크기만 고친다.
    화면 · 글꼴 · 배경 · 행사 · 운영 안내는 예전 화면(.kadm-*)을 .kadm--embed 안에 그대로 싣는다 — 색만 이 틀에 맞춘다. */
 
+/* ── 관리자 입구 — 오른쪽 위, 보이지 않는 자리. 운영 안내 화면(2147483000)보다도 위 ── */
+.kadm-hotspot { position: fixed; top: 0; right: 0; z-index: 2147483100; width: 96px; height: 36px; margin: 0; padding: 0; border: 0; background: transparent; opacity: 0; cursor: default; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* 체험 모드는 「처음으로」 단추가 위쪽(22px~)에 있어 조금 낮게 */
+body:has(.kx-root) .kadm-hotspot { height: 30px; }
+
 /* ── 바깥(어두운 바탕) · 창 ── */
 .kadm2 {
   position: fixed;

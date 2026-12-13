@@ -1,4 +1,4 @@
 {
-  "payload": "{\"version\":\"1.2.1\",\"bundle\":\"/booth-app/app-1.2.1.json\",\"sha256\":\"23a01a736b456fbdb5919b85f1d5e9d9bbe99995202ea03dcff0f3e948039235\",\"size\":276297,\"publishedAt\":\"2026-12-13T05:46:42.487Z\"}",
-  "signature": "e0zVXFox1e+SUlvJ3SXBp2SQRwKh8VXxgUbd2ye2XczTsiB9kPv3LkbssCuodFqatz23sf+fD39/xX/kvEoTCA=="
+  "payload": "{\"version\":\"1.2.2\",\"bundle\":\"/booth-app/app-1.2.2.json\",\"sha256\":\"a6857dfd3a4818c78c1627f467c88b030d4e107c5b8ff59adb39af47434f1f8e\",\"size\":294245,\"publishedAt\":\"2026-12-13T05:55:44.656Z\"}",
+  "signature": "7I5w0czjYC5rd8aboOJyisTSWYctEO3adNBS7JC1AoC9Yrf2N+h2ZnqyIGmrEB36rZXLlH8eg8D0T+uHJvIsCw=="
 }

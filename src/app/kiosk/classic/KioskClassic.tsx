@@ -1353,31 +1353,12 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
     if (receipt) void printReceiptData(receipt)
   }, [receipt, printReceiptData])
 
-  // ── 관리자 핫스팟 (짧게 누르기 / 1.5초 홀드 모두 서버 인증 후 설정) ────
-  const exitHold = useRef<number | undefined>(undefined)
-  const exitTriggered = useRef(false)
+  // ── 관리자 창 — 여는 자리(오른쪽 위, 안 보임)는 KioskAdminPanel 이 깐다 ────
   const openBackgroundAdmin = useCallback(() => {
     setBackgroundAdminOpen(true)
     void refreshBackgrounds()
   }, [refreshBackgrounds])
   const closeBackgroundAdmin = useCallback(() => setBackgroundAdminOpen(false), [])
-  const onExitDown = useCallback(() => {
-    exitTriggered.current = false
-    if (exitHold.current) window.clearTimeout(exitHold.current)
-    exitHold.current = window.setTimeout(() => {
-      // 홀드로 열렸으면 손을 뗄 때 따라오는 click 은 무시한다
-      exitTriggered.current = true
-      openBackgroundAdmin()
-    }, 1500)
-  }, [openBackgroundAdmin])
-  const onExitUp = useCallback(() => {
-    if (exitHold.current) window.clearTimeout(exitHold.current)
-    exitHold.current = undefined
-  }, [])
-
-  useEffect(() => () => {
-    if (exitHold.current) window.clearTimeout(exitHold.current)
-  }, [])
 
   /* ── 한 화면에 맞추기 ──────────────────────────────────────
      터치 키오스크에서 스크롤은 손님이 알아채기 어렵다(스크롤바도 숨겼다).
@@ -1497,24 +1478,8 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
   // SCENT! AI 조향사 모드로(또는 그 모드에서 다른 모드로) 바뀌면 전용 화면으로 갈아탄다
   usePerfumerSwitch(design === 'perfumer', deviceBaseSettings.mode, backgroundsSynced && !pinnedMode, step === 'attract', backgroundAdminOpen)
 
-  // 관리자 창 · 우측 상단 모서리 핫스팟 — 모든 화면이 같이 쓴다
+  // 관리자 창 — 모든 화면이 같이 쓴다
   const adminPanel = !pc ? <KioskAdminPanel open={backgroundAdminOpen} onOpen={openBackgroundAdmin} onClose={closeBackgroundAdmin} screen={screenBackgrounds} kiosk={kiosk} /> : null
-  /* 안전한 모든 단계의 우측 상단 모서리에서 동일한 관리자 인증창을 연다(언어 버튼 위의 얇은 띠). */
-  const adminHotspot = !pc && !backgroundAdminOpen && step !== 'analyzing' && countdown === null && !printing && !receipt ? (
-    <button
-      type="button"
-      aria-label="매장 관리자 설정 열기"
-      className="ksk-exit-hotspot"
-      onPointerDown={onExitDown}
-      onPointerUp={onExitUp}
-      onPointerLeave={onExitUp}
-      onPointerCancel={onExitUp}
-      onClick={() => {
-        if (!exitTriggered.current) openBackgroundAdmin()
-        exitTriggered.current = false
-      }}
-    />
-  ) : null
 
   if (perfumerUi) {
     const pfText = perfumerText(lang)
@@ -1608,7 +1573,6 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
       idleLeft,
       idleTotal: IDLE_WARN_S,
       toast,
-      adminHotspot,
       adminPanel,
     }
     return <PerfumerApp ctx={ctx} />
@@ -2549,7 +2513,6 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
           </div>
         </div>
       )}
-      {adminHotspot}
     </div>
   )
 }

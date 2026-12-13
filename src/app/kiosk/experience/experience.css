@@ -72,7 +72,6 @@
 .kx-page { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 .kx-page::-webkit-scrollbar { display: none; }
 /* 관리자 창 — 우측 상단 모서리의 얇은 띠(언어 버튼은 그 아래) */
-.kx-hotspot { position: absolute; top: 0; right: 0; z-index: 50; width: 96px; height: 30px; opacity: 0; }
 
 /* ── 버튼 ─────────────────────────────────────────── */
 .kx-root .kx-btn {

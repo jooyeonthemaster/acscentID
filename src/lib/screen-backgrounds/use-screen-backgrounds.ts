@@ -10,6 +10,7 @@ import { useDeviceKioskMode, writeDeviceKioskMode } from '@/lib/kiosk/device-mod
 import { findBoothMode } from '@/lib/booth/modes'
 import { readDeviceBoothMode, subscribeDeviceBoothMode } from '@/lib/booth/device-mode'
 import { parsePassSettings } from '@/lib/booth/pass-policy'
+import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { currentBoothModeId, useProgramLook, writeProgramLook } from '@/lib/booth/device-look'
 
 const POLL_MS = 15000
@@ -116,6 +117,8 @@ export function useScreenBackgrounds(target: ScreenTarget) {
     })
     if (response.status === 401) return false
     await readResponse(response)
+    // 윈도우 앱이 기억해 두면 인터넷이 끊겨도 이 비밀번호로 앱을 종료할 수 있다
+    void getBoothShell()?.rememberPin?.(pin).catch(() => undefined)
     await refresh()
     return true
   }, [refresh])

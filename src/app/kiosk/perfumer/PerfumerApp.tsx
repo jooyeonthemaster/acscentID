@@ -74,7 +74,6 @@ export function PerfumerApp({ ctx }: { ctx: PerfumerCtx }) {
         {ctx.idleLeft !== null && <IdleDialog ctx={ctx} />}
         {ctx.toast && <div className="pf-toast" role="status">{ctx.toast}</div>}
         {ctx.adminPanel}
-        {ctx.adminHotspot}
       </div>
     )
   }
@@ -106,7 +105,6 @@ export function PerfumerApp({ ctx }: { ctx: PerfumerCtx }) {
       {ctx.toast && <div className="pf-toast" role="status">{ctx.toast}</div>}
 
       {ctx.adminPanel}
-      {ctx.adminHotspot}
     </div>
   )
 }

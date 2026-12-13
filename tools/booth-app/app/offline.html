@@ -2,80 +2,190 @@
 <html lang="ko">
   <head>
     <meta charset="utf-8" />
-    <title>AC'SCENT WOW 포토부스</title>
+    <title>AC'SCENT</title>
     <style>
-      :root {
-        color-scheme: dark;
-      }
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        background: #0a0a0a;
-        color: #fff;
-        font-family: 'Pretendard', 'Malgun Gothic', system-ui, sans-serif;
-      }
-      body {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 18px;
-        text-align: center;
-        padding: 16px;
-        user-select: none;
-      }
-      h1 {
-        margin: 0;
-        font-size: 34px;
-        font-weight: 800;
-      }
-      p {
-        margin: 0;
-        font-size: 18px;
-        color: rgba(255, 255, 255, 0.6);
-      }
-      small {
-        color: rgba(255, 255, 255, 0.3);
-        font-size: 13px;
-      }
-      .spin {
-        width: 44px;
-        height: 44px;
-        border-radius: 50%;
-        border: 4px solid rgba(255, 255, 255, 0.15);
-        border-top-color: #fff;
-        animation: spin 1s linear infinite;
-      }
-      @keyframes spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-      button {
-        margin-top: 8px;
-        min-height: 56px;
-        padding: 0 32px;
-        border: 0;
-        border-radius: 999px;
-        background: #fff;
-        color: #0a0a0a;
-        font-size: 18px;
-        font-weight: 800;
-      }
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: #0a0a0a; color: #fff; font-family: 'Pretendard', 'Malgun Gothic', system-ui, sans-serif; }
+      body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 16px; user-select: none; word-break: keep-all; }
+      [hidden] { display: none !important; }
+      h1 { margin: 0; font-size: 34px; font-weight: 800; }
+      p { margin: 0; font-size: 18px; line-height: 1.5; color: rgba(255, 255, 255, 0.6); }
+      small { color: rgba(255, 255, 255, 0.3); font-size: 13px; }
+      .spin { width: 44px; height: 44px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, 0.15); border-top-color: #fff; animation: spin 1s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      button { font: inherit; cursor: pointer; }
+      button:focus-visible { outline: 3px solid #7aa7ff; outline-offset: 2px; }
+      .pill:disabled { opacity: 0.6; }
+      .pill { margin-top: 8px; min-width: 230px; min-height: 56px; padding: 0 32px; border: 0; border-radius: 999px; background: #fff; color: #0a0a0a; font-size: 18px; font-weight: 800; }
+      /* 관리자 입구 — 보이지 않는 자리. 손님 화면과 같은 곳: 키오스크는 오른쪽 위를 누르기, 포토부스는 오른쪽 아래를 1.5초 길게 */
+      #admin { position: fixed; right: 0; bottom: 0; width: 120px; height: 120px; margin: 0; padding: 0; border: 0; background: transparent; opacity: 0; cursor: default; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+      .kiosk #admin { top: 0; bottom: auto; }
+      #scrim { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.7); }
+      .box { width: min(420px, 100%); max-height: 100%; overflow: auto; padding: 24px; border-radius: 16px; background: #fff; color: #111827; }
+      .box h2 { margin: 0; font-size: 24px; font-weight: 800; }
+      .box p { margin-top: 8px; font-size: 16px; color: #4b5563; }
+      .dots { display: flex; justify-content: center; gap: 12px; margin: 18px 0 8px; }
+      .dots i { width: 16px; height: 16px; border: 2px solid #9ca3af; border-radius: 50%; }
+      .dots i.on { border-color: #1d4ed8; background: #1d4ed8; }
+      .box .err { min-height: 24px; margin: 0 0 8px; font-size: 16px; font-weight: 700; color: #b91c1c; }
+      .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .pad button, .acts button { min-height: 58px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #111827; font-size: 22px; font-weight: 800; }
+      .pad button:active, .acts button:active { background: #e5e7eb; }
+      .pad button:disabled { opacity: 0.4; }
+      .pad .word { font-size: 18px; }
+      .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+      .acts button { font-size: 19px; }
+      .acts .danger { border-color: #dc2626; background: #dc2626; color: #fff; }
+      .acts .danger:active { background: #b91c1c; }
+      .acts button:disabled { opacity: 0.6; }
     </style>
   </head>
   <body>
     <div class="spin"></div>
-    <h1>포토부스를 준비하고 있어요</h1>
-    <p>인터넷 연결을 확인하는 중입니다. 5초마다 다시 시도합니다.</p>
-    <button type="button" onclick="window.boothShell && window.boothShell.reload()">지금 다시 시도</button>
+    <h1>화면을 준비하고 있어요</h1>
+    <p>인터넷 연결을 확인하고 있어요. 연결되면 저절로 시작합니다.</p>
+    <button type="button" class="pill" id="retry">지금 다시 시도</button>
     <small id="detail"></small>
+    <button type="button" id="admin" tabindex="-1" aria-label="관리자"></button>
+
+    <div id="scrim" hidden>
+      <div class="box" id="pin" role="dialog" aria-modal="true" aria-labelledby="pin-t" hidden>
+        <h2 id="pin-t">관리자 비밀번호</h2>
+        <p>앱을 종료하려면 6자리를 눌러 주세요</p>
+        <div class="dots" id="dots" role="img"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <p class="err" id="err" role="alert"></p>
+        <div class="pad" id="pad"></div>
+      </div>
+      <div class="box" id="quit" role="alertdialog" aria-modal="true" aria-labelledby="quit-t" hidden>
+        <h2 id="quit-t">앱을 종료할까요?</h2>
+        <p>윈도우 바탕화면으로 나갑니다. 인터넷을 연결한 뒤 바탕화면의 바로가기로 다시 켜 주세요.</p>
+        <div class="acts">
+          <button type="button" id="no">취소</button>
+          <button type="button" id="yes" class="danger">앱 종료</button>
+        </div>
+      </div>
+    </div>
+
     <script>
+      const $ = (id) => document.getElementById(id)
+      const shell = window.boothShell
       const q = new URLSearchParams(location.search)
-      document.getElementById('detail').textContent = [q.get('reason'), q.get('url')]
-        .filter(Boolean)
-        .join(' · ')
+      $('detail').textContent = [q.get('reason'), q.get('url')].filter(Boolean).join(' · ')
+      $('retry').onclick = async () => {
+        $('retry').disabled = true
+        $('retry').textContent = '확인하는 중…'
+        const r = await shell.offlineRetry().catch(() => null)
+        $('retry').textContent = r && r.ok ? '연결됐어요' : '아직 연결되지 않았어요'
+        setTimeout(() => { $('retry').disabled = false; $('retry').textContent = '지금 다시 시도' }, 2000)
+      }
+
+      const LENGTH = 6
+      const IDLE_MS = 45000
+      let pin = ''
+      let busy = false
+      let lockedUntil = 0
+      let idle = 0
+      let tick = 0
+
+      // 관리자 창이 열려 있는 동안은 연결돼도 손님 화면으로 넘어가지 않게 한다. 손을 떼고 45초면 저절로 닫는다
+      function touch() {
+        clearTimeout(idle)
+        idle = setTimeout(close, IDLE_MS)
+        shell.offlineHold(true)
+      }
+      function draw() {
+        const wait = Math.ceil((lockedUntil - Date.now()) / 1000)
+        for (const [i, dot] of [...$('dots').children].entries()) dot.className = i < pin.length ? 'on' : ''
+        $('dots').setAttribute('aria-label', `${pin.length}자리 입력됨`)
+        for (const b of $('pad').children) b.disabled = b.dataset.key !== 'close' && (busy || wait > 0)
+        if (wait > 0) $('err').textContent = `입력이 너무 많았어요. ${wait}초 뒤에 다시 눌러 주세요.`
+        else if (tick) { clearInterval(tick); tick = 0; $('err').textContent = '' }
+      }
+      function lock(seconds) {
+        lockedUntil = Date.now() + seconds * 1000
+        if (!tick) tick = setInterval(draw, 500)
+        draw()
+      }
+      function show(id) {
+        $('scrim').hidden = false
+        $('pin').hidden = id !== 'pin'
+        $('quit').hidden = id !== 'quit'
+        ;(id === 'pin' ? $('pad').firstChild : $('no')).focus()
+      }
+      function close() {
+        clearTimeout(idle)
+        pin = ''
+        $('err').textContent = ''
+        $('scrim').hidden = true
+        document.activeElement?.blur()
+        shell.offlineHold(false)
+      }
+      async function press(key) {
+        if (key === 'close') return close()
+        if (busy || lockedUntil > Date.now()) return
+        touch()
+        $('err').textContent = ''
+        pin = key === 'back' ? pin.slice(0, -1) : (pin + key).slice(0, LENGTH)
+        if (pin.length < LENGTH) return draw()
+        busy = true
+        draw()
+        const r = await shell.checkPin(pin).catch(() => ({ ok: false }))
+        busy = false
+        pin = ''
+        if ($('scrim').hidden) return
+        if (r.ok) show('quit')
+        else if (r.waitSec) lock(r.waitSec)
+        else $('err').textContent = '비밀번호가 올바르지 않아요'
+        draw()
+      }
+      for (const key of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'close', '0', 'back']) {
+        const b = document.createElement('button')
+        b.type = 'button'
+        b.dataset.key = key
+        b.textContent = key === 'close' ? '닫기' : key === 'back' ? '지우기' : key
+        if (key.length > 1) b.className = 'word'
+        b.onclick = () => press(key)
+        $('pad').append(b)
+      }
+
+      if (!shell || !shell.checkPin) $('admin').hidden = true
+      const isKiosk = q.get('kiosk') === '1'
+      document.body.classList.toggle('kiosk', isKiosk)
+      async function openAdmin() {
+        clearTimeout(hold)
+        touch()
+        // 이 기기가 비밀번호를 아직 모르면(인터넷이 될 때 관리자 창을 연 적이 없음) 물어볼 수가 없다 → 종료 확인만
+        const r = await shell.checkPin('').catch(() => ({ known: false }))
+        show(r.known ? 'pin' : 'quit')
+        if (r.waitSec) lock(r.waitSec)
+        else draw()
+      }
+      let hold = 0
+      $('admin').onpointerdown = (e) => {
+        $('admin').setPointerCapture(e.pointerId)
+        clearTimeout(hold)
+        hold = setTimeout(openAdmin, 1500)
+      }
+      $('admin').onpointerup = $('admin').onpointercancel = () => clearTimeout(hold)
+      $('admin').oncontextmenu = (e) => e.preventDefault()
+      $('admin').onclick = () => { if (isKiosk && $('scrim').hidden) openAdmin() }
+      $('no').onclick = close
+      $('yes').onclick = () => { $('yes').disabled = true; $('yes').textContent = '종료하는 중…'; shell.quit() }
+      $('scrim').onpointerdown = (e) => { if (e.target === $('scrim')) close() }
+      addEventListener('keydown', (e) => {
+        if ($('scrim').hidden) return
+        if (e.key === 'Escape') return close()
+        if (e.key === 'Tab') {
+          const items = [...$('scrim').querySelectorAll('button')].filter((b) => b.offsetParent && !b.disabled)
+          const at = items.indexOf(document.activeElement)
+          e.preventDefault()
+          items[(at + (e.shiftKey ? -1 : 1) + items.length) % items.length]?.focus()
+          return touch()
+        }
+        if ($('pin').hidden) return
+        if (/^[0-9]$/.test(e.key) || e.key === 'Backspace') { e.preventDefault(); press(e.key === 'Backspace' ? 'back' : e.key) }
+      })
     </script>
   </body>
 </html>
