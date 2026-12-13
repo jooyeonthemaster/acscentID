@@ -10,7 +10,7 @@ import { palmReportOf, type HandShape, type PalmVerdict } from '@/lib/booth/prog
 import { faceReportOf, PALACES, type FaceReport, type Verdict } from '@/lib/booth/programs/face-reading'
 import { readOf, sayKey, sentencesOf } from '@/app/booth/programs/robot-say'
 import {
-  FACE_HERO, PALM_HERO, IDOL_PART_NAME, IDOL_PARTS, IDOL_SUM, IDOL_WISH,
+  FACE_HERO, FACE_LOOK, PALM_HERO, IDOL_PART_NAME, IDOL_PARTS, IDOL_SUM, IDOL_WISH,
   FIRST, LATER_PART_NAME, LATER_PARTS, LATER_SUM, type PalmHeroKey, type PartLine,
 } from './lines'
 
@@ -87,7 +87,7 @@ const jawOf = (v: Measures) => best({ square: z(v, 'jawCheek'), v: z(v, 'taper')
 // ───────── 관상 ─────────
 // 2026-12-12 사용자 지시(「원래는 좀 신빙성이 있어 보였는데, 분석 근거가 달라졌나?」) — 원래 관상 풀이(face-reading.ts)를 그대로 쓴다:
 // 잰 비율을 기준값의 세 칸(L · M · H)으로 나눠 『신상전편』 유형(鳳眼 · 劍眉 · 胡羊鼻 …)을 정하고, 그 유형의 풀이 문장을 읽는다.
-// 한 줄 = 생김새 + 「그래서 …」(뜻) + 아쉬운 점(bookRow). 문장은 원래 로봇판 결과 책과 같아 녹음(r-<열쇠>)도 같다.
+// 한 줄 = 생김새 + 「그래서 …」(뜻) + 아쉬운 점(bookRow). 생김새 문장만 이 쇼의 말(lines.ts FACE_LOOK), 나머지는 원래 로봇판 결과 책과 같아 녹음(r-<열쇠>)도 같다.
 // 종합은 원래처럼 가장 뚜렷한 관(주인공, 一官成十年之貴顯)으로.
 const FACE_ROWS: [part: string, name: string][] = [['shape', '얼굴형'], ['brow', '눈썹'], ['eye', '눈'], ['nose', '코'], ['mouth', '입'], ['chin', '턱']]
 /** 턱 너비를 못 재면(정면 메쉬의 턱선이 흐릴 때) 줄이 통째로 빠진다 — 이 쇼는 여섯 줄 틀이라 「둥글고 반듯한 지각」(가운데 칸)으로 채운다(검토 S1-26).
@@ -110,6 +110,8 @@ function bookRow(prog: 'face' | 'palm', part: string, name: string, tag: string,
   // 2026-12-13 사용자: 「손금 보는 원리가 반영된 게 맞나 — 퀄이 떨어진 것 같다」 → 말로 읽지 않는 가운데 문장(「엄지는 뜻을 세우는 힘을 보는 자리인데 …」)과
   // 잰 값 · 원전 구절을 근거로 함께 보여 준다(녹음은 12/17 크레딧 뒤에 정한다)
   const law = sentencesOf(reading).filter((t) => !main.includes(t) && !t.startsWith('다만') && t !== but).join(' ') || undefined
+  // 관상 첫 문장(생김새)은 눈에 그려지는 말로 바꿔 보여 주고 읽는다(FACE_LOOK, 2026-12-13 사용자)
+  if (prog === 'face' && FACE_LOOK[main[0]]) main[0] = FACE_LOOK[main[0]]
   return {
     part, name, type: tag, tag, text: main.join(' '), key: `${prog}-${part}`, say: main.map(sayKey), sayText: main, minus: but ? { key: sayKey(but), text: but } : undefined,
     law, why: basis.why?.filter(Boolean), classic: basis.classic,

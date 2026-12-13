@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { allShowLines, FLOW_LINES, spokenOf } from '../lines'
-import { LATER_YEAR_OF } from '../lines'
+import { FACE_LOOK, LATER_YEAR_OF } from '../lines'
 import { laterShow, faceShow, idolShow, palmShow, rowKeys, type ShowResult } from '../reading'
 import NARRATION from '@/app/booth/programs/robot-narration.json'
 import { FACE_NORMS } from '@/lib/booth/programs/face-norms'
@@ -54,7 +54,7 @@ test('어떤 얼굴 · 손이든 일곱 줄 + 종합 + 바람, 모든 열쇠에 
   const seen = new Set<string>()
   for (let i = 0; i < 4000; i++) {
     for (const r of [faceShow(randomFace()), idolShow(randomFace()), laterShow(randomFace()), palmShow({ values: randomPalm(), hand: null, count: 21 }, rnd() < 0.7)]) {
-      check(r); r.rows.forEach((x) => seen.add(x.key)); seen.add(r.sum.key); seen.add(r.wish.key); if (r.first) seen.add(r.first.key)
+      check(r); r.rows.forEach((x) => { seen.add(x.key); x.say?.forEach((k) => seen.add(k)) }); seen.add(r.sum.key); seen.add(r.wish.key); if (r.first) seen.add(r.first.key)
     }
   }
   check(faceShow({})); check(idolShow({})); check(laterShow({})); check(palmShow({ values: {}, hand: null, count: 0 }, false))
@@ -96,4 +96,11 @@ test('손금 종합은 주인공 줄의 유형과, 시대여행 종합은 그 �
     // 해가 있는 줄 꼬리표는 「10년 뒤 · 광대」처럼 그 유형의 부위
     for (const x of l.rows.filter((r) => r.part.startsWith('y'))) assert.match(x.name, /^\d0년 뒤 · \S+$/, x.name)
   }
+})
+
+test('관상 생김새 첫 문장은 모두 이 쇼의 말(FACE_LOOK)로 — 원래 풀이 글이 바뀌어 짝이 안 맞으면 걸린다', () => {
+  // 웃어서 입 모양을 못 잰 줄(「웃는 얼굴이라 입 모양 대신 웃음을 봤어요」)만 원래 문장 그대로
+  const looks = new Set([...Object.values(FACE_LOOK), '웃는 얼굴이라 입 모양 대신 웃음을 봤어요.'])
+  for (let i = 0; i < 4000; i++) for (const x of faceShow(randomFace()).rows) assert.ok(looks.has(x.sayText![0]), `${x.part}: ${x.sayText![0]}`)
+  for (const x of faceShow({}).rows) assert.ok(looks.has(x.sayText![0]), x.part)
 })
