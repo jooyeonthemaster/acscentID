@@ -26,12 +26,15 @@ import { makeStripQr } from '../programs/strip-print'
 import { BoothAdminDialog } from '../BoothAdminDialog'
 import { loadJimffFonts, renderJimffPrint } from './jimff-print'
 import { useStageCamera, type StageCamera } from './use-stage-camera'
+import { FlapBoard, FlapTile, LOGO_ROWS } from './Flap'
 import { keepFaces, preloadFaceKeep, readShotFaces } from './jimff-face'
 import { JimffOperator, type JimffJob } from './JimffOperator'
 import './jimff.css'
 
 const BASE_W = 1920
 const BASE_H = 1080
+/** 큰 전광판 한 칸 높이(4칸 × 2줄이 오른쪽 칸 1064px 에 꽉 찬다) */
+const BOARD_TILE = 331
 /** 폰 저장 주소를 이만큼 못 받으면 QR 없이 인화한다 */
 const UPLOAD_WAIT_MS = 12_000
 /** 결과 연출 — 다 만든 컷들이 오른쪽에서 왼쪽으로 갤러리처럼 지나간 뒤(jimff.css jc-pan 과 같은 길이) 인화본 · QR 이 떠오른다 */
@@ -476,17 +479,19 @@ export function JimffApp({ demo }: { demo: boolean }) {
   return (
     <div className="jc" data-phase={phase}>
       <div className="jc-stage" style={{ '--jc-scale': scale } as CSSProperties}>
-        {/* 디자인 C 「크레딧」(2026-12-12 사용자 선택) — 뒤에 아주 옅은 윤곽 글자 + 왼쪽 세로 크레딧 한 줄. 사진 · 글자보다 뒤 */}
-        <p className="jc-mark" aria-hidden="true">JIMFFLEX</p>
+        {/* 플랩 전광판(2026-12-13 사용자 지시 — 로고 시안 05 상영시간표). 왼쪽 사진 · 오른쪽 전광판 두 칸. 왼쪽 세로 크레딧은 디자인 C 그대로 */}
         <p className="jc-credit" aria-hidden="true">JECHEON INTERNATIONAL MUSIC &amp; FILM FESTIVAL — 2026 WINTER</p>
-        <p className="jc-brand">JIMFFLEX</p>
+        {phase !== 'idle' && <BrandFlap />}
 
         {(phase === 'idle' || phase === 'shoot') && <LiveFrame liveRef={camera.liveRef} state={camera.state} error={camera.error} phase={phase} />}
 
         {phase === 'idle' && (
           <div className="jc-idle-cap">
-            <p>{notice ?? '리모컨을 누르면 촬영이 시작됩니다'}</p>
-            {!notice && <kbd className="jc-key">{keyLabel}</kbd>}
+            <IdleBoard season={seasonOn(Date.now(), settings.season)} />
+            <div className="jc-idle-go">
+              <p>{notice ?? '리모컨을 누르면 촬영이 시작됩니다'}</p>
+              {!notice && <kbd className="jc-key">{keyLabel}</kbd>}
+            </div>
           </div>
         )}
         {/* 동의 화면 없이 촬영을 시작하면 동의한 것으로 본다 — 작은 안내만(2026-12-13 사용자 지시) */}
@@ -501,7 +506,7 @@ export function JimffApp({ demo }: { demo: boolean }) {
             <section className="jc-count" aria-live="polite">
               {shoot.paused !== null
                 ? <p className="jc-paused">일시정지</p>
-                : <p className="jc-num" key={`${shoot.index}-${Math.ceil(remaining / 1000)}`}>{shoot.capturing ? '' : Math.max(1, Math.ceil(remaining / 1000))}</p>}
+                : <FlapBoard className="jc-num" rows={[(shoot.capturing ? '' : String(Math.max(1, Math.ceil(remaining / 1000)))).padStart(Math.max(run.firstSec, run.gapSec) > 9 ? 2 : 1)]} tile={372} spin={0} red={[]} />}
               <p className="jc-cut">{shoot.index + 1} / {run.cuts}</p>
               <ol className="jc-dots" aria-hidden="true">
                 {Array.from({ length: run.cuts }, (_, i) => <li key={i} data-state={i < shoot.index ? 'done' : i === shoot.index ? 'now' : 'todo'} />)}
@@ -524,7 +529,7 @@ export function JimffApp({ demo }: { demo: boolean }) {
             <section className="jc-take jc-review" data-asking={review.asking || undefined} aria-live="polite">
               <h1>{review.asking ? '다시 찍을까요?' : <>이 사진으로<br />{run.ai ? '만들어요' : '인화해요'}</>}</h1>
               <p className="jc-review-auto">
-                {review.asking ? '누르지 않으면 ' : '누르지 않아도 '}<b>{Math.max(1, Math.ceil(reviewLeft / 1000))}초</b>{review.asking ? ' 뒤 이대로 넘어가요' : ' 뒤 넘어가요'}
+                {review.asking ? '누르지 않으면 ' : '누르지 않아도 '}<FlapTile className="jc-flap-inline" value={String(Math.max(1, Math.ceil(reviewLeft / 1000)))} tone="red" /><b>초</b>{review.asking ? ' 뒤 이대로 넘어가요' : ' 뒤 넘어가요'}
               </p>
               <p className="jc-review-retake"><kbd className="jc-key">{keyLabel}</kbd><span>{review.asking ? '한 번 더 누르면 처음부터 다시 찍어요' : '다시 찍고 싶을 때만 누르세요'}</span></p>
             </section>
@@ -539,15 +544,12 @@ export function JimffApp({ demo }: { demo: boolean }) {
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={draft.src} alt="" />
                 : <span className="jc-print-wait">사진을 모으는 중</span>}
-              {/* 합성 중 — 사진 위를 훑는 빛 한 줄 + 가운데 도는 고리 · 진행 % (예상 시간 기준, 끝나기 전엔 99 에서 멈춤) */}
+              {/* 합성 중 — 사진 위를 훑는 빛 한 줄. 진행 % 는 오른쪽 전광판(예상 시간 기준, 끝나기 전엔 99 에서 멈춤) */}
               <i className="jc-scan" aria-hidden="true" />
-              <div className="jc-developing" role="status">
-                <i className="jc-spin" aria-hidden="true" />
-                <p>합성 중 <b>{Math.min(99, Math.floor(makingRatio * 100))}%</b></p>
-              </div>
             </figure>
-            <section className="jc-take jc-making">
-              <p className="jc-making-tag">JIMFFLEX AWARDS</p>
+            <section className="jc-take jc-making" role="status">
+              <MakingBoard percent={Math.min(99, Math.floor(makingRatio * 100))} />
+              <p className="jc-making-tag">레드카펫 사진을 만들고 있어요</p>
               <p className="jc-making-sub">{AI_WAIT_NOTE[run.aiModel]}. 끝나면 TICKET BOX에서 인화돼요.</p>
             </section>
             <Bar ratio={makingRatio} />
@@ -580,7 +582,11 @@ export function JimffApp({ demo }: { demo: boolean }) {
                 : <span className="jc-print-wait">사진을 만드는 중</span>}
             </figure>
             <section className="jc-take jc-rise jc-rise-late">
-              <h1>TICKET BOX에서<br />받아 가세요</h1>
+              <div className="jc-ticket">
+                <FlapBoard rows={['TICKET']} tile={144} red={[]} />
+                <FlapBoard rows={['BOX']} tile={144} red={[0, 1, 2]} />
+              </div>
+              <h1>에서 받아 가세요</h1>
               <div className="jc-qr" data-state={job?.qr ? 'ready' : job && job.print !== 'preparing' ? 'none' : 'wait'}>
                 {job?.qr
                   // eslint-disable-next-line @next/next/no-img-element
@@ -635,10 +641,48 @@ function LiveFrame({ liveRef, state, error, phase }: { liveRef: StageCamera['liv
   )
 }
 
-/** 포즈 이름 — 길면 글자를 줄여 한 줄에(오른쪽 칸 폭 안) */
+/** 포즈 이름 — 넓은 글자판 한 장이 통째로 넘어간다. 길면 글자를 줄여 한 줄에 */
 function PoseName({ pose }: { pose: string }) {
-  const size = Math.min(112, Math.floor(720 / Math.max(1, [...pose].length)))
-  return <p className="jc-pose" style={{ fontSize: `${size}px` }}>{pose}</p>
+  const size = Math.min(184, Math.floor(1000 / Math.max(1, [...pose].length)))
+  return <div className="jc-pose" aria-label={pose}><FlapTile value={pose} wide glyph={size / 266} settle={480} /></div>
+}
+
+/** 왼쪽 위 작은 로고 — 10초마다 촤라락 한 번 돌고 다시 JIMFFLEX 로 선다(2026-12-13 사용자 지시) */
+function BrandFlap() {
+  const [turn, setTurn] = useState(0)
+  useEffect(() => {
+    const t = window.setInterval(() => setTurn((n) => n + 1), 10_000)
+    return () => window.clearInterval(t)
+  }, [])
+  return <FlapBoard className="jc-brand-flap" rows={[LOGO_ROWS.join('')]} tile={60} spin={9} turn={turn} />
+}
+
+/** 대기 화면 전광판 — 로고가 오래 서 있고, 사이사이 다른 말로 넘어갔다 돌아온다 */
+function IdleBoard({ season }: { season: JimffSeason }) {
+  const [step, setStep] = useState(0)
+  const words = [['FILM', 'FEST'], [season === 'xmas' ? 'XMAS' : '2027', 'SHOW'], ['LETS', 'PLAY']]
+  const logo = step % 2 === 0
+  useEffect(() => {
+    const t = window.setTimeout(() => setStep((n) => (n + 1) % 6), logo ? 9000 : 4200)
+    return () => window.clearTimeout(t)
+  }, [step, logo])
+  return <FlapBoard rows={logo ? LOGO_ROWS : words[(step - 1) / 2]} tile={BOARD_TILE} label="JIMFFLEX" />
+}
+
+/** 합성 중 전광판 — 윗줄 진행 %, 아랫줄은 영화 낱말이 바뀐다 */
+const MAKING_WORDS = ['FILM', 'STAR', 'SHOW', 'GOLD']
+function MakingBoard({ percent }: { percent: number }) {
+  const [word, setWord] = useState(0)
+  useEffect(() => {
+    const t = window.setInterval(() => setWord((n) => (n + 1) % MAKING_WORDS.length), 6000)
+    return () => window.clearInterval(t)
+  }, [])
+  return (
+    <div className="jc-making-board">
+      <FlapBoard rows={[`${String(percent).padStart(3)}%`]} tile={BOARD_TILE} spin={0} red={[]} label={`합성 중 ${percent}%`} />
+      <FlapBoard rows={[MAKING_WORDS[word]]} tile={BOARD_TILE} label="" />
+    </div>
+  )
 }
 
 /** 맨 아래 빨간 줄 — 남은 시간 */
