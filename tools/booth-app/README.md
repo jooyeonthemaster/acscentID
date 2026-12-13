@@ -52,6 +52,8 @@ node tools/booth-app/build-installer.mjs   # → tools/booth-app/release/ACSCENT
 
 - **켤 때마다**: 화면(웹) 캐시를 비워 최신 배포로 열고, 앱 새 버전이 있으면 받아서 깔고 다시 켠다(인터넷이 없으면 8초 안에 넘어간다).
 - **켜져 있는 동안**: 30분마다 앱 새 버전, 10분마다 웹 새 배포(Vercel `dpl_…`)를 보고, 5분 동안 입력이 없을 때 적용한다.
+- **바로 하려면**(1.2.0 부터): 관리자 창의 「업데이트 확인」 → 「업데이트하기」. 포토부스는 「이 기기 설정」 맨 아래, 키오스크는 홈 맨 아래.
+  앱 새 버전이 있으면 설치하고 저절로 다시 켜지고, 없으면 화면만 새로 연다(`boothShell.update` · `booth:update`). `autoUpdate: false` 인 기기도 된다.
 - 웹 화면(`src/`)만 고친 거라면 main 에 올리기만 하면 된다. 앱(`app/` · `bridge.cjs`)을 고쳤으면:
 
 ```bash

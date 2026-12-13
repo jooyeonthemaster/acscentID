@@ -16,6 +16,8 @@ export interface BoothShell {
   /** 카메라를 놓고 앱 종료 */
   quit(): Promise<{ ok: boolean }>
   reload(): Promise<{ ok: boolean }>
+  /** 새 앱 버전이 있으면 설치하고 앱을 다시 켠다, 없으면 화면만 새로 연다 — 되면 돌아오지 않는다(1.2.0 부터, 예전 앱엔 없다) */
+  update?(): Promise<{ ok: boolean; error?: string }>
   /** 화면 배율 (1 = 100%) — 모니터 크기에 맞춰 매장에서 고른다. exe 옆 config.json 에 저장 */
   setZoom(factor: number): Promise<{ ok: boolean; zoomFactor: number }>
 }

@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('boothShell', {
   /** 카메라를 놓고 앱 종료 */
   quit: () => ipcRenderer.invoke('booth:quit'),
   reload: () => ipcRenderer.invoke('booth:reload'),
+  /** 관리자 창 「업데이트하기」 — 새 앱 버전이 있으면 설치하고 다시 켠다, 없으면 화면만 새로 연다 */
+  update: () => ipcRenderer.invoke('booth:update'),
   /** 화면 배율 (1 = 100%) */
   setZoom: (factor) => ipcRenderer.invoke('booth:set-zoom', factor),
 })

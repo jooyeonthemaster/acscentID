@@ -248,6 +248,9 @@ const IDLE_CHECK_MS = 60_000
 /** 손님이 없다고 보는 입력 없음 시간(초) — 터치 · 마우스 · 키보드 */
 const IDLE_FOR_UPDATE_S = 5 * 60
 let pendingUpdate = null
+/** 관리자 창에서 누른 업데이트를 하는 중 — 손님 없을 때의 자동 적용과 겹치지 않게 */
+let updating = false
+let installError = ''
 let pendingReload = false
 let loadedDeploy = ''
 
@@ -286,6 +289,7 @@ async function installAndRelaunch(update, reason) {
     return true
   } catch (e) {
     log('앱 업데이트 설치 실패 — 지금 버전으로 계속:', e.message)
+    installError = e.message
     pendingUpdate = null
     startBridge()
     return false
@@ -307,7 +311,7 @@ async function checkDeploy() {
 
 /** 1분마다 — 손님이 없으면 받아 둔 앱 업데이트 · 웹 새로고침을 적용 */
 function applyWhenIdle() {
-  if (quitting || idleSeconds() < IDLE_FOR_UPDATE_S) return
+  if (quitting || updating || idleSeconds() < IDLE_FOR_UPDATE_S) return
   if (pendingUpdate) {
     void installAndRelaunch(pendingUpdate, '손님 없음')
     return
@@ -572,6 +576,39 @@ ipcMain.handle('booth:quit', () => {
 ipcMain.handle('booth:reload', () => {
   loadBooth()
   return { ok: true }
+})
+
+/**
+ * 관리자 창 「업데이트하기」 — 손님이 없을 때까지 기다리지 않고 지금 한다. autoUpdate 를 끈 기기도 사람이 누르면 한다.
+ * 새 앱이 있으면 설치 · 다시 켜기(화면도 새로 받는다), 없으면 화면만 새로. 인쇄 중이면 마저 뽑고 한다(최대 20초).
+ */
+ipcMain.handle('booth:update', async () => {
+  if (updating || quitting) return { ok: false, error: '이미 업데이트하는 중' }
+  updating = true
+  try {
+    // 받아 둔 새 버전이 있어도 그 사이 더 새것이 나왔는지 본다 — 못 물어보면 받아 둔 것으로
+    const newer = await updater.check({
+      currentVersion: pendingUpdate ? pendingUpdate.version : app.getVersion(),
+      updateUrl: config.updateUrl,
+      timeoutMs: 15000,
+    }).catch((e) => { if (pendingUpdate) return null; throw e })
+    const update = newer || pendingUpdate
+    log('관리자 업데이트', update ? `앱 ${app.getVersion()} → ${update.version}` : '화면만')
+    await Promise.race([printQueue, new Promise((r) => setTimeout(r, 20000))])
+    if (update) {
+      if (await installAndRelaunch(update, '관리자 창')) return { ok: true }
+      return { ok: false, error: `설치 실패: ${installError}` }
+    }
+    pendingReload = false
+    await session.defaultSession.clearCache().catch(() => {})
+    setTimeout(loadBooth, 150) // 대답을 먼저 돌려주고
+    return { ok: true }
+  } catch (e) {
+    log('관리자 업데이트 실패:', e.message)
+    return { ok: false, error: '새 버전을 받지 못했어요(인터넷 확인)' }
+  } finally {
+    updating = false
+  }
 })
 
 // ── 키오스크 웹이 부르는 기능 (preload.js 의 window.kiosk — 키오스크 주소에서만 건다)

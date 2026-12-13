@@ -10,6 +10,7 @@ import {
   BOOTH_NAME_MAX, IDLE_CHOICES, STANDBY_CHOICES, VOLUME_CHOICES, useDevicePrefs, writeDevicePrefs,
 } from '@/lib/booth/device-prefs'
 import { playTestTone } from '@/lib/booth/device-audio'
+import { UpdateCheckButton } from '@/components/screen/UpdateCheck'
 
 /** 부스 앱 화면 배율 선택지 — 큰 모니터일수록 키운다 (매장 1920x1080 모니터는 150%) */
 const SCREEN_ZOOM_OPTIONS = [1, 1.25, 1.5, 1.75] as const
@@ -176,8 +177,9 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion }: {
         <span className="bad-note">점검 화면 위 「부스 화면으로」를 누르면 돌아와요.</span>
       </section>
       <section className="bad-common-row">
-        <b>부스 앱</b>
-        <span className="bad-note">{appVersion ? `버전 ${appVersion} · 켤 때와 손님이 없을 때 저절로 업데이트돼요` : '브라우저에서 보는 중'}</span>
+        <b>앱 버전 · 업데이트</b>
+        <UpdateCheckButton />
+        <span className="bad-note">{appVersion ? `버전 ${appVersion} · 켤 때와 손님이 없을 때 저절로 업데이트돼요. 바로 하려면 위 단추를 누르세요.` : '브라우저에서 보는 중'}</span>
       </section>
       <section className="bad-common-row">
         <b>화면 다시 불러오기</b>

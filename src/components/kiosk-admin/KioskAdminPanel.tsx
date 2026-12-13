@@ -190,6 +190,7 @@ function AdminWindow({ onClose, screen, kiosk, notice }: { onClose: () => void; 
     storeThumb: screen.activeBackground.thumbnail_url || screen.activeBackground.image_url || null,
     dedicated: dedicatedDesign(mode.id),
     liveEvent: !programTheme && mode.storeEvents ? screen.liveEvent?.title ?? null : null,
+    deviceLabel: kiosk?.version.startsWith('android-') ? `안드로이드 앱 ${kiosk.version.slice(8)}` : undefined,
   }
   const askQuit = () => setQuit(kiosk?.isElectron ? 'ask' : 'browser')
 

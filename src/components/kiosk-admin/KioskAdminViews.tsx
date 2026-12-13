@@ -9,6 +9,7 @@ import { CalendarDays, ChevronRight, ImageIcon, LayoutGrid, Megaphone, Play, Sea
 import {
   KIOSK_MODE_GROUPS, KIOSK_MODE_INFOS, hasKioskProgramSettings, kioskModeInfo, readRecentKioskModes, type KioskModeGroup, type KioskModeInfo,
 } from './kiosk-mode-info'
+import { UpdateRow } from '@/components/screen/UpdateCheck'
 import '@/app/booth/admin/admin.css'
 import './kiosk-admin-shell.css'
 
@@ -37,6 +38,8 @@ export interface KioskAdminCtx {
   storeThumb: string | null
   /** 지금 적용 중인 행사 배경 이름 */
   liveEvent: string | null
+  /** 윈도우 앱이 아닐 때 홈 아래 줄에 보일 기기 이름(안드로이드 앱 버전) */
+  deviceLabel?: string
 }
 
 export function KioskThumb({ info, size = 'md', fallback }: { info: KioskModeInfo; size?: 'sm' | 'md' | 'lg'; /** 그림이 없는 매장 기본에 대신 깔 배경 */ fallback?: string | null }) {
@@ -127,6 +130,7 @@ export function KioskAdminHome({ ctx }: { ctx: KioskAdminCtx }) {
           </div>
         </section>
       )}
+      <UpdateRow fallbackVersion={ctx.deviceLabel} />
       {ctx.switchError && <p className="bad-error" role="alert">{ctx.switchError}</p>}
     </div>
   )
