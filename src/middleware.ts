@@ -23,7 +23,9 @@ const PUBLIC_FILE_PATTERN =
   /\.(png|jpg|jpeg|svg|gif|ico|webp|avif|woff|woff2|ttf|eot|stl|glb|gltf|bin|txt|xml|webmanifest|wasm|tflite|task|onnx|js|mjs|ps1)$/
 
 /** SBS 로봇 쇼 전용 주소 — wm=0 데모 글씨 없음 · stay=1 결과 화면 유지(src/app/booth/robot-show/RobotShowApp.tsx) */
-const ROBOT_SHOW_HOST = 'sbs-gwansang.vercel.app'
+const ROBOT_SHOW_HOST = 'shchimppong-gwansang.vercel.app'
+/** 옛 주소(2026-12-13 바꿈) — 이미 나눠 준 링크가 끊기지 않게 새 주소로 보낸다. API · 파일은 열려 있던 화면이 마저 쓰게 그대로 둔다 */
+const ROBOT_SHOW_OLD_HOST = 'sbs-gwansang.vercel.app'
 const ROBOT_SHOW_PATH = '/booth?mode=robot-show&demo=1&wm=0&stay=1'
 
 /**
@@ -44,9 +46,13 @@ export function middleware(request: NextRequest) {
     })
   }
   // SBS 로봇 쇼 전용 주소(2026-12-13) — 같은 Vercel 프로젝트에 붙인 도메인. 첫 화면은 로봇 쇼, 포토부스 화면 · API · 파일 밖의 사이트 페이지는 열지 않는다
-  if (host === ROBOT_SHOW_HOST) {
-    const allowed = pathname === '/booth' || pathname.startsWith('/api/') || pathname.startsWith('/_next') || PUBLIC_METADATA_PATHS.has(pathname) || PUBLIC_FILE_PATTERN.test(pathname)
-    if (!allowed) return NextResponse.redirect(new URL(ROBOT_SHOW_PATH, request.url))
+  if (host === ROBOT_SHOW_HOST || host === ROBOT_SHOW_OLD_HOST) {
+    const asset = pathname.startsWith('/api/') || pathname.startsWith('/_next') || PUBLIC_METADATA_PATHS.has(pathname) || PUBLIC_FILE_PATTERN.test(pathname)
+    const booth = pathname === '/booth'
+    if (host === ROBOT_SHOW_OLD_HOST && !asset) {
+      return NextResponse.redirect(new URL(booth ? pathname + request.nextUrl.search : ROBOT_SHOW_PATH, 'https://' + ROBOT_SHOW_HOST))
+    }
+    if (!asset && !booth) return NextResponse.redirect(new URL(ROBOT_SHOW_PATH, request.url))
   }
   const eventHub = KIOSK_PC_EVENT_HOSTS[host]
   if (eventHub) {
