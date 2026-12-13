@@ -648,7 +648,8 @@ const OFFICE_RE = /escpr|esc\/p-?r|pcl|pjl|postscript|bjl|bjraster|pwg|urf|dnp|p
 const VIRTUAL_RE = /pdf|xps|onenote|fax|팩스|microsoft|send to|anydesk|teamviewer/i
 function runPs(args, timeout) {
   return new Promise((resolve) => {
-    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...args], { windowsHide: true, timeout }, (error, stdout, stderr) =>
+    // timeout 은 정수여야 한다 — 소수면 Node 가 실행도 않고 'The value of "timeout" is out of range' 를 던진다(1.1.9 · 1.2.0 USB 인쇄가 전부 실패)
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...args], { windowsHide: true, timeout: Math.ceil(timeout) }, (error, stdout, stderr) =>
       resolve({ error, out: String(stdout || ''), err: String(stderr || '') })
     )
   })
