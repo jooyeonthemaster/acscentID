@@ -21,6 +21,8 @@ export interface ImageModel {
   api: ImageApi
   /** 2026-11-14 시험의 장당 비용(USD, 참고) */
   usdPerImage: number
+  /** 이 모델에만 늘 같이 보내는 images API 값(예: 해상도) */
+  params?: Record<string, unknown>
 }
 
 export const IMAGE_MODELS = {
@@ -29,6 +31,9 @@ export const IMAGE_MODELS = {
   // 2026-11-14 가상 어린이 5건 비교(타임캡슐 지시문): 얼굴 유사도 0.61~0.81(Gemini 3 Pro 0.55~0.75) · 나이 반영도 더 크다 · 1024×1536 · 23~41초
   'gpt-image-2.6-sunburst': { id: 'openai/gpt-image-2.6-sunburst', api: 'images', usdPerImage: 0.045 },
   'gemini-2.5-flash-image': { id: 'google/gemini-2.5-flash-image', api: 'chat', usdPerImage: 0.039 },
+  // 2026-12-13 JIMFFLEX 레드카펫 비교(가상 인물 4건 · 참고 그림 3장) — 값은 jimff/awards.ts 머리말
+  'nano-banana-3': { id: 'google/gemini-nano-banana-3', api: 'images', usdPerImage: 0.073, params: { resolution: '2K' } },
+  'flux-3': { id: 'black-forest-labs/flux-3-image', api: 'images', usdPerImage: 0.07, params: { resolution: '1.5K' } },
 } as const satisfies Record<string, ImageModel>
 export type ImageModelKey = keyof typeof IMAGE_MODELS
 
@@ -169,12 +174,12 @@ export async function generateWithModels({ key, log, attempts, prompt, photos, l
   let spent = 0
   let anyCost = false
   for (const [modelKey, timeout] of attempts) {
-    const model = IMAGE_MODELS[modelKey]
+    const model: ImageModel = IMAGE_MODELS[modelKey]
     const t0 = Date.now()
     let reply: ImageReply
     try {
       reply = model.api === 'images'
-        ? await requestImagesApi(model.id, prompt, photos, aspect, timeout, key, extra)
+        ? await requestImagesApi(model.id, prompt, photos, aspect, timeout, key, { ...model.params, ...extra })
         : await requestChatImage(model.id, prompt, photos, aspect, timeout, key)
     } catch (error) {
       reply = { url: null, cost: null, error: error instanceof Error ? error.message : String(error) }

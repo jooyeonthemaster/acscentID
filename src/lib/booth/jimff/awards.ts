@@ -14,10 +14,16 @@ export type JimffSeasonSetting = 'auto' | JimffSeason
  *   best: GPT Image 2.6 — 얼굴 유사도 평균 0.80 · 운영계획(안) 견본처럼 글씨 아래로 서는 구도 · 장당 약 $0.22 · 70초
  *   fast: Seedream 5.0 Flash — 0.69 · 머리가 포토월 글씨를 가린다 · 장당 $0.018 · 15초
  *   (GPT quality medium 은 $0.067 · 20초지만 0.62 로 떨어져 뺐다)
+ * 2026-12-13 중간 화질 비교(같은 4건, 지금 지시문 · 참고 그림 3장 — 얼굴 유사도 평균 / 최저 · 가장 큰 얼굴 높이 · 장당 · 시간):
+ *   best GPT Image 2.6 0.81 / 0.73 · 6.0~6.7% · $0.23 · 70초      fast Seedream 5.0 Flash 0.59 / 0.44 · 6.3~7.7% · $0.018 · 18~23초
+ *   mid  FLUX.3 1.5K 0.81 / 0.74 · 6.4~7.9% · $0.07 · 39~46초         Nano Banana 3 2K 0.77 / 0.71 · 6.5~7.1% · $0.073 · 18~31초(mid 의 예비)
+ *   같은 날 사용자: 「중간으로, 그렇다고 얼굴이 원본과 달라지면 절대 안돼」 → 기본값 mid + 모든 화질에 원본 얼굴 되덮기 · 검사(src/app/booth/jimff/jimff-face.ts).
+ *   덮은 뒤 ArcFace: FLUX.3 0.94 / 0.89 · GPT 0.91 / 0.86 · Nano Banana 3 0.88 / 0.81. FLUX.3 는 얼굴이 크게 나와 MID_FRAMING 을 더한다(7.4~7.9% → 6.7~7.0%)
+ *   뺀 것: Qwen Image 3 Pro(0.86 이지만 165초 · 1건 시간 초과) · Seedream 5.0 Pro 0.65 · Seedream 5.5 0.55 · Nano Banana 2.1 0.52
  */
-export type JimffAiModel = 'best' | 'fast'
+export type JimffAiModel = 'best' | 'mid' | 'fast'
 export function isAiModel(v: unknown): v is JimffAiModel {
-  return v === 'best' || v === 'fast'
+  return v === 'best' || v === 'mid' || v === 'fast'
 }
 
 export const SEASONS: Record<JimffSeason, { label: string; band: string; outfit: string }> = {
@@ -50,12 +56,15 @@ export const PHOTO_ZONE_PATH = '/assets/booth-programs/jimff/photo-zone.jpg'
 /** 몸 비율 · 자세 견본 — 운영계획 PDF 견본(2_커플_AI의상_클래식)에서 얼굴을 모자이크한 것. 큰 머리 · 왜소한 몸을 막는다(12/13 시험) */
 export const BODY_REF_PATH = '/assets/booth-programs/jimff/body-ref.jpg'
 
+/** mid(FLUX.3)에만 더하는 말 — 얼굴이 크게(몸이 왜소하게) 나오는 것을 막는다 */
+const MID_FRAMING = 'FRAMING (most important): the camera stands far back — full figures from hair to shoes are completely visible with carpet below the shoes, the heads are small: each adult face is only about 5% of the image height, smaller than feels natural, and the bodies are long and tall exactly like image 3.'
+
 /**
  * AI 레드카펫 사진 지시문(운영계획(안) 07 · 예상도/AI의상_견본) — 어디서 어떻게 찍었든(사무실 · 거실 · 상반신 · 흐린 조명)
  * 포토존 레드카펫 위에서 시상식 의상으로 정식 촬영한 전신 사진처럼 다시 만든다. 얼굴 · 사람 수 · 손동작은 지킨다.
  * 사진 1 = 손님, 사진 2 = 포토존 판
  */
-export function scenePrompt(season: JimffSeason): string {
+export function scenePrompt(season: JimffSeason, model: JimffAiModel = 'best'): string {
   return [
     'Image 1 is a casual snapshot of the guests — it may be taken anywhere (office, living room, street), cropped to the upper body, badly lit or tilted.',
     'Image 2 is the official CINEMA JEBERIA red-carpet photo zone of a film festival, empty.',
@@ -70,6 +79,7 @@ export function scenePrompt(season: JimffSeason): string {
     'Placement: people stand centred on the carpet in front of the wall and are tall in the frame — shoes near the bottom edge, tops of the heads just below the "JECHEON INTERNATIONAL MUSIC & FILM FESTIVAL" line; the film-reel emblem may be partly hidden behind their heads. The "CINEMA JEBERIA" lettering and the festival line must stay fully visible; heads and raised hands never cover any letter.',
     'Lighting: soft, flattering frontal studio key light on faces and outfits, warm spotlights on the wall, natural shadows on the carpet. Photorealistic, sharp, high-end editorial red-carpet photo.',
     'No other text, no watermark, no logos besides those on the set.',
+    ...(model === 'mid' ? [MID_FRAMING] : []),
   ].join(' ')
 }
 

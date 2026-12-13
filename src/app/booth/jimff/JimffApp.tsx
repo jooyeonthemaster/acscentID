@@ -26,6 +26,7 @@ import { makeStripQr } from '../programs/strip-print'
 import { BoothAdminDialog } from '../BoothAdminDialog'
 import { loadJimffFonts, renderJimffPrint } from './jimff-print'
 import { useStageCamera, type StageCamera } from './use-stage-camera'
+import { keepFaces, preloadFaceKeep, readShotFaces } from './jimff-face'
 import { JimffOperator, type JimffJob } from './JimffOperator'
 import './jimff.css'
 
@@ -38,7 +39,17 @@ const REVEAL_MS = 11_000
 /** 갤러리에 띄울 컷 크기(화면 높이 820px 칸) */
 const REVEAL_W = 720
 
-type Phase = 'idle' | 'shoot' | 'result'
+type Phase = 'idle' | 'shoot' | 'review' | 'result'
+
+/**
+ * 찍은 사진 확인(2026-12-13 사용자 지시) — 가만히 있으면 넘어가고, 리모컨을 누르면 다시 찍는다.
+ * 「넘어가려고」 누른 손님이 사진을 잃지 않게 두 번에 나눈다: 첫 번째 누름은 묻기만 하고(asking), 한 번 더 눌러야 다시 찍는다.
+ */
+interface Review { src: string; span: number; endsAt: number; opensAt: number; asking: boolean }
+/** 확인 화면이 뜬 직후의 누름은 받지 않는다 — 마지막 셔터에 맞춰 누른 손이 다시 찍기로 이어지지 않게 */
+const REVIEW_GUARD_MS = 1500
+/** 「다시 찍을까요?」를 묻는 시간 — 지나면 이 사진으로 넘어간다 */
+const RETAKE_ASK_MS = 6000
 
 interface Shoot {
   /** 지금 세는 컷(0부터) */
@@ -83,10 +94,11 @@ function useTicker(on: boolean) {
 
 const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('시간 초과')), ms))])
 
-/** AI 레드카펫 사진 — 서버가 네 컷을 동시에. best(GPT) 보통 75초 · fast(Seedream) 15초. 이보다 늦으면 평상복 원본으로(서버 maxDuration 180초) */
+/** AI 레드카펫 사진 — 서버가 네 컷을 동시에. best(GPT) 보통 75초 · mid(FLUX.3) 45초 · fast(Seedream) 15초. 이보다 늦으면 평상복 원본으로(서버 maxDuration 180초) */
 const AI_WAIT_MS = 175_000
 /** 만드는 화면의 막대가 이만큼에 가득 찬다(그 뒤로는 끝에서 기다린다) */
-const AI_EXPECT_MS: Record<JimffAiModel, number> = { best: 80_000, fast: 20_000 }
+const AI_EXPECT_MS: Record<JimffAiModel, number> = { best: 80_000, mid: 55_000, fast: 20_000 }
+const AI_WAIT_NOTE: Record<JimffAiModel, string> = { best: '1분쯤 걸려요', mid: '1분 안에 끝나요', fast: '잠깐이면 돼요' }
 /** 서버로 보내는 컷 크기 — 세로 2:3, 한 장 1.5MB 안 */
 const AI_SEND_W = 1024
 
@@ -116,15 +128,14 @@ function toCanvas(src: string): Promise<HTMLCanvasElement> {
   })
 }
 
-/**
- * AI 시상식(운영계획(안) 07) — 컷마다 시즌 시상식 의상을 입히고 수상 부문 · 심사평을 받는다.
- * 못 만든 컷은 평상복 원본, 수상은 미리 쓴 문장 — 손님은 어떤 경우에도 인화본을 받는다.
- */
-async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model: JimffAiModel, demo: boolean): Promise<{ pics: HTMLCanvasElement[]; award: Award; made: number; error: string | null }> {
-  const band = SEASONS[season].band
-  const fallback = (error: string) => ({ pics: shots, award: { ...fallbackAward(), band, ai: false }, made: 0, error })
+const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
+
+type Dressed = { images?: (string | null)[]; award?: JimffAward; awardAi?: boolean; error?: string }
+
+/** AI 사진 요청 한 번(표 하나) — 안 되면 이유를 던진다 */
+async function requestDress(shots: HTMLCanvasElement[], season: JimffSeason, model: JimffAiModel, demo: boolean): Promise<Dressed> {
   const ticket = demo ? await requestDemoTicket() : await requestFreeIdolTicket()
-  if (!ticket) return fallback('AI 표를 받지 못했어요(데모 상한 · 이용권 모드).')
+  if (!ticket) throw new Error('AI 표를 받지 못했어요(데모 상한 · 이용권 모드).')
   const ctrl = new AbortController()
   const timer = window.setTimeout(() => ctrl.abort(), AI_WAIT_MS)
   try {
@@ -132,19 +143,60 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
       method: 'POST', cache: 'no-store', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ticket, season, model, photos: shots.map((s) => shrink(s, AI_SEND_W)) }),
     })
-    const data = (await res.json().catch(() => null)) as { images?: (string | null)[]; award?: JimffAward; awardAi?: boolean; error?: string } | null
-    if (!res.ok || !data) return fallback(data?.error ?? `AI 서버 응답 ${res.status}`)
-    const pics = await Promise.all(shots.map((shot, i) => {
-      const src = data.images?.[i]
-      return src ? toCanvas(src).catch(() => shot) : Promise.resolve(shot)
-    }))
-    const made = pics.filter((p, i) => p !== shots[i]).length
-    const award = data.award?.title ? { title: data.award.title, review: data.award.review, band, ai: data.awardAi === true } : { ...fallbackAward(), band, ai: false }
-    return { pics, award, made, error: made < shots.length ? `${shots.length - made}컷은 AI 의상을 못 입혀 원본으로 넣었어요.` : null }
+    const data = (await res.json().catch(() => null)) as Dressed | null
+    if (!res.ok || !data) throw new Error(data?.error ?? `AI 서버 응답 ${res.status}`)
+    return data
   } catch (cause) {
-    return fallback(ctrl.signal.aborted ? 'AI 가 3분 안에 끝나지 않았어요.' : cause instanceof Error ? cause.message : 'AI 요청 실패')
+    throw ctrl.signal.aborted ? new Error('AI 가 3분 안에 끝나지 않았어요.') : cause
   } finally {
     window.clearTimeout(timer)
+  }
+}
+
+/**
+ * AI 시상식(운영계획(안) 07) — 컷마다 시즌 시상식 의상을 입히고 수상 부문 · 심사평을 받는다.
+ * 컷마다 원본 얼굴을 다시 덮고 같은 사람인지 확인한다(jimff-face.ts). 얼굴이 다르면 그 컷만 한 번 더 만들고, 그래도 다르면 찍은 사진 그대로 —
+ * 원본과 다른 얼굴은 인화하지 않는다(2026-12-13 사용자 지시).
+ * 못 만든 컷은 평상복 원본, 수상은 미리 쓴 문장 — 손님은 어떤 경우에도 인화본을 받는다.
+ */
+async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model: JimffAiModel, demo: boolean): Promise<{ pics: HTMLCanvasElement[]; award: Award; made: number; error: string | null }> {
+  const band = SEASONS[season].band
+  try {
+    // 찍은 얼굴은 AI 를 기다리는 동안 읽어 둔다
+    //   한 컷 읽을 때마다 화면에 차례를 넘긴다(한꺼번에 읽으면 그동안 화면이 멈춘다). 요청을 먼저 보낸다
+    let turn: Promise<unknown> = wait(400)
+    const reads = shots.map((shot) => {
+      const read = turn.then(() => wait(60)).then(() => readShotFaces(shot)).catch(() => null)
+      turn = read
+      return read
+    })
+    const data = await requestDress(shots, season, model, demo)
+    const pics = [...shots]
+    const notes: string[] = []
+    /** 받은 그림을 확인해 채우고, 다시 만들 컷 번호를 돌려준다 */
+    const take = async (images: (string | null)[] | undefined, order: number[]): Promise<number[]> => {
+      const again: number[] = []
+      for (const [k, i] of order.entries()) {
+        const src = images?.[k]
+        const pic = src ? await toCanvas(src).catch(() => null) : null
+        if (!pic) continue
+        await wait(30)
+        const kept = await keepFaces(shots[i], pic, reads[i])
+        console.log(`[jimff-face] ${i + 1}컷`, kept.ok ? '통과' : kept.why, kept.faces.map((f) => `${f.before.toFixed(2)}→${f.after.toFixed(2)}`).join(' '))
+        if (kept.ok) pics[i] = kept.image
+        else { notes.push(`${i + 1}컷 ${kept.why}`); if (kept.again) again.push(i) }
+      }
+      return again
+    }
+    const again = await take(data.images, shots.map((_, i) => i))
+    if (again.length) {
+      try { await take((await requestDress(again.map((i) => shots[i]), season, 'mid', demo)).images, again) } catch (cause) { console.warn('[jimff] 다시 만들기 실패:', cause) }
+    }
+    const made = pics.filter((p, i) => p !== shots[i]).length
+    const award = data.award?.title ? { title: data.award.title, review: data.award.review, band, ai: data.awardAi === true } : { ...fallbackAward(), band, ai: false }
+    return { pics, award, made, error: made < shots.length ? `${shots.length - made}컷은 원본 사진으로 넣었어요${notes.length ? ` (${notes.join(', ')})` : ''}.` : null }
+  } catch (cause) {
+    return { pics: shots, award: { ...fallbackAward(), band, ai: false }, made: 0, error: cause instanceof Error ? cause.message : 'AI 요청 실패' }
   }
 }
 
@@ -184,6 +236,7 @@ export function JimffApp({ demo }: { demo: boolean }) {
   const camera = useStageCamera({ rotation: settings.rotation, mirror: settings.mirror })
   const [phase, setPhase] = useState<Phase>('idle')
   const [shoot, setShoot] = useState<Shoot | null>(null)
+  const [review, setReview] = useState<Review | null>(null)
   const [flash, setFlash] = useState(0)
   const [resultAt, setResultAt] = useState(0)
   const [job, setJob] = useState<JimffJob | null>(null)
@@ -201,12 +254,15 @@ export function JimffApp({ demo }: { demo: boolean }) {
   const runRef = useRef<JimffSettings>(settings)
   const [runShown, setRunShown] = useState<JimffSettings>(settings)
   const sessionRef = useRef(0)
+  const reviewHoldRef = useRef(0)
   const now = useTicker(phase !== 'idle')
 
   const screenSettings = useScreenBackgrounds('booth')
   const { baseSettings, synced } = screenSettings
 
   useEffect(() => { document.title = 'JIMFFLEX' }, [])
+  // 얼굴 지키기 모델을 대기 화면에서 미리 받아 둔다
+  useEffect(() => { if (settings.ai) preloadFaceKeep() }, [settings.ai])
   // 이 부스 통계(관리자 창 「통계」) — 데모는 세지 않는다
   useEffect(() => { setStatsMode(demo ? null : JIMFF_MODE); return () => setStatsMode(null) }, [demo])
   // 관리자 창에서 운영 모드를 바꾸면 손님이 없을 때 새로고침 — BoothScreen 이 다시 고른다
@@ -219,22 +275,23 @@ export function JimffApp({ demo }: { demo: boolean }) {
 
   const goIdle = useCallback(() => {
     sessionRef.current += 1
-    setPhase('idle'); setShoot(null); setMaking(0); setDraft(null); setReveal(null); shotsRef.current = []
+    setPhase('idle'); setShoot(null); setReview(null); setMaking(0); setDraft(null); setReveal(null); shotsRef.current = []
   }, [])
 
-  const startShoot = useCallback(() => {
-    if (camera.state !== 'ready') { setNotice(camera.error ?? '카메라를 준비하는 중이에요.'); return }
+  /** retake: 같은 손님이 다시 찍는다 — 시작 통계를 또 세지 않는다 */
+  const startShoot = useCallback((retake = false) => {
+    if (camera.state !== 'ready') { setNotice(camera.error ?? '카메라를 준비하는 중이에요.'); if (retake) goIdle(); return }
     const run = readJimffSettings()
     runRef.current = run
     setRunShown(run)
     sessionRef.current += 1
     shotsRef.current = []
-    setNotice(null)
+    setNotice(null); setReview(null)
     const span = run.firstSec * 1000
     setShoot({ index: 0, span, endsAt: performance.now() + span, paused: null, capturing: false })
     setPhase('shoot')
-    if (!demo) countBoothStat('start')
-  }, [camera.state, camera.error, demo])
+    if (!demo && !retake) countBoothStat('start')
+  }, [camera.state, camera.error, demo, goIdle])
 
   /** 다 찍었다 — 결과 화면, 인화본 만들기 · 올리기 · 인화(화면이 대기로 돌아가도 끝까지 간다) */
   const finish = useCallback(async (shots: HTMLCanvasElement[], run: JimffSettings) => {
@@ -243,7 +300,7 @@ export function JimffApp({ demo }: { demo: boolean }) {
     const session = sessionRef.current
     // 앞 손님의 사진 · QR 이 결과 화면에 비치지 않게 바로 비운다(운영자 [인화]는 그 전까지 앞 손님 것을 다시 뽑는다)
     setJob(null)
-    setPhase('result'); setResultAt(performance.now()); setShoot(null)
+    setPhase('result'); setResultAt(performance.now()); setShoot(null); setReview(null)
     setMaking(run.ai ? performance.now() : 0)
     setDraft(null)
     setReveal(null)
@@ -301,10 +358,44 @@ export function JimffApp({ demo }: { demo: boolean }) {
     if (index + 1 < run.cuts) {
       const span = run.gapSec * 1000
       setShoot({ index: index + 1, span, endsAt: performance.now() + span, paused: null, capturing: false })
+    } else if (run.reviewSec > 0) {
+      // 찍은 그대로 인화 틀에 넣어 보여 준다
+      const shots = shotsRef.current
+      await loadJimffFonts()
+      const src = renderJimffPrint({ frame: effectiveFrame(run), shots, at: Date.now() }).toDataURL('image/jpeg', 0.85)
+      if (session !== sessionRef.current) return
+      const at = performance.now(), span = run.reviewSec * 1000
+      setShoot(null)
+      setReview({ src, span, endsAt: at + span, opensAt: at + REVIEW_GUARD_MS, asking: false })
+      setPhase('review')
     } else {
       void finish(shotsRef.current, run)
     }
   }, [camera, finish, goIdle])
+
+  /** 확인 화면에서 누름 — 첫 번째는 묻고, 두 번째에 다시 찍는다 */
+  const pressReview = useCallback(() => {
+    const at = performance.now()
+    if (!review || at < review.opensAt) return
+    if (review.asking) startShoot(true)
+    else setReview({ ...review, asking: true, span: RETAKE_ASK_MS, endsAt: at + RETAKE_ASK_MS })
+  }, [review, startShoot])
+
+  // 확인 시간이 지나면 이 사진으로(운영자 · 관리자 창이 떠 있으면 기다린다)
+  useEffect(() => {
+    if (phase !== 'review' || !review || operator || admin || performance.now() < reviewHoldRef.current) return
+    if (now >= review.endsAt) void finish(shotsRef.current, runRef.current)
+  }, [phase, review, now, operator, admin, finish])
+  // 창을 닫으면 확인 시간을 처음부터 다시 센다
+  const covered = operator || admin
+  useEffect(() => {
+    if (!covered) return
+    return () => {
+      const at = performance.now(), span = runRef.current.reviewSec * 1000
+      reviewHoldRef.current = at + 500 // 새 시간이 화면에 반영되기 전에 옛 시간으로 넘어가지 않게
+      setReview((r) => (r ? { ...r, asking: false, span, endsAt: at + span } : r))
+    }
+  }, [covered])
 
   // 카운트다운 끝 → 셔터
   useEffect(() => {
@@ -339,9 +430,10 @@ export function JimffApp({ demo }: { demo: boolean }) {
   const onPress = useCallback(() => {
     if (phase === 'idle') startShoot()
     else if (phase === 'shoot') togglePause()
+    else if (phase === 'review') pressReview()
     else if (reveal) endReveal() // 연출 중에 누르면 바로 결과로
     else if (!making) goIdle()
-  }, [phase, making, reveal, startShoot, togglePause, goIdle, endReveal])
+  }, [phase, making, reveal, startShoot, togglePause, pressReview, goIdle, endReveal])
   useRemoteInput({ remote: settings.remote, enabled: !operator && !admin, onPress })
 
   // 운영자 화면 — F2(배운 리모컨 키가 아니면) · Esc 로 닫기
@@ -377,6 +469,7 @@ export function JimffApp({ demo }: { demo: boolean }) {
   const keyLabel = primaryKeyLabel(settings.remote)
   const run = phase === 'idle' ? settings : runShown
   const remaining = shoot ? (shoot.paused ?? Math.max(0, shoot.endsAt - now)) : 0
+  const reviewLeft = review ? Math.min(review.span, Math.max(0, review.endsAt - now)) : 0
   const resultLeft = phase === 'result' ? Math.max(0, run.resultSec * 1000 - (now - resultAt)) : 0
   const makingRatio = making ? Math.min(1, Math.max(0, now - making) / AI_EXPECT_MS[run.aiModel]) : 0
 
@@ -388,13 +481,19 @@ export function JimffApp({ demo }: { demo: boolean }) {
         <p className="jc-credit" aria-hidden="true">JECHEON INTERNATIONAL MUSIC &amp; FILM FESTIVAL — 2026 WINTER</p>
         <p className="jc-brand">JIMFFLEX</p>
 
-        {phase !== 'result' && <LiveFrame liveRef={camera.liveRef} state={camera.state} error={camera.error} phase={phase} />}
+        {(phase === 'idle' || phase === 'shoot') && <LiveFrame liveRef={camera.liveRef} state={camera.state} error={camera.error} phase={phase} />}
 
         {phase === 'idle' && (
           <div className="jc-idle-cap">
             <p>{notice ?? '리모컨을 누르면 촬영이 시작됩니다'}</p>
             {!notice && <kbd className="jc-key">{keyLabel}</kbd>}
           </div>
+        )}
+        {/* 동의 화면 없이 촬영을 시작하면 동의한 것으로 본다 — 작은 안내만(2026-12-13 사용자 지시) */}
+        {phase === 'idle' && (
+          <p className="jc-consent">
+            촬영을 시작하면 {settings.ai && 'AI 사진 제작과 '}사진 7일 보관에 동의한 것으로 봅니다
+          </p>
         )}
 
         {phase === 'shoot' && shoot && (
@@ -415,6 +514,24 @@ export function JimffApp({ demo }: { demo: boolean }) {
           </>
         )}
 
+        {phase === 'review' && review && (
+          <>
+            <figure className="jc-print">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={review.src} alt="방금 찍은 사진" />
+            </figure>
+            {/* 버튼 안내는 「다시 찍기」 하나뿐 — 넘어가는 데는 아무것도 누르지 않는다는 말을 먼저, 크게 */}
+            <section className="jc-take jc-review" data-asking={review.asking || undefined} aria-live="polite">
+              <h1>{review.asking ? '다시 찍을까요?' : <>이 사진으로<br />{run.ai ? '만들어요' : '인화해요'}</>}</h1>
+              <p className="jc-review-auto">
+                {review.asking ? '누르지 않으면 ' : '누르지 않아도 '}<b>{Math.max(1, Math.ceil(reviewLeft / 1000))}초</b>{review.asking ? ' 뒤 이대로 넘어가요' : ' 뒤 넘어가요'}
+              </p>
+              <p className="jc-review-retake"><kbd className="jc-key">{keyLabel}</kbd><span>{review.asking ? '한 번 더 누르면 처음부터 다시 찍어요' : '다시 찍고 싶을 때만 누르세요'}</span></p>
+            </section>
+            <Bar ratio={reviewLeft / review.span} />
+          </>
+        )}
+
         {phase === 'result' && making > 0 && (
           <>
             <figure className="jc-print" data-making="">
@@ -431,7 +548,7 @@ export function JimffApp({ demo }: { demo: boolean }) {
             </figure>
             <section className="jc-take jc-making">
               <p className="jc-making-tag">JIMFFLEX AWARDS</p>
-              <p className="jc-making-sub">{run.aiModel === 'best' ? '1분쯤 걸려요' : '잠깐이면 돼요'}. 끝나면 TICKET BOX에서 인화돼요.</p>
+              <p className="jc-making-sub">{AI_WAIT_NOTE[run.aiModel]}. 끝나면 TICKET BOX에서 인화돼요.</p>
             </section>
             <Bar ratio={makingRatio} />
             <p className="jc-hint"><span>잠시만 기다려 주세요</span></p>

@@ -32,6 +32,8 @@ export interface JimffSettings {
   gapSec: number
   /** 결과 화면에 머무는 시간(초) — 지나면 대기 화면 */
   resultSec: number
+  /** 다 찍은 뒤 찍은 사진을 보여 주는 시간(초) — 이 안에 리모컨을 누르면 다시 찍기를 묻고, 안 누르면 넘어간다. 0 이면 바로 넘어간다 */
+  reviewSec: number
   /** 포즈 안내 — 컷마다 차례로(모자라면 처음부터) */
   poses: string[]
   frame: JimffFrame
@@ -41,8 +43,10 @@ export interface JimffSettings {
   ai: boolean
   /** 시즌 — auto: 12/31 까지 크리스마스 · 1/1 부터 신년(awards.ts) */
   season: JimffSeasonSetting
-  /** AI 사진 모델 — best: GPT Image 2.6(얼굴 · 구도 좋음, 비쌈 · 1분 남짓) · fast: Seedream(싸고 빠름) — awards.ts */
+  /** AI 사진 모델 — best: GPT Image 2.6(얼굴 · 구도 좋음, 비쌈 · 1분 남짓) · mid: FLUX.3(기본, 값 1/3 · 45초) · fast: Seedream(싸고 빠름) — awards.ts */
   aiModel: JimffAiModel
+  /** AI 화질 기본값의 판 — 기본을 바꾸면 올린다. 옛 판으로 저장된 기기는 새 기본값으로 한 번 바뀐다 */
+  aiRev: number
   rotation: JimffRotation
   /** 라이브뷰만 좌우 반전(찍힌 사진은 늘 그대로 — 백월 글씨가 뒤집히지 않게) */
   mirror: boolean
@@ -56,6 +60,7 @@ export const JIMFF_LIMITS = {
   firstSec: [1, 15],
   gapSec: [1, 15],
   resultSec: [5, 120],
+  reviewSec: [0, 20],
   copies: [1, 4],
   paperLeft: [0, 9999],
   poses: 12,
@@ -63,17 +68,22 @@ export const JIMFF_LIMITS = {
   learned: 8,
 } as const
 
+/** 2 — 2026-12-13 기본 고급 → 중간 */
+export const AI_REV = 2
+
 export const DEFAULT_JIMFF_SETTINGS: JimffSettings = {
   cuts: 4,
   firstSec: 5,
   gapSec: 4,
   resultSec: 20,
+  reviewSec: 8,
   poses: ['브이', '손하트', '볼하트', '자유 포즈'],
   frame: 'B',
   copies: 2,
   ai: true,
   season: 'auto',
-  aiModel: 'best',
+  aiModel: 'mid',
+  aiRev: AI_REV,
   // 현장 DSLR 은 세로로 넣어 90 이나 270 — 설치 때 운영자 화면에서 고른다. 기본은 돌리지 않음(웹캠 미리보기가 눕지 않게)
   rotation: 0,
   // 라이브뷰는 거울처럼(2026-12-12 사용자 지시) — 손님이 화면을 거울로 보고 선다. 찍힌 사진은 늘 그대로(백월 글씨)
@@ -111,12 +121,14 @@ export function normalizeJimffSettings(raw: unknown): JimffSettings {
     firstSec: int(r.firstSec, JIMFF_LIMITS.firstSec, d.firstSec),
     gapSec: int(r.gapSec, JIMFF_LIMITS.gapSec, d.gapSec),
     resultSec: int(r.resultSec, JIMFF_LIMITS.resultSec, d.resultSec),
+    reviewSec: int(r.reviewSec, JIMFF_LIMITS.reviewSec, d.reviewSec),
     poses: poses.length ? poses : [...d.poses],
     frame: r.frame === 'A' || r.frame === 'B' || r.frame === 'C' ? r.frame : d.frame,
     copies: int(r.copies, JIMFF_LIMITS.copies, d.copies),
     ai: typeof r.ai === 'boolean' ? r.ai : d.ai,
     season: r.season === 'auto' || r.season === 'xmas' || r.season === 'newyear' ? r.season : d.season,
-    aiModel: isAiModel(r.aiModel) ? r.aiModel : d.aiModel,
+    aiModel: r.aiRev === AI_REV && isAiModel(r.aiModel) ? r.aiModel : d.aiModel,
+    aiRev: AI_REV,
     rotation: r.rotation === 0 || r.rotation === 90 || r.rotation === 270 ? r.rotation : d.rotation,
     mirror: typeof r.mirror === 'boolean' ? r.mirror : d.mirror,
     remote: {

@@ -43,6 +43,13 @@ const PRINT_TEXT: Record<JimffJob['print'], string> = {
   failed: '인화 실패',
 }
 
+/** 설정 「AI 화질」 설명 — 값 · 시간은 awards.ts 의 비교 시험(1달러 약 1,400원) */
+const AI_MODEL_NOTE: Record<JimffAiModel, string> = {
+  best: '얼굴 · 구도 좋음 · 컷당 약 300원 · 1분 남짓',
+  mid: '기본 · 컷당 약 100원 · 50초',
+  fast: '컷당 약 25원 · 20초 · 얼굴이 덜 닮음',
+}
+
 function usePrinterName() {
   const [state, setState] = useState<{ shell: boolean; name: string | null; checked: boolean }>(() => ({ shell: Boolean(getBoothShell()), name: null, checked: !getBoothShell() }))
   useEffect(() => {
@@ -213,15 +220,12 @@ function Settings({ settings: s, learnState, onLearn }: { settings: JimffSetting
         <div className="jc-row"><span>컷 수</span><Seg value={s.cuts} options={[[1, '1'], [2, '2'], [3, '3'], [4, '4']]} onChange={(v) => writeJimffSettings((p) => withCuts(p, v))} /></div>
         <div className="jc-row"><span>첫 컷 전</span><Stepper value={s.firstSec} min={JIMFF_LIMITS.firstSec[0]} max={JIMFF_LIMITS.firstSec[1]} unit="초" onChange={(v) => set({ firstSec: v })} /></div>
         <div className="jc-row"><span>컷 사이</span><Stepper value={s.gapSec} min={JIMFF_LIMITS.gapSec[0]} max={JIMFF_LIMITS.gapSec[1]} unit="초" onChange={(v) => set({ gapSec: v })} /></div>
+        <div className="jc-row"><span>찍은 사진 확인<small>0초면 바로 합성으로</small></span><Stepper value={s.reviewSec} min={JIMFF_LIMITS.reviewSec[0]} max={JIMFF_LIMITS.reviewSec[1]} unit="초" onChange={(v) => set({ reviewSec: v })} /></div>
         <div className="jc-row"><span>결과 화면</span><Stepper value={s.resultSec} min={JIMFF_LIMITS.resultSec[0]} max={JIMFF_LIMITS.resultSec[1]} unit="초" onChange={(v) => set({ resultSec: v })} /></div>
         <label className="jc-row jc-op-poses">
           <span>포즈 안내<small>한 줄에 하나 · 컷마다 차례로</small></span>
           <textarea value={poses} rows={4} onChange={(e) => setPoses(e.target.value)} onBlur={() => { const next = cleanPoses(poses.split('\n')); if (next.length) set({ poses: next }); setPoses((next.length ? next : s.poses).join('\n')) }} />
         </label>
-        <h2>AI 시상식</h2>
-        <div className="jc-row"><span>레드카펫 사진 · 수상<small>끄면 찍은 그대로 인화</small></span><Seg value={s.ai ? 'on' : 'off'} options={[['on', '켬'], ['off', '끔']]} onChange={(v) => set({ ai: v === 'on' })} /></div>
-        <div className="jc-row"><span>AI 화질<small>{s.aiModel === 'best' ? '얼굴 · 구도 좋음 · 컷당 약 300원 · 1분 남짓' : '컷당 약 25원 · 15초 · 머리가 포토월 글씨를 가릴 수 있음'}</small></span><Seg<JimffAiModel> value={s.aiModel} options={[['best', '고급'], ['fast', '빠름']]} onChange={(v) => set({ aiModel: v })} /></div>
-        <div className="jc-row"><span>시즌<small>자동: 1월 1일부터 신년</small></span><Seg<JimffSeasonSetting> value={s.season} options={[['auto', '자동'], ['xmas', '크리스마스'], ['newyear', '신년']]} onChange={(v) => set({ season: v })} /></div>
       </div>
       <div className="jc-op-col">
         <h2>인화</h2>
@@ -238,6 +242,10 @@ function Settings({ settings: s, learnState, onLearn }: { settings: JimffSetting
         <h2>카메라</h2>
         <div className="jc-row"><span>라이브뷰 회전<small>원본도 같이 돌아요</small></span><Seg<JimffRotation> value={s.rotation} options={[[0, '그대로'], [90, '시계 90°'], [270, '반시계 90°']]} onChange={(v) => set({ rotation: v })} /></div>
         <div className="jc-row"><span>라이브뷰 좌우 반전<small>찍힌 사진은 뒤집지 않아요</small></span><Seg value={s.mirror ? 'on' : 'off'} options={[['off', '끔'], ['on', '켬']]} onChange={(v) => set({ mirror: v === 'on' })} /></div>
+        <h2>AI 시상식</h2>
+        <div className="jc-row"><span>레드카펫 사진 · 수상<small>끄면 찍은 그대로 인화</small></span><Seg value={s.ai ? 'on' : 'off'} options={[['on', '켬'], ['off', '끔']]} onChange={(v) => set({ ai: v === 'on' })} /></div>
+        <div className="jc-row"><span>AI 화질<small>{AI_MODEL_NOTE[s.aiModel]}</small></span><Seg<JimffAiModel> value={s.aiModel} options={[['best', '고급'], ['mid', '중간'], ['fast', '빠름']]} onChange={(v) => set({ aiModel: v })} /></div>
+        <div className="jc-row"><span>시즌<small>자동: 1월 1일부터 신년</small></span><Seg<JimffSeasonSetting> value={s.season} options={[['auto', '자동'], ['xmas', '크리스마스'], ['newyear', '신년']]} onChange={(v) => set({ season: v })} /></div>
       </div>
       <div className="jc-op-col">
         <h2>리모컨 키</h2>

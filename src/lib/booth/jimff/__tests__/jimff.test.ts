@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createPressGate, keyIdOf, keyLabel, matchesRemote, primaryKeyLabel } from '../remote'
 import { AWARD_REVIEW_MAX, FALLBACK_AWARDS, fallbackAward, parseAward, seasonOn } from '../awards'
-import { DEFAULT_JIMFF_SETTINGS, effectiveFrame, frameNotice, normalizeJimffSettings, poseAt, withCuts, withFrame } from '../settings'
+import { AI_REV, DEFAULT_JIMFF_SETTINGS, effectiveFrame, frameNotice, normalizeJimffSettings, poseAt, withCuts, withFrame } from '../settings'
 
 const remote = DEFAULT_JIMFF_SETTINGS.remote
 
@@ -110,7 +110,16 @@ test('AI 설정 — 기본 켬 · 자동 시즌, 틀린 값은 기본으로', ()
   assert.equal(odd.season, 'auto')
   assert.equal(normalizeJimffSettings({ ai: false, season: 'newyear' }).ai, false)
   assert.equal(normalizeJimffSettings({ ai: false, season: 'newyear' }).season, 'newyear')
-  assert.equal(DEFAULT_JIMFF_SETTINGS.aiModel, 'best')
-  assert.equal(normalizeJimffSettings({ aiModel: 'fast' }).aiModel, 'fast')
-  assert.equal(normalizeJimffSettings({ aiModel: 'gpt' }).aiModel, 'best')
+  assert.equal(DEFAULT_JIMFF_SETTINGS.aiModel, 'mid')
+  for (const m of ['best', 'mid', 'fast'] as const) assert.equal(normalizeJimffSettings({ aiModel: m, aiRev: AI_REV }).aiModel, m)
+  assert.equal(normalizeJimffSettings({ aiModel: 'gpt', aiRev: AI_REV }).aiModel, 'mid')
+  // 기본을 바꾸기 전에 저장된 기기(고급)는 새 기본(중간)으로 한 번 바뀐다
+  assert.equal(normalizeJimffSettings({ aiModel: 'best' }).aiModel, 'mid')
+  assert.equal(normalizeJimffSettings(normalizeJimffSettings({ aiModel: 'best' })).aiRev, AI_REV)
+})
+
+test('찍은 사진 확인 시간 — 기본 8초, 0 은 끔, 범위를 넘으면 자른다', () => {
+  assert.equal(normalizeJimffSettings({}).reviewSec, 8)
+  assert.equal(normalizeJimffSettings({ reviewSec: 0 }).reviewSec, 0)
+  assert.equal(normalizeJimffSettings({ reviewSec: 99 }).reviewSec, 20)
 })

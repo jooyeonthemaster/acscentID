@@ -33,9 +33,10 @@ function ownAsset(path: string, origin: string): Promise<string> {
 export const sceneRefs = (origin: string) => Promise.all([ownAsset(PHOTO_ZONE_PATH, origin), ownAsset(BODY_REF_PATH, origin)])
 
 /** 한 컷 — 손님 사진 + 포토존 판 + 몸 비율 견본으로 레드카펫 시상식 사진. 실패하면 null(그 칸은 원본) */
-/** 모델 순서 · 시간 — best 는 GPT 가 늦거나 실패하면 Seedream(빠름)으로. 합이 라우트 maxDuration(180초) 안 */
+/** 모델 순서 · 시간 — best 는 GPT 가 늦거나 실패하면 Seedream(빠름)으로, mid 는 FLUX.3 → 값이 같은 Nano Banana 3. 합이 라우트 maxDuration(180초) 안 */
 const ATTEMPTS: Record<JimffAiModel, [ImageModelKey, number][]> = {
   best: [['gpt-image-2.6-sunburst', 115_000], ['seedream-5-flash', 45_000]],
+  mid: [['flux-3', 90_000], ['nano-banana-3', 70_000]],
   fast: [['seedream-5-flash', 55_000], [FALLBACK_IMAGE_MODEL, 45_000]],
 }
 
@@ -44,7 +45,7 @@ export async function dressOne(photo: string, refs: string[], season: JimffSeaso
     const made = await generateWithModels({
       key: { value: key(), title: "AC'SCENT photobooth jimff" }, log: 'jimff-outfit',
       attempts: ATTEMPTS[model],
-      prompt: scenePrompt(season), photos: [photo, ...refs], label, aspect: '3:4',
+      prompt: scenePrompt(season, model), photos: [photo, ...refs], label, aspect: '3:4',
     })
     return made.image
   } catch (error) {

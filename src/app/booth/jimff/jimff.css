@@ -136,6 +136,8 @@
   gap: 30px;
 }
 .jc-idle-cap p { font-size: 52px; font-weight: 600; letter-spacing: -0.01em; }
+/* 동의 안내 — 촬영을 시작하면 동의한 것으로(2026-12-13) */
+.jc-consent { position: absolute; left: 0; right: 0; top: 1032px; text-align: center; font-size: 22px; line-height: 1.2; color: var(--jc-mute); }
 
 /* ───────── 2 촬영 ───────── */
 .jc-count { position: absolute; left: 1074px; width: 740px; top: 0; height: 1080px; text-align: center; }
@@ -231,6 +233,15 @@
 .jc-making { top: 486px; }
 .jc-making-tag { margin-bottom: 44px; font-family: 'JIMFF Cormorant', serif; font-style: italic; font-size: 34px; font-weight: 500; letter-spacing: 0.12em; color: var(--jc-ink); }
 .jc-making-sub { margin-top: 30px; font-size: 34px; color: var(--jc-mute); }
+/* 찍은 사진 확인 — 넘어간다는 말이 크고, 다시 찍기는 선 아래 따로 */
+.jc-review { top: 236px; }
+.jc-review h1 { min-height: 206px; display: grid; place-content: center; }
+.jc-review-auto, .jc-review-retake span { white-space: nowrap; }
+.jc-review-auto { margin-top: 44px; font-size: 44px; font-weight: 500; }
+.jc-review-auto b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.jc-review-retake { margin-top: 84px !important; padding-top: 52px !important; border-top: 1px solid var(--jc-faint); display: flex; justify-content: center; align-items: center; gap: 24px; font-size: 34px; color: var(--jc-mute); }
+.jc-review-retake .jc-key { color: var(--jc-ink); }
+.jc-review[data-asking] .jc-review-retake { color: var(--jc-ink); }
 .jc-qr { width: 300px; height: 300px; margin: 64px auto 0; background: #fff; display: grid; place-items: center; }
 .jc-qr img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .jc-qr[data-state='wait'] { background: transparent; border: 1px solid var(--jc-faint); font-size: 30px; color: var(--jc-mute); }
