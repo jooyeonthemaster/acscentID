@@ -1,9 +1,10 @@
 // SBS 로봇 쇼 결과 한 장 — 어떤 얼굴 · 손이 와도 일곱 줄 + 종합 + 바람이 나오고, 모든 열쇠에 녹음 원고가 있는가, 읽는 시간이 2분 안팎인가
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { allShowLines, FLOW_LINES, spokenOf } from '../lines'
-import { FACE_LOOK, LATER_YEAR_OF } from '../lines'
-import { laterShow, faceShow, idolShow, palmShow, rowKeys, type ShowResult } from '../reading'
+import { FLOW_LINES, spokenOf } from '../lines'
+import { allShowLines, MENT_ROUNDS, MENTS } from '../ments'
+import { FACE_LOOK, LATER_YEAR_OF, PALM_LOOK } from '../lines'
+import { type FaceHair, laterShow, faceShow, idolShow, palmShow, rowKeys, type ShowResult } from '../reading'
 import NARRATION from '@/app/booth/programs/robot-narration.json'
 import { FACE_NORMS } from '@/lib/booth/programs/face-norms'
 import { PALM_NORMS } from '@/lib/booth/programs/palm-reading'
@@ -16,6 +17,7 @@ const SHOW = allShowLines()
 /** 녹음 빠르기 어림(Gemini TTS Puck 시험: 한글 4.5~4.7자/초) + 문장 사이 쉼 */
 const CPS = 5.1 // 원래 로봇판 목소리(ElevenLabs v3) · 0.88배로 다듬은 뒤 잰 값(2026-12-12)
 const hangul = (s: string) => (spokenOf(s).match(/[가-힣0-9]/g) ?? []).length
+const HAIRS: FaceHair[] = ['bangs', 'seen', 'none']
 let seed = 7
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 const randomFace = (): Measures => Object.fromEntries(Object.entries(FACE_NORMS).map(([k, [lo, mid, hi]]) => [k, mid + (rnd() * 2 - 1) * (hi - lo) * 1.4]))
@@ -26,7 +28,7 @@ const randomPalm = (): PalmValues => ({
   ...Object.fromEntries(Object.entries(PALM_NORMS).map(([k, n]) => [k, n![1] + (rnd() * 2 - 1) * (n![2] - n![0]) * 1.4])),
   ...Object.fromEntries(Object.entries(PALM_EXTRA).filter(([k]) => !(k in PALM_NORMS)).map(([k, [lo, hi]]) => [k, lo + rnd() * (hi - lo)])),
 })
-const script = (r: ShowResult, kind: string) => [`${kind}-intro`, ...(r.first ? [r.first.key] : []), ...r.rows.flatMap(rowKeys), ...[r.sum, r.wish].flatMap((x) => (x ? [x.key] : []))]
+const script = (r: ShowResult, kind: string) => [`${kind}-intro`, ...(r.first ? [r.first.key] : []), ...r.rows.flatMap(rowKeys), ...[r.sum, r.wish, r.fix].flatMap((x) => (x ? [x.key] : []))]
 // 쉼 — 줄 사이 0.9초, 관상 · 손금 한 줄 안의 문장 사이 0.35초(RobotShowApp ResultSheet, 검토 S2-15)
 const readSecs = (r: ShowResult, kind: string) => {
   const keys = script(r, kind), inner = r.rows.reduce((n, x) => n + rowKeys(x).length - 1, 0)
@@ -46,6 +48,9 @@ function check(r: ShowResult) {
   if (r.kind === 'later') { assert.deepEqual(r.rows.map((x) => x.name), ['10년 뒤', '20년 뒤', '30년 뒤']); assert.ok(!r.first && !r.sum && !r.wish && !r.title); return }
   assert.equal(SHOW[r.sum!.key], r.sum!.text, r.sum!.key)
   assert.equal(SHOW[r.wish!.key], r.wish!.text, r.wish!.key)
+  // 보완법은 관상만(2026-12-13 발주처)
+  if (r.kind === 'face') assert.equal(SHOW[r.fix!.key], r.fix!.text, r.fix!.key)
+  else assert.ok(!r.fix)
   // 첫인상 줄은 아이돌만(관상 · 손금은 원래 풀이라 첫 줄이 손 · 얼굴 모양)
   if (r.first) assert.equal(SHOW[r.first.key], r.first.text, r.first.key)
   else assert.ok(r.kind === 'face' || r.kind === 'palm', r.kind)
@@ -54,8 +59,8 @@ function check(r: ShowResult) {
 test('어떤 얼굴 · 손이든 일곱 줄 + 종합 + 바람, 모든 열쇠에 원고', () => {
   const seen = new Set<string>()
   for (let i = 0; i < 4000; i++) {
-    for (const r of [faceShow(randomFace()), idolShow(randomFace()), laterShow(randomFace()), palmShow({ values: randomPalm(), hand: null, count: 21 }, rnd() < 0.7)]) {
-      check(r); r.rows.forEach((x) => { seen.add(x.key); x.say?.forEach((k) => seen.add(k)) }); if (r.sum) seen.add(r.sum.key); if (r.wish) seen.add(r.wish.key); if (r.first) seen.add(r.first.key)
+    for (const r of [faceShow(randomFace(), [], HAIRS[i % 3]), idolShow(randomFace(), i), laterShow(randomFace(), i), palmShow({ values: randomPalm(), hand: null, count: 21 }, rnd() < 0.7)]) {
+      check(r); r.rows.forEach((x) => { seen.add(x.key); x.say?.forEach((k) => seen.add(k)) }); if (r.sum) seen.add(r.sum.key); if (r.wish) seen.add(r.wish.key); if (r.fix) seen.add(r.fix.key); if (r.first) seen.add(r.first.key)
     }
   }
   check(faceShow({})); check(idolShow({})); check(laterShow({})); check(palmShow({ values: {}, hand: null, count: 0 }, false))
@@ -65,12 +70,13 @@ test('어떤 얼굴 · 손이든 일곱 줄 + 종합 + 바람, 모든 열쇠에 
 })
 
 // 12/13: 관상 · 손금 줄 = 생김새 + 그래서 + 아쉬운 점, 들어가는 말은 짧게, 맺는 말은 읽지 않는다 — 실제 녹음으로 관상 약 106초 · 손금 약 112초(2분 안쪽)
-test('결과를 읽는 데 2분 안쪽(80~125초 — 글자 수 어림)', () => {
+// 12/13 저녁(발주처 피드백): 관상에 보완법 한 문장, 손금 첫 문장이 조금 길어짐 — 실제 녹음으로 관상 가운데 115초 · 손금 117초(가장 긴 조합 122 · 126초). 어림은 실제보다 3초쯤 길다
+test('결과를 읽는 데 2분 안팎(80~130초 — 글자 수 어림)', () => {
   for (let i = 0; i < 500; i++) {
-    for (const [kind, r] of [['face', faceShow(randomFace())], ['idol', idolShow(randomFace())], ['later', laterShow(randomFace())], ['palm', palmShow({ values: randomPalm(), hand: null, count: 21 }, true)]] as const) {
+    for (const [kind, r] of [['face', faceShow(randomFace(), [], HAIRS[i % 3])], ['idol', idolShow(randomFace(), i)], ['later', laterShow(randomFace(), i)], ['palm', palmShow({ values: randomPalm(), hand: null, count: 21 }, true)]] as const) {
       const s = readSecs(r, kind)
       // 시대여행은 해마다 한 줄뿐이라 짧다
-      assert.ok(kind === 'later' ? s > 25 && s < 55 : s > 80 && s < 125, `${kind} ${s.toFixed(0)}초`)
+      assert.ok(kind === 'later' ? s > 25 && s < 55 : s > 80 && s < 130, `${kind} ${s.toFixed(0)}초`)
     }
   }
 })
@@ -97,4 +103,58 @@ test('관상 생김새 첫 문장은 모두 이 쇼의 말(FACE_LOOK)로 — 원
   const looks = new Set([...Object.values(FACE_LOOK), '웃는 얼굴이라 입 모양 대신 웃음을 봤어요.'])
   for (let i = 0; i < 4000; i++) for (const x of faceShow(randomFace()).rows) assert.ok(looks.has(x.sayText![0]), `${x.part}: ${x.sayText![0]}`)
   for (const x of faceShow({}).rows) assert.ok(looks.has(x.sayText![0]), x.part)
+})
+
+test('관상 보완법은 그 얼굴의 풀이와 맞는다', () => {
+  // 보완법이 짚은 생김새가 바로 위 풀이 줄에도 그렇게 나와 있다
+  const row: Record<string, [string, string]> = { 'face-fix-brow-short': ['brow', '짤막해요'], 'face-fix-nose-small': ['nose', '작고 날렵해요'], 'face-fix-mouth-small': ['mouth', '작고 야무져요'], 'face-fix-mouth-down': ['mouth', '꾹 다물렸어요'], 'face-fix-chin-slim': ['chin', '갸름해요'] }
+  const count: Record<string, number> = {}
+  for (let i = 0; i < 4000; i++) {
+    const hair = HAIRS[i % 3], r = faceShow(randomFace(), [], hair), key = r.fix!.key
+    count[key] = (count[key] ?? 0) + 1
+    if (key === 'face-fix-forehead') assert.equal(hair, 'bangs')
+    if (key === 'face-fix-yintang') assert.notEqual(hair, 'none')
+    // 종합에서 칭찬한 부위를 바로 뒤에서 깎지 않는다(검토 S4-01)
+    if (row[key]) assert.notEqual(r.sum!.key, `face-sum-${row[key][0]}`)
+    if (row[key]) assert.ok(r.rows.find((x) => x.part === row[key][0])!.text.includes(row[key][1]), key)
+  }
+  if (process.env.SHOW_FIX) console.log(count)
+})
+
+test('손금 생김새 첫 문장은 모두 이 쇼의 말(PALM_LOOK)로', () => {
+  const looks = new Set(Object.values(PALM_LOOK))
+  for (let i = 0; i < 4000; i++) for (const x of palmShow({ values: randomPalm(), hand: null, count: 21 }, rnd() < 0.7).rows) assert.ok(looks.has(x.sayText![0]), `${x.part}: ${x.sayText![0]}`)
+})
+
+// 2026-12-13 발주처 — 「적어도 세 번까지는 멘트 중복이 안 나오게」 → 사용자 「경우의 수를 확 늘려버려, 애초에 겹칠 일이 잘 없게」: 열 번.
+// 글뿐 아니라 첫인상 · 종합의 말머리(첫 두 어절)도(검토 S4-02)
+test('아이돌 · 시대여행은 이어지는 열 번 안에 같은 멘트 · 같은 말머리가 없다(같은 얼굴이든 다른 얼굴이든)', () => {
+  const head = (t: string) => t.split(/\s+/).slice(0, 2).join(' ')
+  for (const show of [idolShow, laterShow]) {
+    const last: string[][] = [], same = randomFace()
+    for (let i = 0; i < 6000; i++) {
+      const r = show(i % 40 < 20 ? same : randomFace(), i)
+      const now = [...r.rows, ...[r.first, r.sum, r.wish].flatMap((x) => (x ? [x] : []))].map((x) => x.text)
+      for (const x of [r.first, r.sum]) if (x) now.push(head(x.text))
+      for (const before of last) for (const t of now) assert.ok(!before.includes(t), t)
+      last.push(now); if (last.length > MENT_ROUNDS - 1) last.shift()
+      // 시대여행 한 판에 「~ 사람이 되는데」는 한 번까지(검토 S4-05)
+      if (r.kind === 'later') assert.ok(r.rows.filter((x) => x.text.includes('사람이 되는데')).length <= 1, r.rows.map((x) => x.text).join(' / '))
+    }
+  }
+})
+
+test('멘트 모음 — 자리마다 열 벌(주제가 둘이면 다섯 벌씩), 같은 글 없음, 작은따옴표 · 빈칸 실수 없음', () => {
+  const texts = new Set<string>()
+  for (const [key, list] of Object.entries(MENTS)) {
+    assert.equal(list.length, /-(pos|first|sum|wish)-/.test(key) ? MENT_ROUNDS : MENT_ROUNDS / 2, key)
+    for (const m of list) {
+      assert.ok(!texts.has(m.text), m.text); texts.add(m.text)
+      assert.ok(!/undefined|['‘’]| {2}/.test(m.text), m.text)
+      if (!/-(first|sum|wish)-/.test(key)) assert.ok(m.tag, m.key)
+      if (key.startsWith('idol-sum')) assert.ok(m.name && m.text.includes(m.name), m.text)
+    }
+  }
+  // 나이 · 성별을 단정하는 말은 쓰지 않는다(2026-12-13 사용자: 「56살이 왜 어르신이야」)
+  for (const t of texts) assert.ok(!/어르신|손주|할머니|할아버지|아줌마|아저씨|아주머니|형님|언니|오빠|맏형|미남|미녀/.test(t), t)
 })

@@ -7,7 +7,7 @@
 //   로봇이 그 글을 그대로 읽고, 읽는 줄을 금빛으로 칠한다.
 // 열기: /booth?mode=robot-show&demo=1 (기기는 관리자 운영 모드 「SBS 로봇 쇼」). 시험용 &bgm=0 · &standby=<초>
 // 원본 · 도구(그림 · 음악 · 목소리): design-review/robot-show-sbs/README.md
-import { ArrowLeft, Camera, ChevronDown, ChevronUp, Home, Loader2, Printer, RefreshCw, RotateCcw, Volume2 } from 'lucide-react'
+import { ArrowLeft, Camera, ChevronDown, ChevronUp, Home, Loader2, Pause, Play, Printer, RefreshCw, RotateCcw, Volume2 } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { findProgram } from '@/lib/booth/programs/catalog'
@@ -35,7 +35,8 @@ import { ROBOT_SHOW_MODE } from '@/lib/booth/modes'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { countBoothStat } from '@/lib/booth/stats'
 import { renderShowPrint, splitSentences, type MarkFeat, type MarkLayout, type MarkSpot } from './show-print'
-import { allShowLines, FLOW_LINES, HELLO_KEY, LATER_YEAR_OF } from '@/lib/booth/robot-show/lines'
+import { FLOW_LINES, HELLO_KEY, LATER_YEAR_OF } from '@/lib/booth/robot-show/lines'
+import { allShowLines, MENT_ROUNDS } from '@/lib/booth/robot-show/ments'
 import { faceShow, idolShow, laterShow, palmShow, rowKeys, type ShowKind, type ShowResult } from '@/lib/booth/robot-show/reading'
 import { NARRATION_LINES } from '@/app/booth/programs/robot-narration'
 import '@/app/booth/programs/programs.css'
@@ -114,6 +115,22 @@ function crop32(src: HTMLCanvasElement): HTMLCanvasElement {
   return c
 }
 
+/** 아이돌 · 시대여행 결과를 이 기기에서 몇 번 보여 줬나 — 멘트 열 벌을 판마다 돌려 써서 열 번 이어서 해도 같은 말이 안 나오게(2026-12-13 발주처 「적어도 세 번」 → 사용자 「확 늘려버려」).
+ *  처음 켠 기기는 아무 데서나 시작한다(기기마다 첫 손님이 다른 멘트를 듣게).
+ *  새로고침해도 이어지게 저장하고, 저장을 못 하는 브라우저면 이 화면에서만 센다. 결과를 보여 줄 때 센다(만들다 실패한 것은 안 센다) */
+const TOLD_KEY = 'robot-show-rounds'
+const toldMemory: Partial<Record<ShowKind, number>> = {}
+const START = Math.floor(Math.random() * MENT_ROUNDS)
+function turnOf(kind: ShowKind): number {
+  try { const n = Number(JSON.parse(window.localStorage.getItem(TOLD_KEY) ?? '{}')[kind]); if (n > (toldMemory[kind] ?? 0)) toldMemory[kind] = n } catch { /* 저장 못 하는 브라우저 */ }
+  return (toldMemory[kind] ??= START)
+}
+function markTold(kind: ShowKind) {
+  if (kind !== 'idol' && kind !== 'later') return
+  toldMemory[kind] = turnOf(kind) + 1
+  try { window.localStorage.setItem(TOLD_KEY, JSON.stringify({ idol: turnOf('idol'), later: turnOf('later') })) } catch { /* 저장 못 하는 브라우저 */ }
+}
+
 type Step = 'lobby' | 'born' | 'capture' | 'making' | 'result'
 
 /** 대기화면까지(로비에서 손이 없으면). 주소 &standby=<초> 또는 「이 기기 설정」 대기화면 시간 */
@@ -147,6 +164,8 @@ function useShowVoice(mute: boolean) {
   const [talking, setTalking] = useState(false)
   // 브라우저가 소리를 막았나(자동재생 거절) — 진행 요원이 화면으로 알 수 있게(검토 S1-25)
   const [blocked, setBlocked] = useState(false)
+  // 일시정지 중인가(결과 장 단추) — 멈춘 자리에서 이어서 말한다
+  const [paused, setPaused] = useState(false)
   const api = useMemo(() => {
     let audio: HTMLAudioElement | null = null
     let queue: string[] = []
@@ -155,39 +174,62 @@ function useShowVoice(mute: boolean) {
     let gap = 250
     let gapAfter: ((key: string) => number | undefined) | null = null
     let done: (() => void) | null = null
+    /** 멈춤 — held 는 줄 사이 쉼에서 멈췄을 때 넘어갈 다음 줄, resumeLine 은 지금 줄을 이어 튼다 */
+    let hold = false
+    let held: (() => void) | null = null
+    let resumeLine: (() => void) | null = null
+    const release = () => { hold = false; held = null; resumeLine = null; setPaused(false) }
     // 화면 숫자와 맞춰야 하는 말(카운트다운)은 미리 받아 둔다 — 누를 때 받으면 첫 「셋」이 늦는다
     const ready = new Map<string, string>()
     const next = (mine: number) => {
       if (mine !== turn) return
+      if (hold) { held = () => next(mine); return }
       const key = queue.shift()
       if (!key) { busy = false; setTalking(false); setCurrent(null); const d = done; done = null; d?.(); return }
       busy = true; setTalking(true); setCurrent(key)
       audio ??= new Audio()
       audio.src = ready.get(key) ?? `${VOICE}/${key}.mp3`
       let moved = false
-      const go = (ms: number) => { if (moved) return; moved = true; window.setTimeout(() => next(mine), ms) }
+      const go = (ms: number) => { if (moved) return; moved = true; resumeLine = null; window.setTimeout(() => next(mine), ms) }
       audio.onended = () => go(gapAfter?.(key) ?? gap)
       // 녹음이 아직 없거나 자동재생이 막히면 — 글 길이만큼 입만 움직이고 다음 줄
       const silent = () => go(Math.max(1500, (TEXT[key]?.length ?? 20) * 150))
       audio.onerror = silent
-      audio.play().then(() => setBlocked(false), (e: unknown) => { if ((e as { name?: string })?.name === 'NotAllowedError') setBlocked(true); silent() })
+      const play = () => {
+        audio!.play().then(() => setBlocked(false), (e: unknown) => {
+          // 멈춤 · 다른 줄로 넘어가며 끊긴 것은 소리가 막힌 것이 아니다
+          if (hold || mine !== turn) return
+          if ((e as { name?: string })?.name === 'NotAllowedError') setBlocked(true)
+          silent()
+        })
+      }
+      resumeLine = play
+      play()
     }
     return {
       /** gapAfter — 그 열쇠 뒤만 다른 쉼(관상 한 줄 안의 문장 사이는 짧게) */
       say(keys: string[], opts: { gap?: number; gapAfter?: (key: string) => number | undefined; done?: () => void } = {}) {
-        audio?.pause(); queue = keys.filter((k) => TEXT[k]); gap = opts.gap ?? 250; gapAfter = opts.gapAfter ?? null; done = opts.done ?? null; next(++turn)
+        release(); audio?.pause(); queue = keys.filter((k) => TEXT[k]); gap = opts.gap ?? 250; gapAfter = opts.gapAfter ?? null; done = opts.done ?? null; next(++turn)
       },
       preload(key: string) {
         if (ready.has(key)) return
         fetch(`${VOICE}/${key}.mp3`).then((res) => (res.ok ? res.blob() : null)).then((blob) => { if (blob && !ready.has(key)) ready.set(key, URL.createObjectURL(blob)) }).catch(() => {})
       },
-      stop() { audio?.pause(); queue = []; busy = false; done = null; turn++; setTalking(false); setCurrent(null) },
+      /** 말하는 중이면 그 자리에서 멈춘다 */
+      pause() { if (!busy || hold) return; hold = true; busy = false; audio?.pause(); setTalking(false); setPaused(true) },
+      /** 멈춘 자리부터 이어서 */
+      resume() {
+        if (!hold) return
+        hold = false; busy = true; setTalking(true); setPaused(false)
+        if (held) { const h = held; held = null; h() } else resumeLine?.()
+      },
+      stop() { release(); audio?.pause(); queue = []; busy = false; done = null; turn++; setTalking(false); setCurrent(null) },
       busy: () => busy,
     }
   }, [])
   useEffect(() => { if (mute) api.stop() }, [mute, api])
   useEffect(() => () => api.stop(), [api])
-  return { ...api, current, talking, blocked }
+  return { ...api, current, talking, blocked, paused }
 }
 
 /** 로봇 얼굴 — 눈 자리 · 크기는 대기화면과 같다(viewBox 1600×900, 눈 560 · 1040). 누른 곳을 1.6초 본다 */
@@ -375,7 +417,7 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
         {step === 'making' && kind && shot && (
           <Making
             kind={kind} shot={shot} demo={demo} voice={voice} onError={setMakingError} born={born}
-            onDone={(r, imgs, a) => { setMakingError(false); setRetakes(0); setResult(r); setAiImages(imgs); setArt(a ?? null); setStep('result') }}
+            onDone={(r, imgs, a) => { setMakingError(false); setRetakes(0); markTold(kind); setResult(r); setAiImages(imgs); setArt(a ?? null); setStep('result') }}
             onRetake={(hint) => {
               setMakingError(false); setShot(null); setStep('capture')
               // 422 뒤 저절로 — 로봇은 이미 이유를 말했으니 촬영 안내를 되풀이하지 않고 이유 글만 8초(검토 S2-03). 손으로 누른 「다시 찍기」는 처음처럼
@@ -627,9 +669,9 @@ function Making({ kind, shot, demo, voice, onDone, onRetake, onHome, onError, bo
       if (alive) { firstAt = Date.now(); say([`${kind}-making`]) }
     }, 100)
     const values = shot.face?.measure.values ?? {}
-    const result = kind === 'face' ? faceShow(values, shot.face?.measure.problems ?? [])
+    const result = kind === 'face' ? faceShow(values, shot.face?.measure.problems ?? [], shot.face?.hair)
       : kind === 'palm' ? palmShow(shot.palm!.measure, Boolean(shot.palm!.lines.find((l) => l.id === 'fate')?.present))
-        : kind === 'idol' ? idolShow(values) : laterShow(values)
+        : kind === 'idol' ? idolShow(values, turnOf('idol')) : laterShow(values, turnOf('later'))
     const started = Date.now()
     const hold = (ms: number) => new Promise((r) => window.setTimeout(r, Math.max(0, ms - (Date.now() - started))))
     // 결과로 넘어가기 전에 하던 말을 마저(최대 5초) — 채움 말이 중간에 잘리지 않게(검토 S1-06)
@@ -818,31 +860,48 @@ const FACE_FEAT: Record<string, { paths: [number[], boolean][]; at: number; out:
 const PALM_FEAT: Record<string, [number[], boolean]> = { shape: [[0, 1, 2, 5, 9, 13, 17], true], thumb: [[1, 2, 3, 4], false], pinky: [[17, 18, 19, 20], false] }
 const FACE_SPOTS: Record<string, number> = { forehead: 151, shape: 50, brow: 105, yintang: 168, eye: 473, nose: 1, cheek: 50, mouth: 291, jaw: 152, chin: 152 }
 
+/** 차례 칩에서만 짧게 — 아이돌 아홉 칸이 한 줄에 들어가게 */
+const CHIP_LABEL: Record<string, string> = { '엔딩 요정': '엔딩', '직캠 포인트': '직캠', '공항 패션': '공항', '연습생 시절': '연습생', '라이브 방송': '라방', '숙소 생활': '숙소' }
 function ResultSheet({ kind, result, shot, portrait, images, voice, born, onHome }: { kind: ShowKind; result: ShowResult; shot: Shot; portrait?: boolean; images: string[] | null; voice: Voice; born?: number | null; onHome: () => void }) {
   const { say } = voice
   const [played, setPlayed] = useState(false)
-  const script = useMemo(() => [`${kind}-intro`, ...(result.first ? [result.first.key] : []), ...result.rows.flatMap(rowKeys), ...[result.sum, result.wish].flatMap((x) => (x ? [x.key] : []))], [kind, result])
   // 맺는 말(common-outro)은 읽지 않는다(2026-12-13 — 2분 안쪽). 한 줄 안의 문장 사이(생김새 → 그래서 → 아쉬운 점)는 0.3초, 줄 사이는 0.7초(2분 안쪽 — 12/13)
   const inner = useMemo(() => new Set(result.rows.flatMap((r) => rowKeys(r).slice(0, -1))), [result])
-  const start = useCallback(() => say(script, { gap: 700, gapAfter: (k) => (inner.has(k) ? 300 : undefined), done: () => setPlayed(true) }), [say, script, inner])
-  const play = () => { setPlayed(false); start() }
-  useEffect(() => { start() }, [start])
   const now = voice.current
   const on = (key: string) => (now === key ? '' : undefined)
   // 2026-12-13 사용자: 「한 번에 전문이 다 나오지 말고 얼굴형 > 눈썹 > 눈 … 순으로 디졸브되어 장표가 넘어가게. 글씨가 작아 한눈에 안 들어온다」
   //   → 오른쪽은 읽는 특징 한 장만 큰 글씨로(첫인상 → 부위 → 종합). 다 읽은 뒤에는 위 차례 칩을 눌러 다시 본다
   const slides = useMemo(() => [
     ...(result.first ? [{ id: 'first', keys: [result.first.key], label: '첫인상', num: 0 }] : []),
-    ...result.rows.map((r, i) => ({ id: r.key, keys: rowKeys(r), label: r.name.split(' · ')[0], num: kind === 'later' ? 0 : i + 1 })),
-    ...(result.sum ? [{ id: 'sum', keys: [result.sum.key, ...(result.wish ? [result.wish.key] : [])], label: '종합', num: 0 }] : []),
+    ...result.rows.map((r, i) => ({ id: r.key, keys: rowKeys(r), label: CHIP_LABEL[r.name] ?? r.name.split(' · ')[0], num: kind === 'later' ? 0 : i + 1 })),
+    ...(result.sum ? [{ id: 'sum', keys: [result.sum, result.wish, result.fix].flatMap((x) => (x ? [x.key] : [])), label: '종합', num: 0 }] : []),
   ], [kind, result])
+  /** i 번째 장부터 끝까지 읽는다(처음이면 들어가는 말부터). only 면 그 장만 — 끝까지 읽어야 「다 들음」(자동 인쇄)이 된다 */
+  const read = useCallback((i: number, o: { intro?: boolean; only?: boolean } = {}) => {
+    const keys = [...(o.intro ? [`${kind}-intro`] : []), ...(o.only ? slides.slice(i, i + 1) : slides.slice(i)).flatMap((x) => x.keys)]
+    say(keys, { gap: 700, gapAfter: (k) => (inner.has(k) ? 300 : undefined), done: o.only ? undefined : () => setPlayed(true) })
+  }, [say, kind, slides, inner])
+  useEffect(() => { read(0, { intro: true }) }, [read])
   const [shown, setShown] = useState(0)
   const reading = slides.findIndex((x) => x.keys.includes(now ?? ''))
   // 읽는 장이 바뀌면 그 장으로(그리는 중에 맞춘다 — 읽기가 끝나면 마지막 장에 머문다)
   const [seen, setSeen] = useState(-1)
   const [begun, setBegun] = useState(false)
   if (reading !== seen) { setSeen(reading); if (reading >= 0) { setShown(reading); setBegun(true) } }
-  const replay = () => { setShown(0); setBegun(false); play() }
+  // 일시정지 · 재생과 차례 칩(2026-12-13 발주처: 「일시정지/재생 버튼 · 설명 위 카테고리를 눌러 다시 보게」)
+  //   읽는 중이든 멈춘 채든 칩을 누르면 하던 말을 바로 끊고 그 장부터 이어서 읽는다(2026-12-13 발주처 답 — 멈춘 채 조용히 보여 주던 것을 바꿈).
+  //   끝까지 들은 뒤에는 누른 장만 다시 읽는다
+  const [quiet, setQuiet] = useState(false)
+  const openSlide = (i: number) => {
+    setShown(i); setBegun(true); setQuiet(false)
+    read(i, { only: played })
+  }
+  const toggle = () => {
+    if (voice.talking) { voice.pause(); setQuiet(true); return }
+    setQuiet(false)
+    if (voice.paused) voice.resume(); else { setBegun(true); read(shown, { only: played }) }
+  }
+  const replay = () => { setShown(0); setBegun(false); setQuiet(false); setPlayed(false); read(0, { intro: true }) }
   // 인쇄 — 부스 앱이면 프린터로 바로(4×6), 브라우저면 인쇄 창. 원판은 누를 때 만든다(2026-12-13 사용자: 「출력하기 버튼이 안 보여」)
   const [printing, setPrinting] = useState<'idle' | 'making' | 'sending' | 'sent' | 'failed'>('idle')
   const [printErr, setPrintErr] = useState<string | null>(null)
@@ -904,10 +963,17 @@ function ResultSheet({ kind, result, shot, portrait, images, voice, born, onHome
     fit()
     void document.fonts?.ready.then(fit)
   }, [result])
+  const note = printing === 'failed' ? `인쇄하지 못했어요${printErr ? ` (${printErr})` : ''}`
+    : quiet ? '잠시 멈췄어요 · 아래 항목을 누르면 그 장을 읽어 드려요'
+      : now === 'common-print' ? TEXT['common-print']
+        : printing === 'sent' ? (getBoothShell() ? '프린터로 보냈어요 · 1분쯤 뒤 나와요' : '인쇄 창을 열었어요')
+          : played && !voice.talking ? '아래 항목을 누르면 그 장을 다시 들을 수 있어요' : ''
   return (
     <div className="sh-sheet" data-kind={kind}>
       <header className="sh-sheet-head">
         <h1>{KINDS[kind].title}</h1>
+        {/* 알림 한 줄 — 머리 줄 가운데(결과 칸 테두리 · 차례 칩과 겹치지 않게, 2026-12-13 사용자). 인쇄 실패 → 멈춤 → 인쇄 안내 말 → 인쇄 보냄 → 다 들은 뒤 다시 듣기 안내 차례로 */}
+        {note && <p key={note} className="sh-print-say" role="status">{note}</p>}
         <MiniRobot talking={voice.talking} />
       </header>
       <section className="sh-left">
@@ -925,14 +991,12 @@ function ResultSheet({ kind, result, shot, portrait, images, voice, born, onHome
         {result.title && <p className="sh-nick"><small>종합</small><b>「{result.title}」</b></p>}
         <small className="sh-fine">재미로 보는 풀이예요 · 사진은 저장하지 않아요</small>
       </section>
-      <section className="sh-right" data-printing={now === 'common-print' || undefined}>
-        {/* 인쇄 안내 말 — 녹음이 없을 때(12/17 전)에도 글로 보이게. 말하는 동안(칩을 못 누르는 동안) 차례 칩 자리에 */}
-        {now === 'common-print' && <p className="sh-print-say" role="status">{TEXT['common-print']}</p>}
-        {/* 차례 — 지금 장은 금빛, 지난 장은 흐리게. 다 읽은 뒤(말하지 않을 때)에는 눌러서 그 장을 본다 */}
+      <section className="sh-right">
+        {/* 차례 — 지금 장은 금빛, 지난 장은 흐리게. 언제든 눌러서 그 장으로 간다 */}
         <ol className="sh-steps">
           {slides.map((x, i) => (
-            <li key={x.id}>
-              <button type="button" data-cur={i === shown || undefined} data-done={i < shown || undefined} disabled={voice.talking} onClick={() => setShown(i)}>
+            <li key={x.id} style={{ '--i': i } as CSSProperties}>
+              <button type="button" data-cur={i === shown || undefined} data-done={i < shown || undefined} aria-current={i === shown || undefined} onClick={() => openSlide(i)}>
                 {x.num ? <i>{x.num}</i> : null}{x.label}
               </button>
             </li>
@@ -952,7 +1016,9 @@ function ResultSheet({ kind, result, shot, portrait, images, voice, born, onHome
                   <>
                     <header className="sh-slide-head"><b>종합</b><em className="sh-tag">「{result.title}」</em></header>
                     <p className="sh-slide-main sh-slide-sum"><Sents items={[result.sum]} on={on} /></p>
-                    {result.wish && <p className="sh-slide-main sh-slide-sum"><Sents items={[result.wish]} on={on} /></p>}
+                    {/* 관상은 새해 바람 다음에 풀이에 맞춘 보완법까지(2026-12-13 발주처) */}
+                    {result.fix && <p className="sh-wish-head">2027년 개운법</p>}
+                    {result.wish && <p className="sh-slide-main sh-slide-sum"><Sents items={[result.wish, ...(result.fix ? [result.fix] : [])]} on={on} /></p>}
                   </>
                 ) : r ? (
                   <>
@@ -979,14 +1045,12 @@ function ResultSheet({ kind, result, shot, portrait, images, voice, born, onHome
           })}
         </div>
         <div className="sh-sheet-actions">
-          {printing === 'failed' || printing === 'sent'
-            ? <small role="status">{printing === 'failed' ? `인쇄하지 못했어요${printErr ? ` (${printErr})` : ''}` : getBoothShell() ? '프린터로 보냈어요 · 1분쯤 뒤 나와요' : '인쇄 창을 열었어요'}</small>
-            : <small />}
+          <button type="button" className="sh-btn sh-btn--paper" data-pulse={quiet || undefined} onClick={toggle}>{voice.talking ? <Pause size={20} /> : <Play size={20} />}{voice.talking ? '일시정지' : '재생'}</button>
+          <button type="button" className="sh-btn sh-btn--paper" onClick={replay}><Volume2 size={20} />처음부터 듣기</button>
           <button type="button" className="sh-btn sh-btn--paper" disabled={!played || printing === 'making' || printing === 'sending'} onClick={() => void doPrint()}>
             {printing === 'making' || printing === 'sending' ? <Loader2 size={20} className="sh-spin" /> : <Printer size={20} />}{printing === 'making' || printing === 'sending' ? '인쇄 중…' : '인쇄하기'}
           </button>
-          <button type="button" className="sh-btn sh-btn--paper" onClick={replay}><Volume2 size={20} />{played ? '다시 듣기' : '처음부터 듣기'}</button>
-          <button type="button" className="sh-btn sh-btn--go" data-pulse={played || undefined} onClick={onHome}><Home size={20} />다른 체험 고르기</button>
+          <button type="button" className="sh-btn sh-btn--go" data-pulse={played || undefined} onClick={onHome}><Home size={20} />다른 체험</button>
         </div>
       </section>
       {/* 브라우저 인쇄 때만 보이는 원판(4×6) — 화면은 무대 크기에 묶여 있어 그대로 찍으면 잘린다 */}

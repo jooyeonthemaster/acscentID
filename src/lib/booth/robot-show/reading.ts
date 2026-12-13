@@ -7,12 +7,12 @@ import type { Measures, MeasureId } from '@/lib/booth/programs/face-measure'
 import { FACE_NORMS } from '@/lib/booth/programs/face-norms'
 import type { PalmMeasure } from '@/lib/booth/programs/palm-measure'
 import { palmReportOf, type HandShape, type PalmVerdict } from '@/lib/booth/programs/palm-reading'
-import { faceReportOf, PALACES, type FaceReport, type Verdict } from '@/lib/booth/programs/face-reading'
+import { binOf, faceReportOf, PALACES, type FaceReport, type Verdict } from '@/lib/booth/programs/face-reading'
 import { readOf, sayKey, sentencesOf } from '@/app/booth/programs/robot-say'
 import {
-  FACE_HERO, FACE_LOOK, PALM_HERO, IDOL_PART_NAME, IDOL_PARTS, IDOL_SUM, IDOL_WISH,
-  FIRST, LATER_PART_NAME, LATER_PARTS, type PalmHeroKey, type PartLine,
+  FACE_FIX, FACE_HERO, FACE_LOOK, type FaceFixKey, PALM_HERO, IDOL_PART_NAME, LATER_PART_NAME, PALM_LOOK, type PalmHeroKey,
 } from './lines'
+import { MENT_ROUNDS, MENTS } from './ments'
 
 export type ShowKind = 'face' | 'palm' | 'idol' | 'later'
 /** 아이돌 AI 사진 콘셉트 — idol-makeup 의 concept 선택지 id */
@@ -43,6 +43,8 @@ export interface ShowResult {
   /** 종합 · 새해 바람 — 시대여행은 없다 */
   sum?: { key: string; text: string }
   wish?: { key: string; text: string }
+  /** 관상 — 풀이에 맞춘 보완법 한 문장(새해 바람 다음, 2026-12-13 발주처) */
+  fix?: { key: string; text: string }
   /** 아이돌 — AI 사진 선택지(catalog 의 groups) */
   choices?: Record<string, string>
 }
@@ -61,10 +63,22 @@ function best(scores: Record<string, number>, mid?: { key: string; under: number
   if (mid && score < mid.under) return { type: mid.key, score: 0 }
   return { type, score }
 }
-const firstOf = (prog: ShowKind, type: string) => ({ key: `${prog}-first-${type}`, text: FIRST[prog][type] })
-const row = (prog: ShowKind, table: Record<string, Record<string, PartLine>>, names: Record<string, string>, part: string, type: string): ShowRow => ({
-  part, name: names[part], type, tag: table[part][type].tag, text: table[part][type].text, key: `${prog}-${part}-${type}`,
-})
+/** 멘트 고르기 — turn = 이 기기에서 그 체험(아이돌 · 시대여행)의 결과를 지금까지 몇 번 보여 줬나.
+ *  자리(포지션 · 눈 · 얼굴형 … )마다 멘트가 열 벌이고, 자리마다 걸음(step — 10과 서로소)과 시작(from)이 달라 열 번 이어서 해도 같은 글이 없고
+ *  짝도 판마다 바뀐다(2026-12-13 발주처 「적어도 세 번까지는 중복 없이」 → 사용자 「경우의 수를 확 늘려버려」).
+ *  주제가 둘인 자리(눈 = 엔딩 요정 · 공항 패션)는 앞 다섯이 첫 주제, 뒤 다섯이 둘째 주제다 */
+const SPIN: Record<string, [step: number, from: number]> = {
+  pos: [1, 0], first: [3, 4], sum: [7, 2], wish: [9, 7],
+  eye: [3, 0], shape: [7, 5], forehead: [1, 2], brow: [9, 8], mouth: [3, 6], nose: [7, 1],
+  y10: [3, 0], y20: [7, 5], y30: [1, 7],
+}
+const at = (slot: string, turn: number) => (turn * SPIN[slot][0] + SPIN[slot][1]) % MENT_ROUNDS
+/** 자리 하나의 멘트 — keys 는 주제마다의 유형 열쇠(한 개면 열 벌, 두 개면 다섯 벌씩) */
+function mentOf(slot: string, turn: number, ...keys: string[]) {
+  const i = at(slot, turn), per = MENT_ROUNDS / keys.length
+  return MENTS[keys[Math.floor(i / per)]][i % per]
+}
+const row = (part: string, name: string, type: string, m: { key: string; text: string; tag?: string }): ShowRow => ({ part, name, type, tag: m.tag!, text: m.text, key: m.key })
 
 // ───────── 얼굴 부위 유형(관상 · 아이돌 · 시대여행이 같이 쓴다) ─────────
 function foreheadOf(v: Measures) {
@@ -109,8 +123,8 @@ function bookRow(prog: 'face' | 'palm', part: string, name: string, tag: string,
   // 2026-12-13 사용자: 「손금 보는 원리가 반영된 게 맞나 — 퀄이 떨어진 것 같다」 → 말로 읽지 않는 가운데 문장(「엄지는 뜻을 세우는 힘을 보는 자리인데 …」)과
   // 잰 값 · 원전 구절을 근거로 함께 보여 준다(녹음은 12/17 크레딧 뒤에 정한다)
   const law = sentencesOf(reading).filter((t) => !main.includes(t) && !t.startsWith('다만') && t !== but).join(' ') || undefined
-  // 관상 첫 문장(생김새)은 눈에 그려지는 말로 바꿔 보여 주고 읽는다(FACE_LOOK, 2026-12-13 사용자)
-  if (prog === 'face' && FACE_LOOK[main[0]]) main[0] = FACE_LOOK[main[0]]
+  // 첫 문장(생김새)은 눈에 그려지는 말로 바꿔 보여 주고 읽는다(FACE_LOOK · PALM_LOOK, 2026-12-13 사용자 · 발주처)
+  main[0] = (prog === 'face' ? FACE_LOOK : PALM_LOOK)[main[0]] ?? main[0]
   return {
     part, name, type: tag, tag, text: main.join(' '), key: `${prog}-${part}`, say: main.map(sayKey), sayText: main, minus: but ? { key: sayKey(but), text: but } : undefined,
     law, why: basis.why?.filter(Boolean), classic: basis.classic,
@@ -125,12 +139,28 @@ export function faceRowsOf(r: FaceReport): ShowRow[] {
     return v ? [faceRow(part, name, tagOf(v), v.reading, v.minus, v as Basis)] : []
   })
 }
-export function faceShow(v: Measures, problems: string[] = []): ShowResult {
+/** 이마 · 머리 — 사진의 머리카락 분할로(face-scan.ts). bangs 앞머리가 이마를 덮었다 · seen 이마가 드러났다 · none 머리털 선을 못 찾았다(민머리 · 모자) */
+export type FaceHair = 'bangs' | 'seen' | 'none'
+/** 보완법 하나 — 주인공 관은 빼고(종합이 「눈썹이 가장 뚜렷한 상」이라고 칭찬한 바로 뒤에 「눈썹이 짤막한 편이니」로 깎지 않게, 검토 S4-01) 약하게 본 부위 가운데 값이 분포 끝에 가장 가까운 것. 이마를 덮은 앞머리는 누구 눈에나 보이는 것이라 먼저다. 없으면 주인공 관의 것 */
+function faceFixOf(r: FaceReport, v: Measures, hero: keyof typeof FACE_HERO, hair: FaceHair): FaceFixKey {
+  const far = (id: MeasureId) => (v[id] == null ? 0 : binOf(id, v[id]!).extreme)
+  const cands: [FaceFixKey, number][] = []
+  if (hair === 'bangs') return 'forehead'
+  if (r.offices.brow.weak && hero !== 'brow') cands.push(['brow-short', far('browLen')])
+  // 머리털 선이 없으면(민머리 · 모자) 머리 모양 이야기를 하지 않는다
+  if (r.yintang.weak) cands.push([hair === 'none' ? 'hero-brow' : 'yintang', far('yintang')])
+  if (r.offices.nose.weak && hero !== 'nose') cands.push(['nose-small', far('noseW')])
+  if (r.offices.mouth.weak && hero !== 'mouth') cands.push(r.offices.mouth.label === '곧게 다문 입' ? ['mouth-down', far('mouthCorner')] : ['mouth-small', far('mouthW')])
+  if (r.chin?.weak) cands.push(['chin-slim', far('jawCheek')])
+  return cands.length ? cands.reduce((a, c) => (c[1] > a[1] ? c : a))[0] : `hero-${hero}`
+}
+export function faceShow(v: Measures, problems: string[] = [], hair: FaceHair = v.upper != null ? 'seen' : 'none'): ShowResult {
   // 궁(宮)은 손님이 고르는 것이라 이 쇼에서는 쓰지 않는다(아무거나 넣어 둔다)
   const r = faceReportOf({ measure: { values: v, problems } as Parameters<typeof faceReportOf>[0]['measure'], palace: PALACES[0].id })
   const hero = r.hero.office === 'ear' ? 'eye' : r.hero.office
   const h = FACE_HERO[hero]
-  return { kind: 'face', rows: faceRowsOf(r), title: h.name, sum: { key: `face-sum-${hero}`, text: h.sum }, wish: { key: `face-wish-${hero}`, text: h.wish } }
+  const fix = faceFixOf(r, v, hero, hair)
+  return { kind: 'face', rows: faceRowsOf(r), title: h.name, sum: { key: `face-sum-${hero}`, text: h.sum }, wish: { key: `face-wish-${hero}`, text: h.wish }, fix: { key: `face-fix-${fix}`, text: FACE_FIX[fix] } }
 }
 
 // ───────── 손금 ─────────
@@ -152,34 +182,44 @@ export function palmShow(measure: Pick<PalmMeasure, 'values' | 'hand' | 'count'>
 }
 
 // ───────── 아이돌 ─────────
-export function idolShow(v: Measures): ShowResult {
+/** 얼굴 자리마다 주제 둘 — 같은 부위를 다른 이야기로(2026-12-13) */
+const IDOL_TOPICS: Record<string, [string, string]> = { eye: ['ending', 'air'], shape: ['concept', 'goods'], forehead: ['hair', 'train'], brow: ['fancam', 'ad'], mouth: ['fan', 'live'], nose: ['variety', 'dorm'] }
+const eyeOf = (v: Measures) => best({ round: z(v, 'eyeOpen'), sharp: z(v, 'eyeTilt'), soft: -z(v, 'eyeTilt') }).type
+/** 눈썹 세 유형 — 짙다(치켜 올라간 것도) · 둥글다 · 옅다 */
+const browThree = (v: Measures) => { const b = browOf(v).type; return b === 'thick' || b === 'up' ? 'thick' : b === 'arch' ? 'arch' : 'light' }
+export function idolShow(v: Measures, turn = 0): ShowResult {
   const pos = best({
     center: z(v, 'eyeOpen'), vocal: z(v, 'mouthW'), dancer: z(v, 'taper'), rapper: z(v, 'browTilt'),
     visual: -z(v, 'noseW') * 0.9, leader: v.upper != null ? z(v, 'upper') : z(v, 'foreheadCheek') * 0.8,
   }).type
-  const ending = best({ round: z(v, 'eyeOpen'), sharp: z(v, 'eyeTilt'), soft: -z(v, 'eyeTilt') }).type
   // 콘셉트 — 얼굴이 어느 쪽으로도 두드러지지 않으면 몽환(은은하게 조화로운)
   const concept = best({ cute: -z(v, 'faceLW'), chic: (z(v, 'faceLW') + z(v, 'taper')) / 2, crush: z(v, 'jawCheek'), dreamy: 0.45 }).type
-  const hair = foreheadOf(v).type
-  const brow = browOf(v).type
-  const fancam = brow === 'thick' || brow === 'up' ? 'thick' : brow === 'arch' ? 'arch' : 'light'
-  const fan = best({ smile: z(v, 'mouthCorner'), calm: -z(v, 'mouthCorner') * 0.8, pout: z(v, 'lipFull') }).type
-  const variety = best({ wide: z(v, 'noseW'), long: z(v, 'noseLen'), short: -z(v, 'noseLen') }).type
-  const types: [string, string][] = [['pos', pos], ['ending', ending], ['concept', concept], ['hair', hair], ['fancam', fancam], ['fan', fan], ['variety', variety]]
-  const rows = types.map(([part, type]) => row('idol', IDOL_PARTS, IDOL_PART_NAME, part, type))
-  const s = IDOL_SUM[pos]
+  const types: Record<string, string> = {
+    eye: eyeOf(v), shape: concept, forehead: foreheadOf(v).type, brow: browThree(v),
+    mouth: best({ smile: z(v, 'mouthCorner'), calm: -z(v, 'mouthCorner') * 0.8, pout: z(v, 'lipFull') }).type,
+    nose: best({ wide: z(v, 'noseW'), long: z(v, 'noseLen'), short: -z(v, 'noseLen') }).type,
+  }
+  const rows = [row('pos', IDOL_PART_NAME.pos, pos, mentOf('pos', turn, `idol-pos-${pos}`))]
+  for (const [slot, topics] of Object.entries(IDOL_TOPICS)) {
+    const m = mentOf(slot, turn, ...topics.map((t) => `idol-${t}-${types[slot]}`))
+    const part = m.key.split('-')[1]
+    rows.push(row(part, IDOL_PART_NAME[part], types[slot], m))
+  }
+  const first = mentOf('first', turn, `idol-first-${pos}`), sum = mentOf('sum', turn, `idol-sum-${pos}`), wish = mentOf('wish', turn, `idol-wish-${concept}`)
   return {
-    kind: 'idol', rows, title: s.name, first: firstOf('idol', pos), sum: { key: `idol-sum-${pos}`, text: s.sum }, wish: { key: `idol-wish-${concept}`, text: IDOL_WISH[concept] },
+    kind: 'idol', rows, title: sum.name!, first: { key: first.key, text: first.text }, sum: { key: sum.key, text: sum.text }, wish: { key: wish.key, text: wish.text },
     // AI 사진은 늘 원래 IDOL! 의 「음방 엔딩요정」 합성(2026-12-13 사용자) — 얼굴로 고른 콘셉트는 풀이 글에만
     choices: { concept: IDOL_PHOTO_CONCEPT, intensity: 'sparkle' },
   }
 }
 
 // ───────── 시대여행(LATER! — 10 · 20 · 30년 뒤) ─────────
-// 해마다 한 줄 — 10년 뒤(광대 · 볼), 20년 뒤(입), 30년 뒤(턱). 2026-12-13 사용자: 「그냥 10년 20년 30년 뒤 설명만 나오게 해」
-export function laterShow(v: Measures): ShowResult {
-  const types: [string, string][] = [['y10', cheekOf(v).type], ['y20', mouthOf(v).type], ['y30', jawOf(v).type]]
-  return { kind: 'later', rows: types.map(([part, type]) => row('later', LATER_PARTS, LATER_PART_NAME, part, type)) }
+// 해마다 한 줄 — 10년 뒤(광대 · 볼 / 눈), 20년 뒤(입 / 이마), 30년 뒤(턱 / 눈썹). 2026-12-13 사용자: 「그냥 10년 20년 30년 뒤 설명만 나오게 해」
+export function laterShow(v: Measures, turn = 0): ShowResult {
+  const keys: Record<string, [string, string]> = {
+    y10: [cheekOf(v).type, `eye-${eyeOf(v)}`], y20: [mouthOf(v).type, `fore-${foreheadOf(v).type}`], y30: [jawOf(v).type, `brow-${browThree(v)}`],
+  }
+  return { kind: 'later', rows: Object.entries(keys).map(([y, types]) => { const m = mentOf(y, turn, ...types.map((t) => `later-${y}-${t}`)); return row(y, LATER_PART_NAME[y], types[MENTS[`later-${y}-${types[0]}`].includes(m) ? 0 : 1], m) }) }
 }
 
 /** 얼굴을 못 쟀을 때(정면이 아님 등) — 모든 부위 보통 유형으로라도 결과를 낸다 */

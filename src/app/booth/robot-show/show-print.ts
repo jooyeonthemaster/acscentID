@@ -288,7 +288,7 @@ export async function renderShowPrint(input: ShowPrintInput): Promise<string> {
   ty += 24
   ctx.fillStyle = 'rgba(110, 29, 18, .3)'; ctx.fillRect(rx, ty, 80, 3)
   ty += 18
-  const sumText = [result.sum, result.wish].flatMap((x) => (x ? [x.text] : []))
+  const sumText = [result.sum, result.wish, result.fix].flatMap((x) => (x ? [x.text] : []))
   let fsS = 30, sumLines: string[][] = []
   for (; fsS >= 20; fsS -= 1) {
     ctx.font = `600 ${fsS}px ${serif}`

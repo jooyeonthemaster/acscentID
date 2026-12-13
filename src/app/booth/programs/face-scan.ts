@@ -14,6 +14,8 @@ export interface FaceScan {
   people: number
   /** 가장 큰 얼굴 상자(0~1) */
   box: { x0: number; y0: number; x1: number; y1: number }
+  /** 머리카락이 이마를 덮었나(앞머리) · 이마가 드러났나 · 머리털 선을 못 찾았나 — 로봇 쇼 관상 보완법 */
+  hair: 'bangs' | 'seen' | 'none'
 }
 
 /** 첫 화면에서 미리 받는다(얼굴 엔진 · 머리카락 분할 모델) */
@@ -34,9 +36,9 @@ function toCanvas(src: HTMLCanvasElement | HTMLImageElement, maxEdge = 1280): HT
 
 /**
  * 머리털 선 — 이마 가운데 세로줄들을 미간(9)에서 위로 훑어 머리카락이 처음 나오는 곳. 다섯 줄의 가운데 값.
- * 못 찾으면 null: 위까지 머리카락이 없거나(민머리 · 모자) 눈썹 바로 위에서 나오면(앞머리) 상정을 재지 않는다.
+ * 위까지 머리카락이 없거나(none — 민머리 · 모자) 눈썹 바로 위에서 나오면(bangs — 앞머리) 상정을 재지 않는다.
  */
-export function hairlineOf(hair: Float32Array, mw: number, mh: number, marks: Pt[], w: number, h: number): number | null {
+function hairOf(hair: Float32Array, mw: number, mh: number, marks: Pt[], w: number, h: number): { hair: 'seen'; y: number } | { hair: 'bangs' | 'none' } {
   const glab = marks[LM.glabella], top = marks[LM.foreheadTop]
   const eyeW = Math.hypot(marks[LM.eyeOutR].x - marks[LM.eyeInR].x, marks[LM.eyeOutR].y - marks[LM.eyeInR].y)
   const found: number[] = []
@@ -52,12 +54,12 @@ export function hairlineOf(hair: Float32Array, mw: number, mh: number, marks: Pt
     }
     if (hit != null) found.push(hit)
   }
-  if (found.length < 3) return null
+  if (found.length < 3) return { hair: 'none' }
   found.sort((a, b) => a - b)
   const y = found[Math.floor(found.length / 2)]
   // 앞머리 — 머리털 선이 미간에서 눈 길이 0.9 배보다 가까우면 이마를 덮은 것으로 본다
-  if (glab.y - y < eyeW * 0.9) return null
-  return y
+  if (glab.y - y < eyeW * 0.9) return { hair: 'bangs' }
+  return { hair: 'seen', y }
 }
 
 /** 눈썹 짙기 0~1 — 눈썹 안(윗선 · 아랫선 사이)과 바로 위 이마 피부의 밝기 차 */
@@ -127,17 +129,20 @@ export async function scanFace(src: HTMLCanvasElement | HTMLImageElement): Promi
     const matrix = result.facialTransformationMatrixes?.[pick]?.data ?? null
 
     let hairlineY: number | null = null
+    let hair: FaceScan['hair'] = 'none'
     try {
       const seg = (await loadVision('hair')).segment(canvas)
       const mask = seg.confidenceMasks?.[1]
       if (mask) {
-        hairlineY = hairlineOf(mask.getAsFloat32Array(), mask.width, mask.height, marks, w, h)
+        const line = hairOf(mask.getAsFloat32Array(), mask.width, mask.height, marks, w, h)
+        hair = line.hair
+        if (line.hair === 'seen') hairlineY = line.y
         seg.close()
       }
     } catch (error) { console.warn('[face-scan] 머리카락 분할', error instanceof Error ? error.message : error) }
     const browDense = browDenseOf(canvas.getContext('2d', { willReadFrequently: true })!, marks)
 
-    return { measure: measureFace({ marks, blend, matrix, hairlineY, browDense }), marks, width: w, height: h, people: result.faceLandmarks.length, box: boxes[pick] }
+    return { measure: measureFace({ marks, blend, matrix, hairlineY, browDense }), marks, width: w, height: h, people: result.faceLandmarks.length, box: boxes[pick], hair }
   } finally {
     canvas.width = canvas.height = 0
   }

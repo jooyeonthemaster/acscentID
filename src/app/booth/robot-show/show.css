@@ -134,7 +134,6 @@
 .sh-sum { margin-top: 8px; padding: 9px 14px; border-radius: 8px; background: rgba(143, 42, 28, .07); border: 1px solid rgba(143, 42, 28, .28); display: grid; gap: 3px; }
 .sh-sum p { margin: 0; padding: 1px 4px; border-radius: 4px; font: 400 calc(var(--fs, 16.5px) + .5px)/1.5 var(--serif); font-weight: 700; color: #4a1a10; word-break: keep-all; transition: background .3s ease, opacity .3s ease; }
 .sh-sheet-actions { margin-top: auto; display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
-.sh-sheet-actions small { margin-right: auto; font: 400 13px/1.3 var(--serif); color: #8a7860; }
 .sh-sheet-actions .sh-btn { height: 52px; min-width: 0; font-size: 19px; padding: 0 20px; }
 /* 읽는 줄 — 금빛 칠, 나머지는 살짝 흐리게 */
 .sh-sheet[data-reading] :is(.sh-rows li, .sh-sum p, .sh-first):not([data-on]) { opacity: .4; }
@@ -244,14 +243,20 @@
 
 /* ── 결과 오른쪽 = 장표(2026-12-13 사용자: 특징이 하나씩 디졸브로 넘어가게 · 글씨를 크게) ── */
 .sh-steps { margin: 0 0 12px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
-.sh-steps button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid rgba(110, 29, 18, .22); border-radius: 999px; background: rgba(255, 250, 238, .75); color: #8a7860; font: 400 16px/1 var(--gung); cursor: pointer; transition: background .5s ease, color .5s ease, border-color .5s ease; }
+.sh-steps button { display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 12px; border: 1px solid rgba(110, 29, 18, .22); border-radius: 999px; background: rgba(255, 250, 238, .75); color: #8a7860; font: 400 16px/1 var(--gung); cursor: pointer; transition: background .5s ease, color .5s ease, border-color .5s ease; }
 .sh-steps button:has(i) { padding-left: 5px; }
 .sh-steps button i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #cdbd9f; color: #fff; font: 700 13px/1 var(--serif); font-style: normal; transition: background .5s ease; }
 .sh-steps button[data-done] { color: #5d4936; }
 .sh-steps button[data-done] i { background: #a0533f; }
 .sh-steps button[data-cur] { background: #3a2a1c; border-color: #3a2a1c; color: #f6e3b4; }
 .sh-steps button[data-cur] i { background: #c08a2c; color: #2a1608; }
-.sh-steps button:disabled { cursor: default; }
+.sh-steps button { box-shadow: 0 2px 5px rgba(90, 60, 20, .2); }
+.sh-steps button:active { translate: 0 2px; box-shadow: none; }
+/* 결과 장이 뜰 때 칩이 왼쪽부터 한 번 반짝 — 누를 수 있다는 신호(검토 S4-08) */
+.sh-steps li { animation: sh-chip-hint .6s ease-in-out calc(1.4s + var(--i) * .13s) 1; }
+@keyframes sh-chip-hint { 50% { translate: 0 -4px; filter: brightness(1.08) drop-shadow(0 4px 8px rgba(192, 138, 44, .7)); } }
+.sh[data-kind='idol'] .sh-steps { gap: 4px; }
+.sh[data-kind='idol'] .sh-steps button { padding-right: 10px; }
 .sh-stage { position: relative; flex: 1; min-height: 0; margin-bottom: 14px; }
 .sh-slide { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: calc(var(--fs, 30px) * .55); padding: 10px 20px 10px 28px; border-left: 4px solid rgba(143, 42, 28, .35);
   opacity: 0; translate: 0 12px; transition: opacity .8s ease, translate .8s ease; pointer-events: none; overflow: hidden; }
@@ -270,8 +275,7 @@
 
 /* ── 인쇄(2026-12-13) — 결과 장 단추 셋(인쇄하기 · 처음부터 듣기 · 다른 체험 고르기), 알림 글은 왼쪽 별명 아래로 ── */
 .sh .sh-fine { display: block; margin-top: 10px; text-align: center; font: 400 13px/1.3 var(--serif); color: #8a7860; }
-.sh .sh-sheet-actions small { font-size: 15px; color: #6e1d12; }
-.sh .sh-sheet-actions .sh-btn { min-width: 0; flex: 0 0 232px; }
+.sh .sh-sheet-actions .sh-btn { min-width: 0; flex: 0 0 186px; font-size: 18px; padding: 0 4px; }
 .sh-spin { animation: sh-spin 1s linear infinite; }
 @keyframes sh-spin { to { rotate: 360deg; } }
 .sh-print-area { display: none; }
@@ -283,8 +287,6 @@
   .sh-print-area { display: block !important; position: fixed; left: 0; top: 0; width: 4in; height: 6in; z-index: 99999; background: #fff; }
   .sh-print-area img { display: block; width: 100%; height: 100%; object-fit: contain; }
 }
-.sh .sh-sheet-actions { position: relative; }
-.sh .sh-sheet-actions small { position: absolute; right: 4px; bottom: 100%; margin: 0 0 4px; }
 
 /* ── 부위 선(2026-12-13) — 이목구비 · 손바닥 둘레 · 손금 네 줄. 읽는 부위는 금빛으로 다시 긋고, 나머지는 옅게 ── */
 .sh-feat { --c: #fff3d6; --c-on: #ffd36a; }
@@ -355,8 +357,10 @@
 .sh-born-go .sh-btn { pointer-events: auto; }
 
 /* 인쇄 안내 말(결과 장) */
-.sh-print-say { position: absolute; left: 0; right: 0; top: -8px; z-index: 4; margin: 0; padding: 7px 18px; border-radius: 10px; background: rgba(42, 31, 22, .9); color: #f6e3b4; font: 400 17px/1.4 var(--gung); text-align: center; word-break: keep-all; text-wrap: balance; animation: sh-say .35s ease-out both; }
-.sh-right[data-printing] .sh-steps { visibility: hidden; }
+.sh-print-say { margin: 0 18px; padding: 7px 18px; border-radius: 10px; background: rgba(42, 31, 22, .9); color: #f6e3b4; font: 400 17px/1.4 var(--gung); text-align: center; word-break: keep-all; text-wrap: balance; animation: sh-say .35s ease-out both; }
+
+/* 종합 — 「2027년 개운법」 작은 머리(새해 바람 + 풀이에 맞춘 보완법) */
+.sh-wish-head { margin: 2px 0 -8px; justify-self: start; align-self: flex-start; padding: 3px 12px 4px; border-radius: 6px; background: rgba(110, 29, 18, .1); color: #6e1d12; font: 400 20px/1.4 var(--gung); }
 
 /* ── 시대여행 사진(2026-12-13) — 작은 칸 넷 대신 큰 사진 한 장이 해마다 디졸브 ── */
 .sh-later-main { height: 400px; }
