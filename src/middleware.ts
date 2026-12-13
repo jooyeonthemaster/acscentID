@@ -2,6 +2,7 @@ import createMiddleware from 'next-intl/middleware'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { routing } from '@/i18n/routing'
+import { ROBOT_SHOW_HOST } from '@/lib/booth/robot-show/host'
 import { KIOSK_PC_EVENT_HOSTS, KIOSK_PC_HUBS } from '@/lib/kiosk/pc'
 
 // next-intl 미들웨어 생성
@@ -22,10 +23,9 @@ const PUBLIC_METADATA_PATHS = new Set([
 const PUBLIC_FILE_PATTERN =
   /\.(png|jpg|jpeg|svg|gif|ico|webp|avif|woff|woff2|ttf|eot|stl|glb|gltf|bin|txt|xml|webmanifest|wasm|tflite|task|onnx|js|mjs|ps1)$/
 
-/** SBS 로봇 쇼 전용 주소 — wm=0 데모 글씨 없음 · stay=1 결과 화면 유지(src/app/booth/robot-show/RobotShowApp.tsx) */
-const ROBOT_SHOW_HOST = 'shichimppong-gwansang.vercel.app'
 /** 옛 주소(2026-12-13 바꿈) — 이미 나눠 준 링크가 끊기지 않게 새 주소로 보낸다. API · 파일은 열려 있던 화면이 마저 쓰게 그대로 둔다 */
 const ROBOT_SHOW_OLD_HOSTS = ['sbs-gwansang.vercel.app', 'shchimppong-gwansang.vercel.app']
+/** SBS 로봇 쇼 전용 주소(ROBOT_SHOW_HOST)의 첫 화면 — wm=0 데모 글씨 없음 · stay=1 결과 화면 유지(src/app/booth/robot-show/RobotShowApp.tsx) */
 const ROBOT_SHOW_PATH = '/booth?mode=robot-show&demo=1&wm=0&stay=1'
 
 /**
@@ -54,6 +54,8 @@ export function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL(booth ? pathname + request.nextUrl.search : ROBOT_SHOW_PATH, 'https://' + ROBOT_SHOW_HOST))
     }
     if (!asset && !booth) return NextResponse.redirect(new URL(ROBOT_SHOW_PATH, request.url))
+    // 같은 화면에 미리보기 그림만 다른 페이지로 — 주소창은 /booth 그대로
+    if (booth) return NextResponse.rewrite(new URL(`/booth/robot-show${request.nextUrl.search}`, request.url))
   }
   const eventHub = KIOSK_PC_EVENT_HOSTS[host]
   if (eventHub) {
