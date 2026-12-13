@@ -302,10 +302,21 @@
 .sh-sent-box { display: inline-block; max-width: 100%; text-wrap: balance; }
 .sh-slide .sh-sent { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 
-/* ── 청동 거울(2026-12-13) — 카메라 원이 거울 안 구멍을 가득 채우게. 거울 그림(900px)의 구멍 지름은 62.3% —
-   거울은 그대로(541px), 카메라 원을 346px 로 키워 테두리 밑으로 4px 쯤 들어가게 한다. 손금 수틀은 그대로 ── */
-.sh-capture:not([data-palm]) > .sh-round, .sh-making:not([data-palm]) > .sh-round { width: 346px; height: 346px; }
-.sh-capture:not([data-palm]) > .sh-round::before, .sh-making:not([data-palm]) > .sh-round::before { inset: -28.2%; }
+/* ── 촬영 원(2026-12-13 사용자: 「원을 더 크게 해서 정중앙에, 네 프로그램 다」) — 카메라 원 지름 440px, 무대 한가운데(640 · 360).
+   청동 거울 그림(900px)은 구멍 지름이 62.3% 라 -28.2% 로 키우면 테두리가 원을 4px 쯤 덮는다(바깥 688px). 손금 수틀은 바깥 481px.
+   원의 위아래(140 · 580) 밖에 말 자막 · 안내가 놓인다 ── */
+:is(.sh-capture, .sh-making) > .sh-round { top: 360px; width: 440px; height: 440px; }
+:is(.sh-capture, .sh-making):not([data-palm]) > .sh-round::before { inset: -28.2%; }
+.sh-count { font-size: 190px; }
+/* 눈 · 볼 — 거울에 가리지 않게 양옆으로(viewBox 1600 기준 px) */
+.sh-side { transition: transform .7s cubic-bezier(.2, .9, .3, 1); }
+.sh:is([data-step='capture'], [data-step='making']) { --side: 306px; }
+.sh[data-kind='palm']:is([data-step='capture'], [data-step='making']) { --side: 200px; }
+.sh-side[data-side='left'] { transform: translateX(calc(var(--side, 0px) * -1)); }
+.sh-side[data-side='right'] { transform: translateX(var(--side, 0px)); }
+/* 말 자막 — 거울 테두리 위에 놓이므로 어두운 바탕 */
+.sh:is([data-step='capture'], [data-step='making']) .sh-say[data-at='top'] { top: 44px; left: 0; right: 0; width: fit-content; max-width: 720px; margin: 0 auto; padding: 6px 26px 8px; border-radius: 14px; background: rgba(13, 10, 8, .82); }
+:is(.sh-capture, .sh-making) > .sh-status { background: rgba(13, 10, 8, .82); }
 /* 좋은 자세 표시(초록)가 거울 테두리에 가리지 않게 — 원 안쪽에 */
 .sh-round[data-good] .sh-cam { box-shadow: none; }
 .sh-cam::after { content: ''; position: absolute; inset: 5px; z-index: 2; border-radius: 50%; pointer-events: none; transition: box-shadow .35s ease; }

@@ -222,10 +222,14 @@ function RobotFace({ look, gaze, talking, ring, iris, mouthAt = 800, follow = tr
   return (
     <svg ref={svg} className="sh-face" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs><radialGradient id="sh-cheek"><stop offset="0%" stopColor="#ff7f9c" stopOpacity="0.5" /><stop offset="100%" stopColor="#ff7f9c" stopOpacity="0" /></radialGradient></defs>
-      <ellipse cx={EYES[0] - 40} cy={EYE_Y + 230} rx={120} ry={60} fill="url(#sh-cheek)" />
-      <ellipse cx={EYES[1] + 40} cy={EYE_Y + 230} rx={120} ry={60} fill="url(#sh-cheek)" />
-      {ring && EYES.map((cx) => <image key={`r${cx}`} className="sh-ring" href={ring} x={cx - 215} y={EYE_Y - 221} width={430} height={430} style={{ transformOrigin: `${cx}px ${EYE_Y - 6}px` }} />)}
-      {EYES.map((cx) => <Eye key={cx} cx={cx} look={look} gaze={g} blink={blink} iris={iris} />)}
+      {/* 촬영 · 만드는 중에는 거울이 가운데를 채워, 눈 · 볼이 양옆으로 비켜난다(show.css .sh-side) */}
+      {EYES.map((cx, i) => (
+        <g key={cx} className="sh-side" data-side={i ? 'right' : 'left'}>
+          <ellipse cx={cx + (i ? 40 : -40)} cy={EYE_Y + 230} rx={120} ry={60} fill="url(#sh-cheek)" />
+          {ring && <image key={ring} className="sh-ring" href={ring} x={cx - 215} y={EYE_Y - 221} width={430} height={430} style={{ transformOrigin: `${cx}px ${EYE_Y - 6}px` }} />}
+          <Eye cx={cx} look={look} gaze={g} blink={blink} iris={iris} />
+        </g>
+      ))}
       <Mouth talking={talking} cx={mouthAt} />
     </svg>
   )
