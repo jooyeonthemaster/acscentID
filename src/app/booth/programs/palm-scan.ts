@@ -2,8 +2,8 @@
 //
 // 1. 손 21점(MediaPipe) → 손바닥 좌표(palm-measure.ts frameOf: 손목이 원점, 중지 뿌리까지가 세로 1, 손바닥 가로의 반이 가로 1).
 // 2. 손바닥을 그 좌표로 펴서(세로 150칸) 「주름 진하기」 지도를 만든다 — 둘레(번진 밝기)보다 어두운 만큼. 손금은 가늘고 어두운 골이다.
-// 3. 선마다 손금이 놓이는 자리(해부학 · 수상학의 정해진 자리: 감정선 = 원위 손바닥 가로 주름, 두뇌선 = 근위 가로 주름, 생명선 = 엄지두덩 주름)
-//    안에서 가장 어두운 길을 동적 계획법으로 찾는다. 선은 한 칸에 조금씩만 꺾일 수 있다.
+// 3. 선마다 손금이 놓이는 길(해부학 · 수상학의 정해진 자리: 감정선 = 원위 손바닥 가로 주름, 두뇌선 = 근위 가로 주름, 생명선 = 엄지두덩 주름)
+//    곁에서 길과 나란한 골을 동적 계획법으로 찾는다. 선은 한 칸에 조금씩만 꺾일 수 있다.
 // 4. 길을 따라 진하기가 이어지는 곳까지를 선의 끝으로 보고, 둘레보다 얼마나 진한지를 뚜렷함으로 잰다. 운명선은 옅으면 「없음」.
 
 import { loadVision } from '@/app/kiosk/experience/kx-vision'
@@ -35,7 +35,7 @@ export interface PalmScan {
 
 const U0 = -1.5, U1 = 1.5, V0 = -0.12, V1 = 1.08
 
-interface Grid { cols: number; rows: number; du: number; dv: number; dark: Float32Array; inside: Uint8Array }
+interface Grid { cols: number; rows: number; du: number; dv: number; dark: Float32Array; grey: Float32Array; inside: Uint8Array }
 const uOf = (g: Grid, c: number) => U0 + c * g.du
 const vOf = (g: Grid, r: number) => V0 + r * g.dv
 const colOf = (g: Grid, u: number) => Math.round((u - U0) / g.du)
@@ -104,7 +104,7 @@ function buildGrid(src: HTMLCanvasElement, f: PalmFrame, m: Pt[]): Grid {
   vals.sort((a, b) => a - b)
   const top = vals[Math.floor(vals.length * 0.98)] || 1
   for (let i = 0; i < dark.length; i++) dark[i] = inside[i] ? Math.min(1, dark[i] / top) : 0
-  return { cols, rows, du, dv, dark, inside }
+  return { cols, rows, du, dv, dark, grey, inside }
 }
 
 function boxBlur(a: Float32Array, cols: number, rows: number, r: number): Float32Array {
@@ -170,7 +170,7 @@ const isIn = (g: Grid, u: number, v: number) => {
 /** 칸 값 — 어두울수록 싸다. 손바닥 밖은 비싸게(지나갈 수는 있다 — 선이 테두리 근처에서 끊기지 않게) */
 const costAt = (g: Grid, u: number, v: number) => (isIn(g, u, v) ? 1.05 - darkAt(g, u, v) : 2)
 
-interface UV { u: number; v: number }
+interface UV { u: number; v: number; /** 그 자리 골의 깊이 0~1(traceGuide 로 찾은 길만) */ d?: number }
 /** 그릴 때만 — 칸 계단을 펴는 일곱 칸 평균(양 끝은 그대로) */
 const smooth = (path: UV[]): UV[] => path.map((p, i) => {
   if (i < 3 || i > path.length - 4) return p
@@ -184,6 +184,12 @@ const smooth = (path: UV[]): UV[] => path.map((p, i) => {
  * 뚜렷함 = 길 가운데 둘레보다 확실히 어두운 칸의 몫(선이 얼마나 이어져 있나). 가장 어두운 길은 늘 찾아지므로 평균 진하기만으로는 「없는 선」을 못 가른다.
  */
 function strength(g: Grid, path: UV[], bandMedian: number): { clarity: number; end: number; mean: number } {
+  if (path[0]?.d != null) {
+    // 정해진 길 곁에서 찾은 선 — 골이 이어진 몫이 뚜렷함, 마지막으로 골이 보이는 곳이 끝(중간에 잠깐 옅어도 끊지 않는다 · 짧아도 길의 65%)
+    const sm = path.map((_, i) => { let s = 0, n = 0; for (let k = -3; k <= 3; k++) if (path[i + k]) { s += path[i + k].d!; n++ } return s / n })
+    const last = sm.reduce((a, x, i) => (x >= 0.3 ? i : a), 0)
+    return { clarity: sm.filter((x) => x >= 0.35).length / sm.length, end: Math.max(Math.round(path.length * 0.65), last), mean: sm.reduce((a, b) => a + b, 0) / sm.length }
+  }
   const d = path.map((p) => Math.max(darkAt(g, p.u, p.v), darkAt(g, p.u, p.v + g.dv), darkAt(g, p.u, p.v - g.dv)))
   // 다섯 칸 평균
   const sm = d.map((_, i) => { let s = 0, n = 0; for (let k = -2; k <= 2; k++) if (d[i + k] != null) { s += d[i + k]; n++ } return s / n })
@@ -206,18 +212,6 @@ function bandMedianOf(g: Grid, uLo: number, uHi: number, vLo: number, vHi: numbe
   return vals[Math.floor(vals.length / 2)] ?? 0.2
 }
 
-/** 가로로 가는 선 — u 를 uFrom → uTo 로 걸으며 v 를 고른다 */
-function traceAcross(g: Grid, uFrom: number, uTo: number, band: (u: number) => [number, number], start: [number, number]): UV[] | null {
-  const c0 = colOf(g, uFrom), c1 = colOf(g, uTo)
-  const n = Math.abs(c1 - c0) + 1, dir = c1 >= c0 ? 1 : -1
-  const path = darkestPath(n, g.rows, (i, r) => {
-    const u = uOf(g, c0 + i * dir), v = vOf(g, r)
-    const [lo, hi] = band(u)
-    return v < lo || v > hi ? null : costAt(g, u, v)
-  }, rowOf(g, start[0]), rowOf(g, start[1]), 1, 0.12)
-  return path && path.map((r, i) => ({ u: uOf(g, c0 + i * dir), v: vOf(g, r) }))
-}
-
 /** 세로로 가는 선(운명선) — v 를 올라가며 u 를 고른다 */
 function traceUp(g: Grid, vFrom: number, vTo: number, band: (v: number) => [number, number]): UV[] | null {
   const r0 = rowOf(g, vFrom), r1 = rowOf(g, vTo)
@@ -231,16 +225,44 @@ function traceUp(g: Grid, vFrom: number, vTo: number, band: (v: number) => [numb
   return path && path.map((c, i) => ({ u: uOf(g, c), v: vOf(g, r0 + i) }))
 }
 
-/** 둥근 선(생명선) — 엄지두덩 가운데를 돌며 각을 걷고, 반지름을 고른다(실제 길이 단위: u × k) */
-function traceArc(g: Grid, k: number, centre: UV, a0: number, a1: number, rLo: number, rHi: number, start: [number, number]): UV[] | null {
-  const steps = 90, rs = 60
-  const at = (i: number, j: number) => {
-    const a = a0 + ((a1 - a0) * i) / (steps - 1), r = rLo + ((rHi - rLo) * j) / (rs - 1)
-    return { u: centre.u + (Math.cos(a) * r) / k, v: centre.v + Math.sin(a) * r }
+/**
+ * 정해진 길(3차 곡선) 곁에서 손금 찾기 — 생명선 · 두뇌선 · 감정선.
+ * 예전에는 넓은 띠 안에서 가장 어두운 길을 골라, 새끼손가락 쪽 손 가장자리 그늘을 생명선으로 그은 손이 있었다(2026-12-13 사용자 사진 · 손 사진 18장 중 3장).
+ * 길에서 벗어날수록 비싸고, 길과 나란한 골(양옆보다 어두운 줄)만 손금으로 본다 — 가로지르는 잔주름 · 그늘은 건너뛴다. 주름이 옅으면 정해진 길에 가깝게 남는다.
+ * reach — 길 양옆으로 어디까지(손바닥 세로 = 1). ok — 갈 수 없는 자리(다른 선을 넘는 곳)는 false
+ */
+function traceGuide(g: Grid, k: number, [start, c1, c2, e]: [UV, UV, UV, UV], reach: number, ok?: (p: UV) => boolean): UV[] | null {
+  const steps = 90, side = 24
+  const guide = Array.from({ length: steps }, (_, i) => {
+    const t = i / (steps - 1), m = 1 - t
+    const w = [m * m * m, 3 * m * m * t, 3 * m * t * t, t * t * t], d = [m * m, 2 * m * t, t * t]
+    const x = (w[0] * start.u + w[1] * c1.u + w[2] * c2.u + w[3] * e.u) * k, y = w[0] * start.v + w[1] * c1.v + w[2] * c2.v + w[3] * e.v
+    const tx = (d[0] * (c1.u - start.u) + d[1] * (c2.u - c1.u) + d[2] * (e.u - c2.u)) * k, ty = d[0] * (c1.v - start.v) + d[1] * (c2.v - c1.v) + d[2] * (e.v - c2.v)
+    const l = Math.hypot(tx, ty) || 1
+    return { x, y, tx: tx / l, ty: ty / l }
+  })
+  const m = side * 2 + 1
+  const at = (i: number, j: number) => { const q = guide[i], o = ((j - side) / side) * reach; return { x: q.x - q.ty * o, y: q.y + q.tx * o } }
+  const grey = (x: number, y: number) => {
+    const c = (x / k - U0) / g.du, r = (y - V0) / g.dv
+    const ci = Math.max(0, Math.min(g.cols - 2, Math.floor(c))), ri = Math.max(0, Math.min(g.rows - 2, Math.floor(r)))
+    const fc = Math.max(0, Math.min(1, c - ci)), fr = Math.max(0, Math.min(1, r - ri)), b = ri * g.cols + ci
+    return (g.grey[b] * (1 - fc) + g.grey[b + 1] * fc) * (1 - fr) + (g.grey[b + g.cols] * (1 - fc) + g.grey[b + g.cols + 1] * fc) * fr
   }
-  const sLo = Math.round(((start[0] - rLo) / (rHi - rLo)) * (rs - 1)), sHi = Math.round(((start[1] - rLo) / (rHi - rLo)) * (rs - 1))
-  const path = darkestPath(steps, rs, (i, j) => { const p = at(i, j); return costAt(g, p.u, p.v) }, sLo, sHi, 1, 0.1)
-  return path && path.map((j, i) => at(i, j))
+  // 나란한 골의 깊이 — 길 방향으로 일곱 점 평균 낸 밝기가 양옆(세 칸 밖) 가운데 어두운 쪽보다도 어두운 만큼
+  const valley = new Float32Array(steps * m)
+  for (let i = 0; i < steps; i++) for (let j = 0; j < m; j++) {
+    const p = at(i, j), { tx, ty } = guide[i]
+    const bar = (o: number) => { let s = 0; for (let t = -3; t <= 3; t++) s += grey(p.x + tx * t * g.dv * 1.3 - ty * o, p.y + ty * t * g.dv * 1.3 + tx * o); return s / 7 }
+    const mid = bar(0), far = g.dv * 3.2
+    valley[i * m + j] = Math.max(0, Math.min(bar(far), bar(-far)) - mid) / (mid + 8)
+  }
+  const top = [...valley].sort((a, b) => a - b)[Math.floor(valley.length * 0.95)] || 1
+  const path = darkestPath(steps, m, (i, j) => {
+    const p = at(i, j)
+    return 1.05 - Math.min(1, valley[i * m + j] / top) + 0.55 * ((j - side) / side) ** 2 + (ok && !ok({ u: p.x / k, v: p.y }) ? 1.5 : 0)
+  }, 0, m - 1, 1, 0.22)
+  return path && path.map((j, i) => { const p = at(i, j); return { u: p.x / k, v: p.y, d: Math.min(1, valley[i * m + j] / top) } })
 }
 
 // ───────── 한 장 재기 ─────────
@@ -288,23 +310,19 @@ export async function scanPalm(src: HTMLCanvasElement | HTMLImageElement): Promi
 
     // 감정선 — 새끼 쪽 가장자리에서 검지 쪽으로. 새끼 뿌리보다 아래, 손가락 뿌리 선 바로 밑 띠
     const rootV = (u: number) => (u > i13.u ? i17.v + (i13.v - i17.v) * Math.max(0, Math.min(1, (i17.u - u) / (i17.u - i13.u))) : u > i9.u ? i13.v + (i9.v - i13.v) * ((i13.u - u) / (i13.u - i9.u || 1)) : i9.v + (i5.v - i9.v) * Math.max(0, Math.min(1, (i9.u - u) / (i9.u - i5.u || 1))))
-    const heartBand = (u: number): [number, number] => [rootV(u) - 0.34, rootV(u) - 0.06]
-    const heartPath = traceAcross(g, i17.u + 0.18, i5.u - 0.05, heartBand, [i17.v - 0.36, i17.v - 0.08])
+    const heartPath = traceGuide(g, f.k, [{ u: i17.u + 0.2, v: i17.v - 0.19 }, { u: 0.7, v: i17.v - 0.17 }, { u: 0.15, v: 0.75 }, { u: i5.u + 0.2, v: i5.v - 0.07 }], 0.11, (p) => p.v < rootV(p.u) - 0.03)
     const heartV = (u: number) => {
       if (!heartPath) return rootV(u) - 0.2
       let best = heartPath[0]
       for (const p of heartPath) if (Math.abs(p.u - u) < Math.abs(best.u - u)) best = p
       return best.v
     }
-    // 두뇌선 — 엄지와 검지 사이 가장자리에서 새끼 쪽으로. 감정선보다 아래
-    const headStart: [number, number] = [Math.max(t2.v, i5.v - 0.42), i5.v - 0.14]
-    const headPath = traceAcross(g, i5.u - 0.22, i17.u + 0.25, (u) => [Math.max(0.2, heartV(u) - 0.5), heartV(u) - 0.08], headStart)
-    // 생명선 — 두뇌선 시작 근처에서 엄지두덩을 돌아 손목 가운데 쪽으로. 생명선은 완만한 활이라 원의 가운데는 엄지 뿌리(1)보다 바깥 · 위
-    const centre = { u: t1.u - 0.5, v: t1.v + 0.22 }
-    const lifeTop = headPath?.[0] ?? { u: i5.u - 0.2, v: i5.v - 0.3 }
-    const polar = (p: UV) => ({ a: Math.atan2(p.v - centre.v, (p.u - centre.u) * f.k), r: Math.hypot((p.u - centre.u) * f.k, p.v - centre.v) })
-    const top = polar(lifeTop), bottom = polar({ u: t1.u * 0.5 + 0.05, v: 0.0 })
-    const lifePath = traceArc(g, f.k, centre, top.a, bottom.a, 0.15, 1.1, [Math.max(0.15, top.r - 0.06), Math.min(1.1, top.r + 0.06)])
+    // 생명선 — 엄지와 검지 사이 가장자리에서 엄지두덩을 돌아 손목의 엄지 쪽으로
+    const web = { u: i5.u - 0.18, v: i5.v * 0.52 + t2.v * 0.48 - 0.03 }
+    const lifePath = traceGuide(g, f.k, [web, { u: web.u + 0.62, v: web.v - 0.07 }, { u: -0.03, v: 0.36 }, { u: -0.32, v: 0.03 }], 0.15, (p) => p.v < heartV(p.u) - 0.05)
+    // 두뇌선 — 생명선과 같은 자리 근처에서 시작해 손바닥을 비스듬히 가로질러 새끼 쪽으로. 감정선보다 아래
+    const from = lifePath?.[0] ?? web
+    const headPath = traceGuide(g, f.k, [from, { u: from.u + 0.55, v: from.v - 0.04 }, { u: 0.35, v: 0.58 }, { u: i17.u - 0.15, v: 0.42 }], 0.14, (p) => p.v < heartV(p.u) - 0.07)
     // 운명선 — 손목 가운데에서 중지 쪽으로, 생명선보다 새끼 쪽(같은 주름을 두 번 잡지 않게). 없을 수 있다
     const lifeU = (v: number) => {
       if (!lifePath) return -1
@@ -346,7 +364,8 @@ export async function scanPalm(src: HTMLCanvasElement | HTMLImageElement): Promi
     }
     if (lifePath && sLife) {
       const seg = lifePath.slice(0, sLife.end + 1)
-      values.lifeArc = Math.max(...seg.map((p) => p.u - t1.u)) / 2
+      // 휜 폭은 그은 길 전체로 — 앞쪽이 잠깐 옅다고 잘라 재면 크게 휜 선도 「엄지 곁」이 된다
+      values.lifeArc = Math.max(...lifePath.map((p) => p.u - t1.u)) / 2
       values.lifeReach = Math.max(0, Math.min(1, 1 - Math.min(...seg.map((p) => p.v)) / Math.max(0.2, seg[0].v)))
       values.lifeClear = sLife.clarity
     }

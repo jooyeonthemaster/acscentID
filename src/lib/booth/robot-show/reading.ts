@@ -11,7 +11,7 @@ import { faceReportOf, PALACES, type FaceReport, type Verdict } from '@/lib/boot
 import { readOf, sayKey, sentencesOf } from '@/app/booth/programs/robot-say'
 import {
   FACE_HERO, FACE_LOOK, PALM_HERO, IDOL_PART_NAME, IDOL_PARTS, IDOL_SUM, IDOL_WISH,
-  FIRST, LATER_PART_NAME, LATER_PARTS, LATER_SUM, type PalmHeroKey, type PartLine,
+  FIRST, LATER_PART_NAME, LATER_PARTS, type PalmHeroKey, type PartLine,
 } from './lines'
 
 export type ShowKind = 'face' | 'palm' | 'idol' | 'later'
@@ -36,12 +36,13 @@ export const rowKeys = (r: ShowRow) => [...(r.say ?? [r.key]), ...(r.minus ? [r.
 export interface ShowResult {
   kind: ShowKind
   rows: ShowRow[]
-  /** 종합 별명(「불도저형」) */
-  title: string
+  /** 종합 별명(「불도저형」) — 시대여행은 없다(해마다 한 줄뿐) */
+  title?: string
   /** 첫인상 한 줄 — 맨 앞에 읽는다(관상은 없다 — 첫 줄이 얼굴형) */
   first?: { key: string; text: string }
-  sum: { key: string; text: string }
-  wish: { key: string; text: string }
+  /** 종합 · 새해 바람 — 시대여행은 없다 */
+  sum?: { key: string; text: string }
+  wish?: { key: string; text: string }
   /** 아이돌 — AI 사진 선택지(catalog 의 groups) */
   choices?: Record<string, string>
 }
@@ -74,8 +75,6 @@ function foreheadOf(v: Measures) {
 const browOf = (v: Measures) => best({
   thick: (z(v, 'browDense') + z(v, 'browLen')) / 2, up: z(v, 'browTilt'), arch: z(v, 'browArch'), light: -(z(v, 'browDense') + z(v, 'browLen')) / 2,
 })
-const eyeOf = (v: Measures) => best({ round: z(v, 'eyeOpen'), cat: z(v, 'eyeTilt'), puppy: -z(v, 'eyeTilt'), long: (z(v, 'eyeW') - z(v, 'eyeOpen')) / 2 })
-const noseOf = (v: Measures) => best({ wide: z(v, 'noseW'), long: z(v, 'noseLen'), short: -z(v, 'noseLen'), slim: -z(v, 'noseW') })
 function cheekOf(v: Measures) {
   // 광대가 이마 · 턱보다 넓을수록(두 비가 작을수록) 광대가 도드라진다
   const s = -(z(v, 'foreheadCheek') + z(v, 'jawCheek')) / 2
@@ -177,23 +176,10 @@ export function idolShow(v: Measures): ShowResult {
 }
 
 // ───────── 시대여행(LATER! — 10 · 20 · 30년 뒤) ─────────
-// 줄 차례: 10년 뒤(광대 · 볼) → 눈가 → 20년 뒤(입) → 이마 → 30년 뒤(턱) → 눈썹 → 코. 종합은 관상처럼 가장 두드러진 부위로
+// 해마다 한 줄 — 10년 뒤(광대 · 볼), 20년 뒤(입), 30년 뒤(턱). 2026-12-13 사용자: 「그냥 10년 20년 30년 뒤 설명만 나오게 해」
 export function laterShow(v: Measures): ShowResult {
-  const cheek = cheekOf(v), eye = eyeOf(v), mouth = mouthOf(v), forehead = foreheadOf(v), jaw = jawOf(v), brow = browOf(v), nose = noseOf(v)
-  const types: [string, string][] = [['y10', cheek.type], ['eye', eye.type], ['y20', mouth.type], ['forehead', forehead.type], ['y30', jaw.type], ['brow', brow.type], ['nose', nose.type]]
-  // 해가 있는 줄의 꼬리표 = 「10년 뒤 · 광대」처럼 그 유형의 부위(검토 S2-11 — 늘 「볼」이 아니게)
-  const rows = types.map(([part, type]) => {
-    const r = row('later', LATER_PARTS, LATER_PART_NAME, part, type)
-    return part.startsWith('y') ? { ...r, name: `${r.name} · ${r.tag.split(' · ')[0].split(' ').pop()}` } : r
-  })
-  // 종합 · 첫인상은 부위마다 하나라, 그 부위가 반대쪽 유형(좁은 이마 · 옅은 눈썹 · 부드러운 광대 · 작은 입)으로 두드러지면 고르지 않는다(검토 S2-12)
-  const picks: [string, number][] = [
-    ['forehead', forehead.type === 'narrow' ? -1 : forehead.score], ['brow', brow.type === 'light' ? -1 : brow.score], ['eye', eye.score], ['nose', nose.score],
-    ['cheek', cheek.type === 'soft' ? -1 : cheek.score], ['mouth', mouth.type === 'small' ? -1 : mouth.score], ['jaw', jaw.score],
-  ]
-  const top = picks.reduce((a, b) => (b[1] > a[1] ? b : a))[0]
-  const s = LATER_SUM[top]
-  return { kind: 'later', rows, title: s.name, first: firstOf('later', top), sum: { key: `later-sum-${top}`, text: s.sum }, wish: { key: `later-wish-${top}`, text: s.wish } }
+  const types: [string, string][] = [['y10', cheekOf(v).type], ['y20', mouthOf(v).type], ['y30', jawOf(v).type]]
+  return { kind: 'later', rows: types.map(([part, type]) => row('later', LATER_PARTS, LATER_PART_NAME, part, type)) }
 }
 
 /** 얼굴을 못 쟀을 때(정면이 아님 등) — 모든 부위 보통 유형으로라도 결과를 낸다 */

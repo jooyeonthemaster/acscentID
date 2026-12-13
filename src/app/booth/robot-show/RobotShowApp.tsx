@@ -155,13 +155,15 @@ function useShowVoice(mute: boolean) {
     let gap = 250
     let gapAfter: ((key: string) => number | undefined) | null = null
     let done: (() => void) | null = null
+    // 화면 숫자와 맞춰야 하는 말(카운트다운)은 미리 받아 둔다 — 누를 때 받으면 첫 「셋」이 늦는다
+    const ready = new Map<string, string>()
     const next = (mine: number) => {
       if (mine !== turn) return
       const key = queue.shift()
       if (!key) { busy = false; setTalking(false); setCurrent(null); const d = done; done = null; d?.(); return }
       busy = true; setTalking(true); setCurrent(key)
       audio ??= new Audio()
-      audio.src = `${VOICE}/${key}.mp3`
+      audio.src = ready.get(key) ?? `${VOICE}/${key}.mp3`
       let moved = false
       const go = (ms: number) => { if (moved) return; moved = true; window.setTimeout(() => next(mine), ms) }
       audio.onended = () => go(gapAfter?.(key) ?? gap)
@@ -174,6 +176,10 @@ function useShowVoice(mute: boolean) {
       /** gapAfter — 그 열쇠 뒤만 다른 쉼(관상 한 줄 안의 문장 사이는 짧게) */
       say(keys: string[], opts: { gap?: number; gapAfter?: (key: string) => number | undefined; done?: () => void } = {}) {
         audio?.pause(); queue = keys.filter((k) => TEXT[k]); gap = opts.gap ?? 250; gapAfter = opts.gapAfter ?? null; done = opts.done ?? null; next(++turn)
+      },
+      preload(key: string) {
+        if (ready.has(key)) return
+        fetch(`${VOICE}/${key}.mp3`).then((res) => (res.ok ? res.blob() : null)).then((blob) => { if (blob && !ready.has(key)) ready.set(key, URL.createObjectURL(blob)) }).catch(() => {})
       },
       stop() { audio?.pause(); queue = []; busy = false; done = null; turn++; setTalking(false); setCurrent(null) },
       busy: () => busy,
@@ -377,7 +383,7 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
         {step === 'result' && kind && result && shot && (
           <ResultSheet kind={kind} result={result} shot={art ?? shot} portrait={!!art} images={aiImages} voice={voice} born={born} onHome={() => toLobby()} />
         )}
-        {step !== 'result' && step !== 'lobby' && voice.current && !voice.current.includes('-result') && <Subtitle text={TEXT[voice.current]} at="top" />}
+        {step !== 'result' && step !== 'lobby' && voice.current && !voice.current.includes('-result') && voice.current !== 'common-count' && <Subtitle text={TEXT[voice.current]} at="top" />}
         {step === 'lobby' && voice.current && <Subtitle text={TEXT[voice.current]} at="bottom" />}
       </div>
       {standby && <RobotStandby program={findProgram('nh-face')!} hello={hello} onHello={() => { helloAt.current = Date.now() }} seen={passer.seen} onWake={() => { setStandby(false); lastInput.current = Date.now(); setVisits(0) }} />}
@@ -417,7 +423,7 @@ function Lobby({ onPick }: { onPick: (k: ShowKind) => void; talking: boolean }) 
 type Voice = ReturnType<typeof useShowVoice>
 type Shot = { canvas: HTMLCanvasElement; url: string; face?: FaceScan; palm?: PalmScan }
 
-// ───────── 촬영 — 구리거울(손금은 수틀) 안에 카메라. 얼굴 · 손이 좋으면 1초 뒤 「셋 세면 찍습니다」 + 3초 ─────────
+// ───────── 촬영 — 구리거울(손금은 수틀) 안에 카메라. 얼굴 · 손이 좋으면 1초 뒤 「좋아요, 그대로 계세요」 → 「셋 · 둘 · 하나」 ─────────
 /** 이 쇼에는 타원 안내선이 없다 — 거울로 말한다(검토 S1-08). 공용 FACE_STATE_TEXT 는 그대로 */
 const SHOW_FACE_TEXT: Record<FaceState, string> = { ...FACE_STATE_TEXT, none: '거울 안에 얼굴이 보이게 서 주세요', off: '얼굴을 거울 가운데로 옮겨 주세요' }
 /** 촬영 안내가 끝나고 8초가 지나도 찍히지 않을 때 — 자막 자리에 띄우는 글(녹음 없음, 검토 S1-03) */
@@ -442,7 +448,8 @@ function Capture({ kind, voice, retakes = 0, hint, onShot, onHome }: { kind: Sho
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), [])
   const { source, liveRef, videoRef } = camera
   const src = useCallback(() => (source === 'dslr' ? liveRef.current : videoRef.current), [source, liveRef, videoRef])
-  const { say, busy } = voice
+  const { say, busy, preload } = voice
+  useEffect(() => preload('common-count'), [preload])
   // 다시 찍기 이유 — 처음 8초만
   const noAuto = retakes >= 2
   const [hintOn, setHintOn] = useState(!!hint)
@@ -457,6 +464,8 @@ function Capture({ kind, voice, retakes = 0, hint, onShot, onHome }: { kind: Sho
 
   const shoot = useCallback(() => {
     if (count !== null || checking || camera.state !== 'ready') return
+    // 숫자 3 · 2 · 1 과 함께 「셋 · 둘 · 하나」(2026-12-13 사용자) — 자동 · 「지금 찍기」 모두. 녹음 하나 안에 1초 간격으로 맞춰 놓았다
+    say(['common-count'])
     setCount(3)
     for (let i = 1; i <= 3; i++) timers.current.push(window.setTimeout(() => setCount(3 - i > 0 ? 3 - i : 0), i * 1000))
     timers.current.push(window.setTimeout(async () => {
@@ -500,9 +509,9 @@ function Capture({ kind, voice, retakes = 0, hint, onShot, onHome }: { kind: Sho
       if (busy()) { since = 0; return }
       since ||= Date.now()
       if (Date.now() - since < wait) return
-      window.clearInterval(id)
-      say([palm ? 'common-auto-palm' : 'common-auto'])
-      shootRef.current()
+      // 「좋아요, 그대로 계세요.」를 마친 뒤에 센다 — 말하는 동안 「지금 찍기」를 누르면 이 말은 끊기고 바로 센다
+      since = 0
+      say([palm ? 'common-auto-palm' : 'common-auto'], { done: () => shootRef.current() })
     }, 150)
     return () => window.clearInterval(id)
   }, [ready, noAuto, retakes, busy, say, palm])
@@ -605,7 +614,7 @@ function Making({ kind, shot, demo, voice, onDone, onRetake, onHome, onError, bo
     // 처음으로 · 다시 만들기 · 시간 초과 — 돌고 있는 생성 요청을 끊는다(검토 S1-23: 버린 요청이 키 비용 · 데모 상한을 쓰지 않게)
     const ctl = new AbortController()
     setError(null); setRetake(false); errorRef.current(false)
-    // 첫 말은 앞 말(「셋 세면 찍을게요!」)이 끝나기를 최대 1.5초 기다린다 — 끝이 잘리지 않게(검토 S2-07)
+    // 첫 말은 앞 말(「셋, 둘, 하나」)이 끝나기를 최대 1.5초 기다린다 — 끝이 잘리지 않게(검토 S2-07)
     const t0 = Date.now()
     let firstAt = 0
     const first = window.setInterval(() => {
@@ -776,7 +785,7 @@ function ScanMarks({ shot }: { shot: Shot }) {
     return (
       <svg className="sh-marks" viewBox={vb} preserveAspectRatio="xMidYMid slice">
         {shot.palm.lines.filter((l) => l.present || l.id !== 'fate').map((l, i) => (
-          <polyline key={l.id} className="sh-line" data-line={l.id} points={l.pts.map((p) => `${p.x},${p.y}`).join(' ')} pathLength={1} style={{ animationDelay: `${0.6 + i * 1.1}s`, strokeWidth: side / 80 }} />
+          <polyline key={l.id} className="sh-line" data-line={l.id} points={l.pts.slice(0, l.end + 1).map((p) => `${p.x},${p.y}`).join(' ')} pathLength={1} style={{ animationDelay: `${0.6 + i * 1.1}s`, strokeWidth: side / 80 }} />
         ))}
       </svg>
     )
@@ -808,7 +817,7 @@ const FACE_SPOTS: Record<string, number> = { forehead: 151, shape: 50, brow: 105
 function ResultSheet({ kind, result, shot, portrait, images, voice, born, onHome }: { kind: ShowKind; result: ShowResult; shot: Shot; portrait?: boolean; images: string[] | null; voice: Voice; born?: number | null; onHome: () => void }) {
   const { say } = voice
   const [played, setPlayed] = useState(false)
-  const script = useMemo(() => [`${kind}-intro`, ...(result.first ? [result.first.key] : []), ...result.rows.flatMap(rowKeys), result.sum.key, result.wish.key], [kind, result])
+  const script = useMemo(() => [`${kind}-intro`, ...(result.first ? [result.first.key] : []), ...result.rows.flatMap(rowKeys), ...[result.sum, result.wish].flatMap((x) => (x ? [x.key] : []))], [kind, result])
   // 맺는 말(common-outro)은 읽지 않는다(2026-12-13 — 2분 안쪽). 한 줄 안의 문장 사이(생김새 → 그래서 → 아쉬운 점)는 0.3초, 줄 사이는 0.7초(2분 안쪽 — 12/13)
   const inner = useMemo(() => new Set(result.rows.flatMap((r) => rowKeys(r).slice(0, -1))), [result])
   const start = useCallback(() => say(script, { gap: 700, gapAfter: (k) => (inner.has(k) ? 300 : undefined), done: () => setPlayed(true) }), [say, script, inner])
@@ -820,15 +829,16 @@ function ResultSheet({ kind, result, shot, portrait, images, voice, born, onHome
   //   → 오른쪽은 읽는 특징 한 장만 큰 글씨로(첫인상 → 부위 → 종합). 다 읽은 뒤에는 위 차례 칩을 눌러 다시 본다
   const slides = useMemo(() => [
     ...(result.first ? [{ id: 'first', keys: [result.first.key], label: '첫인상', num: 0 }] : []),
-    ...result.rows.map((r, i) => ({ id: r.key, keys: rowKeys(r), label: r.name.split(' · ')[0], num: i + 1 })),
-    { id: 'sum', keys: [result.sum.key, result.wish.key], label: '종합', num: 0 },
-  ], [result])
+    ...result.rows.map((r, i) => ({ id: r.key, keys: rowKeys(r), label: r.name.split(' · ')[0], num: kind === 'later' ? 0 : i + 1 })),
+    ...(result.sum ? [{ id: 'sum', keys: [result.sum.key, ...(result.wish ? [result.wish.key] : [])], label: '종합', num: 0 }] : []),
+  ], [kind, result])
   const [shown, setShown] = useState(0)
   const reading = slides.findIndex((x) => x.keys.includes(now ?? ''))
   // 읽는 장이 바뀌면 그 장으로(그리는 중에 맞춘다 — 읽기가 끝나면 마지막 장에 머문다)
   const [seen, setSeen] = useState(-1)
-  if (reading !== seen) { setSeen(reading); if (reading >= 0) setShown(reading) }
-  const replay = () => { setShown(0); play() }
+  const [begun, setBegun] = useState(false)
+  if (reading !== seen) { setSeen(reading); if (reading >= 0) { setShown(reading); setBegun(true) } }
+  const replay = () => { setShown(0); setBegun(false); play() }
   // 인쇄 — 부스 앱이면 프린터로 바로(4×6), 브라우저면 인쇄 창. 원판은 누를 때 만든다(2026-12-13 사용자: 「출력하기 버튼이 안 보여」)
   const [printing, setPrinting] = useState<'idle' | 'making' | 'sending' | 'sent' | 'failed'>('idle')
   const [printErr, setPrintErr] = useState<string | null>(null)
@@ -874,8 +884,8 @@ function ResultSheet({ kind, result, shot, portrait, images, voice, born, onHome
     return () => window.clearTimeout(t)
   }, [printing])
   const cur = slides[shown]
-  // 시대여행 — 장마다 보여 줄 해(해가 없는 장 「눈가」 · 「이마」 …는 앞 장의 해 그대로)
-  const laterAt = useMemo(() => { let y = 0; return slides.map((x) => { const v = laterYear(result, x.keys[0]); if (v != null) y = v; return y }) }, [slides, result])
+  // 시대여행 — 들어가는 말 동안은 오늘 사진, 그 뒤는 읽는 장의 해
+  const laterAt = kind === 'later' && (begun || played) ? LATER_YEAR_OF[result.rows[shown]?.part] ?? 30 : 0
   const activeRow = cur ? result.rows.findIndex((r) => r.key === cur.id) + 1 : 0
   // 장마다 글이 넘치면 그 장만 글씨를 줄인다(30px → 아래로 0.5px 씩, 20px 까지)
   const stage = useRef<HTMLDivElement>(null)
@@ -891,14 +901,14 @@ function ResultSheet({ kind, result, shot, portrait, images, voice, born, onHome
     void document.fonts?.ready.then(fit)
   }, [result])
   return (
-    <div className="sh-sheet">
+    <div className="sh-sheet" data-kind={kind}>
       <header className="sh-sheet-head">
         <h1>{KINDS[kind].title}</h1>
         <MiniRobot talking={voice.talking} />
       </header>
       <section className="sh-left">
         {kind === 'later' && images ? (
-          <LaterPhotos shot={shot} images={images} year={laterAt[shown] ?? 30} born={born} />
+          <LaterPhotos shot={shot} images={images} year={laterAt} born={born} />
         ) : (
           <figure className="sh-photo">
             {images?.[0]
@@ -908,7 +918,7 @@ function ResultSheet({ kind, result, shot, portrait, images, voice, born, onHome
             {images?.[0] && <figcaption>AI가 상상해 만든 사진이에요</figcaption>}
           </figure>
         )}
-        <p className="sh-nick"><small>{kind === 'later' ? '30년 뒤 나는' : '종합'}</small><b>「{result.title}」</b></p>
+        {result.title && <p className="sh-nick"><small>종합</small><b>「{result.title}」</b></p>}
         <small className="sh-fine">재미로 보는 풀이예요 · 사진은 저장하지 않아요</small>
       </section>
       <section className="sh-right" data-printing={now === 'common-print' || undefined}>
@@ -934,15 +944,15 @@ function ResultSheet({ kind, result, shot, portrait, images, voice, born, onHome
                     <header className="sh-slide-head"><b>첫인상</b></header>
                     <p className="sh-slide-main"><Sents items={[result.first]} on={on} /></p>
                   </>
-                ) : x.id === 'sum' ? (
+                ) : x.id === 'sum' && result.sum ? (
                   <>
                     <header className="sh-slide-head"><b>종합</b><em className="sh-tag">「{result.title}」</em></header>
                     <p className="sh-slide-main sh-slide-sum"><Sents items={[result.sum]} on={on} /></p>
-                    <p className="sh-slide-main sh-slide-sum"><Sents items={[result.wish]} on={on} /></p>
+                    {result.wish && <p className="sh-slide-main sh-slide-sum"><Sents items={[result.wish]} on={on} /></p>}
                   </>
                 ) : r ? (
                   <>
-                    <header className="sh-slide-head"><i>{x.num}</i><b>{r.name}</b><em className="sh-tag">{r.tag}</em></header>
+                    <header className="sh-slide-head">{x.num ? <i>{x.num}</i> : null}<b>{r.name}</b><em className="sh-tag">{r.tag}</em></header>
                     {r.say ? (
                       // 관상 · 손금 — 생김새 → 「그래서 …」(문장마다 칠한다) · 아쉬운 점 한 문장
                       <>
@@ -1102,17 +1112,6 @@ function BornPicker({ onDone, onHome }: { onDone: (year: number | null) => void;
   )
 }
 
-/** 시대여행 — 읽는 줄의 해(첫인상은 오늘, 10년 뒤 · 눈가는 10년 …, 맺는 말은 30년). 들어가는 말이면 null */
-function laterYear(result: ShowResult, now: string | null): number | null {
-  if (!now) return null
-  // 맺는 말 동안 오늘 사진으로 되돌아가면 방송 마무리 컷이 「오늘 얼굴」이 된다(검토 S2-04)
-  if (now === 'common-outro') return 30
-  if (now === result.first?.key) return 0
-  if (now === result.sum.key || now === result.wish.key) return 30
-  const row = result.rows.find((r) => rowKeys(r).includes(now))
-  return row ? LATER_YEAR_OF[row.part] ?? null : null
-}
-
 /** 시대여행 사진 — 큰 사진 한 장이 읽는 장의 해로 디졸브된다(오늘 → 10 → 20 → 30년 뒤).
  *  2026-12-13 사용자: 「한 번에 모든 결과 사진을 썸네일로 보여주지 말고, 넘어가면서 보이게」 — 아래 작은 칸 넷은 없앴다.
  *  다 읽은 뒤에는 오른쪽 위 차례 칩을 누르면 그 장의 해로 바뀐다 */
@@ -1132,7 +1131,7 @@ function LaterPhotos({ shot, images, year, born }: { shot: Shot; images: string[
         ))}
         <figcaption key={want.y}><b>{want.sub}</b>{cur === want ? want.label : `${want.label} 대신 ${cur.label} 사진`}{born ? ` · ${THIS_YEAR - born + want.y}살` : ''}</figcaption>
       </figure>
-      <p className="sh-later-note">AI가 상상해 만든 미래 사진이에요</p>
+      <p className="sh-later-note">{cur.y ? 'AI가 상상해 만든 미래 사진이에요' : '방금 찍은 오늘 사진이에요'}</p>
     </div>
   )
 }
@@ -1181,10 +1180,10 @@ function markLayout(shot: Shot, result: ShowResult, loose?: boolean): MarkLayout
       const pf = PALM_FEAT[row.part]
       if (pf) { feats.push({ n: i + 1, paths: [{ pts: pf[0].map((k) => hm[k]).filter(Boolean), closed: pf[1] }] }); return }
       const l = shot.palm!.lines.find((x) => x.id === row.part)
-      if (l && (l.present || l.id !== 'fate')) feats.push({ n: i + 1, paths: [{ pts: l.pts, closed: false }], color: row.part })
+      if (l && (l.present || l.id !== 'fate')) feats.push({ n: i + 1, paths: [{ pts: l.pts.slice(0, l.end + 1), closed: false }], color: row.part })
     })
     // 생명선 · 두뇌선은 시작점이 같아 가운데를 찍으면 겹친다 — 그어 놓은 줄 위에서 줄마다 다른 자리(앞에서 몇 할)를 찍는다
-    const m = shot.palm.marks, line = (id: string, at: number) => { const l = shot.palm!.lines.find((x) => x.id === id); return l?.present ? l.pts[Math.floor((l.pts.length - 1) * at)] : null }
+    const m = shot.palm.marks, line = (id: string, at: number) => { const l = shot.palm!.lines.find((x) => x.id === id); return l?.present ? l.pts[Math.floor(l.end * at)] : null }
     const at: Record<string, { x: number; y: number } | null> = {
       shape: { x: (m[0].x * 2 + m[9].x) / 3, y: (m[0].y * 2 + m[9].y) / 3 }, thumb: m[3], life: line('life', 0.6), head: line('head', 0.62), heart: line('heart', 0.4), fate: line('fate', 0.5), pinky: m[18],
     }

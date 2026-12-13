@@ -175,7 +175,7 @@ function drawMarked(ctx: Ctx, input: ShowPrintInput, m: MarkLayout, x: number, y
 /** 시대여행 — 오늘 · 10 · 20 · 30년 뒤 네 칸 */
 async function drawLater(ctx: Ctx, input: ShowPrintInput, x: number, y: number, w: number, h: number, serif: string) {
   const cells = [{ src: input.url, label: '오늘' }, ...[10, 20, 30].map((yr, i) => ({ src: input.images?.[i] ?? '', label: `${yr}년 뒤` }))]
-  const g = 14, cw = (w - g) / 2, ch = (h - g) / 2
+  const g = 14, cw = (w - g) / 2, ch = (h - g) / 2 // 오늘 · 10 / 20 · 30년 뒤
   const imgs = await Promise.all(cells.map((c) => (c.src ? loadImage(c.src) : Promise.resolve(null))))
   // 못 만든 해 — 빈칸 대신 가장 가까운 해의 사진(화면과 같다, 검토 S1-13)
   const years = [0, 10, 20, 30]
@@ -226,10 +226,12 @@ export async function renderShowPrint(input: ShowPrintInput): Promise<string> {
   // 그래도 넘치면 사진 칸을 낮추고, 마지막으로 글씨를 줄인다. 종이 밖으로 넘치는 일은 없게(2026-12-13)
   const bx = 100, bw = W - 200, bBottom = H - 116
   const side = result.rows.some((row) => row.law)
+  // 시대여행 — 종합이 없어 사진 네 장을 종이 너비로 크게(4:3), 아래에 해마다 한 줄(2026-12-13)
+  const later = input.kind === 'later'
   const sideW = 210
   const layout = (k: number): { blocks: Block[]; height: number } => {
     const fs = 30 * k, lh = fs * (side ? 1.45 : 1.5)
-    const textW = side ? bw - sideW : bw - 64 * k
+    const textW = side ? bw - sideW : later ? bw : bw - 64 * k
     const blocks: Block[] = []
     if (result.first) {
       ctx.font = `italic ${fs}px ${serif}`
@@ -239,7 +241,7 @@ export async function renderShowPrint(input: ShowPrintInput): Promise<string> {
       // 인화는 원래 풀이 세 문장 그대로(생김새 → 그 자리를 보는 법칙 → 그래서)
       const main = row.sayText?.length ? [row.sayText[0], row.law, ...row.sayText.slice(1)].filter(Boolean).join(' ') : row.text
       ctx.font = `${fs}px ${serif}`
-      blocks.push({ font: ctx.font, color: INK, lines: wrap(ctx, main, textW), lh, before: side ? (blocks.length ? 22 * k : 0) : (blocks.length ? 22 : 0) * k + 50 * k, head: { num: i + 1, name: row.name, tag: row.tag } })
+      blocks.push({ font: ctx.font, color: INK, lines: wrap(ctx, main, textW), lh, before: side ? (blocks.length ? 22 * k : 0) : (blocks.length ? 22 : 0) * k + 50 * k, head: { num: later ? undefined : i + 1, name: row.name, tag: row.tag } })
       if (row.minus) {
         ctx.font = `${fs * 0.92}px ${serif}`
         blocks.push({ font: ctx.font, color: '#6b5a48', lines: wrap(ctx, row.minus.text, textW), lh: lh * 0.92, before: side ? 0 : 4 * k })
@@ -250,13 +252,13 @@ export async function renderShowPrint(input: ShowPrintInput): Promise<string> {
   // 사진 칸(3:4)
   const px = 100, py = 250
   const topOf = (h: number) => py + h + (input.images?.length ? 80 : 46)
-  let ph = 600, k = 1, plan = layout(k)
+  let ph = later ? 760 : 600, k = 1, plan = layout(k)
   const fits = () => plan.height <= bBottom - topOf(ph) - 30
-  search: for (ph of side ? [600, 540, 480, 440, 400] : [600]) {
+  search: for (ph of side ? [600, 540, 480, 440, 400] : [ph]) {
     for (k = 1; k >= (side ? 0.72 : 0.62); k -= 0.02) { plan = layout(k); if (fits()) break search }
   }
   while (!fits() && k > 0.4) { k -= 0.01; plan = layout(k) }
-  const pw = ph * 0.75
+  const pw = later ? bw : ph * 0.75
   frameCell(ctx, px, py, pw, ph)
   if (input.kind === 'later' && input.images) await drawLater(ctx, input, px, py, pw, ph, serif)
   else if (input.images?.[0]) {
@@ -270,11 +272,12 @@ export async function renderShowPrint(input: ShowPrintInput): Promise<string> {
     ctx.fillText(input.kind === 'later' ? 'AI가 상상해 만든 미래 사진이에요' : 'AI가 상상해 만든 사진이에요', px + pw / 2, py + ph + 50)
   }
 
-  // 오른쪽 — 종합 별명 · 종합 풀이 · 새해 바람(넘치면 글씨를 줄인다)
+  // 오른쪽 — 종합 별명 · 종합 풀이 · 새해 바람(넘치면 글씨를 줄인다). 시대여행은 없다
+  if (result.title && result.sum) {
   const rx = px + pw + 60, rw = W - 100 - rx, rTop = 262, rBottom = py + ph + 12
   ctx.textAlign = 'left'
   ctx.fillStyle = MUTE; ctx.font = `26px ${serif}`
-  ctx.fillText(input.kind === 'later' ? '30년 뒤 나는' : '종합', rx, rTop + 26)
+  ctx.fillText('종합', rx, rTop + 26)
   // 별명은 한 줄로(42px 까지 줄인다) — 그래도 길면 두 줄. 여는 낫표만 왼쪽으로 내민다
   let fsT = 54, titleLines: string[] = []
   for (; fsT >= 42; fsT -= 2) { ctx.font = `${fsT}px ${gung}`; titleLines = wrap(ctx, `「${result.title}」`, rw + fsT * 0.35); if (titleLines.length === 1) break }
@@ -285,7 +288,7 @@ export async function renderShowPrint(input: ShowPrintInput): Promise<string> {
   ty += 24
   ctx.fillStyle = 'rgba(110, 29, 18, .3)'; ctx.fillRect(rx, ty, 80, 3)
   ty += 18
-  const sumText = [result.sum.text, result.wish.text]
+  const sumText = [result.sum, result.wish].flatMap((x) => (x ? [x.text] : []))
   let fsS = 30, sumLines: string[][] = []
   for (; fsS >= 20; fsS -= 1) {
     ctx.font = `600 ${fsS}px ${serif}`
@@ -298,6 +301,7 @@ export async function renderShowPrint(input: ShowPrintInput): Promise<string> {
     if (i) ty += fsS * 0.6
     for (const l of ls) { ty += fsS * 1.55; ctx.fillText(l, rx, ty - fsS * 0.35) }
   })
+  }
 
   // 아래 — 첫인상 · 부위마다(번호 · 이름 · 한자 이름 → 풀이 → 아쉬운 점)
   const bTop = topOf(ph)
@@ -320,16 +324,19 @@ export async function renderShowPrint(input: ShowPrintInput): Promise<string> {
       indent = sideW
     } else if (b.head) {
       // 머리 줄 — 붉은 번호 · 궁서 이름 · 한자 이름
-      const hy = by - 12 * k, rr = 22 * k
+      const hy = by - 12 * k, rr = b.head.num ? 22 * k : 0
+      const hx = rr ? bx + rr * 2 + 14 * k : bx
+      if (b.head.num) {
       ctx.beginPath(); ctx.arc(bx + rr, hy - rr * 0.55, rr, 0, Math.PI * 2); ctx.fillStyle = '#8f2a1c'; ctx.fill()
       ctx.fillStyle = CREAM; ctx.font = `700 ${26 * k}px ${serif}`; ctx.textAlign = 'center'
       ctx.fillText(String(b.head.num), bx + rr, hy - rr * 0.55 + 9 * k)
+      }
       ctx.textAlign = 'left'; ctx.fillStyle = INK; ctx.font = `${36 * k}px ${gung}`
-      ctx.fillText(b.head.name, bx + rr * 2 + 14 * k, hy)
+      ctx.fillText(b.head.name, hx, hy)
       const nw = ctx.measureText(b.head.name).width
       ctx.fillStyle = accent; ctx.font = `${28 * k}px ${gung}`
-      ctx.fillText(b.head.tag, bx + rr * 2 + 30 * k + nw, hy)
-      indent = 64 * k
+      ctx.fillText(b.head.tag, hx + 16 * k + nw, hy)
+      indent = rr ? 64 * k : 0
     } else if (b.color !== FIRST) indent = side ? sideW : 64 * k
     else indent = 24
     if (b.color === FIRST) { ctx.fillStyle = 'rgba(143, 42, 28, .5)'; ctx.fillRect(bx, by, 4, b.lines.length * b.lh) }

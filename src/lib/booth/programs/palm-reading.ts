@@ -67,22 +67,22 @@ export interface PalmVerdict {
 }
 
 /** 선이 「細而深」(가늘고 깊다)이라 볼 만큼 이어졌나 — 선 추적에서 진하게 이어진 몫 */
-const CLEAR = 0.75
+const CLEAR = 0.85
 
 // ───────── 기준값 ─────────
-// 시험 손 5장(실제 웹캠 1 · 생성 사진 4)으로 잡은 어림 — 부스에서 손이 쌓이면 다시 잡는다(face-norms.ts 와 같은 방식).
+// 손 사진 18장(실제 손 13 · 생성 사진 5, 2026-12-13)으로 잡은 어림 — 엄지 · 두뇌선 · 감정선 휨 · 생명선은 선 찾기를 고치며 다시 잡았다(나머지는 예전 5장) — 부스에서 손이 쌓이면 다시 잡는다(face-norms.ts 와 같은 방식).
 // [아래 20%, 가운데, 위 20%]
 export const PALM_NORMS: Partial<Record<keyof PalmValues, [number, number, number]>> = {
   palmRatio: [1.52, 1.58, 1.64],
   fingerRatio: [0.84, 0.89, 0.93],
   digitRatio: [0.93, 0.955, 0.985],
-  thumbAngle: [18, 28, 40],
+  thumbAngle: [14, 24, 36],
   pinkyReach: [0.8, 0.87, 0.94],
   spread: [3, 6, 10],
-  headSlope: [6, 12, 19],
-  headLen: [0.8, 0.95, 1.1],
-  heartCurve: [0.06, 0.1, 0.15],
-  lifeArc: [0.25, 0.4, 0.55],
+  headSlope: [20, 30, 38],
+  headLen: [0.7, 0.88, 1.0],
+  heartCurve: [0.05, 0.075, 0.1],
+  lifeArc: [0.38, 0.48, 0.56],
 }
 type Bin = 'L' | 'M' | 'H'
 export function binOf(id: keyof PalmValues, value: number | undefined): { bin: Bin; extreme: number } | null {

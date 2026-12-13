@@ -26,7 +26,7 @@ const randomPalm = (): PalmValues => ({
   ...Object.fromEntries(Object.entries(PALM_NORMS).map(([k, n]) => [k, n![1] + (rnd() * 2 - 1) * (n![2] - n![0]) * 1.4])),
   ...Object.fromEntries(Object.entries(PALM_EXTRA).filter(([k]) => !(k in PALM_NORMS)).map(([k, [lo, hi]]) => [k, lo + rnd() * (hi - lo)])),
 })
-const script = (r: ShowResult, kind: string) => [`${kind}-intro`, ...(r.first ? [r.first.key] : []), ...r.rows.flatMap(rowKeys), r.sum.key, r.wish.key]
+const script = (r: ShowResult, kind: string) => [`${kind}-intro`, ...(r.first ? [r.first.key] : []), ...r.rows.flatMap(rowKeys), ...[r.sum, r.wish].flatMap((x) => (x ? [x.key] : []))]
 // 쉼 — 줄 사이 0.9초, 관상 · 손금 한 줄 안의 문장 사이 0.35초(RobotShowApp ResultSheet, 검토 S2-15)
 const readSecs = (r: ShowResult, kind: string) => {
   const keys = script(r, kind), inner = r.rows.reduce((n, x) => n + rowKeys(x).length - 1, 0)
@@ -34,8 +34,8 @@ const readSecs = (r: ShowResult, kind: string) => {
 }
 
 function check(r: ShowResult) {
-  // 관상은 여섯 줄(얼굴형 · 눈썹 · 눈 · 코 · 입 · 턱 — 턱을 못 재도 가운데 칸으로 채운다), 나머지는 일곱 줄
-  assert.equal(r.rows.length, r.kind === 'face' ? 6 : 7, r.kind)
+  // 시대여행은 10 · 20 · 30년 뒤 세 줄뿐, 관상은 여섯 줄(얼굴형 · 눈썹 · 눈 · 코 · 입 · 턱 — 턱을 못 재도 가운데 칸으로 채운다), 나머지는 일곱 줄
+  assert.equal(r.rows.length, r.kind === 'face' ? 6 : r.kind === 'later' ? 3 : 7, r.kind)
   for (const x of r.rows) {
     if (x.say) {
       // 관상 · 손금 — 화면에 적힌 문장마다 원래 로봇판 녹음이 있다(없으면 그 문장을 건너뛰어 읽는 말과 화면이 어긋난다)
@@ -43,9 +43,10 @@ function check(r: ShowResult) {
       assert.ok(x.minus && LINES[x.minus.key], `${x.part} 아쉬운 점 녹음 없음`)
     } else assert.equal(SHOW[x.key], x.text, x.key)
   }
-  assert.equal(SHOW[r.sum.key], r.sum.text, r.sum.key)
-  assert.equal(SHOW[r.wish.key], r.wish.text, r.wish.key)
-  // 첫인상 줄은 아이돌 · 시대여행만(관상 · 손금은 원래 풀이라 첫 줄이 손 · 얼굴 모양)
+  if (r.kind === 'later') { assert.deepEqual(r.rows.map((x) => x.name), ['10년 뒤', '20년 뒤', '30년 뒤']); assert.ok(!r.first && !r.sum && !r.wish && !r.title); return }
+  assert.equal(SHOW[r.sum!.key], r.sum!.text, r.sum!.key)
+  assert.equal(SHOW[r.wish!.key], r.wish!.text, r.wish!.key)
+  // 첫인상 줄은 아이돌만(관상 · 손금은 원래 풀이라 첫 줄이 손 · 얼굴 모양)
   if (r.first) assert.equal(SHOW[r.first.key], r.first.text, r.first.key)
   else assert.ok(r.kind === 'face' || r.kind === 'palm', r.kind)
 }
@@ -54,7 +55,7 @@ test('어떤 얼굴 · 손이든 일곱 줄 + 종합 + 바람, 모든 열쇠에 
   const seen = new Set<string>()
   for (let i = 0; i < 4000; i++) {
     for (const r of [faceShow(randomFace()), idolShow(randomFace()), laterShow(randomFace()), palmShow({ values: randomPalm(), hand: null, count: 21 }, rnd() < 0.7)]) {
-      check(r); r.rows.forEach((x) => { seen.add(x.key); x.say?.forEach((k) => seen.add(k)) }); seen.add(r.sum.key); seen.add(r.wish.key); if (r.first) seen.add(r.first.key)
+      check(r); r.rows.forEach((x) => { seen.add(x.key); x.say?.forEach((k) => seen.add(k)) }); if (r.sum) seen.add(r.sum.key); if (r.wish) seen.add(r.wish.key); if (r.first) seen.add(r.first.key)
     }
   }
   check(faceShow({})); check(idolShow({})); check(laterShow({})); check(palmShow({ values: {}, hand: null, count: 0 }, false))
@@ -68,7 +69,8 @@ test('결과를 읽는 데 2분 안쪽(80~125초 — 글자 수 어림)', () => 
   for (let i = 0; i < 500; i++) {
     for (const [kind, r] of [['face', faceShow(randomFace())], ['idol', idolShow(randomFace())], ['later', laterShow(randomFace())], ['palm', palmShow({ values: randomPalm(), hand: null, count: 21 }, true)]] as const) {
       const s = readSecs(r, kind)
-      assert.ok(s > 80 && s < 125, `${kind} ${s.toFixed(0)}초`)
+      // 시대여행은 해마다 한 줄뿐이라 짧다
+      assert.ok(kind === 'later' ? s > 25 && s < 55 : s > 80 && s < 125, `${kind} ${s.toFixed(0)}초`)
     }
   }
 })
@@ -80,21 +82,13 @@ test('아이돌은 AI 사진 선택지를 주고, 시대여행은 줄마다 보�
 })
 
 // 검토 S2-02 · S2-12 — 종합이 바로 위 줄 풀이와 반대로 말하지 않는다
-test('손금 종합은 주인공 줄의 유형과, 시대여행 종합은 그 부위의 두드러진 쪽과 맞는다', () => {
+test('손금 종합은 주인공 줄의 유형과 맞는다', () => {
   for (let i = 0; i < 3000; i++) {
     const p = palmShow({ values: randomPalm(), hand: null, count: 21 }, rnd() < 0.7)
     // 「차분한 감정선」 줄 + 「마음을 쓰고 사람을 아끼는 힘」 종합, 「아끼는 생명선」 줄 + 「지치지 않고 밀고 나가는」 종합이 함께 나오지 않는다
     const tags = p.rows.map((x) => x.tag).join(' ')
-    if (p.sum.key === 'palm-sum-heart') assert.ok(!tags.includes('중지 아래서 맺는'), tags)
-    if (p.sum.key === 'palm-sum-life') assert.ok(!tags.includes('엄지 곁을 도는'), tags)
-    const l = laterShow(randomFace())
-    const type = (part: string) => l.rows.find((x) => x.part === part)!.key.split('-').pop()
-    if (l.sum.key === 'later-sum-forehead') assert.notEqual(type('forehead'), 'narrow')
-    if (l.sum.key === 'later-sum-brow') assert.notEqual(type('brow'), 'light')
-    if (l.sum.key === 'later-sum-cheek') assert.notEqual(type('y10'), 'soft')
-    if (l.sum.key === 'later-sum-mouth') assert.notEqual(type('y20'), 'small')
-    // 해가 있는 줄 꼬리표는 「10년 뒤 · 광대」처럼 그 유형의 부위
-    for (const x of l.rows.filter((r) => r.part.startsWith('y'))) assert.match(x.name, /^\d0년 뒤 · \S+$/, x.name)
+    if (p.sum!.key === 'palm-sum-heart') assert.ok(!tags.includes('중지 아래서 맺는'), tags)
+    if (p.sum!.key === 'palm-sum-life') assert.ok(!tags.includes('엄지 곁을 도는'), tags)
   }
 })
 
