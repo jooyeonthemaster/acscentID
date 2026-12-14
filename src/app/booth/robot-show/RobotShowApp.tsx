@@ -19,7 +19,7 @@ import { FACE_STATE_TEXT, FaceTrack, type FaceState } from '@/app/booth/programs
 import { HAND_STATE_TEXT, HandTrack, PalmGuide, type HandState } from '@/app/booth/programs/hand-track'
 import { toRequestJpeg } from '@/app/booth/programs/flow'
 import { friendlyError } from '@/app/booth/programs/save'
-import { useStageBgm } from '@/app/booth/programs/stage-bgm'
+import { setStageBgmLevel, useStageBgm } from '@/app/booth/programs/stage-bgm'
 import { RobotStandby } from '@/app/booth/programs/RobotStandby'
 import { passerbyParam, usePasserby } from '@/app/booth/programs/robot-passerby'
 import { Eye, Mouth, ROBOT_BASE, type Gaze, type Look } from '@/app/booth/programs/robot-stage'
@@ -35,6 +35,8 @@ import { BoothWatermark } from '@/components/photobooth/BoothWatermark'
 import { ROBOT_SHOW_MODE } from '@/lib/booth/modes'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { countBoothStat } from '@/lib/booth/stats'
+import { getCtl, useShowActions, useShowCtl, useShowReport, type ShowState } from '@/lib/booth/remote/show-bus'
+import { RemoteBooth } from './RemoteBooth'
 import { renderShowPrint, splitSentences, type MarkFeat, type MarkLayout, type MarkSpot } from './show-print'
 import { FLOW_LINES, HELLO_KEY, LATER_YEAR_OF } from '@/lib/booth/robot-show/lines'
 import { allShowLines, MENT_ROUNDS } from '@/lib/booth/robot-show/ments'
@@ -133,6 +135,7 @@ function markTold(kind: ShowKind) {
 }
 
 type Step = 'lobby' | 'born' | 'capture' | 'making' | 'result'
+interface Past { id: number; at: number; kind: ShowKind; result: ShowResult; shot: Shot; images: string[] | null; art: Shot | null; born: number | null }
 
 /** 대기화면까지(로비에서 손이 없으면). 주소 &standby=<초> 또는 「이 기기 설정」 대기화면 시간 */
 function standbyMs() {
@@ -189,6 +192,8 @@ function useShowVoice(mute: boolean) {
     let hold = false
     let held: (() => void) | null = null
     let resumeLine: (() => void) | null = null
+    /** 소리 크기 — 원격 조종에서 고른 값(기본 1) */
+    let level = 1
     const release = () => { hold = false; held = null; resumeLine = null; setPaused(false) }
     // 화면 숫자와 맞춰야 하는 말(카운트다운)은 미리 받아 둔다 — 누를 때 받으면 첫 「셋」이 늦는다
     const ready = new Map<string, string>()
@@ -199,6 +204,7 @@ function useShowVoice(mute: boolean) {
       if (!key) { busy = false; setTalking(false); setCurrent(null); const d = done; done = null; d?.(); return }
       busy = true; setTalking(true); setCurrent(key)
       audio ??= new Audio()
+      audio.volume = level
       audio.src = ready.get(key) ?? `${VOICE}/${key}.mp3`
       let moved = false
       const go = (ms: number) => { if (moved) return; moved = true; resumeLine = null; window.setTimeout(() => next(mine), ms) }
@@ -243,6 +249,7 @@ function useShowVoice(mute: boolean) {
       },
       stop() { waiting = null; release(); audio?.pause(); queue = []; busy = false; done = null; turn++; setTalking(false); setCurrent(null) },
       busy: () => busy,
+      setLevel(v: number) { level = v; if (audio) audio.volume = v },
     }
     return api
   }, [])
@@ -324,9 +331,15 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
   const [aiImages, setAiImages] = useState<string[] | null>(null)
   // 관상 — 조선풍 AI 초상(얼굴 점을 다시 잰 것). 없으면 찍은 사진
   const [art, setArt] = useState<Shot | null>(null)
+  // 원격 조종(노트북, RemoteBooth.tsx) — 켜지 않으면 ctl 은 늘 기본값이라 아래 갈래는 모두 예전 그대로다
+  const ctl = useShowCtl()
+  /** 지난 결과(이 화면을 연 뒤 여덟 개, 저장하지 않는다) — 다시 찍어야 할 때 같은 결과를 또 보여 준다. again = 지금 그 결과를 다시 보는 중 */
+  const [past, setPast] = useState<Past[]>([])
+  const [again, setAgain] = useState<number | null>(null)
+  const [round, setRound] = useState(0)
   const voice = useShowVoice(standby || admin)
   // say · stop · busy 는 useMemo 안의 같은 함수라 바뀌지 않는다 — voice 객체(그릴 때마다 새것)를 효과 의존에 두면 타이머가 늘 다시 센다(검토 S2-01)
-  const { say, stop: stopVoice, busy: voiceBusy, blocked: voiceBlocked } = voice
+  const { say, stop: stopVoice, busy: voiceBusy, blocked: voiceBlocked, setLevel, pause: pauseVoice, resume: resumeVoice } = voice
   const [opts] = useState(showOptions)
   // 만드는 중 오류 판이 떠 있나 — 그때만 손님이 떠났는지 센다
   const [makingError, setMakingError] = useState(false)
@@ -347,11 +360,13 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
 
   const bgmParam = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('bgm') === '0'
   useStageBgm(standby || admin || bgmParam ? null : BGM[step === 'lobby' || !kind ? 'lobby' : kind], voice.talking)
+  const voiceLevel = ctl.mute ? 0 : ctl.voice
+  useEffect(() => { setLevel(voiceLevel); setStageBgmLevel(ctl.mute ? 0 : ctl.bgm) }, [setLevel, voiceLevel, ctl.mute, ctl.bgm])
 
   const toLobby = useCallback((again = true) => {
     stopVoice()
     setMakingError(false); setRetakes(0); setRetakeHint(null)
-    setStep('lobby'); setKind(null); setShot(null); setResult(null); setAiImages(null); setArt(null)
+    setStep('lobby'); setKind(null); setShot(null); setResult(null); setAiImages(null); setArt(null); setAgain(null)
     if (again) setVisits((n) => n + 1)
   }, [stopVoice])
 
@@ -381,7 +396,7 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
   /** 촬영 화면에 얼굴 · 손이 보이는 동안은 손을 안 대도 손님이 있는 것이다 */
   const onPresent = useCallback(() => { lastInput.current = Date.now() }, [])
   useEffect(() => {
-    if (standby || admin) return
+    if (standby || admin || !ctl.autoStandby || ctl.cover) return
     lastInput.current = Date.now()
     const wait = step === 'lobby' ? standbyMs() : step === 'result' && opts.stay ? 0 : step === 'making' && !makingError ? 0 : opts.stay ? Math.max(STAY_LEAVE_MS, LEAVE_MS[step]) : LEAVE_MS[step]
     if (!wait) return
@@ -391,7 +406,7 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
       setStandby(true)
     }, 1000)
     return () => window.clearInterval(id)
-  }, [step, standby, admin, toLobby, voiceBusy, opts.stay, makingError])
+  }, [step, standby, admin, toLobby, voiceBusy, opts.stay, makingError, ctl.autoStandby, ctl.cover])
 
   // 소리가 막힌 채 로비를 누르면 — 안내대로 눌렀는데 아무 소리도 없지 않게 인사를 다시(검토 S2-08). 누름 자체가 소리를 허락한다
   useEffect(() => {
@@ -404,7 +419,7 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
   }, [voiceBlocked, step, standby, admin, visits, say])
 
   const pick = (k: ShowKind) => {
-    setKind(k); setShot(null); setResult(null); setAiImages(null); setArt(null); setRetakes(0); setRetakeHint(null); setBorn(null)
+    setKind(k); setShot(null); setResult(null); setAiImages(null); setArt(null); setRetakes(0); setRetakeHint(null); setBorn(null); setAgain(null)
     // 시대여행은 태어난 해부터(2026-12-13 사용자: 「나이 갈피를 잘 못 잡는다」)
     if (k === 'later') { setStep('born'); say(['later-born']); return }
     setStep('capture')
@@ -416,7 +431,46 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
   const hello = useMemo(() => (opts.ambient ? { key: HELLO_KEY, text: FLOW_LINES[HELLO_KEY], src: `${VOICE}/${HELLO_KEY}.mp3` } : undefined), [opts.ambient])
   const passer = usePasserby({ on: standby && !admin && Boolean(hello), look: standby, demo: false })
   const k = kind ? KINDS[kind] : null
-  const wander = useWander(step === 'lobby' && !voice.talking && !standby)
+  const wander = useWander((step === 'lobby' || ctl.cover) && !voice.talking && !standby)
+
+  // ── 원격 조종 — 노트북 단추가 부르는 일(없는 동안은 걸어 두기만 한다)
+  const leave = () => { stopVoice(); setStandby(false); setMakingError(false); setRound((n) => n + 1) }
+  useShowActions({
+    start: (arg) => {
+      const a = arg as { kind: ShowKind; born?: number | null }
+      if (admin) return '부스에 관리자 창이 열려 있어요'
+      if (!KINDS[a.kind]) return '모르는 체험이에요'
+      leave(); pick(a.kind)
+      if (a.kind === 'later' && a.born !== undefined) { setBorn(a.born); setStep('capture'); say(['later-capture']) }
+    },
+    born: (arg) => { if (step !== 'born') return '태어난 해를 고르는 화면이 아니에요'; setBorn(arg as number | null); setStep('capture'); say(['later-capture']) },
+    lobby: () => { if (admin) return '부스에 관리자 창이 열려 있어요'; setStandby(false); toLobby() },
+    standby: () => { if (admin) return '부스에 관리자 창이 열려 있어요'; toLobby(false); setStandby(true) },
+    wake: () => { if (!standby) return '이미 깨어 있어요'; setStandby(false) },
+    retake: () => {
+      if (!kind || again !== null || (step !== 'making' && step !== 'result' && step !== 'capture')) return '다시 찍을 체험이 없어요'
+      leave(); setShot(null); setResult(null); setAiImages(null); setArt(null); setRetakeHint(null); setRetakes(0); setStep('capture'); say([`${kind}-capture`])
+    },
+    say: (arg) => { if (standby || admin || ctl.cover) return '대기화면 · 관리자 창 · 가림 화면에서는 말하지 않아요'; if (!TEXT[arg as string]) return '없는 말이에요'; say([arg as string]) },
+    hush: () => stopVoice(),
+    past: (arg) => {
+      const p = past.find((x) => x.id === arg)
+      if (!p) return '그 결과가 남아 있지 않아요'
+      if (admin) return '부스에 관리자 창이 열려 있어요'
+      leave(); setKind(p.kind); setBorn(p.born); setShot(p.shot); setArt(p.art); setAiImages(p.images); setResult(p.result); setAgain(p.id); setStep('result')
+    },
+  })
+  useShowReport('step', step)
+  useShowReport('kind', kind)
+  useShowReport('standby', standby)
+  useShowReport('admin', admin)
+  useShowReport('voice', { key: voice.current, text: voice.current ? TEXT[voice.current] ?? null : null, talking: voice.talking, paused: voice.paused, blocked: voice.blocked })
+  useShowReport('history', past.map((p) => ({ id: p.id, kind: p.kind, title: p.result.title ?? KINDS[p.kind].name, at: p.at })))
+  // 화면 가리기 — 말하던 중이면 그 자리에서 멈췄다가 걷으면 이어서
+  const coverHeld = useRef(false)
+  useEffect(() => {
+    if (ctl.cover) { if (voiceBusy()) { pauseVoice(); coverHeld.current = true } } else if (coverHeld.current) { coverHeld.current = false; resumeVoice() }
+  }, [ctl.cover, voiceBusy, pauseVoice, resumeVoice])
   const bg = step === 'result' ? `${ART}/sheet.jpg` : k ? k.bg : `${ART}/bg-lobby.jpg`
 
   return (
@@ -435,7 +489,7 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
         )}
         {step === 'capture' && kind && (
           <Capture
-            key={`cap-${kind}`} kind={kind} voice={voice} retakes={retakes} hint={retakeHint} onPresent={onPresent}
+            key={`cap-${kind}-${round}`} kind={kind} voice={voice} retakes={retakes} hint={retakeHint} onPresent={onPresent}
             onShot={(s) => { setShot(s); setRetakeHint(null); setStep('making') }}
             onHome={() => toLobby()}
           />
@@ -443,7 +497,10 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
         {step === 'making' && kind && shot && (
           <Making
             kind={kind} shot={shot} demo={demo} voice={voice} onError={setMakingError} born={born}
-            onDone={(r, imgs, a) => { setMakingError(false); setRetakes(0); markTold(kind); setResult(r); setAiImages(imgs); setArt(a ?? null); setStep('result') }}
+            onDone={(r, imgs, a) => {
+              setMakingError(false); setRetakes(0); markTold(kind); setResult(r); setAiImages(imgs); setArt(a ?? null); setStep('result')
+              setPast((list) => [{ id: Date.now(), at: Date.now(), kind, result: r, shot, images: imgs, art: a ?? null, born }, ...list].slice(0, 8))
+            }}
             onRetake={(hint) => {
               setMakingError(false); setShot(null); setStep('capture')
               // 422 뒤 저절로 — 로봇은 이미 이유를 말했으니 촬영 안내를 되풀이하지 않고 이유 글만 8초(검토 S2-03). 손으로 누른 「다시 찍기」는 처음처럼
@@ -453,18 +510,21 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
           />
         )}
         {step === 'result' && kind && result && shot && (
-          <ResultSheet kind={kind} result={result} shot={art ?? shot} portrait={!!art} images={aiImages} voice={voice} born={born} onHome={() => toLobby()} />
+          <ResultSheet key={`res-${again ?? 'new'}-${round}`} again={again !== null} kind={kind} result={result} shot={art ?? shot} portrait={!!art} images={aiImages} voice={voice} born={born} onHome={() => toLobby()} />
         )}
         {step !== 'result' && step !== 'lobby' && voice.current && !voice.current.includes('-result') && voice.current !== 'common-count' && <Subtitle text={TEXT[voice.current]} at="top" />}
         {step === 'lobby' && voice.current && <Subtitle text={TEXT[voice.current]} at="bottom" />}
+        {ctl.cover && <div className="sh-cover"><RobotFace look="open" gaze={wander} talking={false} iris="#4a3222" /></div>}
       </div>
-      {standby && <RobotStandby program={findProgram('nh-face')!} hello={hello} onHello={() => { helloAt.current = Date.now() }} seen={passer.seen} watching={passer.watching}
+      {standby && <RobotStandby program={findProgram('nh-face')!} hello={hello} onHello={() => { helloAt.current = Date.now() }} seen={passer.seen} watching={passer.watching} volume={voiceLevel}
         // 앞에 그대로 있던 손님이 깨우면 처음 온 손님처럼 「안녕하세요…」부터 하지 않는다(체험을 했으면 「또 무엇을 봐 드릴까요?」)
         onWake={(same) => { setStandby(false); lastInput.current = Date.now(); if (!same) setVisits(0) }} />}
       {admin && <BoothAdminDialog screen={screenSettings} design={screenSettings.settings.ui === 'retro' ? 'retro' : 'mac'} onClose={() => setAdmin(false)} standalone />}
       {passerbyParam() === 'debug' && createPortal(<p className="rb-passer-debug">{passer.status}</p>, document.body)}
       {voice.blocked && !standby && <p className="sh-muted">소리 꺼짐 · 화면을 한 번 눌러 주세요</p>}
       {demo && opts.watermark && <BoothWatermark />}
+      {ctl.note && createPortal(<p key={ctl.note} className={`sh-remote-note ${FONT_VARS}`}>{ctl.note}</p>, document.body)}
+      <RemoteBooth onInput={onPresent} />
     </div>
   )
 }
@@ -538,6 +598,7 @@ function Capture({ kind, voice, retakes = 0, hint, onShot, onHome, onPresent }: 
   // 자동 촬영을 끈 뒤에는 — 로봇은 「다시 찍어 볼게요」라고 했지만 손님이 눌러야 한다. 위 글을 사라지지 않게 두고 할 일을 붙인다(검토 S3-06)
   const capHint = hint && noAuto ? `${hint.replace(/\.$/, '')} · 준비되면 「지금 찍기」를 눌러 주세요` : hint
 
+  const { autoShoot, cover } = useShowCtl()
   const shoot = useCallback(() => {
     if (count !== null || checking || camera.state !== 'ready') return
     // 숫자 3 · 2 · 1 과 함께 「셋 · 둘 · 하나」(2026-12-13 사용자) — 자동 · 「지금 찍기」 모두. 녹음 하나 안에 1초 간격으로 맞춰 놓았다
@@ -588,7 +649,7 @@ function Capture({ kind, voice, retakes = 0, hint, onShot, onHome, onPresent }: 
   const good = palm ? state === 'ok' : state === 'ok' || ((kind === 'idol' || kind === 'later') && state === 'smile')
   const ready = good && count === null && !checking && camera.state === 'ready'
   useEffect(() => {
-    if (!ready || noAuto) return
+    if (!ready || noAuto || !autoShoot || cover) return
     const wait = retakes ? RETAKE_AUTO_MS : 1000
     let since = 0
     const id = window.setInterval(() => {
@@ -600,7 +661,7 @@ function Capture({ kind, voice, retakes = 0, hint, onShot, onHome, onPresent }: 
       say([palm ? 'common-auto-palm' : 'common-auto'], { done: () => shootRef.current() })
     }, 150)
     return () => window.clearInterval(id)
-  }, [ready, noAuto, retakes, busy, say, palm])
+  }, [ready, noAuto, autoShoot, cover, retakes, busy, say, palm])
 
   // 안 찍히는 채로 조용하면(검토 S1-03) — 로봇이 말을 마치고 8초 동안 좋은 상태가 아니면 자막 자리에 안내 + 「지금 찍기」 깜빡임.
   // 관상이 웃음 때문이면 한 번만 말로도(face-smile)
@@ -622,11 +683,22 @@ function Capture({ kind, voice, retakes = 0, hint, onShot, onHome, onPresent }: 
   }, [good, count, checking, busy, kind, say])
   const stuckText = palm ? STUCK_TEXT.palm : state === 'smile' ? STUCK_TEXT.smile : STUCK_TEXT.face
 
+  useShowActions({
+    shoot: () => {
+      if (count !== null || checking) return '이미 찍는 중이에요'
+      if (camera.state !== 'ready') return camera.error ?? '카메라를 켜는 중이에요'
+      shoot()
+    },
+  })
+  useShowReport('capture', {
+    camera: camera.state, error: camera.error, source: camera.source, good, count, checking,
+    face: palm ? (handState ? HAND_STATE_TEXT[handState] : null) : faceState ? SHOW_FACE_TEXT[faceState] : null,
+  })
   const status = palm ? (handState ? HAND_STATE_TEXT[handState] : null) : faceState ? SHOW_FACE_TEXT[faceState] : null
   // 좋은 상태인데 로봇이 아직 말하는 중이면 — 「고장인가?」 하지 않게(검토 S1-07)
   // 422 뒤 6초 기다리는 동안은 「이대로 찍어요」가 아니라 「곧 다시 찍어요」(검토 S3-05)
   // 자동 촬영을 끈 뒤 위 글이 이미 「지금 찍기」를 부탁하면 아래 알약은 비운다(검토 S3-06 · S3-10)
-  const shown = checking ? '확인하는 중…' : good && noAuto ? (hint && hintOn ? null : '준비되면 「지금 찍기」를 눌러 주세요') : good && voice.talking ? '좋아요! 로봇 말이 끝나면 바로 찍어요'
+  const shown = checking ? '확인하는 중…' : good && !autoShoot ? '좋아요 · 그대로 계시면 곧 찍어요' : good && noAuto ? (hint && hintOn ? null : '준비되면 「지금 찍기」를 눌러 주세요') : good && voice.talking ? '좋아요! 로봇 말이 끝나면 바로 찍어요'
     : good && retakes ? '좋아요 · 곧 다시 찍어요' : status
   return (
     <div className="sh-capture" data-palm={palm || undefined}>
@@ -685,6 +757,10 @@ function Making({ kind, shot, demo, voice, onDone, onRetake, onHome, onError, bo
   const [retake, setRetake] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [sec, setSec] = useState(0)
+  // 원격 조종 — 「결과 바로 공개」를 끄면 풀이가 다 된 뒤 노트북에서 「결과 공개」를 누를 때까지 기다린다
+  const [waiting, setWaiting] = useState(false)
+  const reveal = useRef(false)
+  const skip = useRef<(() => void) | null>(null)
   const done = useRef(onDone)
   const retakeRef = useRef(onRetake)
   const errorRef = useRef(onError)
@@ -700,6 +776,8 @@ function Making({ kind, shot, demo, voice, onDone, onRetake, onHome, onError, bo
     // 처음으로 · 다시 만들기 · 시간 초과 — 돌고 있는 생성 요청을 끊는다(검토 S1-23: 버린 요청이 키 비용 · 데모 상한을 쓰지 않게)
     const ctl = new AbortController()
     setError(null); setRetake(false); errorRef.current(false)
+    let held = false
+    reveal.current = false; setWaiting(false)
     // 첫 말은 앞 말(「셋, 둘, 하나」)이 끝나기를 최대 1.5초 기다린다 — 끝이 잘리지 않게(검토 S2-07)
     const t0 = Date.now()
     let firstAt = 0
@@ -716,13 +794,16 @@ function Making({ kind, shot, demo, voice, onDone, onRetake, onHome, onError, bo
     const hold = (ms: number) => new Promise((r) => window.setTimeout(r, Math.max(0, ms - (Date.now() - started))))
     // 결과로 넘어가기 전에 하던 말을 마저(최대 5초) — 채움 말이 중간에 잘리지 않게(검토 S1-06)
     const quiet = async (max = 5000) => { const t = Date.now(); while (voice.busy() && Date.now() - t < max) await new Promise((r) => setTimeout(r, 150)) }
+    const gate = async () => {
+      while (alive && (getCtl().cover || (!getCtl().autoReveal && !reveal.current))) { if (!held) { held = true; setWaiting(true) } await new Promise((r) => setTimeout(r, 120)) }
+    }
     // 채움 말 — 로봇이 5초 조용하면 다음 것
     const list = FILLERS[kind]
     let n = 0, silentSince = 0
     // 손금은 기기 안에서 7초면 끝나 「오래 걸리네요」가 필요 없다
     const filler = kind !== 'palm' ? window.setInterval(() => {
       if (!alive) return
-      if (voice.busy()) { silentSince = 0; return }
+      if (voice.busy() || held) { silentSince = 0; return }
       silentSince ||= Date.now()
       // 채움 말이 없으니 첫 말 뒤 조용한 시간으로 — 관상 초상은 보통 15초 · 50초에 끊기므로 25초, AI 사진은 30초(검토 S3-11)
       if (Date.now() - silentSince < (n < list.length ? 5000 : kind === 'face' ? 25_000 : 30_000)) return
@@ -742,6 +823,11 @@ function Making({ kind, shot, demo, voice, onDone, onRetake, onHome, onError, bo
         throw cause
       } finally { window.clearTimeout(timer); ctl.signal.removeEventListener('abort', stop) }
     }
+    // AI 사진이 안 나올 때 — 찍은 사진으로 바로 결과(원격 조종 「AI 사진 없이 결과」)
+    skip.current = () => {
+      alive = false; ctl.abort(); window.clearInterval(filler); window.clearInterval(first)
+      done.current(result, kind === 'later' ? ['', '', ''] : null)
+    }
     ;(async () => {
       // AI 사진 — 표는 무료 표(이용권 없는 모드), 못 받으면 데모 표. 생성 키는 이 쇼 키(show: 'robot' → OPENROUTER_ROBOT_SHOW_API_KEY)
       const ticket = async () => {
@@ -751,14 +837,14 @@ function Making({ kind, shot, demo, voice, onDone, onRetake, onHome, onError, bo
       }
       try {
         if (kind === 'palm') {
-          await hold(7000)
+          await hold(7000); await gate()
           if (alive) done.current(result, null)
           return
         }
         if (kind === 'face') {
           // 조선풍 초상(보통 15~25초) — 못 받으면 찍은 사진으로
           const art = await facePortrait(shot, ticket, ctl.signal)
-          await hold(7000); await quiet()
+          await hold(7000); await quiet(); await gate()
           if (alive) done.current(result, null, art)
           return
         }
@@ -799,7 +885,7 @@ function Making({ kind, shot, demo, voice, onDone, onRetake, onHome, onError, bo
           if (!got.size) throw new Error('AI 사진을 만들지 못했어요.')
           images = LATER_YEARS.map((y) => got.get(y) ?? '')
         }
-        await hold(6000); await quiet()
+        await hold(6000); await quiet(); await gate()
         if (alive) done.current(result, images)
       } catch (cause) {
         if (!alive) return
@@ -827,11 +913,17 @@ function Making({ kind, shot, demo, voice, onDone, onRetake, onHome, onError, bo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt])
 
+  useShowActions({
+    reveal: () => { if (!waiting) return '아직 풀이가 다 되지 않았어요'; reveal.current = true },
+    retry: () => { if (waiting) return '이미 풀이가 다 됐어요'; setAttempt((n) => n + 1) },
+    skipAi: () => { if (waiting) return '이미 풀이가 다 됐어요'; skip.current?.() },
+  })
+  useShowReport('making', { sec, error, waiting })
   const ai = kind === 'idol' || kind === 'later'
   // 알약 글 — 실측(아이돌 27초 · 시대여행 21초 · 관상 초상 14초)에 맞춰, 「보통」을 넘긴 초는 보이지 않게(검토 S1-05 · S1-19)
   // 「거의 다」가 1분 넘게 이어지면 거짓말처럼 들린다 — 길어지면 「조금 오래 걸리고 있어요」(검토 S2-05)
   const late = ai ? sec > 40 : kind === 'face' && sec > 25
-  const pill = late ? `조금 오래 걸리고 있어요 · ${sec}초`
+  const pill = waiting ? '풀이가 다 됐어요 · 곧 보여 드릴게요' : late ? `조금 오래 걸리고 있어요 · ${sec}초`
     : ai ? sec > 20 ? `거의 다 됐어요 · ${sec}초` : `${kind === 'idol' ? '데뷔 무대를 만드는 중' : '10 · 20 · 30년 뒤로 가는 중'} · ${sec}초 · 보통 20~40초`
       // 「조선 화원이 초상을 그리는 중」은 글로도 쓰지 않는다(2026-12-13 사용자)
       : kind === 'face' && sec >= 7 ? `관상 풀이를 준비하는 중 · ${sec}초 · 보통 15~25초`
@@ -902,7 +994,7 @@ const FACE_SPOTS: Record<string, number> = { forehead: 151, shape: 50, brow: 105
 
 /** 차례 칩에서만 짧게 — 아이돌 아홉 칸이 한 줄에 들어가게 */
 const CHIP_LABEL: Record<string, string> = { '엔딩 요정': '엔딩', '직캠 포인트': '직캠', '공항 패션': '공항', '연습생 시절': '연습생', '라이브 방송': '라방', '숙소 생활': '숙소' }
-function ResultSheet({ kind, result, shot, portrait, images, voice, born, onHome }: { kind: ShowKind; result: ShowResult; shot: Shot; portrait?: boolean; images: string[] | null; voice: Voice; born?: number | null; onHome: () => void }) {
+function ResultSheet({ kind, result, shot, portrait, images, voice, born, again, onHome }: { /** 지난 결과를 다시 보는 중 — 저절로 인쇄하지 않는다 */ again?: boolean; kind: ShowKind; result: ShowResult; shot: Shot; portrait?: boolean; images: string[] | null; voice: Voice; born?: number | null; onHome: () => void }) {
   const { say } = voice
   const [played, setPlayed] = useState(false)
   // 맺는 말(common-outro)은 읽지 않는다(2026-12-13 — 2분 안쪽). 한 줄 안의 문장 사이(생김새 → 그래서 → 아쉬운 점)는 0.3초, 줄 사이는 0.7초(2분 안쪽 — 12/13)
@@ -976,16 +1068,27 @@ function ResultSheet({ kind, result, shot, portrait, images, voice, born, onHome
   useEffect(() => {
     if (!played || autoPrinted.current) return
     autoPrinted.current = true
+    if (again || !getCtl().autoPrint) return
     // 「결과를 출력해서 드릴게요 …」(2026-12-13 사용자) — 말하는 동안 인쇄도 함께 시작한다
     say(['common-print'])
     void printNow.current()
-  }, [played, say])
+  }, [played, say, again])
   // 「인쇄 보냄」은 4초 뒤 다시 누를 수 있게(한 장 더)
   useEffect(() => {
     if (printing !== 'sent' && printing !== 'failed') return
     const t = window.setTimeout(() => setPrinting('idle'), printing === 'sent' ? 4000 : 8000)
     return () => window.clearTimeout(t)
   }, [printing])
+  useShowActions({
+    toggle, replay,
+    pause: () => { if (voice.talking) toggle() },
+    play: () => { if (!voice.talking) toggle() },
+    slide: (i) => { if (typeof i !== 'number' || !slides[i]) return '없는 장이에요'; openSlide(i) },
+    next: () => { if (shown >= slides.length - 1) return '마지막 장이에요'; openSlide(shown + 1) },
+    prev: () => { if (shown <= 0) return '첫 장이에요'; openSlide(shown - 1) },
+    print: () => { if (printing === 'making' || printing === 'sending') return '이미 인쇄하는 중이에요'; void doPrint() },
+  })
+  useShowReport('result', { title: result.title ?? '', slides: slides.map((x) => x.label), shown, played, printing, printErr, again: !!again } satisfies ShowState['result'])
   const cur = slides[shown]
   // 시대여행 — 들어가는 말 동안은 오늘 사진, 그 뒤는 읽는 장의 해
   const laterAt = kind === 'later' && (begun || played) ? LATER_YEAR_OF[result.rows[shown]?.part] ?? 30 : 0

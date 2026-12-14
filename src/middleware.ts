@@ -53,6 +53,8 @@ export function middleware(request: NextRequest) {
     if (oldShowHost && !asset) {
       return NextResponse.redirect(new URL(booth ? pathname + request.nextUrl.search : ROBOT_SHOW_PATH, 'https://' + ROBOT_SHOW_HOST))
     }
+    // 원격 조종(노트북) — 짧은 주소 /remote
+    if (!oldShowHost && pathname === '/remote') return NextResponse.rewrite(new URL('/booth/remote', request.url))
     if (!asset && !booth) return NextResponse.redirect(new URL(ROBOT_SHOW_PATH, request.url))
     // 같은 화면에 미리보기 그림만 다른 페이지로 — 주소창은 /booth 그대로
     if (booth) return NextResponse.rewrite(new URL(`/booth/robot-show${request.nextUrl.search}`, request.url))

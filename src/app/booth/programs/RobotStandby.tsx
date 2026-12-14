@@ -94,7 +94,7 @@ function Eye({ cx, gaze, blink }: { cx: number; gaze: Gaze; blink: number }) {
 }
 
 /** 대기화면 목소리 — 로봇판 말과 같은 파일. 소리를 못 내면(자동재생 막힘 등) 자막만 말하는 만큼 */
-function useStandbyVoice() {
+function useStandbyVoice(volume: number) {
   const [line, setLine] = useState<{ key: string; text: string } | null>(null)
   const voice = useMemo(() => {
     const audio = typeof Audio === 'undefined' ? null : new Audio()
@@ -115,13 +115,17 @@ function useStandbyVoice() {
         audio.play().catch(silent)
       },
       stop() { st.talking = false; window.clearTimeout(st.done); audio?.pause() },
+      setLevel(v: number) { if (audio) audio.volume = v },
     }
   }, [])
+  useEffect(() => { voice.setLevel(volume) }, [voice, volume])
   useEffect(() => () => voice.stop(), [voice])
   return { line, ...voice }
 }
 
-export function RobotStandby({ program, kind, seen = null, watching = false, onWake, ambient, hello, onHello }: {
+export function RobotStandby({ program, kind, seen = null, watching = false, onWake, ambient, hello, onHello, volume = 1 }: {
+  /** 목소리 크기(SBS 로봇 쇼 원격 조종) — 기본 그대로 */
+  volume?: number
   program: ProgramDef
   /** 새로 온 사람에게 하는 인사 하나(SBS 로봇 쇼 — 「안녕하세요. 저는 로봇 관상가입니다.」, 2026-12-12 밤). 주면 kind 의 말 걸기 대신 이것만(useGreetArrival) */
   hello?: { key: string; text: string; src: string }
@@ -139,7 +143,7 @@ export function RobotStandby({ program, kind, seen = null, watching = false, onW
   onWake: (same: boolean) => void
 }) {
   const look = useLookAround()
-  const { line, speak, busy } = useStandbyVoice()
+  const { line, speak, busy } = useStandbyVoice(volume)
   const [leaving, setLeaving] = useState(false)
   useCallOut({ on: Boolean(kind) && !hello, kind, seen, speak, busy, near: true })
   const greet = useCallback(() => { if (hello) { speak(hello.key, hello); onHello?.() } }, [hello, speak, onHello])

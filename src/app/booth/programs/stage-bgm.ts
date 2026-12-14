@@ -15,6 +15,18 @@ const IN_S = 2.5
 const OFF_S = 1.5
 const RELEASE_MS = 300
 
+/** 원격 조종(SBS 로봇 쇼)에서 고른 음악 크기 — 기본 1(그대로) */
+let level = 1
+let ducked = false
+export function setStageBgmLevel(v: number) {
+  if (v === level) return
+  level = v
+  if (!ac || !master) return
+  const t = ac.currentTime
+  master.gain.cancelScheduledValues(t)
+  master.gain.setTargetAtTime((ducked ? DUCK : BASE) * level, t, 0.12)
+}
+
 let ac: AudioContext | null = null
 let master: GainNode | null = null
 const buffers = new Map<string, Promise<AudioBuffer | null>>()
@@ -29,7 +41,7 @@ function ctx() {
     if (!Ctx) return null
     ac = new Ctx()
     master = ac.createGain()
-    master.gain.value = BASE
+    master.gain.value = BASE * level
     master.connect(ac.destination)
     // 자동재생이 막힌 브라우저 — 첫 터치 · 키에서 깨운다
     const wake = () => { void ac?.resume() }
@@ -98,11 +110,12 @@ export function useStageBgm(src: string | null, duck: boolean) {
   // 대사가 끝나고 바로 다음 대사가 올 때 음악이 들쭉날쭉하지 않게, 다시 키우는 것은 조금 기다렸다가
   useEffect(() => {
     const set = () => {
+      ducked = duck
       if (!ac || !master) return
       const t = ac.currentTime
       master.gain.cancelScheduledValues(t)
       // 내릴 때도 대사가 들어오는 빠르기(0.7초)에 맞춰 천천히 — 음악이 뚝 꺼지지 않게
-      master.gain.setTargetAtTime(duck ? DUCK : BASE, t, duck ? 0.25 : 0.6)
+      master.gain.setTargetAtTime((duck ? DUCK : BASE) * level, t, duck ? 0.25 : 0.6)
     }
     if (duck) { set(); return }
     const id = window.setTimeout(set, RELEASE_MS)
