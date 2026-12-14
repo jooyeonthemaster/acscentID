@@ -61,6 +61,9 @@ const DEFAULTS = {
   cameraBridge: true,
   /** 키오스크 모드에서 이 기기가 기본으로 도는 체험 모드(관리자 창에서 따로 고르지 않았을 때) — 비우면 매장 기본 */
   defaultMode: '',
+  /** 포토부스 — 설치 파일에서 고른 시작 프로그램(웹 운영 모드 id)과 고른 때. 고른 때가 바뀔 때만 웹이 이 부스의 프로그램을 바꾼다(그 뒤 관리자 창에서 고른 것이 먼저) */
+  startMode: '',
+  startStamp: '',
   /** 인터넷 없이 앱을 종료할 때 확인할 관리자 PIN 을 직접 정할 때 — 비우면 마지막으로 관리자 창을 연 PIN(admin-pin.json, 해시) */
   adminPin: '',
   /** 키오스크 영수증(감열) 프린터 — '' = 켤 때 윈도우 프린터 중에서 찾기, 'none' = 쓰지 않음(QR), 그 밖 = 프린터 이름 */
@@ -518,6 +521,10 @@ ipcMain.handle('booth:info', () => ({
   zoomFactor: zoom,
 }))
 
+ipcMain.on('booth:start', (event) => {
+  event.returnValue = { startMode: String(config.startMode || ''), startStamp: String(config.startStamp || '') }
+})
+
 ipcMain.handle('booth:set-zoom', (event, factor) => {
   const zoomFactor = clampZoom(factor)
   zoom = zoomFactor
@@ -681,7 +688,7 @@ ipcMain.handle('booth:reload', () => {
 })
 
 /**
- * 관리자 창 「업데이트하기」 — 손님이 없을 때까지 기다리지 않고 지금 한다. autoUpdate 를 끈 기기도 사람이 누르면 한다.
+ * 관리자 창 「최신 버전으로 업데이트」 — 손님이 없을 때까지 기다리지 않고 지금 한다. autoUpdate 를 끈 기기도 사람이 누르면 한다.
  * 새 앱이 있으면 설치 · 다시 켜기(화면도 새로 받는다), 없으면 화면만 새로. 인쇄 중이면 마저 뽑고 한다(최대 20초).
  */
 ipcMain.handle('booth:update', async () => {

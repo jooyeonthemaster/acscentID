@@ -9,7 +9,12 @@
 node tools/booth-app/build-installer.mjs   # → tools/booth-app/release/ACSCENT-Photobooth-Setup.cmd (publish.mjs 도 만들어 준다)
 ```
 
-이 파일 하나를 PC 로 옮겨 더블클릭(“PC 보호” 창이면 추가 정보 → 실행). 인터넷 · 개발 서버가 없어도 앱 코드가 깔린다.
+PC 에서 `https://www.acscent.co.kr/booth-app/ACSCENT-Photobooth-Setup.cmd` 를 받거나 USB 로 옮겨 더블클릭(“PC 보호” 창이면 추가 정보 → 실행).
+앱 코드는 파일 안에 들어 있다.
+
+- 시작 프로그램(1.2.4): 설치할 때 번호로 고른다 — 1 SBS 로봇 쇼 · 2~7 주거복지 6종 · Enter 는 고르지 않음. config.json `startMode` · `startStamp` 에 적히고,
+  웹(`src/lib/booth/device-mode.ts`)이 고른 때마다 **한 번만** 이 부스의 프로그램으로 바꾼다. 그 뒤에는 관리자 창 「프로그램 바꾸기」가 먼저다.
+  프로그램 자체는 웹에 있어 앱을 새로 깔지 않아도 늘어난다(관리자 창의 「주거복지」 · 「SBS 로봇 쇼」 탭).
 
 - 런타임: PC 에 NEANDER LAB Photobooth 가 있으면 그 Electron · 캐논 EDSDK · koffi 를 복사. 없으면 Electron 35 를 받고(약 110MB),
   EDSDK 는 바탕화면 바로가기의 프로그램 폴더 · 설치 폴더 · `C:\` 아래에서 찾는다(64비트만). koffi 는 설치 파일 안에 있다.
@@ -60,7 +65,7 @@ node tools/booth-app/build-installer.mjs   # → tools/booth-app/release/ACSCENT
 
 - **켤 때마다**: 화면(웹) 캐시를 비워 최신 배포로 열고, 앱 새 버전이 있으면 받아서 깔고 다시 켠다(인터넷이 없으면 8초 안에 넘어간다).
 - **켜져 있는 동안**: 30분마다 앱 새 버전, 10분마다 웹 새 배포(Vercel `dpl_…`)를 보고, 5분 동안 입력이 없을 때 적용한다.
-- **바로 하려면**(1.2.0 부터): 관리자 창의 「업데이트 확인」 → 「업데이트하기」. 포토부스는 「이 기기 설정」 맨 아래, 키오스크는 홈 맨 아래.
+- **바로 하려면**(1.2.0 부터): 관리자 홈의 「최신 버전으로 업데이트」를 한 번 누른다(포토부스는 「앱 종료」 옆 · 「이 기기 설정」, 키오스크는 홈 맨 아래). 새 버전이 있으면 묻지 않고 바로 받는다.
   앱 새 버전이 있으면 설치하고 저절로 다시 켜지고, 없으면 화면만 새로 연다(`boothShell.update` · `booth:update`). `autoUpdate: false` 인 기기도 된다.
 - 웹 화면(`src/`)만 고친 거라면 main 에 올리기만 하면 된다. 앱(`app/` · `bridge.cjs`)을 고쳤으면:
 

@@ -7,6 +7,7 @@
 #      (koffi 는 이 파일 안에 들어 있다). EDSDK 를 못 찾으면 캐논 DSLR 없이 웹캠으로 찍는다
 #   2) 앱 코드(resources\app)를 이 파일 안에 든 것으로 쓴다 (인터넷 · 개발 서버 필요 없음)
 #   3) config.json (이미 있으면 프린터 · 화면 배율은 그대로) · 바탕화면 바로가기
+#   4) 시작할 때 켤 프로그램 고르기 (Enter = 지금 그대로, 나중에 관리자 창에서 바꿀 수 있다)
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 
@@ -30,6 +31,29 @@ Write-Host ''
 Write-Host "  AC'SCENT 포토부스 앱 설치 (__APP_VERSION__ · __BUILT_AT__)" -ForegroundColor Yellow
 Write-Host "  설치 위치: $Dst"
 Write-Host "  시작 주소: $AppUrl"
+
+# ── 시작 프로그램 — 이름표는 화면용, id 는 웹 운영 모드(src/lib/booth/modes.ts · 시험 booth-admin.test.ts 가 맞춰 본다)
+$StartModes = @(
+  @('robot-show',      'SBS 로봇 쇼 (관상 · 손금 · 아이돌 · 시대여행)'),
+  @('housing-policy',  '주거복지 · HOME FIT! 나의 주거 처방전'),
+  @('housing-tojeong', '주거복지 · AI 토정비결'),
+  @('housing-family',  '주거복지 · FAMILY! 미래가족 상상'),
+  @('housing-movein',  '주거복지 · MOVE IN! 입주 기념사진'),
+  @('housing-cover',   '주거복지 · COVER! 드림하우스 매거진'),
+  @('housing-2046',    '주거복지 · 2046! 미래 도시 주민')
+)
+Write-Host ''
+Write-Host '  앱을 켜면 바로 시작할 프로그램을 고르세요.' -ForegroundColor Yellow
+for ($i = 0; $i -lt $StartModes.Count; $i++) { Write-Host "    $($i + 1)  $($StartModes[$i][1])" }
+Write-Host '    Enter  고르지 않음 (다시 설치하면 쓰던 프로그램 그대로, 처음이면 매장 기본)'
+Write-Host '  나중에 관리자 창의 「프로그램 바꾸기」에서 언제든 바꿀 수 있습니다.'
+$StartMode = ''; $StartName = ''
+while ($true) {
+  $pick = "$(Read-Host '  번호')".Trim()
+  if ($pick -eq '') { break }
+  if ($pick -match '^[1-7]$') { $StartMode, $StartName = $StartModes[[int]$pick - 1]; break }
+  Write-Host '  1 ~ 7 가운데 하나를 쓰거나, 그냥 Enter 를 누르세요.' -ForegroundColor Yellow
+}
 
 # ── 0) NEANDER LAB Photobooth 찾기
 $candidates = @(
@@ -185,11 +209,14 @@ if (Test-Path $configPath) {
     if ($old.paperName) { $config.paperName = [string]$old.paperName }
     if ($null -ne $old.kiosk) { $config.kiosk = [bool]$old.kiosk }
     if ($old.zoomFactor) { $config.zoomFactor = [double]$old.zoomFactor }
+    if ($old.startMode) { $config.startMode = [string]$old.startMode; $config.startStamp = [string]$old.startStamp }
   } catch {}
 }
+if ($StartMode) { $config.startMode = $StartMode; $config.startStamp = (Get-Date).ToString('yyyyMMddHHmmss') }
 [IO.File]::WriteAllText($configPath, ($config | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
 Say "  $configPath"
 Say "  시작 주소 $($config.appUrl) · 화면 배율 $($config.zoomFactor) · 프린터 $(if ($config.printerName) { $config.printerName } else { '(윈도우 기본 프린터)' })"
+if ($StartMode) { Say "  시작 프로그램 $StartName" }
 
 # ── 5) 바탕화면 바로가기
 # WScript.Shell 은 한글 경로(OneDrive「바탕 화면」 등)에 저장하지 못한다 → 영문 경로인 앱 폴더에 만들고 옮긴다.
@@ -215,6 +242,7 @@ try {
 $size = [math]::Round(((Get-ChildItem $Dst -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
 Write-Host ''
 Write-Host "  설치 완료 — $Dst ($size MB)" -ForegroundColor Green
+Write-Host '  관리자 창: 화면 오른쪽 아래를 1.5초 길게 누르기 → 비밀번호 (프로그램 바꾸기 · 최신 버전으로 업데이트)'
 Write-Host '  끄기: 화면 관리자 창의 「앱 종료」 또는 Ctrl+Shift+F12'
 Write-Host '  캐논 카메라를 다른 촬영 프로그램이 쓰고 있으면 그 프로그램을 먼저 끄세요.'
 Write-Host ''

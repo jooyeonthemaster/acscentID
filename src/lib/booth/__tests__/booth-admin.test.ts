@@ -5,6 +5,10 @@ import { cleanFolders, defaultFolderName, FOLDER_ITEM_LIMIT, FOLDER_LIMIT } from
 import { normalizeBoothNotice, remainText, BOOTH_NOTICE_PRESETS } from '../notice'
 import { addStat, kstDay, rangeDays, summarize, STATS_KEEP_DAYS, type StatsFile } from '../stats'
 import { normalizeDevicePrefs } from '../device-prefs'
+import { readFileSync } from 'node:fs'
+import { readDeviceBoothMode, readDeviceBoothToken, takeShellStartMode } from '../device-mode'
+import { BOOTH_MODES, BOOTH_MODE_IDS } from '../modes'
+import { MODE_GROUPS, MODE_INFOS } from '../../../app/booth/admin/mode-info'
 
 test('묶음: 없어진 모드 · 겹친 모드 · 빈 이름 · 이상한 id 를 뺀다', () => {
   const out = cleanFolders([
@@ -86,4 +90,43 @@ test('기기 설정: 모르는 값은 기본으로, 이름은 다듬는다', () 
   assert.equal(p.idleSec, 60)
   assert.equal(p.standbySec, 0)
   assert.equal(p.cameraId, '')
+})
+
+test('설치 파일의 시작 프로그램: 모두 있는 모드이고, 주거복지 · SBS 로봇 쇼가 빠짐없이 들어 있다', () => {
+  const ps = readFileSync('tools/booth-app/installer-template.ps1', 'utf8')
+  const ids = [...ps.matchAll(/^ {2}@\('([a-z0-9-]+)',/gm)].map((m) => m[1])
+  for (const id of ids) assert.ok(BOOTH_MODE_IDS.includes(id), id)
+  const housing = BOOTH_MODES.filter((m) => m.id.startsWith('housing-')).map((m) => m.id)
+  assert.deepEqual([...ids].sort(), [...housing, 'robot-show'].sort())
+  assert.match(ps, new RegExp(`\\^\\[1-${ids.length}\\]\\$`))
+})
+
+test('관리자 프로그램 목록: 주거복지 여섯과 SBS 로봇 쇼가 자기 탭에 그림과 함께', () => {
+  const of = (g: string) => MODE_INFOS.filter((m) => m.group === g)
+  assert.equal(of('housing').length, 6)
+  assert.deepEqual(of('robotshow').map((m) => [m.id, m.name]), [['robot-show', 'SBS 로봇 쇼']])
+  for (const m of [...of('housing'), ...of('robotshow')]) assert.ok(m.thumb, m.id)
+  assert.deepEqual([...new Set(MODE_INFOS.map((m) => m.group))].filter((g) => !MODE_GROUPS.some((x) => x.id === g)), [])
+})
+
+test('설치 때 고른 시작 프로그램은 고를 때마다 한 번만 — 그 뒤엔 관리자 창에서 고른 것이 남는다', () => {
+  const box = new Map<string, string>()
+  const g = globalThis as unknown as { window?: unknown; localStorage?: unknown }
+  const shell = { startMode: 'robot-show', startStamp: '1' }
+  g.window = { boothShell: shell }
+  g.localStorage = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v), removeItem: (k: string) => void box.delete(k) }
+  try {
+    takeShellStartMode()
+    assert.equal(readDeviceBoothMode(), 'robot-show')
+    assert.equal(readDeviceBoothToken(), null)
+    box.set('acscent-booth-device-mode-v1', JSON.stringify({ mode: 'housing-family', token: 't' }))
+    takeShellStartMode()
+    assert.equal(readDeviceBoothMode(), 'housing-family')
+    Object.assign(shell, { startMode: 'housing-2046', startStamp: '2' })
+    takeShellStartMode()
+    assert.equal(readDeviceBoothMode(), 'housing-2046')
+    Object.assign(shell, { startMode: 'no-such-mode', startStamp: '3' })
+    takeShellStartMode()
+    assert.equal(readDeviceBoothMode(), 'housing-2046')
+  } finally { delete g.window; delete g.localStorage }
 })

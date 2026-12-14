@@ -4,6 +4,9 @@
  */
 export interface BoothShell {
   isShell: true
+  /** 설치할 때 고른 시작 프로그램(운영 모드 id)과 고른 때 — 새로 고르면 때가 바뀐다. 안 골랐으면 빈 글(1.2.4 부터) */
+  startMode?: string
+  startStamp?: string
   info(): Promise<{
     shell: string
     version: string

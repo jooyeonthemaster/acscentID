@@ -105,7 +105,7 @@ export function AdminHome({ ctx }: { ctx: AdminCtx }) {
         <button type="button" className="bad-tile" onClick={() => ctx.go('settings')}>
           <Settings2 aria-hidden="true" />
           <b>이 기기 설정</b>
-          <span>부스 이름 · 카메라 · 소리 · 돌아가는 시간 · 화면 크기 · 기기 점검 · 업데이트</span>
+          <span>부스 이름 · 카메라 · 소리 · 돌아가는 시간 · 화면 크기 · 기기 점검</span>
         </button>
       </div>
       {recent.length > 0 && (

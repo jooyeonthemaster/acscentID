@@ -4,7 +4,8 @@
 //   - 매장 화면으로 도는 모드(기본 포토부스 · IDOL!): 화면 디자인(기존 · 레트로 · 맥) · 글꼴 · 배경 · 프레임(src/lib/booth/device-look.ts)
 //   - 네 컷(strip) 프로그램: 인화 장수(strip-count.ts)
 // 그 밖의 프로그램은 설정할 것이 없다(프로그램마다 제 모양).
-import { findBoothMode } from '@/lib/booth/modes'
+import { findBoothMode, ROBOT_SHOW_MODE } from '@/lib/booth/modes'
+import { JIMFF_MODE } from '@/lib/booth/jimff/mode'
 import { findProgram } from '@/lib/booth/programs/catalog'
 import { useProgramLook, writeProgramLook } from '@/lib/booth/device-look'
 import { DeviceDesignControls } from '@/components/screen/DeviceDesignControls'
@@ -16,9 +17,10 @@ import { StripMaxControl } from './StripMaxControl'
 
 type ScreenSettings = ReturnType<typeof useScreenBackgrounds>
 
-/** 매장 화면(BoothClient)으로 도는 모드 — 디자인 · 배경 · 프레임을 고른다 */
+/** 매장 화면(BoothClient)으로 도는 모드 — 디자인 · 배경 · 프레임을 고른다. 로봇 쇼 · JIMFFLEX 는 제 화면이 따로 있어(BoothScreen) 해당 없다 */
 export function isShellMode(id: string): boolean {
-  return !findBoothMode(id).program
+  const mode = findBoothMode(id)
+  return !mode.program && mode.id !== ROBOT_SHOW_MODE && mode.id !== JIMFF_MODE
 }
 
 /** 「프로그램 설정」이 있는 모드 */

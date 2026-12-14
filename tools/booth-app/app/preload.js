@@ -1,15 +1,25 @@
 // 부스 웹에 앱 기능을 노출한다 — 웹은 window.boothShell 이 있으면 앱 안이라고 판단한다
 const { contextBridge, ipcRenderer } = require('electron')
 
+/** 설치 파일에서 고른 시작 프로그램 — 웹(src/lib/booth/device-mode.ts)이 고른 때(startStamp)마다 한 번 이 부스의 모드로 적는다 */
+let start = { startMode: '', startStamp: '' }
+try {
+  start = ipcRenderer.sendSync('booth:start') || start
+} catch {
+  /* 없으면 관리자 창에서 고른 프로그램 그대로 */
+}
+
 contextBridge.exposeInMainWorld('boothShell', {
   isShell: true,
+  startMode: start.startMode,
+  startStamp: start.startStamp,
   info: () => ipcRenderer.invoke('booth:info'),
   /** 대화상자 없이 바로 인화 — 완성 원판(JPEG data URL)을 넘기면 프린터로 직접 보낸다. options.cut '2inch' = 띠지 두 장으로 자르기, options.copies = 장수 */
   print: (imageDataUrl, options) => ipcRenderer.invoke('booth:print', imageDataUrl, options),
   /** 카메라를 놓고 앱 종료 */
   quit: () => ipcRenderer.invoke('booth:quit'),
   reload: () => ipcRenderer.invoke('booth:reload'),
-  /** 관리자 창 「업데이트하기」 — 새 앱 버전이 있으면 설치하고 다시 켠다, 없으면 화면만 새로 연다 */
+  /** 관리자 창 「최신 버전으로 업데이트」 — 새 앱 버전이 있으면 설치하고 다시 켠다, 없으면 화면만 새로 연다 */
   update: () => ipcRenderer.invoke('booth:update'),
   /** 서버가 맞다고 한 관리자 비밀번호를 이 기기에 해시로 남긴다 — 인터넷이 끊겨도 앱을 종료할 수 있게 */
   rememberPin: (pin) => ipcRenderer.invoke('booth:remember-pin', pin),

@@ -174,10 +174,11 @@ const STAY_LEAVE_MS = 300_000
 const ASLEEP_KEY = 'robot-show-asleep'
 function wasAsleep() { try { return window.sessionStorage.getItem(ASLEEP_KEY) === '1' } catch { return false } }
 
-/** 촬영 현장용 주소 옵션(2026-12-12 검토 S1-01 · 결정 3) — &wm=0 데모 글씨 없음 · &stay=1 결과를 대기화면으로 넘기지 않음 · &ambient=0 대기화면 인사 끔(촬영 땐 켠다 — 제작진 요청 인사) */
+/** 촬영 현장용 주소 옵션(2026-12-12 검토 S1-01 · 결정 3) — &wm=0 데모 글씨 없음 · &stay=1 결과를 대기화면으로 넘기지 않음 · &ambient=0 대기화면 인사 끔(촬영 땐 켠다 — 제작진 요청 인사).
+ *  윈도우 포토부스 앱은 주소를 못 고치므로 늘 stay — 전용 주소와 똑같이 움직인다(2026-12-14) */
 function showOptions() {
   const q = typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search)
-  return { watermark: q.get('wm') !== '0', stay: q.get('stay') === '1', ambient: q.get('ambient') !== '0' }
+  return { watermark: q.get('wm') !== '0', stay: q.has('stay') ? q.get('stay') === '1' : Boolean(getBoothShell()), ambient: q.get('ambient') !== '0' }
 }
 
 function useStageScale() {

@@ -15,6 +15,7 @@
 }
 .bad-nav .rt-btn { min-height: 52px; padding: 8px 18px; font-size: 19px; display: inline-flex; align-items: center; gap: 6px; }
 .bad-nav-sp { flex: 1; }
+.bad-nav-version { font-size: 16px; color: var(--rt-ink-faint); white-space: nowrap; }
 .bad-view {
   flex: 1;
   min-height: 0;
@@ -122,6 +123,7 @@
   gap: 14px;
   min-height: 0;
 }
+
 .bad-tile {
   display: flex;
   flex-direction: column;
@@ -143,9 +145,17 @@
 .bad-tile span { font-size: 15px; line-height: 1.45; color: var(--rt-ink-soft); word-break: keep-all; }
 .bad-tile:active { box-shadow: var(--rt-sunken); }
 .bad-tile--primary { color: #fff; background: linear-gradient(#4f7fe6, #2a52bd); border-color: #172f7a; }
+.bad-tile--primary b { color: #fff; }
 .bad-tile--primary svg, .bad-tile--primary span { color: rgba(255, 255, 255, 0.92); }
 .bad-tile[data-on] { background: #fff3cf; border-color: #c08a12; }
 .bad-tile[data-on] svg { color: #c08a12; }
+/* 낮은 화면(배율 150 ~ 175%)에 「최근에 돌린 프로그램」 줄까지 있으면 칸이 눌린다 — 그림을 구석으로 빼고 설명은 한 줄 */
+@media (max-height: 760px) {
+  .bad-tile { position: relative; padding: 10px 16px; gap: 2px; overflow: hidden; }
+  .bad-tile svg { position: absolute; top: 12px; right: 14px; width: 28px; height: 28px; }
+  .bad-tile b { font-size: 23px; }
+  .bad-tile span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
 .bad-recent { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .bad-recent-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .bad-recent-item {

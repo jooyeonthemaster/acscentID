@@ -1,7 +1,8 @@
 'use client'
 
-// 「업데이트 확인」 — 포토부스 · 키오스크 관리자 창이 같이 쓴다(2026-12-13).
-// 단추를 누르면 확인하고, 새 버전이 있으면 팝업에서 「업데이트하기」로 앱을 껐다 켜지 않고 바로 바꾼다.
+// 「최신 버전으로 업데이트」 — 포토부스 · 키오스크 관리자 창이 같이 쓴다(2026-12-13).
+// 한 번 누르면 확인하고, 새 버전이 있으면 묻지 않고 바로 받아 바꾼다(2026-12-14 사용자: 「그것만 누르면 최신본 받아올 수도 있게」).
+// 손님이 없는 관리자 창 안이라 되묻지 않는다. 없으면 「이미 최신 버전이에요」.
 // 팝업 모양은 앱 종료 확인(QuitConfirm)과 같다 — 관리자 창보다 위에 body 로 띄운다.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -35,16 +36,6 @@ export function UpdateCheckButton({ className = 'rt-btn' }: { className?: string
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
-  const check = useCallback(async () => {
-    setState({ step: 'checking' })
-    try {
-      const result = await checkForUpdate(getBoothShell())
-      if (alive.current) setState({ step: 'result', check: result })
-    } catch {
-      if (alive.current) setState({ step: 'error', title: '확인하지 못했어요', message: '인터넷 연결을 확인하고 다시 눌러 주세요.', retry: 'check' })
-    }
-  }, [])
-
   const apply = useCallback(async (found: Check) => {
     setState({ step: 'updating', check: found })
     const fail = (message: string) => { if (alive.current) setState({ step: 'error', title: '업데이트하지 못했어요', message, retry: 'apply', check: found }) }
@@ -61,13 +52,28 @@ export function UpdateCheckButton({ className = 'rt-btn' }: { className?: string
     }
   }, [])
 
+  const check = useCallback(async () => {
+    setState({ step: 'checking' })
+    let found: Check
+    try {
+      found = await checkForUpdate(getBoothShell())
+    } catch {
+      if (alive.current) setState({ step: 'error', title: '확인하지 못했어요', message: '인터넷 연결을 확인하고 다시 눌러 주세요.', retry: 'check' })
+      return
+    }
+    if (!alive.current) return
+    // 앱이 스스로 설치하지 못하는 옛 버전(1.2.0 전)만 팝업으로 방법을 알린다
+    if (canApplyUpdate(found) && !(found.app?.newer && !found.app.canInstall)) void apply(found)
+    else setState({ step: 'result', check: found })
+  }, [apply])
+
   const close = useCallback(() => setState({ step: 'idle' }), [])
   const checking = state.step === 'checking'
   // 확인하는 동안 disabled 로 끄지 않는다 — 포커스를 잃어 팝업을 닫은 뒤 이 단추로 돌아오지 못한다
   return (
     <>
       <button type="button" className={className} aria-disabled={checking} aria-busy={checking} onClick={() => { if (!checking) void check() }}>
-        <RefreshCw size={18} aria-hidden="true" className={checking ? 'upd-spin' : undefined} /> {checking ? '확인하는 중…' : '업데이트 확인'}
+        <RefreshCw size={18} aria-hidden="true" className={checking ? 'upd-spin' : undefined} /> {checking ? '확인하는 중…' : '최신 버전으로 업데이트'}
       </button>
       {(state.step === 'result' || state.step === 'updating' || state.step === 'error') && (
         <UpdatePopup state={state} onClose={close} onApply={(found) => void apply(found)} onCheck={() => void check()} />
@@ -113,14 +119,13 @@ function UpdatePopup({ state, onClose, onApply, onCheck }: {
     if (!hasUpdate(check)) {
       return (
         <>
-          <p className="qcf-title">최신 버전이에요</p>
+          <p className="qcf-title">이미 최신 버전이에요</p>
           <p className="qcf-desc">{app ? `앱 ${app.current} · 화면도 최신이에요.` : '화면이 최신이에요.'}</p>
           <div className="qcf-actions qcf-actions--one"><button type="button" className="qcf-btn qcf-btn--primary" data-autofocus onClick={onClose}>확인</button></div>
         </>
       )
     }
     const ready = canApplyUpdate(check)
-    const restart = Boolean(app?.newer && !app.canInstall)
     return (
       <>
         <p className="qcf-title">새 버전이 있어요</p>
@@ -129,13 +134,13 @@ function UpdatePopup({ state, onClose, onApply, onCheck }: {
           {check.web && <li><b>화면</b><span><em>새 화면</em>이 나왔어요</span></li>}
         </ul>
         <p className="qcf-desc">
-          {restart && '앱은 이번 한 번만 종료했다가 다시 켜면 업데이트돼요. 다음부터는 여기서 바로 할 수 있어요. '}
-          {ready && (app?.newer && app.canInstall ? '앱이 저절로 꺼졌다 켜져요. 손님이 이용하고 있지 않을 때 눌러 주세요.' : `${restart ? '아래 단추는 화면만 새로 열어요.' : '화면이 새로 열려요. 손님이 이용하고 있지 않을 때 눌러 주세요.'}`)}
+          앱은 이번 한 번만 종료했다가 다시 켜면 업데이트돼요. 다음부터는 여기서 바로 할 수 있어요.
+          {ready && ' 아래 단추는 화면만 새로 열어요.'}
         </p>
         {ready ? (
           <div className="qcf-actions">
             <button type="button" className="qcf-btn" onClick={onClose}>나중에</button>
-            <button type="button" className="qcf-btn qcf-btn--primary" data-autofocus onClick={() => onApply(check)}>업데이트하기</button>
+            <button type="button" className="qcf-btn qcf-btn--primary" data-autofocus onClick={() => onApply(check)}>화면만 업데이트</button>
           </div>
         ) : (
           <div className="qcf-actions qcf-actions--one"><button type="button" className="qcf-btn qcf-btn--primary" data-autofocus onClick={onClose}>확인</button></div>
@@ -147,16 +152,22 @@ function UpdatePopup({ state, onClose, onApply, onCheck }: {
   return <AdminPopup label="업데이트" busy={busy} focusKey={state.step} onClose={onClose}>{body()}</AdminPopup>
 }
 
-/** 키오스크 관리자 홈 맨 아래 줄 — 지금 버전과 「업데이트 확인」 */
+/** 지금 앱 버전 글자 — 포토부스 관리자 홈 제목 옆. 앱이 아니면 안 보인다 */
+export function AppVersion({ className }: { className?: string }) {
+  const version = useAppVersion()
+  return version ? <span className={className}>앱 {version}</span> : null
+}
+
+/** 키오스크 관리자 홈 맨 아래 줄 — 지금 버전과 「최신 버전으로 업데이트」 */
 export function UpdateRow({ fallbackVersion }: { /** 윈도우 앱이 아닐 때 보일 이름(안드로이드 앱 버전 등) */ fallbackVersion?: string }) {
   const version = useAppVersion()
   return (
     <section className="upd-row" aria-label="버전과 업데이트">
       <div>
         <b>{version ? `앱 버전 ${version}` : fallbackVersion || '브라우저에서 보는 중'}</b>
-        <span>손님이 없을 때 저절로 업데이트돼요. 바로 하려면 누르세요.</span>
+        <span>누르면 최신 버전을 바로 받아요. 그냥 둬도 손님이 없을 때 저절로 바뀌어요.</span>
       </div>
-      <UpdateCheckButton />
+      <UpdateCheckButton className="rt-btn rt-btn--primary" />
     </section>
   )
 }

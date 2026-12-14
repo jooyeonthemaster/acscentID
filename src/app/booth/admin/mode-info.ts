@@ -1,16 +1,17 @@
 // 관리자 창에 보일 운영 모드 정보 — 이름 · 워드마크 · 견본 그림 · 묶음(탭).
 // 견본 그림은 데모 랜딩 카드(src/lib/booth/demo.ts)의 화면 견본을 빌려 쓴다. 기기에서 영상판으로 도는 모드(BOOTH_VIDEO_MODE_IDS)는 영상판 견본.
 
-import { BOOTH_MODES, BOOTH_VIDEO_MODE_IDS, findBoothMode, type BoothMode } from '@/lib/booth/modes'
+import { BOOTH_MODES, BOOTH_VIDEO_MODE_IDS, findBoothMode, ROBOT_SHOW_MODE, type BoothMode } from '@/lib/booth/modes'
 import { BOOTH_DEMOS } from '@/lib/booth/demo'
 import { findProgram } from '@/lib/booth/programs/catalog'
 
-export type ModeGroup = 'reading' | 'photo' | 'housing' | 'store' | 'video'
+export type ModeGroup = 'reading' | 'photo' | 'housing' | 'robotshow' | 'store' | 'video'
 
 export const MODE_GROUPS: { id: ModeGroup; label: string }[] = [
   { id: 'reading', label: '사주 · 관상 · 손금' },
   { id: 'photo', label: 'AI 사진' },
   { id: 'housing', label: '주거복지' },
+  { id: 'robotshow', label: 'SBS 로봇 쇼' },
   { id: 'video', label: '영상 · 네 컷' },
   { id: 'store', label: '매장 · 행사' },
 ]
@@ -25,6 +26,11 @@ export interface ModeInfo {
   video: boolean
   thumb: string | null
   color: string
+}
+
+/** 프로그램 목록(catalog) · 데모 카드에 없는 모드 — 이름 · 그림 · 묶음을 여기서 정한다 */
+const OWN: Record<string, Pick<ModeInfo, 'wordmark' | 'name' | 'group' | 'thumb' | 'color'>> = {
+  [ROBOT_SHOW_MODE]: { wordmark: 'ROBOT SHOW', name: 'SBS 로봇 쇼', group: 'robotshow', thumb: '/assets/booth-programs/robot-show/og.jpg', color: '#17110d' },
 }
 
 const HOUSING = new Set(['policy', 'family', 'tojeong'])
@@ -44,7 +50,7 @@ function build(mode: BoothMode): ModeInfo {
     : program.kind === 'photo' ? 'photo'
     : program.event ? 'store'
     : 'video'
-  return {
+  const info: ModeInfo = {
     id: mode.id, mode, video, group,
     wordmark: program?.wordmark ?? (mode.id === 'wow' ? 'STORE' : mode.attract?.wordmark ?? mode.label),
     // 로봇판(사주 로봇 포토부스)은 같은 프로그램이 둘 — 이름 끝에 표시
@@ -52,6 +58,7 @@ function build(mode: BoothMode): ModeInfo {
     note: mode.note,
     ...thumbFor(mode.id, video),
   }
+  return { ...info, ...OWN[mode.id] }
 }
 
 export const MODE_INFOS: ModeInfo[] = BOOTH_MODES.map(build)

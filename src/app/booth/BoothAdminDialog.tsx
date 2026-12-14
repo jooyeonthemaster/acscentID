@@ -29,6 +29,7 @@ import { AdminHome, FolderView, NoticeEditor, ProgramPicker, VIEW_TITLES, type A
 import { ProgramSettings } from './admin/ProgramSettings'
 import { DeviceCommon } from './admin/DeviceCommon'
 import { StatsView } from './admin/StatsView'
+import { AppVersion, UpdateCheckButton } from '@/components/screen/UpdateCheck'
 import { useDevicePrefs } from '@/lib/booth/device-prefs'
 import { modeInfo } from './admin/mode-info'
 import { useBoothFolders } from './admin/use-folders'
@@ -353,9 +354,13 @@ function AdminBody({ screen, onClose, onQuit, exitNotice, settingsNode }: {
           </button>
         )}
         <h2>{title}</h2>
+        {view === 'home' && <AppVersion className="bad-nav-version" />}
         <span className="bad-nav-sp" />
         {view === 'home' && (
-          <button type="button" className="rt-btn rt-btn--danger" onClick={onQuit}><Power size={20} aria-hidden="true" /> 앱 종료</button>
+          <>
+            <UpdateCheckButton />
+            <button type="button" className="rt-btn rt-btn--danger" onClick={onQuit}><Power size={20} aria-hidden="true" /> 앱 종료</button>
+          </>
         )}
         <button type="button" className="rt-btn rt-btn--primary" onClick={onClose}><X size={20} aria-hidden="true" /> 손님 화면으로</button>
       </div>

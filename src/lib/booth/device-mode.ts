@@ -7,8 +7,11 @@
 // — 화면은 useScreenBackgrounds 가 subscribeDeviceBoothMode 로 구독한다(서버 라우트에서 훅을 import 하면 빌드가 막힌다).
 
 import { BOOTH_MODE_IDS } from './modes'
+import { getBoothShell } from '@/lib/photobooth/booth-shell'
 
 const KEY = 'acscent-booth-device-mode-v1'
+/** 설치 파일에서 고른 시작 프로그램을 어디까지 받아 적었나(고른 때) */
+const START_KEY = 'acscent-booth-start-stamp-v1'
 const listeners = new Set<() => void>()
 
 interface Stored { mode: string; token: string }
@@ -21,6 +24,21 @@ function readStored(): Stored | null {
   } catch { return null }
 }
 
+/**
+ * 윈도우 설치 파일(ACSCENT-Photobooth-Setup.cmd)에서 고른 시작 프로그램을 이 부스의 모드로 — 고를 때마다 한 번만 적는다.
+ * 그 뒤로는 관리자 창에서 고른 것이 그대로 남는다. 서버 증표는 관리자 세션이 있어야 받을 수 있어 비워 둔다(이용권 단계가 꺼져 있어 AI 사진 표는 그대로 나온다).
+ */
+export function takeShellStartMode() {
+  const shell = getBoothShell()
+  if (!shell?.startMode || !shell.startStamp || !BOOTH_MODE_IDS.includes(shell.startMode)) return
+  try {
+    if (localStorage.getItem(START_KEY) === shell.startStamp) return
+    localStorage.setItem(KEY, JSON.stringify({ mode: shell.startMode, token: '' } satisfies Stored))
+    localStorage.setItem(START_KEY, shell.startStamp)
+  } catch { /* 저장 못 하는 기기 — 관리자 창에서 고른다 */ }
+}
+takeShellStartMode()
+
 /** 이 부스에 따로 고른 운영 모드 — 없거나 없어진 모드면 null(모든 부스 공통 운영 모드를 따른다) */
 export function readDeviceBoothMode(): string | null {
   return readStored()?.mode ?? null
@@ -28,7 +46,7 @@ export function readDeviceBoothMode(): string | null {
 
 /** 무료 AI 생성 표를 받을 때 내는 서버 증표 */
 export function readDeviceBoothToken(): string | null {
-  return readStored()?.token ?? null
+  return readStored()?.token || null
 }
 
 function notify() { listeners.forEach((fn) => fn()) }

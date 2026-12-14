@@ -1,5 +1,6 @@
 // 포토부스 앱 한 파일 설치본(.cmd) 만들기 — 앱 코드를 안에 넣어 인터넷 · 개발 서버 없이 깔린다.
 //   node tools/booth-app/build-installer.mjs   →  tools/booth-app/release/ACSCENT-Photobooth-Setup.cmd
+//                                                 + public/booth-app/ACSCENT-Photobooth-Setup.cmd (www.acscent.co.kr/booth-app/… 에서 받기)
 // 윈도우 PC 에서 더블클릭. NEANDER LAB Photobooth 가 있으면 그 런타임 · 캐논 EDSDK 를 쓰고, 없으면 Electron 을 받고 EDSDK 는 PC 에서 찾는다.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -69,4 +70,5 @@ const dir = path.join(here, 'release')
 fs.mkdirSync(dir, { recursive: true })
 const file = path.join(dir, 'ACSCENT-Photobooth-Setup.cmd')
 fs.writeFileSync(file, out, 'utf8')
+fs.copyFileSync(file, path.join(here, '../../public/booth-app', path.basename(file)))
 console.log(`${file}  ${(out.length / 1024).toFixed(0)} KB  (앱 v${appVersion}, Electron 대체 ${ELECTRON_VERSION})`)
