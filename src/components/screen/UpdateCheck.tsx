@@ -5,13 +5,10 @@
 // 팝업 모양은 앱 종료 확인(QuitConfirm)과 같다 — 관리자 창보다 위에 body 로 띄운다.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { RefreshCw } from 'lucide-react'
-import { useAdminLayer, useFocusTrap } from '@/components/kiosk-admin/admin-ui'
 import { canApplyUpdate, checkForUpdate, hasUpdate, type UpdateCheck as Check } from '@/lib/device-update'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
-import './quit-confirm.css'
-import './update-check.css'
+import { AdminPopup } from './AdminPopup'
 
 type State =
   | { step: 'idle' | 'checking' }
@@ -86,18 +83,6 @@ function UpdatePopup({ state, onClose, onApply, onCheck }: {
   onCheck: () => void
 }) {
   const busy = state.step === 'updating'
-  // 키오스크 관리자 창의 Escape 순서에 올린다(포토부스에는 그 순서가 없어 아래 keydown 이 받는다). 업데이트 중에는 닫히지 않는다
-  useAdminLayer(busy ? null : onClose)
-  const { ref, onKeyDown } = useFocusTrap<HTMLDivElement>(true, state.step)
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.stopPropagation()
-      if (!busy) onClose()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [busy, onClose])
 
   const body = () => {
     if (state.step === 'updating') {
@@ -159,14 +144,7 @@ function UpdatePopup({ state, onClose, onApply, onCheck }: {
     )
   }
 
-  return createPortal(
-    <div className="qcf-scrim" onPointerDown={(event) => { event.stopPropagation(); if (!busy && event.target === event.currentTarget) onClose() }}>
-      <div ref={ref} className="qcf-box" role="dialog" aria-modal="true" aria-label="업데이트" aria-busy={busy} tabIndex={-1} onKeyDown={(event) => { onKeyDown(event); event.stopPropagation() }}>
-        {body()}
-      </div>
-    </div>,
-    document.body,
-  )
+  return <AdminPopup label="업데이트" busy={busy} focusKey={state.step} onClose={onClose}>{body()}</AdminPopup>
 }
 
 /** 키오스크 관리자 홈 맨 아래 줄 — 지금 버전과 「업데이트 확인」 */

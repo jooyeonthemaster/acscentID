@@ -6,6 +6,8 @@ export interface KioskPrintResult {
   ticket?: string
   bytes?: number
   error?: string
+  /** 아직 보내는 중 — 느린 프린터면 앱이 7초 뒤 먼저 대답하고 뒤에서 마저 찍는다 */
+  pending?: boolean
 }
 
 export interface KioskSaveResult {

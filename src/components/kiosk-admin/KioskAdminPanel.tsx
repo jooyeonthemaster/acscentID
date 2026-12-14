@@ -12,7 +12,7 @@
 //  · 화면 디자인을 바꾸면 저장 뒤 페이지가 새로 열린다(useScreenUiSwitch) — 관리자 창도 닫힌다.
 //  · 컬러·타로와 체험 모드(네일·명함·스킨케어…)는 전용 디자인을 쓴다 — 일반 디자인·글꼴·평소 배경은 매장·사주 모드에서 보인다.
 //  · 인증은 10분. 끝나면 저장이 403 으로 거절된다 — 다시 비밀번호를 받는다.
-//  · 인터넷이 끊기면 기기(셸)가 PIN 을 확인해 기기 안의 운영 안내와 앱 종료만 연다.
+//  · 인터넷이 끊기면 기기(셸)가 PIN 을 확인해 기기 안의 운영 안내 · 시험 출력 · 앱 종료만 연다.
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -40,6 +40,7 @@ import { KioskBreakNoticeView } from './KioskBreakNotice'
 import { getBreakNoticeSnapshot, getServerBreakNoticeSnapshot, subscribeBreakNotice, type KioskBreakNotice } from '@/lib/kiosk/break-notice'
 import { AdminLayerProvider, AdminModal, Notice, Spinner, errorStatus, errorText, isAuthError, useAdminLayerRoot, useFocusTrap, type NoticeTone } from './admin-ui'
 import { KIOSK_VIEW_TITLES, KioskAdminHome, KioskProgramPicker, KioskThumb, type KioskAdminCtx, type KioskAdminView } from './KioskAdminViews'
+import { PrintTestRow } from './PrintTest'
 import { kioskModeInfo, pushRecentKioskMode } from './kiosk-mode-info'
 import dynamic from 'next/dynamic'
 import '@/components/retro/retro.css'
@@ -219,6 +220,7 @@ function AdminWindow({ onClose, screen, kiosk, notice }: { onClose: () => void; 
     storeThumb: screen.activeBackground.thumbnail_url || screen.activeBackground.image_url || null,
     dedicated: dedicatedDesign(mode.id),
     liveEvent: !programTheme && mode.storeEvents ? screen.liveEvent?.title ?? null : null,
+    kiosk,
     deviceLabel: kiosk?.version.startsWith('android-') ? `안드로이드 앱 ${kiosk.version.slice(8)}` : undefined,
   }
   const askQuit = () => setQuit(kiosk?.isElectron ? 'ask' : 'browser')
@@ -289,8 +291,9 @@ function AdminWindow({ onClose, screen, kiosk, notice }: { onClose: () => void; 
         <div className="kadm2-scroll" ref={scrollRef}>
           <div className="kadm kadm--embed">
             <div className="kadm-pane">
-              <Notice tone="warn" title="인터넷 없이 기기에서 인증했어요.">이 키오스크의 운영 안내와 앱 종료만 사용할 수 있어요. 다른 설정은 인터넷 연결 후 변경해 주세요.</Notice>
+              <Notice tone="warn" title="인터넷 없이 기기에서 인증했어요.">이 키오스크의 운영 안내 · 시험 출력 · 앱 종료만 사용할 수 있어요. 다른 설정은 인터넷 연결 후 변경해 주세요.</Notice>
               <BreakNoticeTab notice={notice} onClose={onClose} canSave={canSaveBreak} />
+              <PrintTestRow kiosk={kiosk} />
             </div>
           </div>
         </div>

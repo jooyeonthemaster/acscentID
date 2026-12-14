@@ -16,3 +16,6 @@
 .upd-row b { font-size: 16px; font-weight: 800; color: var(--rt-ink); }
 .upd-row span { font-size: 13px; line-height: 1.45; color: var(--rt-ink-soft); word-break: keep-all; }
 .upd-row .rt-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 6px 14px; font-size: 16px; }
+
+/* 영수증 시험 출력 — 확인할 것 */
+.ptest-list { display: grid; gap: 8px; margin: 16px 0 0; padding: 14px 16px 14px 34px; border-radius: 10px; background: #eff4ff; font-size: 16px; line-height: 1.5; text-align: left; word-break: keep-all; list-style: disc; }

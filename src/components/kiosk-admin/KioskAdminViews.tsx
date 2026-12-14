@@ -10,6 +10,8 @@ import {
   KIOSK_MODE_GROUPS, KIOSK_MODE_INFOS, hasKioskProgramSettings, kioskModeInfo, readRecentKioskModes, type KioskModeGroup, type KioskModeInfo,
 } from './kiosk-mode-info'
 import { UpdateRow } from '@/components/screen/UpdateCheck'
+import type { KioskBridge } from '@/lib/kiosk/kiosk-bridge'
+import { PrintTestRow } from './PrintTest'
 import '@/app/booth/admin/admin.css'
 import './kiosk-admin-shell.css'
 
@@ -38,6 +40,8 @@ export interface KioskAdminCtx {
   storeThumb: string | null
   /** 지금 적용 중인 행사 배경 이름 */
   liveEvent: string | null
+  /** 앱(프린터) — 시험 출력이 쓴다 */
+  kiosk: KioskBridge | undefined
   /** 윈도우 앱이 아닐 때 홈 아래 줄에 보일 기기 이름(안드로이드 앱 버전) */
   deviceLabel?: string
 }
@@ -130,6 +134,7 @@ export function KioskAdminHome({ ctx }: { ctx: KioskAdminCtx }) {
           </div>
         </section>
       )}
+      <PrintTestRow kiosk={ctx.kiosk} />
       <UpdateRow fallbackVersion={ctx.deviceLabel} />
       {ctx.switchError && <p className="bad-error" role="alert">{ctx.switchError}</p>}
     </div>
