@@ -70,14 +70,16 @@ const DEFAULTS = {
   /** 시리얼(COM) 영수증 프린터 — '' = 윈도우 · USB 프린터가 없을 때 COM 포트마다 물어 찾기, 'none' = 안 씀, 'COM1' 등 = 그 포트(속도 receiptBaud) */
   receiptPort: '',
   receiptBaud: 0,
-  /** 시리얼 흐름 제어 'xonxoff' | 'none' | 'hardware' · 그림 보내는 속도(KB/s, 0 = 조절 안 함 — USB 직결도 같은 값) */
+  /** 시리얼 흐름 제어 'xonxoff' | 'none' | 'hardware' · 그림 보내는 속도(KB/s, 0 = 조절 안 함) */
   receiptFlow: 'xonxoff',
   receiptThrottle: 8,
+  /** USB 직결로 보내는 속도(KB/s, 0 = 조절 안 함) — 흰 자리까지 보내 양이 두 배라 시리얼의 두 배. 획이 뭉치면 낮춘다 */
+  receiptUsbThrottle: 16,
   /** 그림 보내는 방식 'column'(ESC *, 기본) | 'raster'(GS v 0) · 끝에서 커터까지 미는 줄 수 */
   receiptImageMode: 'column',
   receiptFeedEnd: 7,
-  /** column 방식에서 줄무늬 안의 빈칸을 보내지 않고 ESC $ 로 건너뛴다(보내는 양 30% 안팎 ↓) — 글자가 옆으로 밀려 나오는 프린터면 false */
-  receiptSkipBlank: true,
+  /** column 방식에서 줄무늬 안의 빈칸을 ESC $ 로 건너뛰기(보내는 양 30% 안팎 ↓) — null = 시리얼만, true · false = 늘 켬 · 끔. 앞줄이 겹쳐 찍히는 프린터면 false */
+  receiptSkipBlank: null,
   /** 헤드 도트 폭 — 0 = USB 직결 · 시리얼 512, 윈도우 프린터는 이름에 58 이 있으면 384(58mm) 아니면 576(80mm). 원판(512)보다 넓으면 가운데 정렬 · 좁으면 줄인다 */
   receiptDots: 0,
   /** 흑백 나누는 밝기(0~255) — 낮출수록 연하게, 올릴수록 진하게 */
@@ -885,6 +887,11 @@ async function reloadForPrinter() {
 const receiptDots = () =>
   Number(config.receiptDots) || (receipt && receipt.kind !== 'spooler' ? 512 : /58/.test(receiptLabel()) ? 384 : 576)
 
+/** 그림 보내는 속도(KB/s) — 지금 프린터가 붙은 방식에 맞춰 */
+const throttleOf = () => Math.max(0, Number(receipt && receipt.kind === 'usb' ? config.receiptUsbThrottle ?? 16 : config.receiptThrottle ?? 8) || 0)
+/** 빈칸 건너뛰기 — 속도가 모자란 시리얼만. OKPOS K1 새 기판(SLK-R10C)은 건너뛴 자리에 앞줄을 다시 찍는다(2026-12-13 · 14 실기, 표 · 좌우로 나뉜 줄) */
+const skipBlankOn = () => (typeof config.receiptSkipBlank === 'boolean' ? config.receiptSkipBlank : !!receipt && receipt.kind === 'serial')
+
 /** ESC/POS 는 데이터 안의 10 04 · 10 05 · 10 14 를 실시간 명령으로 삼킨다 → 점 하나(0x10)를 지워 깨뜨린다(예전 셸 실측) */
 function scrubRealtime(buf) {
   for (let i = 0; i < buf.length - 1; i++) {
@@ -893,7 +900,7 @@ function scrubRealtime(buf) {
 }
 /**
  * PNG → ESC/POS 조각 [{ buf, image }]. 원판이 헤드보다 넓으면 줄이고, 좁으면 가운데 정렬.
- * column(기본): ESC * 33 — 24점 줄무늬, 클론 프린터까지 가장 잘 먹는다. 빈 줄무늬는 종이만 민다(ESC J), 오른쪽 빈칸은 보내지 않는다.
+ * column(기본): ESC * 33 — 24점 줄무늬, 클론 프린터까지 가장 잘 먹는다. 빈 줄무늬는 종이만 민다(ESC J).
  * raster: GS v 0 — 128줄씩.
  */
 function receiptToEscPos(png) {
@@ -925,9 +932,10 @@ function receiptToEscPos(png) {
       segs.push({ buf: Buffer.concat([Buffer.from([0x1d, 0x76, 0x30, 0x00, bytesPerRow & 0xff, bytesPerRow >> 8, rows & 0xff, rows >> 8]), band]), image: true })
     }
   } else {
-    // 줄무늬 안의 빈칸 건너뛰기(receiptSkipBlank, 기본 켬): 잉크 있는 구간만 ESC $(가로 위치, 점 단위)로 옮겨 가며 ESC * 로 보낸다.
-    // 시리얼은 115200bps 에서도 초당 11KB 남짓이라 보내는 양이 곧 인쇄 시간 — 글자 영수증은 30% 안팎 준다. 끄면 예전처럼 왼쪽부터 마지막 잉크까지 통째로.
-    const skipBlank = config.receiptSkipBlank !== false
+    // 줄무늬 안의 빈칸 건너뛰기(receiptSkipBlank, 기본은 시리얼만): 잉크 있는 구간만 ESC $(가로 위치, 점 단위)로 옮겨 가며 ESC * 로 보낸다.
+    // 시리얼은 115200bps 에서도 초당 11KB 남짓이라 보내는 양이 곧 인쇄 시간 — 글자 영수증은 30% 안팎 준다.
+    // 끄면 헤드 폭을 흰 자리까지 통째로 보낸다 — 프린터 줄 버퍼에 앞줄이 남아 있어도 덮인다. 마지막 한 점은 잉크가 있을 때만(줄이 꽉 차면 스스로 한 줄 더 넘기는 프린터가 있다).
+    const skipBlank = skipBlankOn()
     const GAP = 16 // 이보다 짧은 빈칸은 그냥 보낸다(ESC $ + ESC * 머리 9바이트 = 3칸 — 명령 수도 줄인다)
     segs.push({ buf: Buffer.from([0x1b, 0x33, 24]), image: false }) // 줄 간격 24점 = 줄무늬 높이
     const has = new Uint8Array(dots)
@@ -937,9 +945,13 @@ function receiptToEscPos(png) {
       const runs = [] // [시작, 끝(포함)]
       for (let x = 0; x < dots; x++) {
         if (!has[x]) continue
+        if (!skipBlank) {
+          runs[0] = [0, Math.max(x, dots - 2)]
+          continue
+        }
         const last = runs[runs.length - 1]
-        if (last && (!skipBlank || x - last[1] - 1 < GAP)) last[1] = x
-        else runs.push([skipBlank ? x : 0, x])
+        if (last && x - last[1] - 1 < GAP) last[1] = x
+        else runs.push([x, x])
       }
       if (!runs.length) {
         segs.push({ buf: Buffer.from([0x1b, 0x4a, Math.min(24, height - y0)]), image: false }) // 빈 줄무늬 — 종이만
@@ -984,8 +996,8 @@ async function sendSpooler(bytes) {
 
 /** USB 장치에 바로 쓰기 — 실패하면 e.written = 프린터가 받은 바이트(모르면 undefined) */
 async function writeUsb(devPath, bytes) {
-  // 시리얼과 같은 속도로 — 한꺼번에 부으면 프린터 버퍼가 넘쳐 줄 조각이 겹쳐 찍히고 획이 뭉친다(1.1.8 실기)
-  const kbps = Math.max(0, Number(config.receiptThrottle ?? 8) || 0)
+  // 고르게 흘린다 — 한꺼번에 부으면 쉬지 않고 달궈져 획이 뭉친다(1.1.8 실기)
+  const kbps = throttleOf()
   const file = path.join(os.tmpdir(), `acscent-receipt-${Date.now()}.bin`)
   fs.writeFileSync(file, bytes)
   const { error, out, err } = await runPs(['-File', path.join(__dirname, 'usb-print.ps1'), '-Path', devPath, '-File', file, '-Kbps', String(kbps)], 60000 + (kbps > 0 ? (bytes.length / kbps / 1024) * 1000 : 0))
@@ -1023,7 +1035,7 @@ function sendSerial(segs) {
     const flow = config.receiptFlow === 'none' ? ['to=off', 'xon=off', 'odsr=off', 'octs=off', 'dtr=on', 'rts=on', 'idsr=off'] : config.receiptFlow === 'hardware' ? ['to=off', 'xon=off', 'octs=on', 'rts=hs', 'dtr=on'] : ['XON=ON']
     execFile('cmd.exe', ['/c', 'mode', `${port}:`, `BAUD=${receipt.baud}`, 'PARITY=N', 'DATA=8', 'STOP=1', ...flow], { windowsHide: true, timeout: 10000 }, (modeErr) => {
       if (modeErr) return reject(new Error(`${port} 설정 실패: ${modeErr.message}`))
-      const kbps = Number(config.receiptThrottle ?? 8)
+      const kbps = throttleOf()
       const SLICE = 256
       const sliceMs = kbps > 0 ? (SLICE / (kbps * 1024)) * 1000 : 0
       const stream = fs.createWriteStream(`\\\\.\\${port}`)
@@ -1075,7 +1087,7 @@ ipcMain.handle('kiosk:print', (_e, data) => {
       else await sendSerial(segs)
       const sec = (Date.now() - started) / 1000
       // 시리얼은 보내는 양 ÷ 속도가 곧 인쇄 시간 — 느리면 여기 baud · KB/s 를 본다(9600bps 면 115200 의 1/12)
-      const pace = receipt.kind !== 'spooler' ? ` · ${(bytes / 1024 / Math.max(sec, 0.001)).toFixed(1)}KB/s(상한 ${Number(config.receiptThrottle ?? 8) || '없음'}${config.receiptSkipBlank === false ? '' : ' · 빈칸 건너뜀'})` : ''
+      const pace = receipt.kind !== 'spooler' ? ` · ${(bytes / 1024 / Math.max(sec, 0.001)).toFixed(1)}KB/s(상한 ${throttleOf() || '없음'}${skipBlankOn() ? ' · 빈칸 건너뜀' : ''})` : ''
       log('영수증 인쇄', ticket, receiptLabel(), `${bytes} bytes`, `${sec.toFixed(1)}s${pace}`)
       return { success: true, ticket, bytes }
     } catch (e) {
