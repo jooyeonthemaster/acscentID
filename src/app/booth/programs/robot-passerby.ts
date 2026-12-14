@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadVision } from '@/app/kiosk/experience/kx-vision'
 import { fetchDslrFrame, probeDslrBridge } from '@/lib/photobooth/dslr-bridge'
+import { cameraVideoConstraint } from '@/lib/booth/device-prefs'
 
 export interface Passerby {
   /** 손님이 보기에 왼쪽 -1 ~ 오른쪽 1 — 로봇 눈동자 x 와 같은 방향(그대로 넣으면 그 사람을 본다) */
@@ -49,9 +50,11 @@ async function allowed(demo: boolean) {
 }
 
 /** 카메라를 켜 두고(on), look 일 때 가장 큰 얼굴을 낸다. status 는 &call=debug 글자 */
-export function usePasserby({ on, look, demo }: { on: boolean; look: boolean; demo: boolean }): { seen: Passerby | null; status: string } {
+export function usePasserby({ on, look, demo }: { on: boolean; look: boolean; demo: boolean }): { seen: Passerby | null; status: string; watching: boolean } {
   const [seen, setSeen] = useState<Passerby | null>(null)
   const [status, setStatus] = useState('꺼짐')
+  /** 카메라 · 얼굴 모델이 준비돼 실제로 보고 있나 — 「아무도 없다」와 「아직 못 본다」를 가린다 */
+  const [watching, setWatching] = useState(false)
   const lookRef = useRef(look)
   useEffect(() => { lookRef.current = look }, [look])
   useEffect(() => {
@@ -69,7 +72,7 @@ export function usePasserby({ on, look, demo }: { on: boolean; look: boolean; de
       if (!alive) return
       if (!dslr) {
         try {
-          media = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: 'user' }, audio: false })
+          media = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, ...cameraVideoConstraint() }, audio: false }) // 촬영 화면과 같은 카메라(「이 기기 설정」)
         } catch (cause) {
           if (alive) setStatus(`카메라 못 엶 — ${cause instanceof DOMException ? cause.name : String(cause)}`)
           return
@@ -114,6 +117,7 @@ export function usePasserby({ on, look, demo }: { on: boolean; look: boolean; de
             }
             if (alive && lookRef.current) {
               setSeen(best)
+              setWatching(true)
               setStatus(`${dslr ? 'DSLR' : '웹캠'} ${w}×${h} · ${best ? `얼굴 ${(best.size * 100).toFixed(1)}% (부름 ${CALL_SIZE * 100}% 이상)` : '얼굴 없음'}`)
             }
           }
@@ -128,11 +132,12 @@ export function usePasserby({ on, look, demo }: { on: boolean; look: boolean; de
       media?.getTracks().forEach((t) => t.stop())
       video.srcObject = null
       setSeen(null)
+      setWatching(false)
       setStatus('꺼짐')
     }
   }, [on, demo])
   // 체험 중(look 아님)에는 지난 얼굴을 내지 않는다
-  return { seen: look ? seen : null, status }
+  return { seen: look ? seen : null, status, watching: look && watching }
 }
 
 /** 보이는 사람에게 말 걸 때 — 새로 온 사람에게 한 번, 계속 있으면 45초마다, 부른 뒤 20초는 쉼. near 면 화면 앞까지 온 사람에게 「화면을 한 번 눌러 주세요」.
@@ -174,6 +179,40 @@ export function useCallOut({ on, kind, seen, speak, busy, near = false, greeted 
     const id = window.setInterval(tick, 300)
     return () => window.clearInterval(id)
   }, [on, kind, near, greeted])
+}
+
+/** 자리가 이만큼 비어 있다가 온 사람만 「새 손님」 · 이만큼 이어서 보여야 부른다(지나가며 스친 얼굴 · 헛본 얼굴 거르기) */
+const EMPTY_MS = 10_000
+const STAY_MS = 700
+
+/** 새로 온 손님에게만 한 번 인사(SBS 로봇 쇼, 2026-12-14 사용자: 「프로그램을 쓰는 중에도 인사말이 튀어나온다」).
+ *  대기화면이 켜질 때 이미 앞에 있던 사람은 방금까지 쓰던 손님으로 보고 인사하지 않는다. 계속 서 있는 사람에게 되풀이하지도 않는다.
+ *  same() — 지금 앞에 있는 사람이 그 손님인가(자리가 한 번도 비지 않았다). 카메라를 못 쓰면 알 수 없으니 false */
+export function useGreetArrival({ on, seen, watching, speak, busy }: { on: boolean; seen: Passerby | null; watching: boolean; speak: () => void; busy: () => boolean }) {
+  const live = useRef({ seen, watching, speak, busy })
+  useEffect(() => { live.current = { seen, watching, speak, busy } })
+  const st = useRef({ looked: false, emptied: false })
+  useEffect(() => {
+    if (!on) return
+    let lastSeen = Date.now(), since = 0, armed = false
+    const id = window.setInterval(() => {
+      const now = Date.now(), { seen: p, watching: looking, speak: say, busy: talking } = live.current
+      if (!looking) { lastSeen = now; return }
+      st.current.looked = true
+      if (!p || p.size < CALL_SIZE) {
+        since = 0
+        if (now - lastSeen > EMPTY_MS) { armed = true; st.current.emptied = true }
+        return
+      }
+      lastSeen = now
+      since ||= now
+      if (!armed || talking() || now - since < STAY_MS) return
+      armed = false
+      say()
+    }, 300)
+    return () => window.clearInterval(id)
+  }, [on])
+  return () => st.current.looked && !st.current.emptied
 }
 
 /** 사람이 보이면 그 사람 쪽 눈길(눈동자 이동 폭 안에서) */

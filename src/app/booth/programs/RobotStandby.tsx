@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
 import { LINES, Mouth, ROBOT_BASE, type RobotKind } from './robot-stage'
-import { gazeAt, useCallOut, type Passerby } from './robot-passerby'
+import { gazeAt, useCallOut, useGreetArrival, type Passerby } from './robot-passerby'
 import './robot-standby.css'
 
 /** 눈 중심(viewBox 1600×900) · 흰자 크기 · 눈동자가 움직일 수 있는 폭 */
@@ -121,9 +121,9 @@ function useStandbyVoice() {
   return { line, ...voice }
 }
 
-export function RobotStandby({ program, kind, seen = null, onWake, ambient, hello, onHello }: {
+export function RobotStandby({ program, kind, seen = null, watching = false, onWake, ambient, hello, onHello }: {
   program: ProgramDef
-  /** 카메라에 사람이 보이면 하는 인사 하나(SBS 로봇 쇼 — 「안녕하세요. 저는 로봇 관상가입니다.」, 2026-12-12 밤). 주면 kind 의 말 걸기 대신 이것만 */
+  /** 새로 온 사람에게 하는 인사 하나(SBS 로봇 쇼 — 「안녕하세요. 저는 로봇 관상가입니다.」, 2026-12-12 밤). 주면 kind 의 말 걸기 대신 이것만(useGreetArrival) */
   hello?: { key: string; text: string; src: string }
   /** hello 를 말한 때 — 깨운 뒤 로비에서 같은 인사를 되풀이하지 않게 */
   onHello?: () => void
@@ -133,13 +133,18 @@ export function RobotStandby({ program, kind, seen = null, onWake, ambient, hell
   kind?: RobotKind
   /** 카메라에 보이는 사람(ProgramApp 의 usePasserby) */
   seen?: Passerby | null
-  onWake: () => void
+  /** 카메라가 실제로 보고 있나(usePasserby) — hello 에만 쓴다 */
+  watching?: boolean
+  /** same — 대기화면이 켜질 때부터 앞에 있던 손님이 깨웠다(hello 일 때만 안다) */
+  onWake: (same: boolean) => void
 }) {
   const look = useLookAround()
   const { line, speak, busy } = useStandbyVoice()
-  // hello 가 있으면 말 걸기 차례(새로 온 사람 한 번 · 계속 있으면 45초 · 부른 뒤 20초 쉼)는 같게, 말은 그 인사 하나만
-  const callSpeak = useCallback((key: string) => { if (hello) { speak(hello.key, hello); onHello?.() } else speak(key) }, [hello, speak, onHello])
-  useCallOut({ on: Boolean(kind || hello), kind: hello ? 'hello' : kind, seen, speak: callSpeak, busy, near: !hello })
+  const [leaving, setLeaving] = useState(false)
+  useCallOut({ on: Boolean(kind) && !hello, kind, seen, speak, busy, near: true })
+  const greet = useCallback(() => { if (hello) { speak(hello.key, hello); onHello?.() } }, [hello, speak, onHello])
+  // 깨우는 0.4초 사이에는 새로 인사하지 않는다
+  const same = useGreetArrival({ on: Boolean(hello) && !leaving, seen, watching, speak: greet, busy })
   useEffect(() => {
     if (!ambient?.length) return
     let n = 0, timer = 0
@@ -150,13 +155,13 @@ export function RobotStandby({ program, kind, seen = null, onWake, ambient, hell
   // 사람이 보이면 그 사람을 본다
   const gaze = gazeAt(seen) ?? look.gaze
   const blink = look.blink
-  const [leaving, setLeaving] = useState(false)
   const done = useRef(false)
   const wake = () => {
     if (done.current) return
     done.current = true
     setLeaving(true)
-    window.setTimeout(onWake, 380)
+    const stayed = same()
+    window.setTimeout(() => onWake(stayed), 380)
   }
   if (typeof document === 'undefined') return null
   return createPortal(
