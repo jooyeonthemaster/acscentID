@@ -48,7 +48,7 @@ const retakeFor = (reason: StripRetakeReason) => (error: unknown) => retake(erro
 test('얼굴 읽기에 실패하면 참고 없이 이미지를 생성하지 않고 다시 촬영하게 한다', async (t) => {
   const calls = service(t, () => Response.json({ choices: [{ message: { content: 'not json' } }] }))
   await assert.rejects(planStrip(await photo()), retakeFor('unclear'))
-  assert.equal(calls.length, 2)
+  assert.equal(calls.length, 3)
   assert.ok(calls.every((call) => !call.modalities))
 })
 
@@ -77,8 +77,32 @@ test('다시 촬영 이유 — 사진에서 사람을 하나도 찾지 못함', 
 test('사람 읽기 모델이 모두 응답하지 않으면 다시 촬영이 아니라 같은 사진으로 다시 시도(503)', async (t) => {
   const calls = service(t, () => Response.json({ error: { message: 'Insufficient credits' } }, { status: 402 }))
   await assert.rejects(planStrip(await photo()), (error: unknown) => error instanceof IdolError && !(error instanceof StripRetakeError) && error.status === 503 && /다시 만들기/.test(error.message))
-  assert.equal(calls.length, 2)
+  assert.equal(calls.length, 3)
   assert.ok(calls.every((call) => !call.modalities))
+})
+
+test('첫 사람 읽기 모델이 늦으면 예비 모델 답으로 바로 넘어간다', async (t) => {
+  const calls = service(t, () => vision(people))
+  const quick = globalThis.fetch
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    const reply = await quick(url, init)
+    if (calls.length === 1) await new Promise((done) => setTimeout(done, 7_000))
+    return reply
+  }) as typeof fetch
+  const started = Date.now()
+  const plan = await planStrip(await photo())
+  assert.equal(plan.people.length, 2)
+  assert.ok(Date.now() - started < 6_000)
+  assert.equal(calls.length, 2)
+})
+
+test('첫 모델의 머리 상자가 이상하고 예비 모델이 없어졌어도 다음 모델 답으로 이어 간다', async (t) => {
+  const bad = people.map((person) => ({ ...person, box_2d: [250, 220, 550, 340] }))
+  const calls: Record<string, unknown>[] = service(t, () => calls.length === 1 ? vision(bad)
+    : calls.length === 2 ? Response.json({ error: { message: 'no longer available' } }, { status: 404 }) : vision(people))
+  const plan = await planStrip(await photo())
+  assert.equal(plan.faces.length, 2)
+  assert.equal(calls.length, 3)
 })
 
 test('정상 단체 사진은 사람 순서와 일치하는 얼굴 참고를 모두 만든다', async (t) => {

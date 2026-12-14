@@ -32,10 +32,17 @@ export interface StripPerson {
 }
 
 /**
- * 사람 읽기 모델 — 첫 모델이 안 되거나 상자가 이상하면 다음.
- * 2026-11-05 시험(가상 인물 10컷 × 5회): 3-flash 는 겹침 · 옆으로 긴 상자 0/50, 2.5-flash 는 겹침 7/50 · 긴 상자 10/50
+ * 사람 읽기 모델 — [모델, 부르기 시작하는 때(ms), 기다리는 시간(ms)]. 앞 모델이 늦거나 답이 이상하면 기다리지 않고 다음 모델에도 함께 묻고,
+ * 먼저 온 믿을 만한 답을 쓴다. 가장 늦어도 22초(생성까지 합쳐 함수 시간 120초 안).
+ * 2026-11-05 시험(가상 인물 10컷 × 5회): 3-flash 는 겹침 · 옆으로 긴 상자 0/50.
+ * 2026-12-14 시험(9컷 × 3회): 3-flash 보통 2.2 · 느릴 때 5.0초, 3.1-flash-lite 1.2 · 1.8초, 3.7-flash 4.5 · 7.1초 — 셋 다 상자 이상 · 사람 수 틀림 0/27.
+ * (3.5-flash-lite 는 상자가 몸까지 내려오고 없는 사람을 적어 뺐다. 전에 예비로 쓰던 2.5-flash 는 오픈라우터에서 없어졌다 — 404)
  */
-const VISION_MODELS: [string, number][] = [['google/gemini-3-flash-preview', 12_000], ['google/gemini-2.5-flash', 14_000]]
+const VISION_MODELS: [string, number, number][] = [
+  ['google/gemini-3-flash-preview', 0, 14_000],
+  ['google/gemini-3.1-flash-lite', 4_000, 12_000],
+  ['google/gemini-3.7-flash', 8_000, 14_000],
+]
 
 const PEOPLE_PROMPT = [
   'You help a photo booth at a family science festival. Look at this booth photo.',
@@ -112,12 +119,12 @@ export function parsePeople(text: string): StripPerson[] | null {
   return kept.sort((a, b) => (a.box.x0 + a.box.x1) - (b.box.x0 + b.box.x1))
 }
 
-/** 사람 읽기 모델이 둘 다 답하지 않음(호출 실패 · 시간 초과 · 잔액 부족 · 키 없음) — 손님 사진 탓이 아니라 다시 찍지 않는다 */
+/** 사람 읽기 모델이 모두 답하지 않음(호출 실패 · 시간 초과 · 잔액 부족 · 키 없음) — 손님 사진 탓이 아니라 다시 찍지 않는다 */
 const VISION_DOWN = 'AI 서버가 잠시 응답하지 않아요. [다시 만들기]를 눌러 같은 사진으로 다시 시도해 주세요. 계속되면 직원에게 알려 주세요.'
 
 /**
  * 사진 속 사람 읽기 — 상자가 믿을 만한 첫 답. 모두 이상하면 가장 많이 찾은 답, 답은 왔는데 형식이 모두 틀리면 null(다시 촬영).
- * 두 모델 모두 답이 없으면 503 — 다시 촬영이 아니라 같은 사진으로 다시 시도(생성 표는 아직 쓰지 않았다)
+ * 모든 모델이 답이 없으면 503 — 다시 촬영이 아니라 같은 사진으로 다시 시도(생성 표는 아직 쓰지 않았다)
  */
 /**
  * 생성 키 — LATER! 일반판(catalog 'later')은 다른 영상판(SIP! · SAJU! · COLOR! 등)과 같은 사이트 기본 키(OPENROUTER_API_KEY, 2026-11-19 사용자 지시),
@@ -130,26 +137,47 @@ export function stripKey(program: unknown): string | undefined {
   return process.env.OPENROUTER_LATER_API_KEY || process.env.OPENROUTER_API_KEY || undefined
 }
 
-export async function readPeople(photo: string, key?: string): Promise<StripPerson[] | null> {
-  let best: StripPerson[] | null = null
-  let answered = false
-  for (const [model, timeout] of VISION_MODELS) {
-    const text = await askBoothVision(model, timeout, PEOPLE_PROMPT, [photo], key)
-    if (text) answered = true
-    const people = text ? parsePeople(text) : null
-    if (!people) {
-      if (text) console.error('[timecapsule] 사람 읽기 형식 오류', model, text.slice(0, 200))
-      continue
+export function readPeople(photo: string, key?: string): Promise<StripPerson[] | null> {
+  return new Promise((resolve, reject) => {
+    let best: StripPerson[] | null = null
+    let answered = false
+    let settled = false
+    let next = 0
+    let waiting = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const startedAt = Date.now()
+
+    const finish = (people: StripPerson[] | null) => {
+      settled = true
+      clearTimeout(timer)
+      if (people || answered) return resolve(people)
+      console.error('[timecapsule] 사람 읽기 모델이 모두 응답하지 않음 — 다시 시도 안내(503)')
+      reject(new IdolError(VISION_DOWN, 503))
     }
-    if (people.length > 0 && !boxesLookWrong(people)) return people
-    if (people.length > 0) console.error('[timecapsule] 머리 상자가 이상해 다시 묻는다', model, people.length)
-    if (!best || people.length > best.length) best = people
-  }
-  if (!answered) {
-    console.error('[timecapsule] 사람 읽기 모델이 모두 응답하지 않음 — 다시 시도 안내(503)')
-    throw new IdolError(VISION_DOWN, 503)
-  }
-  return best
+
+    const ask = async () => {
+      clearTimeout(timer)
+      const [model, , timeout] = VISION_MODELS[next++]
+      waiting++
+      // 이 모델이 늦으면 그대로 두고 다음 모델에도 묻는다
+      if (next < VISION_MODELS.length) timer = setTimeout(ask, Math.max(0, VISION_MODELS[next][1] - (Date.now() - startedAt)))
+      const text = await askBoothVision(model, timeout, PEOPLE_PROMPT, [photo], key)
+      waiting--
+      if (settled) return
+      if (text) answered = true
+      const people = text ? parsePeople(text) : null
+      if (text && !people) console.error('[timecapsule] 사람 읽기 형식 오류', model, text.slice(0, 200))
+      if (people?.length && !boxesLookWrong(people)) {
+        if (next > 1) console.log('[timecapsule] 사람 읽기 — 예비까지 물음', model, `${((Date.now() - startedAt) / 1000).toFixed(1)}s`)
+        return finish(people)
+      }
+      if (people?.length) console.error('[timecapsule] 머리 상자가 이상해 다시 묻는다', model, people.length)
+      if (people && (!best || people.length > best.length)) best = people
+      if (next < VISION_MODELS.length) void ask()
+      else if (!waiting) finish(best)
+    }
+    void ask()
+  })
 }
 
 const toBuffer = (dataUrl: string) => Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64')
@@ -166,7 +194,7 @@ export const faceCloseups = createFaceReferences
 
 // ───────────────────────── 만들기 ─────────────────────────
 
-/** 이미지 두 번 시도(첫 모델 48초 → 예비 38초) — 사람 읽기(최대 26초)까지 합쳐도 함수 시간 120초 안 */
+/** 이미지 두 번 시도(첫 모델 48초 → 예비 38초) — 사람 읽기(최대 22초)까지 합쳐도 함수 시간 120초 안 */
 const STEP_TIMEOUTS: [number, number] = [48_000, 38_000]
 
 export interface StripPlan {

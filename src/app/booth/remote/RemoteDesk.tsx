@@ -3,7 +3,7 @@
 // 로봇 쇼 원격 조종 — 노트북 화면(2026-12-14 사용자: 「방송 중에 노트북에 띄워 놓고 조작, 원격 화면으로 직접 조정도, 진행이 매끄럽게 되는 기능들」).
 //   왼쪽: 부스 화면 그대로(누르면 부스에서도 눌린다) + 지금 할 일 단추. 오른쪽: 체험 시작 · 진행 방식 · 소리 · 로봇 말 · 지난 결과 · 기록.
 //   부스 쪽은 src/app/booth/robot-show/RemoteBooth.tsx, 통신은 src/lib/booth/remote/link.ts
-import { Camera, ChevronLeft, ChevronRight, Eye, EyeOff, Hand, Headphones, Home, ImageOff, Keyboard, Loader2, Lock, LockOpen, LogOut, MessageSquareText, Moon, Music, Pause, Play, Printer, RefreshCw, RotateCcw, SkipBack, Sun, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, Eye, EyeOff, Hand, Headphones, Home, ImageOff, Keyboard, Loader2, Lock, LockOpen, LogOut, MessageSquareText, Moon, Music, Pause, Play, Printer, RefreshCw, Square, UserRoundPlus, RotateCcw, SkipBack, Sun, Volume2, VolumeX, Wifi, WifiOff, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointer, type ReactNode } from 'react'
 import { FLOW_LINES } from '@/lib/booth/robot-show/lines'
 import { openDeskLink, type DeskLink, type DeskStatus } from '@/lib/booth/remote/link'
@@ -54,7 +54,7 @@ function Gate({ last, onGo }: { last: string; onGo: (code: string) => void }) {
     <main className="rd rd-gate">
       <form onSubmit={(e) => { e.preventDefault(); const c = cleanCode(text); if (c) onGo(c); else setBad(true) }}>
         <h1>로봇 쇼 원격 조종</h1>
-        <p>부스 화면 왼쪽 위 구석을 2초 동안 누르거나 부스 키보드의 F2를 누르면 코드가 나옵니다.</p>
+        <p>부스 키보드의 F2를 누르거나 부스 화면 왼쪽 위 구석을 4초 동안 누르면 코드가 나옵니다. 코드는 하루가 지나면 바뀝니다.</p>
         <label htmlFor="rd-code">부스 코드 여덟 글자</label>
         <input id="rd-code" value={text} autoFocus autoComplete="off" spellCheck={false} placeholder="ABCD-2345" maxLength={12} aria-invalid={bad} onFocus={(e) => e.target.select()} onChange={(e) => { setText(e.target.value.toUpperCase()); setBad(false) }} />
         {bad && <p className="rd-bad" role="alert">코드는 영문과 숫자 여덟 글자예요. 0 · O · 1 · I · L은 쓰지 않아요.</p>}
@@ -80,6 +80,10 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
   const [listen, setListen] = useState(false)
   const [size, setSize] = useState({ w: 1920, h: 1080 })
   const [drawn, setDrawn] = useState(false)
+  const [thumbs, setThumbs] = useState<Record<number, string>>({})
+  /** 「다시 연결」을 누른 수 — 바뀌면 연결을 통째로 새로 만든다 */
+  const [again, setAgain] = useState(0)
+  const seenEvents = useRef(new Set<string>())
   const link = useRef<DeskLink | null>(null)
   const view = useRef<MirrorView | null>(null)
   const frame = useRef<HTMLIFrameElement>(null)
@@ -120,22 +124,24 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
         prev.current = next
         setS(next); setSkew(Date.now() - next.now)
         for (const [t, warn] of changes(old, next)) note(t, warn)
+        for (const e of next.events ?? []) if (!seenEvents.current.has(e.id)) { seenEvents.current.add(e.id); if (old || Date.now() - next.now + e.at > Date.now() - 180_000) note(e.text, e.warn, e.at + Date.now() - next.now) }
       } else if (m.k === 'ack') {
         const w = pending.get(m.id)
         if (w) { window.clearTimeout(w.timer); pending.delete(m.id) }
         if (!m.ok && m.note) say(m.note)
-      } else if (m.k === 'log') note(m.text, m.tone === 'warn')
+      } else if (m.k === 'thumb') setThumbs((x) => ({ ...x, [m.id]: m.data }))
+      else if (m.k === 'log') note(m.text, m.tone === 'warn')
       else v.message(m)
     }
     const l = link.current = openDeskLink(code, {
       message, stream: (st) => v.stream(st), twin: setTwin,
       status: (st, r) => {
         setStatus(st); setRtt(r)
-        if (st !== was) { if (st === 'lost') note('부스와 연결이 끊겼어요', true); else if ((st === 'direct' || st === 'relay') && was !== 'direct' && was !== 'relay') note('부스에 연결됐어요'); was = st }
+        if (st !== was) { if (st === 'lost') note('부스와 연결이 끊겼어요', true); else if (st === 'off') note('부스에서 원격을 껐어요', true); else if (st === 'code') note('부스에서 코드를 바꿨어요', true); else if ((st === 'direct' || st === 'relay') && was !== 'direct' && was !== 'relay') note('부스에 연결됐어요'); was = st }
       },
     })
     return () => { l.close(); v.close(); link.current = null; pending.forEach((w) => window.clearTimeout(w.timer)); pending.clear() }
-  }, [code, note, say])
+  }, [code, note, say, again])
 
   const live = status === 'direct' || status === 'relay'
   const busy = !!s && !s.standby && (s.step === 'making' || s.step === 'result' || s.step === 'capture')
@@ -150,11 +156,13 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
   const start = useCallback((k: Kind) => guard(`start-${k}`, busy, () => cmd('start', { kind: k })), [guard, busy, cmd])
   const main = useCallback(() => {
     if (!s) return
-    if (s.standby) cmd('wake')
+    const r = s.result
+    if (s.ctl.cover) ctl({ cover: false })
+    else if (s.standby) cmd('wake')
     else if (s.step === 'capture') cmd('shoot')
     else if (s.step === 'making' && s.making?.waiting) cmd('reveal')
-    else if (s.step === 'result') cmd('toggle')
-  }, [s, cmd])
+    else if (s.step === 'result' && r) { const t = resultTurn(r); if (t === 'read') cmd('toggle'); else if (t === 'print') cmd('print'); else if (t === 'next') guard('next', true, () => cmd('lobby')) }
+  }, [s, cmd, ctl, guard])
 
   // ── 단축키 — 글 칸에 있을 때는 쉬고, 부스에 관리자 창이 떠 있으면 부스로 넘긴다
   useEffect(() => {
@@ -164,6 +172,8 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
       if (s?.admin && drive) { if (e.key.length === 1 || /^(Enter|Backspace|Tab|Escape|Arrow)/.test(e.key)) { e.preventDefault(); send({ k: 'key', key: e.key, code: e.code, shift: e.shiftKey }) } return }
       const k = e.code
       if (e.repeat) return
+      if (k === 'Escape' && help) { setHelp(false); return }
+      if (!live) { if (k === 'Space') e.preventDefault(); return }
       if (k === 'Space') { e.preventDefault(); main() }
       else if (k === 'ArrowRight') { e.preventDefault(); cmd('next') }
       else if (k === 'ArrowLeft') { e.preventDefault(); cmd('prev') }
@@ -173,16 +183,30 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
       else if (k === 'KeyM' && s) ctl({ mute: !s.ctl.mute })
       else if (k === 'KeyL' && s) ctl({ lock: !s.ctl.lock })
       else if (k === 'Slash') setHelp((v) => !v)
-      else if (k === 'Escape') setHelp(false)
+      else if (k === 'Escape' && s?.capture?.count != null) cmd('halt')
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [s, drive, send, main, cmd, start, guard, busy, ctl])
+  }, [s, drive, live, help, send, main, cmd, start, guard, busy, ctl])
 
   useMonitor(listen && live, s)
 
   const where = !s ? '' : s.standby ? '대기화면' : `${s.kind ? `${nameOf(s.kind)} · ` : ''}${STEP[s.step]}${s.result?.again ? '(다시 보기)' : ''}`
-  const problems = !s ? [] : [
+  /** 기본값이 아닌 것 — 위쪽 줄에 늘 보이고, 누르면 바로 되돌린다(검토 S5-09) */
+  const c = s?.ctl
+  const pills: [string, Partial<ShowCtl>, boolean?][] = !c ? [] : [
+    ...(c.cover ? [['화면 가림', { cover: false }, true] as [string, Partial<ShowCtl>, boolean]] : []),
+    ...(c.lock ? [['터치 잠김', { lock: false }, true] as [string, Partial<ShowCtl>, boolean]] : []),
+    ...(c.mute ? [['음소거', { mute: false }, true] as [string, Partial<ShowCtl>, boolean]] : []),
+    ...(c.note ? [['글 띄움', { note: '' }, true] as [string, Partial<ShowCtl>, boolean]] : []),
+    ...(!c.autoShoot ? [['찍기 기다림', { autoShoot: true }] as [string, Partial<ShowCtl>]] : []),
+    ...(!c.autoReveal ? [['공개 기다림', { autoReveal: true }] as [string, Partial<ShowCtl>]] : []),
+    ...(!c.autoPrint ? [['인쇄 기다림', { autoPrint: true }] as [string, Partial<ShowCtl>]] : []),
+    ...(!c.autoStandby ? [['대기화면 안 감', { autoStandby: true }] as [string, Partial<ShowCtl>]] : []),
+  ]
+  const dropped = s?.dropped ? Object.keys(s.dropped).map((k) => DROP_NAME[k as keyof ShowCtl] ?? k) : []
+  const shooting = !!s?.capture && (s.capture.count !== null || s.capture.checking)
+  const problems = !s || !live ? [] : [
     twin && '같은 코드로 열린 부스 화면이 둘이에요. 하나를 닫아 주세요.',
     s.voice.blocked && '부스 소리가 막혀 있어요. 부스 화면을 손으로 한 번 눌러야 풀려요.',
     s.capture?.camera === 'error' && `카메라: ${s.capture.error ?? '켜지지 않아요'}`,
@@ -195,12 +219,13 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
     <div className="rd" data-live={live || undefined}>
       <header className="rd-top">
         <span className="rd-link" data-state={status}>
-          {live ? <Wifi size={18} /> : status === 'lost' ? <WifiOff size={18} /> : <Loader2 size={18} className="rd-spin" />}
-          {status === 'direct' ? '연결됨' : status === 'relay' ? '연결됨(중계)' : status === 'lost' ? '끊김 · 다시 찾는 중' : status === 'searching' ? '부스를 찾는 중' : '접속 중'}
+          {live ? <Wifi size={18} /> : status === 'lost' || status === 'off' || status === 'code' ? <WifiOff size={18} /> : <Loader2 size={18} className="rd-spin" />}
+          {status === 'direct' ? '연결됨' : status === 'relay' ? '연결됨(중계)' : status === 'lost' ? '끊김 · 다시 찾는 중' : status === 'off' ? '부스에서 원격을 껐어요' : status === 'code' ? '부스 코드가 바뀌었어요' : status === 'searching' ? '부스를 찾는 중' : '접속 중'}
           {live && rtt !== null && <small>{rtt}ms</small>}
         </span>
         <b className="rd-where">{where}</b>
         {s && <span className="rd-time">{clock(now - skew - s.since)}</span>}
+        {live && pills.length > 0 && <div className="rd-pills">{pills.map(([t, back, hot]) => <button key={t} type="button" data-hot={hot || undefined} title="누르면 처음대로 되돌려요" aria-label={`${t} — 누르면 되돌려요`} onClick={() => ctl(back)}>{t}<X size={14} /></button>)}</div>}
         <span className="rd-grow" />
         {s && s.device.desks > 1 && <small>노트북 {s.device.desks}대</small>}
         <button type="button" className="rd-ghost" onClick={() => setHelp(true)}><Keyboard size={18} />단축키</button>
@@ -208,9 +233,9 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
       </header>
 
       <div className="rd-left">
-        <Screen frame={frame} size={size} drive={drive && live} send={send}>
+        <Screen frame={frame} size={size} drive={drive && live} send={send} mark={live && (c?.cover || c?.lock) ? `${[c.cover && '화면 가림', c.lock && '터치 잠김'].filter(Boolean).join(' · ')}` : null}>
           {!drawn && <p className="rd-wait">{status === 'searching' || status === 'joining' ? <>코드 {showCode(code)} 부스를 찾고 있어요<small>부스에서 로봇 쇼가 열려 있고 원격이 켜져 있어야 해요.</small></> : '화면을 받는 중이에요'}</p>}
-          {drawn && !live && <p className="rd-wait" data-over="">부스와 연결이 끊겼어요<small>부스는 저절로 계속 돌아가고, 연결되면 화면이 다시 나와요.</small></p>}
+          {drawn && !live && <p className="rd-wait" data-over="">{status === 'off' ? '부스에서 원격을 껐어요' : status === 'code' ? '부스 코드가 바뀌었어요' : '부스와 연결이 끊겼어요'}<small>이 화면은 끊기기 직전 모습이에요.</small></p>}
         </Screen>
         <div className="rd-bar">
           <button type="button" className="rd-ghost" aria-pressed={drive} onClick={() => setDrive(!drive)}><Hand size={18} />화면 직접 누르기 {drive ? '켬' : '끔'}</button>
@@ -218,8 +243,22 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
           <span className="rd-grow" />
           <span className="rd-said" title={s?.voice.text ?? ''}>{s?.voice.talking ? s.voice.text : ''}</span>
         </div>
+        {live && s?.panel && <div className="rd-dropped" role="alert"><p>부스 화면에 코드 창이 열려 있어요. 촬영에 잡힐 수 있어요.</p><button type="button" className="rd-btn" onClick={() => cmd('closePanel')}>창 닫기</button></div>}
         {problems.length > 0 && <ul className="rd-problems" role="alert">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-        <section className="rd-now" aria-label="지금 할 일">{s ? <Now s={s} cmd={cmd} main={main} armed={armed} guard={guard} /> : <p className="rd-idle">연결되면 여기에 지금 할 일이 나와요.</p>}</section>
+        {live && dropped.length > 0 && (
+          <div className="rd-dropped" role="alert">
+            <p>끊긴 동안 풀었어요: <b>{dropped.join(' · ')}</b></p>
+            <button type="button" className="rd-btn" onClick={() => cmd('restore', true)}>다시 켜기</button>
+            <button type="button" className="rd-btn" onClick={() => cmd('restore', false)}>그대로 두기</button>
+          </div>
+        )}
+        <section className="rd-now" aria-label="지금 할 일">{!live && s ? (
+          <div className="rd-acts">
+            <button type="button" className="rd-btn rd-big" data-tone="main" onClick={() => { setAgain((n) => n + 1); say('연결을 새로 만들고 있어요') }}><RefreshCw size={22} />다시 연결</button>
+            {status === 'code' ? <><p>부스에서 F2를 눌러 새 코드를 보고 다시 넣어 주세요.</p><button type="button" className="rd-btn" onClick={onLeave}>새 코드 넣기</button></>
+              : <p>{status === 'off' ? '부스에서 F2를 눌러 원격을 켜면 저절로 다시 붙어요.' : '저절로 다시 찾고 있어요. 20초가 지나도 그대로면 「다시 연결」을 눌러 주세요. 부스는 75초까지 공개 신호를 기다리고, 그 뒤에는 혼자 진행해요.'}</p>}
+          </div>
+        ) : s ? <Now s={s} cmd={cmd} main={main} ctl={ctl} armed={armed} guard={guard} /> : <p className="rd-idle">연결되면 여기에 지금 할 일이 나와요.</p>}</section>
       </div>
 
       <aside className="rd-right" data-off={!live || !s || undefined}>
@@ -234,7 +273,7 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
           </div>
         </Block>
 
-        <Block title="화면">
+        <Block title="화면 · 소리">
           <div className="rd-grid2">
             <button type="button" className="rd-btn" data-armed={armed === 'lobby' || undefined} onClick={() => guard('lobby', busy, () => cmd('lobby'))}><Home size={18} />{armed === 'lobby' ? '한 번 더' : '첫 화면으로'}<kbd>H</kbd></button>
             {s?.standby
@@ -243,29 +282,30 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
             <button type="button" className="rd-btn" data-tone={s?.ctl.cover ? 'warn' : undefined} aria-pressed={!!s?.ctl.cover} onClick={() => ctl({ cover: !s?.ctl.cover })}>{s?.ctl.cover ? <Eye size={18} /> : <EyeOff size={18} />}{s?.ctl.cover ? '가림 걷기' : '화면 가리기'}<kbd>B</kbd></button>
             <button type="button" className="rd-btn" data-tone={s?.ctl.lock ? 'warn' : undefined} aria-pressed={!!s?.ctl.lock} onClick={() => ctl({ lock: !s?.ctl.lock })}>{s?.ctl.lock ? <Lock size={18} /> : <LockOpen size={18} />}{s?.ctl.lock ? '부스 터치 잠김' : '부스 터치 잠그기'}<kbd>L</kbd></button>
           </div>
+          <button type="button" className="rd-btn rd-wide" data-tone={s?.ctl.mute ? 'warn' : undefined} aria-pressed={!!s?.ctl.mute} onClick={() => ctl({ mute: !s?.ctl.mute })}>{s?.ctl.mute ? <VolumeX size={18} /> : <Volume2 size={18} />}{s?.ctl.mute ? '소리 다시 켜기' : '모든 소리 끄기'}<kbd>M</kbd></button>
         </Block>
 
         <Block title="저절로 진행하기" hint="끄면 노트북에서 누를 때까지 기다려요">
-          <Switch label="얼굴이 잡히면 바로 찍기" on={s?.ctl.autoShoot ?? true} set={(v) => ctl({ autoShoot: v })} />
+          <Switch label="얼굴 · 손이 잡히면 바로 찍기" on={s?.ctl.autoShoot ?? true} set={(v) => ctl({ autoShoot: v })} />
           <Switch label="풀이가 다 되면 바로 공개" on={s?.ctl.autoReveal ?? true} set={(v) => ctl({ autoReveal: v })} />
           <Switch label="다 읽으면 바로 인쇄" on={s?.ctl.autoPrint ?? true} set={(v) => ctl({ autoPrint: v })} />
           <Switch label="손님이 없으면 대기화면" on={s?.ctl.autoStandby ?? true} set={(v) => ctl({ autoStandby: v })} />
         </Block>
 
-        <Block title="소리">
-          <Level icon={<Volume2 size={18} />} label="로봇 목소리" value={s?.ctl.voice ?? 1} max={1} set={(v) => ctl({ voice: v })} />
-          <Level icon={<Music size={18} />} label="배경음악" value={s?.ctl.bgm ?? 1} max={2} set={(v) => ctl({ bgm: v })} />
-          <button type="button" className="rd-btn rd-wide" data-tone={s?.ctl.mute ? 'warn' : undefined} aria-pressed={!!s?.ctl.mute} onClick={() => ctl({ mute: !s?.ctl.mute })}>{s?.ctl.mute ? <VolumeX size={18} /> : <Volume2 size={18} />}{s?.ctl.mute ? '소리 다시 켜기' : '모든 소리 끄기'}<kbd>M</kbd></button>
+        <Block title="소리 크기" hint={s?.ctl.mute ? '지금은 음소거 중이에요' : undefined}>
+          <Level icon={<Volume2 size={18} />} label="로봇 목소리" value={s?.ctl.voice ?? 1} off={s?.ctl.mute} set={(v) => ctl({ voice: v })} />
+          <Level icon={<Music size={18} />} label="배경음악" value={s?.ctl.bgm ?? 1} off={s?.ctl.mute} set={(v) => ctl({ bgm: v })} />
         </Block>
 
-        <Block title="로봇이 말하기" hint="읽던 중이면 그 말을 끊고 이 말을 해요">
-          <div className="rd-says">{SAY.map((x) => <button key={x.key} type="button" data-on={s?.voice.key === x.key || undefined} title={FLOW_LINES[x.key]} onClick={() => cmd('say', x.key)}>{x.label}</button>)}</div>
+        <Block title="로봇이 말하기" hint={shooting ? '찍는 중에는 쉬어요' : '읽던 중이면 그 말을 끊고 이 말을 해요'} fold>
+          <div className="rd-says">{SAY.map((x) => <button key={x.key} type="button" data-on={s?.voice.key === x.key || undefined} title={FLOW_LINES[x.key]} disabled={shooting} onClick={() => cmd('say', x.key)}>{x.label}</button>)}</div>
         </Block>
 
         <NoteBlock on={s?.ctl.note ?? ''} set={(note) => ctl({ note })} />
 
         <Block title="지난 결과 다시 보기" hint="부스 화면을 새로 열면 지워져요">
-          {s?.history.length ? <ul className="rd-past">{s.history.map((h) => <li key={h.id}><span><b>{nameOf(h.kind)}</b> {h.title}<small>{hhmmss(h.at + skew)}</small></span><button type="button" className="rd-btn" data-armed={armed === `past-${h.id}` || undefined} onClick={() => guard(`past-${h.id}`, busy, () => cmd('past', h.id))}>{armed === `past-${h.id}` ? '한 번 더' : '다시 보기'}</button></li>)}</ul> : <p className="rd-idle">아직 결과가 없어요.</p>}
+          {s?.history.length ? <ul className="rd-past">{s.history.map((h) => <li key={h.id}>{/* eslint-disable-next-line @next/next/no-img-element */}
+            {thumbs[h.id] && <img src={thumbs[h.id]} alt="" />}<span><b>{nameOf(h.kind)}</b> {h.title}<small>{hhmmss(h.at + skew)}</small></span><button type="button" className="rd-btn" data-armed={armed === `past-${h.id}` || undefined} onClick={() => guard(`past-${h.id}`, busy, () => cmd('past', h.id))}>{armed === `past-${h.id}` ? '한 번 더' : '다시 보기'}</button></li>)}</ul> : <p className="rd-idle">아직 결과가 없어요.</p>}
         </Block>
 
         <Block title="기록">
@@ -279,7 +319,7 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
         <div className="rd-help" role="dialog" aria-modal="true" aria-label="단축키" onClick={() => setHelp(false)}>
           <dl onClick={(e) => e.stopPropagation()}>
             <h2>단축키</h2>
-            {[['Space', '지금 할 일(찍기 · 결과 공개 · 멈춤과 재생)'], ['← →', '결과 앞 장 · 다음 장'], ['1 ~ 4', '관상 · 손금 · 아이돌 · 시대여행 시작'], ['H', '첫 화면으로'], ['B', '화면 가리기 · 걷기'], ['M', '모든 소리 끄기 · 켜기'], ['L', '부스 터치 잠그기 · 풀기'], ['?', '이 창']].map(([k, t]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{t}</dd></div>)}
+            {[['Space', '지금 할 일(주홍 단추)'], ['Esc', '셋 둘 하나 멈추기'], ['← →', '결과 앞 장 · 다음 장'], ['1 ~ 4', '관상 · 손금 · 아이돌 · 시대여행 시작'], ['H', '첫 화면으로'], ['B', '화면 가리기 · 걷기'], ['M', '모든 소리 끄기 · 켜기'], ['L', '부스 터치 잠그기 · 풀기'], ['?', '이 창']].map(([k, t]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{t}</dd></div>)}
             <p>체험 중에 화면을 바꾸는 단추와 단축키는 두 번 눌러야 움직여요.</p>
             <button type="button" className="rd-btn" data-tone="main" autoFocus onClick={() => setHelp(false)}>닫기</button>
           </dl>
@@ -293,12 +333,14 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
 function changes(a: ShowState | null, b: ShowState): [string, boolean?][] {
   if (!a) return []
   const out: [string, boolean?][] = []
+  if (a.device.born !== b.device.born) return [['부스 화면이 새로 열렸어요. 진행 방식은 고른 대로예요', true]]
+  if (b.panel && !a.panel) out.push(['부스에 코드 창이 열렸어요', true])
   if (a.standby !== b.standby) out.push([b.standby ? '대기화면으로 넘어갔어요' : '대기화면에서 깨어났어요'])
   if (!b.standby && (a.step !== b.step || a.kind !== b.kind)) out.push([b.step === 'lobby' ? '첫 화면' : `${nameOf(b.kind)} · ${STEP[b.step]}`])
   if (b.making?.error && a.making?.error !== b.making.error) out.push([`오류: ${b.making.error}`, true])
   if (b.making?.waiting && !a.making?.waiting) out.push(['풀이가 다 됐어요. 공개를 기다려요'])
   if (b.result?.played && a.result && !a.result.played) out.push(['결과를 끝까지 읽었어요'])
-  if (b.result && a.result && a.result.printing !== b.result.printing) { if (b.result.printing === 'sent') out.push(['인쇄를 보냈어요']); if (b.result.printing === 'failed') out.push([`인쇄 실패: ${b.result.printErr ?? ''}`, true]) }
+  if (b.result && a.result && a.result.printing !== b.result.printing) { if (b.result.printing === 'sent') out.push([`인쇄를 보냈어요 · ${b.result.prints}장째`]); if (b.result.printing === 'failed') out.push([`인쇄 실패: ${b.result.printErr ?? ''}`, true]) }
   if (b.capture?.camera === 'error' && a.capture?.camera !== 'error') out.push([`카메라 오류: ${b.capture.error ?? ''}`, true])
   if (b.voice.blocked && !a.voice.blocked) out.push(['부스 소리가 막혔어요', true])
   return out
@@ -319,10 +361,17 @@ function useMonitor(on: boolean, s: ShowState | null) {
   useEffect(() => { const a = audio.current; if (!a || !key) return; if (paused) a.pause(); else if (a.paused && a.currentTime > 0 && !a.ended) void a.play().catch(() => {}) }, [paused, key])
 }
 
+const DROP_NAME: Partial<Record<keyof ShowCtl, string>> = { cover: '화면 가리기', lock: '터치 잠금', mute: '모든 소리 끄기', note: '띄운 글' }
+
+/** 결과 화면에서 다음에 할 일 — 읽기 → 인쇄 → 다음 손님(검토 S5-10) */
+type Result = NonNullable<ShowState['result']>
+const resultTurn = (r: Result): 'read' | 'printing' | 'print' | 'next' => !r.played ? 'read' : r.printing === 'making' || r.printing === 'sending' ? 'printing' : !r.prints && !r.again ? 'print' : 'next'
+
 type Guard = (key: string, need: boolean, run: () => void) => void
 /** 지금 할 일 — 부스가 어느 단계냐에 따라 큰 단추가 바뀐다 */
-function Now({ s, cmd, main, armed, guard }: { s: ShowState; cmd: (name: string, arg?: unknown) => void; main: () => void; armed: string | null; guard: Guard }) {
+function Now({ s, cmd, main, ctl, armed, guard }: { s: ShowState; cmd: (name: string, arg?: unknown) => void; main: () => void; ctl: (patch: Partial<ShowCtl>) => void; armed: string | null; guard: Guard }) {
   const retake = <button type="button" className="rd-btn" data-armed={armed === 'retake' || undefined} onClick={() => guard('retake', true, () => cmd('retake'))}><RotateCcw size={18} />{armed === 'retake' ? '한 번 더' : '다시 찍기'}</button>
+  if (s.ctl.cover) return <div className="rd-acts"><button type="button" className="rd-btn rd-big" data-tone="main" onClick={() => ctl({ cover: false })}><Eye size={22} />가림 걷기<kbd>Space</kbd></button><p>손님에게는 로봇 얼굴만 보여요. 말 · 촬영 · 공개가 멈춰 있고, 걷으면 이어져요.{s.making?.waiting ? ' 풀이는 다 됐어요.' : ''}</p></div>
   if (s.standby) return <div className="rd-acts"><button type="button" className="rd-btn rd-big" data-tone="main" onClick={main}><Sun size={22} />대기화면 깨우기<kbd>Space</kbd></button><p>새로 온 사람이 카메라를 보면 로봇이 한 번 인사해요.</p></div>
   if (s.step === 'lobby') return <div className="rd-acts"><p>손님이 부스에서 고르거나, 오른쪽에서 체험을 시작하세요.</p></div>
   if (s.step === 'born') return <div className="rd-acts"><p>손님이 태어난 해를 고르고 있어요. 오른쪽 「태어난 해」에 넣어 대신 정할 수도 있어요.</p><button type="button" className="rd-btn" onClick={() => cmd('born', null)}>건너뛰고 찍기</button></div>
@@ -332,7 +381,8 @@ function Now({ s, cmd, main, armed, guard }: { s: ShowState; cmd: (name: string,
     return (
       <div className="rd-acts">
         <button type="button" className="rd-btn rd-big" data-tone="main" disabled={off} onClick={main}><Camera size={22} />{c?.checking ? '확인하는 중' : c?.count != null ? `${c.count || '찰칵'}` : '지금 찍기'}<kbd>Space</kbd></button>
-        <p data-good={c?.good || undefined}>{c?.camera === 'starting' ? '카메라를 켜는 중이에요' : c?.error ?? (c?.good && !s.ctl.autoShoot ? `${s.kind === 'palm' ? '손바닥이' : '얼굴이'} 잘 잡혔어요 · 누를 때까지 기다려요` : c?.face ?? `${s.kind === 'palm' ? '손바닥을' : '얼굴을'} 찾는 중이에요`)}</p>
+        {c?.count != null && <button type="button" className="rd-btn" onClick={() => cmd('halt')}><Square size={18} />세기 멈추기<kbd>Esc</kbd></button>}
+        <p data-good={c?.good || undefined}>{c?.camera === 'starting' ? '카메라를 켜는 중이에요' : c?.error ?? (c?.halted && c.count === null ? '세기를 멈췄어요 · 누르면 처음부터 다시 세요' : c?.good && !s.ctl.autoShoot ? `${s.kind === 'palm' ? '손바닥이' : '얼굴이'} 잘 잡혔어요 · 누를 때까지 기다려요` : c?.face ?? `${s.kind === 'palm' ? '손바닥을' : '얼굴을'} 찾는 중이에요`)}</p>
       </div>
     )
   }
@@ -351,23 +401,30 @@ function Now({ s, cmd, main, armed, guard }: { s: ShowState; cmd: (name: string,
   }
   const r = s.result
   if (!r) return null
+  const turn = resultTurn(r), busyPrint = r.printing === 'making' || r.printing === 'sending'
   return (
     <>
       <ol className="rd-slides">{r.slides.map((t, i) => <li key={`${t}-${i}`}><button type="button" aria-current={i === r.shown || undefined} onClick={() => cmd('slide', i)}>{t}</button></li>)}</ol>
       <div className="rd-acts">
         <button type="button" className="rd-btn" aria-label="앞 장" disabled={r.shown === 0} onClick={() => cmd('prev')}><ChevronLeft size={22} /></button>
-        <button type="button" className="rd-btn rd-big" data-tone="main" onClick={main}>{s.voice.talking ? <Pause size={22} /> : <Play size={22} />}{s.voice.talking ? '잠깐 멈추기' : s.voice.paused ? '이어서 읽기' : '읽기'}<kbd>Space</kbd></button>
+        {turn === 'read'
+          ? <button type="button" className="rd-btn rd-big" data-tone="main" onClick={main}>{s.voice.talking ? <Pause size={22} /> : <Play size={22} />}{s.voice.talking ? '잠깐 멈추기' : s.voice.paused ? '이어서 읽기' : '읽기'}<kbd>Space</kbd></button>
+          : turn === 'next'
+            ? <button type="button" className="rd-btn rd-big" data-tone="main" data-armed={armed === 'next' || undefined} onClick={main}><UserRoundPlus size={22} />{armed === 'next' ? '한 번 더' : '다음 손님 · 첫 화면'}<kbd>Space</kbd></button>
+            : <button type="button" className="rd-btn rd-big" data-tone="main" disabled={turn === 'printing'} onClick={main}><Printer size={22} />{turn === 'printing' ? '인쇄 중' : r.printing === 'failed' ? '다시 인쇄' : '인쇄'}<kbd>Space</kbd></button>}
         <button type="button" className="rd-btn" aria-label="다음 장" disabled={r.shown >= r.slides.length - 1} onClick={() => cmd('next')}><ChevronRight size={22} /></button>
+        {turn !== 'read' && <button type="button" className="rd-btn" onClick={() => cmd('toggle')}>{s.voice.talking ? <Pause size={18} /> : <Play size={18} />}{s.voice.talking ? '멈추기' : s.voice.paused ? '이어서' : '이 장 읽기'}</button>}
         <button type="button" className="rd-btn" onClick={() => cmd('replay')}><SkipBack size={18} />처음부터</button>
-        <button type="button" className="rd-btn" disabled={r.printing === 'making' || r.printing === 'sending'} onClick={() => cmd('print')}><Printer size={18} />{r.printing === 'making' || r.printing === 'sending' ? '인쇄 중' : '인쇄'}</button>
+        {turn !== 'print' && turn !== 'printing' && <button type="button" className="rd-btn" disabled={busyPrint || r.printing === 'sent'} title={r.prints ? `지금까지 ${r.prints}장 나갔어요` : undefined} onClick={() => cmd('print')}><Printer size={18} />{busyPrint ? '인쇄 중' : r.prints ? `한 장 더(지금 ${r.prints}장)` : '인쇄'}</button>}
         {!r.again && retake}
+        {turn === 'read' && !r.again && s.ctl.autoPrint && !r.prints && <p>다 읽으면 저절로 한 장 인쇄돼요.</p>}
       </div>
     </>
   )
 }
 
 /** 부스 화면 — 부스 크기 그대로 짓고 칸에 맞춰 줄인다. 위를 덮은 칸이 누름을 받아 부스 좌표로 보낸다 */
-function Screen({ frame, size, drive, send, children }: { frame: React.RefObject<HTMLIFrameElement | null>; size: { w: number; h: number }; drive: boolean; send: (m: DeskMsg) => void; children: ReactNode }) {
+function Screen({ frame, size, drive, send, mark, children }: { /** 가림 · 잠금 중 — 테두리와 함께 알린다 */ mark: string | null; frame: React.RefObject<HTMLIFrameElement | null>; size: { w: number; h: number }; drive: boolean; send: (m: DeskMsg) => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0.5)
   const [dots, setDots] = useState<{ id: number; x: number; y: number }[]>([])
@@ -405,31 +462,35 @@ function Screen({ frame, size, drive, send, children }: { frame: React.RefObject
   const ratio = useMemo(() => `${size.w} / ${size.h}`, [size])
   return (
     <div className="rd-screen" style={{ '--ratio': size.w / size.h } as React.CSSProperties}>
-      <div ref={box} className="rd-screen-box" style={{ aspectRatio: ratio }}>
+      <div ref={box} className="rd-screen-box" data-mark={mark ? '' : undefined} style={{ aspectRatio: ratio }}>
         <iframe ref={frame} title="부스 화면" tabIndex={-1} style={{ width: size.w, height: size.h, transform: `scale(${scale})` }} />
         <div className="rd-touch" data-drive={drive || undefined} onPointerDown={down} onPointerMove={move} onPointerUp={(e) => up(e, 'up')} onPointerCancel={(e) => up(e, 'cancel')} onContextMenu={(e) => e.preventDefault()}>
           {dots.map((d) => <i key={d.id} style={{ left: d.x, top: d.y }} />)}
         </div>
+        {mark && <b className="rd-mark">{mark}</b>}
         {children}
       </div>
     </div>
   )
 }
 
-function Block({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+/** fold — 접을 수 있는 묶음. 낮은 화면에서는 접힌 채로 시작한다 */
+function Block({ title, hint, fold, children }: { title: string; hint?: string; fold?: boolean; children: ReactNode }) {
+  const [tall] = useState(() => window.innerHeight >= 860)
+  if (fold) return <details className="rd-block" open={tall}><summary><h2>{title}{hint && <small>{hint}</small>}</h2></summary>{children}</details>
   return <section className="rd-block"><h2>{title}{hint && <small>{hint}</small>}</h2>{children}</section>
 }
 function Switch({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {
   return <button type="button" role="switch" aria-checked={on} className="rd-switch" onClick={() => set(!on)}><span>{label}</span><i /></button>
 }
 /** 크기 — 끄는 동안은 여기서만 움직이고 0.1초마다 부스로 */
-function Level({ icon, label, value, max, set }: { icon: ReactNode; label: string; value: number; max: number; set: (v: number) => void }) {
+function Level({ icon, label, value, off, set }: { icon: ReactNode; label: string; value: number; off?: boolean; set: (v: number) => void }) {
   const [mine, setMine] = useState<number | null>(null)
   const t = useRef(0)
   const v = mine ?? value
   return (
-    <label className="rd-level">{icon}<span>{label}</span>
-      <input type="range" min={0} max={max} step={0.05} value={v} onChange={(e) => { const x = Number(e.target.value); setMine(x); window.clearTimeout(t.current); t.current = window.setTimeout(() => { set(x); t.current = window.setTimeout(() => setMine(null), 800) }, 100) }} />
+    <label className="rd-level" data-off={off || undefined}>{icon}<span>{label}</span>
+      <input type="range" min={0} max={1} step={0.05} value={v} onChange={(e) => { const x = Number(e.target.value); setMine(x); window.clearTimeout(t.current); t.current = window.setTimeout(() => { set(x); t.current = window.setTimeout(() => setMine(null), 800) }, 100) }} />
       <output>{Math.round(v * 100)}%</output>
     </label>
   )
@@ -437,7 +498,7 @@ function Level({ icon, label, value, max, set }: { icon: ReactNode; label: strin
 function NoteBlock({ on, set }: { on: string; set: (v: string) => void }) {
   const [text, setText] = useState('')
   return (
-    <Block title="화면에 글 띄우기" hint="로봇 화면 아래쪽에 크게 나와요">
+    <Block title="화면에 글 띄우기" hint="로봇 화면에 크게 나와요" fold>
       <form className="rd-note" onSubmit={(e) => { e.preventDefault(); if (text.trim()) set(text.trim()) }}>
         <label className="rd-sr" htmlFor="rd-note">띄울 글</label>
         <input id="rd-note" value={text} maxLength={60} placeholder="예: 잠시 후 시작합니다" onChange={(e) => setText(e.target.value)} />

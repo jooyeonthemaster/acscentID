@@ -36,29 +36,121 @@ export interface ShowState {
   since: number
   now: number
   voice: { key: string | null; text: string | null; talking: boolean; paused: boolean; blocked: boolean }
-  capture: { camera: 'starting' | 'ready' | 'error'; error: string | null; source: string | null; face: string | null; good: boolean; count: number | null; checking: boolean } | null
+  capture: { camera: 'starting' | 'ready' | 'error'; error: string | null; source: string | null; face: string | null; good: boolean; count: number | null; checking: boolean; /** 세다가 멈췄다 */ halted?: boolean } | null
   making: { sec: number; error: string | null; waiting: boolean } | null
-  result: { title: string; slides: string[]; shown: number; played: boolean; printing: string; printErr: string | null; again: boolean } | null
+  result: { title: string; slides: string[]; shown: number; played: boolean; printing: string; printErr: string | null; again: boolean; /** 이 판에서 나간 장 수 */ prints: number } | null
   history: { id: number; kind: 'face' | 'palm' | 'idol' | 'later'; title: string; at: number }[]
   ctl: ShowCtl
-  device: { hidden: boolean; online: boolean; shell: boolean; version: string | null; w: number; h: number; desks: number }
+  /** 노트북이 끊긴 동안 풀린 것 — 다시 켤지 노트북에서 고른다 */
+  dropped: Partial<ShowCtl> | null
+  /** 부스에 코드 창이 떠 있나 */
+  panel: boolean
+  /** 부스에서 일어난 일 — 노트북이 기록에 옮긴다 */
+  events: ShowEvent[]
+  /** born = 이 부스 화면을 연 때 */
+  device: { born: number;  hidden: boolean; online: boolean; shell: boolean; version: string | null; w: number; h: number; desks: number }
 }
 
+export interface ShowEvent { id: string; at: number; text: string; warn?: boolean }
+
+/** 노트북이 조용해지고 이만큼 지나면 부스 앞을 막는 것(잠금 · 가림 · 음소거 · 글)을 푼다 */
+const FREE_MS = 20_000
+/** 신호를 기다리는 것(찍기 · 공개 · 인쇄 · 대기화면)은 더 오래 — 망이 잠깐 흔들린 사이 MC 말 도중에 결과가 공개되지 않게(검토 S5 의견) */
+const CUE_MS = 75_000
+/** 고른 진행 방식을 이어받는 시간 — 다음 날 붙은 노트북에 어제 것이 되살아나지 않게 */
+const KEEP_MS = 3 * 3600_000
+const SAVE_KEY = 'robot-show-remote-ctl'
+const CUES = ['autoShoot', 'autoReveal', 'autoPrint', 'autoStandby'] as const
+const BLOCKS = ['lock', 'cover', 'mute', 'note'] as const
+
+/** raw = 노트북에서 고른 것, shown = 지금 부스에 먹히는 것 */
 let raw: ShowCtl = CTL_DEFAULT
-let alive = false
 let shown: ShowCtl = CTL_DEFAULT
+let dropped: Partial<ShowCtl> | null = null
+/** 노트북이 붙어 있나 · 신호 기다림이 살아 있나(끊긴 뒤 75초까지) */
+let alive = false, cues = false
+let freeT = 0, cueT = 0, lastSeen = 0
 const listeners = new Set<() => void>()
-/** 노트북이 끊기면 기다림 · 잠금 · 가리기 · 음소거 · 글은 풀고(부스 혼자 돌아가게) 소리 크기만 둔다. 다시 붙으면 고른 대로 */
+const watchers = new Set<() => void>()
 const settle = () => {
-  shown = alive ? raw : { ...CTL_DEFAULT, voice: raw.voice, bgm: raw.bgm }
+  shown = cues ? raw : { ...raw, ...pick(CTL_DEFAULT, CUES) }
   listeners.forEach((f) => f())
 }
+const pick = <K extends keyof ShowCtl>(c: ShowCtl, keys: readonly K[]) => Object.fromEntries(keys.map((k) => [k, c[k]])) as Pick<ShowCtl, K>
+const save = (seen = Date.now()) => { try { window.sessionStorage.setItem(SAVE_KEY, JSON.stringify({ raw, dropped, seen })) } catch { /* 저장 못 하는 브라우저 */ } }
+
+/** 끊긴 지 20초 — 앞을 막던 것을 풀고, 다시 붙어도 저절로 켜지지 않게 「풀린 것」에만 남긴다(검토 S5-03) */
+const free = () => {
+  const off = Object.fromEntries(BLOCKS.filter((k) => raw[k] !== CTL_DEFAULT[k]).map((k) => [k, raw[k]])) as Partial<ShowCtl>
+  if (Object.keys(off).length) dropped = { ...dropped, ...off }
+  raw = { ...raw, ...pick(CTL_DEFAULT, BLOCKS) }
+  settle()
+}
+const freeCues = () => {
+  if (cues && CUES.some((k) => !raw[k])) pushEvent('노트북이 75초 넘게 끊겨 부스가 저절로 진행하기 시작했어요', true)
+  cues = false
+  settle()
+}
+const leave = (seen: number) => {
+  window.clearTimeout(freeT); window.clearTimeout(cueT)
+  const past = Date.now() - seen
+  freeT = window.setTimeout(free, Math.max(0, FREE_MS - past)); cueT = window.setTimeout(freeCues, Math.max(0, CUE_MS - past))
+}
+/** 원격을 켤 때 — 방금 새로고침한 부스면 고른 것을 이어받고, 노트북이 안 오면 위 시간대로 풀린다(검토 S5-04) */
+export function startCtl() {
+  try {
+    const s = JSON.parse(window.sessionStorage.getItem(SAVE_KEY) ?? 'null') as { raw: ShowCtl; dropped: Partial<ShowCtl> | null; seen: number } | null
+    if (s && Date.now() - s.seen < KEEP_MS) {
+      const past = Date.now() - s.seen
+      raw = { ...CTL_DEFAULT, ...s.raw }; dropped = s.dropped; lastSeen = s.seen; cues = past < CUE_MS
+      if (past >= FREE_MS) free(); else settle()
+      leave(s.seen)
+    }
+  } catch { /* 저장 못 하는 브라우저 */ }
+}
+/** 부스에서 원격을 껐다 — 바로 다 푼다 */
+export function stopCtl() {
+  window.clearTimeout(freeT); window.clearTimeout(cueT)
+  alive = cues = false; raw = CTL_DEFAULT; dropped = null
+  settle()
+}
 export const getCtl = () => shown
-export const setCtl = (patch: Partial<ShowCtl>) => { raw = { ...raw, ...patch }; settle() }
-export const setDeskAlive = (on: boolean) => { if (on !== alive) { alive = on; settle() } }
-export const resetCtl = () => { raw = CTL_DEFAULT; settle() }
+export const getDropped = () => dropped
+export const setCtl = (patch: Partial<ShowCtl>) => {
+  raw = { ...raw, ...patch }
+  // 손으로 다시 켠 것은 「풀린 것」에서 뺀다
+  if (dropped) { const left = Object.fromEntries(Object.entries(dropped).filter(([k]) => !(k in patch))); dropped = Object.keys(left).length ? left : null }
+  save(); settle()
+}
+/** 풀린 것을 다시 켜거나(true) 그대로 둔다 */
+export const restoreCtl = (again: boolean) => { const d = dropped; dropped = null; if (again && d) raw = { ...raw, ...d }; save(); settle() }
+/** 노트북이 붙거나(on) 떠났다. seen = 마지막으로 본 때 */
+export const setDeskAlive = (on: boolean, seen = Date.now()) => {
+  if (on) {
+    window.clearTimeout(freeT); window.clearTimeout(cueT)
+    if (alive) return
+    if (lastSeen && Date.now() - lastSeen > KEEP_MS) { raw = CTL_DEFAULT; dropped = null }
+    alive = cues = true; save(); settle()
+    return
+  }
+  if (!alive) return
+  alive = false; lastSeen = seen; save(seen); leave(seen)
+}
+/** 붙어 있는 동안 「마지막으로 본 때」를 적어 둔다 */
+export const beatCtl = () => { if (alive) save() }
 export const subscribeCtl = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f) } }
 export const useShowCtl = () => useSyncExternalStore(subscribeCtl, getCtl, () => CTL_DEFAULT)
+
+// ── 부스에서 일어난 일
+const events: ShowEvent[] = []
+export const readEvents = () => events
+export function pushEvent(text: string, warn?: boolean) {
+  events.push({ id: Math.random().toString(36).slice(2, 9), at: Date.now(), text, warn })
+  if (events.length > 10) events.shift()
+  watchers.forEach((f) => f())
+}
+/** 지난 결과의 작은 사진 — 상태와 따로 한 번씩만 보낸다 */
+export const thumbs = new Map<number, string>()
 
 // ── 할 수 있는 일
 /** 못 하는 때면 까닭을 글로 돌려준다 */
@@ -84,7 +176,6 @@ export function useShowActions(map: Record<string, ShowAction>) {
 
 // ── 지금 상태
 const report: Record<string, unknown> = {}
-const watchers = new Set<() => void>()
 export const readReport = () => report as Partial<ShowState>
 export const onReport = (f: () => void) => { watchers.add(f); return () => { watchers.delete(f) } }
 /** 값이 바뀔 때마다 알린다. 조각이 사라지면 비운다 */

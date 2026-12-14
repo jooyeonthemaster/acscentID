@@ -29,8 +29,10 @@ const ATTEMPT_TIMEOUT_MS = 55_000;
 const MIN_ATTEMPT_MS = 12_000; // 남은 시간이 이보다 짧으면 새 시도를 시작하지 않는다
 const MAX_ATTEMPTS = 3;
 const UPSTREAM_BACKOFF_MS = 1_500;
-/** 업스트림 오류·시간 초과·잘림 뒤에 쓰는 빠른 모델 — 해석 품질은 조금 낮아도 손님을 돌려보내지 않는다 */
-const FALLBACK_MODEL = 'google/gemini-2.5-flash';
+/** 업스트림 오류·시간 초과·잘림 뒤에 쓰는 빠른 모델 — 해석 품질은 조금 낮아도 손님을 돌려보내지 않는다.
+ *  2026-12-14: gemini-2.5-flash 가 OpenRouter 에서 없어져(404) 바꿨다. 이 프롬프트로 12번씩 시험 — 3.1-flash-lite 12/12 · 보통 11초 · 늦어도 17초,
+ *  3.5-flash-lite 는 JSON 깨짐 2번, 3.7-flash 는 최대 47초(첫 시도가 시간 초과되면 남는 시간은 37초) */
+const FALLBACK_MODEL = 'google/gemini-3.1-flash-lite';
 export const maxDuration = 120;
 
 /** 키오스크 화면·영수증이 쓰지 않는 블록은 빼고 짧게 받는다 — 외국어(특히 일·중)는 같은 분량이 토큰을 훨씬 많이 써서
@@ -273,7 +275,7 @@ export async function POST(request: NextRequest) {
 
     /** 외국어 해석에 섞인 한글 — 고칠 수 있는 건 고치고, 남은 문장만 짧은 호출로 그 언어로 고쳐 받는다.
      *  예전엔 한글이 남으면 전체를 다시 받느라 재시도 한 번을 써 버렸다(그 재시도가 실패하면 손님은 실패 화면) */
-    const fixHangul = async (analysis: SajuAnalysisResult['sajuAnalysis']) => {
+    const fixHangul = async (analysis: SajuAnalysisResult['sajuAnalysis'], modelId?: string) => {
       const leftovers: HangulLeftover[] = [];
       const fixed = fixHangulDeep(analysis, leftovers);
       if (!leftovers.length) return fixed;
@@ -284,7 +286,7 @@ export async function POST(request: NextRequest) {
       }
       const langName = traditional ? 'Traditional Chinese' : locale === 'zh' ? 'Simplified Chinese' : locale === 'ja' ? 'Japanese' : 'English';
       try {
-        const fixer = getModelWithConfig({ maxOutputTokens: 4096, temperature: 0.2 });
+        const fixer = getModelWithConfig({ maxOutputTokens: 4096, temperature: 0.2, model: modelId });
         const fixPrompt = `These ${langName} sentences accidentally contain Korean (Hangul) words. Rewrite each one fully in ${langName} with the same meaning, replacing every Hangul word with the ${langName} word (Chinese characters for saju terms are fine). Return ONLY JSON: {"items": ["...", ...]} in the same order and count.\n\n${JSON.stringify({ items: leftovers.map(l => l.text) })}`;
         const res = await withTimeout(fixer.generateContent({ contents: [{ role: 'user', parts: [{ text: fixPrompt }] }] }), budget, 'hangul fix timed out');
         const items = (JSON.parse(res.response.text().replace(/^```(?:json)?|```$/g, '').trim()) as { items?: unknown }).items;
@@ -313,7 +315,7 @@ export async function POST(request: NextRequest) {
       const attemptStarted = Date.now();
       try {
         const next = await attempt(text, modelId, Math.min(ATTEMPT_TIMEOUT_MS, left - 2_000));
-        if (locale !== 'ko') next.sajuAnalysis = await fixHangul(next.sajuAnalysis);
+        if (locale !== 'ko') next.sajuAnalysis = await fixHangul(next.sajuAnalysis, modelId);
         parsed = next;
       } catch (e) {
         lastError = e instanceof Error ? e.message : 'Unknown error';

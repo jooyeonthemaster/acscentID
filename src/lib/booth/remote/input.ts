@@ -73,7 +73,7 @@ const TOUCHES = ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseu
 export function lockTouches(locked: () => boolean): () => void {
   const stop = (e: Event) => {
     if (!e.isTrusted || !locked()) return
-    if ((e.target as Element | null)?.closest?.('[data-remote-skip]')) return
+    if ((e.target as Element | null)?.closest?.('[data-remote-own]')) return
     if (e instanceof KeyboardEvent && e.key === 'F2') return
     e.stopImmediatePropagation()
     if (e.cancelable) e.preventDefault()

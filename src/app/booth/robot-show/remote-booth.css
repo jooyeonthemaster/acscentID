@@ -6,16 +6,21 @@
 .rmb-box ol b { overflow-wrap: anywhere; }
 .rmb-code { margin: 16px 0 12px; font: 700 54px/1.1 ui-monospace, 'SF Mono', Consolas, monospace; white-space: nowrap; }
 .rmb-state { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 17px; color: #5c5c66; }
-.rmb-state[data-ok] { color: #14713b; font-weight: 600; }
+.rmb-on { display: flex; align-items: center; gap: 9px; margin: 18px 0 8px; font-size: 22px; font-weight: 600; color: #14713b; }
+.rmb-ask { display: block; width: min(560px, 100%); }
+.rmb-ask p { margin: 0; font-size: 18px; line-height: 1.6; word-break: keep-all; }
 .rmb-box figure { align-self: center; margin: 0; text-align: center; }
 .rmb-box figure img { display: block; width: 200px; height: 200px; }
 .rmb-box figcaption { font-size: 14px; color: #5c5c66; }
 .rmb-x { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 48px; height: 48px; border: 0; background: none; color: #5c5c66; cursor: pointer; }
 .rmb-foot { grid-column: 1 / -1; display: flex; gap: 10px; margin-top: 18px; padding-top: 18px; border-top: 1px solid #e3e3e8; }
 .rmb-foot button { display: inline-flex; align-items: center; gap: 7px; min-height: 50px; padding: 0 18px; border: 1px solid #c9c9d1; border-radius: 9px; background: #fff; color: inherit; font: 600 16px/1 inherit; font-family: inherit; cursor: pointer; }
+.rmb-foot button[data-armed] { border-color: #b3261e; background: #b3261e; color: #fff; }
 .rmb-foot button[data-go] { margin-left: auto; border-color: #1b1b1f; background: #1b1b1f; color: #fff; }
 
 .sh-cover { position: absolute; inset: 0; z-index: 80; background: #000; }
 /* 자막(아래 62px) · 결과 단추와 겹치지 않게 조금 위 가운데 */
 .sh-remote-note { position: fixed; left: 0; right: 0; bottom: 19vh; z-index: 2147482000; width: fit-content; max-width: 84vw; margin: 0 auto; padding: .55em 1.1em; border: 2px solid rgba(220, 180, 98, .8); border-radius: 12px; background: rgba(20, 12, 6, .94); color: #fbe9c3; font: 400 clamp(28px, 5.4vh, 60px)/1.35 'nh-gungseo', 'Gungsuh', '궁서', serif; text-align: center; word-break: keep-all; pointer-events: none; animation: sh-note .3s ease-out both; }
+/* 결과 화면에서는 위로 — 아래에는 풀이 글 · 단추가 있다(검토 S5-15) */
+.sh-remote-note[data-at='top'] { top: 1.2vh; bottom: auto; padding-block: .3em; font-size: clamp(22px, 4vh, 44px); }
 @keyframes sh-note { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
