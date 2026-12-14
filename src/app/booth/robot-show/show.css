@@ -122,7 +122,8 @@
 @keyframes sh-spot-on { 50% { transform: scale(1.25); } }
 .sh-nick { margin: 18px 0 0; display: grid; justify-items: center; gap: 2px; text-align: center; }
 .sh-nick small { font: 400 15px/1.2 var(--serif); color: #7d6a55; letter-spacing: .06em; }
-.sh-nick b { font: 400 34px/1.15 var(--gung); color: #6e1d12; letter-spacing: .02em; }
+/* 관상 별명은 유형 이름이라 길다(「위를 보는 달 입을 지닌 상」) — 한 줄에 들어가게 글자 수(--n)만큼 줄인다 */
+.sh-nick b { white-space: nowrap; font: 400 calc(34px * 11.8 / var(--n, 11.8))/1.15 var(--gung); color: #6e1d12; letter-spacing: .02em; }
 
 .sh-right { position: absolute; left: 456px; right: 56px; top: 88px; bottom: 24px; display: flex; flex-direction: column; }
 .sh-first { margin: 0 0 8px; padding: 6px 12px; border-left: 3px solid rgba(143, 42, 28, .5); font: 400 var(--fs, 16.5px)/1.5 var(--serif); font-style: italic; color: #4d3b2a; border-radius: 0 6px 6px 0; }

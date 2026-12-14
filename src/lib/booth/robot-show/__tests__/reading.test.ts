@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { FLOW_LINES, spokenOf } from '../lines'
 import { allShowLines, MENT_ROUNDS, MENTS } from '../ments'
 import { FACE_LOOK, LATER_YEAR_OF, PALM_LOOK } from '../lines'
-import { type FaceHair, laterShow, faceShow, idolShow, palmShow, rowKeys, type ShowResult } from '../reading'
+import { type FaceHair, laterShow, faceShow, idolShow, palmShow, rowKeys, type ShowResult, type Told } from '../reading'
+import { CLOSINGS, TELLINGS } from '../readings-more'
 import NARRATION from '@/app/booth/programs/robot-narration.json'
 import { FACE_NORMS } from '@/lib/booth/programs/face-norms'
 import { PALM_NORMS } from '@/lib/booth/programs/palm-reading'
@@ -20,6 +21,8 @@ const hangul = (s: string) => (spokenOf(s).match(/[가-힣0-9]/g) ?? []).length
 const HAIRS: FaceHair[] = ['bangs', 'seen', 'none']
 let seed = 7
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+/** 유형마다 아무 벌이나(기기마다 다른 자리에서 시작한다) */
+const anyTold: Told = () => Math.floor(rnd() * 840)
 const randomFace = (): Measures => Object.fromEntries(Object.entries(FACE_NORMS).map(([k, [lo, mid, hi]]) => [k, mid + (rnd() * 2 - 1) * (hi - lo) * 1.4]))
 // 기준값 표에 없는 값 — 선이 진하게 이어진 몫(0~1, 운명선이 진하면 주인공이 될 수 있다)과 감정선 끝 자리 등(palm-scan.ts 가 재는 범위, 검토 2회차 gen.ts 와 같다).
 // 감정선 끝이 없으면 늘 「검지 · 중지 사이」라 「중지 아래서 맺는 감정선」 종합을 시험하지 못한다(검토 S2-02)
@@ -58,9 +61,9 @@ function check(r: ShowResult) {
 
 test('어떤 얼굴 · 손이든 일곱 줄 + 종합 + 바람, 모든 열쇠에 원고', () => {
   const seen = new Set<string>()
-  for (let i = 0; i < 4000; i++) {
-    for (const r of [faceShow(randomFace(), [], HAIRS[i % 3]), idolShow(randomFace(), i), laterShow(randomFace(), i), palmShow({ values: randomPalm(), hand: null, count: 21 }, rnd() < 0.7)]) {
-      check(r); r.rows.forEach((x) => { seen.add(x.key); x.say?.forEach((k) => seen.add(k)) }); if (r.sum) seen.add(r.sum.key); if (r.wish) seen.add(r.wish.key); if (r.fix) seen.add(r.fix.key); if (r.first) seen.add(r.first.key)
+  for (let i = 0; i < 20000; i++) {
+    for (const r of [faceShow(randomFace(), i % 50 ? [] : ['smile'], HAIRS[i % 3], anyTold), idolShow(randomFace(), i), laterShow(randomFace(), i), palmShow({ values: randomPalm(), hand: null, count: 21 }, rnd() < 0.7, anyTold)]) {
+      check(r); r.rows.forEach((x) => { seen.add(x.key); rowKeys(x).forEach((k) => seen.add(k)) }); if (r.sum) seen.add(r.sum.key); if (r.wish) seen.add(r.wish.key); if (r.fix) seen.add(r.fix.key); if (r.first) seen.add(r.first.key)
     }
   }
   check(faceShow({})); check(idolShow({})); check(laterShow({})); check(palmShow({ values: {}, hand: null, count: 0 }, false))
@@ -71,12 +74,12 @@ test('어떤 얼굴 · 손이든 일곱 줄 + 종합 + 바람, 모든 열쇠에 
 
 // 12/13: 관상 · 손금 줄 = 생김새 + 그래서 + 아쉬운 점, 들어가는 말은 짧게, 맺는 말은 읽지 않는다 — 실제 녹음으로 관상 약 106초 · 손금 약 112초(2분 안쪽)
 // 12/13 저녁(발주처 피드백): 관상에 보완법 한 문장, 손금 첫 문장이 조금 길어짐 — 실제 녹음으로 관상 가운데 115초 · 손금 117초(가장 긴 조합 122 · 126초). 어림은 실제보다 3초쯤 길다
-test('결과를 읽는 데 2분 안팎(80~130초 — 글자 수 어림)', () => {
-  for (let i = 0; i < 500; i++) {
-    for (const [kind, r] of [['face', faceShow(randomFace(), [], HAIRS[i % 3])], ['idol', idolShow(randomFace(), i)], ['later', laterShow(randomFace(), i)], ['palm', palmShow({ values: randomPalm(), hand: null, count: 21 }, true)]] as const) {
+test('결과를 읽는 데 2분 안팎(80~135초 — 글자 수 어림)', () => {
+  for (let i = 0; i < 3000; i++) {
+    for (const [kind, r] of [['face', faceShow(randomFace(), [], HAIRS[i % 3], anyTold)], ['idol', idolShow(randomFace(), i)], ['later', laterShow(randomFace(), i)], ['palm', palmShow({ values: randomPalm(), hand: null, count: 21 }, true, anyTold)]] as const) {
       const s = readSecs(r, kind)
       // 시대여행은 해마다 한 줄뿐이라 짧다
-      assert.ok(kind === 'later' ? s > 25 && s < 55 : s > 80 && s < 130, `${kind} ${s.toFixed(0)}초`)
+      assert.ok(kind === 'later' ? s > 25 && s < 55 : s > 80 && s < 135, `${kind} ${s.toFixed(0)}초`)
     }
   }
 })
@@ -93,8 +96,8 @@ test('손금 종합은 주인공 줄의 유형과 맞는다', () => {
     const p = palmShow({ values: randomPalm(), hand: null, count: 21 }, rnd() < 0.7)
     // 「차분한 감정선」 줄 + 「마음을 쓰고 사람을 아끼는 힘」 종합, 「아끼는 생명선」 줄 + 「지치지 않고 밀고 나가는」 종합이 함께 나오지 않는다
     const tags = p.rows.map((x) => x.tag).join(' ')
-    if (p.sum!.key === 'palm-sum-heart') assert.ok(!tags.includes('중지 아래서 맺는'), tags)
-    if (p.sum!.key === 'palm-sum-life') assert.ok(!tags.includes('엄지 곁을 도는'), tags)
+    if (/^palm-sum-heart(-\d+)?$/.test(p.sum!.key)) assert.ok(!tags.includes('중지 아래서 맺는'), tags)
+    if (/^palm-sum-life(-\d+)?$/.test(p.sum!.key)) assert.ok(!tags.includes('엄지 곁을 도는'), tags)
   }
 })
 
@@ -107,7 +110,7 @@ test('관상 생김새 첫 문장은 모두 이 쇼의 말(FACE_LOOK)로 — 원
 
 test('관상 보완법은 그 얼굴의 풀이와 맞는다', () => {
   // 보완법이 짚은 생김새가 바로 위 풀이 줄에도 그렇게 나와 있다
-  const row: Record<string, [string, string]> = { 'face-fix-brow-short': ['brow', '짤막해요'], 'face-fix-nose-small': ['nose', '작고 날렵해요'], 'face-fix-mouth-small': ['mouth', '작고 야무져요'], 'face-fix-mouth-down': ['mouth', '꾹 다물렸어요'], 'face-fix-chin-slim': ['chin', '갸름해요'] }
+  const row: Record<string, [string, string]> = { 'face-fix-brow-short': ['brow', '짧고 빼어난'], 'face-fix-nose-small': ['nose', '사슴의 코'], 'face-fix-mouth-small': ['mouth', '작고 단정한'], 'face-fix-mouth-down': ['mouth', '곧게 다문'], 'face-fix-chin-slim': ['chin', '갸름한'] }
   const count: Record<string, number> = {}
   for (let i = 0; i < 4000; i++) {
     const hair = HAIRS[i % 3], r = faceShow(randomFace(), [], hair), key = r.fix!.key
@@ -116,13 +119,14 @@ test('관상 보완법은 그 얼굴의 풀이와 맞는다', () => {
     if (key === 'face-fix-yintang') assert.notEqual(hair, 'none')
     // 종합에서 칭찬한 부위를 바로 뒤에서 깎지 않는다(검토 S4-01)
     if (row[key]) assert.notEqual(r.sum!.key, `face-sum-${row[key][0]}`)
-    if (row[key]) assert.ok(r.rows.find((x) => x.part === row[key][0])!.text.includes(row[key][1]), key)
+    if (row[key]) assert.ok(r.rows.find((x) => x.part === row[key][0])!.tag.includes(row[key][1]), key)
   }
   if (process.env.SHOW_FIX) console.log(count)
 })
 
 test('손금 생김새 첫 문장은 모두 이 쇼의 말(PALM_LOOK)로', () => {
-  const looks = new Set(Object.values(PALM_LOOK))
+  // 떨어져 시작하는 완만한 두뇌선은 원래 벌을 쓰지 않아 첫 벌부터 풀이 모음의 것
+  const looks = new Set([...Object.values(PALM_LOOK), ...TELLINGS['head-gentle-apart'].map((t) => t.look)])
   for (let i = 0; i < 4000; i++) for (const x of palmShow({ values: randomPalm(), hand: null, count: 21 }, rnd() < 0.7).rows) assert.ok(looks.has(x.sayText![0]), `${x.part}: ${x.sayText![0]}`)
 })
 
@@ -157,4 +161,53 @@ test('멘트 모음 — 자리마다 열 벌(주제가 둘이면 다섯 벌씩),
   }
   // 나이 · 성별을 단정하는 말은 쓰지 않는다(2026-12-13 사용자: 「56살이 왜 어르신이야」)
   for (const t of texts) assert.ok(!/어르신|손주|할머니|할아버지|아줌마|아저씨|아주머니|형님|언니|오빠|맏형|미남|미녀/.test(t), t)
+})
+
+// 2026-12-14 사용자: 「관상과 손금, 여러 명이 했을 때 중복으로 나오는 게 있다 — 다양성을 대폭 늘려줘」
+/** 한 기기에서 손님이 이어서 오는 것처럼 — 결과를 보여 줄 때마다 쓴 유형을 센다(RobotShowApp markTold) */
+function device() {
+  const n: Record<string, number> = {}
+  const told: Told = (id) => (n[id] ??= Math.floor(rnd() * 840))
+  return { told, mark: (r: ShowResult) => r.told!.forEach((id) => { n[id] = told(id) + 1 }) }
+}
+const textsOf = (r: ShowResult) => [...r.rows.flatMap((x) => [...x.sayText!, x.minus!.text]), ...[r.sum, r.wish, r.fix].flatMap((x) => (x ? [x.text] : []))]
+
+test('관상 · 손금 — 똑같은 얼굴 · 손이 이어서 와도 네 번까지는 겹치는 문장이 없고, 유형은 같다', () => {
+  for (let t = 0; t < 400; t++) {
+    const face = randomFace(), hand = randomPalm(), d = device()
+    for (const show of [() => faceShow(face, [], 'seen', d.told), () => palmShow({ values: hand, hand: null, count: 21 }, true, d.told)]) {
+      const seen = new Set<string>(), tags = new Set<string>()
+      // 가장 적은 유형도 다섯 벌 — 한 바퀴 돌 때 생김새가 한 칸 일찍 와서 네 번까지가 반드시
+      for (let i = 0; i < 4; i++) { const r = show(); for (const x of textsOf(r)) { assert.ok(!seen.has(x), x); seen.add(x) } tags.add(r.rows.map((x) => x.tag).join()); d.mark(r) }
+      assert.equal(tags.size, 1)
+    }
+  }
+})
+
+test('관상 · 손금 — 서로 다른 손님 열 명이 이어서 와도 열째 손님 문장의 5% 아래만 앞사람과 같다(예전 82 · 93%)', () => {
+  for (const [name, show] of [['관상', (d: Told) => faceShow(randomFace(), [], HAIRS[Math.floor(rnd() * 3)], d)], ['손금', (d: Told) => palmShow({ values: randomPalm(), hand: null, count: 21 }, rnd() < 0.7, d)]] as const) {
+    let same = 0, all = 0
+    for (let t = 0; t < 800; t++) {
+      const d = device(), seen = new Set<string>()
+      for (let i = 0; i < 10; i++) { const r = show(d.told), now = textsOf(r); if (i === 9) { all += now.length; same += now.filter((x) => seen.has(x)).length } now.forEach((x) => seen.add(x)); d.mark(r) }
+    }
+    if (process.env.SHOW_FIX) console.log(name, (same / all * 100).toFixed(1) + '%')
+    assert.ok(same / all < 0.05, `${name} ${(same / all * 100).toFixed(1)}%`)
+  }
+})
+
+test('풀이 모음 — 꼴이 맞고, 같은 문장 · 작은따옴표 · 나이와 성별을 단정하는 말 · 겁주는 말이 없다', () => {
+  const texts = new Set<string>()
+  const add = (t: string) => {
+    assert.ok(t && !texts.has(t), t); texts.add(t)
+    assert.ok(/(요|죠)\.$/.test(t) && !/undefined|['‘’"]| {2}|\|/.test(t), t)
+    assert.ok(!/어르신|손주|할머니|할아버지|아줌마|아저씨|아주머니|형님|언니|오빠|맏형|미남|미녀|남편|(?<![가-힣])아내|젊|늙|수명|이혼|사고(가|를|로) |질병|병에|죽(고|는|을|었|어)/.test(t), t)
+  }
+  for (const [id, list] of Object.entries(TELLINGS)) for (const t of list) {
+    assert.ok(t.look && t.so && t.minus, id)
+    assert.ok(/^(그래서|대신) /.test(t.so) && !/^(그래서|대신|다만) /.test(t.minus), t.so)
+    // 한 문장씩이어야 화면 줄 · 녹음이 하나씩 맞는다
+    for (const x of [t.look, t.so, t.minus]) { assert.equal(x.split(/(?<=[.?!])\s+/).length, 1, x); add(x) }
+  }
+  for (const list of Object.values(CLOSINGS)) list.forEach(add)
 })

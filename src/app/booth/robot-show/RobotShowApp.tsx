@@ -136,10 +136,25 @@ function turnOf(kind: ShowKind): number {
   try { const n = Number(JSON.parse(window.localStorage.getItem(TOLD_KEY) ?? '{}')[kind]); if (n > (toldMemory[kind] ?? 0)) toldMemory[kind] = n } catch { /* 저장 못 하는 브라우저 */ }
   return (toldMemory[kind] ??= START)
 }
-function markTold(kind: ShowKind) {
-  if (kind !== 'idol' && kind !== 'later') return
-  toldMemory[kind] = turnOf(kind) + 1
-  try { window.localStorage.setItem(TOLD_KEY, JSON.stringify({ idol: turnOf('idol'), later: turnOf('later') })) } catch { /* 저장 못 하는 브라우저 */ }
+/** 관상 · 손금 — 유형마다 이 기기에서 몇 번 말했나(reading.ts Told). 처음 쓰는 유형은 아무 벌에서나 시작한다 — 기기 여러 대에서 봐도 첫 손님 글이 서로 다르게 */
+const TYPES_KEY = 'robot-show-told'
+let typesTold: Record<string, number> | null = null
+function toldOf(id: string): number {
+  if (!typesTold) { try { typesTold = JSON.parse(window.localStorage.getItem(TYPES_KEY) ?? '{}') as Record<string, number> } catch { /* 저장 못 하는 브라우저 */ } }
+  typesTold ??= {}
+  const n = typesTold[id]
+  return Number.isInteger(n) && n >= 0 ? n : (typesTold[id] = Math.floor(Math.random() * 840))
+}
+function markTold(result: ShowResult) {
+  try {
+    if (result.told) {
+      for (const id of result.told) { const n = toldOf(id); typesTold![id] = n + 1 }
+      window.localStorage.setItem(TYPES_KEY, JSON.stringify(typesTold))
+      return
+    }
+    toldMemory[result.kind] = turnOf(result.kind) + 1
+    window.localStorage.setItem(TOLD_KEY, JSON.stringify({ idol: turnOf('idol'), later: turnOf('later') }))
+  } catch { /* 저장 못 하는 브라우저 */ }
 }
 
 type Step = 'lobby' | 'born' | 'capture' | 'making' | 'result'
@@ -515,7 +530,7 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
           <Making
             kind={kind} shot={shot} demo={demo} voice={voice} onError={setMakingError} born={born}
             onDone={(r, imgs, a) => {
-              setMakingError(false); setRetakes(0); markTold(kind); setResult(r); setAiImages(imgs); setArt(a ?? null); setStep('result')
+              setMakingError(false); setRetakes(0); markTold(r); setResult(r); setAiImages(imgs); setArt(a ?? null); setStep('result')
               const id = Date.now()
               thumbs.set(id, thumb((a ?? shot).canvas))
               for (const old of [...thumbs.keys()].slice(0, -8)) thumbs.delete(old)
@@ -823,8 +838,8 @@ function Making({ kind, shot, demo, voice, onDone, onRetake, onHome, onError, bo
       if (alive) { firstAt = Date.now(); say([`${kind}-making`]) }
     }, 100)
     const values = shot.face?.measure.values ?? {}
-    const result = kind === 'face' ? faceShow(values, shot.face?.measure.problems ?? [], shot.face?.hair)
-      : kind === 'palm' ? palmShow(shot.palm!.measure, Boolean(shot.palm!.lines.find((l) => l.id === 'fate')?.present))
+    const result = kind === 'face' ? faceShow(values, shot.face?.measure.problems ?? [], shot.face?.hair, toldOf)
+      : kind === 'palm' ? palmShow(shot.palm!.measure, Boolean(shot.palm!.lines.find((l) => l.id === 'fate')?.present), toldOf)
         : kind === 'idol' ? idolShow(values, turnOf('idol')) : laterShow(values, turnOf('later'))
     const started = Date.now()
     const hold = (ms: number) => new Promise((r) => window.setTimeout(r, Math.max(0, ms - (Date.now() - started))))
@@ -1185,7 +1200,7 @@ function ResultSheet({ kind, result, shot, portrait, images, voice, born, again,
             {images?.[0] && <figcaption>AI가 상상해 만든 사진이에요</figcaption>}
           </figure>
         )}
-        {result.title && <p className="sh-nick"><small>종합</small><b>「{result.title}」</b></p>}
+        {result.title && <p className="sh-nick"><small>종합</small><b style={{ '--n': Math.max(11.8, result.title.length) } as CSSProperties}>「{result.title}」</b></p>}
         <small className="sh-fine">재미로 보는 풀이예요 · 사진은 저장하지 않아요</small>
       </section>
       <section className="sh-right">

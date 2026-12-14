@@ -5,6 +5,7 @@
 import { sayKey } from '@/app/booth/programs/robot-say'
 import { FACE_FIX, FACE_HERO, FACE_LOOK, FIRST, FLOW_LINES, IDOL_PARTS, IDOL_SUM, IDOL_WISH, LATER_PARTS, PALM_HERO, PALM_LOOK } from './lines'
 import { MORE_LINES, type MoreLine } from './lines-more'
+import { CLOSINGS, TELLINGS } from './readings-more'
 
 /** 한 줄 = 꼬리표|글 */
 const tagged = (s: string): MoreLine[] => s.trim().split('\n').map((l) => { const [tag, text] = l.trim().split('|'); return { tag, text } })
@@ -498,6 +499,8 @@ export function allShowLines(): Record<string, string> {
   for (const [k, v] of Object.entries(FACE_HERO)) { out[`face-sum-${k}`] = v.sum; out[`face-wish-${k}`] = v.wish }
   for (const [k, v] of Object.entries(FACE_FIX)) out[`face-fix-${k}`] = v
   for (const [k, v] of Object.entries(PALM_HERO)) { out[`palm-sum-${k}`] = v.sum; out[`palm-wish-${k}`] = v.wish }
+  for (const list of Object.values(TELLINGS)) for (const t of list) for (const text of [t.look, t.so, t.minus]) out[sayKey(text)] = text
+  for (const [k, list] of Object.entries(CLOSINGS)) list.forEach((text, i) => { out[`${k}-${i + 2}`] = text })
   for (const list of Object.values(MENTS)) for (const m of list) out[m.key] = m.text
   return out
 }

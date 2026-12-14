@@ -13,6 +13,7 @@ import {
   FACE_FIX, FACE_HERO, FACE_LOOK, type FaceFixKey, PALM_HERO, IDOL_PART_NAME, LATER_PART_NAME, PALM_LOOK, type PalmHeroKey,
 } from './lines'
 import { MENT_ROUNDS, MENTS } from './ments'
+import { CLOSINGS, PALM_TITLE, TELLINGS } from './readings-more'
 
 export type ShowKind = 'face' | 'palm' | 'idol' | 'later'
 /** 아이돌 AI 사진 콘셉트 — idol-makeup 의 concept 선택지 id */
@@ -45,6 +46,8 @@ export interface ShowResult {
   wish?: { key: string; text: string }
   /** 관상 — 풀이에 맞춘 보완법 한 문장(새해 바람 다음, 2026-12-13 발주처) */
   fix?: { key: string; text: string }
+  /** 관상 · 손금 — 이 결과가 쓴 유형 열쇠들. 결과를 보여 주면 이것마다 한 번씩 센다(Told) */
+  told?: string[]
   /** 아이돌 — AI 사진 선택지(catalog 의 groups) */
   choices?: Record<string, string>
 }
@@ -77,6 +80,22 @@ const at = (slot: string, turn: number) => (turn * SPIN[slot][0] + SPIN[slot][1]
 function mentOf(slot: string, turn: number, ...keys: string[]) {
   const i = at(slot, turn), per = MENT_ROUNDS / keys.length
   return MENTS[keys[Math.floor(i / per)]][i % per]
+}
+// ───────── 관상 · 손금 풀이 고르기 ─────────
+/** 이 기기에서 그 유형을 지금까지 몇 번 말했나 — 같은 유형의 손님이 이어서 와도 앞사람과 다른 벌을 듣는다(2026-12-14 사용자: 「여러 명이 했을 때 중복으로 나온다」).
+ *  판마다 세는 아이돌과 달리 유형마다 센다 — 유형이 같을 때만 겹치므로, 같은 유형이 벌 수만큼 이어서 와야 처음 것이 다시 나온다 */
+export type Told = (id: string) => number
+const NEVER: Told = () => 0
+/** 풀이 한 벌 — 한 바퀴 돌 때마다 생김새 문장만 한 칸씩 밀려 짝이 바뀐다(생김새는 유형이 같으면 어느 벌과도 맞다) */
+export function tellingOf(id: string, first: { look: string; so: string; minus: string } | null, n: number) {
+  const list = [...(first ? [first] : []), ...(TELLINGS[id] ?? [])], k = list.length
+  const i = n % k, lap = Math.floor(n / k)
+  return { look: list[(i + lap) % k].look, so: list[i].so, minus: list[i].minus }
+}
+/** 종합 · 새해 바람 · 보완법 한 벌 — 첫째 벌 열쇠는 그대로, 둘째부터 <열쇠>-2 … */
+export function closingOf(key: string, first: string | undefined, n: number, shift = 0) {
+  const list = [...(first ? [{ key, text: first }] : []), ...(CLOSINGS[key] ?? []).map((text, i) => ({ key: `${key}-${i + 2}`, text }))]
+  return list[(n + Math.floor(n / list.length) * shift) % list.length]
 }
 const row = (part: string, name: string, type: string, m: { key: string; text: string; tag?: string }): ShowRow => ({ part, name, type, tag: m.tag!, text: m.text, key: m.key })
 
@@ -113,8 +132,10 @@ const CHIN_FALLBACK: Pick<Verdict, 'label' | 'reading' | 'minus'> & { type?: und
 const tagOf = (v: Pick<Verdict, 'type' | 'label' | 'short'>) => (v.type ? `${v.type.hanja} ${v.type.ko}` : `${v.short ? `${v.short} ` : ''}${v.label}`)
 /** 원래 풀이 문단 → 한 줄(생김새 「눈이 ~해요.」 + 「그래서 ~해요.」 + 아쉬운 점). 문장은 원래 로봇판 결과 책과 같아 녹음도 같다.
  *  2026-12-13 사용자: 「그래서」로 바로 시작하면 부자연스럽다 — 「눈이 ~해요. 그래서 ~해요.」 꼴로. 가운데 법칙 풀이 문장(「턱은 말년의 터전…」)은 뺀다 */
+/** 원래 벌을 쓰지 않는 유형 — 떨어져 시작하는 완만한 두뇌선(원래 아쉬운 점 「결정이 늦어질 때가 있어요」가 근거 칸의 「결정을 빨리 내리는 편」과 어긋난다) */
+const NO_FIRST = new Set(['head-gentle-apart'])
 type Basis = { why?: string[]; classic?: { text: string; ko?: string; src: string } }
-function bookRow(prog: 'face' | 'palm', part: string, name: string, tag: string, reading: string, minus?: string, basis: Basis = {}): ShowRow {
+function bookRow(prog: 'face' | 'palm', id: string, n: number, part: string, name: string, tag: string, reading: string, minus?: string, basis: Basis = {}): ShowRow {
   const said = readOf(reading)
   const all = said.filter((t) => !t.startsWith('다만'))
   const so = all.filter((t) => t.startsWith('그래서'))
@@ -125,19 +146,28 @@ function bookRow(prog: 'face' | 'palm', part: string, name: string, tag: string,
   const law = sentencesOf(reading).filter((t) => !main.includes(t) && !t.startsWith('다만') && t !== but).join(' ') || undefined
   // 첫 문장(생김새)은 눈에 그려지는 말로 바꿔 보여 주고 읽는다(FACE_LOOK · PALM_LOOK, 2026-12-13 사용자 · 발주처)
   main[0] = (prog === 'face' ? FACE_LOOK : PALM_LOOK)[main[0]] ?? main[0]
+  // 유형(법칙 · 잰 값 · 옛 책)은 그대로 두고, 말하는 문장만 여러 벌 가운데 하나로(readings-more.ts)
+  const t = tellingOf(id, NO_FIRST.has(id) ? null : { look: main[0], so: main[1], minus: but! }, n)
+  main.splice(0, 2, t.look, t.so)
   return {
-    part, name, type: tag, tag, text: main.join(' '), key: `${prog}-${part}`, say: main.map(sayKey), sayText: main, minus: but ? { key: sayKey(but), text: but } : undefined,
+    part, name, type: tag, tag, text: main.join(' '), key: `${prog}-${part}`, say: main.map(sayKey), sayText: main, minus: { key: sayKey(t.minus), text: t.minus },
     law, why: basis.why?.filter(Boolean), classic: basis.classic,
   }
 }
-const faceRow = (part: string, name: string, tag: string, reading: string, minus?: string, basis?: Basis) => bookRow('face', part, name, tag, reading, minus, basis)
-export function faceRowsOf(r: FaceReport): ShowRow[] {
-  const verdict: Record<string, (Pick<Verdict, 'type' | 'label' | 'short' | 'reading' | 'minus'> & Basis) | null> = { brow: r.offices.brow, yintang: r.yintang, eye: r.offices.eye, nose: r.offices.nose, mouth: r.offices.mouth, chin: r.chin }
-  return FACE_ROWS.flatMap(([part, name]) => {
-    if (part === 'shape') return [faceRow(part, name, `${r.shape.zi} ${r.shape.ko}`, r.shape.reading, r.shape.minus, r.shape)]
-    const v = verdict[part] ?? (part === 'chin' ? CHIN_FALLBACK : null)
-    return v ? [faceRow(part, name, tagOf(v), v.reading, v.minus, v as Basis)] : []
+type FaceVerdict = Pick<Verdict, 'type' | 'label' | 'short' | 'reading' | 'minus'> & Basis
+/** 관상 유형 열쇠(readings-more.ts TELLINGS) — 얼굴형은 글자, 턱은 이름, 나머지는 한자 유형(없으면 짧은 한자) */
+const faceId = (part: string, v: Pick<FaceVerdict, 'type' | 'label' | 'short'>) => `${part}-${part === 'chin' ? v.label : v.type?.hanja ?? v.short}`
+export function faceRowsOf(r: FaceReport, told: Told = NEVER): { rows: ShowRow[]; ids: string[] } {
+  const verdict: Record<string, FaceVerdict | null> = { brow: r.offices.brow, eye: r.offices.eye, nose: r.offices.nose, mouth: r.offices.mouth, chin: r.chin ?? CHIN_FALLBACK }
+  const ids: string[] = []
+  const rows = FACE_ROWS.flatMap(([part, name]) => {
+    const v = verdict[part]
+    if (part !== 'shape' && !v) return []
+    const id = part === 'shape' ? `shape-${r.shape.zi}` : faceId(part, v!)
+    ids.push(id)
+    return [part === 'shape' ? bookRow('face', id, told(id), part, name, `${r.shape.zi} ${r.shape.ko}`, r.shape.reading, r.shape.minus, r.shape) : bookRow('face', id, told(id), part, name, tagOf(v!), v!.reading, v!.minus, v!)]
   })
+  return { rows, ids }
 }
 /** 이마 · 머리 — 사진의 머리카락 분할로(face-scan.ts). bangs 앞머리가 이마를 덮었다 · seen 이마가 드러났다 · none 머리털 선을 못 찾았다(민머리 · 모자) */
 export type FaceHair = 'bangs' | 'seen' | 'none'
@@ -154,31 +184,42 @@ function faceFixOf(r: FaceReport, v: Measures, hero: keyof typeof FACE_HERO, hai
   if (r.chin?.weak) cands.push(['chin-slim', far('jawCheek')])
   return cands.length ? cands.reduce((a, c) => (c[1] > a[1] ? c : a))[0] : `hero-${hero}`
 }
-export function faceShow(v: Measures, problems: string[] = [], hair: FaceHair = v.upper != null ? 'seen' : 'none'): ShowResult {
+export function faceShow(v: Measures, problems: string[] = [], hair: FaceHair = v.upper != null ? 'seen' : 'none', told: Told = NEVER): ShowResult {
   // 궁(宮)은 손님이 고르는 것이라 이 쇼에서는 쓰지 않는다(아무거나 넣어 둔다)
   const r = faceReportOf({ measure: { values: v, problems } as Parameters<typeof faceReportOf>[0]['measure'], palace: PALACES[0].id })
   const hero = r.hero.office === 'ear' ? 'eye' : r.hero.office
   const h = FACE_HERO[hero]
   const fix = faceFixOf(r, v, hero, hair)
-  return { kind: 'face', rows: faceRowsOf(r), title: h.name, sum: { key: `face-sum-${hero}`, text: h.sum }, wish: { key: `face-wish-${hero}`, text: h.wish }, fix: { key: `face-fix-${fix}`, text: FACE_FIX[fix] } }
+  const { rows, ids } = faceRowsOf(r, told)
+  const sumId = `face-sum-${hero}`, wishId = `face-wish-${hero}`, fixId = `face-fix-${fix}`
+  // 별명은 주인공 관의 유형으로(「봉황의 눈을 지닌 상」) — 관 이름 넷(감찰관이 맑은 상 …)만으로는 여럿이 볼 때 금방 겹친다
+  const ko = r.offices[hero].type?.ko
+  const title = ko ? `${ko}${(ko.charCodeAt(ko.length - 1) - 0xac00) % 28 ? '을' : '를'} 지닌 상` : h.name
+  return { kind: 'face', rows, title, sum: closingOf(sumId, h.sum, told(sumId)), wish: closingOf(wishId, h.wish, told(wishId), 1), fix: closingOf(fixId, FACE_FIX[fix], told(fixId)), told: [...ids, sumId, wishId, fixId] }
 }
 
 // ───────── 손금 ─────────
 // 2026-12-12 검토 S1-28(「전부 차분하게」) — 관상처럼 원래 손금 풀이(palm-reading.ts)를 그대로 쓴다. 한 줄 = 생김새 + 「그래서」 + 아쉬운 점.
 // 줄 차례(사진 번호 자리 part 는 그대로): 손 모양 · 엄지 · 생명선 · 두뇌선 · 감정선 · 운명선 · 새끼손가락. 종합은 원래처럼 가장 뚜렷한 손금으로.
 const PALM_ROWS: [part: string, name: string][] = [['shape', '손 모양'], ['thumb', '엄지'], ['life', '생명선'], ['head', '두뇌선'], ['heart', '감정선'], ['fate', '운명선'], ['pinky', '새끼손가락']]
-export function palmShow(measure: Pick<PalmMeasure, 'values' | 'hand' | 'count'>, fatePresent: boolean): ShowResult {
+export function palmShow(measure: Pick<PalmMeasure, 'values' | 'hand' | 'count'>, fatePresent: boolean, told: Told = NEVER): ShowResult {
   const r = palmReportOf(measure, fatePresent)
   const of: Record<string, PalmVerdict | HandShape> = { shape: r.shape, thumb: r.fingers.thumb, life: r.lines.life, head: r.lines.head, heart: r.lines.heart, fate: r.lines.fate, pinky: r.fingers.little }
+  const ids: string[] = []
   const rows = PALM_ROWS.map(([part, name]) => {
     const v = of[part]
     const tag = 'element' in v ? `${v.hanja} ${v.ko}` : v.type
-    return bookRow('palm', part, name, tag, v.reading, v.minus, v)
+    // 완만한 두뇌선은 생명선과 붙어 시작하나로 한 번 더 나눈다(palm-reading.ts headOf 와 같은 문턱)
+    const id = v.key === 'head-gentle' ? `head-gentle-${(measure.values.joined ?? 0) >= 0.06 ? 'joined' : 'apart'}` : v.key
+    ids.push(id)
+    return bookRow('palm', id, told(id), part, name, tag, v.reading, v.minus, v)
   })
   // 주인공 줄의 유형이 「차분한 감정선」 · 「아끼는 생명선」이면 그 유형의 종합(검토 S2-02 — 줄 풀이와 반대로 들리지 않게)
-  const hk: PalmHeroKey = r.hero.key === 'heart-saturn' || r.hero.key === 'life-close' ? r.hero.key : r.hero.line
-  const h = PALM_HERO[hk]
-  return { kind: 'palm', rows, title: h.name, sum: { key: `palm-sum-${hk}`, text: h.sum }, wish: { key: `palm-wish-${hk}`, text: h.wish } }
+  // 두뇌선은 곧은 선(셈) · 기운 선(상상)도 따로 말한다 — 종합의 절반이 두뇌선이다
+  const own = ['heart-saturn', 'life-close', 'head-straight', 'head-moon'].includes(r.hero.key) ? r.hero.key : r.hero.line
+  const h = PALM_HERO[own as PalmHeroKey] as (typeof PALM_HERO)[PalmHeroKey] | undefined
+  const sumId = `palm-sum-${own}`, wishId = `palm-wish-${own}`
+  return { kind: 'palm', rows, title: PALM_TITLE[r.hero.key] ?? PALM_HERO[r.hero.line].name, sum: closingOf(sumId, h?.sum, told(sumId)), wish: closingOf(wishId, h?.wish, told(wishId), 1), told: [...ids, sumId, wishId] }
 }
 
 // ───────── 아이돌 ─────────
