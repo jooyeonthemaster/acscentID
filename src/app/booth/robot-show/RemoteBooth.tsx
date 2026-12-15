@@ -6,9 +6,11 @@
 //   출연자 · 손님이 화면을 만지다 코드가 촬영되지 않게(검토 S5-05 · 06 · 07): 길게 누르기는 노트북이 붙어 있거나 잠가 두면 먹지 않고,
 //   처음 켤 때는 코드 없이 먼저 묻고, 창은 저절로 닫히며, 노트북이 붙은 뒤에는 코드를 가린다. 코드는 하루짜리다.
 //   노트북이 붙어 있어도 부스 화면에는 아무 표시도 하지 않는다(촬영 화면이라).
+//   2026-12-15 사용자 「왼쪽 위 눌러서 코드 보는 게 작동 안 하는 것 같다 — 관리자 창에 코드가 뜨게」 → 관리자 창 홈의 「원격 조종」 칸(RemoteAdminPanel)에서도
+//   켜기 · 코드 · QR · 코드 바꾸기 · 끄기. 관리자 창은 비밀번호를 거치니 코드를 가리지 않는다.
 import { Check, Laptop, Power, RefreshCw, X } from 'lucide-react'
 import QRCode from 'qrcode'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { lockTouches, playInput } from '@/lib/booth/remote/input'
@@ -51,6 +53,64 @@ function load(): Saved | null {
 const store = (s: Saved) => { try { window.localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* 저장 못 하는 브라우저 — 이번 화면에서만 */ } }
 /** 노트북에서 여는 주소 — 로봇 쇼 전용 주소에서는 짧게 /remote */
 const deskUrl = () => `${window.location.origin}${/gwansang/.test(window.location.hostname) ? '/remote' : '/booth/remote'}`
+
+/** 관리자 창이 읽는 지금 상태 — RemoteBooth 가 걸어 둔다 */
+type RemoteSnap = { saved: Saved | null; desks: number; up: boolean; change: ((s: Saved, why?: ByeWhy) => void) | null }
+let remoteSnap: RemoteSnap = { saved: null, desks: 0, up: false, change: null }
+const remoteSubs = new Set<() => void>()
+const publishRemote = (s: RemoteSnap) => { remoteSnap = s; remoteSubs.forEach((f) => f()) }
+const useRemoteSnap = () => useSyncExternalStore((f) => { remoteSubs.add(f); return () => { remoteSubs.delete(f) } }, () => remoteSnap, () => remoteSnap)
+/** 관리자 창 홈 칸의 한 줄 요약 */
+export function useRemoteSummary(): { sub: string; on: boolean } {
+  const { saved, desks, up } = useRemoteSnap()
+  if (!saved?.on) return { sub: '꺼져 있어요 · 누르면 켜고 코드를 보여 줘요', on: false }
+  return { sub: `코드 ${showCode(saved.code)} · ${desks ? `노트북 ${desks}대 연결됨` : up ? '노트북을 기다리는 중' : '인터넷에 연결하는 중'}`, on: true }
+}
+
+/** 관리자 창 「원격 조종」 화면 — 켜기 · 코드 · 주소 · QR · 코드 바꾸기 · 끄기 */
+export function RemoteAdminPanel() {
+  const { saved, desks, up, change } = useRemoteSnap()
+  const on = !!saved?.on
+  const [armed, setArmed] = useState<'code' | 'off' | null>(null)
+  useEffect(() => { if (!armed) return; const t = window.setTimeout(() => setArmed(null), 3000); return () => window.clearTimeout(t) }, [armed])
+  const twice = (key: 'code' | 'off', run: () => void) => { if (armed !== key) { setArmed(key); return } setArmed(null); run() }
+  const [qr, setQr] = useState<{ code: string; url: string } | null>(null)
+  const code = on ? saved!.code : null
+  useEffect(() => {
+    if (!code) return
+    let alive = true
+    QRCode.toDataURL(`${deskUrl()}#${code}`, { width: 360, margin: 1 }).then((url) => { if (alive) setQr({ code, url }) }).catch(() => {})
+    return () => { alive = false }
+  }, [code])
+  if (!change) return <p className="bad-error" role="alert">원격 조종을 쓸 수 없는 화면이에요. 손님 화면으로 돌아가 다시 열어 주세요.</p>
+  if (!on || !saved) {
+    return (
+      <div className="rma">
+        <p className="rma-lead">노트북으로 이 부스 화면을 보면서 진행할 수 있어요. 켜면 코드가 나와요.</p>
+        <button type="button" className="rt-btn rt-btn--primary rma-on" onClick={() => change(saved ? { ...saved, on: true } : fresh())}><Power size={20} aria-hidden="true" /> 원격 켜기</button>
+      </div>
+    )
+  }
+  return (
+    <div className="rma">
+      <div className="rma-main">
+        <ol className="rma-steps">
+          <li>노트북에서 <b>{deskUrl().replace(/^https?:\/\//, '')}</b> 을 여세요.</li>
+          <li>아래 코드를 넣으세요.</li>
+        </ol>
+        <p className="rma-code" aria-label="부스 코드">{showCode(saved.code)}</p>
+        <p className="rma-state" data-on={desks > 0 || undefined}>{desks ? <><Check size={20} aria-hidden="true" /> 노트북 {desks}대가 연결돼 있어요</> : up ? '노트북을 기다리고 있어요' : '인터넷에 연결하는 중이에요'}</p>
+        <div className="rma-foot">
+          <button type="button" className="rt-btn" data-armed={armed === 'code' || undefined} onClick={() => twice('code', () => change(fresh(), 'code'))}><RefreshCw size={18} aria-hidden="true" /> {armed === 'code' ? '한 번 더 누르면 바꿔요' : '코드 바꾸기'}</button>
+          <button type="button" className="rt-btn rt-btn--danger" data-armed={armed === 'off' || undefined} onClick={() => twice('off', () => change({ ...saved, on: false }, 'off'))}><Power size={18} aria-hidden="true" /> {armed === 'off' ? '한 번 더 누르면 꺼요' : '원격 끄기'}</button>
+        </div>
+        <p className="rma-note">코드는 하루가 지나면 바뀌어요. 이 기기가 기억해서, 앱을 다시 켜도 같은 코드로 다시 붙어요.</p>
+      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {qr?.code === code && <figure className="rma-qr"><img src={qr.url} alt="원격 화면 주소 QR" /><figcaption>휴대폰 · 태블릿은 QR로</figcaption></figure>}
+    </div>
+  )
+}
 
 export function RemoteBooth({ onInput }: { onInput: () => void }) {
   const [saved, setSaved] = useState<Saved | null>(load)
@@ -96,6 +156,12 @@ export function RemoteBooth({ onInput }: { onInput: () => void }) {
   useEffect(() => { input.current = onInput })
   const code = on ? saved!.code : null
   const why = useRef<ByeWhy | undefined>(undefined)
+  // 관리자 창(RemoteAdminPanel)에 지금 상태와 바꾸는 길을 건다
+  useEffect(() => {
+    publishRemote({ saved, desks, up, change: (s, w) => { if (w) why.current = w; change(s) } })
+    // change 는 렌더마다 새로 만들지만 하는 일은 같다(저장 + 상태)
+  }, [saved, desks, up])
+  useEffect(() => () => publishRemote({ saved: null, desks: 0, up: false, change: null }), [])
   useEffect(() => {
     if (!code) return
     let link: BoothLink | null = null

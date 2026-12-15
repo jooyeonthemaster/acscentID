@@ -49,7 +49,7 @@ export interface ShowResult {
   fix?: { key: string; text: string }
   /** 관상 · 손금 — 이 결과가 쓴 유형 열쇠들. 결과를 보여 주면 이것마다 한 번씩 센다(Told) */
   told?: string[]
-  /** 관상 · 손금 — 유형마다 실제로 고른 벌 차례(같은 뜻을 피하느라 Told 보다 앞으로 건너뛰었을 수 있다). 기기는 최근 셋까지 모아 Told.recent 로 돌려준다 */
+  /** 관상 · 손금 — 유형마다 실제로 고른 벌 차례(같은 뜻을 피하느라 Told 보다 앞으로 건너뛰었을 수 있다). 기기는 최근 아홉까지 모아 Told.recent 로 돌려준다 */
   toldAt?: Record<string, number>
   /** 아이돌 — AI 사진 선택지(catalog 의 groups) */
   choices?: Record<string, string>
@@ -88,33 +88,45 @@ function mentOf(slot: string, turn: number, ...keys: string[]) {
 /** 이 기기에서 그 유형을 지금까지 몇 번 말했나 — 같은 유형의 손님이 이어서 와도 앞사람과 다른 벌을 듣는다(2026-12-14 사용자: 「여러 명이 했을 때 중복으로 나온다」).
  *  판마다 세는 아이돌과 달리 유형마다 센다 — 유형이 같을 때만 겹치므로, 같은 유형이 벌 수만큼 이어서 와야 처음 것이 다시 나온다 */
 export type Told = ((id: string) => number) & {
-  /** 그 유형에서 최근에 실제로 고른 벌 차례들(ShowResult.toldAt 을 기기가 최근 셋까지 모아 둔 것) — 같은 뜻을 피하느라 건너뛰어도 최근 벌은 다시 고르지 않게 */
+  /** 그 유형에서 최근에 실제로 고른 벌 차례들(ShowResult.toldAt 을 기기가 최근 아홉까지 모아 둔 것) — 같은 뜻을 피하느라 건너뛰어도 최근 벌은 다시 고르지 않게 */
   recent?: (id: string) => number[]
 }
 const NEVER: Told = () => 0
 /** 풀이 한 벌 — 한 바퀴 돌 때마다 생김새 문장만 한 칸씩 밀려 짝이 바뀐다(생김새는 유형이 같으면 어느 벌과도 맞다) */
-export function tellingOf(id: string, first: { look: string; so: string; minus: string } | null, n: number, at = n) {
+export function tellingOf(id: string, first: { look: string; so: string; minus: string } | null, n: number, at = n, lookAt?: number) {
   const list = [...(first ? [first] : []), ...(TELLINGS[id] ?? [])], k = list.length
   const i = n % k, lap = Math.floor(n / k), j = at % k
-  // 생김새는 차례(n)대로, 「그래서」 · 아쉬운 점은 고른 벌(at — 같은 뜻을 피해 건너뛴 자리)
-  return { look: list[(i + lap) % k].look, so: list[j].so, minus: list[j].minus }
+  // 생김새는 차례(n)대로(lookAt 이 있으면 그 자리 — 최근 생김새를 피해 고른 것), 「그래서」 · 아쉬운 점은 고른 벌(at — 같은 뜻을 피해 건너뛴 자리)
+  return { look: list[(lookAt ?? i + lap) % k].look, so: list[j].so, minus: list[j].minus }
+}
+/** 생김새 자리 — 차례 자리(한 바퀴마다 한 칸씩 밀린다)에서 시작해, 그 유형에서 최근 k-1 번 안에 쓴 생김새는 건너뛴다(기기가 <유형>~look 으로 모은다) */
+function lookAtOf(id: string, k: number, n: number, recent?: Told['recent']) {
+  const want = (n % k + Math.floor(n / k)) % k
+  const r = (recent?.(`${id}~look`) ?? []).map((x) => x % k).slice(-(k - 1))
+  for (let d = 0; d < k; d++) if (!r.includes((want + d) % k)) return (want + d) % k
+  return want
 }
 /** 한 결과의 벌 고르기 — 1차로 줄마다 후보(벌마다 뜻 갈래)를 모으고(plan 없음), 풀어서(solvePicks) 2차에 그 벌로 줄을 만든다 */
-export interface Picked { plan?: Record<string, number>; recent?: Told['recent']; cands: { id: string; opts: { so?: string; minus?: string; old: boolean }[] }[]; at: Record<string, number> }
+export interface Picked { plan?: Record<string, number>; recent?: Told['recent']; cands: { id: string; k: number; opts: { so?: string; minus?: string; age?: number }[] }[]; at: Record<string, number> }
 export const newPicked = (plan?: Record<string, number>, recent?: Told['recent']): Picked => ({ plan, recent, cands: [], at: {} })
 /** 풀이 한 벌 고르기 — 차례(n)에서 d 칸 앞으로. 2026-12-15 SBS 작가: 「관상에서 약간 서로 비슷한 말이 있더라구요」 — 글자는 달라도
  *  같은 뜻(「속마음을 말 못 해요」 · 「믿음을 얻어요」 …)이 한 장에 두세 번 나왔다. 그래서 한 장 안에서 뜻 갈래(themes.ts)가 겹치지 않게 d 를 고른다 */
 export function pickTelling(id: string, first: { look: string; so: string; minus: string } | null, n: number, used?: Picked) {
   if (used && !used.plan) {
     const k = Math.max(1, (first ? 1 : 0) + (TELLINGS[id]?.length ?? 0))
-    const old = new Set((used.recent?.(id) ?? []).map((x) => x % k))
-    used.cands.push({ id, opts: Array.from({ length: k }, (_, d) => { const t = tellingOf(id, first, n, n + d); return { so: THEME_OF[sayKey(t.so)], minus: THEME_OF[sayKey(t.minus)], old: old.has((n + d) % k) } }) })
+    // 그 벌을 몇 손님 전에 썼나(1 = 바로 앞) — 기기가 유형마다 최근 고른 벌을 모아 둔다
+    const recent = (used.recent?.(id) ?? []).map((x) => x % k)
+    const ageOf = (j: number) => { const i = recent.lastIndexOf(j); return i < 0 ? undefined : recent.length - i }
+    used.cands.push({ id, k, opts: Array.from({ length: k }, (_, d) => { const t = tellingOf(id, first, n, n + d); return { so: THEME_OF[sayKey(t.so)], minus: THEME_OF[sayKey(t.minus)], age: ageOf((n + d) % k) } }) })
   }
   const d = used?.plan?.[id] ?? 0
-  if (used) used.at[id] = n + d
-  return tellingOf(id, first, n, n + d)
+  const k = Math.max(1, (first ? 1 : 0) + (TELLINGS[id]?.length ?? 0)), look = used ? lookAtOf(id, k, n, used.recent) : undefined
+  if (used) { used.at[id] = n + d; used.at[`${id}~look`] = look! }
+  return tellingOf(id, first, n, n + d, look)
 }
-/** 줄마다 d 고르기 — 이 기기에서 최근에 쓴 벌은 피하고(같은 손님이 이어 와도 네 번까지 같은 문장이 없게), 그다음 겹치는 뜻이 가장 적게(아쉬운 점 겹침은 귀에 더 걸려 두 배로 친다), 같으면 덜 건너뛰게 */
+/** 줄마다 d 고르기 — ① 이 기기에서 그 유형의 벌을 한 바퀴 다 쓰기 전에는 쓴 벌을 다시 고르지 않고(써야 하면 가장 오래전 것),
+ *  ② 그다음 한 장 안에서 겹치는 뜻이 가장 적게(아쉬운 점 겹침은 귀에 더 걸려 두 배로 친다), ③ 같으면 덜 건너뛰게.
+ *  2026-12-15 열 명 시험 — 최근 셋만 피할 때는 흔한 유형(둥근 턱 · 범의 코 · 손금 가운데 유형)에서 같은 문장이 돌아왔다 */
 export function solvePicks(cands: Picked['cands']): Record<string, number> {
   let best = Infinity, bestPlan: number[] = []
   const pick: number[] = [], so = new Map<string, number>(), mi = new Map<string, number>()
@@ -124,7 +136,7 @@ export function solvePicks(cands: Picked['cands']): Record<string, number> {
     if (cost >= best || ++steps > 200000) return
     if (i === cands.length) { best = cost; bestPlan = [...pick]; return }
     cands[i].opts.forEach((o, d) => {
-      const c = cost + d + (o.old ? 1000 : 0) + (o.so && so.get(o.so) ? 100 : 0) + (o.minus && mi.get(o.minus) ? 200 : 0)
+      const c = cost + d + (o.age !== undefined && o.age < cands[i].k ? 500 + (cands[i].k - o.age) * 10 : 0) + (o.so && so.get(o.so) ? 100 : 0) + (o.minus && mi.get(o.minus) ? 200 : 0)
       pick.push(d); add(so, o.so, 1); add(mi, o.minus, 1)
       go(i + 1, c)
       pick.pop(); add(so, o.so, -1); add(mi, o.minus, -1)
@@ -133,11 +145,33 @@ export function solvePicks(cands: Picked['cands']): Record<string, number> {
   go(0, 0)
   return Object.fromEntries(cands.map((c, i) => [c.id, bestPlan[i] ?? 0]))
 }
+/** 종합 · 새해 바람 · 보완법 고르기 — 그 열쇠의 벌을 한 바퀴 다 쓰기 전엔 쓴 벌을 다시 고르지 않고(써야 하면 가장 오래전 것),
+ *  openId 가 있으면 첫마디(종합의 「종합하면 …」 · 「모두 더해 보면 …」 — 주인공이 달라도 벌 차례가 같다)도 앞 손님들과 다르게. 고른 차례는 at 에 적는다(기기가 최근 아홉을 모은다).
+ *  2026-12-15 열 명 시험 — 차례만 돌릴 때는 다른 주인공끼리 같은 첫마디, 한 주인공이 여섯 번 넘게 오면 같은 문장이 나왔다 */
+function closingPick(key: string, first: string | undefined, told: Told, at: Record<string, number>, openId?: string) {
+  const list = [...(first ? [{ key, text: first }] : []), ...(CLOSINGS[key] ?? []).map((text, i) => ({ key: `${key}-${i + 2}`, text }))], k = list.length
+  const ageIn = (id: string, j: number, mod: number) => { const r = (told.recent?.(id) ?? []).map((x) => x % mod); const i = r.lastIndexOf(j); return i < 0 ? Infinity : r.length - i }
+  const n = told(key) % k
+  let best = 0, bestCost = Infinity
+  for (let d = 0; d < k; d++) {
+    const j = (n + d) % k, a = ageIn(key, j, k), o = openId ? ageIn(openId, j, 1000) : Infinity
+    const cost = d + (a < k ? 1000 - a : 0) + (o < 6 ? 100 - o : 0)
+    if (cost < bestCost) { bestCost = cost; best = j }
+  }
+  at[key] = best
+  if (openId) at[openId] = best
+  return list[best]
+}
 /** 종합 · 새해 바람 · 보완법 한 벌 — 첫째 벌 열쇠는 그대로, 둘째부터 <열쇠>-2 … */
 export function closingOf(key: string, first: string | undefined, n: number, shift = 0) {
   const list = [...(first ? [{ key, text: first }] : []), ...(CLOSINGS[key] ?? []).map((text, i) => ({ key: `${key}-${i + 2}`, text }))]
   return list[(n + Math.floor(n / list.length) * shift) % list.length]
 }
+/** 관상 별명 꼴 — 2026-12-15 열 명 시험: 별명이 유형 이름 하나뿐이라 열 명이면 21% 손님이 앞사람과 같은 별명 */
+const josa = (w: string, a: string, b: string) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? a : b)
+const FACE_TITLES: ((ko: string) => string)[] = [
+  (k) => `${k}${josa(k, '을', '를')} 지닌 상`, (k) => `${k}${josa(k, '이', '가')} 빛나는 상`, (k) => `${k}${josa(k, '을', '를')} 타고난 상`, (k) => `${k}${josa(k, '이', '가')} 이끄는 상`,
+]
 const row = (part: string, name: string, type: string, m: { key: string; text: string; tag?: string }): ShowRow => ({ part, name, type, tag: m.tag!, text: m.text, key: m.key })
 
 // ───────── 얼굴 부위 유형(관상 · 아이돌 · 시대여행이 같이 쓴다) ─────────
@@ -247,10 +281,15 @@ export function faceShow(v: Measures, problems: string[] = [], hair: FaceHair = 
   const fix = faceFixOf(r, v, hero, hair)
   const { rows, ids, at } = faceRowsOf(r, told)
   const sumId = `face-sum-${hero}`, wishId = `face-wish-${hero}`, fixId = `face-fix-${fix}`
-  // 별명은 주인공 관의 유형으로(「봉황의 눈을 지닌 상」) — 관 이름 넷(감찰관이 맑은 상 …)만으로는 여럿이 볼 때 금방 겹친다
-  const ko = r.offices[hero].type?.ko
-  const title = ko ? `${ko}${(ko.charCodeAt(ko.length - 1) - 0xac00) % 28 ? '을' : '를'} 지닌 상` : h.name
-  return { kind: 'face', rows, title, sum: closingOf(sumId, h.sum, told(sumId)), wish: closingOf(wishId, h.wish, told(wishId), 1), fix: closingOf(fixId, FACE_FIX[fix], told(fixId)), told: [...ids, sumId, wishId, fixId], toldAt: at }
+  // 별명은 주인공 관의 유형으로(「봉황의 눈을 지닌 상」) — 관 이름 넷(감찰관이 맑은 상 …)만으로는 여럿이 볼 때 금방 겹친다.
+  // 같은 유형이 이어 오면 꼴을 바꾼다(FACE_TITLES — 화면 · 인쇄 글만이라 녹음 없음)
+  const ko = r.offices[hero].type?.ko, titleId = `face-title-${ko ?? hero}`
+  const title = ko ? FACE_TITLES[told(titleId) % FACE_TITLES.length](ko) : h.name
+  // 종합 첫마디(「종합하면 …」 · 「모두 더해 보면 …」 …)는 주인공 관이 달라도 같은 차례라, 앞 손님들과 다른 첫마디로(closingPick)
+  return {
+    kind: 'face', rows, title, sum: closingPick(sumId, h.sum, told, at, 'face-sum-open'), wish: closingPick(wishId, h.wish, told, at), fix: closingPick(fixId, FACE_FIX[fix], told, at),
+    told: [...ids, sumId, wishId, fixId, titleId], toldAt: at,
+  }
 }
 
 // ───────── 손금 ─────────
@@ -275,7 +314,10 @@ export function palmShow(measure: Pick<PalmMeasure, 'values' | 'hand' | 'count'>
   const own = ['heart-saturn', 'life-close', 'head-straight', 'head-moon'].includes(r.hero.key) ? r.hero.key : r.hero.line
   const h = PALM_HERO[own as PalmHeroKey] as (typeof PALM_HERO)[PalmHeroKey] | undefined
   const sumId = `palm-sum-${own}`, wishId = `palm-wish-${own}`
-  return { kind: 'palm', rows, title: PALM_TITLE[r.hero.key] ?? PALM_HERO[r.hero.line].name, sum: closingOf(sumId, h?.sum, told(sumId)), wish: closingOf(wishId, h?.wish, told(wishId), 1), told: [...ids, sumId, wishId], toldAt: at }
+  // 별명은 주인공 손금마다 네 벌(PALM_TITLE — 화면 · 인쇄 글만), 종합 첫마디는 관상처럼 앞 손님들과 다르게
+  const titles = PALM_TITLE[r.hero.key], titleId = `palm-title-${r.hero.key}`
+  const title = titles ? titles[told(titleId) % titles.length] : PALM_HERO[r.hero.line].name
+  return { kind: 'palm', rows, title, sum: closingPick(sumId, h?.sum, told, at, 'palm-sum-open'), wish: closingPick(wishId, h?.wish, told, at), told: [...ids, sumId, wishId, ...(titles ? [titleId] : [])], toldAt: at }
 }
 
 // ───────── 아이돌 ─────────

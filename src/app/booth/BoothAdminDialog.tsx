@@ -41,10 +41,12 @@ import './booth.css'
 
 type ScreenSettings = ReturnType<typeof useScreenBackgrounds>
 
-export function BoothAdminDialog({ screen, design, onClose, standalone = false }: {
+export function BoothAdminDialog({ screen, design, onClose, standalone = false, extra }: {
   screen: ScreenSettings
   design: 'retro' | 'mac'
   onClose: () => void
+  /** 프로그램이 홈에 따로 넣는 칸(로봇 쇼 원격 조종) */
+  extra?: AdminCtx['extra']
   /** 매장 화면 밖(프로그램 화면)에서 열 때 — .rt 틀·색·글꼴 변수를 이 창이 깐다 */
   standalone?: boolean
 }) {
@@ -267,6 +269,7 @@ export function BoothAdminDialog({ screen, design, onClose, standalone = false }
               onClose={onClose}
               onQuit={askQuit}
               exitNotice={exitNotice}
+              extra={extra}
               settingsNode={
                 // 「이 기기 설정」 — 프로그램과 상관없는 공통 설정만(2026-12-09). 디자인 · 배경 · 프레임은 「프로그램 설정」(기본 포토부스 · IDOL!)
                 <DeviceCommon screenZoom={screenZoom} onZoom={(f) => void selectScreenZoom(f)} appVersion={appVersion} />
@@ -300,7 +303,8 @@ export function BoothAdminDialog({ screen, design, onClose, standalone = false }
 }
 
 /** 비밀번호를 푼 뒤의 창 — 홈과 화면들. 묶음 목록은 세션이 생긴 뒤에 받아야 해서(서버가 PIN 세션을 본다) 여기서 싣는다 */
-function AdminBody({ screen, onClose, onQuit, exitNotice, settingsNode }: {
+function AdminBody({ screen, onClose, onQuit, exitNotice, settingsNode, extra }: {
+  extra?: AdminCtx['extra']
   screen: ScreenSettings
   onClose: () => void
   onQuit: () => void
@@ -341,7 +345,7 @@ function AdminBody({ screen, onClose, onQuit, exitNotice, settingsNode }: {
   }, [switching, onClose])
 
   const openSettings = useCallback((mode: string) => { setSettingsFor({ mode, back: view }); setView('program') }, [view])
-  const ctx: AdminCtx = { current, deviceMode: screen.deviceMode, switchTo, switching, switchError, folders, notice, go, openSettings }
+  const ctx: AdminCtx = { current, deviceMode: screen.deviceMode, switchTo, switching, switchError, folders, notice, go, openSettings, extra }
   const settingsInfo = settingsFor ? modeInfo(settingsFor.mode) : null
   const title = view === 'programs' && pickFor ? '묶음에 프로그램 담기' : view === 'program' && settingsInfo ? `${settingsInfo.wordmark} ${settingsInfo.name} 설정` : VIEW_TITLES[view]
 
@@ -371,6 +375,7 @@ function AdminBody({ screen, onClose, onQuit, exitNotice, settingsNode }: {
       {view === 'notice' && <NoticeEditor ctx={ctx} onShown={onClose} />}
       {view === 'settings' && settingsNode}
       {view === 'stats' && <StatsView boothName={boothName} />}
+      {view === 'remote' && extra?.node}
       {view === 'program' && settingsFor && <ProgramSettings mode={settingsFor.mode} screen={screen} />}
     </div>
   )

@@ -36,7 +36,7 @@ import { ROBOT_SHOW_MODE } from '@/lib/booth/modes'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { countBoothStat } from '@/lib/booth/stats'
 import { getCtl, readReport, thumbs, useShowActions, useShowCtl, useShowReport, type ShowState } from '@/lib/booth/remote/show-bus'
-import { RemoteBooth } from './RemoteBooth'
+import { RemoteAdminPanel, RemoteBooth, useRemoteSummary } from './RemoteBooth'
 import { renderShowPrint, splitSentences, type MarkFeat, type MarkLayout, type MarkSpot } from './show-print'
 import { FLOW_LINES, HELLO_KEY, LATER_YEAR_OF } from '@/lib/booth/robot-show/lines'
 import { allShowLines, MENT_ROUNDS } from '@/lib/booth/robot-show/ments'
@@ -139,7 +139,7 @@ function turnOf(kind: ShowKind): number {
 /** 관상 · 손금 — 유형마다 이 기기에서 몇 번 말했나(reading.ts Told). 처음 쓰는 유형은 아무 벌에서나 시작한다 — 기기 여러 대에서 봐도 첫 손님 글이 서로 다르게 */
 const TYPES_KEY = 'robot-show-told'
 let typesTold: Record<string, number> | null = null
-/** 유형마다 최근에 실제로 고른 벌 차례 셋(ShowResult.toldAt) — 한 장 안에서 같은 뜻을 피하느라 건너뛰어도 최근 벌은 다시 안 고르게(reading.ts solvePicks) */
+/** 유형마다 최근에 실제로 고른 벌 차례 아홉(ShowResult.toldAt — 가장 많은 유형이 열 벌) — 한 장 안에서 같은 뜻을 피하느라 건너뛰어도 최근 벌은 다시 안 고르게(reading.ts solvePicks) */
 const PICKS_KEY = 'robot-show-picked'
 let typesPicked: Record<string, number[]> | null = null
 function pickedOf(): Record<string, number[]> {
@@ -156,9 +156,9 @@ function markTold(result: ShowResult) {
   try {
     if (result.told) {
       for (const id of result.told) { const n = toldOf(id); typesTold![id] = n + 1 }
-      // 실제로 고른 벌(같은 뜻을 피해 건너뛴 자리)은 최근 셋까지
+      // 실제로 고른 벌(같은 뜻을 피해 건너뛴 자리)은 최근 아홉까지 — 그 유형의 벌을 한 바퀴 다 쓰기 전엔 다시 안 고르게
       const picked = pickedOf()
-      for (const [id, at] of Object.entries(result.toldAt ?? {})) picked[id] = [...toldOf.recent!(id), at].slice(-3)
+      for (const [id, at] of Object.entries(result.toldAt ?? {})) picked[id] = [...toldOf.recent!(id), at].slice(-9)
       window.localStorage.setItem(TYPES_KEY, JSON.stringify(typesTold))
       window.localStorage.setItem(PICKS_KEY, JSON.stringify(picked))
       return
@@ -396,7 +396,8 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
   const lastInput = useRef(0)
   const screenSettings = useScreenBackgrounds('booth')
   const { baseSettings, synced } = screenSettings
-  useBoothAdminRequest(() => { if (!demo) { setStandby(false); setAdmin(true) } })
+  // 로봇 쇼는 데모 주소(촬영 주소 · shichimppong-gwansang)에서도 연다 — 원격 조종 코드를 관리자 창에서 보므로(2026-12-15). 비밀번호를 거친다
+  useBoothAdminRequest(() => { setStandby(false); setAdmin(true) })
   useEffect(() => { document.title = 'ROBOT SHOW · 관상 · 손금 · 아이돌 · 시대여행' }, [])
   useEffect(() => preloadFaceScan(), [])
   // 관리자가 운영 모드를 바꾸면(손님이 없을 때) 새로고침 — BoothScreen 이 다시 고른다
@@ -511,6 +512,8 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
   useShowReport('kind', kind)
   useShowReport('standby', standby)
   useShowReport('admin', admin)
+  // 관리자 창 홈의 「원격 조종」 칸 — 코드 · 연결 상태(2026-12-15 사용자: 왼쪽 위 길게 누르기 대신 관리자 창에서)
+  const remoteSummary = useRemoteSummary()
   useShowReport('voice', { key: voice.current, text: voice.current ? TEXT[voice.current] ?? null : null, talking: voice.talking, paused: voice.paused, blocked: voice.blocked })
   useShowReport('history', past.map((p) => ({ id: p.id, kind: p.kind, title: p.result.title ?? KINDS[p.kind].name, at: p.at })))
   // 화면 가리기 = 멈춤 — 하던 말은 그 자리에서 멈췄다가 걷으면 이어서, 그사이 할 말도 걷은 뒤에
@@ -566,7 +569,7 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
       {standby && <RobotStandby program={findProgram('nh-face')!} hello={hello} onHello={() => { helloAt.current = Date.now() }} seen={passer.seen} watching={passer.watching} volume={voiceLevel}
         // 앞에 그대로 있던 손님이 깨우면 처음 온 손님처럼 「안녕하세요…」부터 하지 않는다(체험을 했으면 「또 무엇을 봐 드릴까요?」)
         onWake={(same) => { setStandby(false); lastInput.current = Date.now(); if (!same) setVisits(0) }} />}
-      {admin && <BoothAdminDialog screen={screenSettings} design={screenSettings.settings.ui === 'retro' ? 'retro' : 'mac'} onClose={() => setAdmin(false)} standalone />}
+      {admin && <BoothAdminDialog screen={screenSettings} design={screenSettings.settings.ui === 'retro' ? 'retro' : 'mac'} onClose={() => setAdmin(false)} standalone extra={{ title: '원격 조종', ...remoteSummary, node: <RemoteAdminPanel /> }} />}
       {passerbyParam() === 'debug' && createPortal(<p className="rb-passer-debug">{passer.status}</p>, document.body)}
       {voice.blocked && !standby && <p className="sh-muted">소리 꺼짐 · 화면을 한 번 눌러 주세요</p>}
       {demo && opts.watermark && <BoothWatermark />}

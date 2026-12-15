@@ -3,8 +3,8 @@
 // 포토부스 관리자 창의 화면들(2026-12-09 개편) — 홈 · 프로그램 고르기 · 내 묶음 · 운영 안내. 옛 설정 화면(운영 모드 범위 · 화면 크기 ·
 // 디자인 · 배경)은 「화면 · 기기 설정」으로 그대로 남는다(BoothAdminDialog). 창 틀(RetroWindow)과 색 변수(--rt-*)는 그 창 것을 쓴다.
 
-import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, BarChart3, Check, ChevronRight, Clock3, FolderOpen, FolderPlus, LayoutGrid, Megaphone, Play, Plus, RefreshCw, Settings2, SlidersHorizontal, Trash2, X } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { ArrowDown, ArrowUp, BarChart3, Check, ChevronRight, Clock3, FolderOpen, FolderPlus, Laptop, LayoutGrid, Megaphone, Play, Plus, RefreshCw, Settings2, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { hasProgramSettings, isShellMode } from './ProgramSettings'
 import { BOOTH_NOTICE_KINDS, BOOTH_NOTICE_PRESETS, endBoothNotice, resumeClock, saveBoothNotice, type BoothNotice, type BoothNoticeKind } from '@/lib/booth/notice'
 import { defaultFolderName, FOLDER_ITEM_LIMIT, FOLDER_LIMIT, FOLDER_NAME_MAX, newFolderId, type BoothFolder } from '@/lib/booth/folders'
@@ -15,7 +15,7 @@ import { NoticeCard, useNow } from './NoticeScreen'
 import './admin.css'
 import { kstDay, summarize, useBoothStats } from '@/lib/booth/stats'
 
-export type AdminView = 'home' | 'programs' | 'folders' | 'notice' | 'settings' | 'program' | 'stats'
+export type AdminView = 'home' | 'programs' | 'folders' | 'notice' | 'settings' | 'program' | 'stats' | 'remote'
 
 export interface AdminCtx {
   /** 지금 이 부스가 도는 운영 모드 */
@@ -31,10 +31,12 @@ export interface AdminCtx {
   go: (view: AdminView) => void
   /** 그 모드의 「프로그램 설정」(기본 포토부스 · IDOL! 디자인 · 배경 · 프레임, 네 컷 인화 장수) */
   openSettings: (mode: string) => void
+  /** 프로그램이 따로 주는 칸 — 로봇 쇼 원격 조종(2026-12-15). 홈에 가로로 긴 칸 하나(sub 는 한 줄 요약), 누르면 node 화면 */
+  extra?: { title: string; sub: string; on?: boolean; node: ReactNode }
 }
 
 export const VIEW_TITLES: Record<AdminView, string> = {
-  home: '관리자 홈', programs: '프로그램 고르기', folders: '내 묶음', notice: '운영 안내 화면', settings: '이 기기 설정', program: '프로그램 설정', stats: '이 부스 통계',
+  home: '관리자 홈', programs: '프로그램 고르기', folders: '내 묶음', notice: '운영 안내 화면', settings: '이 기기 설정', program: '프로그램 설정', stats: '이 부스 통계', remote: '원격 조종',
 }
 
 export function Thumb({ info, size = 'md' }: { info: ModeInfo; size?: 'sm' | 'md' | 'lg' }) {
@@ -107,6 +109,13 @@ export function AdminHome({ ctx }: { ctx: AdminCtx }) {
           <b>이 기기 설정</b>
           <span>부스 이름 · 카메라 · 소리 · 돌아가는 시간 · 화면 크기 · 기기 점검</span>
         </button>
+        {ctx.extra && (
+          <button type="button" className="bad-tile bad-tile--wide" data-on={ctx.extra.on || undefined} onClick={() => ctx.go('remote')}>
+            <Laptop aria-hidden="true" />
+            <b>{ctx.extra.title}</b>
+            <span>{ctx.extra.sub}</span>
+          </button>
+        )}
       </div>
       {recent.length > 0 && (
         <section className="bad-recent" aria-label="최근에 돌린 프로그램">

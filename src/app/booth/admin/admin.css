@@ -156,6 +156,7 @@
   .bad-tile b { font-size: 23px; }
   .bad-tile span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
+.bad-tile--wide { grid-column: 1 / -1; }
 .bad-recent { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .bad-recent-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .bad-recent-item {

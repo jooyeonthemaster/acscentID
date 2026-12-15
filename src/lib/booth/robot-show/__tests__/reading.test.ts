@@ -170,7 +170,7 @@ test('멘트 모음 — 자리마다 열 벌(주제가 둘이면 다섯 벌씩),
 function device() {
   const n: Record<string, number> = {}, recent: Record<string, number[]> = {}
   const told: Told = Object.assign((id: string) => (n[id] ??= Math.floor(rnd() * 840)), { recent: (id: string) => recent[id] ?? [] })
-  return { told, mark: (r: ShowResult) => r.told!.forEach((id) => { n[id] = told(id) + 1; if (r.toldAt?.[id] != null) recent[id] = [...(recent[id] ?? []), r.toldAt[id]].slice(-3) }) }
+  return { told, mark: (r: ShowResult) => { r.told!.forEach((id) => { n[id] = told(id) + 1 }); for (const [id, at] of Object.entries(r.toldAt ?? {})) recent[id] = [...(recent[id] ?? []), at].slice(-9) } }
 }
 const textsOf = (r: ShowResult) => [...r.rows.flatMap((x) => [...x.sayText!, x.minus!.text]), ...[r.sum, r.wish, r.fix].flatMap((x) => (x ? [x.text] : []))]
 
@@ -234,4 +234,22 @@ test('관상 · 손금 — 한 장 안에서 「그래서」와 아쉬운 점의
   const all2 = Object.entries(TELLINGS).flatMap(([, l]) => l.flatMap((x) => [x.so, x.minus]))
   for (const t of all2) assert.ok(THEMED.has(sayKey(t)), t)
   for (const k of seen) assert.ok(THEMED.has(k), k)
+})
+
+// 2026-12-15 사용자: 「여러 번 다른 사람으로 넣어서 중복되는 결과가 많이 나오는지 — 10명으로」 → 별명이 관상 25종 · 손금 12종뿐, 종합 첫마디가 주인공이 달라도 같은 차례,
+// 흔한 유형은 최근 셋만 피해 같은 문장이 돌아왔다. 촬영은 출연자 서넛 — 다른 손님 넷이 이어 와도 별명 · 문장이 하나도 겹치지 않는다
+test('관상 · 손금 — 서로 다른 손님 넷이 이어 와도 별명 · 문장이 하나도 겹치지 않고, 열 명이어도 겹친 문장이 1% 아래다', () => {
+  const text = (r: ShowResult) => [r.title!, ...textsOf(r)]
+  for (const make of [(d: Told) => faceShow(randomFace(), [], HAIRS[Math.floor(rnd() * 3)], d), (d: Told) => palmShow({ values: randomPalm(), hand: null, count: 21 }, rnd() < 0.7, d)]) {
+    let same = 0, all = 0
+    for (let t = 0; t < 400; t++) {
+      const d = device(), seen = new Set<string>()
+      for (let i = 0; i < 10; i++) {
+        const r = make(d.told)
+        for (const x of text(r)) { if (i < 4) assert.ok(!seen.has(x), `${i + 1}번째 손님: ${x}`); all++; if (seen.has(x)) same++; seen.add(x) }
+        d.mark(r)
+      }
+    }
+    assert.ok(same / all < 0.01, `${(same / all * 100).toFixed(2)}%`)
+  }
 })
