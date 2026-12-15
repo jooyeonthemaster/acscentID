@@ -130,7 +130,7 @@ function tracePath(ctx: Ctx, pts: { x: number; y: number }[], closed: boolean) {
   ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y)
 }
 
-/** 찍은 사진 + 부위 선 + 번호 — 화면의 PhotoMarks 와 같은 자리 */
+/** 찍은 사진 + 부위 선 + 번호 — 화면의 PhotoMarks 와 같은 자리(관상은 번호만) */
 function drawMarked(ctx: Ctx, input: ShowPrintInput, m: MarkLayout, x: number, y: number, w: number, h: number, serif: string) {
   const { box, r } = m
   const s = m.meet ? Math.min(w / box.w, h / box.h) : Math.max(w / box.w, h / box.h)
@@ -140,19 +140,23 @@ function drawMarked(ctx: Ctx, input: ShowPrintInput, m: MarkLayout, x: number, y
   ctx.fillStyle = '#2a2620'; ctx.fillRect(x, y, w, h)
   ctx.translate(ox, oy); ctx.scale(s, s)
   ctx.drawImage(input.canvas, 0, 0, m.W, m.H)
-  // 부위 선 — 화면과 같은 이목구비 · 손바닥 둘레 · 손금 네 줄(종이에서는 모두 또렷하게)
-  ctx.save()
-  ctx.beginPath(); ctx.rect(0, 0, m.W, m.H); ctx.clip()
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round'
-  ctx.shadowColor = 'rgba(0, 0, 0, .6)'; ctx.shadowBlur = 4 / s
-  for (const f of m.feats) {
-    ctx.strokeStyle = f.color ? LINE_COLOR[f.color] ?? CREAM : CREAM
-    ctx.lineWidth = f.color ? r / 2.6 : r / 3.6
-    for (const p of f.paths) { tracePath(ctx, p.pts, p.closed); ctx.stroke() }
+  // 부위 선 — 화면과 같은 이목구비 · 손바닥 둘레 · 손금 네 줄(종이에서는 모두 또렷하게).
+  // 관상 인쇄본은 얼굴 위 선(이목구비 둘레 · 번호를 잇는 선)을 긋지 않고 번호만(2026-12-15 사용자: 「출력본에서 얼굴 위에 있는 선을 없애라」) — 화면은 그대로
+  const lines = input.kind !== 'face'
+  if (lines) {
+    ctx.save()
+    ctx.beginPath(); ctx.rect(0, 0, m.W, m.H); ctx.clip()
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+    ctx.shadowColor = 'rgba(0, 0, 0, .6)'; ctx.shadowBlur = 4 / s
+    for (const f of m.feats) {
+      ctx.strokeStyle = f.color ? LINE_COLOR[f.color] ?? CREAM : CREAM
+      ctx.lineWidth = f.color ? r / 2.6 : r / 3.6
+      for (const p of f.paths) { tracePath(ctx, p.pts, p.closed); ctx.stroke() }
+    }
+    ctx.restore()
+    ctx.strokeStyle = CREAM; ctx.globalAlpha = 0.85; ctx.lineWidth = 2.5 / s
+    for (const sp of m.spots) if (sp.ax != null && sp.ay != null) { ctx.beginPath(); ctx.moveTo(sp.ax, sp.ay); ctx.lineTo(sp.x, sp.y); ctx.stroke() }
   }
-  ctx.restore()
-  ctx.strokeStyle = CREAM; ctx.globalAlpha = 0.85; ctx.lineWidth = 2.5 / s
-  for (const sp of m.spots) if (sp.ax != null && sp.ay != null) { ctx.beginPath(); ctx.moveTo(sp.ax, sp.ay); ctx.lineTo(sp.x, sp.y); ctx.stroke() }
   ctx.globalAlpha = 1
   for (const sp of m.spots) {
     ctx.save()
