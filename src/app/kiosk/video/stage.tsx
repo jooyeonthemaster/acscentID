@@ -1,5 +1,4 @@
 'use client'
-/* eslint-disable @next/next/no-img-element -- 장면 그림(최적화할 원격 그림이 아니다) */
 
 // 키오스크 영상판 재생기(2026-11-18) — 길잡이 인물 영상을 컷 · 빈 화면 없이 잇는다. SIP! 영상판(src/app/kiosk/experience/expansion/SipMotion.tsx)을
 // 프로그램마다 표(KxVideoPlan)만 바꿔 쓰게 일반화한 것. 원리 · 함정은 .claude/skills/kiosk-video-flow/references/player.md
@@ -10,6 +9,7 @@
 //   결과 장면의 빈 면(거울 · 캔버스 · 즉석 사진)에는 손님 결과를 매 프레임 '그 면 색인 곳에만' 곱해 얹는다(SurfaceArt) — 손 · 소매가 면을 가려도 그 위로 덮지 않는다.
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { fetchRetry, RetryImg, useFailWatch, useRetry, videoFailed } from './retry'
 import './stage.css'
 
 /** 이동 영상 — out: 인물이 화면 밖으로 다 나간 초 · in: 걸어 들어오기 시작한 초 · len: 길이(초). 걷지 않고 자세만 바꾸는 이동은 out = in = len */
@@ -84,7 +84,8 @@ export function preloadPlan(plan: KxVideoPlan) {
   const moves = Object.entries(plan.moves)
   const names = [...new Set(plan.scenes.flatMap((s) => [`hi-${s}`, ...Array.from({ length: plan.idles }, (_, i) => `idle-${s}-${i + 1}`), ...moves.filter(([k]) => k.startsWith(`${s}>`)).map(([, m]) => m.src)]))]
   let next = 0
-  const run = async () => { while (next < names.length) await fetch(`${plan.base}/${names[next++]}.mp4`).then((r) => r.blob()).catch(() => undefined) }
+  // 못 받으면 조금 기다렸다 다시(retry.tsx) — 행사장 인터넷이 잠깐 끊긴 동안 줄줄이 실패하고 끝나지 않게
+  const run = async () => { while (next < names.length) await fetchRetry(`${plan.base}/${names[next++]}.mp4`) }
   void run(); void run()
 }
 
@@ -127,7 +128,8 @@ export function KxVideoStage({ plan, scene, onSettle, art, fit = 'cover', inside
   const key = (c: Clip) => `${c.src}#${c.id}`
   return <>
     <div ref={world} className="kv-world" data-scene={cur.at}>
-      <img className="kv-plate" src={`${plan.base}/${cur.move ? prev?.at ?? cur.at : cur.at}.webp`} alt="" draggable={false} />
+      {/* 못 받으면 숨기고 몇 초 뒤 다시 받는다(깨진 그림 아이콘이 안 보이게, retry.tsx) */}
+      <RetryImg className="kv-plate" src={`${plan.base}/${cur.move ? prev?.at ?? cur.at : cur.at}.webp`} alt="" draggable={false} />
       {prev && <Film key={key(prev)} base={plan.base} src={prev.src} matte={plan.matte?.includes(prev.src)} play move={prev.move} />}
       <Film key={key(cur)} base={plan.base} src={cur.src} matte={plan.matte?.includes(cur.src)} play move={cur.move} finish={!cur.move && cur.at !== scene}
         onFast={setFast} onShown={() => shown(cur.id)} onEnd={() => ended(cur.id, next)} />
@@ -151,6 +153,9 @@ function Film({ base, src, matte = false, play, finish = false, move, onFast, on
   const [seen, setSeen] = useState(false)
   const cb = useRef({ onFast, onShown, onEnd })
   useEffect(() => { cb.current = { onFast, onShown, onEnd } })
+  // 못 받으면 몇 초 뒤 다시 받는다(retry.tsx) — 다시 받으면 n 이 바뀌어 아래에서 다시 튼다
+  const file = useRetry(`${base}/${src}.mp4`)
+  useFailWatch(ref, videoFailed, file)
 
   useEffect(() => {
     const v = ref.current
@@ -162,7 +167,7 @@ function Film({ base, src, matte = false, play, finish = false, move, onFast, on
     if (move) v.playbackRate = WALK_RATE
     v.play().catch(() => undefined)
     return () => { off = true; window.clearTimeout(timer) }
-  }, [play, move])
+  }, [play, move, file.n])
 
   // 넘김을 미리 — 남은 몫(빠르기로 나눈 실제 초)이 LEAD_S 아래로 내려가면 한 번만 끝났다고 알린다(앞 조각은 마저 돌며 다음 조각이 그려질 때까지 화면을 잇는다)
   useEffect(() => {
@@ -207,9 +212,9 @@ function Film({ base, src, matte = false, play, finish = false, move, onFast, on
     return () => { cancelAnimationFrame(raf); if (was) cb.current.onFast?.(false) }
   }, [move, play])
 
-  return <video ref={ref} className="kv-plate kv-film" data-on={seen || undefined} data-matte={matte || undefined} src={`${base}/${src}.mp4`} muted playsInline preload="auto" disablePictureInPicture
-    onLoadedData={(e) => { const v = e.currentTarget; if (!play && v.currentTime === 0) v.currentTime = SKIP_S }}
-    onEnded={() => cb.current.onEnd?.()} onError={() => cb.current.onEnd?.()} />
+  return <video ref={ref} className="kv-plate kv-film" data-on={seen || undefined} data-matte={matte || undefined} src={file.url} muted playsInline preload="auto" disablePictureInPicture
+    onLoadedData={(e) => { file.onLoad(); const v = e.currentTarget; if (!play && v.currentTime === 0) v.currentTime = SKIP_S }}
+    onEnded={() => cb.current.onEnd?.()} onError={() => { file.onError(); cb.current.onEnd?.() }} />
 }
 
 const loadImg = (src: string) => new Promise<HTMLImageElement>((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src })

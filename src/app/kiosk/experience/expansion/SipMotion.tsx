@@ -1,5 +1,4 @@
 'use client'
-/* eslint-disable @next/next/no-img-element -- 장면 그림(최적화할 원격 그림이 아니다) */
 
 // SIP! 영상판(/kiosk?mode=studio-sommelier-nh&lab=video, &lab=motion 도 같다) — 소믈리에 해나를 따라 포도밭 입구 → 시음실을 Wan 3.0 영상으로 걷는다.
 //   장소마다 조각 영상 셋(2026-11-18 사용자 지시: 처음 동작 · 짧은 반복 · 마무리로 나눠 어느 때 버튼을 눌러도 2초 안에 자연스럽게 넘어가게):
@@ -13,6 +12,7 @@
 // 영상 만들기: design-review/nh-sip-art/tools/sip-wan-beats.mjs(조각) · sip-wan-moves.mjs(이동), 화면: sip-motion.css
 
 import { useEffect, useRef, useState } from 'react'
+import { fetchRetry, RetryImg, useFailWatch, useRetry, videoFailed } from '@/app/kiosk/video/retry'
 import './sip-motion.css'
 
 export type Scene = 'gate' | 'vineyard' | 'harvest' | 'winery' | 'cellar' | 'tasting'
@@ -72,7 +72,7 @@ const roll = () => Math.floor(Math.random() * IDLES)
 export function preloadMotion() {
   for (const s of SCENES) { const i = new Image(); i.src = `${ART}/${PIC[s]}.webp` }
   // 영상은 가는 차례대로 미리 받아 둔다(첫 손님 이동이 끊기지 않게)
-  for (const s of SCENES) for (const v of [MOVE[s]?.src, `hi-${s}`, AFTER_HI[s]?.src, ...Array.from({ length: IDLES }, (_, i) => `idle-${s}-${i + 1}`)]) if (v) void fetch(`${ART}/${v}.mp4`).catch(() => undefined)
+  for (const s of SCENES) for (const v of [MOVE[s]?.src, `hi-${s}`, AFTER_HI[s]?.src, ...Array.from({ length: IDLES }, (_, i) => `idle-${s}-${i + 1}`)]) if (v) void fetchRetry(`${ART}/${v}.mp4`)
 }
 
 /**
@@ -105,7 +105,8 @@ export function MotionScene({ scene, onSettle, onPlayed }: { scene: Scene; onSet
   const key = (c: Clip) => `${c.src}#${c.id}`
   return <>
     <div className="sip-world" data-scene={cur.at}>
-      <img className="sip-plate" src={`${ART}/${PIC[cur.move ? prev?.at ?? cur.at : cur.at]}.webp`} alt="" draggable={false} />
+      {/* 못 받으면 숨기고 몇 초 뒤 다시 받는다(깨진 그림 아이콘이 안 보이게, kiosk/video/retry.tsx) */}
+      <RetryImg className="sip-plate" src={`${ART}/${PIC[cur.move ? prev?.at ?? cur.at : cur.at]}.webp`} alt="" draggable={false} />
       {prev && <Film key={key(prev)} src={prev.src} play move={prev.move} />}
       <Film key={key(cur)} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene}
         onFast={setFast} onShown={() => shown(cur.id)} onEnd={() => { playedRef.current?.(cur.src); ended(cur.id, next) }}
@@ -131,6 +132,9 @@ function Film({ src, play, finish = false, move, onFast, onShown, onEnd, onNear 
   const [seen, setSeen] = useState(false)
   const cb = useRef({ onFast, onShown, onEnd, onNear })
   useEffect(() => { cb.current = { onFast, onShown, onEnd, onNear } })
+  // 못 받으면 몇 초 뒤 다시 받는다(kiosk/video/retry.tsx) — 다시 받으면 n 이 바뀌어 아래에서 다시 튼다
+  const file = useRetry(`${ART}/${src}.mp4`)
+  useFailWatch(ref, videoFailed, file)
 
   // 끝나기 조금 전 알림 — 남은 몫(빠르기로 나눈 실제 초)이 NEAR_S 아래로 내려가면 한 번
   const near = Boolean(onNear)
@@ -159,7 +163,7 @@ function Film({ src, play, finish = false, move, onFast, onShown, onEnd, onNear 
     // 재생이 막히면 아래 그림이 보이고, 다음 조각은 안전 타이머가 넘긴다
     v.play().catch(() => undefined)
     return () => { off = true; window.clearTimeout(timer) }
-  }, [play, move])
+  }, [play, move, file.n])
 
   // 마저 틀기 — 누른 순간 남은 몫으로 빠르기를 정하고(끝에서 다시 느려지면 그만큼 더 기다린다), 덜컥 빨라지지 않게 0.2초쯤에 걸쳐 올린다
   useEffect(() => {
@@ -191,6 +195,6 @@ function Film({ src, play, finish = false, move, onFast, onShown, onEnd, onNear 
     return () => { cancelAnimationFrame(raf); if (was) cb.current.onFast?.(false) }
   }, [move, play])
 
-  return <video ref={ref} className="sip-plate sip-film" data-on={seen || undefined} src={`${ART}/${src}.mp4`} muted playsInline preload="auto" disablePictureInPicture
-    onEnded={() => cb.current.onEnd?.()} onError={() => cb.current.onEnd?.()} />
+  return <video ref={ref} className="sip-plate sip-film" data-on={seen || undefined} src={file.url} muted playsInline preload="auto" disablePictureInPicture
+    onLoadedData={file.onLoad} onEnded={() => cb.current.onEnd?.()} onError={() => { file.onError(); cb.current.onEnd?.() }} />
 }
