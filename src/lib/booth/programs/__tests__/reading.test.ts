@@ -117,6 +117,8 @@ test('관상 동양풍 초상 — 지시문이 얼굴 · 안경을 지키고 글
   const prompt = buildFacePortraitPrompt()
   assert.match(prompt, /IDENTITY LOCK/)
   assert.match(prompt, /GLASSES/)
+  // 얼굴에 댄 손은 지운다(2026-12-15 사용자: 「관상 결과지에 얼굴에 손 없애」)
+  for (const p of [prompt, buildFacePortraitPrompt(3), buildFacePortraitPrompt(3, true)]) assert.match(p, /HANDS: no hands, fingers or arms/)
   assert.match(prompt, /DO NOT add any text/)
   assert.match(prompt, /not .*resemble any real celebrity or actor/)
   // 얼굴 닮음이 먼저 — Seedream 먼저(2026-11-17 시험), 여럿이면 단체 지시문

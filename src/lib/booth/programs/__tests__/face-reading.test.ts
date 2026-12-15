@@ -7,7 +7,7 @@ import {
   type FaceReport, type PalaceId, type AgeBand, type EarTraits,
 } from '../face-reading'
 import { FACE_NORMS } from '../face-norms'
-import { MEASURES, type MeasureId, type Measures, type Problem } from '../face-measure'
+import { handOnFace, MEASURES, type MeasureId, type Measures, type Problem } from '../face-measure'
 
 /** 모든 값이 가운데(P50)인 얼굴 */
 const median = (): Measures => Object.fromEntries(MEASURES.map((id) => [id, FACE_NORMS[id][1]])) as Measures
@@ -131,4 +131,17 @@ test('풀이마다 까닭(잰 것을 말로)이 붙고, 고른 기색이 들어�
   assert.match(r.qiSe!.classic.text, /春青、夏紅、秋黃、冬白/)
   assert.equal(MOODS.length, 4)
   assert.equal(faceReportOf({ measure: { values: median(), problems: [] }, palace: 'work' }).qiSe, null)
+})
+
+// 2026-12-15 사용자: 「관상 결과지에 얼굴에 손 없애」 — 촬영 때 손이 얼굴 위면 'hand'(안 찍는다)
+test('얼굴 위의 손 — 턱 괴기 · 볼 옆 브이는 걸리고, 내린 손 · 멀리 든 손은 아니다', () => {
+  // 얼굴: x 0.4~0.6, y 0.2~0.5 (둘레만)
+  const face = [{ x: 0.4, y: 0.2 }, { x: 0.6, y: 0.2 }, { x: 0.4, y: 0.5 }, { x: 0.6, y: 0.5 }, { x: 0.5, y: 0.35 }]
+  const hand = (cx: number, cy: number) => Array.from({ length: 21 }, (_, i) => ({ x: cx + ((i % 5) - 2) * 0.012, y: cy + (Math.floor(i / 5) - 2) * 0.015 }))
+  assert.equal(handOnFace(face, [hand(0.58, 0.5)]), true, '턱 괴기')
+  assert.equal(handOnFace(face, [hand(0.62, 0.3)]), true, '볼 옆 브이')
+  assert.equal(handOnFace(face, [hand(0.5, 0.9)]), false, '가슴 아래로 내린 손')
+  assert.equal(handOnFace(face, [hand(0.85, 0.35)]), false, '얼굴에서 먼 손')
+  assert.equal(handOnFace(face, []), false)
+  assert.equal(handOnFace([], [hand(0.5, 0.35)]), false)
 })

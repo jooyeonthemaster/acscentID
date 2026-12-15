@@ -40,6 +40,8 @@ export function buildFacePortraitPrompt(people = 1, solo = false): string {
     many ? '' : solo
       ? '- Paint ONLY the one person in the sharp center foreground, nearest the camera. Anyone else in IMAGE 1 (blurred, faded, behind them or cut off at the edges) must be left out completely — no second face, head, shoulder or silhouette anywhere.'
       : '- If more than one person is in IMAGE 1, keep every person, side by side, each with their own exact face.',
+    // 2026-12-15 사용자: 「관상 결과지에 얼굴에 손 없애」 — 턱을 괴거나 볼에 손을 댄 채 찍으면 초상에도 손이 얼굴에 남았다
+    `- HANDS: no hands, fingers or arms anywhere in the picture. If a hand touches or covers ${many ? 'anyone\'s' : 'the'} face, cheek, chin or mouth in IMAGE 1 (resting the chin, a V sign, a wave, a finger heart), remove it completely and show the whole face, cheeks, chin and jaw uncovered, with the arms resting down out of frame.`,
     '',
     'WARDROBE (Joseon era, matched to their own gender presentation): a man wears a black horsehair manggeon headband over a neat topknot and a plain undyed ivory ramie hanbok; a woman wears her hair parted in the middle and pulled into a low chignon with a simple wooden binyeo hairpin, and a plain ivory or muted hanbok jeogori. No jewelry, no crowns, no hats beyond the headband.',
     many

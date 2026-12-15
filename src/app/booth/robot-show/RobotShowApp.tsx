@@ -611,7 +611,7 @@ type Shot = { canvas: HTMLCanvasElement; url: string; face?: FaceScan; palm?: Pa
 /** 이 쇼에는 타원 안내선이 없다 — 거울로 말한다(검토 S1-08). 공용 FACE_STATE_TEXT 는 그대로 */
 const SHOW_FACE_TEXT: Record<FaceState, string> = { ...FACE_STATE_TEXT, none: '거울 안에 얼굴이 보이게 서 주세요', off: '얼굴을 거울 가운데로 옮겨 주세요' }
 /** 촬영 안내가 끝나고 8초가 지나도 찍히지 않을 때 — 자막 자리에 띄우는 글(녹음 없음, 검토 S1-03) */
-const STUCK_TEXT = { smile: '입을 다물면 바로 찍어요 · 또는 「지금 찍기」를 눌러 주세요', face: '거울 안에 얼굴이 보이게 서 주세요 · 또는 「지금 찍기」', palm: '손바닥을 펴서 카메라 쪽으로 들어 주세요 · 또는 「지금 찍기」' }
+const STUCK_TEXT = { smile: '입을 다물면 바로 찍어요 · 또는 「지금 찍기」를 눌러 주세요', hand: '손을 얼굴에서 내리면 바로 찍어요 · 또는 「지금 찍기」', face: '거울 안에 얼굴이 보이게 서 주세요 · 또는 「지금 찍기」', palm: '손바닥을 펴서 카메라 쪽으로 들어 주세요 · 또는 「지금 찍기」' }
 
 /** 422 다시 찍기 뒤 — 자동 촬영은 좋은 상태로 6초를 더 기다리고, 두 번 이어지면 끈다(「지금 찍기」만, 검토 S2-03) */
 const RETAKE_AUTO_MS = 6000
@@ -745,7 +745,20 @@ function Capture({ kind, voice, retakes = 0, hint, onShot, onHome, onPresent }: 
     }, 500)
     return () => window.clearInterval(id)
   }, [good, count, checking, busy, kind, say])
-  const stuckText = palm ? STUCK_TEXT.palm : state === 'smile' ? STUCK_TEXT.smile : STUCK_TEXT.face
+  // 손이 얼굴에 있으면 — 8초를 기다리지 않고 로봇 말이 끝난 뒤 1.5초면 한 번 말로(face-hand). 손을 댄 채 찍히면 결과 사진에 손이 남는다(2026-12-15 사용자)
+  const handSaid = useRef(false)
+  useEffect(() => {
+    if (kind !== 'face' || state !== 'hand' || count !== null || checking || handSaid.current) return
+    let since = 0
+    const id = window.setInterval(() => {
+      if (busy()) { since = 0; return }
+      since ||= Date.now()
+      if (Date.now() - since < 1500) return
+      handSaid.current = true; window.clearInterval(id); say(['face-hand'])
+    }, 250)
+    return () => window.clearInterval(id)
+  }, [kind, state, count, checking, busy, say])
+  const stuckText = palm ? STUCK_TEXT.palm : state === 'smile' ? STUCK_TEXT.smile : state === 'hand' ? STUCK_TEXT.hand : STUCK_TEXT.face
 
   useShowActions({
     shoot: () => {
@@ -776,7 +789,7 @@ function Capture({ kind, voice, retakes = 0, hint, onShot, onHome, onPresent }: 
         <div className="sh-cam">
           <video ref={camera.videoRef} muted playsInline autoPlay className="pg-cam-video" hidden={camera.source === 'dslr'} />
           <canvas ref={camera.liveRef} className="pg-cam-video" hidden={camera.source !== 'dslr'} />
-          {camera.state === 'ready' && (palm ? <HandTrack source={src} mirrored={camera.source !== 'dslr'} onState={setHandState} goodColor="#4ade80" /> : <FaceTrack source={src} mirrored={camera.source !== 'dslr'} onState={setFaceState} />)}
+          {camera.state === 'ready' && (palm ? <HandTrack source={src} mirrored={camera.source !== 'dslr'} onState={setHandState} goodColor="#4ade80" /> : <FaceTrack source={src} mirrored={camera.source !== 'dslr'} onState={setFaceState} hands={kind === 'face'} />)}
           {palm && <PalmGuide />}
           {camera.state === 'starting' && <p className="sh-cam-note">카메라를 켜는 중…</p>}
           {camera.state === 'error' && <p className="sh-cam-note">{camera.error}</p>}

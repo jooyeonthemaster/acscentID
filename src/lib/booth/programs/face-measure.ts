@@ -217,3 +217,16 @@ export function measureFace(input: MeasureInput): FaceMeasure {
     },
   }
 }
+
+/**
+ * 손이 얼굴 위에 있나 — 턱 괴기 · 볼에 손 · 얼굴 옆 브이(2026-12-15 사용자: 「관상 결과지에 얼굴에 손 없애」 — 손을 댄 채 찍히면 결과 사진에 손이 남고 얼굴 둘레도 손을 따라 잰다).
+ * face · hand 는 같은 그림의 비율 좌표. 얼굴 점의 둘레 상자를 옆으로 10% · 아래로 15%(턱 밑) 넓혀, 손 점 셋 이상이 그 안이면 얼굴 위의 손
+ */
+export function handOnFace(face: Pt[], hands: Pt[][]): boolean {
+  if (!face.length) return false
+  const xs = face.map((p) => p.x), ys = face.map((p) => p.y)
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
+  const w = x1 - x0, h = y1 - y0
+  const box = { x0: x0 - w * 0.1, x1: x1 + w * 0.1, y0, y1: y1 + h * 0.15 }
+  return hands.some((hand) => hand.filter((p) => p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1).length >= 3)
+}

@@ -7,17 +7,18 @@
 // 엔진은 찍은 사진을 읽는 것과 같은 것(kx-vision 'faces', IMAGE 모드)을 같이 쓴다. 화면은 기기 안에서만 본다.
 
 import { useEffect, useRef } from 'react'
-import type { FaceLandmarker } from '@mediapipe/tasks-vision'
+import type { FaceLandmarker, HandLandmarker } from '@mediapipe/tasks-vision'
 import { loadVision } from '@/app/kiosk/experience/kx-vision'
-import { GATE, poseOf, type Pt } from '@/lib/booth/programs/face-measure'
+import { GATE, handOnFace, poseOf, type Pt } from '@/lib/booth/programs/face-measure'
 
-export type FaceState = 'none' | 'far' | 'near' | 'off' | 'turned' | 'tilted' | 'smile' | 'blink' | 'ok'
+export type FaceState = 'none' | 'far' | 'near' | 'off' | 'hand' | 'turned' | 'tilted' | 'smile' | 'blink' | 'ok'
 
 export const FACE_STATE_TEXT: Record<FaceState, string> = {
   none: '얼굴을 타원 안에 맞춰 주세요',
   far: '조금 더 가까이 와 주세요',
   near: '조금 뒤로 물러나 주세요',
   off: '얼굴을 타원 가운데로 옮겨 주세요',
+  hand: '손을 얼굴에서 내려 주세요',
   turned: '고개를 카메라 정면으로 돌려 주세요',
   tilted: '고개를 똑바로 세워 주세요',
   smile: '입을 편히 다물어 주세요',
@@ -55,25 +56,29 @@ export function faceStateOf(p: Pt[], box: { w: number; h: number }, blend: Recor
   return 'ok'
 }
 
-export function FaceTrack({ source, mirrored, onState }: {
+export function FaceTrack({ source, mirrored, onState, hands = false }: {
   /** 지금 카메라 화면 — 웹캠 video 또는 DSLR 라이브뷰 canvas */
   source: () => HTMLVideoElement | HTMLCanvasElement | null
   /** 웹캠은 CSS 로 거울처럼 보이므로 그림도 같이 뒤집는다(DSLR 캔버스는 이미 거울) */
   mirrored: boolean
   onState: (state: FaceState | null) => void
+  /** 얼굴 위의 손도 본다(손 모델을 같이 돌린다) — 손이 얼굴에 있으면 'hand' */
+  hands?: boolean
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const report = useRef(onState)
   useEffect(() => { report.current = onState })
 
   useEffect(() => {
-    let alive = true, raf = 0, engine: FaceLandmarker | null = null
-    let next = 0
+    let alive = true, raf = 0, engine: FaceLandmarker | null = null, handEngine: HandLandmarker | null = null
+    let next = 0, handNext = 0, handOn = false
     let shown: Pt[] | null = null, target: Pt[] | null = null, lastSeen = 0, glow = 0, good = 0
     let held: FaceState | null = null, pending: FaceState | null = null, runs = 0
     const work = document.createElement('canvas')
 
     loadVision('faces').then((made) => { if (alive) engine = made }).catch((cause) => console.warn('[booth] 얼굴 모델을 불러오지 못했어요:', cause))
+    // 손 모델을 못 불러오면 손은 안 보고 예전처럼
+    if (hands) loadVision('hand').then((made) => { if (alive) handEngine = made }).catch((cause) => console.warn('[booth] 손 모델을 불러오지 못했어요:', cause))
 
     const settle = (state: FaceState) => {
       // 같은 상태가 세 번 이어져야 바꾼다 — 글 · 색이 깜빡이지 않게
@@ -112,7 +117,13 @@ export function FaceTrack({ source, mirrored, onState }: {
             const seen = target.map((m) => ({ x: (m.x * w * s - dx) / cw, y: (m.y * h * s - dy) / ch, z: m.z }))
             const blend: Record<string, number> = {}
             for (const c of found.faceBlendshapes?.[pick]?.categories ?? []) blend[c.categoryName] = c.score
-            settle(faceStateOf(seen, { w: cw, h: ch }, blend, found.facialTransformationMatrixes?.[pick]?.data ?? null))
+            // 손은 0.2초마다(같은 줄인 그림) — 얼굴이 멀거나 가운데가 아니면 그 안내가 먼저
+            if (handEngine && now >= handNext) {
+              handNext = now + 200
+              try { handOn = handOnFace(target, handEngine.detect(work).landmarks) } catch { handOn = false }
+            }
+            const st = faceStateOf(seen, { w: cw, h: ch }, blend, found.facialTransformationMatrixes?.[pick]?.data ?? null)
+            settle(handOn && st !== 'far' && st !== 'near' && st !== 'off' ? 'hand' : st)
           } else if (now - lastSeen > 300) { target = null; settle('none') }
         } catch { /* 한 프레임 놓쳐도 다음에 */ }
         // 느린 기기는 덜 자주 — 한 번 보는 데 걸린 시간의 두 배는 쉰다
@@ -130,7 +141,7 @@ export function FaceTrack({ source, mirrored, onState }: {
     }
     raf = requestAnimationFrame(frame)
     return () => { alive = false; cancelAnimationFrame(raf); report.current(null) }
-  }, [source])
+  }, [source, hands])
 
   return <canvas ref={canvasRef} className="pg-hand pg-face-track" data-mirrored={mirrored || undefined} aria-hidden="true" />
 }
