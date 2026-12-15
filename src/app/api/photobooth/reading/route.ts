@@ -74,6 +74,9 @@ export async function POST(request: NextRequest) {
         console.log(`[${requestId}] nh-face 귀 ${ear ? JSON.stringify(ear) : '없음'} · ${Date.now() - started}ms`)
       }
       const report = faceReportOf({ measure: face, palace: input.topic, age, ear, mood })
+      // 나온 유형 · 잰 값(숫자만, 사진 · 점 없음) — 행사 뒤 유형이 고루 나왔는지 보려고(2026-12-15 현장: 사람마다 비슷하다)
+      const typeOf = (o: keyof typeof report.offices) => report.offices[o].type?.hanja ?? report.offices[o].label
+      console.log(`[${requestId}] nh-face 관상 ${report.hero.type?.hanja ?? report.hero.label}(${report.hero.office}) · 眉 ${typeOf('brow')} · 目 ${typeOf('eye')} · 鼻 ${typeOf('nose')} · 口 ${typeOf('mouth')} · ${report.shape.zi}${report.shape.wx} · ${input.topic} · ${JSON.stringify(Object.fromEntries(Object.entries(face.values).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 1000) / 1000 : v])))}`)
       return NextResponse.json({ story: faceStoryOf(report), engine: ear ? 'ai' : 'local', ear }, { headers: { 'Cache-Control': 'no-store' } })
     }
 

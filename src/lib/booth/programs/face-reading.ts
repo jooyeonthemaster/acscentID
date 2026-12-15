@@ -15,7 +15,7 @@ import type { FaceMeasure, MeasureId, Measures } from './face-measure'
 export type Bin = 'L' | 'M' | 'H'
 
 /** 값 → 칸 · 백분위(어림) · 극단 정도(0 = 가운데, 1 = 분포 끝) */
-export function binOf(id: MeasureId, value: number): { bin: Bin; pct: number; extreme: number } {
+export function binOf(id: MeasureId, value: number): { bin: Bin; pct: number; extreme: number; /** 자르지 않은 극단 정도(1 을 넘을 수 있다) — 주인공 고르기에서 둘 다 0.98 로 같아지지 않게 */ raw: number } {
   const [p20, p50, p80] = FACE_NORMS[id]
   const half = (p80 - p20) / 2 || 1e-6
   let pct: number
@@ -23,8 +23,9 @@ export function binOf(id: MeasureId, value: number): { bin: Bin; pct: number; ex
   else if (value <= p50) pct = 20 + ((value - p20) / Math.max(1e-6, p50 - p20)) * 30
   else if (value <= p80) pct = 50 + ((value - p50) / Math.max(1e-6, p80 - p50)) * 30
   else pct = 80 + ((value - p80) / half) * 20
+  const raw = Math.min(1.6, Math.abs(pct - 50) / 50)
   pct = Math.max(1, Math.min(99, pct))
-  return { bin: value < p20 ? 'L' : value > p80 ? 'H' : 'M', pct, extreme: Math.abs(pct - 50) / 50 }
+  return { bin: value < p20 ? 'L' : value > p80 ? 'H' : 'M', pct, extreme: Math.abs(pct - 50) / 50, raw }
 }
 
 export type Bins = Partial<Record<MeasureId, Bin>>
@@ -82,8 +83,8 @@ const SRC = { eye: '神相全編 · 眼', brow: '神相全編 · 眉', nose: '�
 type Ctx = { v: Measures; b: Bins }
 const is = (c: Ctx, id: MeasureId, ...bins: Bin[]) => c.b[id] != null && bins.includes(c.b[id]!)
 const not = (c: Ctx, id: MeasureId, bin: Bin) => c.b[id] != null && c.b[id] !== bin
-/** 유형을 정한 값들의 극단 정도 평균 */
-const strengthOf = (c: Ctx, ids: MeasureId[]) => ids.length ? ids.reduce((s, id) => s + (c.v[id] != null ? binOf(id, c.v[id]!).extreme : 0), 0) / ids.length : 0
+/** 유형을 정한 값들의 극단 정도 평균 — 자르지 않은 값(2026-12-15 현장: 여럿이 0.98 로 같아 늘 눈 · 코 차례로 주인공이 정해져 사람마다 비슷했다) */
+const strengthOf = (c: Ctx, ids: MeasureId[]) => ids.length ? ids.reduce((s, id) => s + (c.v[id] != null ? binOf(id, c.v[id]!).raw : 0), 0) / ids.length : 0
 const signed = (n: number, digits = 0) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(digits)}`
 const times = (n: number) => `${n.toFixed(2)}배`
 
@@ -261,7 +262,7 @@ const MOUTH_RULES: Rule[] = [
 
 function pick(rules: Rule[], c: Ctx, part: PartId, observe: string): Verdict {
   const r = rules.find((rule) => rule.when(c))!
-  return { part, type: r.type, label: r.type?.ko ?? r.label, short: r.short, observe, why: whyOf(c, r.why ?? r.by), classic: r.classic, reading: r.reading, plus: r.plus, tip: r.tip, minus: r.minus, weak: r.weak, strength: r.type ? (r.by.length ? strengthOf(c, r.by) : 0.05) : 0 }
+  return { part, type: r.type, label: r.type?.ko ?? r.label, short: r.short, observe, why: whyOf(c, r.why ?? r.by), classic: r.classic, reading: r.reading, plus: r.plus, tip: r.tip, minus: r.minus, weak: r.weak, strength: r.type ? (r.by.length ? strengthOf(c, r.by) : 0.05 + 0.01 * Math.min(2, strengthOf(c, r.why ?? []))) : 0 }
 }
 
 function eyeVerdict(c: Ctx): Verdict {

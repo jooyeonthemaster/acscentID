@@ -22,7 +22,7 @@ import {
   type FaceTopic, type ReadingFacts, type ReadingStory, type SajuView,
 } from '@/lib/booth/programs/reading'
 import { FG_HOURS, type FgBirth } from '@/lib/funground/saju-reading'
-import { faceReportOf, isAgeBand, isMood, isPalace, type AgeBand, type EarTraits, type FaceReport, type MoodId } from '@/lib/booth/programs/face-reading'
+import { faceReportOf, isAgeBand, isMood, isPalace, OFFICES, type AgeBand, type EarTraits, type FaceReport, type MoodId } from '@/lib/booth/programs/face-reading'
 import type { Measures, Problem } from '@/lib/booth/programs/face-measure'
 import { PHOTO_PLANS, type PhotoReading } from '@/lib/kiosk/expansion/photo'
 import { readPhoto } from '@/app/kiosk/experience/expansion/read-photo'
@@ -367,12 +367,22 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
         <Split className="pg-result pg-reading-result pg-reading-simple pg-face-summary" visual={<div className="pg-print-preview"><img src={made.prints[0]} alt="인화될 관상 감정서" width={600} height={900} /></div>}>
           {/* 같은 날 다시 지시: 인화 감정서 그림은 글씨가 너무 작다 — 얼굴을 크게, 핵심만 큰 글씨로 */}
           <figure className="pg-face-summary-face"><img src={made.art ?? made.face.photo} alt="그대의 관상 초상" /></figure>
-          <div className="pg-face-summary-hero">
-            <b>{made.face.report.hero.type?.hanja ?? made.face.report.hero.label}</b>
-            <span>{made.face.report.hero.title}</span>
-          </div>
-          <p className="pg-face-summary-line">{made.face.report.hero.reading.split(/(?<=[.?!])\s+/).filter(Boolean).slice(-1)[0]?.replace(/^그래서\s+/, '') ?? made.face.report.hero.reading}</p>
-          <p className="pg-face-summary-lucky">행운 · <b>{made.face.report.lucky.color}</b> · <b>{made.face.report.lucky.item}</b></p>
+          {(() => {
+            // 사람마다 다르게 — 주인공 부위 · 유형, 그 한 줄, 나머지 세 부위의 유형, 고른 궁의 조언(2026-12-15 현장: 사람마다 비슷하다)
+            const r = made.face.report
+            const others = (['brow', 'eye', 'nose', 'mouth'] as const).filter((o) => o !== r.hero.office)
+            return <>
+              <div className="pg-face-summary-hero">
+                <b>{r.hero.type?.hanja ?? r.hero.label}</b>
+                <span>{OFFICES[r.hero.office].part} · {r.hero.type?.ko ?? r.hero.label}</span>
+              </div>
+              <p className="pg-face-summary-line">{r.hero.reading.split(/(?<=[.?!])\s+/).filter(Boolean).slice(-1)[0]?.replace(/^그래서\s+/, '') ?? r.hero.reading}</p>
+              <ul className="pg-face-summary-parts">
+                {others.map((o) => <li key={o}><small>{OFFICES[o].part}</small>{r.offices[o].type?.hanja ?? r.offices[o].short ?? r.offices[o].label}</li>)}
+              </ul>
+              <p className="pg-face-summary-advice"><b>{r.palace.hanja}</b>{r.palace.advice}</p>
+            </>
+          })()}
           <div className="pg-actions">
             <button type="button" className="pg-btn pg-btn--line pg-btn--grow" onClick={ctx.requestHome}><Home size={20} />처음으로</button>
             <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}><Printer size={20} />인쇄하기</button>
