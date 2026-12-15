@@ -123,7 +123,7 @@ function useStandbyVoice(volume: number) {
   return { line, ...voice }
 }
 
-export function RobotStandby({ program, kind, seen = null, watching = false, onWake, ambient, hello, onHello, volume = 1 }: {
+export function RobotStandby({ program, kind, seen = null, watching = false, onWake, onLeave, ambient, hello, onHello, volume = 1 }: {
   /** 목소리 크기(SBS 로봇 쇼 원격 조종) — 기본 그대로 */
   volume?: number
   program: ProgramDef
@@ -141,6 +141,8 @@ export function RobotStandby({ program, kind, seen = null, watching = false, onW
   watching?: boolean
   /** same — 대기화면이 켜질 때부터 앞에 있던 손님이 깨웠다(hello 일 때만 안다) */
   onWake: (same: boolean) => void
+  /** 누른 그 순간(사라지기 시작할 때) — 토정비결처럼 누르면 바로 체험을 시작하는 프로그램이 첫 화면을 비치지 않고 흐름으로 넘어가게 */
+  onLeave?: () => void
 }) {
   const look = useLookAround()
   const { line, speak, busy } = useStandbyVoice(volume)
@@ -164,6 +166,7 @@ export function RobotStandby({ program, kind, seen = null, watching = false, onW
     if (done.current) return
     done.current = true
     setLeaving(true)
+    onLeave?.()
     const stayed = same()
     window.setTimeout(() => onWake(stayed), 380)
   }

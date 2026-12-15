@@ -63,6 +63,9 @@ const IDLE_PROMPT_S = 30
  *  시험할 때는 주소에 &standby=<초> */
 const ROBOT_STANDBY = new Set<ProgramId>(['nh-saju', 'nh-face', 'nh-palm'])
 const STANDBY_MS = 60_000
+/** 대기화면이 곧 첫 화면인 프로그램 — 처음 켤 때 · 손님이 끝나 처음으로 갈 때 바로 로봇 눈 대기화면, 누르면 시작 화면을 건너뛰고 바로 체험(2026-12-15 사용자 지시 — 주거복지 AI 토정비결 로봇 부스).
+ *  말 걸기(카메라 · 목소리)는 없이 눈만 둘러본다 */
+const TOUCH_START = new Set<ProgramId>(['housing-tojeong'])
 function standbyMs() {
   if (typeof window === 'undefined') return STANDBY_MS
   const s = Number(new URLSearchParams(window.location.search).get('standby')) || readDevicePrefs().standbySec // 「이 기기 설정」 대기화면 시간
@@ -142,12 +145,13 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   const [idlePrompt, setIdlePrompt] = useState(false)
   const [help, setHelp] = useState(false)
   const [admin, setAdmin] = useState(false)
-  const [standby, setStandby] = useState(false)
+  const touchStart = TOUCH_START.has(program.id)
+  const [standby, setStandby] = useState(touchStart)
   // 관리자 창 — 화면 맨 바깥의 오른쪽 아래 길게 누르기(BoothAdminLayer)가 어느 단계에서든 연다(2026-12-09, 예전엔 첫 화면에서만). 데모는 열지 않는다
   useBoothAdminRequest(() => { if (!demo) { setStandby(false); setAdmin(true) } })
   /** 대기화면에서 깨어난 횟수 — 영상판 길잡이가 첫 화면 인사를 한 번 더 한다(VideoStage wake) */
   const [wakes, setWakes] = useState(0)
-  const standbyOn = (Boolean(plan) || robotOn) && ROBOT_STANDBY.has(program.id)
+  const standbyOn = ((Boolean(plan) || robotOn) && ROBOT_STANDBY.has(program.id)) || touchStart
   /** 로봇판 — 흐름이 알린 일(사주 띠). n 이 늘 때마다 로봇이 반응한다 */
   const [cue, setCue] = useState<{ key: string; n: number } | null>(null)
   const onCue = useCallback((key: string) => setCue((c) => ({ key, n: (c?.n ?? 0) + 1 })), [])
@@ -165,9 +169,10 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
     setScreen('start'); setSession((n) => n + 1); setStep(1); setFlowView({ step: '', overlay: null })
     setBusy(false); setDirty(false); setConfirmExit(false); setIdlePrompt(false); setHelp(false)
     ticketRef.current = null; shotRef.current = null
+    if (touchStart) setStandby(true)
     // 펀그라운드 시작 화면(주소 from=start, iframe)에서 연 DREAM! · CHEESE! — 처음으로 · 무입력이면 시작 화면으로(2026-12-07)
     if (fgSite) fgReturnToStart()
-  }, [fgSite])
+  }, [fgSite, touchStart])
   const requestHome = useCallback(() => {
     // 펀그라운드는 6종 공통 — 첫 화면이 아니면 늘 확인 창(2026-12-07)
     if (dirty || busy || (fgSite && screen !== 'start')) setConfirmExit(true)
@@ -250,7 +255,7 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   const idleTimeout = useCallback(() => { home(); if (standbyOn) setStandby(true) }, [home, standbyOn])
   const wakeUp = useCallback(() => { lastInput.current = Date.now(); setStandby(false); setWakes((n) => n + 1) }, [])
   // 로봇 기기 카메라 — 프로그램이 떠 있는 동안 늘 켜 두고, 첫 화면 · 대기화면에서 다가온 사람을 본다(robot-passerby.ts, 2026-12-09)
-  const passer = usePasserby({ on: standbyOn && !admin, look: (standby || screen === 'start') && !help && !confirmExit, demo })
+  const passer = usePasserby({ on: standbyOn && !touchStart && !admin, look: (standby || screen === 'start') && !help && !confirmExit, demo })
 
   const start = () => {
     if (!demo) countBoothStat('start')
@@ -311,7 +316,7 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
         {/* 펀그라운드는 다른 4종(전용 화면 · 노트북판)과 같은 안내창 — 같은 크기 두 단추(2026-12-08 UX 점검 #17) */}
         {idlePrompt && fgSite && createPortal(<FgIdleDialog fixed scale={fgScale} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} />, document.body)}
         {idlePrompt && !fgSite && <IdlePrompt seconds={robotOn ? 20 : IDLE_PROMPT_S} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} onTimeout={idleTimeout} />}
-        {standby && <RobotStandby program={program} kind={ROBOT_KIND[program.id]} seen={passer.seen} onWake={wakeUp} />}
+        {standby && <RobotStandby program={program} kind={ROBOT_KIND[program.id]} seen={passer.seen} onWake={wakeUp} onLeave={touchStart ? start : undefined} />}
         {passerbyParam() === 'debug' && createPortal(<p className="rb-passer-debug">{passer.status}</p>, document.body)}
         {help && (
           <Modal label="도움말" onClose={() => setHelp(false)}>
