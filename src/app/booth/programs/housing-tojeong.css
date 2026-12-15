@@ -65,3 +65,25 @@
 .tj-zodiac strong b { display: inline-grid; place-items: center; width: 34px; height: 34px; background: var(--tj-red, #a33a2c); color: #fbf7ee; font-family: 'hz-chiron', 'Noto Serif KR', serif; font-weight: 900; font-size: 25px; }
 .tj-zodiac p { margin: 4px 0 0; font-family: var(--ha-sans, sans-serif); font-size: 17px; line-height: 1.45; color: #3a3a36; word-break: keep-all; }
 .pg[data-program='housing-tojeong'] .tj-result .pg-actions { margin-top: auto; }
+
+/* 로봇 안내 자막(tojeong-voice.tsx, 2026-12-15) — 목소리와 같은 글을 작게, 화면 맨 아래 가운데. 누르는 곳을 막지 않는다 */
+.tj-voice-cap {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 40;
+  max-width: 620px;
+  margin: 0;
+  padding: 6px 16px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgba(20, 18, 16, 0.72);
+  color: #f6f1e6;
+  font: 500 15px/1.45 var(--font-pretendard, 'Pretendard', 'Apple SD Gothic Neo', sans-serif);
+  text-align: center;
+  word-break: keep-all;
+  pointer-events: none;
+  animation: tj-voice-in 0.3s ease-out both;
+}
+.tj-voice-cap[data-high] { bottom: 186px; }
+@keyframes tj-voice-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }

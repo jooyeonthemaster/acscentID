@@ -105,6 +105,11 @@ A안 목업 `tojeong-A-start · zodiac · site · result.jpg` — 펼친 옛 책
 - 실제 AI 끝까지(로컬 `next dev --webpack` · R&D 키 · 가짜 카메라 = 12-02 HOME FIT! 시험의 AI 가상 인물 6명 · 결과 올리기 API 는 가로채 저장하지 않음): 청년 혼자 · 전세 · 배산임수 / 신혼 · 내 집 · 남향 / 어르신 · 집수리 · 문전옥답 / 엄마와 아이 · 집세 · 좌청룡 우백호 / 가족 · 살 집 · 장풍득수 / 청년 그 밖 · 집세 · 사통팔달 — 「이 사진으로」 뒤 결과까지 16~21.5초, 합성 사진 6/6(Seedream · 장당 $0.018), 글 6/6 AI 로 통과. 모든 단계 스크롤 · 무대 밖 요소 없음, 앞으로 가는 버튼은 모든 단계에서 x 971 · y 611 · 260×64(HOME FIT! 과 같은 자리). 얼굴 · 안경 · 나이 유지 확인(어르신 · 엄마와 아이 · 신혼부부).
 - AI 글 예: 「문 앞의 기름진 밭처럼 낡은 집이 새것처럼 환해지겠어요.」 / 「귀인은 가까운 곳에 있으니 낡은 집 고칠 길을 알아보세요.」 — 「귀인은 가까운 곳에 있으니」로 시작하는 처방이 잦다(지시문 예시 말투). 다양하게 하려면 지시문 예시를 바꾼다.
 
+## 대기화면 · 로봇 목소리(2026-12-15)
+- 대기화면: 처음 켤 때 · 손님이 끝나 처음으로 갈 때 로봇 눈 대기화면(RobotStandby). 누르면 시작 화면 없이 바로 첫 질문(ProgramApp `TOUCH_START`). 카메라 말 걸기는 없다.
+- 목소리: 단계마다 한두 문장(질문 5 · 촬영 · 사진 확인 · 만드는 중 · 결과 · 인화, 10줄) + 화면 맨 아래 작은 자막(촬영 화면은 찍기 단추 위). 한 손님에게 같은 말은 한 번만. 코드 `src/app/booth/programs/tojeong-voice.tsx`, 원고 `tojeong-voice.json`(자막 = 읽는 글, 「」 만 안 읽음).
+- 녹음: SBS 로봇 쇼와 같은 목소리(「사주 로봇」을 Fish Audio 로 본뜸) — `design-review/robot-show-sbs/tools/spk/venv/bin/python design-review/tojeong-voice/make.py [열쇠…]` → `public/assets/booth-programs/housing-tojeong/voice/`. 원고를 고치면 그 열쇠의 `design-review/tojeong-voice/clone/<열쇠>__*` 후보를 치우고 다시 돌린다(R&D 키).
+
 ## 남은 것
 
 - 발주처 · 국토부 · LH 확인: 토정비결 · 풍수 말투를 정부 행사에서 써도 되는지(HOME FIT! 은 12-01 「사주는 맞지 않음」으로 만든 안이다), 괘사 · 띠 풀이 · 미리 쓴 풀이 문구.

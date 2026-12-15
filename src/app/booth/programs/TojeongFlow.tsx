@@ -22,8 +22,11 @@ import { toRequestJpeg, type FlowCtx } from './flow'
 import { HousingAsk, HousingCapture, HousingMaking, HousingResult, HousingSave } from './HousingScreens'
 import { loadTojeongPrintAssets, renderTojeongPrint } from './tojeong-print'
 import { loadImage } from './video'
+import { TojeongCaption, useTojeongVoice, type TojeongVoiceKey } from './tojeong-voice'
 
 type Step = 'ask' | 'capture' | 'generating' | 'result' | 'save'
+/** 질문마다 로봇 안내 말(tojeong-voice.tsx) — 첫 질문은 인사를 겸한다 */
+const ASK_VOICE: Record<TojeongKey, TojeongVoiceKey> = { zodiac: 'tj-hello', age: 'tj-age', household: 'tj-household', concern: 'tj-concern', site: 'tj-site' }
 type Shot = HTMLCanvasElement | HTMLImageElement
 const shotUrl = (shot: Shot) => (shot instanceof HTMLCanvasElement ? shot.toDataURL('image/jpeg', 0.88) : shot.src)
 
@@ -116,9 +119,14 @@ export function TojeongFlow({ ctx }: { ctx: FlowCtx }) {
     if (q === 0) ctx.requestHome()
     else setQ(q - 1)
   }
+  // 로봇 안내 목소리 + 작은 자막(2026-12-15)
+  const caption = useTojeongVoice(
+    step === 'ask' ? ASK_VOICE[TOJEONG_QUESTIONS[q].key] : step === 'capture' ? (shots[0] ? 'tj-confirm' : 'tj-capture') : step === 'generating' ? 'tj-making' : step === 'result' ? 'tj-result' : 'tj-print',
+  )
 
   return (
     <>
+      <TojeongCaption text={caption} high={step === 'capture'} />
       {step === 'ask' && <AskStep ctx={ctx} index={q} answers={answers} onChoose={choose} onBack={back} onNext={forward} />}
       {step === 'capture' && (
         <HousingCapture ctx={ctx} shot={shots[0]} shotUrl={shotUrls[0]} setShot={(s) => setShot(0, s)} onNext={confirmShot} step={2} />
