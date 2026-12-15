@@ -14,6 +14,7 @@ import {
 } from './lines'
 import { MENT_ROUNDS, MENTS } from './ments'
 import { CLOSINGS, PALM_TITLE, TELLINGS } from './readings-more'
+import { THEME_OF } from './themes'
 
 export type ShowKind = 'face' | 'palm' | 'idol' | 'later'
 /** 아이돌 AI 사진 콘셉트 — idol-makeup 의 concept 선택지 id */
@@ -48,6 +49,8 @@ export interface ShowResult {
   fix?: { key: string; text: string }
   /** 관상 · 손금 — 이 결과가 쓴 유형 열쇠들. 결과를 보여 주면 이것마다 한 번씩 센다(Told) */
   told?: string[]
+  /** 관상 · 손금 — 유형마다 실제로 고른 벌 차례(같은 뜻을 피하느라 Told 보다 앞으로 건너뛰었을 수 있다). 기기는 최근 셋까지 모아 Told.recent 로 돌려준다 */
+  toldAt?: Record<string, number>
   /** 아이돌 — AI 사진 선택지(catalog 의 groups) */
   choices?: Record<string, string>
 }
@@ -84,13 +87,51 @@ function mentOf(slot: string, turn: number, ...keys: string[]) {
 // ───────── 관상 · 손금 풀이 고르기 ─────────
 /** 이 기기에서 그 유형을 지금까지 몇 번 말했나 — 같은 유형의 손님이 이어서 와도 앞사람과 다른 벌을 듣는다(2026-12-14 사용자: 「여러 명이 했을 때 중복으로 나온다」).
  *  판마다 세는 아이돌과 달리 유형마다 센다 — 유형이 같을 때만 겹치므로, 같은 유형이 벌 수만큼 이어서 와야 처음 것이 다시 나온다 */
-export type Told = (id: string) => number
+export type Told = ((id: string) => number) & {
+  /** 그 유형에서 최근에 실제로 고른 벌 차례들(ShowResult.toldAt 을 기기가 최근 셋까지 모아 둔 것) — 같은 뜻을 피하느라 건너뛰어도 최근 벌은 다시 고르지 않게 */
+  recent?: (id: string) => number[]
+}
 const NEVER: Told = () => 0
 /** 풀이 한 벌 — 한 바퀴 돌 때마다 생김새 문장만 한 칸씩 밀려 짝이 바뀐다(생김새는 유형이 같으면 어느 벌과도 맞다) */
-export function tellingOf(id: string, first: { look: string; so: string; minus: string } | null, n: number) {
+export function tellingOf(id: string, first: { look: string; so: string; minus: string } | null, n: number, at = n) {
   const list = [...(first ? [first] : []), ...(TELLINGS[id] ?? [])], k = list.length
-  const i = n % k, lap = Math.floor(n / k)
-  return { look: list[(i + lap) % k].look, so: list[i].so, minus: list[i].minus }
+  const i = n % k, lap = Math.floor(n / k), j = at % k
+  // 생김새는 차례(n)대로, 「그래서」 · 아쉬운 점은 고른 벌(at — 같은 뜻을 피해 건너뛴 자리)
+  return { look: list[(i + lap) % k].look, so: list[j].so, minus: list[j].minus }
+}
+/** 한 결과의 벌 고르기 — 1차로 줄마다 후보(벌마다 뜻 갈래)를 모으고(plan 없음), 풀어서(solvePicks) 2차에 그 벌로 줄을 만든다 */
+export interface Picked { plan?: Record<string, number>; recent?: Told['recent']; cands: { id: string; opts: { so?: string; minus?: string; old: boolean }[] }[]; at: Record<string, number> }
+export const newPicked = (plan?: Record<string, number>, recent?: Told['recent']): Picked => ({ plan, recent, cands: [], at: {} })
+/** 풀이 한 벌 고르기 — 차례(n)에서 d 칸 앞으로. 2026-12-15 SBS 작가: 「관상에서 약간 서로 비슷한 말이 있더라구요」 — 글자는 달라도
+ *  같은 뜻(「속마음을 말 못 해요」 · 「믿음을 얻어요」 …)이 한 장에 두세 번 나왔다. 그래서 한 장 안에서 뜻 갈래(themes.ts)가 겹치지 않게 d 를 고른다 */
+export function pickTelling(id: string, first: { look: string; so: string; minus: string } | null, n: number, used?: Picked) {
+  if (used && !used.plan) {
+    const k = Math.max(1, (first ? 1 : 0) + (TELLINGS[id]?.length ?? 0))
+    const old = new Set((used.recent?.(id) ?? []).map((x) => x % k))
+    used.cands.push({ id, opts: Array.from({ length: k }, (_, d) => { const t = tellingOf(id, first, n, n + d); return { so: THEME_OF[sayKey(t.so)], minus: THEME_OF[sayKey(t.minus)], old: old.has((n + d) % k) } }) })
+  }
+  const d = used?.plan?.[id] ?? 0
+  if (used) used.at[id] = n + d
+  return tellingOf(id, first, n, n + d)
+}
+/** 줄마다 d 고르기 — 이 기기에서 최근에 쓴 벌은 피하고(같은 손님이 이어 와도 네 번까지 같은 문장이 없게), 그다음 겹치는 뜻이 가장 적게(아쉬운 점 겹침은 귀에 더 걸려 두 배로 친다), 같으면 덜 건너뛰게 */
+export function solvePicks(cands: Picked['cands']): Record<string, number> {
+  let best = Infinity, bestPlan: number[] = []
+  const pick: number[] = [], so = new Map<string, number>(), mi = new Map<string, number>()
+  const add = (m: Map<string, number>, x: string | undefined, v: number) => { if (x) m.set(x, (m.get(x) ?? 0) + v) }
+  let steps = 0
+  const go = (i: number, cost: number) => {
+    if (cost >= best || ++steps > 200000) return
+    if (i === cands.length) { best = cost; bestPlan = [...pick]; return }
+    cands[i].opts.forEach((o, d) => {
+      const c = cost + d + (o.old ? 1000 : 0) + (o.so && so.get(o.so) ? 100 : 0) + (o.minus && mi.get(o.minus) ? 200 : 0)
+      pick.push(d); add(so, o.so, 1); add(mi, o.minus, 1)
+      go(i + 1, c)
+      pick.pop(); add(so, o.so, -1); add(mi, o.minus, -1)
+    })
+  }
+  go(0, 0)
+  return Object.fromEntries(cands.map((c, i) => [c.id, bestPlan[i] ?? 0]))
 }
 /** 종합 · 새해 바람 · 보완법 한 벌 — 첫째 벌 열쇠는 그대로, 둘째부터 <열쇠>-2 … */
 export function closingOf(key: string, first: string | undefined, n: number, shift = 0) {
@@ -135,7 +176,7 @@ const tagOf = (v: Pick<Verdict, 'type' | 'label' | 'short'>) => (v.type ? `${v.t
 /** 원래 벌을 쓰지 않는 유형 — 떨어져 시작하는 완만한 두뇌선(원래 아쉬운 점 「결정이 늦어질 때가 있어요」가 근거 칸의 「결정을 빨리 내리는 편」과 어긋난다) */
 const NO_FIRST = new Set(['head-gentle-apart'])
 type Basis = { why?: string[]; classic?: { text: string; ko?: string; src: string } }
-function bookRow(prog: 'face' | 'palm', id: string, n: number, part: string, name: string, tag: string, reading: string, minus?: string, basis: Basis = {}): ShowRow {
+function bookRow(prog: 'face' | 'palm', id: string, n: number, part: string, name: string, tag: string, reading: string, minus?: string, basis: Basis = {}, used?: Picked): ShowRow {
   const said = readOf(reading)
   const all = said.filter((t) => !t.startsWith('다만'))
   const so = all.filter((t) => t.startsWith('그래서'))
@@ -147,7 +188,7 @@ function bookRow(prog: 'face' | 'palm', id: string, n: number, part: string, nam
   // 첫 문장(생김새)은 눈에 그려지는 말로 바꿔 보여 주고 읽는다(FACE_LOOK · PALM_LOOK, 2026-12-13 사용자 · 발주처)
   main[0] = (prog === 'face' ? FACE_LOOK : PALM_LOOK)[main[0]] ?? main[0]
   // 유형(법칙 · 잰 값 · 옛 책)은 그대로 두고, 말하는 문장만 여러 벌 가운데 하나로(readings-more.ts)
-  const t = tellingOf(id, NO_FIRST.has(id) ? null : { look: main[0], so: main[1], minus: but! }, n)
+  const t = pickTelling(id, NO_FIRST.has(id) ? null : { look: main[0], so: main[1], minus: but! }, n, used)
   main.splice(0, 2, t.look, t.so)
   return {
     part, name, type: tag, tag, text: main.join(' '), key: `${prog}-${part}`, say: main.map(sayKey), sayText: main, minus: { key: sayKey(t.minus), text: t.minus },
@@ -157,7 +198,21 @@ function bookRow(prog: 'face' | 'palm', id: string, n: number, part: string, nam
 type FaceVerdict = Pick<Verdict, 'type' | 'label' | 'short' | 'reading' | 'minus'> & Basis
 /** 관상 유형 열쇠(readings-more.ts TELLINGS) — 얼굴형은 글자, 턱은 이름, 나머지는 한자 유형(없으면 짧은 한자) */
 const faceId = (part: string, v: Pick<FaceVerdict, 'type' | 'label' | 'short'>) => `${part}-${part === 'chin' ? v.label : v.type?.hanja ?? v.short}`
-export function faceRowsOf(r: FaceReport, told: Told = NEVER): { rows: ShowRow[]; ids: string[] } {
+/** 1차로 후보를 모으고 풀어서, 2차에 고른 벌로 만든다(같은 뜻이 한 장에 두 번 나오지 않게, pickTelling) */
+function twoPass<T>(build: (used: Picked) => T, recent?: Told['recent']): [T, Record<string, number>] {
+  const probe = newPicked(undefined, recent)
+  build(probe)
+  const used = newPicked(solvePicks(probe.cands), recent)
+  return [build(used), used.at]
+}
+/** 두 번 지어도 같은 차례가 나오게 — 유형마다 처음 물은 값을 쓴다 */
+const once = (told: Told): Told => { const seen = new Map<string, number>(); return Object.assign((id: string) => { if (!seen.has(id)) seen.set(id, told(id)); return seen.get(id)! }, { recent: told.recent }) }
+export function faceRowsOf(r: FaceReport, told0: Told = NEVER): { rows: ShowRow[]; ids: string[]; at: Record<string, number> } {
+  const told = once(told0)
+  const [out, at] = twoPass((used) => faceRowsWith(r, told, used), told.recent)
+  return { ...out, at }
+}
+function faceRowsWith(r: FaceReport, told: Told, used: Picked): { rows: ShowRow[]; ids: string[] } {
   const verdict: Record<string, FaceVerdict | null> = { brow: r.offices.brow, eye: r.offices.eye, nose: r.offices.nose, mouth: r.offices.mouth, chin: r.chin ?? CHIN_FALLBACK }
   const ids: string[] = []
   const rows = FACE_ROWS.flatMap(([part, name]) => {
@@ -165,7 +220,7 @@ export function faceRowsOf(r: FaceReport, told: Told = NEVER): { rows: ShowRow[]
     if (part !== 'shape' && !v) return []
     const id = part === 'shape' ? `shape-${r.shape.zi}` : faceId(part, v!)
     ids.push(id)
-    return [part === 'shape' ? bookRow('face', id, told(id), part, name, `${r.shape.zi} ${r.shape.ko}`, r.shape.reading, r.shape.minus, r.shape) : bookRow('face', id, told(id), part, name, tagOf(v!), v!.reading, v!.minus, v!)]
+    return [part === 'shape' ? bookRow('face', id, told(id), part, name, `${r.shape.zi} ${r.shape.ko}`, r.shape.reading, r.shape.minus, r.shape, used) : bookRow('face', id, told(id), part, name, tagOf(v!), v!.reading, v!.minus, v!, used)]
   })
   return { rows, ids }
 }
@@ -190,36 +245,37 @@ export function faceShow(v: Measures, problems: string[] = [], hair: FaceHair = 
   const hero = r.hero.office === 'ear' ? 'eye' : r.hero.office
   const h = FACE_HERO[hero]
   const fix = faceFixOf(r, v, hero, hair)
-  const { rows, ids } = faceRowsOf(r, told)
+  const { rows, ids, at } = faceRowsOf(r, told)
   const sumId = `face-sum-${hero}`, wishId = `face-wish-${hero}`, fixId = `face-fix-${fix}`
   // 별명은 주인공 관의 유형으로(「봉황의 눈을 지닌 상」) — 관 이름 넷(감찰관이 맑은 상 …)만으로는 여럿이 볼 때 금방 겹친다
   const ko = r.offices[hero].type?.ko
   const title = ko ? `${ko}${(ko.charCodeAt(ko.length - 1) - 0xac00) % 28 ? '을' : '를'} 지닌 상` : h.name
-  return { kind: 'face', rows, title, sum: closingOf(sumId, h.sum, told(sumId)), wish: closingOf(wishId, h.wish, told(wishId), 1), fix: closingOf(fixId, FACE_FIX[fix], told(fixId)), told: [...ids, sumId, wishId, fixId] }
+  return { kind: 'face', rows, title, sum: closingOf(sumId, h.sum, told(sumId)), wish: closingOf(wishId, h.wish, told(wishId), 1), fix: closingOf(fixId, FACE_FIX[fix], told(fixId)), told: [...ids, sumId, wishId, fixId], toldAt: at }
 }
 
 // ───────── 손금 ─────────
 // 2026-12-12 검토 S1-28(「전부 차분하게」) — 관상처럼 원래 손금 풀이(palm-reading.ts)를 그대로 쓴다. 한 줄 = 생김새 + 「그래서」 + 아쉬운 점.
 // 줄 차례(사진 번호 자리 part 는 그대로): 손 모양 · 엄지 · 생명선 · 두뇌선 · 감정선 · 운명선 · 새끼손가락. 종합은 원래처럼 가장 뚜렷한 손금으로.
 const PALM_ROWS: [part: string, name: string][] = [['shape', '손 모양'], ['thumb', '엄지'], ['life', '생명선'], ['head', '두뇌선'], ['heart', '감정선'], ['fate', '운명선'], ['pinky', '새끼손가락']]
-export function palmShow(measure: Pick<PalmMeasure, 'values' | 'hand' | 'count'>, fatePresent: boolean, told: Told = NEVER): ShowResult {
+export function palmShow(measure: Pick<PalmMeasure, 'values' | 'hand' | 'count'>, fatePresent: boolean, told0: Told = NEVER): ShowResult {
+  const told = once(told0)
   const r = palmReportOf(measure, fatePresent)
   const of: Record<string, PalmVerdict | HandShape> = { shape: r.shape, thumb: r.fingers.thumb, life: r.lines.life, head: r.lines.head, heart: r.lines.heart, fate: r.lines.fate, pinky: r.fingers.little }
   const ids: string[] = []
-  const rows = PALM_ROWS.map(([part, name]) => {
+  const [rows, at] = twoPass((used) => { ids.length = 0; return PALM_ROWS.map(([part, name]) => {
     const v = of[part]
     const tag = 'element' in v ? `${v.hanja} ${v.ko}` : v.type
     // 완만한 두뇌선은 생명선과 붙어 시작하나로 한 번 더 나눈다(palm-reading.ts headOf 와 같은 문턱)
     const id = v.key === 'head-gentle' ? `head-gentle-${(measure.values.joined ?? 0) >= 0.06 ? 'joined' : 'apart'}` : v.key
     ids.push(id)
-    return bookRow('palm', id, told(id), part, name, tag, v.reading, v.minus, v)
-  })
+    return bookRow('palm', id, told(id), part, name, tag, v.reading, v.minus, v, used)
+  }) }, told.recent)
   // 주인공 줄의 유형이 「차분한 감정선」 · 「아끼는 생명선」이면 그 유형의 종합(검토 S2-02 — 줄 풀이와 반대로 들리지 않게)
   // 두뇌선은 곧은 선(셈) · 기운 선(상상)도 따로 말한다 — 종합의 절반이 두뇌선이다
   const own = ['heart-saturn', 'life-close', 'head-straight', 'head-moon'].includes(r.hero.key) ? r.hero.key : r.hero.line
   const h = PALM_HERO[own as PalmHeroKey] as (typeof PALM_HERO)[PalmHeroKey] | undefined
   const sumId = `palm-sum-${own}`, wishId = `palm-wish-${own}`
-  return { kind: 'palm', rows, title: PALM_TITLE[r.hero.key] ?? PALM_HERO[r.hero.line].name, sum: closingOf(sumId, h?.sum, told(sumId)), wish: closingOf(wishId, h?.wish, told(wishId), 1), told: [...ids, sumId, wishId] }
+  return { kind: 'palm', rows, title: PALM_TITLE[r.hero.key] ?? PALM_HERO[r.hero.line].name, sum: closingOf(sumId, h?.sum, told(sumId)), wish: closingOf(wishId, h?.wish, told(wishId), 1), told: [...ids, sumId, wishId], toldAt: at }
 }
 
 // ───────── 아이돌 ─────────

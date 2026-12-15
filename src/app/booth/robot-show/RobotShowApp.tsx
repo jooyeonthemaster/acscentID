@@ -40,7 +40,7 @@ import { RemoteBooth } from './RemoteBooth'
 import { renderShowPrint, splitSentences, type MarkFeat, type MarkLayout, type MarkSpot } from './show-print'
 import { FLOW_LINES, HELLO_KEY, LATER_YEAR_OF } from '@/lib/booth/robot-show/lines'
 import { allShowLines, MENT_ROUNDS } from '@/lib/booth/robot-show/ments'
-import { faceShow, idolShow, laterShow, palmShow, rowKeys, type ShowKind, type ShowResult } from '@/lib/booth/robot-show/reading'
+import { faceShow, idolShow, laterShow, palmShow, rowKeys, type ShowKind, type ShowResult, type Told } from '@/lib/booth/robot-show/reading'
 import { NARRATION_LINES } from '@/app/booth/programs/robot-narration'
 import '@/app/booth/programs/programs.css'
 import './show.css'
@@ -139,17 +139,28 @@ function turnOf(kind: ShowKind): number {
 /** 관상 · 손금 — 유형마다 이 기기에서 몇 번 말했나(reading.ts Told). 처음 쓰는 유형은 아무 벌에서나 시작한다 — 기기 여러 대에서 봐도 첫 손님 글이 서로 다르게 */
 const TYPES_KEY = 'robot-show-told'
 let typesTold: Record<string, number> | null = null
-function toldOf(id: string): number {
+/** 유형마다 최근에 실제로 고른 벌 차례 셋(ShowResult.toldAt) — 한 장 안에서 같은 뜻을 피하느라 건너뛰어도 최근 벌은 다시 안 고르게(reading.ts solvePicks) */
+const PICKS_KEY = 'robot-show-picked'
+let typesPicked: Record<string, number[]> | null = null
+function pickedOf(): Record<string, number[]> {
+  if (!typesPicked) { try { typesPicked = JSON.parse(window.localStorage.getItem(PICKS_KEY) ?? '{}') as Record<string, number[]> } catch { /* 저장 못 하는 브라우저 */ } }
+  return (typesPicked ??= {})
+}
+const toldOf: Told = Object.assign((id: string): number => {
   if (!typesTold) { try { typesTold = JSON.parse(window.localStorage.getItem(TYPES_KEY) ?? '{}') as Record<string, number> } catch { /* 저장 못 하는 브라우저 */ } }
   typesTold ??= {}
   const n = typesTold[id]
   return Number.isInteger(n) && n >= 0 ? n : (typesTold[id] = Math.floor(Math.random() * 840))
-}
+}, { recent: (id: string) => { const l = pickedOf()[id]; return Array.isArray(l) ? l.filter((x) => Number.isInteger(x)) : [] } })
 function markTold(result: ShowResult) {
   try {
     if (result.told) {
       for (const id of result.told) { const n = toldOf(id); typesTold![id] = n + 1 }
+      // 실제로 고른 벌(같은 뜻을 피해 건너뛴 자리)은 최근 셋까지
+      const picked = pickedOf()
+      for (const [id, at] of Object.entries(result.toldAt ?? {})) picked[id] = [...toldOf.recent!(id), at].slice(-3)
       window.localStorage.setItem(TYPES_KEY, JSON.stringify(typesTold))
+      window.localStorage.setItem(PICKS_KEY, JSON.stringify(picked))
       return
     }
     toldMemory[result.kind] = turnOf(result.kind) + 1

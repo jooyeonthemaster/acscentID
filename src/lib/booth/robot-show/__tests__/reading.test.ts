@@ -6,6 +6,8 @@ import { allShowLines, MENT_ROUNDS, MENTS } from '../ments'
 import { FACE_LOOK, LATER_YEAR_OF, PALM_LOOK } from '../lines'
 import { type FaceHair, laterShow, faceShow, idolShow, palmShow, rowKeys, type ShowResult, type Told } from '../reading'
 import { CLOSINGS, TELLINGS } from '../readings-more'
+import { THEME_OF, THEMED } from '../themes'
+import { sayKey } from '@/app/booth/programs/robot-say'
 import NARRATION from '@/app/booth/programs/robot-narration.json'
 import { FACE_NORMS } from '@/lib/booth/programs/face-norms'
 import { PALM_NORMS } from '@/lib/booth/programs/palm-reading'
@@ -166,9 +168,9 @@ test('멘트 모음 — 자리마다 열 벌(주제가 둘이면 다섯 벌씩),
 // 2026-12-14 사용자: 「관상과 손금, 여러 명이 했을 때 중복으로 나오는 게 있다 — 다양성을 대폭 늘려줘」
 /** 한 기기에서 손님이 이어서 오는 것처럼 — 결과를 보여 줄 때마다 쓴 유형을 센다(RobotShowApp markTold) */
 function device() {
-  const n: Record<string, number> = {}
-  const told: Told = (id) => (n[id] ??= Math.floor(rnd() * 840))
-  return { told, mark: (r: ShowResult) => r.told!.forEach((id) => { n[id] = told(id) + 1 }) }
+  const n: Record<string, number> = {}, recent: Record<string, number[]> = {}
+  const told: Told = Object.assign((id: string) => (n[id] ??= Math.floor(rnd() * 840)), { recent: (id: string) => recent[id] ?? [] })
+  return { told, mark: (r: ShowResult) => r.told!.forEach((id) => { n[id] = told(id) + 1; if (r.toldAt?.[id] != null) recent[id] = [...(recent[id] ?? []), r.toldAt[id]].slice(-3) }) }
 }
 const textsOf = (r: ShowResult) => [...r.rows.flatMap((x) => [...x.sayText!, x.minus!.text]), ...[r.sum, r.wish, r.fix].flatMap((x) => (x ? [x.text] : []))]
 
@@ -210,4 +212,26 @@ test('풀이 모음 — 꼴이 맞고, 같은 문장 · 작은따옴표 · 나�
     for (const x of [t.look, t.so, t.minus]) { assert.equal(x.split(/(?<=[.?!])\s+/).length, 1, x); add(x) }
   }
   for (const list of Object.values(CLOSINGS)) list.forEach(add)
+})
+
+// 2026-12-15 SBS 작가: 「관상에서 약간 서로 비슷한 말이 있더라구요」 — 글자는 달라도 같은 뜻(속마음을 말 못 해요 · 믿음을 얻어요 …)이 한 장에 두세 번(예전 관상 86% · 손금 96% 결과)
+test('관상 · 손금 — 한 장 안에서 「그래서」와 아쉬운 점의 뜻 갈래가 겹치지 않고, 모든 풀이 문장에 갈래가 있다', () => {
+  const seen = new Set<string>()
+  let clash = 0, all = 0
+  for (let t = 0; t < 600; t++) {
+    const d = device()
+    for (let i = 0; i < 6; i++) {
+      for (const r of [faceShow(randomFace(), [], HAIRS[i % 3], d.told), palmShow({ values: randomPalm(), hand: null, count: 21 }, rnd() < 0.7, d.told)]) {
+        const so = r.rows.map((x) => THEME_OF[x.say![1]]).filter(Boolean), mi = r.rows.map((x) => THEME_OF[x.minus!.key]).filter(Boolean)
+        r.rows.forEach((x) => { seen.add(x.say![1]); seen.add(x.minus!.key) })
+        all++; if (new Set(so).size < so.length || new Set(mi).size < mi.length) clash++
+        d.mark(r)
+      }
+    }
+  }
+  assert.ok(clash / all < 0.01, `겹친 장 ${(clash / all * 100).toFixed(1)}%`)
+  // 새 문장을 쓰고 갈래를 안 넣으면 걸린다
+  const all2 = Object.entries(TELLINGS).flatMap(([, l]) => l.flatMap((x) => [x.so, x.minus]))
+  for (const t of all2) assert.ok(THEMED.has(sayKey(t)), t)
+  for (const k of seen) assert.ok(THEMED.has(k), k)
 })
