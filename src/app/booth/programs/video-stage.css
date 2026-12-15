@@ -208,7 +208,14 @@
   .pg-group > legend, .pg-reading-wait > p:not(.pg-reading-elapsed), .pg-qr-time, .pg-card > p, .pg-card-body > p, .pg-qr-text > p:not(.pg-error-text)
 ) { display: none; }
 
-/* FACE! 결과 한 쪽 요약(2026-12-15 현장 사용자 지시) — 인화하는 초상 감정서를 패널 가득, 아래 처음으로 · 인쇄하기 */
-.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-panel { display: flex; flex-direction: column; }
-.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-card { flex: 1 1 0; min-height: 0; margin: 14px 0 16px; display: flex; align-items: center; justify-content: center; }
-.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-card img { height: 100%; width: auto; max-width: 100%; object-fit: contain; border-radius: 2px; box-shadow: 0 0 0 1px rgba(120, 70, 35, .25), 0 10px 26px rgba(60, 35, 15, .28); }
+/* FACE! 결과 한 쪽 요약(2026-12-15 현장 사용자 지시) — 얼굴 크게, 핵심만 큰 글씨(인화 감정서 그림은 글씨가 너무 작았다), 아래 처음으로 · 인쇄하기.
+   크기는 무대 설계 단위(1280 폭 — 1920 화면에서 1.5배로 커진다, 패널 높이 약 626) */
+.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-panel { display: flex; flex-direction: column; padding-top: 28px; }
+.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-face { flex: 0 0 auto; height: 315px; margin: 0 0 8px; display: flex; justify-content: center; }
+.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-face img { height: 100%; max-width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 28%; border-radius: 2px; box-shadow: 0 0 0 1px rgba(120, 70, 35, .3), 0 10px 26px rgba(60, 35, 15, .28); filter: sepia(.15); }
+.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-hero { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-hero b { font-family: 'nh-hanja', 'Noto Serif KR', serif; font-weight: 400; font-size: 44px; line-height: 1.05; color: var(--pg-accent); }
+.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-hero span { font-family: 'nh-myeongjo', 'Noto Serif KR', serif; font-size: 22px; line-height: 1.25; color: var(--pg-ink); }
+.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-line { margin: 8px 4px 0; font-family: 'nh-myeongjo', 'Noto Serif KR', serif; font-size: 19px; line-height: 1.4; text-align: center; color: var(--pg-ink); word-break: keep-all; }
+.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-lucky { margin: 6px 0 10px; font-size: 16px; text-align: center; color: var(--pg-muted); word-break: keep-all; }
+.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-lucky b { color: var(--pg-ink); font-weight: 600; }

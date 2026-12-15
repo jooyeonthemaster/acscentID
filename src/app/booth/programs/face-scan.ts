@@ -108,6 +108,8 @@ export async function scanFace(src: HTMLCanvasElement | HTMLImageElement): Promi
     // 같은 사진을 조금 줄이고 밀어 두 번 더 읽어 점을 평균한다 — 모델의 점 떨림을 줄여 다시 찍어도 같은 칸이 나오게(시험 얼굴로 확인)
     const box = boxes[pick]
     const cx = ((box.x0 + box.x1) / 2) * w, cy = ((box.y0 + box.y1) / 2) * h
+    // 첫 판의 코끝 — 다시 읽을 때 같은 사람을 고르는 기준(더해 가는 marks 로 재면 두 번째 판부터 자리가 틀려 뒤 사람 얼굴이 섞였다, 2026-12-15 현장)
+    const tip0 = { x: marks[1].x, y: marks[1].y }
     for (const [k, dx, dy] of [[0.86, 0.03, -0.02], [0.93, -0.03, 0.02]] as const) {
       const c2 = document.createElement('canvas'); c2.width = w; c2.height = h
       const g = c2.getContext('2d')!
@@ -118,9 +120,10 @@ export async function scanFace(src: HTMLCanvasElement | HTMLImageElement): Promi
       const again = engine.detect(c2).faceLandmarks
       c2.width = c2.height = 0
       // 같은 얼굴 — 코끝이 가장 가까운 것
-      const tipX = (marks[1].x * k + ox) / w, tipY = (marks[1].y * k + oy) / h
+      const tipX = (tip0.x * k + ox) / w, tipY = (tip0.y * k + oy) / h
       const face = again.sort((a, b) => Math.hypot(a[1].x - tipX, a[1].y - tipY) - Math.hypot(b[1].x - tipX, b[1].y - tipY))[0]
-      if (!face) continue
+      // 같은 사람이 아니면(코끝이 얼굴 폭의 1/4 넘게 떨어짐) 섞지 않는다
+      if (!face || Math.hypot(face[1].x - tipX, face[1].y - tipY) > (box.x1 - box.x0) * k * 0.25) continue
       face.forEach((p, i) => { marks[i].x += (p.x * w - ox) / k; marks[i].y += (p.y * h - oy) / k; marks[i].z = (marks[i].z ?? 0) + (p.z * w) / k })
       ;(marks as Pt[] & { n?: number }).n = ((marks as Pt[] & { n?: number }).n ?? 1) + 1
     }

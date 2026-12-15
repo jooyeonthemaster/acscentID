@@ -365,8 +365,14 @@ export function ReadingFlow({ ctx }: { ctx: FlowCtx }) {
         // 영상판 관상 — 한 쪽에 인화하는 초상 감정서(얼굴 크게 · 짧은 풀이)만 크게, 처음으로 · 인쇄하기(2026-12-15 현장 사용자 지시: 여섯 쪽 풀이가 너무 길다 — 예전처럼 한 쪽 요약만).
         // 여섯 쪽 풀이(facePage)는 로봇판 책이 그대로 쓴다
         <Split className="pg-result pg-reading-result pg-reading-simple pg-face-summary" visual={<div className="pg-print-preview"><img src={made.prints[0]} alt="인화될 관상 감정서" width={600} height={900} /></div>}>
-          <PanelHead title={program.result.title} eyebrow={`얼굴 ${made.face.report.measured}곳을 재어 본 관상`} />
-          <figure className="pg-face-summary-card"><img src={made.prints[0]} alt="관상 감정서" width={1200} height={1800} /></figure>
+          {/* 같은 날 다시 지시: 인화 감정서 그림은 글씨가 너무 작다 — 얼굴을 크게, 핵심만 큰 글씨로 */}
+          <figure className="pg-face-summary-face"><img src={made.art ?? made.face.photo} alt="그대의 관상 초상" /></figure>
+          <div className="pg-face-summary-hero">
+            <b>{made.face.report.hero.type?.hanja ?? made.face.report.hero.label}</b>
+            <span>{made.face.report.hero.title}</span>
+          </div>
+          <p className="pg-face-summary-line">{made.face.report.hero.reading.split(/(?<=[.?!])\s+/).filter(Boolean).slice(-1)[0]?.replace(/^그래서\s+/, '') ?? made.face.report.hero.reading}</p>
+          <p className="pg-face-summary-lucky">행운 · <b>{made.face.report.lucky.color}</b> · <b>{made.face.report.lucky.item}</b></p>
           <div className="pg-actions">
             <button type="button" className="pg-btn pg-btn--line pg-btn--grow" onClick={ctx.requestHome}><Home size={20} />처음으로</button>
             <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}><Printer size={20} />인쇄하기</button>
