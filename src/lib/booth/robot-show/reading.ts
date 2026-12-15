@@ -171,6 +171,7 @@ export function closingOf(key: string, first: string | undefined, n: number, shi
 const josa = (w: string, a: string, b: string) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? a : b)
 const FACE_TITLES: ((ko: string) => string)[] = [
   (k) => `${k}${josa(k, '을', '를')} 지닌 상`, (k) => `${k}${josa(k, '이', '가')} 빛나는 상`, (k) => `${k}${josa(k, '을', '를')} 타고난 상`, (k) => `${k}${josa(k, '이', '가')} 이끄는 상`,
+  (k) => `${k}${josa(k, '을', '를')} 품은 상`, (k) => `${k}${josa(k, '이', '가')} 돋보이는 상`, (k) => `${k}${josa(k, '이', '가')} 복을 여는 상`, (k) => `${k}${josa(k, '이', '가')} 앞서는 상`,
 ]
 const row = (part: string, name: string, type: string, m: { key: string; text: string; tag?: string }): ShowRow => ({ part, name, type, tag: m.tag!, text: m.text, key: m.key })
 
