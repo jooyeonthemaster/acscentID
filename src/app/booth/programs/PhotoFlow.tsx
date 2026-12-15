@@ -286,22 +286,26 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
 
   // 로봇판 자동 촬영(2026-12-09 사용자 지시: 얼굴이 제대로 들어오면 자동으로, 음성으로도 안내) — 얼굴 · 손 상태가 「좋아요」로 1초 이어지면
   // 로봇이 「좋아요, 바로 찍을게요」 하고 3초를 센다(촬영하기를 누른 것과 같다). 로봇이 안내 · 띠 이야기를 하는 동안은 기다렸다가 말이 끝난 뒤부터 1초를 잰다
-  const autoState = !ctx.robot ? null : track === 'face' ? faceState : track === 'hand' ? handState : null
+  // 영상판 관상도 — 정면이 1초 이어지면 3초를 세고 찍는다(2026-12-15 사용자 지시: 버튼을 누르지 않아도 시작). 촬영하기 버튼은 그대로 둔다
+  const autoFace = video && program.id === 'nh-face' && track === 'face'
+  const autoState = ctx.robot ? (track === 'face' ? faceState : track === 'hand' ? handState : null) : autoFace ? faceState : null
   const autoReady = autoState === 'ok' && count === null && !done && !phone && camera.state === 'ready' && consentOk
-  const { cue } = ctx
+  const { cue, robot } = ctx
   useEffect(() => {
     if (!autoReady) return
     let since = 0
     const id = window.setInterval(() => {
       if (robotVoice.talking) { since = 0; return }
+      // 영상판 — 영상이 촬영 장면에 도착해 카메라 패널이 뜬 뒤부터 잰다(도착 전엔 손님이 카메라 · 숫자를 못 본다). 패널이 떠오르는 동안까지 1.5초
+      if (autoFace && !document.querySelector('.pg[data-arrived]')) { since = 0; return }
       since ||= Date.now()
-      if (Date.now() - since < 1000) return
+      if (Date.now() - since < (autoFace ? 1500 : 1000)) return
       window.clearInterval(id)
-      cue?.('auto-shot')
+      if (robot) cue?.('auto-shot')
       shoot()
     }, 150)
     return () => window.clearInterval(id)
-  }, [autoReady, cue, shoot])
+  }, [autoReady, autoFace, cue, robot, shoot])
 
   const retake = (i: number) => { setShot(i, null); setFaceWarning(null) }
   /** 휴대폰에서 받은 사진을 빈 칸부터(빈 칸이 없으면 앞에서부터) 채운다 */

@@ -207,3 +207,8 @@
   .pg-kicker, .pg-lead, .pg-creative, .pg-eyebrow, .pg-head > p, .pg-consent--note, .pg-birth-note, .pg-muted,
   .pg-group > legend, .pg-reading-wait > p:not(.pg-reading-elapsed), .pg-qr-time, .pg-card > p, .pg-card-body > p, .pg-qr-text > p:not(.pg-error-text)
 ) { display: none; }
+
+/* FACE! 결과 한 쪽 요약(2026-12-15 현장 사용자 지시) — 인화하는 초상 감정서를 패널 가득, 아래 처음으로 · 인쇄하기 */
+.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-panel { display: flex; flex-direction: column; }
+.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-card { flex: 1 1 0; min-height: 0; margin: 14px 0 16px; display: flex; align-items: center; justify-content: center; }
+.pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-card img { height: 100%; width: auto; max-width: 100%; object-fit: contain; border-radius: 2px; box-shadow: 0 0 0 1px rgba(120, 70, 35, .25), 0 10px 26px rgba(60, 35, 15, .28); }

@@ -6,7 +6,7 @@ import { buildFacePortraitPrompt, PORTRAIT_ATTEMPTS, PORTRAIT_USES, portraitPeop
 import { buildSajuPortraitPrompt } from '@/lib/booth/programs/saju-portrait'
 
 /** 초상을 그리는 프로그램 → 지시문(관상: 동양풍 옛 초상, 사주: 후광 · 구름 · 한복의 새해 소원 카드) */
-const PROMPTS: Record<'nh-face' | 'nh-saju', (people: number) => string> = { 'nh-face': buildFacePortraitPrompt, 'nh-saju': () => buildSajuPortraitPrompt() }
+const PROMPTS: Record<'nh-face' | 'nh-saju', (people: number, solo: boolean) => string> = { 'nh-face': buildFacePortraitPrompt, 'nh-saju': () => buildSajuPortraitPrompt() }
 type PortraitProgram = keyof typeof PROMPTS
 const isPortraitProgram = (v: unknown): v is PortraitProgram => typeof v === 'string' && v in PROMPTS
 
@@ -22,7 +22,7 @@ const made = new Map<string, number>()
 
 /**
  * 새해 관상 FACE!(nh-face) 동양풍 초상 · 정미년 사주 SAJU!(nh-saju) 새해 소원 카드 초상 — 부스 전용, 비로그인
- * POST /api/photobooth/portrait  { ticket, program: 'nh-face' | 'nh-saju', photo: 'data:image/jpeg;base64,…'(긴 변 1024), people?: 기기가 센 얼굴 수 }
+ * POST /api/photobooth/portrait  { ticket, program: 'nh-face' | 'nh-saju', photo: 'data:image/jpeg;base64,…'(긴 변 1024), people?: 기기가 센 얼굴 수, solo?: 맨 앞 한 사람만 }
  * → { image: 'data:image/jpeg;base64,…' }
  *
  * 부스는 촬영 직후 이 요청을 보내고, 손님이 주제를 고르는 동안 받는다. 실패하면 부스는 찍은 사진을 세피아로 바꿔 같은 원판에 넣는다(손님을 막지 않는다).
@@ -47,10 +47,12 @@ export async function POST(request: NextRequest) {
     made.set(payload, used + 1)
     if (made.size > 2000) for (const key of [...made.keys()].slice(0, 1000)) made.delete(key)
 
-    const people = portraitPeople(body?.people)
+    // solo: 관상 영상판 — 맨 앞 한 사람만(기기가 그 사람 둘레만 잘라 보낸다)
+    const solo = body?.solo === true
+    const people = solo ? 1 : portraitPeople(body?.people)
     const result = await generateWithModels({
       key: { value: key, title: `AC'SCENT photobooth ${program}` }, log: 'nh-portrait',
-      attempts: PORTRAIT_ATTEMPTS, prompt: PROMPTS[program](people), photos: [photo], label: `${program} ${people}명`,
+      attempts: PORTRAIT_ATTEMPTS, prompt: PROMPTS[program](people, solo), photos: [photo], label: `${program} ${people}명`,
     })
     return NextResponse.json({ image: result.image }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {

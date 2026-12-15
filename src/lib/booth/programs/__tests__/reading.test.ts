@@ -124,6 +124,11 @@ test('관상 동양풍 초상 — 지시문이 얼굴 · 안경을 지키고 글
   const group = buildFacePortraitPrompt(3)
   assert.match(group, /Show ALL 3 of them/)
   assert.doesNotMatch(group, /strictly frontal and symmetrical close-up/)
+  // 관상 영상판 — 맨 앞 한 사람만(여럿을 셌어도 단체 초상이 아니다, 2026-12-15)
+  const solo = buildFacePortraitPrompt(3, true)
+  assert.match(solo, /ONLY the one person/)
+  assert.match(solo, /strictly frontal and symmetrical close-up/)
+  assert.doesNotMatch(solo, /Show ALL|keep every person/)
   assert.equal(portraitPeople(undefined), 1)
   assert.equal(portraitPeople(9), 6)
   // 라우트 maxDuration 60초 안

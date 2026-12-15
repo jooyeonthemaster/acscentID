@@ -21,9 +21,12 @@ export const PORTRAIT_USES = 2
 /** 기기가 센 얼굴 수(못 세면 1) — 1~6 */
 export const portraitPeople = (v: unknown): number => typeof v === 'number' && Number.isFinite(v) ? Math.max(1, Math.min(6, Math.round(v))) : 1
 
-/** 초상 지시문 — 손님이 고르는 값이 없다(주제는 글에만 쓴다). people: 기기가 센 얼굴 수. 사진은 이 요청에만 쓰고 저장하지 않는다 */
-export function buildFacePortraitPrompt(people = 1): string {
-  const many = people > 1
+/**
+ * 초상 지시문 — 손님이 고르는 값이 없다(주제는 글에만 쓴다). people: 기기가 센 얼굴 수. 사진은 이 요청에만 쓰고 저장하지 않는다.
+ * solo: 맨 앞 한 사람만(2026-12-15 사용자 지시 — 관상은 뒤에 사람이 걸려도 맨 앞 사람만). 기기가 그 사람 둘레만 잘라 뒤 사람은 흐려 보낸다.
+ */
+export function buildFacePortraitPrompt(people = 1, solo = false): string {
+  const many = people > 1 && !solo
   return [
     `EDIT IMAGE 1 into a solemn, cinematic portrait of the SAME real ${many ? 'people' : 'person'} reimagined as ${many ? 'people' : 'someone'} from Korea's Joseon era — the quiet mood of a historical-drama film still. This is a playful creative portrait, not a historical record.`,
     '',
@@ -34,7 +37,9 @@ export function buildFacePortraitPrompt(people = 1): string {
     '- They must be instantly recognizable as themselves. Do not beautify, swap or regenerate the face, enlarge the eyes, change the nose or lips, smooth away wrinkles, or lighten/darken the skin. Do not add a beard or mustache they do not have.',
     '- Keep their own expression (if they smile, they still smile).',
     '- GLASSES: if they wear glasses in IMAGE 1, keep the very same glasses on (same frame shape and color). Never remove or add glasses.',
-    many ? '' : '- If more than one person is in IMAGE 1, keep every person, side by side, each with their own exact face.',
+    many ? '' : solo
+      ? '- Paint ONLY the one person in the sharp center foreground, nearest the camera. Anyone else in IMAGE 1 (blurred, faded, behind them or cut off at the edges) must be left out completely — no second face, head, shoulder or silhouette anywhere.'
+      : '- If more than one person is in IMAGE 1, keep every person, side by side, each with their own exact face.',
     '',
     'WARDROBE (Joseon era, matched to their own gender presentation): a man wears a black horsehair manggeon headband over a neat topknot and a plain undyed ivory ramie hanbok; a woman wears her hair parted in the middle and pulled into a low chignon with a simple wooden binyeo hairpin, and a plain ivory or muted hanbok jeogori. No jewelry, no crowns, no hats beyond the headband.',
     many

@@ -12,8 +12,10 @@ export interface FaceScan {
   height: number
   /** 찾은 얼굴 수 */
   people: number
-  /** 가장 큰 얼굴 상자(0~1) */
+  /** 가장 큰 얼굴(맨 앞 사람) 상자(0~1) */
   box: { x0: number; y0: number; x1: number; y1: number }
+  /** 그 밖의 얼굴 상자(0~1) — 뒤에 걸린 사람. 재지 않고, 결과 그림에서 흐린다(soloPhoto) */
+  others: { x0: number; y0: number; x1: number; y1: number }[]
   /** 머리카락이 이마를 덮었나(앞머리) · 이마가 드러났나 · 머리털 선을 못 찾았나 — 로봇 쇼 관상 보완법 */
   hair: 'bangs' | 'seen' | 'none'
 }
@@ -98,7 +100,7 @@ export async function scanFace(src: HTMLCanvasElement | HTMLImageElement): Promi
     const engine = await loadVision('faces')
     const result = engine.detect(canvas)
     if (!result.faceLandmarks.length) return null
-    // 가장 큰 얼굴
+    // 가장 큰 얼굴 — 맨 앞 사람(뒤에 걸린 사람은 재지 않는다)
     const boxes = result.faceLandmarks.map((f) => ({ x0: Math.min(...f.map((p) => p.x)), x1: Math.max(...f.map((p) => p.x)), y0: Math.min(...f.map((p) => p.y)), y1: Math.max(...f.map((p) => p.y)) }))
     let pick = 0
     boxes.forEach((b, i) => { if ((b.x1 - b.x0) * (b.y1 - b.y0) > (boxes[pick].x1 - boxes[pick].x0) * (boxes[pick].y1 - boxes[pick].y0)) pick = i })
@@ -142,8 +144,108 @@ export async function scanFace(src: HTMLCanvasElement | HTMLImageElement): Promi
     } catch (error) { console.warn('[face-scan] 머리카락 분할', error instanceof Error ? error.message : error) }
     const browDense = browDenseOf(canvas.getContext('2d', { willReadFrequently: true })!, marks)
 
-    return { measure: measureFace({ marks, blend, matrix, hairlineY, browDense }), marks, width: w, height: h, people: result.faceLandmarks.length, box: boxes[pick], hair }
+    return { measure: measureFace({ marks, blend, matrix, hairlineY, browDense }), marks, width: w, height: h, people: result.faceLandmarks.length, box: boxes[pick], others: boxes.filter((_, i) => i !== pick), hair }
   } finally {
     canvas.width = canvas.height = 0
   }
+}
+
+// ─────────── 맨 앞 한 사람만(2026-12-15 사용자 지시: 뒤에 사람이 걸려도 맨 앞 한 사람만 분석하고 결과 화면에도 그 사람만) ───────────
+
+type Box = FaceScan['box']
+
+/** 작게 줄였다 늘려 흐린 사진(캔버스 filter 가 없는 브라우저에서도 같게) */
+function blurredOf(src: CanvasImageSource, w: number, h: number, k: number): HTMLCanvasElement {
+  const small = document.createElement('canvas')
+  small.width = Math.max(1, Math.round(w / k)); small.height = Math.max(1, Math.round(h / k))
+  const s = small.getContext('2d')!
+  s.imageSmoothingQuality = 'high'
+  s.drawImage(src, 0, 0, small.width, small.height)
+  const out = document.createElement('canvas')
+  out.width = w; out.height = h
+  const o = out.getContext('2d')!
+  o.imageSmoothingQuality = 'high'
+  o.drawImage(small, 0, 0, w, h)
+  small.width = small.height = 0
+  return out
+}
+
+/** 맨 앞 사람(가장 큰 얼굴)의 머리 · 어깨 타원(사진 픽셀) */
+function mainOval(box: Box, w: number, h: number) {
+  const fw = (box.x1 - box.x0) * w, fh = (box.y1 - box.y0) * h
+  const cx = ((box.x0 + box.x1) / 2) * w
+  const top = box.y0 * h - fh * 0.55, bottom = box.y1 * h + fh * 1.1
+  return { cx, cy: (top + bottom) / 2, rx: fw * 1.35, ry: (bottom - top) / 2 }
+}
+
+/**
+ * 뒤 사람을 흐린 사진 — 맨 앞 사람의 머리 · 어깨 타원만 또렷하게 두고 바깥은 흐리고 옅게, 타원 안에 걸린 다른 얼굴은 한 번 더 흐린다.
+ * 크기는 원본 그대로(잰 점 · 상도가 그대로 맞는다). 다른 얼굴이 없으면 null(원본 그대로 쓴다).
+ */
+export function soloPhoto(src: HTMLCanvasElement | HTMLImageElement, scan: FaceScan): HTMLCanvasElement | null {
+  if (!scan.others.length) return null
+  const w = src instanceof HTMLImageElement ? src.naturalWidth : src.width
+  const h = src instanceof HTMLImageElement ? src.naturalHeight : src.height
+  const out = document.createElement('canvas')
+  out.width = w; out.height = h
+  const g = out.getContext('2d')!
+  const soft = blurredOf(src, w, h, Math.max(18, Math.round(Math.max(w, h) / 60)))
+  g.drawImage(soft, 0, 0)
+  g.fillStyle = 'rgba(214, 206, 192, 0.35)'; g.fillRect(0, 0, w, h)
+
+  // 또렷한 맨 앞 사람 — 가장자리는 번지게
+  const o = mainOval(scan.box, w, h)
+  const sharp = document.createElement('canvas')
+  sharp.width = w; sharp.height = h
+  const s = sharp.getContext('2d')!
+  s.drawImage(src, 0, 0)
+  s.globalCompositeOperation = 'destination-in'
+  s.save(); s.translate(o.cx, o.cy); s.scale(1, o.ry / o.rx)
+  const grad = s.createRadialGradient(0, 0, o.rx * 0.78, 0, 0, o.rx)
+  grad.addColorStop(0, 'rgba(0,0,0,1)'); grad.addColorStop(1, 'rgba(0,0,0,0)')
+  s.fillStyle = grad; s.beginPath(); s.arc(0, 0, o.rx, 0, Math.PI * 2); s.fill(); s.restore()
+  g.drawImage(sharp, 0, 0)
+  sharp.width = sharp.height = 0
+
+  // 타원 안에 걸린 다른 얼굴 — 맨 앞 얼굴은 빼고 아주 흐리게
+  const heavy = blurredOf(src, w, h, Math.max(30, Math.round(Math.max(w, h) / 30)))
+  const m = scan.box, pad = 0.04
+  for (const b of scan.others) {
+    const bw = (b.x1 - b.x0) * w, bh = (b.y1 - b.y0) * h
+    g.save()
+    // 맨 앞 얼굴 자리는 빼고(캔버스 전체 − 그 얼굴 상자) …
+    g.beginPath()
+    g.rect(0, 0, w, h)
+    g.rect((m.x0 - pad) * w, (m.y0 - pad) * h, (m.x1 - m.x0 + pad * 2) * w, (m.y1 - m.y0 + pad * 2) * h)
+    g.clip('evenodd')
+    // … 다른 얼굴의 머리 둘레 타원만
+    g.beginPath()
+    g.ellipse(((b.x0 + b.x1) / 2) * w, ((b.y0 + b.y1) / 2) * h - bh * 0.1, bw * 0.85, bh * 0.85, 0, 0, Math.PI * 2)
+    g.clip()
+    g.drawImage(heavy, 0, 0)
+    g.fillStyle = 'rgba(214, 206, 192, 0.35)'; g.fillRect(0, 0, w, h)
+    g.restore()
+  }
+  soft.width = soft.height = heavy.width = heavy.height = 0
+  return out
+}
+
+/**
+ * AI 초상에 보낼 사진 — 맨 앞 사람의 머리 · 가슴께만 세로(3:4)로 자른다. 뒤 사람이 들어오지 않게(들어오면 흐린 채로).
+ * 다른 얼굴이 없으면 원본 그대로(혼자 찍은 손님의 초상은 지금까지와 같게).
+ */
+export function soloPortraitSource(src: HTMLCanvasElement | HTMLImageElement, scan: FaceScan): HTMLCanvasElement | HTMLImageElement {
+  const solo = soloPhoto(src, scan)
+  if (!solo) return src
+  const w = solo.width, h = solo.height
+  const fw = (scan.box.x1 - scan.box.x0) * w
+  const cx = ((scan.box.x0 + scan.box.x1) / 2) * w, cy = ((scan.box.y0 + scan.box.y1) / 2) * h
+  let cw = Math.min(w, fw * 3.2), ch = cw * 4 / 3
+  if (ch > h) { ch = h; cw = Math.min(w, ch * 3 / 4) }
+  const x = Math.max(0, Math.min(w - cw, cx - cw / 2)), y = Math.max(0, Math.min(h - ch, cy - ch * 0.4))
+  const out = document.createElement('canvas')
+  out.width = Math.round(cw); out.height = Math.round(ch)
+  out.getContext('2d')!.drawImage(solo, x, y, cw, ch, 0, 0, out.width, out.height)
+  solo.width = solo.height = 0
+  return out
 }
