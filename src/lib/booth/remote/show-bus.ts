@@ -3,6 +3,7 @@
 // 로봇 쇼 ↔ 원격 조종 사이의 다리 — 화면 조각(촬영 · 만드는 중 · 결과)이 「지금 할 수 있는 일」과 「지금 상태」를 여기에 걸어 두고,
 //   부스 쪽 원격(RemoteBooth.tsx)이 노트북 단추를 그 일로 바꿔 부른다. 원격을 켜지 않으면 이 다리는 아무 일도 하지 않는다(설정이 모두 기본값).
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import type { ScreenSendState } from './screen-send'
 
 /** 노트북에서 고르는 진행 방식. 기본값 = 원격이 없을 때의 부스 그대로 */
 export interface ShowCtl {
@@ -49,6 +50,8 @@ export interface ShowState {
   events: ShowEvent[]
   /** born = 이 부스 화면을 연 때 */
   device: { born: number;  hidden: boolean; online: boolean; shell: boolean; version: string | null; w: number; h: number; desks: number }
+  /** 실제 화면 영상 보내기(screen-send.ts) — 노트북 녹화용 */
+  screen?: ScreenSendState
 }
 
 export interface ShowEvent { id: string; at: number; text: string; warn?: boolean }

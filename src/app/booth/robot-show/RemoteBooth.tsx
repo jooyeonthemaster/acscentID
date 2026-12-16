@@ -16,6 +16,8 @@ import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { lockTouches, playInput } from '@/lib/booth/remote/input'
 import { openBoothLink, type BoothLink, type ByeWhy } from '@/lib/booth/remote/link'
 import { startMirror, type MirrorSender } from '@/lib/booth/remote/mirror-send'
+import { onScreen, screenState, screenStream, startScreen, stopScreen } from '@/lib/booth/remote/screen-send'
+import { useHoldAutoUpdate } from '@/lib/photobooth/use-auto-update'
 import { cleanCode, newCode, showCode, type DeskMsg } from '@/lib/booth/remote/protocol'
 import { beatCtl, getCtl, getDropped, onReport, pushEvent, readEvents, readReport, restoreCtl, runShowAction, setCtl, setDeskAlive, startCtl, stopCtl, subscribeCtl, thumbs, useShowActions, useShowReport, type ShowCtl, type ShowState } from '@/lib/booth/remote/show-bus'
 import './remote-booth.css'
@@ -150,6 +152,8 @@ export function RemoteBooth({ onInput }: { onInput: () => void }) {
   }, [show])
 
   useShowReport('panel', open === 'code')
+  // 노트북에 실제 화면을 보내는 동안(녹화 중일 수 있다)은 새 배포 새로고침을 미룬다 — 새로고침하면 화면 보내기가 끊긴다
+  useHoldAutoUpdate(useSyncExternalStore(onScreen, () => screenState().on, () => false))
   useShowActions({ closePanel: () => show(false) })
 
   const input = useRef(onInput)
@@ -183,6 +187,7 @@ export function RemoteBooth({ onInput }: { onInput: () => void }) {
         capture: r.capture ?? null, making: r.making ?? null, result: r.result ?? null, history: r.history ?? [], ctl: getCtl(),
         dropped: getDropped(), panel: !!r.panel, events: readEvents(),
         device: { born: BORN, hidden: document.hidden, online: navigator.onLine, shell: !!getBoothShell(), version, w: window.innerWidth, h: window.innerHeight, desks: count },
+        screen: screenState(),
       }
     }
     let queued = 0
@@ -193,6 +198,8 @@ export function RemoteBooth({ onInput }: { onInput: () => void }) {
       if (name === 'ctl') { setCtl(arg as Partial<ShowCtl>); return { ok: true } }
       if (name === 'restore') { restoreCtl(arg === true); return { ok: true } }
       if (name === 'reload') { window.setTimeout(() => window.location.reload(), 150); return { ok: true } }
+      // 실제 화면 보내기(노트북 녹화) — 켜는 데 실패하면 상태의 screen.error 로 알린다
+      if (name === 'screen') { if (arg === true) void startScreen(); else stopScreen(); return { ok: true } }
       return runShowAction(name, arg)
     }
     const message = (m: DeskMsg, from: string) => {
@@ -222,13 +229,23 @@ export function RemoteBooth({ onInput }: { onInput: () => void }) {
     const mir = mirror = startMirror({ send: (msg, to) => link?.send(msg, to), active: () => count > 0, relayed: () => link?.relayed() ?? false, busy: () => link?.busy() ?? false })
     link = openBoothLink(code, {
       stream: () => mir.stream(),
+      screen: screenStream,
       join: () => { window.setTimeout(() => { mir.snapshot(); push(); pictures(true) }, 0) },
       message,
       peers: (n, seen) => { if (n > count && n > 1) pushEvent(`노트북이 하나 더 연결됐어요 · ${n}대`, true); count = n; setDesks(n); setDeskAlive(n > 0, seen); push() },
       up: setUp,
     })
-    const offs = [onReport(push), subscribeCtl(push), lockTouches(() => getCtl().lock)]
-    const beat = window.setInterval(() => { push(); beatCtl() }, 2000)
+    // 화면 보내기를 켜고 끄면 실을 흐름이 바뀌니 노트북마다 연결을 새로 건다
+    let sentScreen: string | null = null
+    const screenChanged = () => { const id = screenState().id; if (id !== sentScreen) { sentScreen = id; link?.recall() } push() }
+    // 노트북이 모두 떠나고 1분이면 화면 보내기를 끈다(아무도 안 받는데 부스가 계속 화면을 줄이지 않게)
+    let alone = 0
+    const offs = [onReport(push), subscribeCtl(push), lockTouches(() => getCtl().lock), onScreen(screenChanged)]
+    const beat = window.setInterval(() => {
+      push(); beatCtl()
+      alone = count ? 0 : alone || Date.now()
+      if (alone && Date.now() - alone > 60_000 && screenState().on) stopScreen()
+    }, 2000)
     const fail = (e: ErrorEvent | PromiseRejectionEvent) => {
       const text = 'reason' in e ? String((e.reason as Error)?.message ?? e.reason) : e.message
       if (count && text && !/ResizeObserver/.test(text)) link?.send({ k: 'log', at: Date.now(), text: `화면 오류: ${text.slice(0, 160)}`, tone: 'warn' })
@@ -237,6 +254,7 @@ export function RemoteBooth({ onInput }: { onInput: () => void }) {
     return () => {
       window.removeEventListener('error', fail); window.removeEventListener('unhandledrejection', fail)
       offs.forEach((f) => f()); window.clearInterval(beat); window.clearTimeout(queued)
+      stopScreen()
       mir.close(); link?.close(why.current); link = null; why.current = undefined
       stopCtl(); setDesks(0); setUp(false)
     }
@@ -316,7 +334,7 @@ export function RemoteBooth({ onInput }: { onInput: () => void }) {
 
 /** 다른 노트북 기록에 남길 말 */
 const KIND_NAME: Record<string, string> = { face: '관상', palm: '손금', idol: '아이돌', later: '시대여행' }
-const DOING: Record<string, string> = { shoot: '찍기', halt: '세기 멈추기', reveal: '결과 공개', toggle: '멈춤 · 재생', next: '다음 장', prev: '앞 장', slide: '장 고르기', replay: '처음부터 읽기', print: '인쇄', lobby: '첫 화면으로', standby: '대기화면으로', wake: '대기화면 깨우기', retake: '다시 찍기', retry: '다시 만들기', skipAi: 'AI 사진 없이 결과', say: '로봇 말', past: '지난 결과 보기', born: '태어난 해', reload: '부스 새로고침', restore: '풀린 설정 고르기', closePanel: '코드 창 닫기' }
+const DOING: Record<string, string> = { shoot: '찍기', halt: '세기 멈추기', reveal: '결과 공개', toggle: '멈춤 · 재생', next: '다음 장', prev: '앞 장', slide: '장 고르기', replay: '처음부터 읽기', print: '인쇄', lobby: '첫 화면으로', standby: '대기화면으로', wake: '대기화면 깨우기', retake: '다시 찍기', retry: '다시 만들기', skipAi: 'AI 사진 없이 결과', say: '로봇 말', past: '지난 결과 보기', born: '태어난 해', reload: '부스 새로고침', restore: '풀린 설정 고르기', closePanel: '코드 창 닫기', screen: '화면 녹화' }
 const CTL_NAME: Record<keyof ShowCtl, string> = { autoShoot: '바로 찍기', autoReveal: '바로 공개', autoPrint: '바로 인쇄', autoStandby: '저절로 대기화면', lock: '터치 잠금', cover: '화면 가리기', mute: '모든 소리 끄기', voice: '로봇 목소리 크기', bgm: '배경음악 크기', note: '글 띄우기' }
 function doing(name: string, arg: unknown): string {
   if (name === 'start') return `${KIND_NAME[(arg as { kind: string }).kind] ?? ''} 시작`

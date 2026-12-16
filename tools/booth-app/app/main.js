@@ -17,7 +17,7 @@
  *   - 키오스크 모드(appUrl 이 /kiosk): 키오스크 웹이 찾는 window.kiosk 를 건다(preload.js) — 영수증(감열) 프린터가 있으면
  *     영수증 PNG 를 ESC/POS 래스터로 바꿔 RAW 로 보내고(raw-print.ps1), 없으면 결과는 휴대폰 QR. 발권 번호는 그날 0001 부터(exe 옆 ticket.json). 화면 배율 'fit' = 설계 560×996 이 다 들어가게. 설치: ACSCENT-Kiosk-Setup.cmd
  */
-const { app, BrowserWindow, ipcMain, globalShortcut, session, screen, powerMonitor, nativeImage, net } = require('electron')
+const { app, BrowserWindow, ipcMain, globalShortcut, session, screen, powerMonitor, nativeImage, net, desktopCapturer } = require('electron')
 const updater = require('./updater')
 const { execFile, fork } = require('child_process')
 const crypto = require('crypto')
@@ -1121,6 +1121,20 @@ app.whenReady().then(async () => {
   // 카메라(웹캠 폴백)·알림 등 권한은 이 앱 안에서는 모두 허용 — 물어볼 사람이 없다
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(true))
   session.defaultSession.setPermissionCheckHandler(() => true)
+  // 화면 녹화(원격 조종 노트북 「화면 녹화」) — 페이지가 화면을 달라 하면 묻지 않고 이 창 화면 · 소리를 준다(1.2.5~).
+  //   창 안 페이지(request.frame)를 주면 이 앱 소리만 담긴다. 없으면 첫 화면 전체 + 윈도우 소리 전체(loopback).
+  session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+    if (request.frame) {
+      log('화면 보내기 — 이 창')
+      callback({ video: request.frame, audio: request.frame })
+      return
+    }
+    desktopCapturer.getSources({ types: ['screen'] }).then((sources) => {
+      log('화면 보내기 — 화면 전체', sources.length)
+      if (!sources.length) return callback({})
+      callback({ video: sources[0], ...(process.platform === 'win32' ? { audio: 'loopback' } : {}) })
+    }).catch((e) => { log('화면 보내기 실패', String(e)); callback({}) })
+  })
   // "이미지 저장"은 대화상자 없이 사진 폴더로
   session.defaultSession.on('will-download', (_e, item) => {
     const dir = path.join(app.getPath('pictures'), 'ACSCENT Booth')

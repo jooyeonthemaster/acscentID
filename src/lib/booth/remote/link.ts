@@ -6,6 +6,9 @@
 import { RealtimeClient, type RealtimeChannel } from '@supabase/supabase-js'
 import { DESK_GONE_MS, type BoothMsg, type DeskMsg } from './protocol'
 
+/** 부스 화면(녹화용) 보내는 영상 형식 */
+const SCREEN_CODEC = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('screenCodec')) || 'VP8'
+
 const ICE: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }]
 /** 한 번에 보내는 글 길이 — 직접 연결 60KB, 중계 150KB(실측 30만 자까지 통과) */
 const DC_PART = 60_000
@@ -111,10 +114,14 @@ export interface BoothLink {
   busy: () => boolean
   /** why — 부스에서 일부러 끊은 까닭(노트북에 알려 준다) */
   close: (why?: ByeWhy) => void
+  /** 실을 흐름이 바뀌었다(화면 보내기 켬 · 끔) — 노트북마다 연결을 새로 건다. 그동안 1~2초는 중계로 */
+  recall: () => void
 }
 export type ByeWhy = 'off' | 'code'
 export function openBoothLink(code: string, on: {
   stream: () => MediaStream | null
+  /** 실제 화면 영상 · 소리(screen-send.ts) — 노트북 녹화용, 켰을 때만 */
+  screen?: () => MediaStream | null
   join: (id: string) => void
   message: (msg: DeskMsg, from: string) => void
   /** 붙어 있는 노트북 수가 바뀔 때. seen = 방금 떠난 노트북을 마지막으로 본 때 */
@@ -167,6 +174,22 @@ export function openBoothLink(code: string, on: {
     p.pc = pc
     const stream = on.stream()
     stream?.getVideoTracks().forEach((t) => pc.addTrack(t, stream))
+    const screen = on.screen?.()
+    if (screen) {
+      // 녹화할 화면 — 1080p 30장, 8Mbps 까지. VP8 을 먼저: H.264 로 받으면 노트북 크롬이 mp4 녹화 때 다시 줄이지 않고 받은 그대로 담아
+      //   해상도가 바뀌는 순간부터 파일이 깨진다(2026-12-16 실측 — 재생 오류 · 화면 깨짐). VP8 은 받아서 H.264 로 새로 줄여 담는다
+      for (const t of screen.getVideoTracks()) {
+        const tr = pc.addTransceiver(t, { direction: 'sendonly', streams: [screen], sendEncodings: [{ maxBitrate: 8_000_000, maxFramerate: 30 }] })
+        try {
+          const codecs = RTCRtpSender.getCapabilities?.('video')?.codecs ?? []
+          const first = codecs.filter((c) => new RegExp(`video/${SCREEN_CODEC}$`, 'i').test(c.mimeType))
+          if (first.length) tr.setCodecPreferences([...first, ...codecs.filter((c) => !first.includes(c))])
+        } catch { /* 고를 수 없으면 기본 */ }
+        // 크기는 끝까지 그대로 — 망이 좁아 처음에 작게(280×152) 보내다 키우면 노트북 mp4 녹화가 크기 바뀐 데서부터 깨진다. 좁으면 장수 · 화질을 낮춘다
+        try { void tr.sender.setParameters({ ...tr.sender.getParameters(), degradationPreference: 'maintain-resolution' } as RTCRtpSendParameters).catch(() => {}) } catch { /* 옛 브라우저 */ }
+      }
+      for (const t of screen.getAudioTracks()) pc.addTransceiver(t, { direction: 'sendonly', streams: [screen], sendEncodings: [{ maxBitrate: 128_000 }] })
+    }
     const dc = pc.createDataChannel('m', { ordered: true })
     p.dc = dc
     dc.onopen = () => {
@@ -200,6 +223,7 @@ export function openBoothLink(code: string, on: {
     relayed: () => [...peers.values()].some((p) => !p.direct),
     count: () => peers.size,
     busy: () => [...peers.values()].some((p) => p.direct && (p.dc?.bufferedAmount ?? 0) > 4_000_000),
+    recall() { for (const p of peers.values()) { p.fails = 0; call(p) } },
     close(why) { stop(); window.removeEventListener('pagehide', leave); bye(why); for (const p of [...peers.values()]) hang(p); peers.clear(); window.setTimeout(() => wire.close(), 200) },
   }
 }
