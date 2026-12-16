@@ -5,10 +5,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Circle, Download, Play, Square, Trash2, X } from 'lucide-react'
+import { Circle, Download, FolderCheck, FolderOpen, Play, Square, Trash2, X } from 'lucide-react'
 import type { ShowState } from '@/lib/booth/remote/show-bus'
 import {
-  closeLeftovers, deleteRecording, splitRecording, listRecordings, recordingBlob, recordingName, recordSupported, setRecordSource, startRecording, stopRecording, storageLeft,
+  allowFolder, closeLeftovers, deleteRecording, folderSupported, pickFolder, saveWaiting, splitRecording, listRecordings, recordingBlob, recordingName, recordSupported, setRecordSource, startRecording, stopRecording, storageLeft,
   useScreenRecorder, type Recording,
 } from './desk-record'
 import './screen-record.css'
@@ -27,7 +27,7 @@ export function ScreenRecordBlock({ s, live, direct, stream, cmd }: {
   stream: MediaStream | null
   cmd: (name: string, arg?: unknown) => void
 }) {
-  const { want, current, error, version } = useScreenRecorder()
+  const { want, current, error, version, folder, saving } = useScreenRecorder()
   const [, tick] = useState(0)
   useEffect(() => { if (!current) return; const id = window.setInterval(() => tick((n) => n + 1), 1000); return () => window.clearInterval(id) }, [current])
   const sc = s?.screen
@@ -90,7 +90,8 @@ export function ScreenRecordBlock({ s, live, direct, stream, cmd }: {
     try { await deleteRecording(r.id) } catch (cause) { setListError(cause instanceof Error ? cause.message : '지우지 못했어요.') }
   }, [armed, playing])
 
-  const on = () => { cmd('screen', true); void startRecording() }
+  // 녹화 시작 단추를 누른 김에 폴더 허락도(크롬은 창을 새로 열면 한 번 더 묻는다)
+  const on = () => { cmd('screen', true); void startRecording(); if (folder && !folder.ok) void allowFolder() }
   const off = () => { void stopRecording(); cmd('screen', false) }
 
   if (!recordSupported()) return <p className="srec-warn">이 브라우저는 녹화를 못 해요. 크롬으로 열어 주세요.</p>
@@ -118,7 +119,18 @@ export function ScreenRecordBlock({ s, live, direct, stream, cmd }: {
         <button type="button" className="rd-btn rd-wide" data-tone="main" disabled={!live} onClick={on}><Circle size={18} aria-hidden="true" /> 녹화 시작</button>
       )}
       {error && <p className="srec-warn" role="alert">{error}</p>}
-      <p className="srec-note">녹화는 이 노트북 브라우저에만 저장돼요(서버로 보내지 않아요). 「받기」를 누르면 다운로드 폴더에 mp4 로 저장돼요.{space && <> 남은 공간 약 {mb(Math.max(0, space.quota - space.used))}.</>}</p>
+      {folderSupported() ? (
+        <div className="srec-folder" data-ok={folder?.ok || undefined}>
+          {folder ? (folder.ok ? <FolderCheck size={18} aria-hidden="true" /> : <FolderOpen size={18} aria-hidden="true" />) : <FolderOpen size={18} aria-hidden="true" />}
+          <p>{!folder ? '저장 폴더를 고르면 녹화가 끝날 때마다(길면 30분마다) 그 폴더에 mp4 로 저장돼요'
+            : folder.ok ? <>저장 폴더 <b>{folder.name}</b>{saving ? ' · 저장하는 중' : ''}</>
+              : <>저장 폴더 <b>{folder.name}</b> — 크롬 허락이 필요해요</>}</p>
+          {folder && !folder.ok
+            ? <button type="button" className="rd-btn" data-tone="warn" onClick={() => void allowFolder()}>다시 허용</button>
+            : <button type="button" className="rd-btn" onClick={() => void pickFolder()}>{folder ? '바꾸기' : '폴더 고르기'}</button>}
+        </div>
+      ) : <p className="srec-warn">이 브라우저는 폴더 저장을 못 해요 — 크롬으로 열면 돼요. 지금은 「받기」로 받아 주세요.</p>}
+      <p className="srec-note">서버로는 보내지 않아요. 폴더에 저장되면 브라우저 사본은 지워요(폴더 파일은 그대로).{space && <> 브라우저 남은 공간 약 {mb(Math.max(0, space.quota - space.used))}.</>}</p>
 
       {listError && <p className="srec-warn" role="alert">{listError}</p>}
       {list && !list.length && <p className="srec-note">아직 녹화한 파일이 없어요.</p>}
@@ -130,11 +142,13 @@ export function ScreenRecordBlock({ s, live, direct, stream, cmd }: {
               <li key={r.id} data-live={rec || undefined}>
                 <span className="srec-when">{when(r.startedAt)}</span>
                 <span className="srec-len">{rec ? '녹화 중' : clock(lengthOf(r))} · {mb(rec ? current!.bytes : r.bytes)}</span>
+                {!rec && <span className="srec-where" data-saved={r.saved ? '' : undefined}>{r.saved ? `폴더에 저장됨 · ${r.saved}` : saving === r.id ? '폴더에 저장하는 중' : folder?.ok && r.endedAt != null ? '폴더 저장 대기' : '이 브라우저에만'}</span>}
                 {!rec && (
                   <span className="srec-acts">
                     <button type="button" className="rd-btn" disabled={busy === r.id} onClick={() => void open(r)} aria-label="보기"><Play size={16} aria-hidden="true" />보기</button>
                     <button type="button" className="rd-btn" disabled={busy === r.id} onClick={() => void save(r)} aria-label="내려받기"><Download size={16} aria-hidden="true" />받기</button>
-                    <button type="button" className="rd-btn" data-armed={armed === r.id || undefined} onClick={() => void remove(r)} aria-label="지우기"><Trash2 size={16} aria-hidden="true" />{armed === r.id ? '한 번 더' : '지우기'}</button>
+                    {!r.saved && folder?.ok && saving !== r.id && <button type="button" className="rd-btn" onClick={() => void saveWaiting()} aria-label="폴더에 저장"><FolderCheck size={16} aria-hidden="true" />폴더에</button>}
+                    <button type="button" className="rd-btn" data-armed={armed === r.id || undefined} onClick={() => void remove(r)} aria-label={r.saved ? '목록에서 빼기' : '지우기'}><Trash2 size={16} aria-hidden="true" />{armed === r.id ? '한 번 더' : r.saved ? '목록에서 빼기' : '지우기'}</button>
                   </span>
                 )}
               </li>
