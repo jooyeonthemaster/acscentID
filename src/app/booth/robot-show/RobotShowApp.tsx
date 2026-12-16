@@ -37,7 +37,7 @@ import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { countBoothStat } from '@/lib/booth/stats'
 import { getCtl, readReport, thumbs, useShowActions, useShowCtl, useShowReport, type ShowState } from '@/lib/booth/remote/show-bus'
 import { RemoteAdminPanel, RemoteBooth, useRemoteSummary } from './RemoteBooth'
-import { archiveEvent, archiveOn, archiveResult, setArchiveOn } from '@/lib/booth/robot-show/archive'
+import { archiveEvent, archiveOn, archivePrint, archiveResult, archiveShot, setArchiveOn } from '@/lib/booth/robot-show/archive'
 import { renderShowPrint, splitSentences, type MarkFeat, type MarkLayout, type MarkSpot } from './show-print'
 import { FLOW_LINES, HELLO_KEY, LATER_YEAR_OF } from '@/lib/booth/robot-show/lines'
 import { allShowLines, MENT_ROUNDS } from '@/lib/booth/robot-show/ments'
@@ -682,15 +682,20 @@ function Capture({ kind, voice, retakes = 0, hint, onShot, onHome, onPresent }: 
       setChecking(true)
       try {
         // 얼굴 · 손 점(scanFace 는 긴 변 1280 으로 줄여 잰다)과 사진 좌표가 같게 — 큰 웹캠 · DSLR 사진도 1280 으로
-        const canvas = fitCanvas(await camera.still(), 1280)
+        const raw = await camera.still()
+        const canvas = fitCanvas(raw, 1280)
         const url = canvas.toDataURL('image/jpeg', 0.9)
+        // 촬영 기기 기록 — 셔터마다 원본 · 쓴 판(못 쓴 사진도)
         if (palm) {
           const scan = await scanPalm(canvas)
+          const bad = !scan || scan.measure.problems.some((p) => p === 'no-hand' || p === 'closed' || p === 'back')
+          void archiveShot(raw, canvas, bad ? 'no-hand' : 'used')
           if (!alive.current) return
-          if (!scan || scan.measure.problems.some((p) => p === 'no-hand' || p === 'closed' || p === 'back')) { say(['palm-warn']); return }
+          if (bad) { say(['palm-warn']); return }
           onShot({ canvas, url, palm: scan })
         } else {
           const scan = await scanFace(canvas)
+          void archiveShot(raw, canvas, !scan || !scan.people ? 'no-face' : 'used')
           if (!alive.current) return
           if (!scan || !scan.people) { say([`${kind}-warn`]); return }
           onShot({ canvas, url, face: scan })
@@ -1143,6 +1148,7 @@ function ResultSheet({ kind, result, shot, portrait, images, voice, born, again,
         kind, title: KINDS[kind].title, result, canvas: shot.canvas, url: shot.url, images,
         marks: images?.[0] ? undefined : markLayout(shot, result, portrait),
       })
+      if (!printSheet) void archivePrint(sheet, result)
       setPrintSheet(sheet)
       const shell = getBoothShell()
       if (!shell) {
