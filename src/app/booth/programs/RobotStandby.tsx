@@ -123,7 +123,9 @@ function useStandbyVoice(volume: number) {
   return { line, ...voice }
 }
 
-export function RobotStandby({ program, kind, seen = null, watching = false, onWake, onLeave, ambient, hello, onHello, volume = 1 }: {
+export function RobotStandby({ program, kind, seen = null, watching = false, onWake, onLeave, ambient, hello, onHello, autoWake, volume = 1 }: {
+  /** hello 를 말하기 시작하고 이만큼(ms) 뒤 대기화면이 천천히 풀린다(SBS 로봇 쇼, 2026-12-16) — 인사는 끝까지 들리고 끝나면 깨운다 */
+  autoWake?: number
   /** 목소리 크기(SBS 로봇 쇼 원격 조종) — 기본 그대로 */
   volume?: number
   program: ProgramDef
@@ -147,10 +149,12 @@ export function RobotStandby({ program, kind, seen = null, watching = false, onW
   const look = useLookAround()
   const { line, speak, busy } = useStandbyVoice(volume)
   const [leaving, setLeaving] = useState(false)
+  const [fading, setFading] = useState(false)
   useCallOut({ on: Boolean(kind) && !hello, kind, seen, speak, busy, near: true })
-  const greet = useCallback(() => { if (hello) { speak(hello.key, hello); onHello?.() } }, [hello, speak, onHello])
+  const greeted = useRef(false)
+  const greet = useCallback(() => { if (hello) { speak(hello.key, hello); onHello?.(); greeted.current = true } }, [hello, speak, onHello])
   // 깨우는 0.4초 사이에는 새로 인사하지 않는다
-  const same = useGreetArrival({ on: Boolean(hello) && !leaving, seen, watching, speak: greet, busy })
+  const same = useGreetArrival({ on: Boolean(hello) && !leaving && !fading, seen, watching, speak: greet, busy })
   useEffect(() => {
     if (!ambient?.length) return
     let n = 0, timer = 0
@@ -165,16 +169,38 @@ export function RobotStandby({ program, kind, seen = null, watching = false, onW
   const wake = () => {
     if (done.current) return
     done.current = true
+    // 천천히 풀리는 중에 누르면 바로 깨운다(이미 거의 안 보인다)
+    if (fading) { onLeave?.(); onWake(same()); return }
     setLeaving(true)
     onLeave?.()
     const stayed = same()
     window.setTimeout(() => onWake(stayed), 380)
   }
+  // 카메라 인사(hello) 뒤 저절로 깨우기 — autoWake 뒤 디졸브(1.2초) 시작, 인사가 끝나고 디졸브도 끝나면 로비로
+  const fadeStarted = useRef(0)
+  useEffect(() => {
+    if (!autoWake || !line || line.key !== hello?.key || !greeted.current || fadeStarted.current) return
+    const t = window.setTimeout(() => { fadeStarted.current = Date.now(); setFading(true) }, autoWake)
+    return () => window.clearTimeout(t)
+  }, [autoWake, line, hello?.key])
+  const live = useRef({ onLeave, onWake, same })
+  useEffect(() => { live.current = { onLeave, onWake, same } })
+  useEffect(() => {
+    if (!fading || line) return
+    const t = window.setTimeout(() => {
+      if (done.current) return
+      done.current = true
+      live.current.onLeave?.()
+      live.current.onWake(live.current.same())
+    }, Math.max(0, 1200 - (Date.now() - fadeStarted.current)))
+    return () => window.clearTimeout(t)
+  }, [fading, line])
   if (typeof document === 'undefined') return null
   return createPortal(
     <div
       className="rs-root"
       data-leaving={leaving ? '' : undefined}
+      data-fading={fading && !leaving ? '' : undefined}
       role="button"
       tabIndex={0}
       aria-label={`${program.wordmark} ${program.name} — 화면을 누르면 시작해요`}

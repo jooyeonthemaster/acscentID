@@ -114,6 +114,9 @@ export function createMirrorView(frame: HTMLIFrameElement, on: { size: (w: numbe
         style(msg.sheets)
         d.body.replaceChildren()
         place(d.body, msg.kids)
+        // 통째로 다시 받으면 모든 요소가 새로 생겨 나타나기 애니메이션이 처음부터 돈다 — 대기화면(0.6초 페이드)이면 그 아래 로비가 비친다.
+        // 부스에서는 이미 끝난 애니메이션이니 끝난 모습으로(끝없이 도는 것은 그대로)
+        for (const a of d.getAnimations?.() ?? []) { try { if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish() } catch { /* 못 끝내는 애니메이션 */ } }
         on.size(msg.w, msg.h); on.ready()
       } else if (msg.k === 'ops') {
         if (msg.epoch !== epoch) { if (epoch < 0 || msg.epoch > epoch) resync(); return }
