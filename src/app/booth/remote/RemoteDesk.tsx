@@ -97,18 +97,6 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
 
   // ── 명령 — 답(ack)이 올 때까지 최대 세 번, 번호가 같으면 부스는 한 번만 한다
   const waiting = useRef(new Map<string, { tries: number; timer: number; name: string }>())
-  // 부스가 보내는 영상 흐름 — 카메라(화면 복제 아래 깔림)와 실제 화면(녹화용)을 흐름 번호로 가른다. 실제 화면에만 소리가 있다
-  const incoming = useRef(new Map<string, MediaStream>())
-  const screenId = useRef<string | null>(null)
-  const [screen, setScreen] = useState<MediaStream | null>(null)
-  const camNow = useRef<MediaStream | null>(null)
-  const route = useCallback(() => {
-    let cam: MediaStream | null = null, scr: MediaStream | null = null
-    for (const st of incoming.current.values()) { if (st.id === screenId.current || st.getAudioTracks().length) scr = st; else cam = st }
-    // 같은 카메라 흐름을 다시 넣으면 영상이 처음부터 다시 걸린다 — 바뀔 때만
-    if (cam !== camNow.current) { camNow.current = cam; view.current?.stream(cam) }
-    setScreen(scr)
-  }, [])
   const send = useCallback((m: DeskMsg) => link.current?.send(m), [])
   const cmd = useCallback((name: string, arg?: unknown) => {
     const id = Math.random().toString(36).slice(2, 10)
@@ -125,7 +113,7 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
   const ctl = useCallback((patch: Partial<ShowCtl>) => { setS((x) => (x ? { ...x, ctl: { ...x.ctl, ...patch } } : x)); cmd('ctl', patch) }, [cmd])
 
   useEffect(() => {
-    const pending = waiting.current, inc = incoming.current
+    const pending = waiting.current
     const v = view.current = createMirrorView(frame.current!, {
       size: (w, h) => setSize({ w, h }), ready: () => setDrawn(true),
       resync: () => link.current?.send({ k: 'snap?' }), css: () => link.current?.send({ k: 'css?' }),
@@ -136,8 +124,6 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
         const next = m.s as ShowState, old = prev.current
         prev.current = next
         setS(next); setSkew(Date.now() - next.now)
-        const sid = next.screen?.on ? next.screen.id : null
-        if (sid !== screenId.current) { screenId.current = sid; route() }
         for (const [t, warn] of changes(old, next)) note(t, warn)
         for (const e of next.events ?? []) if (!seenEvents.current.has(e.id)) { seenEvents.current.add(e.id); if (old || Date.now() - next.now + e.at > Date.now() - 180_000) note(e.text, e.warn, e.at + Date.now() - next.now) }
       } else if (m.k === 'ack') {
@@ -149,15 +135,14 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
       else v.message(m)
     }
     const l = link.current = openDeskLink(code, {
-      message, twin: setTwin,
-      stream: (st) => { if (st) inc.set(st.id, st); else inc.clear(); route() },
+      message, stream: (st) => v.stream(st), twin: setTwin,
       status: (st, r) => {
         setStatus(st); setRtt(r)
         if (st !== was) { if (st === 'lost') note('부스와 연결이 끊겼어요', true); else if (st === 'off') note('부스에서 원격을 껐어요', true); else if (st === 'code') note('부스에서 코드를 바꿨어요', true); else if ((st === 'direct' || st === 'relay') && was !== 'direct' && was !== 'relay') note('부스에 연결됐어요'); was = st }
       },
     })
-    return () => { l.close(); v.close(); link.current = null; pending.forEach((w) => window.clearTimeout(w.timer)); pending.clear(); inc.clear(); camNow.current = null; setScreen(null) }
-  }, [code, note, say, again, route])
+    return () => { l.close(); v.close(); link.current = null; pending.forEach((w) => window.clearTimeout(w.timer)); pending.clear() }
+  }, [code, note, say, again])
 
   const live = status === 'direct' || status === 'relay'
   const busy = !!s && !s.standby && (s.step === 'making' || s.step === 'result' || s.step === 'capture')
@@ -324,8 +309,8 @@ function Desk({ code, onLeave }: { code: string; onLeave: () => void }) {
             {thumbs[h.id] && <img src={thumbs[h.id]} alt="" />}<span><b>{nameOf(h.kind)}</b> {h.title}<small>{hhmmss(h.at + skew)}</small></span><button type="button" className="rd-btn" data-armed={armed === `past-${h.id}` || undefined} onClick={() => guard(`past-${h.id}`, busy, () => cmd('past', h.id))}>{armed === `past-${h.id}` ? '한 번 더' : '다시 보기'}</button></li>)}</ul> : <p className="rd-idle">아직 결과가 없어요.</p>}
         </Block>
 
-        <Block title="화면 녹화" hint="부스 실제 화면 · 소리를 이 노트북에 녹화해요">
-          <ScreenRecordBlock s={s} live={live} direct={status === 'direct'} stream={screen} cmd={cmd} />
+        <Block title="화면 녹화" hint="부스가 직접 녹화해 올리고, 이 노트북이 받아요">
+          <ScreenRecordBlock s={s} live={live} cmd={cmd} />
         </Block>
 
         <Block title="기록">

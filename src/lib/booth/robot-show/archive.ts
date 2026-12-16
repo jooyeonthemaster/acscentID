@@ -1,0 +1,167 @@
+'use client'
+
+// 로봇 쇼 체험 기록 — 2026-12-16 SBS 촬영 날 사용자: 「화면 녹화가 날아가더라도 오늘 나온 결과를 완전히 재현할 수 있게 사진 · 입력값 · 출력값을 남겨 줘.
+//   나중에 똑같은 시연 영상을 만들어 달라고 했을 때 만들 수 있게」.
+// 체험 한 번(결과가 나온 때)마다 남긴다 —
+//   meta.json  : 종류 · 태어난 해 · 진행 설정(출연자 맞춤 등) · 결과 전부(ShowResult — 문장 · 열쇠 · 벌 차례) · 얼굴/손 잰 값과 점 · 화면 주소 · 판(커밋)
+//   shot.jpg   : 찍은 사진(원본 크기) · art.jpg : 결과에 쓴 그림(있으면) · ai-N.* : AI 사진
+//   timeline.json : 고른 때부터 다음 체험 전까지 화면 단계 · 로봇이 한 말(열쇠) · 장 넘김을 시각과 함께(영상 다시 만들 때 순서 · 길이)
+// 원격 조종을 켠 부스(= 촬영 기기)에서만 남긴다 — 공개 데모 방문객 사진은 남기지 않는다.
+// 먼저 이 기기 저장소(IndexedDB)에 쓰고, 비공개 저장소(/api/booth/screen-rec, {열쇠}/sessions/…)로 올린 뒤 기기에서 지운다. 인터넷이 끊기면 쌓아 뒀다 올린다.
+
+import type { ShowResult } from './reading'
+
+const KEY_STORE = 'robot-show-rec-key'
+const DB_NAME = 'robot-show-archive'
+
+function archiveKey(): string {
+  try {
+    let k = localStorage.getItem(KEY_STORE)
+    if (!k || !/^[a-z0-9]{24}$/.test(k)) {
+      const a = 'abcdefghijklmnopqrstuvwxyz0123456789', r = crypto.getRandomValues(new Uint8Array(24))
+      k = Array.from(r, (n) => a[n % a.length]).join('')
+      localStorage.setItem(KEY_STORE, k)
+    }
+    return k
+  } catch { return '' }
+}
+
+// ───────── 기기 저장소(올릴 파일 줄) ─────────
+interface FileRow { ses: string; name: string; blob: Blob }
+let dbp: Promise<IDBDatabase> | null = null
+function db(): Promise<IDBDatabase> {
+  dbp ??= new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1)
+    req.onupgradeneeded = () => { req.result.createObjectStore('files', { autoIncrement: true }) }
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => { dbp = null; reject(req.error) }
+  })
+  return dbp
+}
+async function queue(ses: string, name: string, blob: Blob) {
+  const d = await db()
+  await new Promise<void>((res, rej) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').add({ ses, name, blob } satisfies FileRow); t.oncomplete = () => res(); t.onerror = () => rej(t.error) })
+  pump()
+}
+async function firstFile(): Promise<{ key: IDBValidKey; row: FileRow } | null> {
+  const d = await db()
+  return new Promise((res, rej) => {
+    const t = d.transaction('files', 'readonly')
+    const c = t.objectStore('files').openCursor()
+    c.onsuccess = () => res(c.result ? { key: c.result.primaryKey, row: c.result.value as FileRow } : null)
+    c.onerror = () => rej(c.error)
+  })
+}
+async function dropFile(key: IDBValidKey) {
+  const d = await db()
+  await new Promise<void>((res, rej) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').delete(key); t.oncomplete = () => res(); t.onerror = () => rej(t.error) })
+}
+
+let pumping = false, fails = 0, failAt = 0, timer = 0
+function pump() {
+  if (typeof window === 'undefined' || pumping) return
+  if (fails && Date.now() - failAt < Math.min(60_000, 3000 * 2 ** fails)) return
+  pumping = true
+  void (async () => {
+    try {
+      for (let f = await firstFile(); f; f = await firstFile()) {
+        const res = await fetch('/api/booth/screen-rec', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: archiveKey(), ses: f.row.ses, name: f.row.name, size: f.row.blob.size }),
+        })
+        if (!res.ok) throw new Error(`올릴 주소 ${res.status}`)
+        const { uploadUrl } = await res.json() as { uploadUrl: string }
+        const up = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': f.row.blob.type || 'application/octet-stream', 'x-upsert': 'true' }, body: f.row.blob })
+        if (!up.ok) throw new Error(`올리기 ${up.status}`)
+        await dropFile(f.key)
+        fails = 0
+      }
+    } catch (cause) {
+      fails++
+      failAt = Date.now()
+      console.warn('[archive] 올리기 실패 — 쉬었다 다시', cause)
+    } finally { pumping = false }
+  })()
+}
+
+/** 부스 화면을 연 뒤 — 못 올린 것을 마저, 그다음 20초마다 */
+export function startArchive() {
+  if (typeof window === 'undefined' || timer) return
+  timer = window.setInterval(() => { pump(); flushTimeline() }, 20_000)
+  pump()
+}
+
+// ───────── 시간 줄 ─────────
+interface Ev { t: number; at: number; type: string; v: unknown }
+/** 고른 때부터 쌓는다 — 결과가 나오면 그 체험(ses)에 붙고, 다음 체험을 고르면 마감 */
+let events: Ev[] = []
+let startedAt = 0
+let ses: string | null = null
+let dirty = false
+
+/** 화면 단계 · 로봇 말 · 장 넘김 · 원격 명령 등 — 켜져 있을 때만 */
+export function archiveEvent(type: string, v: unknown) {
+  if (!enabled) return
+  if (type === 'step' && v === 'lobby') { flushTimeline(); ses = null; events = []; startedAt = 0; return }
+  // 첫 화면을 거치지 않고 다음 체험을 고르면(원격 「시작」) 앞 체험을 마감
+  if (type === 'kind' && ses) { flushTimeline(); ses = null; events = []; startedAt = 0 }
+  const now = Date.now()
+  if (!startedAt) startedAt = now
+  events.push({ t: now - startedAt, at: now, type, v })
+  if (events.length > 3000) events.splice(0, events.length - 3000)
+  dirty = true
+}
+
+function flushTimeline() {
+  if (!ses || !dirty) return
+  dirty = false
+  void queue(ses, 'timeline.json', new Blob([JSON.stringify({ startedAt, events }, null, 1)], { type: 'application/json' }))
+}
+
+let enabled = false
+/** 원격 조종을 켠 부스에서만 */
+export function setArchiveOn(on: boolean) { enabled = on; if (on) startArchive() }
+/** 기록하는 기기인가 — 결과 화면의 「사진은 저장하지 않아요」를 빼야 한다 */
+export const archiveOn = () => enabled
+
+const jpeg = (c: HTMLCanvasElement) => new Promise<Blob | null>((res) => c.toBlob(res, 'image/jpeg', 0.92))
+async function imageBlob(src: string): Promise<Blob | null> {
+  try { return await (await fetch(src)).blob() } catch { return null }
+}
+const extOf = (b: Blob) => (/png/.test(b.type) ? 'png' : /webp/.test(b.type) ? 'webp' : 'jpg')
+
+/** 결과가 나온 때 — 입력 · 출력을 모두 남긴다 */
+export async function archiveResult(x: {
+  id: number
+  kind: string
+  born: number | null
+  ctl: unknown
+  result: ShowResult
+  shot: { canvas: HTMLCanvasElement; face?: unknown; palm?: unknown }
+  art: { canvas: HTMLCanvasElement } | null
+  images: string[] | null
+}) {
+  if (!enabled) return
+  try {
+    flushTimeline()
+    ses = `ses-${x.id}`
+    dirty = true
+    const meta = {
+      id: x.id, at: new Date(x.id).toISOString(), kind: x.kind, born: x.born, ctl: x.ctl, result: x.result,
+      face: x.shot.face ?? null, palm: x.shot.palm ?? null,
+      shot: { width: x.shot.canvas.width, height: x.shot.canvas.height },
+      art: x.art ? { width: x.art.canvas.width, height: x.art.canvas.height } : null,
+      images: x.images?.length ?? 0,
+      page: location.href, build: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ?? null, ua: navigator.userAgent,
+      screen: { w: innerWidth, h: innerHeight },
+    }
+    await queue(ses, 'meta.json', new Blob([JSON.stringify(meta, null, 1)], { type: 'application/json' }))
+    const shot = await jpeg(x.shot.canvas)
+    if (shot) await queue(ses, 'shot.jpg', shot)
+    if (x.art) { const a = await jpeg(x.art.canvas); if (a) await queue(ses, 'art.jpg', a) }
+    for (const [i, src] of (x.images ?? []).entries()) { const b = await imageBlob(src); if (b) await queue(ses, `ai-${i}.${extOf(b)}`, b) }
+    flushTimeline()
+  } catch (cause) {
+    console.warn('[archive] 기록 실패', cause)
+  }
+}

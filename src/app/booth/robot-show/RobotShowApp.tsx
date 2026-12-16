@@ -37,6 +37,7 @@ import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { countBoothStat } from '@/lib/booth/stats'
 import { getCtl, readReport, thumbs, useShowActions, useShowCtl, useShowReport, type ShowState } from '@/lib/booth/remote/show-bus'
 import { RemoteAdminPanel, RemoteBooth, useRemoteSummary } from './RemoteBooth'
+import { archiveEvent, archiveOn, archiveResult, setArchiveOn } from '@/lib/booth/robot-show/archive'
 import { renderShowPrint, splitSentences, type MarkFeat, type MarkLayout, type MarkSpot } from './show-print'
 import { FLOW_LINES, HELLO_KEY, LATER_YEAR_OF } from '@/lib/booth/robot-show/lines'
 import { allShowLines, MENT_ROUNDS } from '@/lib/booth/robot-show/ments'
@@ -514,6 +515,14 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
   useShowReport('admin', admin)
   // 관리자 창 홈의 「원격 조종」 칸 — 코드 · 연결 상태(2026-12-15 사용자: 왼쪽 위 길게 누르기 대신 관리자 창에서)
   const remoteSummary = useRemoteSummary()
+  // 체험 기록(사진 · 입력 · 결과 · 시간 줄) — 원격을 켠 부스(촬영 기기)에서만(2026-12-16 사용자: 화면 녹화가 날아가도 똑같이 다시 만들 수 있게)
+  useEffect(() => { setArchiveOn(remoteSummary.on) }, [remoteSummary.on])
+  useEffect(() => { archiveEvent('kind', kind) }, [kind])
+  useEffect(() => { archiveEvent('step', step) }, [step])
+  const voiceNow = voice.current
+  useEffect(() => { if (voiceNow) archiveEvent('voice', voiceNow) }, [voiceNow])
+  useEffect(() => { archiveEvent('ctl', ctl) }, [ctl])
+  useEffect(() => { archiveEvent('standby', standby) }, [standby])
   useShowReport('voice', { key: voice.current, text: voice.current ? TEXT[voice.current] ?? null : null, talking: voice.talking, paused: voice.paused, blocked: voice.blocked })
   useShowReport('history', past.map((p) => ({ id: p.id, kind: p.kind, title: p.result.title ?? KINDS[p.kind].name, at: p.at })))
   // 화면 가리기 = 멈춤 — 하던 말은 그 자리에서 멈췄다가 걷으면 이어서, 그사이 할 말도 걷은 뒤에
@@ -550,6 +559,7 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
               thumbs.set(id, thumb((a ?? shot).canvas))
               for (const old of [...thumbs.keys()].slice(0, -8)) thumbs.delete(old)
               setPast((list) => [{ id, at: id, kind, result: r, shot, images: imgs, art: a ?? null, born }, ...list].slice(0, 8))
+              void archiveResult({ id, kind, born, ctl: getCtl(), result: r, shot, art: a ?? null, images: imgs })
             }}
             onRetake={(hint) => {
               setMakingError(false); setShot(null); setStep('capture')
@@ -1229,7 +1239,8 @@ function ResultSheet({ kind, result, shot, portrait, images, voice, born, again,
           </figure>
         )}
         {result.title && <p className="sh-nick"><small>종합</small><b style={{ '--n': Math.max(11.8, result.title.length) } as CSSProperties}>「{result.title}」</b></p>}
-        <small className="sh-fine">재미로 보는 풀이예요 · 사진은 저장하지 않아요</small>
+        {/* 체험 기록을 남기는 촬영 기기에서는 「사진은 저장하지 않아요」가 사실이 아니다 */}
+        <small className="sh-fine">{archiveOn() ? '재미로 보는 풀이예요' : '재미로 보는 풀이예요 · 사진은 저장하지 않아요'}</small>
       </section>
       <section className="sh-right">
         {/* 차례 — 지금 장은 금빛, 지난 장은 흐리게. 언제든 눌러서 그 장으로 간다 */}
