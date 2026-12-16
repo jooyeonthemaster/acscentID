@@ -82,7 +82,7 @@ export function ScreenRecordBlock({ s, live, cmd }: {
       )}
       <p className="srec-status" data-warn={(live && !!rec?.error) || undefined}>{status}</p>
       {rec && (pending > 0 || rec.stuck) && (
-        <p className="srec-status" data-warn={rec.stuck || undefined}><CloudUpload size={15} aria-hidden="true" /> {rec.stuck ? `인터넷이 안 돼 부스에 쌓아 두는 중 ${mb(pending)} — 되면 저절로 올려요` : `올릴 차례 ${mb(pending)}`}</p>
+        <p className="srec-status" data-warn={rec.stuck || undefined}><CloudUpload size={15} aria-hidden="true" /> {rec.stuck ? `인터넷이 안 돼 부스에 쌓아 두는 중 ${mb(pending)} — 되면 저절로 올려요` : rec.held ? `손님 체험 중이라 올리기를 쉬는 중 ${mb(pending)} — 소리가 끊기지 않게, 첫 화면 · 대기화면에서 올려요` : `올릴 차례 ${mb(pending)}`}</p>
       )}
       {(error || note) && <p className="srec-warn" role="alert">{note || error}</p>}
 

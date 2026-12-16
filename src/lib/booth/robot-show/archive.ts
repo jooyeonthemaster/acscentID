@@ -12,6 +12,7 @@
 // 먼저 이 기기 저장소(IndexedDB)에 쓰고, 비공개 저장소(/api/booth/screen-rec, {열쇠}/sessions/…)로 올린 뒤 기기에서 지운다. 인터넷이 끊기면 쌓아 뒀다 올린다.
 
 import type { ShowResult } from './reading'
+import { UPLOADS_OFF } from '@/lib/booth/remote/booth-record'
 
 const KEY_STORE = 'robot-show-rec-key'
 const DB_NAME = 'robot-show-archive'
@@ -60,29 +61,41 @@ async function dropFile(key: IDBValidKey) {
 }
 
 let pumping = false, fails = 0, failAt = 0, timer = 0
+// 손님 체험 · 로봇이 말하는 중에는 올리지 않는다(booth-record.ts holdUploads 와 같은 까닭 — 부스 올리기가 느려 설명 소리가 끊겼다)
+let hold = false
+let inflight: AbortController | null = null
+export function holdArchive(on: boolean) {
+  if (on === hold) return
+  hold = on
+  if (on) inflight?.abort()
+  else pump()
+}
 function pump() {
-  if (typeof window === 'undefined' || pumping) return
+  // 기기에서 올리기 끔(booth-record.ts UPLOADS_OFF) — 기록은 이 기기 저장소(IndexedDB)에만 쌓아 둔다. 다시 켜면 차례로 올린다
+  if (typeof window === 'undefined' || pumping || hold || UPLOADS_OFF) return
   if (fails && Date.now() - failAt < Math.min(60_000, 3000 * 2 ** fails)) return
   pumping = true
   void (async () => {
     try {
-      for (let f = await firstFile(); f; f = await firstFile()) {
+      for (let f = await firstFile(); f && !hold; f = await firstFile()) {
+        const ctl = inflight = new AbortController()
         const res = await fetch('/api/booth/screen-rec', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
           body: JSON.stringify({ key: archiveKey(), ses: f.row.ses, name: f.row.name, size: f.row.blob.size }),
         })
         if (!res.ok) throw new Error(`올릴 주소 ${res.status}`)
         const { uploadUrl } = await res.json() as { uploadUrl: string }
-        const up = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': f.row.blob.type || 'application/octet-stream', 'x-upsert': 'true' }, body: f.row.blob })
+        const up = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': f.row.blob.type || 'application/octet-stream', 'x-upsert': 'true' }, body: f.row.blob, signal: ctl.signal })
         if (!up.ok) throw new Error(`올리기 ${up.status}`)
         await dropFile(f.key)
         fails = 0
       }
     } catch (cause) {
+      if ((cause as { name?: string })?.name === 'AbortError') return
       fails++
       failAt = Date.now()
       console.warn('[archive] 올리기 실패 — 쉬었다 다시', cause)
-    } finally { pumping = false }
+    } finally { pumping = false; inflight = null }
   })()
 }
 

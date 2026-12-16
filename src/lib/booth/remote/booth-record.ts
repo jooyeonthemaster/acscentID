@@ -23,11 +23,14 @@ export interface BoothRecState {
   key: string
   /** 녹화 소리가 있나 */
   audio: boolean
+  /** 손님 체험 · 로봇이 말하는 중이라 올리기를 쉬는 중(holdUploads) */
+  held?: boolean
 }
 
 const DB_NAME = 'booth-screen-rec-booth'
 const CHUNK_MS = 2000
-const PART_CHUNKS = 15
+// 10초어치씩 — 부스 인터넷 올리기가 느려(2026-12-16 실측 약 0.1MB/초) 손님 사이 짧은 틈에도 한 조각은 끝나게
+const PART_CHUNKS = 5
 const SPLIT_MS = (typeof location !== 'undefined' && Number(new URLSearchParams(location.search).get('splitSec')) * 1000) || 30 * 60_000
 const MAX_MS = 8 * 3600_000
 const MIMES = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
@@ -109,8 +112,13 @@ let current: RecRow | null = null
 let splitTimer = 0, maxTimer = 0
 let writing: Promise<unknown> = Promise.resolve()
 
+/** 기기에서 올리기 · 녹화 끔 — 2026-12-16 SBS 촬영장 사용자: 「기기에서 업로드 되는 것들 싹다 막아. 일단 기기가 잘 되는 게 중요해」.
+ *  부스 인터넷 올리기가 약 1Mbps 라 녹화 · 기록을 올리는 동안 설명 목소리 · AI 사진이 늦게 와 소리가 끊기고 AI 가 실패했다. 다시 켜려면 false */
+export const UPLOADS_OFF = true
+
 /** 녹화 켜기 — 화면을 잡고(이미 잡혀 있으면 그대로) 새 편 */
 export async function startRec(): Promise<void> {
+  if (UPLOADS_OFF) { set({ on: false, error: '촬영 중에는 화면 녹화를 꺼 두었어요(부스 인터넷이 느려 소리가 끊겨서). 맥에서 직접 녹화해 주세요.' }); return }
   if (recorder || state.on) return
   set({ on: true, error: '', key: recKey() })
   await startScreen()
@@ -139,7 +147,7 @@ export async function stopRec(): Promise<void> {
 function begin(s: MediaStream) {
   try {
     const mime = MIMES.find((m) => MediaRecorder.isTypeSupported(m)) ?? ''
-    const r = new MediaRecorder(s, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 4_000_000, audioBitsPerSecond: 128_000 })
+    const r = new MediaRecorder(s, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 2_000_000, audioBitsPerSecond: 128_000 })
     const now = Date.now()
     const row: RecRow = { id: `rec-${now}`, startedAt: now, ended: false, endedAt: 0, next: 0 }
     let seq = 0, bytes = 0
@@ -175,22 +183,39 @@ if (typeof window !== 'undefined') onScreen(() => { if (state.on && recorder && 
 
 // ───────── 올리기 ─────────
 let pumping = false, again = false, failAt = 0, fails = 0, pumpTimer = 0
+// 손님 체험 중 · 로봇이 말하는 중에는 올리지 않는다 — 2026-12-16 촬영장: 부스 올리기가 약 1Mbps 라 녹화를 올리는 동안
+//   설명 목소리 파일 · AI 사진을 제때 못 받아 「설명 소리가 끊겨」. 쉬는 동안에도 녹화는 기기에 계속 쌓인다
+let hold = false
+let inflight: AbortController | null = null
+export function holdUploads(on: boolean) {
+  if (on === hold) return
+  hold = on
+  set({ held: on })
+  if (on) inflight?.abort()
+  else pump()
+}
+const isAbort = (e: unknown) => (e as { name?: string })?.name === 'AbortError'
 
 async function put(rec: string, part: number, body: Blob): Promise<void> {
-  const res = await fetch('/api/booth/screen-rec', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ key: recKey(), rec, part, size: body.size }),
-  })
-  if (!res.ok) throw new Error(`올릴 주소 ${res.status}`)
-  const { uploadUrl } = await res.json() as { uploadUrl: string }
-  const up = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' }, body })
-  if (!up.ok) throw new Error(`올리기 ${up.status}`)
+  const ctl = inflight = new AbortController()
+  try {
+    const res = await fetch('/api/booth/screen-rec', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
+      body: JSON.stringify({ key: recKey(), rec, part, size: body.size }),
+    })
+    if (!res.ok) throw new Error(`올릴 주소 ${res.status}`)
+    const { uploadUrl } = await res.json() as { uploadUrl: string }
+    const up = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' }, body, signal: ctl.signal })
+    if (!up.ok) throw new Error(`올리기 ${up.status}`)
+  } finally { if (inflight === ctl) inflight = null }
 }
 
 /** 올릴 것을 차례대로 — 한 번에 하나씩, 실패하면 조금 쉬었다 */
 export function pump() {
   if (typeof window === 'undefined') return
+  if (UPLOADS_OFF) return
   if (pumping) { again = true; return }
+  if (hold) return
   if (fails && Date.now() - failAt < Math.min(60_000, 3000 * 2 ** fails)) return
   pumping = true
   void (async () => {
@@ -200,6 +225,7 @@ export function pump() {
         let next = r.next
         // 녹화 중인 편은 30초어치가 모일 때만, 끝난 편은 남은 것을 모두
         while (chunks.length && (r.ended || chunks.length >= PART_CHUNKS)) {
+          if (hold) return
           const take = chunks.splice(0, r.ended ? Math.min(PART_CHUNKS, chunks.length) : PART_CHUNKS)
           await put(r.id, next, new Blob(take.map((c) => c.row.blob)))
           next++
@@ -208,12 +234,15 @@ export function pump() {
           set({ stuck: false, pending: await pendingBytes() })
         }
         if (r.ended && !chunks.length) {
+          if (hold) return
           await put(r.id, -1, new Blob([JSON.stringify({ endedAt: r.endedAt, parts: next })], { type: 'application/json' }))
           await tx(['recs'], 'readwrite', (t) => { t.objectStore('recs').delete(r.id) })
         }
       }
       set({ stuck: false, pending: await pendingBytes() })
     } catch (cause) {
+      // 손님이 와서 멈춘 것 — 실패가 아니다(그 조각은 다음에 처음부터)
+      if (isAbort(cause)) { set({ pending: await pendingBytes().catch(() => state.pending) }); return }
       fails++
       failAt = Date.now()
       console.warn('[booth-rec] 올리기 실패 — 쉬었다 다시', cause)

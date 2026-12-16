@@ -1108,6 +1108,9 @@ function ResultSheet({ kind, result, shot, portrait, images, voice, born, again,
     say(keys, { gap: 700, gapAfter: (k) => (inner.has(k) ? 300 : undefined), done: o.only ? undefined : () => setPlayed(true) })
   }, [say, kind, slides, inner])
   useEffect(() => { read(0, { intro: true }) }, [read])
+  // 이 결과의 말을 한꺼번에 미리 받아 둔다 — 문장마다 그때 받으면 인터넷이 느릴 때 문장 사이가 끊긴다(2026-12-16 촬영장)
+  const { preload } = voice
+  useEffect(() => { for (const x of slides) for (const k of x.keys) preload(k) }, [slides, preload])
   const [shown, setShown] = useState(0)
   const reading = slides.findIndex((x) => x.keys.includes(now ?? ''))
   // 읽는 장이 바뀌면 그 장으로(그리는 중에 맞춘다 — 읽기가 끝나면 마지막 장에 머문다)
