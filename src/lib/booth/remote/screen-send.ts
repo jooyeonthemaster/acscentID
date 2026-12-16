@@ -26,17 +26,20 @@ export const screenState = () => state
 export const screenStream = () => stream
 export const onScreen = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 
+const grab = () => navigator.mediaDevices.getDisplayMedia({
+  video: { width: { max: 1920 }, height: { max: 1080 }, frameRate: { max: 30 } },
+  // 부스 스피커는 그대로 울리게(녹화 때문에 부스 소리가 꺼지면 안 된다)
+  audio: { suppressLocalAudioPlayback: false, echoCancellation: false, noiseSuppression: false, autoGainControl: false } as MediaTrackConstraints,
+  preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', systemAudio: 'exclude',
+} as DisplayMediaStreamOptions)
+
 export async function startScreen(): Promise<void> {
   if (stream || state.starting) return
   if (!navigator.mediaDevices?.getDisplayMedia) { set({ error: '이 부스 화면은 화면 보내기를 못 해요(포토부스 앱 1.2.5 이상에서 돼요).' }); return }
   set({ starting: true, error: '' })
   try {
-    const s = await navigator.mediaDevices.getDisplayMedia({
-      video: { width: { max: 1920 }, height: { max: 1080 }, frameRate: { max: 30 } },
-      // 부스 스피커는 그대로 울리게(녹화 때문에 부스 소리가 꺼지면 안 된다)
-      audio: { suppressLocalAudioPlayback: false, echoCancellation: false, noiseSuppression: false, autoGainControl: false } as MediaTrackConstraints,
-      preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', systemAudio: 'exclude',
-    } as DisplayMediaStreamOptions)
+    // 포토부스 앱은 처음엔 시스템 소리(스피커를 끄지 않음)로 준다 — 그게 안 되면 한 번 더 청해 창 소리로 받는다(main.js)
+    const s = await grab().catch((cause) => { if ((cause as { name?: string })?.name === 'NotSupportedError') throw cause; return grab() })
     const v = s.getVideoTracks()[0]
     // 크기를 지키는 쪽(detail) — 'motion' 이면 망이 좁을 때 크기를 줄여 노트북 녹화가 깨진다(link.ts maintain-resolution 과 같은 뜻)
     if (v) { try { v.contentHint = 'detail' } catch { /* 옛 브라우저 */ } }

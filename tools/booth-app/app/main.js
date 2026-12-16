@@ -1122,11 +1122,15 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(true))
   session.defaultSession.setPermissionCheckHandler(() => true)
   // 화면 녹화(원격 조종 노트북 「화면 녹화」) — 페이지가 화면을 달라 하면 묻지 않고 이 창 화면 · 소리를 준다(1.2.5~).
-  //   창 안 페이지(request.frame)를 주면 이 앱 소리만 담긴다. 없으면 첫 화면 전체 + 윈도우 소리 전체(loopback).
+  //   소리: 창 소리(request.frame)로 잡으면 크로미움이 부스 스피커를 끈다(12/16 현장) → 윈도우는 시스템 소리(loopback, 스피커 그대로)로(1.2.6).
+  //   loopback 이 실패하면 페이지가 곧바로 다시 청하고(screen-send.ts), 그때는 창 소리로 — 소리는 꺼져도 녹화는 된다.
+  let loopTriedAt = 0
   session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
     if (request.frame) {
-      log('화면 보내기 — 이 창')
-      callback({ video: request.frame, audio: request.frame })
+      const loop = process.platform === 'win32' && Date.now() - loopTriedAt > 3000
+      if (loop) loopTriedAt = Date.now()
+      log('화면 보내기 — 이 창', loop ? '시스템 소리' : '창 소리')
+      callback({ video: request.frame, audio: loop ? 'loopback' : request.frame })
       return
     }
     desktopCapturer.getSources({ types: ['screen'] }).then((sources) => {
