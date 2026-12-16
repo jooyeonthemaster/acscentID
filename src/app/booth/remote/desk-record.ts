@@ -226,50 +226,83 @@ export async function saveWaiting(): Promise<void> {
   for (const r of all.reverse()) if (!r.saved && r.endedAt != null && r.id !== state.current?.id) await saveToFolder(r.id)
 }
 
-// ───────── 크기 고정 ─────────
-// 와이파이에서는 부스가 망에 맞춰 영상 크기를 오르내린다 — mp4 녹화는 크기가 바뀐 데서부터 깨져서, 바뀔 때마다 새 편으로 나누면 18초 · 6초짜리로 쪼개졌다(12/16 현장).
-// 받은 장면을 한 장씩 1920×1080 판에 다시 그려(모자라면 검은 띠) 늘 같은 크기로 녹화한다. 뒤 탭에서도 멈추지 않게 화면 그리기(rAF)가 아니라 영상 장면 단위(크롬 MediaStreamTrackProcessor)로.
+// ───────── 늘 이어지는 녹화 흐름 ─────────
+// 12/16 현장: 녹화가 15~20초마다 새 편으로 쪼개졌다. 받는 영상 크기가 오르내리거나(와이파이) 연결이 잠깐 다시 걸려 받는 흐름이 바뀔 때마다 녹화기를 새로 켰기 때문.
+// 녹화기는 한 번 켜면 그대로 두고, 그 앞의 「판」만 갈아 끼운다 —
+//   영상: 받은 장면을 한 장씩 1920×1080 판에 다시 그려(모자라면 검은 띠) 내보낸다(크롬 MediaStreamTrackProcessor → MediaStreamTrackGenerator, 뒤 탭에서도 돈다).
+//         흐름이 바뀌면 읽는 쪽만 새 흐름으로. 그사이 몇 초는 마지막 장면이 멈춰 있다. 시각은 이쪽 시계로 매겨 흐름이 바뀌어도 거꾸로 가지 않게.
+//   소리: 오디오 판(WebAudio)에 받은 소리를 이어 붙인다 — 끊긴 동안은 조용한 소리.
 const OUT_W = 1920, OUT_H = 1080
-interface Fixed { stream: MediaStream; stop: () => void }
-type FrameLike = { displayWidth: number; displayHeight: number; timestamp: number; duration: number | null; close: () => void }
-function fixedSize(src: MediaStream): Fixed | null {
+type FrameLike = { displayWidth: number; displayHeight: number; close: () => void }
+interface Pipe { stream: MediaStream; feed: (src: MediaStream | null) => void; stop: () => void }
+function makePipe(): Pipe | null {
   const w = window as unknown as {
     MediaStreamTrackProcessor?: new (o: { track: MediaStreamTrack }) => { readable: ReadableStream<FrameLike> }
     MediaStreamTrackGenerator?: new (o: { kind: 'video' }) => MediaStreamTrack & { writable: WritableStream<unknown> }
-    VideoFrame?: new (src: OffscreenCanvas, o: { timestamp: number; duration?: number }) => unknown
+    VideoFrame?: new (src: OffscreenCanvas, o: { timestamp: number }) => { close: () => void }
+    AudioContext?: typeof AudioContext
   }
-  const v = src.getVideoTracks()[0]
-  if (!v || !w.MediaStreamTrackProcessor || !w.MediaStreamTrackGenerator || !w.VideoFrame || typeof OffscreenCanvas === 'undefined') return null
+  if (!w.MediaStreamTrackProcessor || !w.MediaStreamTrackGenerator || !w.VideoFrame || !w.AudioContext || typeof OffscreenCanvas === 'undefined') return null
   try {
-    const VF = w.VideoFrame
-    const reader = new w.MediaStreamTrackProcessor({ track: v }).readable.getReader()
+    const VF = w.VideoFrame, Proc = w.MediaStreamTrackProcessor
     const gen = new w.MediaStreamTrackGenerator({ kind: 'video' })
     const writer = gen.writable.getWriter()
     const cv = new OffscreenCanvas(OUT_W, OUT_H), g = cv.getContext('2d')!
     g.fillStyle = '#000'
-    let alive = true, last = ''
-    void (async () => {
-      while (alive) {
-        const { value: f, done } = await reader.read().catch(() => ({ value: undefined, done: true }))
+    g.fillRect(0, 0, OUT_W, OUT_H)
+    const ac = new w.AudioContext()
+    void ac.resume().catch(() => {})
+    const dest = ac.createMediaStreamDestination()
+    let alive = true, last = '', reader: ReadableStreamDefaultReader<FrameLike> | null = null, node: MediaStreamAudioSourceNode | null = null
+    let vTrack: MediaStreamTrack | null = null, aTrack: MediaStreamTrack | null = null
+    const t0 = performance.now()
+    const pump = async (r: ReadableStreamDefaultReader<FrameLike>) => {
+      while (alive && reader === r) {
+        const { value: f, done } = await r.read().catch(() => ({ value: undefined, done: true }))
         if (done || !f) break
+        if (reader !== r) { f.close(); break }
         try {
           const k = Math.min(OUT_W / f.displayWidth, OUT_H / f.displayHeight), dw = Math.round(f.displayWidth * k), dh = Math.round(f.displayHeight * k)
           const size = `${dw}x${dh}`
-          if (size !== last || dw !== OUT_W || dh !== OUT_H) g.fillRect(0, 0, OUT_W, OUT_H)
+          if (size !== last) g.fillRect(0, 0, OUT_W, OUT_H)
           last = size
           g.drawImage(f as unknown as CanvasImageSource, (OUT_W - dw) / 2, (OUT_H - dh) / 2, dw, dh)
-          const out = new VF(cv, { timestamp: f.timestamp, ...(f.duration ? { duration: f.duration } : {}) })
           f.close()
-          await writer.write(out)
-        } catch (cause) { f.close(); if (alive) console.warn('[desk-rec] 장면 다시 그리기 실패', cause) }
+          await writer.write(new VF(cv, { timestamp: Math.round((performance.now() - t0) * 1000) }))
+        } catch (cause) { try { f.close() } catch { /* 이미 닫힘 */ } if (alive) console.warn('[desk-rec] 장면 다시 그리기 실패', cause) }
       }
-    })()
+    }
     return {
-      stream: new MediaStream([gen, ...src.getAudioTracks()]),
-      stop: () => { alive = false; void reader.cancel().catch(() => {}); gen.stop() },
+      stream: new MediaStream([gen, ...dest.stream.getAudioTracks()]),
+      feed(src) {
+        const v = src?.getVideoTracks()[0] ?? null, a = src?.getAudioTracks()[0] ?? null
+        if (v !== vTrack) {
+          vTrack = v
+          const old = reader
+          reader = v ? new Proc({ track: v }).readable.getReader() : null
+          void old?.cancel().catch(() => {})
+          if (reader) void pump(reader)
+        }
+        if (a !== aTrack) {
+          aTrack = a
+          try { node?.disconnect() } catch { /* 이미 끊김 */ }
+          node = a ? ac.createMediaStreamSource(new MediaStream([a])) : null
+          node?.connect(dest)
+          void ac.resume().catch(() => {})
+        }
+      },
+      stop() {
+        alive = false
+        const r = reader
+        reader = null
+        void r?.cancel().catch(() => {})
+        try { node?.disconnect() } catch { /* 이미 끊김 */ }
+        gen.stop()
+        void ac.close().catch(() => {})
+      },
     }
   } catch (cause) {
-    console.warn('[desk-rec] 크기 고정을 못 해요 — 받은 그대로 녹화', cause)
+    console.warn('[desk-rec] 이어지는 녹화를 못 해요 — 받은 그대로 녹화', cause)
     return null
   }
 }
@@ -277,9 +310,8 @@ function fixedSize(src: MediaStream): Fixed | null {
 // ───────── 녹화기 ─────────
 let recorder: MediaRecorder | null = null
 let source: MediaStream | null = null
-/** 녹화에 쓰는 흐름(크기 고정한 것 · 못 하면 받은 그대로) */
-let fixed: Fixed | null = null
-const recStream = () => fixed?.stream ?? source
+/** 녹화를 켠 동안의 판 — 있으면 받는 흐름이 바뀌어도 녹화기는 그대로 */
+let pipe: Pipe | null = null
 let splitTimer = 0
 /** 조각 쓰기를 차례대로 — 끝을 적기 전에 마지막 조각까지 다 쓰게 */
 let writing: Promise<unknown> = Promise.resolve()
@@ -288,24 +320,24 @@ export function recordSupported(): boolean {
   return typeof window !== 'undefined' && typeof MediaRecorder !== 'undefined' && typeof indexedDB !== 'undefined'
 }
 
-/** 받는 부스 화면이 바뀌었다(없으면 null) — 녹화 중이면 이 편을 닫고, 녹화를 켜 두었으면 새 영상으로 새 편 */
+/** 받는 부스 화면이 바뀌었다(없으면 null). 판이 있으면 갈아 끼우기만, 없으면(옛 브라우저) 이 편을 닫고 새 편 */
 export function setRecordSource(stream: MediaStream | null) {
   if (stream === source) return
   source = stream
+  if (pipe) {
+    pipe.feed(stream)
+    if (state.want && stream && !recorder) void beginSegment(pipe.stream)
+    return
+  }
   void (async () => {
     await endSegment()
-    fixed?.stop()
-    fixed = null
-    if (source !== stream) return
-    if (stream && state.want) fixed = fixedSize(stream)
-    const s = recStream()
-    if (state.want && s) await beginSegment(s)
+    if (state.want && source === stream && stream) await beginSegment(stream)
   })()
 }
 
 /** 받는 영상 크기가 바뀌었다 — mp4 녹화는 크기가 바뀐 데서부터 깨지므로 이 편을 닫고 새 편으로 */
 export function splitRecording() {
-  if (!recorder || !source || fixed) return
+  if (!recorder || !source || pipe) return
   const s = source
   void (async () => { await endSegment(); if (state.want && source === s) await beginSegment(s) })()
 }
@@ -313,16 +345,17 @@ export function splitRecording() {
 export async function startRecording(): Promise<void> {
   if (state.want) return
   set({ want: true, error: '' })
-  if (source && !fixed) fixed = fixedSize(source)
-  const s = recStream()
-  if (s) await beginSegment(s)
+  // 단추를 누른 때 만든다(소리 판은 누른 때만 켜진다)
+  pipe ??= makePipe()
+  pipe?.feed(source)
+  if (source) await beginSegment(pipe?.stream ?? source)
 }
 
 export async function stopRecording(): Promise<void> {
   set({ want: false })
   await endSegment()
-  fixed?.stop()
-  fixed = null
+  pipe?.stop()
+  pipe = null
 }
 
 /** 새 편을 연다. swap = 지금 편을 끊김 없이 이어받는다(새 녹화기를 먼저 켜고 옛 녹화기를 끈다) */
@@ -360,7 +393,7 @@ async function beginSegment(s: MediaStream, swap = false) {
     set({ current: rec, error: '' })
     if (old && old.state !== 'inactive') old.stop()
     window.clearTimeout(splitTimer)
-    splitTimer = window.setTimeout(() => { if (recorder === r && state.want && recStream() === s) void beginSegment(s, true) }, SPLIT_MS)
+    splitTimer = window.setTimeout(() => { if (recorder === r && state.want && (pipe ? pipe.stream === s : source === s)) void beginSegment(s, true) }, SPLIT_MS)
     bump()
   } catch (cause) {
     set({ error: `녹화를 시작하지 못했어요${cause instanceof Error && cause.message ? ` (${cause.message})` : ''}.` })

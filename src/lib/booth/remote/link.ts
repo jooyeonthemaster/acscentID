@@ -176,10 +176,10 @@ export function openBoothLink(code: string, on: {
     stream?.getVideoTracks().forEach((t) => pc.addTrack(t, stream))
     const screen = on.screen?.()
     if (screen) {
-      // 녹화할 화면 — 1080p 30장, 8Mbps 까지. VP8 을 먼저: H.264 로 받으면 노트북 크롬이 mp4 녹화 때 다시 줄이지 않고 받은 그대로 담아
+      // 녹화할 화면 — 1080p 30장, 5Mbps 까지(8Mbps 는 와이파이에서 연결이 자주 다시 걸렸다 · 12/16). VP8 을 먼저: H.264 로 받으면 노트북 크롬이 mp4 녹화 때 다시 줄이지 않고 받은 그대로 담아
       //   해상도가 바뀌는 순간부터 파일이 깨진다(2026-12-16 실측 — 재생 오류 · 화면 깨짐). VP8 은 받아서 H.264 로 새로 줄여 담는다
       for (const t of screen.getVideoTracks()) {
-        const tr = pc.addTransceiver(t, { direction: 'sendonly', streams: [screen], sendEncodings: [{ maxBitrate: 8_000_000, maxFramerate: 30 }] })
+        const tr = pc.addTransceiver(t, { direction: 'sendonly', streams: [screen], sendEncodings: [{ maxBitrate: 5_000_000, maxFramerate: 30 }] })
         try {
           const codecs = RTCRtpSender.getCapabilities?.('video')?.codecs ?? []
           const first = codecs.filter((c) => new RegExp(`video/${SCREEN_CODEC}$`, 'i').test(c.mimeType))
