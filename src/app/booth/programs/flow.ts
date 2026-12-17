@@ -15,6 +15,8 @@ export interface FlowCtx {
   home: () => void
   /** 처음으로(진행 중이면 확인 창) */
   requestHome: () => void
+  /** 무입력 시간을 처음부터 다시 — 화면이 스스로 남은 시간을 세는 동안 공통 안내창이 겹치지 않게(COLOR! 인화 화면) */
+  stay?: () => void
   /** 생성·녹화·업로드 중 — 무입력 안내를 띄우지 않는다 */
   setBusy: (busy: boolean) => void
   /** 저장하지 않은 결과가 있다 — 처음으로 갈 때 확인 */

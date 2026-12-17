@@ -5,6 +5,7 @@ import { isKioskLang, type KioskLang } from '@/lib/kiosk/i18n';
 import { buildColorDemo, buildColorPrompt, diagnoseFromMeasure, parseColorResponse, readColorMeasure } from '@/lib/kiosk/color-analysis';
 import { generateParsed, promptLine } from '@/lib/kiosk/program-core';
 import { takeKioskUsage } from '@/lib/kiosk/usage-cap';
+import { basisLine, contrastNote, judgeTone, readReference } from '@/lib/booth/programs/tone-judge';
 
 // 키오스크 AI 퍼스널 컬러 진단 — 사진 한 장으로 8유형 중 하나를 진단한다(향 추천 없음 — 진단서만).
 // 다른 키오스크 분석 라우트와 같은 게이트(kioskEnabled)·같은 원칙: 실패해도 가짜 결과로 넘어가지 않는다.
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json()) as { name?: unknown; gender?: unknown; imageBase64?: unknown; focusImage?: unknown; measure?: unknown; lang?: unknown; mock?: unknown };
+    const body = (await request.json()) as { name?: unknown; gender?: unknown; imageBase64?: unknown; focusImage?: unknown; measure?: unknown; reference?: unknown; lang?: unknown; mock?: unknown };
     const lang: KioskLang = isKioskLang(body.lang) ? body.lang : 'ko';
     const image = typeof body.imageBase64 === 'string' ? body.imageBase64 : '';
     if (!image || image.length > MAX_IMAGE_BASE64_CHARS) {
@@ -57,14 +58,21 @@ export async function POST(request: NextRequest) {
     const focusImage = typeof body.focusImage === 'string' && body.focusImage.length > 2_000 && body.focusImage.length <= MAX_FOCUS_BASE64_CHARS ? body.focusImage : null;
     const measure = readColorMeasure(body.measure);
     // 측정값으로 유형을 정한다(같은 사람은 같은 결과) — AI 는 그 유형의 설명을 쓴다. 다르게 답하면 다시 받는다
-    const measured = diagnoseFromMeasure(measure);
+    // reference 를 보낸 화면(펀그라운드 별내, 2026-12-17)은 수원 행사판과 같은 판정 기준으로(tone-judge.ts, 근거 docs/color-diagnosis-basis.md) — 잰 색이 치우쳐 못 쓰면 예전 규칙
+    const judged = body.reference && typeof body.reference === 'object' ? judgeTone(measure, readReference(body.reference)) : null;
+    const measured = judged ?? diagnoseFromMeasure(measure);
     const prompt = buildColorPrompt({
       name: promptLine(body.name, 20) || 'Guest',
       gender: promptLine(body.gender, 12),
       lang,
       focused: Boolean(focusImage),
       measure,
-    });
+      measured,
+    }) + (judged ? `\n\n# 판정 근거 (summary 는 이것과 어긋나지 않게)\n- ${basisLine(judged)}\n- ${contrastNote(judged)}
+
+# 길이와 말투 (위 안내보다 먼저)
+- 모든 문장은 "~해요", "~이에요", "~해 보세요"로 끝냅니다. "~합니다", "~입니다", "~습니다"로 끝나는 문장은 하나도 쓰지 않습니다. 이름이나 "손님"이라고 부르지 않습니다.
+- title 18자 이내, summary 두세 문장 110자 이내, styling 네 칸은 각각 한 문장 60자 이내.` : '');
     console.log(`[${requestId}] 사진 ${focusImage ? '진단용(옷·배경 지움)' : '원본'}${measure ? ` · 피부 L${measure.skin.L} a${measure.skin.a} b${measure.skin.b}${measure.hair ? ` · 머리 L${measure.hair.L}` : ''} · 측정 진단 ${measured ? (measured.typeId ?? measured.undertone) : '없음(AI 판단)'}` : ''}`);
     // 진단은 같은 사진이면 같은 답이 나와야 한다 — 온도 0.3 에서는 같은 사진이 웜·쿨로 갈렸다(5번 중 2번),
     // 0 에서는 8번 모두 같은 유형이었다(2026-10-08 실측)

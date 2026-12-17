@@ -134,13 +134,15 @@ function bubble(ctx: Ctx, x: number, y: number, w: number, h: number, tip: [numb
   const r = Math.min(w, h) * 0.46
   ctx.save(); ctx.fillStyle = color
   ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill()
-  // 꼬리 — 배너처럼 굽은 칼 모양. 몸에 붙는 쪽 폭은 꼬리 방향에 수직으로 벌린다(아래 · 옆 어느 쪽으로 뻗어도 같은 굵기)
+  // 꼬리 — 배너처럼 굽은 칼 모양. 몸에 붙는 쪽이 넓고 끝이 뾰족하다. 붙는 자리는 말풍선 변을 따라 벌린다(아래로 뻗으면 가로, 옆이면 세로) —
+  // 꼬리 방향에 수직으로 벌렸더니 비스듬한 꼬리의 한쪽 귀퉁이가 몸 밖으로 나와 아래가 넓은 세모로 뒤집혀 보였다(2026-12-17 실제 인화)
   const [bx, by] = base, [tx, ty] = tip
-  const len = Math.hypot(tx - bx, ty - by) || 1, dx = (tx - bx) / len, dy = (ty - by) / len, nx = -dy, ny = dx
+  const down = ty > y + h || ty < y, sx = down ? half * 1.15 : 0, sy = down ? 0 : half * 1.15
+  const mx = (bx + tx) / 2, my = (by + ty) / 2
   ctx.beginPath()
-  ctx.moveTo(bx + nx * half, by + ny * half)
-  ctx.quadraticCurveTo(bx + (tx - bx) * 0.5 + nx * half * 0.2, by + (ty - by) * 0.5 + ny * half * 0.2, tx, ty)
-  ctx.quadraticCurveTo(bx + (tx - bx) * 0.35 - nx * half * 0.9, by + (ty - by) * 0.35 - ny * half * 0.9, bx - nx * half * 1.4, by - ny * half * 1.4)
+  ctx.moveTo(bx - sx, by - sy)
+  ctx.quadraticCurveTo(mx - sx * 0.35, my - sy * 0.35, tx, ty)
+  ctx.quadraticCurveTo(mx + sx * 0.65, my + sy * 0.65, bx + sx, by + sy)
   ctx.closePath(); ctx.fill()
   ctx.restore()
 }

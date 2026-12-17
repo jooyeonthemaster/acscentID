@@ -1,9 +1,11 @@
-// 펀그라운드 COLOR! 결과 「옷 입혀 보기」(2026-12-08 사용자 지시) — AI 가 옷만 퍼스널 컬러로 바꾼 사진(/api/funground/outfit)에
+// 펀그라운드 COLOR! 결과 사진(2026-12-08 사용자 지시) — AI 가 옷만 추천 색으로 바꾼 사진(/api/funground/outfit)에
 // 찍은 원본 얼굴을 그대로 다시 얹는다. 얼굴은 원본 픽셀이라 「다른 사람 같다」가 생기지 않는다.
 // - 얼굴 자리는 옷 색 미리보기가 이미 돌린 MediaPipe 분리(garment-recolor faceMask — 얼굴 피부를 줄마다 채우고 가장자리를 피부 안으로 흐림)
 // - Seedream 은 찍은 사진 비율로 요청하면 구도를 그대로 지킨다(시험: 배율만 다름) — 그래서 크기만 맞춰 겹친다.
 //   비율이 다르거나 얼굴 자리의 밝기 차이가 크면(구도가 움직임) 얹지 않고 AI 사진 그대로 쓴다(그때도 ArcFace 0.96 안팎)
 // 손님 사진 · 결과는 이 화면 메모리(blob:)에만 있다.
+
+import { prepareGarment } from '@/lib/kiosk/garment-recolor'
 
 const ASPECT_TOLERANCE = 0.02
 /** 얼굴 자리 평균 밝기 차이(0~255) — 이보다 크면 구도가 움직였다고 보고 얹지 않는다 */
@@ -66,8 +68,37 @@ export async function composeOutfit(photo: string, generated: string, faceMask?:
   return { url: URL.createObjectURL(blob), pasted }
 }
 
-// 인쇄 카드(2026-12-08 사용자 지시 — 옷 입힌 사진을 카드에도) — 결과 화면에 마지막으로 보인 옷 입힌 사진을 기억해 두고
-// 인쇄 미리보기 창(KioskClassic)이 같은 사진일 때 카드 사진 칸에 쓴다. 다른 색을 만드는 중이면 앞서 보인 것을 그대로 둔다
-let shown: { photo: string; url: string } | null = null
-export function setFgOutfitShown(photo: string, url: string): void { shown = { photo, url } }
-export function fgOutfitShownFor(photo: string | null): string | null { return photo && shown?.photo === photo ? shown.url : null }
+// 추천 색 옷 입힌 사진 한 장(2026-12-17 — 색을 누를 때마다 한 벌씩 만들던 것을 추천 색 하나로). 진단하는 동안 미리 만들기 시작하고(KioskClassic),
+// 결과 화면 · 인쇄 카드가 같은 그림을 쓴다. 같은 사진 · 같은 색은 한 번만 만든다. 처음으로 가거나 다시 찍으면 releaseFgOutfit 으로 지운다.
+interface OutfitShot { photo: string; hex: string; url: string | null; job: Promise<string | null> }
+let outfit: OutfitShot | null = null
+
+export function startFgOutfit(photo: string, color: { hex: string; name: string }): Promise<string | null> {
+  if (outfit?.photo === photo && outfit.hex === color.hex) return outfit.job
+  releaseFgOutfit()
+  const mine: OutfitShot = { photo, hex: color.hex, url: null, job: Promise.resolve(null) }
+  outfit = mine
+  mine.job = (async () => {
+    const res = await fetch('/api/funground/outfit', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ photo, hex: color.hex, name: color.name }), signal: AbortSignal.timeout(85_000),
+    })
+    const data = await res.json().catch(() => null)
+    if (!res.ok || typeof data?.image !== 'string') throw new Error(data?.error || `HTTP ${res.status}`)
+    // 얼굴 자리는 색을 잴 때 이미 계산해 둔 같은 사진의 분리 결과(같은 사진이면 다시 계산하지 않는다)
+    const prep = await prepareGarment(photo).catch(() => null)
+    const made = await composeOutfit(photo, data.image, prep?.faceMask)
+    if (outfit !== mine) { URL.revokeObjectURL(made.url); return null } // 그 사이 손님이 바뀌었다
+    mine.url = made.url
+    return made.url
+  })().catch((error) => { console.warn('[funground] 추천 색 옷 사진을 만들지 못했어요:', error); return null })
+  return mine.job
+}
+
+/** 이 사진으로 다 만든 옷 사진 — 없으면 null(인쇄 카드는 찍은 사진을 쓴다) */
+export const fgOutfitFor = (photo: string | null): string | null => (photo && outfit?.photo === photo ? outfit.url : null)
+
+export function releaseFgOutfit(): void {
+  if (outfit?.url) URL.revokeObjectURL(outfit.url)
+  outfit = null
+}

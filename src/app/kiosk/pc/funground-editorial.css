@@ -73,7 +73,7 @@ html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-btn:disabled { bord
 /* 위 주 단추 규칙(:active:not(:disabled) 까지 든 :is)이 더 세서 못 누를 때도 검정이었다 — 같은 세기로 쓴다(2026-12-17 UX 점검 2차 #6) */
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-btn-primary.ksk-btn:disabled:disabled { border-color: #bdbdbd; background: #bdbdbd; color: #ffffff; }
 @media (hover: hover) {
-  html[data-site='funground'] .ksk-root[data-layout='pc'] :is(.ksk-btn, .ksk-alt, .pg-wide, .pg-choice, .clr2-tabs button, .clr2-compare-btn):hover:not(:disabled):not([data-on]):not(.ksk-btn-primary) { background: #f1f1f1; }
+  html[data-site='funground'] .ksk-root[data-layout='pc'] :is(.ksk-btn, .ksk-alt, .pg-wide, .pg-choice):hover:not(:disabled):not([data-on]):not(.ksk-btn-primary) { background: #f1f1f1; }
   html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-btn-primary:hover:not(:disabled) { background: #333333; }
 }
 /* 단추 오른쪽 가는 화살표(lucide ArrowRight 대신) */
@@ -246,117 +246,12 @@ html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-analyzing .pg-foot::
 /* ── 분석 실패 ── */
 html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-error-wrap > .pg-error { border: 2px solid #111111; border-radius: 4px; background: #ffffff; box-shadow: none; }
 
-/* ── ③ 결과(목업 color_3) — 왼쪽 옷 색 미리보기(꽉 찬 사진) · 오른쪽 유형 · 색 · 톤 · 스타일(넘겨 보기) · 맨 아래 처음으로 · 인쇄하기 ── */
+/* ── ③ 결과(목업 color_3) — 왼쪽 추천 색 옷을 입은 내 사진 · 오른쪽 유형 · 추천 색 하나 · 맨 아래 인쇄하기 · QR로 받기 ── */
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-body { padding: 0; }
-/* 사진 칸이 맨 아래까지 — 결과 틀(.ksk-result)을 두 칸 그리드로 하고 .clr2 는 상자 없이(display: contents) 두 칸을 그대로 넘긴다 */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result { display: grid; grid-template-columns: var(--fgpc-left) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result > :not(.clr2, .ksk-actions) { grid-column: 1 / -1; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2[data-pc] { display: contents; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side { grid-column: 1; grid-row: 1 / 3; justify-content: stretch; border-right: 1px solid #111111; background: #f2f2f2; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main { grid-column: 2; grid-row: 1; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-try:not([data-view='compare']) { position: relative; flex: 1; grid-template-rows: auto minmax(0, 1fr); gap: 0; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-try:not([data-view='compare']) > :is(.clr2-h3, .clr2-sub) { display: none; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-try:not([data-view='compare']) > .clr2-tabs { grid-row: 1; gap: 0; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-try:not([data-view='compare']) > .clr2-compare-btn { grid-row: 1; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-try:not([data-view='compare']) > .clr2-frame { grid-row: 2; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-tabs button,
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-try:not([data-view='compare']) > .clr2-compare-btn {
-  min-height: 58px; border: 0; border-bottom: 1px solid #111111; border-right: 1px solid #111111; border-radius: 0; background: #ffffff; color: #111111;
-  font: 800 19px/1.1 var(--fge-text);
-}
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-try:not([data-view='compare']) > .clr2-compare-btn { border-right: 0; font-size: 17px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-tabs button[data-on] { background: #111111; color: #ffffff; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-try:not([data-view='compare']) .clr2-frame { position: relative; gap: 0; min-height: 0; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-try:not([data-view='compare']) .clr2-photo { flex: 1 1 0; width: 100%; max-width: none; height: 100%; aspect-ratio: auto; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-try:not([data-view='compare']) .clr2-frame figcaption {
-  position: absolute; left: 20px; bottom: 20px; z-index: 2; padding: 9px 14px; border-radius: 0; background: #111111; color: #ffffff; font: 800 19px/1 var(--fge-text);
-}
-/* 나란히 비교 */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-try[data-view='compare'] { padding: 20px 24px; background: #ffffff; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-try[data-view='compare'] > .clr2-h3 { margin: 0; font: 400 34px/1.2 var(--fge-head); color: #111111; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-try[data-view='compare'] > .clr2-sub { color: #6b6b6b; font-size: 17px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-compare .clr2-frame { border: 1px solid #111111; background: #ffffff; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-compare figcaption { background: #ffffff; color: #111111; font-size: 16px; font-weight: 800; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-selected { border: 1px solid #111111; background: #ffffff; color: #111111; font-size: 17px; }
-/* 결과 왼쪽 — 내 사진이 칸을 꽉 채운다(2026-12-08 사용자 지시: 원 안 얼굴 → 색 배경천 + 카드 → 배경 없이 사진 가득).
-   사진은 AI 「옷 입혀 보기」 — 고른 색 옷을 입힌 같은 사진(원본 얼굴 그대로, ColorReport useFgOutfit)이 원본 위로 스며든다.
-   고른 색은 오른쪽 아래 흰 이름표(색 견본 + 무리 · 이름), 상태 한 줄은 왼쪽 위 — 왼쪽 아래는 길잡이 작은 창 자리(1920 화면 x0~408 · y770~1050) */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape { position: relative; display: block; flex: 1; min-height: 0; margin: 0; padding: 0; overflow: hidden; background: #ececec; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape .clr-portrait {
-  position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; aspect-ratio: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: #ececec; box-shadow: none;
-}
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape .clr-face { position: relative; width: 100%; height: 100%; border-radius: 0; overflow: hidden; background: #ececec; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape .clr-face img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape .clr2-outfit { position: absolute; inset: 0; animation: clr2-outfit-in 0.6s ease both; }
-@keyframes clr2-outfit-in { from { opacity: 0; } to { opacity: 1; } }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape .clr2-scan { inset: 0; z-index: 2; border-radius: 0; }
-/* 이름표 — 왼쪽 색 견본, 오른쪽 위 무리(잘 어울리는 색 · 피하면 좋은 색) · 아래 색 이름 */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr-drape-color {
-  position: absolute; right: 22px; bottom: 22px; z-index: 3; display: grid; grid-template-columns: 52px auto; align-items: center; column-gap: 12px; row-gap: 2px;
-  width: auto; max-width: 300px; margin: 0 !important; padding: 10px 16px 10px 10px; border: 1px solid #111111; border-radius: 0; background: #ffffff; color: #111111;
-  text-align: left; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-}
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr-drape-color::before {
-  content: ''; grid-row: 1 / span 2; width: 52px; height: 52px; border: 1px solid rgba(0, 0, 0, 0.15); background: var(--clr-drape);
-}
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr-drape-color > span { grid-column: 2; color: #6b6b6b; font: 700 15px/1.2 var(--fge-text); }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr-drape-color > strong { grid-column: 2; font: 900 24px/1.15 var(--fge-text); letter-spacing: -0.02em; word-break: keep-all; }
-/* 색 이름을 못 받았을 때 — 무리 이름만 한 줄로 크게 */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr-drape-color > span:only-child { color: #111111; font: 900 22px/1.2 var(--fge-text); }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-side .clr2-drape > .clr2-status {
-  position: absolute; top: 18px; left: 18px; z-index: 3; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 36px); margin: 0; padding: 8px 12px;
-  background: #111111; color: #ffffff; font: 800 16px/1.3 var(--fge-text);
-}
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr .sjr-kicker { color: #111111; font: 800 22px/1.3 var(--fge-text); }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-status { color: #6b6b6b; font-size: 16px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-retry { border-color: #111111; background: #ffffff; color: #111111; }
+/* 사진 칸이 맨 아래까지 — 결과 틀(.ksk-result)을 두 칸 그리드로. 두 칸의 내용은 FgColorResult.tsx · fg-color-result.css */
+html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result { display: grid; grid-template-columns: var(--fgpc-left) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; padding-bottom: 0; }
+html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result > :not(.fgcr, .ksk-actions) { grid-column: 1 / -1; }
 
-/* 오른쪽 — 라벨 띠 · 큰 유형 이름(강조색 밑줄) · 한 줄 · 색 띠 */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main { gap: 18px; padding: 40px var(--fgpc-pad) 20px var(--fgpc-gap); scrollbar-color: #bdbdbd transparent; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-head { gap: 0; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-kicker {
-  align-self: flex-start; padding: 6px 14px 4px; background: var(--fg-accent); color: var(--fg-on-accent); font: 900 26px/1.2 var(--fge-text); letter-spacing: -0.02em;
-}
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-type { align-items: flex-end; margin-top: 18px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-type h2 {
-  color: #111111; font: 400 92px/1.12 var(--fge-head); letter-spacing: -0.02em;
-  text-decoration: underline; text-decoration-color: var(--fg-accent); text-decoration-thickness: 12px; text-underline-offset: 14px; text-decoration-skip-ink: none;
-}
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-badge,
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-badge[data-tone='cool'] { margin-bottom: 18px; padding: 7px 14px; border: 2px solid #111111; border-radius: 4px; background: #ffffff; color: #111111; font: 800 19px/1 var(--fge-text); }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-tagline { margin-top: 24px !important; color: #111111; font: 700 28px/1.4 var(--fge-text); }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2 .clr-palette { padding: 18px 0 6px; border-top: 1px solid #111111; border-bottom: 0; background: transparent; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2 .clr-hint { margin: 0; color: #6b6b6b; font-size: 17px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr-swatch-label { margin-top: 16px !important; color: #111111; font: 800 20px/1.2 var(--fge-text); }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr-swatches { grid-template-columns: repeat(4, minmax(0, 1fr)); justify-items: stretch; gap: 8px; margin-top: 8px; padding: 0; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr-swatches[data-avoid] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr-swatch { position: relative; max-width: none; min-width: 0; min-height: 0; height: 58px; aspect-ratio: auto; border: 0; border-radius: 4px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr-swatch[data-on] { z-index: 1; outline: 4px solid #111111; outline-offset: -4px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr-swatch:focus-visible { outline: 4px solid #111111; outline-offset: -4px; box-shadow: none; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr-names { margin-top: 10px; color: #6b6b6b; font-size: 17px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-more { align-self: flex-start; min-height: 52px; padding: 0; color: #111111; font: 800 19px/1 var(--fge-text); text-decoration: underline; text-underline-offset: 6px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-more--box { align-self: stretch; justify-content: space-between; padding: 0 20px; border: 2px solid #111111; border-radius: 4px; background: #ffffff; text-decoration: none; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-section { gap: 16px; padding-top: 22px; border-top: 1px solid #111111; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-mini { color: #111111; font-size: 17px; text-align: left; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-mini b { font: 400 34px/1.2 var(--fge-head); }
-html[data-site='funground'] .ksk-root[data-layout='pc'] :is(.clr2-h2, .clr2-pc-main .clr2-h3) { margin-top: 8px; color: #111111; font: 400 40px/1.2 var(--fge-head); letter-spacing: -0.02em; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-sub { color: #6b6b6b; font-size: 18px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-callout { padding: 20px 22px; border: 0; border-left: 10px solid var(--fg-accent); border-radius: 0; background: #f4f4f4; color: #111111; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-callout p { font-size: 22px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-observe { padding: 0; border: 0; border-top: 1px solid #111111; border-radius: 0; background: transparent; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-observe li { padding: 14px 0; border-bottom: 1px solid #111111; color: #111111; font-size: 18px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-observe li + li { border-top: 0; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-observe span { color: #111111; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-style { padding: 18px 20px; border: 1px solid #111111; border-radius: 4px; background: #ffffff; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-style-title { color: #111111; font-size: 22px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-style .sjr-brief p { font-size: 17px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-style-icon { color: #111111; stroke-width: 1.25; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-chips i { border-color: rgba(17, 17, 17, 0.18); }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2 .sjr-chip { border: 1px solid #111111; border-radius: 4px; background: #ffffff; color: #111111; font-weight: 700; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2 .xpr-note { border-radius: 0; background: #f4f4f4; color: #6b6b6b; font-size: 15px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr-gauge-track { background: #e4e4e4; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr-gauge-track i { background: #111111; border-color: #111111; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
 /* 맨 아래 단추 둘 — 처음으로(흰 테두리) · 인쇄하기(검정) */
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result > .ksk-actions {
   grid-column: 2; grid-row: 2; display: grid; grid-template-columns: var(--fgpc-gap) minmax(0, 1fr) minmax(0, 1fr) var(--fgpc-pad); gap: 0; margin: 0; padding: 0;
@@ -724,55 +619,6 @@ html[data-site='funground'] :is(.ksk-root[data-layout='pc'] .pg-idle, .kx-root[d
 /* 영상판(html[data-fgv]) COLOR! 분석 오류 — 오류 상자를 오른쪽 칸 가운데에(검토: 왼쪽 절반과 「처음으로」가 영상 밑에 숨었다, 2026-12-07) */
 html[data-site='funground'][data-fgv] .ksk-root[data-layout='pc'] .pg-error-wrap { padding-left: calc(var(--fgpc-left) + var(--fgpc-gap)); padding-right: var(--fgpc-pad); }
 
-/* ── COLOR! 결과 한 화면(2026-12-08 사용자 지시 — NEXT! 처럼 스크롤 없이) ──
-   오른쪽 칸을 두 줄로: 왼쪽 줄 유형 · 색 팔레트 / 오른쪽 줄 톤(첫 문장) · 톤 막대 · 관찰 세 줄, 그 아래 스타일 네 칸(제목 · 색 칩만). 「더 보기」 단추 · 긴 풀이 글 · 키워드는 숨긴다 */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr);
-  grid-template-areas: 'head tone' 'pal tone' 'style tone'; gap: 8px 30px; overflow: hidden; mask-image: none; padding: 16px var(--fgpc-pad) 8px var(--fgpc-gap);
-}
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main > .clr2-head { grid-area: head; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main > .clr-palette { grid-area: pal; align-self: start; margin: 0; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main > .clr2-more { display: none; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main > .clr2-section { min-height: 0; margin: 0; padding: 0; border: 0; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main > .clr2-section:nth-child(4) { grid-area: tone; display: flex; flex-direction: column; gap: 8px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main > .clr2-section:nth-child(5) { grid-area: style; display: flex; flex-direction: column; gap: 8px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main :is(.clr2-mini, .clr2-sub, .clr2-more--box, .clr2-style-icon, .clr-keywords) { display: none; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main > .clr2-section > div:has(> .sjr-brief),
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-style .sjr-brief,
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main > .clr2-section:nth-child(5) > .xpr-note { display: none; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main [data-reveal] { opacity: 1 !important; transform: none !important; }
-/* 유형 이름 · 한 줄 — 좁아진 줄에 맞게 */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-type { margin-top: 12px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-type h2 { font-size: 64px; text-decoration-thickness: 9px; text-underline-offset: 10px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-badge { margin-bottom: 10px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-tagline { margin-top: 14px !important; font-size: 21px; }
-/* 오른쪽 줄 — 작은 제목 · 톤 첫 문장 · 막대 · 관찰 */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-h2 { margin: 4px 0 0; font-size: 22px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-callout { gap: 10px; padding: 10px 12px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-callout p { font-size: 16px; line-height: 1.45; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-callout svg { width: 24px; height: 24px; flex: none; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr-gauges { gap: 9px; margin: 2px 0; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr-gauge { grid-template-columns: 48px 58px minmax(0, 1fr) 58px; grid-template-areas: 'label low track high'; gap: 0 8px; font-size: 13px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr-gauge b { grid-area: label; font-size: 15px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr-gauge > span:not(.clr-gauge-track):last-child { text-align: right; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-observe { gap: 4px; margin: 0; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-observe li { grid-template-columns: 18px 56px 1fr; gap: 8px; padding: 4px 0; font-size: 14px; line-height: 1.35; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-observe svg { width: 18px; height: 18px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .xpr-note { margin: 2px 0 0; font-size: 13px; line-height: 1.4; }
-/* 스타일 — 네 칸(2×2), 제목 · 색 칩만 */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-styles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-style { display: block; min-height: 0; padding: 8px 10px; border: 1px solid #111111; border-radius: 4px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-style-title { margin: 0 0 6px; font: 800 13px/1.25 var(--fge-text); word-break: keep-all; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-chips { gap: 5px; margin: 0; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-chips i { width: 22px; height: 22px; }
-/* 실제 AI 글은 예시보다 길 수 있다 — 톤 설명 3줄 · 관찰 3줄까지(넘치면 … ) 해서 한 화면을 지킨다 */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-callout p,
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-observe li > span { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-callout p { -webkit-line-clamp: 3; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-observe li > span { -webkit-line-clamp: 3; }
-/* 아래 단추 둘(같은 자리) 위까지만 쓴다 */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .clr2-pc-main { padding-bottom: 94px; }
-
 /* NEXT! 결과 — 「나를 읽은 단서」 상자를 뺐다(2026-12-08 사용자 지시) → AI 풀이가 왼쪽 칸 아래(인쇄하기 단추 바닥 줄)까지 */
 html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-pc-cols { grid-template-areas: 'photo . head head head .' 'photo . tags tags tags .' 'photo . ai main main .' 'photo . ai main main .'; }
 html[data-site='funground'] .kx-root[data-layout='pc'][data-x='career'] .crr-pc-side > .crr-ai { margin-bottom: 22px; }
@@ -791,17 +637,6 @@ html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='re
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result > .ksk-actions.fg-take > .ksk-btn-primary { background: #111111; color: #ffffff; }
 /* 단추 둘이 오른쪽 칸 폭을 채운다(2026-12-08 사용자 지시) — 칸 글 시작(1920 화면 x953)부터 오른쪽 끝(x1859)까지 = 906 ÷ 1.3846 */
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result > .ksk-actions.fg-take { width: 654.3px; grid-template-columns: 1fr 1fr; }
-
-/* UX 점검(2026-12-08 #12) — COLOR! 결과 글자를 화면 22px 이상으로(노트북판 CSS 16px × 1.3846). 관찰은 2줄까지로 줄여 한 화면을 지킨다 */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr-gauge { grid-template-columns: 56px 72px minmax(0, 1fr) 72px; font-size: 16px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr-gauge b { font-size: 16px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-observe li { grid-template-columns: 18px 72px 1fr; font-size: 16px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-observe li > span { -webkit-line-clamp: 2; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .xpr-note { font-size: 16px; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main .clr2-style-title { font-size: 16px; }
-/* 22px 로 키우면 스타일 네 칸이 두세 줄로 꺾여 단추 밑으로 들어간다 → 화면에서는 뺀다(인화물 · 휴대폰 카드에 글까지 다 있다). 점검 권고 「넘치면 항목 수를 줄인다」 */
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main > .clr2-section:nth-child(5) { display: none; }
-html[data-site='funground'] .ksk-root[data-layout='pc'] .clr2-pc-main { grid-template-areas: 'head tone' 'pal tone' '. tone'; }
 
 /* NEXT! 결과 사진 이름표(축 두 개) — 영상판에서는 왼쪽 아래 길잡이 작은 창에 가려 파란 띠만 삐져나왔다 → 위쪽으로(2026-12-08) */
 html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-photo figcaption { top: 0; bottom: auto; }

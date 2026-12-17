@@ -45,21 +45,21 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
   color: {
     name: '서하', role: 'COLORIST',
     plan: {
-      base: base('color'), start: 'door', firstFlow: 'desk', idles: 2,
-      // KioskClassic data-program-step
+      base: base('color'), start: 'door', firstFlow: 'window', idles: 2,
+      // KioskClassic data-program-step — 성별을 묻던 책상(desk)은 이제 머물지 않고 지나가기만 한다(2026-12-17 바로 촬영으로). 가운데 구간은 빠르게
+      via: { 'door>window': 'desk' },
       // error — 분석 실패 상자(FgPcFrame 이 알린다): 드레이프 자리에 머물고 대사만 바꾼다
-      steps: { attract: 'door', info: 'desk', capture: 'window', analyzing: 'drape', error: 'drape', result: 'mirror' },
+      steps: { attract: 'door', capture: 'window', analyzing: 'drape', error: 'drape', result: 'mirror' },
       pics: pics(['door', 'desk', 'window', 'drape', 'mirror']),
-      moves: moves(['door', 'desk', 'window', 'drape', 'mirror'], { 'door>desk': [2.5, 5], 'desk>window': [3, 5], 'window>drape': [3, 5], 'drape>mirror': [3, 4.5], 'mirror>door': [3.5, 4.5], 'drape>window': [3, 4.5], 'mirror>window': [2.5, 5] }, [['drape', 'window'], ['mirror', 'window']]),
+      moves: moves(['door', 'desk', 'window', 'drape', 'mirror'], { 'door>desk': [2.5, 8], 'desk>window': [0, 5], 'window>drape': [3, 5], 'drape>mirror': [3, 4.5], 'mirror>door': [3.5, 4.5], 'drape>window': [3, 4.5], 'mirror>window': [2.5, 5] }, [['drape', 'window'], ['mirror', 'window']]),
     },
     pip: ['window', 'mirror'],
     waits: ['analyzing'],
     lines: {
       door: '어서 와요. 오늘 나한테 어울리는 색, 같이 찾아봐요.',
-      desk: '먼저 하나만 알려 줘요.',
       window: '빛이 고른 창가예요. 정면을 보고 서 볼래요?',
       drape: '천을 대 보면서 얼굴빛을 읽는 중이에요.',
-      mirror: '찾았어요. 이 색들이 제일 잘 어울려요.',
+      mirror: '찾았어요. 이 색이 제일 잘 어울려요.',
     },
     stepLines: { error: '잠깐 연결이 끊겼어요. 다시 해 볼까요?' },
   },

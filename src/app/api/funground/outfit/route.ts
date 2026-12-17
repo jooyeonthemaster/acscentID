@@ -5,7 +5,7 @@ import { takeKioskUsage } from '@/lib/kiosk/usage-cap'
 import { IdolError } from '@/lib/booth/idol-generate'
 import { generateFungroundOutfit, type ImageAspect } from '@/lib/booth/image-models'
 
-// 펀그라운드 COLOR! 결과 「옷 입혀 보기」(2026-12-08) — 찍은 사진 + 고른 퍼스널 컬러 → 그 색 옷을 입은 같은 사진(JPEG).
+// 펀그라운드 COLOR! 결과의 추천 색 옷 사진(2026-12-08, 12-17부터 한 사람 한 장) — 찍은 사진 + 추천 색 → 그 색 옷을 입은 같은 사진(JPEG).
 // 화면(ColorReport)이 결과가 뜨면 1등 색 한 벌을 바로, 다른 색은 누를 때 부른다(색마다 한 번). 받은 그림 위에 원본 얼굴을 기기에서 다시 얹는다.
 // 키는 펀그라운드 전용(OPENROUTER_FUNGROUND_API_KEY)만. 하루 상한은 키오스크 그림 몫(takeKioskUsage 'image', 데모 화면이면 demo 몫) — 넘으면 429.
 // 손님 사진은 생성에만 쓰고 저장 · 기록하지 않는다(로그는 모델 · 색 · 걸린 시간 · 비용만).

@@ -44,6 +44,8 @@ const STORY_WAIT_MS = 14_000
 const PRINT_QR_WAIT_MS = 15_000
 /** COLOR! AI 화보를 기다리는 한도(요청부터) — 넘으면 찍은 컷으로 결과지를 만든다 */
 const PORTRAIT_WAIT_MS = 45_000
+/** 사람 오리기 — 한 컷을 이만큼까지 기다린다 */
+const CUT_WAIT_MS = 20_000
 const COPIES = [1, 2, 3, 4]
 /** 컷마다 포즈 — 첫 컷은 색을 재기 좋게 정면 */
 const POSES = ['정면을 보고 편하게', '활짝 웃어 보세요', '손으로 포즈를 더해요', '마지막은 마음대로!']
@@ -126,6 +128,34 @@ export function ToneFlow({ ctx, place }: { ctx: FlowCtx; /** 영상이 도착해
   )
 }
 
+// ───────────────────────── 저절로 넘어가기(COLOR!) ─────────────────────────
+
+/** on 인 동안 seconds 초 아무 입력(누름 · 키)이 없으면 go. 누를 때마다 처음부터 다시 센다. onTick — 세는 동안 0.1초마다 */
+function useAutoGo(on: boolean, seconds: number, go: () => void, onTick?: () => void) {
+  const [left, setLeft] = useState(seconds)
+  const [round, setRound] = useState(0)
+  const goRef = useRef(go), tickRef = useRef(onTick)
+  useEffect(() => { goRef.current = go; tickRef.current = onTick })
+  useEffect(() => {
+    if (!on) return
+    let end = Date.now() + seconds * 1000
+    const reset = () => { end = Date.now() + seconds * 1000; setLeft(seconds); setRound((n) => n + 1) }
+    const tick = window.setInterval(() => {
+      const rest = Math.ceil((end - Date.now()) / 1000)
+      if (rest > 0) { setLeft(rest); tickRef.current?.(); return }
+      window.clearInterval(tick); goRef.current()
+    }, 100)
+    window.addEventListener('pointerdown', reset, true); window.addEventListener('keydown', reset, true)
+    return () => { window.clearInterval(tick); window.removeEventListener('pointerdown', reset, true); window.removeEventListener('keydown', reset, true) }
+  }, [on, seconds])
+  return { left, round }
+}
+
+/** 단추 안 남은 시간 고리 */
+function AutoRing({ left, round, seconds, label }: { left: number; round: number; seconds: number; label: string }) {
+  return <i key={round} className="cm-auto" style={{ animationDuration: `${seconds}s` }} aria-label={`${left}초 뒤 ${label}`}><b>{left}</b></i>
+}
+
 // ───────────────────────── 네 컷 촬영 ─────────────────────────
 
 /** 정면이 이만큼 이어지면 저절로 촬영 시작 */
@@ -187,22 +217,7 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
   const camSource = useCallback(() => (camera.source === 'dslr' ? camera.liveRef.current : camera.videoRef.current), [camera.source, camera.liveRef, camera.videoRef])
   // COLOR! — 찍고 나서 AUTO_GO_S 초 동안 아무 입력(누름 · 키)이 없으면 저절로 「내 컬러 찾기」(2026-12-17 사용자). 누를 때마다 처음부터 다시 센다
   const autoOn = event && done && !run
-  const [autoLeft, setAutoLeft] = useState(AUTO_GO_S)
-  const [autoRound, setAutoRound] = useState(0)
-  const nextRef = useRef(onNext)
-  useEffect(() => { nextRef.current = onNext })
-  useEffect(() => {
-    if (!autoOn) return
-    let end = Date.now() + AUTO_GO_S * 1000
-    const reset = () => { end = Date.now() + AUTO_GO_S * 1000; setAutoLeft(AUTO_GO_S); setAutoRound((n) => n + 1) }
-    const tick = window.setInterval(() => {
-      const left = Math.ceil((end - Date.now()) / 1000)
-      if (left > 0) { setAutoLeft(left); return }
-      window.clearInterval(tick); nextRef.current()
-    }, 100)
-    window.addEventListener('pointerdown', reset, true); window.addEventListener('keydown', reset, true)
-    return () => { window.clearInterval(tick); window.removeEventListener('pointerdown', reset, true); window.removeEventListener('keydown', reset, true) }
-  }, [autoOn])
+  const auto = useAutoGo(autoOn, AUTO_GO_S, onNext)
 
   if (event) {
     const say = off ? '카메라가 잠깐 쉬고 있네요.\n연결을 한 번만 확인해 주세요.'
@@ -237,7 +252,7 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
             <>
               <button type="button" className="pg-btn tn-line" onClick={() => onShots([])}><RotateCcw size={20} />다시 찍기</button>
               <button type="button" className="pg-btn tn-go cm-auto-go" onClick={onNext}>
-                {autoOn && <i key={autoRound} className="cm-auto" style={{ animationDuration: `${AUTO_GO_S}s` }} aria-label={`${autoLeft}초 뒤 저절로 시작해요`}><b>{autoLeft}</b></i>}
+                {autoOn && <AutoRing {...auto} seconds={AUTO_GO_S} label="저절로 시작해요" />}
                 <span>내 컬러 찾기</span><ArrowRight size={22} aria-hidden="true" />
               </button>
             </>
@@ -305,6 +320,8 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
 const DRAPES = ['#FF8C42', '#BFD9F2', '#A0522D', '#E4007C', '#FFB7A5', '#8E9AAF', '#556B2F', '#0B1F4B']
 /** COLOR! 찍은 뒤 저절로 「내 컬러 찾기」까지(초) */
 const AUTO_GO_S = 7
+/** COLOR! 인화 · 저장 — 인쇄를 보내고 QR 이 뜬 뒤 아무 입력이 없으면 저절로 처음으로 */
+const AUTO_HOME_S = 30
 /** COLOR! 는 잰 색으로만 유형을 정한다 — 색 재는 모델(26MB, 첫 손님 때만 받는다)을 이만큼까지 기다리고, 그래도 없으면 짐작하지 않고 「다시 진단」 */
 const EVENT_MODEL_WAIT_MS = 60_000
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
@@ -422,7 +439,8 @@ function AnalyzeStep({ ctx, arrived, place, shots, onRetake, onDone }: { ctx: Fl
       let portraitJob = event && measured?.typeId ? portraitFor(measured.typeId) : null
       const cuts: ToneCut[] = []
       for (const [i, shot] of shots.entries()) {
-        const person = await cutTone(shot)
+        // 오리기 모델(26MB)이 안 오면 끝없이 기다리던 것 — 넘으면 찍은 사진 그대로
+        const person = await Promise.race([cutTone(shot), wait(CUT_WAIT_MS).then(() => null)])
         const blob = person && (await new Promise<Blob | null>((resolve) => person.toBlob(resolve, 'image/png')))
         const personUrl = blob ? URL.createObjectURL(blob) : null
         if (personUrl) urls.push(personUrl)
@@ -634,10 +652,14 @@ function SaveStep({ ctx, look, cuts, main, design, copies, sheet }: { ctx: FlowC
   const sent = useRef(false)
   useEffect(() => { if (!sent.current && printed) { sent.current = true; void print() } }, [print, printed])
   useEffect(() => { if (link) { markShot({ downloaded: true }); setDirty(false) } }, [link, markShot, setDirty])
+  // COLOR! — 인쇄를 보냈고 QR 도 떴으면(또는 못 받았으면) AUTO_HOME_S 초 뒤 저절로 처음으로(2026-12-17 사용자).
+  // 인쇄가 안 됐으면 세지 않는다 — 직원을 부를 시간을 두고 공통 무입력 안내창에 맡긴다. 세는 동안은 그 안내창이 겹쳐 뜨지 않게 stay
+  const autoOn = event && printer.state === 'sent' && (!!link || failed)
+  const auto = useAutoGo(autoOn, AUTO_HOME_S, ctx.home, ctx.stay)
   return (
     <Panel
       wide className="tn-save" mark="인화 · 저장" say={`${event ? '결과지가' : '사진이'} 나오고 있어요.\n오늘 찾은 색, 꼭 입어 보세요!`}
-      actions={<button type="button" className="pg-btn tn-go" onClick={ctx.requestHome}><Home size={20} /><span>완료 · 처음으로</span></button>}
+      actions={<button type="button" className={`pg-btn tn-go${event ? ' cm-auto-go' : ''}`} onClick={ctx.requestHome}><Home size={20} /><span>완료 · 처음으로</span>{autoOn && <AutoRing {...auto} seconds={AUTO_HOME_S} label="처음 화면으로 돌아가요" />}</button>}
     >
       <div className="tn-sheet" data-land={isLandscape(design) || undefined}><img src={printed ?? sheet} alt="인화될 사진" /></div>
       <div className="tn-side">

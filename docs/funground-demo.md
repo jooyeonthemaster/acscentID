@@ -64,7 +64,11 @@ QR 받기 업로드는 우리 서버 저장소라 AI 비용이 없다. COLOR! ·
 - **LATER!**(`/booth?mode=timecapsule&site=funground`): 펀그라운드 생성(`src/lib/booth/image-models.ts`)은 `FUNGROUND_PRIMARY.timecapsule = GPT Image 2.6 Sunburst`(`openai/gpt-image-2.6-sunburst`, images API) → 예비 Gemini 2.5 Flash Image. 2026-11-14 사용자 결정으로 Gemini 3 Pro Image($0.138)에서 바꿨다 — 가상 어린이 5건 비교에서 얼굴 유사도(ArcFace 0.61~0.81 vs 0.55~0.75) · 나이 반영 모두 나았고, Seedream 5.0 Flash 는 나이를 거의 안 바꾸고 남매 중 한 명을 뺐다. 실측 1장 $0.041~0.048 · 23~41초 · 1024×1536(인화 원판보다 15% 작아 조금 키워 찍힌다). 프롬프트 끝에 `fungroundRules('timecapsule')`. 데모 상한(부스 데모와 함께 하루 40장) → 하루 최대 약 $1.9.
 - **COLOR! · NEXT!**: 키오스크 노트북판 그대로(AI 분석 — 기존 키). 데모 주소일 때만 결과의 「휴대폰으로 받기」가 「인쇄하기」 미리보기(`src/app/kiosk/pc/PrintPreview.tsx`, `demo-link.ts`, `data-kiosk-demo`) — 행사 노트북 링크는 그대로.
   - **로딩 최소 10초 · 로고(2026-12-08 사용자 지시)**: 분석 · 만드는 화면은 AI 가 빨리 끝나도 일부러 최소 10초(`FG_MIN_LOADING_MS`, `src/lib/funground/demo.ts` — COLOR! KioskClassic · NEXT! CareerMode · FORTUNE! · FUTURE NEWS! · DREAM! PhotoFlow Generate, 펀그라운드 주소일 때만). CHEESE! 는 로딩 화면이 없다. 위 막대 왼쪽은 받은 로고 그림(`public/assets/booth-demo/funground/logo.png`, `FG_LOGO_SRC` — 1920 화면 66px 높이).
-  - **COLOR! 「옷 입혀 보기」(2026-12-08)**: 결과 왼쪽은 고른 색 배경천 + 흰 테 사진 카드(원 안 얼굴 대신). 카드 속 사진은 AI 가 그 색 옷을 입힌 같은 사진 — 결과가 뜨면 잘 어울리는 1등 색을 바로, 다른 색은 누를 때 만든다(색마다 한 번, 실패한 색은 다시 누르면 한 번 더 · 사용자 결정). `/api/funground/outfit`(펀그라운드 키 · Seedream 5.0 Flash $0.018 · 10~14초 · 찍은 사진 비율 그대로 요청, 하루 상한은 키오스크 그림 몫) → 화면이 원본 얼굴을 그대로 다시 얹는다(`src/lib/funground/color-outfit.ts`, 얼굴 자리는 옷 색 미리보기의 MediaPipe 분리 `faceKeepMask` — 구도가 움직였으면 얹지 않고 AI 사진 그대로). 기기 안 옷 색 칠하기는 펀그라운드 노트북판에서는 쓰지 않는다. 시험: `design-review/color-outfit-test-20261208`(가상 4명 + 3:4 1명 — Seedream ArcFace 0.96~0.98, 3:4 구도 어긋남 1px). 손님당 1~12장 · $0.018~0.22.
+  - **COLOR! 퍼스널 컬러 하나 추천(2026-12-17 사용자 지시 — 수원 행사 COLOR! 처럼)**: 시작 → 바로 촬영(성별 · 이름 단계 없음) → 진단 → 추천 색 하나. 색을 눌러 입어 보던 「옷 입혀 보기」(한 사람 최대 4벌)는 없앴다.
+    - 추천 색 = 유형의 BEST 첫 색(`tone.ts four[0]`, 수원 결과지와 같음 — `src/lib/funground/color-best.ts`). 결과 화면은 `FgColorResult.tsx` · `fg-color-result.css`, 4×6 카드는 추천 색 칸에 「추천」 딱지(`fg-color-card.ts`).
+    - 판정은 행사판과 같은 기준(`tone-judge.ts`, 근거 `docs/color-diagnosis-basis.md`). 화면이 먼저 판정해 옷 사진을 글 분석과 같이 만들기 시작하고, 서버도 같은 기준값(`reference`)으로 판정한다.
+    - AI 그림은 손님당 두 장: 옷 사진 1(Seedream $0.018) + 캐릭터 스티커 1(Gemini $0.039). 원본 얼굴은 그대로 다시 얹는다(`color-outfit.ts`). 결과는 옷 사진을 최대 30초 기다리고, 늦으면 찍은 사진으로 먼저 보여 준 뒤 다 되면 바꾼다. 실패하면 찍은 사진 그대로.
+    - 영상: 성별 화면이 없어져 책상(desk) 장면은 지나가기만 한다(`FgVideo.tsx` `via`). 새 영상은 만들지 않았다.
   - **AI 합성 넷(2026-12-08 사용자 지시 · 모두 Seedream 5.0 Flash $0.018 · 펀그라운드 키 · 프롬프트는 서버 표에서만 · 하루 상한은 키오스크 그림 몫)**
     - NEXT! 결과 왼쪽 2×2 「직업 모습」 — 지금의 나 + 추천 직업 셋을 입은 나(옷차림 + 일터 배경). AI 풀이를 시작할 때 셋을 같이 부른다(`/api/funground/career-look`, `src/lib/funground/career-look.ts` 16직업 표, `FgCareerLooks.tsx`). 원본 얼굴을 다시 얹는다. 실패한 칸은 흐린 지금 사진 + 「사진을 만들지 못했어요」. 아래 띠는 길잡이 작은 창 + 안내. 「나를 읽은 단서」 상자는 펀그라운드에서 뺐다. 시험 `design-review/career-look-test-20261208`. 손님당 $0.054.
     - FUTURE NEWS!(A안) 「현장 사진」 — 찍은 사진 + 꿈 · 해 보고 싶은 일 → 2046년 보도 현장(취재진 · 환호 · 꽃가루) 사진을 1면 사진 칸에(`/api/funground/news-photo`, `news-photo.ts`). 사람을 당겨 찍어 원본 얼굴은 얹지 않는다(ArcFace 0.92~0.94). 못 받으면 예전 방식(오려 낸 사람 + 장면 그림). B안은 사진을 보내지 않는다. 시험 `design-review/news-photo-test-20261208`.
@@ -199,7 +203,7 @@ QR 받기 업로드는 우리 서버 저장소라 AI 비용이 없다. COLOR! ·
   - 기다림 화면(COLOR! 분석 · NEXT! AI 분석 · FORTUNE! · NEWS! · DREAM! 만드는 중)은 길잡이가 옮기는 동안에도 제목 · 진행 막대를 숨기지 않는다 — `FgVideo.tsx` 의 `waits`. 나머지 화면은 예전처럼 도착한 뒤에 나온다.
   - 촬영 화면 무입력은 90초(`FG_IDLE_CAPTURE_MS`, 노트북판은 `idle.ts` `FG_CAPTURE_IDLE_SILENT_S`). 다른 화면은 그대로.
   - DREAM! 카메라 · 확인 사진은 저장되는 사진 전체를 보인다(`.pgf-whole`). 실패했을 때 다시 만들기는 2번까지(`FG_RETRY_MAX`). 얼굴 수 세기는 확인 화면을 막지 않고 최대 4초만 기다린다(`countFacesSoon`) — 모델이 늦으면 단추가 숨은 채 멈추고 무입력 복귀도 안 됐다.
-  - COLOR! 이름 칸 없음(성별만 묻는다). 옷 입혀 보기는 한 사람 4색까지(`OUTFIT_MAX`), 한 번에 한 벌. 색 조각 4칸 두 줄. 조각 수와 이름 수가 다르면 이름 줄을 숨긴다(실제 분석은 8색 · 이름 8개로 맞는다).
+  - (12/17 추천 하나로 바뀌며 없어짐) COLOR! 이름 칸 없음(성별만 묻는다). 옷 입혀 보기는 한 사람 4색까지(`OUTFIT_MAX`), 한 번에 한 벌. 색 조각 4칸 두 줄. 조각 수와 이름 수가 다르면 이름 줄을 숨긴다(실제 분석은 8색 · 이름 8개로 맞는다).
   - FORTUNE! 생일은 빈 칸에서 시작 — 연 · 월 · 일을 다 골라야 「다음」. 띠는 입춘 기준이고 「1월 1일~2월 3일생은 앞 해 띠예요」를 같이 보인다.
   - NEWS! 결과에 기사 글을 크게(`.fnw-article`), 카메라가 없으면 「사진 없이 계속」, 사진에 사람이 없으면 현장 사진을 AI 에 청하지 않는다.
   - CHEESE! 촬영 전 「2명까지」 안내, 컷마다 4초, 모니터로 옮기는 동안 안내와 진행 막대. 가로 프레임은 설치 뒤.

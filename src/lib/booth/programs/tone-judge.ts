@@ -1,4 +1,4 @@
-// COLOR!(행사판) 퍼스널 컬러 판정 — 2026-12-17 사용자 「실제 진단이 보는 요소를 조사해서 근거 있는 기준으로」. 조사 · 출처 · 한계는 docs/color-diagnosis-basis.md
+// COLOR!(행사판 · 펀그라운드 별내) 퍼스널 컬러 판정 — 2026-12-17 사용자 「실제 진단이 보는 요소를 조사해서 근거 있는 기준으로」. 조사 · 출처 · 한계는 docs/color-diagnosis-basis.md
 // 키오스크 · 펀그라운드 규칙(src/lib/kiosk/color-rules.ts)은 그대로 두고 COLOR! 만 이 규칙을 쓴다. 순수 함수 + 부스 기준(localStorage).
 //
 // 차례(진단가 · 분석 도구들이 공통으로 쓰는 차례)

@@ -71,7 +71,9 @@ import { drawColorCard } from '../pc/color-card'
 import { drawFgColorCard } from '../pc/fg-color-card'
 import { fgWithPrintQr } from '@/lib/funground/fg-card'
 import { fgDslrStill, isFgDslrStream, openFgDslrStream } from '@/lib/funground/dslr-feed'
-import { fgOutfitShownFor } from '@/lib/funground/color-outfit'
+import { fgOutfitFor, releaseFgOutfit, startFgOutfit } from '@/lib/funground/color-outfit'
+import { fgBestColor } from '@/lib/funground/color-best'
+import { boothReference, judgeTone, rememberMeasure, seenMeasures } from '@/lib/booth/programs/tone-judge'
 import { FgPrintOverlayLazy, fgBlobToDataUrl, type FgSheetMode } from '@/components/funground/FgResultSheet'
 import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
 import { FG_MIN_LOADING_MS, isFungroundSite } from '@/lib/funground/demo'
@@ -152,6 +154,10 @@ const SAJU_STEPS_COMPAT: Step[] = ['info', 'purpose', 'birth', 'hour', 'partner'
 // 퍼스널 컬러 — 얼굴을 찍으면 바로 진단. 타로 — 카드를 펼치면 바로 풀이.
 // 둘 다 향을 추천하지 않으므로 제품 고르기 단계가 없다(진단서 · 리딩만 인쇄)
 const COLOR_STEPS: Step[] = ['info', 'capture']
+// 펀그라운드 별내 — 성별 · 이름을 묻지 않고 바로 촬영(2026-12-17 사용자: 수원 행사판처럼)
+const FG_COLOR_STEPS: Step[] = ['capture']
+/** 펀그라운드 COLOR! — 추천 색 옷 사진을 기다리는 한도(만들기 시작한 때부터). 넘으면 찍은 사진으로 결과를 먼저 보이고, 다 되면 바뀐다 */
+const FG_OUTFIT_WAIT_MS = 30_000
 const TAROT_STEPS: Step[] = ['info', 'topic', 'question', 'cards']
 
 const STEP_LABELS: Record<string, string> = {
@@ -349,8 +355,8 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
   }, [])
   const startSession = useCallback(() => {
     pickProgram(activePrograms[0]?.id ?? DEFAULT_PROGRAM)
-    setStep(showProgramStep ? 'program' : 'info')
-  }, [activePrograms, showProgramStep, pickProgram])
+    setStep(showProgramStep ? 'program' : programTheme === 'color' && isFungroundSite() ? 'capture' : 'info')
+  }, [activePrograms, showProgramStep, pickProgram, programTheme])
   /** 현장 관리자 창 — 인증(PIN)·설정·앱 종료는 창이 맡는다(KioskAdminPanel) */
   const [backgroundAdminOpen, setBackgroundAdminOpen] = useState(false)
 
@@ -428,6 +434,7 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
     clearCountdown()
     if (toastTimer.current) window.clearTimeout(toastTimer.current)
     setToast(null)
+    releaseFgOutfit()
     setStep('attract')
     setAnalyzeError(null)
     setProgram(DEFAULT_PROGRAM)
@@ -858,6 +865,13 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
       // 퍼스널 컬러 — 옷·배경을 지운 진단용 사진과 피부·머리카락 색(기기에 모델이 있을 때만). 진단이 옷 색에 끌리지 않게.
       // 원본은 그대로 같이 보낸다 — 진단용 사진을 못 쓰면 서버가 원본으로 진단한다
       const colorFocus = program === 'color' && photo ? await colorFocusFor(photo) : null
+      // 펀그라운드 COLOR!(2026-12-17) — 수원 행사판 판정 기준(tone-judge.ts)과 이 기기에서 찍은 사람들의 「보통」. 유형을 알면 글을 기다리지 않고 추천 색 옷 사진부터 만들기 시작한다
+      const fgColor = program === 'color' && isFungroundSite()
+      const reference = fgColor ? boothReference(seenMeasures()) : null
+      const outfitFrom = Date.now()
+      const judged = reference && colorFocus ? judgeTone(colorFocus.measure, reference) : null
+      if (judged && colorFocus) rememberMeasure(colorFocus.measure)
+      if (judged?.typeId && photo && isCurrent()) void startFgOutfit(photo, fgBestColor(judged.typeId))
       const body = isSaju
         ? {
           name: name.trim() || t.guest,
@@ -881,7 +895,7 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
           mock: isMockRequested(),
         }
         : program === 'color'
-        ? { name: name.trim() || t.guest, gender, imageBase64: photo, ...(colorFocus ? { focusImage: colorFocus.image, measure: colorFocus.measure } : {}), lang, mock: isMockRequested() }
+        ? { name: name.trim() || t.guest, gender, imageBase64: photo, ...(colorFocus ? { focusImage: colorFocus.image, measure: colorFocus.measure } : {}), ...(reference ? { reference } : {}), lang, mock: isMockRequested() }
         : program === 'tarot'
         ? {
           name: name.trim() || t.guest,
@@ -958,6 +972,11 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
         // 성공하고 지금 손님에게 유효한 응답만 기기의 30종 순환에서 소진한다.
         recordPerfumerScent(id)
       }
+      if (fgColor && photo && isColorResult(nextResult)) {
+        const job = startFgOutfit(photo, fgBestColor(nextResult.colorDiagnosis.typeId))
+        await Promise.race([job, new Promise((resolve) => window.setTimeout(resolve, Math.max(0, FG_OUTFIT_WAIT_MS - (Date.now() - outfitFrom))))])
+        if (!isCurrent()) return
+      }
       const hold = minAnalyzeMs - (Date.now() - started)
       if (hold > 0) await new Promise((resolve) => window.setTimeout(resolve, hold))
       if (!isCurrent()) return
@@ -982,7 +1001,7 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
 
   // ── 프로그램별 단계 / 결과 장 ───────────────────────────────
   const steps = useMemo<Step[]>(() => {
-    const base = program === 'color' ? COLOR_STEPS
+    const base = program === 'color' ? (isFungroundSite() ? FG_COLOR_STEPS : COLOR_STEPS)
       : program === 'tarot' ? TAROT_STEPS
       : program !== 'saju' ? IMAGE_STEPS
       : purpose === 'compatibility' ? SAJU_STEPS_COMPAT : SAJU_STEPS
@@ -1933,7 +1952,6 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
             gender={gender}
             onGender={setGender}
             onOpenKeyboard={() => setOskOpen(true)}
-            noName={isFungroundSite()}
             nameField={pc ? (
               // 노트북 — 자판으로 바로 친다(한글 입력기 그대로). Enter 는 성별을 골랐으면 다음으로
               <input
@@ -2442,11 +2460,11 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
       {pc && sharing && result && isColorResult(result) && isFungroundSite() && (
         <FgPrintOverlayLazy
           program="color" mode={fgSheetMode}
-          cacheKey={`color|${result.colorDiagnosis.typeId}|${result.colorDiagnosis.title}|${photo?.length ?? 0}|${photo?.slice(-40) ?? ''}|${fgOutfitShownFor(photo) ?? ''}`}
+          cacheKey={`color|${result.colorDiagnosis.typeId}|${result.colorDiagnosis.title}|${photo?.length ?? 0}|${photo?.slice(-40) ?? ''}|${fgOutfitFor(photo) ?? ''}`}
           make={async () => {
             const sticker = await fgStickerWithin(photo, 'ai')
-            // 카드 사진 칸 — 결과 화면에 보인 옷 입힌 사진(2026-12-08 사용자 지시). 없으면 찍은 사진
-            const cardPhoto = fgOutfitShownFor(photo) ?? photo
+            // 카드 사진 칸 — 결과 화면에 보인 추천 색 옷 사진(2026-12-08 사용자 지시). 없으면 찍은 사진
+            const cardPhoto = fgOutfitFor(photo) ?? photo
             const draw = async () => fgBlobToDataUrl(await drawFgColorCard({ result, px, photo: cardPhoto, sticker }))
             return { image: await draw(), label: '퍼스널 컬러 카드', fileName: 'funground-personal-color', printer: 'photo', withQr: (url) => fgWithPrintQr(url, draw) }
           }}

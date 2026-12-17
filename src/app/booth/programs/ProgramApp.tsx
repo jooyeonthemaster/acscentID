@@ -208,10 +208,11 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   }, [demo, program.id, session])
   const markShot = useCallback((patch: { printed?: boolean; downloaded?: boolean }) => { if (!demo) markProgramShot(shotRef.current, patch) }, [demo])
 
+  const stay = useCallback(() => { lastInput.current = Date.now() }, [])
   const ctx = useMemo<FlowCtx>(() => ({
-    program, demo, getTicket, home, requestHome, setBusy, setDirty, setStep, onResult, markShot, report: plan || robotOn ? report : undefined,
+    program, demo, getTicket, home, requestHome, stay, setBusy, setDirty, setStep, onResult, markShot, report: plan || robotOn ? report : undefined,
     onStep: fgVideo ? setFgStep : undefined, robot: robotOn || undefined, cue: robotOn ? onCue : undefined,
-  }), [program, demo, getTicket, home, requestHome, onResult, markShot, plan, report, fgVideo, robotOn, onCue])
+  }), [program, demo, getTicket, home, requestHome, stay, onResult, markShot, plan, report, fgVideo, robotOn, onCue])
   const scene = !plan ? null : screen === 'flow' ? plan.steps[flowView.step] ?? plan.firstFlow : plan.start
   // 영상이 끝내 도착을 못 알리면(영상을 못 받음 등) 화면이 갇히지 않게 — 가장 긴 이동(8초 영상 + 마저 틀기)보다 넉넉히 기다린 뒤 연다
   useEffect(() => {

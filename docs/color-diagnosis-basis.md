@@ -1,7 +1,7 @@
 # COLOR! 퍼스널 컬러 판정 기준 — 조사와 근거 (2026-12-17)
 
 코드: `src/lib/booth/programs/tone-judge.ts` · 시험: `npm run test:tone`, `design-review/tone-event-art/tools/judge-sim.ts`
-COLOR!(행사판)만 이 기준을 쓴다. 키오스크 · TONE! · 펀그라운드는 예전 규칙(`src/lib/kiosk/color-rules.ts`) 그대로.
+COLOR!(행사판)와 펀그라운드 별내 COLOR!(A안, 2026-12-17부터)가 이 기준을 쓴다. 다른 키오스크 · TONE! 은 예전 규칙(`src/lib/kiosk/color-rules.ts`) 그대로.
 
 ## 바꾼 까닭
 - 가상 손님 12명이 겨울 딥 · 여름 뮤트 둘로만 나왔다. 실제 키오스크 기록 352건(10/08~12/08)도 336건(95%)이 딥 · 뮤트, 봄 브라이트는 0건.

@@ -227,7 +227,7 @@ const FUNGROUND_AVATAR_PROMPT = [
 ].join(' ')
 
 /**
- * 펀그라운드 COLOR! 결과 「옷 입혀 보기」(2026-12-08 사용자 지시) — 찍은 사진의 옷만 고른 퍼스널 컬러 옷으로 바꾼다.
+ * 펀그라운드 COLOR! 결과의 추천 색 옷 사진(2026-12-08 · 12-17부터 한 사람 한 장) — 찍은 사진의 옷만 추천 색 옷으로 바꾼다.
  * 시험(design-review/color-outfit-test-20261208, 가상 4명 · 2~70대): Seedream ArcFace 0.96~0.97 · 색이 가장 정확 · 10~12초 · $0.018,
  * 찍은 사진 비율로 요청하면 구도가 그대로라 화면이 원본 얼굴을 그대로 다시 얹는다(ColorReport · garment face mask).
  * 실패하면 Seedream 한 번 더. 키는 펀그라운드 키만.
