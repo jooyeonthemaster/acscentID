@@ -12,6 +12,7 @@ import { MODE_GROUPS, MODE_INFOS, modeInfo, type ModeGroup, type ModeInfo } from
 import { readRecentModes } from './recent'
 import type { BoothFolders } from './use-folders'
 import { NoticeCard, useNow } from './NoticeScreen'
+import { AdminTile } from '@/components/device-admin/AdminFrame'
 import './admin.css'
 import { kstDay, summarize, useBoothStats } from '@/lib/booth/stats'
 
@@ -32,7 +33,9 @@ export interface AdminCtx {
   /** 그 모드의 「프로그램 설정」(기본 포토부스 · IDOL! 디자인 · 배경 · 프레임, 네 컷 인화 장수) */
   openSettings: (mode: string) => void
   /** 프로그램이 따로 주는 칸 — 로봇 쇼 원격 조종(2026-12-15). 홈에 가로로 긴 칸 하나(sub 는 한 줄 요약), 누르면 node 화면 */
-  extra?: { title: string; sub: string; on?: boolean; node: ReactNode }
+  extra?: { title: string; sub: string; on?: boolean; node?: ReactNode; /** node 대신 — 누르면 이 창을 닫고 그 프로그램의 화면을 연다 */ open?: () => void }
+  /** 인터넷 없이 연 창 — 인터넷이 필요한 칸은 흐려진다 */
+  offline?: boolean
 }
 
 export const VIEW_TITLES: Record<AdminView, string> = {
@@ -72,7 +75,7 @@ export function AdminHome({ ctx }: { ctx: AdminCtx }) {
           {ctx.deviceMode ? '이 부스만 따로 고른 프로그램' : '모든 부스 공통 프로그램을 따름'} · 앱을 다시 켜도 이 프로그램으로 시작해요
         </p>
         {hasProgramSettings(ctx.current) && (
-          <button type="button" className="rt-btn bad-now-settings" onClick={() => ctx.openSettings(ctx.current)}>
+          <button type="button" className="rt-btn bad-now-settings" disabled={ctx.offline} onClick={() => ctx.openSettings(ctx.current)}>
             <SlidersHorizontal size={20} aria-hidden="true" /> 이 프로그램 설정{isShellMode(ctx.current) ? ' — 디자인 · 배경 · 프레임' : ' — 인화 장수'}
           </button>
         )}
@@ -89,37 +92,13 @@ export function AdminHome({ ctx }: { ctx: AdminCtx }) {
         )}
       </section>
       <div className="bad-tiles">
-        <button type="button" className="bad-tile bad-tile--primary" onClick={() => ctx.go('programs')}>
-          <LayoutGrid aria-hidden="true" />
-          <b>프로그램 바꾸기</b>
-          <span>{MODE_INFOS.length}종 · 누르면 이 부스에서 바로 시작</span>
-        </button>
-        <button type="button" className="bad-tile" onClick={() => ctx.go('folders')}>
-          <FolderOpen aria-hidden="true" />
-          <b>내 묶음</b>
-          <span>{ctx.folders.folders.length ? `${ctx.folders.folders.length}개 · ` : ''}데모 날 보여 줄 프로그램 모음 · 모든 부스 공통</span>
-        </button>
-        <button type="button" className="bad-tile" data-on={n.active || undefined} onClick={() => ctx.go('notice')}>
-          <Megaphone aria-hidden="true" />
-          <b>운영 안내 화면</b>
-          <span>{n.active ? `띄우는 중 · ${n.title}` : '휴식 · 점검 · 식사 · 운영 종료 · 재개 타이머'}</span>
-        </button>
-        <button type="button" className="bad-tile" onClick={() => ctx.go('settings')}>
-          <Settings2 aria-hidden="true" />
-          <b>이 기기 설정</b>
-          <span>부스 이름 · 카메라 · 소리 · 돌아가는 시간 · 화면 크기 · 기기 점검</span>
-        </button>
-        <button type="button" className="bad-tile bad-tile--wide" onClick={() => ctx.go('samples')}>
-          <Printer aria-hidden="true" />
-          <b>샘플 인쇄</b>
-          <span>새로 만든 4×6 카드 샘플을 이 부스 프린터로 바로 뽑아요</span>
-        </button>
+        <AdminTile primary blocked={ctx.offline} icon={<LayoutGrid aria-hidden="true" />} title="프로그램 바꾸기" sub={`${MODE_INFOS.length}종 · 누르면 이 부스에서 바로 시작`} onClick={() => ctx.go('programs')} />
+        <AdminTile blocked={ctx.offline} icon={<FolderOpen aria-hidden="true" />} title="내 묶음" sub={`${ctx.folders.folders.length ? `${ctx.folders.folders.length}개 · ` : ''}데모 날 보여 줄 프로그램 모음 · 모든 부스 공통`} onClick={() => ctx.go('folders')} />
+        <AdminTile on={n.active} icon={<Megaphone aria-hidden="true" />} title="운영 안내 화면" sub={n.active ? `띄우는 중 · ${n.title}` : '휴식 · 점검 · 식사 · 운영 종료 · 재개 타이머'} onClick={() => ctx.go('notice')} />
+        <AdminTile icon={<Settings2 aria-hidden="true" />} title="이 기기 설정" sub="부스 이름 · 카메라 · 소리 · 돌아가는 시간 · 화면 크기 · 기기 점검" onClick={() => ctx.go('settings')} />
+        <AdminTile wide blocked={ctx.offline} icon={<Printer aria-hidden="true" />} title="샘플 인쇄" sub="새로 만든 4×6 카드 샘플을 이 부스 프린터로 바로 뽑아요" onClick={() => ctx.go('samples')} />
         {ctx.extra && (
-          <button type="button" className="bad-tile bad-tile--wide" data-on={ctx.extra.on || undefined} onClick={() => ctx.go('remote')}>
-            <Laptop aria-hidden="true" />
-            <b>{ctx.extra.title}</b>
-            <span>{ctx.extra.sub}</span>
-          </button>
+          <AdminTile wide on={ctx.extra.on} blocked={ctx.offline && !ctx.extra.open} icon={<Laptop aria-hidden="true" />} title={ctx.extra.title} sub={ctx.extra.sub} onClick={ctx.extra.open ?? (() => ctx.go('remote'))} />
         )}
       </div>
       {recent.length > 0 && (
@@ -129,7 +108,7 @@ export function AdminHome({ ctx }: { ctx: AdminCtx }) {
             {recent.map((id) => {
               const r = modeInfo(id)
               return (
-                <button key={id} type="button" className="bad-recent-item" disabled={!!ctx.switching} onClick={() => void ctx.switchTo(id)}>
+                <button key={id} type="button" className="bad-recent-item" disabled={!!ctx.switching || ctx.offline} onClick={() => void ctx.switchTo(id)}>
                   <Thumb info={r} size="sm" />
                   <span><em>{r.wordmark}</em>{r.name}</span>
                 </button>

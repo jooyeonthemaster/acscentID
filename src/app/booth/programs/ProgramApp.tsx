@@ -349,9 +349,7 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
       {admin && (
         <BoothAdminDialog
           screen={screenSettings}
-          design={screenSettings.settings.ui === 'retro' ? 'retro' : 'mac'}
           onClose={() => setAdmin(false)}
-          standalone
         />
       )}
       {demo && <BoothWatermark />}

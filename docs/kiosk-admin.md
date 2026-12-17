@@ -5,7 +5,8 @@
 
 - 코드: `src/components/kiosk-admin/` — `KioskAdminPanel.tsx`(창 틀·인증·프로그램 바꾸기·프로그램 설정·화면·글꼴·평소 배경·앱 종료), `KioskAdminViews.tsx`(홈·프로그램 고르기), `kiosk-mode-info.ts`(카드의 이름·그림·종류), `AdminEvents.tsx`(행사 배경), `BreakNoticeTab.tsx`(운영 안내), `AdminFontPicker.tsx`, `admin-ui.tsx`, `kiosk-admin-shell.css`(새 틀), `kiosk-admin.css`(안쪽 화면).
 - 창은 `RetroWindow`, 홈·카드 모양은 포토부스의 `src/app/booth/admin/admin.css`(`bad-*`)를 **같이 쓴다** — 그 파일을 고치면 두 기기의 창이 함께 바뀐다. 키오스크에만 필요한 크기·배치는 `kiosk-admin-shell.css` 에서 고친다.
-- 화면 디자인이 레트로면 레트로 창, 기존·맥이면 맥 모양 창이다(포토부스와 같은 규칙). 글꼴도 포토부스처럼 화면 글꼴을 따른다. `document.body` 에 띄우므로 고객 화면의 프로그램 테마·zoom 은 닿지 않는다.
+- 바탕·창·비밀번호·앱 종료 확인은 포토부스와 **같은 부품**이다(`src/components/device-admin/`, 2026-12-17 — `docs/booth-admin.md` 「모양은 하나」). 화면 디자인(기존·레트로·맥)·배경·글꼴 설정을 따라가지 않고, `document.body` 에 띄우므로 고객 화면의 프로그램 테마·zoom 도 닿지 않는다.
+- 인터넷이 끊기면 같은 홈에서 인터넷이 필요한 칸만 흐려진다. 운영 안내·시험 출력·앱 종료는 된다.
 
 ## 화면
 
@@ -39,9 +40,9 @@
 
 ## 인증
 
-- 서버 인증(`POST /api/screen-backgrounds/unlock`) 후 10분. 6자리째 자동으로 확인하고, 확인 중에는 모든 키가 잠긴다(취소 가능 — 늦게 온 결과는 버린다).
+- 서버 인증(`POST /api/screen-backgrounds/unlock`) 후 10분. 6자리째 자동으로 확인하고, 확인 중에는 「닫기」를 뺀 모든 키가 잠긴다(닫으면 늦게 온 결과는 버린다).
 - 틀리면 오류와 함께 입력을 비운다. 너무 많이 틀리면(429) 1분간 키패드를 잠근다.
-- 서버에 닿지 못하면 기기(셸 `checkAdminPin`)가 비밀번호를 확인해 **이 기기의 운영 안내와 앱 종료만** 연다. 그 기능이 없는 셸이면 연결 오류를 보여준다.
+- 서버에 닿지 못하면 기기(셸 `boothShell.checkPin` · `checkAdminPin`)가 비밀번호를 확인해 같은 홈을 열고 인터넷이 필요한 칸은 흐려 둔다. 그 기능이 없는 셸이면 연결 오류를 보여준다.
 - 관리자 인증 후 10분이 지나면 다시 PIN을 받는다. 서버 요청이 없는 운영 안내도 저장 직전에 인증 유효 시간을 확인한다.
 - 인증 시간이 끝난 뒤 저장하거나 행사를 읽으면(403) '관리자 인증이 필요해요' 화면 → 다시 인증하면 보던 탭으로 돌아온다. 그때 누른 설정은 저장되지 않았으므로 다시 눌러야 한다.
 - `useScreenBackgrounds` 의 저장 오류에는 `status` 가 실려 온다(403 만료 · 409 없어진 배경 · 429 입력 제한).

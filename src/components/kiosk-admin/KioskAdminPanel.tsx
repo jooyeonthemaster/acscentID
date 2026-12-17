@@ -1,7 +1,7 @@
 'use client'
 
-// 키오스크 현장 관리자 창 — 고객 화면 우측 상단 모서리 → 6자리 PIN 으로 연다. 기존·레트로·맥 셸이 같이 쓴다.
-// 2026-12-13 포토부스 관리자 창(BoothAdminDialog · booth/admin)과 같은 틀로 바꿈 — RetroWindow 창 · 위 줄(돌아가기 · 제목 · 앱 종료 · 손님 화면으로) ·
+// 키오스크 관리자 창 — 고객 화면 우측 상단 모서리 → 6자리 비밀번호로 연다. 어느 프로그램 화면에서든 같은 창이다.
+// 2026-12-17 포토부스와 창 틀 · 비밀번호 · 앱 종료 확인을 하나로 합침(src/components/device-admin) — 손님 화면의 디자인 · 배경 · 글꼴을 따라가지 않는다.
 //   홈(지금 이 키오스크 · 프로그램 바꾸기 · 운영 안내 · 화면 · 배경 · 행사 · 최근) · 프로그램 고르기(그림 카드 · 종류 · 검색 · 「이 키오스크에서 시작」).
 //   화면·글꼴 · 평소 배경 · 행사 배경 · 운영 안내 화면은 예전 화면을 그 틀 안에 그대로 싣는다(KioskAdminViews · kiosk-admin-shell.css).
 //
@@ -12,18 +12,19 @@
 //  · 화면 디자인을 바꾸면 저장 뒤 페이지가 새로 열린다(useScreenUiSwitch) — 관리자 창도 닫힌다.
 //  · 컬러·타로와 체험 모드(네일·명함·스킨케어…)는 전용 디자인을 쓴다 — 일반 디자인·글꼴·평소 배경은 매장·사주 모드에서 보인다.
 //  · 인증은 10분. 끝나면 저장이 403 으로 거절된다 — 다시 비밀번호를 받는다.
-//  · 인터넷이 끊기면 기기(셸)가 PIN 을 확인해 기기 안의 운영 안내 · 시험 출력 · 앱 종료만 연다.
+//  · 인터넷이 끊기면 기기(셸)가 PIN 을 확인하고, 같은 홈에서 인터넷이 필요한 칸만 흐려진다(운영 안내 · 시험 출력 · 앱 종료는 된다).
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  ArrowLeft, ArrowRight, Check, CircleAlert, FlaskConical, ImageIcon, Info,
+  ArrowLeft, ArrowRight, Check, CircleAlert, FlaskConical, ImageIcon,
   LockKeyhole as Lock, Palette, Power, RefreshCw, Settings, Type, X } from 'lucide-react'
-import { PixelIcon, RETRO_FONT_CLASS, RetroWindow } from '@/components/retro'
-import { macFontVars, MAC_SYSTEM_FONT } from '@/components/mac/theme'
-import { ScreenDesignContext } from '@/components/mac/design-context'
-import { retroDesktopVars, toRetroDesktop } from '@/lib/screen-backgrounds/theme'
-import { KIOSK_FONT_CLASS, hanjaFontVar } from '@/app/kiosk/fonts'
+import { AdminFrame, OfflineBanner } from '@/components/device-admin/AdminFrame'
+import { AdminPin, type DevicePinCheck } from '@/components/device-admin/AdminPin'
+import { useQuitConfirm } from '@/components/screen/QuitConfirm'
+import { getBoothShell } from '@/lib/photobooth/booth-shell'
+import { MAC_SYSTEM_FONT } from '@/components/mac/theme'
+import { hanjaFontVar } from '@/app/kiosk/fonts'
 import type { KioskBridge } from '@/lib/kiosk/kiosk-bridge'
 import { EXPERIENCE_META, kioskExperience } from '@/lib/kiosk/experience'
 import { DEFAULT_KIOSK_MODE, findKioskMode, isDeviceKioskMode, type KioskMode } from '@/lib/kiosk/modes'
@@ -38,9 +39,8 @@ import { AdminFontPicker } from './AdminFontPicker'
 import { BreakNoticeTab } from './BreakNoticeTab'
 import { KioskBreakNoticeView } from './KioskBreakNotice'
 import { getBreakNoticeSnapshot, getServerBreakNoticeSnapshot, subscribeBreakNotice, type KioskBreakNotice } from '@/lib/kiosk/break-notice'
-import { AdminLayerProvider, AdminModal, Notice, Spinner, errorStatus, errorText, isAuthError, useAdminLayerRoot, useFocusTrap, type NoticeTone } from './admin-ui'
+import { AdminModal, Notice, Spinner, errorStatus, errorText, isAuthError, type NoticeTone } from './admin-ui'
 import { KIOSK_VIEW_TITLES, KioskAdminHome, KioskProgramPicker, KioskThumb, type KioskAdminCtx, type KioskAdminView } from './KioskAdminViews'
-import { PrintTestRow } from './PrintTest'
 import { KioskSamplePrint } from '@/components/screen/SamplePrint'
 import { kioskModeInfo, pushRecentKioskMode } from './kiosk-mode-info'
 import dynamic from 'next/dynamic'
@@ -92,7 +92,6 @@ const dedicatedDesign = (modeId: string): string | undefined => {
 
 const FONT_SAMPLE = '오늘의 최애, 어떤 향으로 기억할까요?'
 const defaultFontLabel = (ui: ScreenUi) => (ui === 'retro' ? '기본 (에스코어드림)' : ui === 'mac' ? '기본 (시스템 글꼴)' : '기본 (배경의 글꼴 조합)')
-const PIN_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '지우기', '0', '확인'] as const
 
 export function KioskAdminPanel({ open, onOpen, onClose, screen, kiosk }: {
   open: boolean
@@ -139,7 +138,7 @@ function AdminHotspot({ onOpen }: { onOpen: () => void }) {
 }
 
 function AdminWindow({ onClose, screen, kiosk, notice }: { onClose: () => void; screen: KioskAdminScreen; kiosk: KioskBridge | undefined; notice: KioskBreakNotice }) {
-  /** pin: 비밀번호 받는 중 · ok: 인증됨 · offline: 기기에서 확인(운영 안내·앱 종료만) */
+  /** pin: 비밀번호 받는 중 · ok: 인증됨 · offline: 기기에서 확인(기기 안의 기능만) */
   const [auth, setAuth] = useState<'pin' | 'ok' | 'offline'>('pin')
   const authExpiresAt = useRef(0)
   /** 인증 10분이 끝나 저장이 거절됐다 — 다시 인증하면 보던 화면으로 돌아간다 */
@@ -148,22 +147,14 @@ function AdminWindow({ onClose, screen, kiosk, notice }: { onClose: () => void; 
   /** 「프로그램 설정」을 연 모드와, 돌아갈 화면 */
   const [settingsFor, setSettingsFor] = useState<{ mode: string; back: KioskAdminView } | null>(null)
   const [eventId, setEventId] = useState<string | null>(null)
-  const [quit, setQuit] = useState<'ask' | 'browser' | null>(null)
-  const [flash, setFlash] = useState('')
   const [switching, setSwitching] = useState<string | null>(null)
   const [switchError, setSwitchError] = useState('')
-  const layers = useAdminLayerRoot(true, onClose)
-  const { ref: panelRef, onKeyDown: trapKeyDown } = useFocusTrap<HTMLDivElement>(true, `${auth}-${expired}-${view}`)
   const scrollRef = useRef<HTMLDivElement>(null)
 
+  const offline = auth === 'offline'
   const settings = screen.baseSettings
   const mode = findKioskMode(settings.mode)
   const programTheme = kioskProgramTheme(mode.id)
-  // 포토부스 관리자 창과 같은 규칙 — 화면 디자인이 레트로면 레트로 창, 그 밖(기존 · 맥)은 맥 모양 창
-  const design: 'retro' | 'mac' = settings.ui === 'retro' ? 'retro' : 'mac'
-  const desk = toRetroDesktop(screen.activeBackground, settings.font)
-  const vars = { ...retroDesktopVars(desk), ...(design === 'mac' ? macFontVars(settings.font ? desk.bodyFont : undefined) : {}) } as CSSProperties
-
   const onAuthExpired = useCallback(() => setExpired(true), [])
   const authenticated = (kind: 'ok' | 'offline') => {
     authExpiresAt.current = Date.now() + 10 * 60 * 1000
@@ -181,7 +172,7 @@ function AdminWindow({ onClose, screen, kiosk, notice }: { onClose: () => void; 
     setExpired(true)
     return false
   }
-  const go = useCallback((next: KioskAdminView) => { setView(next); setEventId(null); setFlash(''); setSwitchError('') }, [])
+  const go = useCallback((next: KioskAdminView) => { setView(next); setEventId(null); setSwitchError('') }, [])
   // 화면을 바꾸면 본문을 맨 위로
   useEffect(() => { scrollRef.current?.scrollTo({ top: 0 }) }, [view, eventId])
 
@@ -222,45 +213,15 @@ function AdminWindow({ onClose, screen, kiosk, notice }: { onClose: () => void; 
     dedicated: dedicatedDesign(mode.id),
     liveEvent: !programTheme && mode.storeEvents ? screen.liveEvent?.title ?? null : null,
     kiosk,
+    offline,
     deviceLabel: kiosk?.version.startsWith('android-') ? `안드로이드 앱 ${kiosk.version.slice(8)}` : undefined,
   }
-  const askQuit = () => setQuit(kiosk?.isElectron ? 'ask' : 'browser')
+  const [askQuit, quitNode] = useQuitConfirm({ inApp: () => Boolean(kiosk?.isElectron), onQuit: () => kiosk?.quitApp() })
 
   const shell = (title: string, content: ReactNode, small = false) => (
-    <AdminLayerProvider value={layers}>
-      <ScreenDesignContext.Provider value={design}>
-        <div className={`rt rt--kiosk kadm2 ${RETRO_FONT_CLASS} ${KIOSK_FONT_CLASS}`} data-ui={design} data-tone={desk.tone} style={vars}
-          onPointerDown={(event) => { if (event.target === event.currentTarget) layers.dismiss() }}>
-          <ScreenFontFace ids={[desk.fontId]} />
-          <div ref={panelRef} className="kadm2-dialog" data-small={small || undefined} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={trapKeyDown}>
-            <RetroWindow icon="lock" title="KIOSK ADMIN" onClose={onClose} closeLabel="손님 화면으로" bodyClassName="kadm2-body">
-              {content}
-            </RetroWindow>
-            <div className="kadm kadm--embed">
-              {quit === 'ask' && (
-                <AdminModal label="앱 종료" onClose={() => setQuit(null)} className="kadm-quit">
-                  <Power className="kadm-gen-icon" data-tone="danger" size={52} strokeWidth={1.7} aria-hidden="true" />
-                  <h3>앱을 종료할까요?</h3>
-                  <p>종료하면 손님이 이용할 수 없어요.<br />다시 켜려면 바탕화면의 바로가기를 눌러 주세요.</p>
-                  <div className="kadm-modal-actions">
-                    <button type="button" className="kadm-btn" data-autofocus onClick={() => { setQuit(null); setFlash('관리자 화면으로 돌아왔어요.') }}>계속 운영</button>
-                    <button type="button" className="kadm-btn kadm-btn--danger" onClick={() => { setQuit(null); void kiosk?.quitApp() }}>앱 종료</button>
-                  </div>
-                </AdminModal>
-              )}
-              {quit === 'browser' && (
-                <AdminModal label="앱 종료" onClose={() => setQuit(null)} className="kadm-quit">
-                  <Info className="kadm-gen-icon" data-tone="info" size={52} strokeWidth={1.7} aria-hidden="true" />
-                  <h3>브라우저에서 실행 중이에요</h3>
-                  <p>이 환경에서는 앱을 종료할 수 없어요.<br />키오스크 앱에서만 종료할 수 있어요. 브라우저는 창을 닫아 주세요.</p>
-                  <div className="kadm-modal-actions"><button type="button" className="kadm-btn kadm-btn--primary" data-autofocus onClick={() => setQuit(null)}>확인</button></div>
-                </AdminModal>
-              )}
-            </div>
-          </div>
-        </div>
-      </ScreenDesignContext.Provider>
-    </AdminLayerProvider>
+    <AdminFrame device="kiosk" label={title} size={small ? 'pin' : 'full'} focusKey={`${auth}-${expired}-${view}`} onClose={onClose} overlay={quitNode}>
+      {content}
+    </AdminFrame>
   )
 
   /** 포토부스 관리자 창의 위 줄 — 돌아가기 · 제목 · (홈에서만) 앱 종료 · 손님 화면으로 */
@@ -278,27 +239,9 @@ function AdminWindow({ onClose, screen, kiosk, notice }: { onClose: () => void; 
 
   // ── 인증 ──
   if (auth === 'pin') {
-    return shell('관리자 인증',
-      <PinPad kiosk={kiosk} unlock={screen.unlock} reauth={expired} onClose={onClose}
-        onUnlocked={() => authenticated('ok')} onOffline={() => authenticated('offline')} />, true,
-    )
-  }
-
-  // ── 인터넷 없이 열린 창 — 기기 안의 운영 안내와 앱 종료만 ──
-  if (auth === 'offline' && !expired) {
-    return shell('운영 안내 화면',
-      <>
-        {nav('운영 안내 화면', undefined, true)}
-        <div className="kadm2-scroll" ref={scrollRef}>
-          <div className="kadm kadm--embed">
-            <div className="kadm-pane">
-              <Notice tone="warn" title="인터넷 없이 기기에서 인증했어요.">이 키오스크의 운영 안내 · 시험 출력 · 앱 종료만 사용할 수 있어요. 다른 설정은 인터넷 연결 후 변경해 주세요.</Notice>
-              <BreakNoticeTab notice={notice} onClose={onClose} canSave={canSaveBreak} />
-              <PrintTestRow kiosk={kiosk} />
-            </div>
-          </div>
-        </div>
-      </>,
+    return shell('키오스크 관리자',
+      <AdminPin unlock={screen.unlock} checkOnDevice={(pin) => checkPinOnKiosk(kiosk, pin)} reauth={expired} onClose={onClose}
+        onDone={(outcome) => { if (outcome === 'unknown') askQuit(); else authenticated(outcome) }} />, true,
     )
   }
 
@@ -338,7 +281,7 @@ function AdminWindow({ onClose, screen, kiosk, notice }: { onClose: () => void; 
   return shell(title,
     <div className="bad-view">
       {nav(title, back, view === 'home')}
-      {flash && <p className="kadm2-flash" role="status">{flash}</p>}
+      {offline && view === 'home' && <OfflineBanner onReconnect={() => setAuth('pin')} />}
       {view === 'home' && (
         <div className="kadm2-scroll" ref={scrollRef}>
           <KioskAdminHome ctx={ctx} />
@@ -366,117 +309,12 @@ function AdminWindow({ onClose, screen, kiosk, notice }: { onClose: () => void; 
   )
 }
 
-// ───────────────────────── 인증(PIN) ─────────────────────────
-
-function PinPad({ kiosk, unlock, reauth, onUnlocked, onOffline, onClose }: {
-  kiosk: KioskBridge | undefined
-  unlock: (pin: string) => Promise<boolean>
-  /** 인증 시간이 끝나 다시 받는 중 */
-  reauth: boolean
-  onUnlocked: () => void
-  onOffline: () => void
-  onClose: () => void
-}) {
-  const [pin, setPin] = useState('')
-  const [checking, setChecking] = useState(false)
-  const [error, setError] = useState<{ title: string; text: string } | null>(null)
-  /** 입력이 너무 많아 서버가 1분간 막았다(429) */
-  const [limited, setLimited] = useState(false)
-  const request = useRef(0)
-  useEffect(() => () => { request.current += 1 }, [])
-  useEffect(() => {
-    if (!limited) return
-    const timer = window.setTimeout(() => setLimited(false), 60_000)
-    return () => window.clearTimeout(timer)
-  }, [limited])
-
-  const press = useCallback(async (key: string) => {
-    if (checking || limited) return
-    setError(null)
-    if (key === '지우기') { setPin((value) => value.slice(0, -1)); return }
-    // 6자리가 차면 확인 버튼 없이 바로 인증한다. 확인 버튼은 다시 시도용
-    let next = pin
-    if (key !== '확인') {
-      if (pin.length >= 6) return
-      next = `${pin}${key}`.slice(0, 6)
-      setPin(next)
-      if (next.length < 6) return
-    }
-    if (next.length !== 6) return
-    setChecking(true)
-    const id = ++request.current
-    const wrong = () => setError({ title: '비밀번호가 올바르지 않습니다.', text: '다시 입력해 주세요.' })
-    /* 서버에 닿지 못하면 기기(셸)에 PIN 을 확인받아 운영 안내·앱 종료를 연다. 처리했으면 true */
-    const offline = async () => {
-      if (!kiosk?.checkAdminPin) return false
-      const ok = await kiosk.checkAdminPin(next).catch(() => false)
-      if (id !== request.current) return true
-      setPin('')
-      if (ok) onOffline()
-      else wrong()
-      return true
-    }
-    try {
-      // 끊긴 게 확실하면 서버 응답(최대 12초)을 기다리지 않는다
-      if (navigator.onLine === false && (await offline())) return
-      const ok = await unlock(next)
-      if (id !== request.current) return
-      setPin('')
-      if (ok) onUnlocked()
-      else wrong()
-    } catch (cause) {
-      if (id !== request.current) return
-      if (errorStatus(cause) === 429) { setPin(''); setLimited(true); return }
-      if (await offline()) return
-      setPin('')
-      const unreachable = cause instanceof TypeError || navigator.onLine === false || (cause instanceof DOMException && cause.name === 'TimeoutError')
-      setError(unreachable
-        ? { title: '인터넷에 연결되어 있지 않습니다.', text: '연결을 확인한 뒤 다시 입력해 주세요.' }
-        : { title: '인증하지 못했어요.', text: errorText(cause, '연결을 확인한 뒤 다시 입력해 주세요.') })
-    } finally {
-      if (id === request.current) setChecking(false)
-    }
-  }, [pin, checking, limited, kiosk, unlock, onUnlocked, onOffline])
-
-  // 실제 키보드 — 숫자 · Backspace · Enter
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!/^[0-9]$/.test(event.key) && event.key !== 'Backspace' && event.key !== 'Enter') return
-      event.preventDefault()
-      void press(event.key === 'Backspace' ? '지우기' : event.key === 'Enter' ? '확인' : event.key)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [press])
-
-  const cancelCheck = () => { request.current += 1; setChecking(false); setPin('') }
-  return (
-    <div className="kad-pin">
-      <h2>{limited ? '잠시 후 다시 시도해 주세요' : '관리자 인증'}</h2>
-      <p className="kad-pin-sub">
-        {limited ? '입력이 너무 많았어요. 1분 후 다시 입력할 수 있어요.' : reauth ? '인증 후 10분이 지났어요. 관리자 비밀번호 6자리를 다시 입력해 주세요.' : '관리자 비밀번호 6자리를 눌러 주세요'}
-      </p>
-      <div className="kad-pin-dots rt-field" role="img" aria-label={`${pin.length}자리 입력됨`}>
-        {Array.from({ length: 6 }, (_, index) => <i key={index} data-filled={index < pin.length || undefined} />)}
-      </div>
-      <div className="kad-pin-status" aria-live="polite">
-        {checking && <span>인증 확인 중…</span>}
-        {!checking && limited && <span>입력 대기</span>}
-        {!checking && !limited && error && <div role="alert"><b>{error.title}</b><span>{error.text}</span></div>}
-      </div>
-      <div className="kad-pin-pad">
-        {PIN_KEYS.map((key) => (
-          <button key={key} type="button" className="rt-btn" data-action={key === '확인' || key === '지우기' || undefined} aria-label={key === '지우기' ? '지우기' : undefined}
-            disabled={checking || limited || (key === '확인' && pin.length !== 6)} onClick={() => void press(key)}>
-            {key === '지우기' ? <PixelIcon name="backspace" size={34} /> : key}
-          </button>
-        ))}
-      </div>
-      {checking
-        ? <button type="button" className="rt-btn" onClick={cancelCheck}>취소</button>
-        : <button type="button" className="rt-btn" data-autofocus onClick={onClose}>손님 화면으로 돌아가기</button>}
-    </div>
-  )
+/** 인터넷이 끊겼을 때 기기에 물어본다 — 윈도우 앱은 포토부스와 같은 확인(틀린 횟수 · 기다릴 초까지), 안드로이드 앱은 맞다 · 틀리다만 */
+async function checkPinOnKiosk(kiosk: KioskBridge | undefined, pin: string): Promise<DevicePinCheck | null> {
+  const shell = getBoothShell()
+  if (shell?.checkPin) return shell.checkPin(pin)
+  if (!kiosk?.checkAdminPin) return null
+  return { known: true, ok: await kiosk.checkAdminPin(pin) }
 }
 
 // ───────────────────────── 프로그램 설정(사주 · 운세 뽑기) ─────────────────────────

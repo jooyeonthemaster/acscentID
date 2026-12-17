@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
-import { canApplyUpdate, checkForUpdate, hasUpdate, type UpdateCheck as Check } from '@/lib/device-update'
+import { BOOTH_SETUP_PATH, canApplyUpdate, checkForUpdate, hasUpdate, needsReinstall, type UpdateCheck as Check } from '@/lib/device-update'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { AdminPopup } from './AdminPopup'
 
@@ -126,6 +126,7 @@ function UpdatePopup({ state, onClose, onApply, onCheck }: {
       )
     }
     const ready = canApplyUpdate(check)
+    const reinstall = Boolean(app?.newer && needsReinstall(app.current))
     return (
       <>
         <p className="qcf-title">새 버전이 있어요</p>
@@ -134,7 +135,9 @@ function UpdatePopup({ state, onClose, onApply, onCheck }: {
           {check.web && <li><b>화면</b><span><em>새 화면</em>이 나왔어요</span></li>}
         </ul>
         <p className="qcf-desc">
-          앱은 이번 한 번만 종료했다가 다시 켜면 업데이트돼요. 다음부터는 여기서 바로 할 수 있어요.
+          {reinstall
+            ? <>이 앱은 자동 업데이트가 없는 옛 버전이라 다시 켜도 그대로예요. 앱을 종료하고 이 PC의 인터넷 창에서 아래 파일을 받아 한 번만 실행해 주세요. 프린터 · 화면 설정은 그대로 남아요.<b className="upd-url">{window.location.host}{BOOTH_SETUP_PATH}</b></>
+            : '앱은 이번 한 번만 종료했다가 다시 켜면 업데이트돼요. 다음부터는 여기서 바로 할 수 있어요.'}
           {ready && ' 아래 단추는 화면만 새로 열어요.'}
         </p>
         {ready ? (
@@ -155,7 +158,7 @@ function UpdatePopup({ state, onClose, onApply, onCheck }: {
 /** 지금 앱 버전 글자 — 포토부스 관리자 홈 제목 옆. 앱이 아니면 안 보인다 */
 export function AppVersion({ className }: { className?: string }) {
   const version = useAppVersion()
-  return version ? <span className={className}>앱 {version}</span> : null
+  return version ? <span className={className}>앱 {version}{needsReinstall(version) ? ' · 옛 버전, 다시 설치 필요' : ''}</span> : null
 }
 
 /** 키오스크 관리자 홈 맨 아래 줄 — 지금 버전과 「최신 버전으로 업데이트」 */

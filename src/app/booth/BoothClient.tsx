@@ -2984,7 +2984,7 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
 
       <AnimatePresence>
         {backgroundAdminOpen && (
-          <BoothAdminDialog key="booth-admin" screen={screenSettings} design={design} onClose={closeAdmin} />
+          <BoothAdminDialog key="booth-admin" screen={screenSettings} onClose={closeAdmin} />
         )}
       </AnimatePresence>
     </div>

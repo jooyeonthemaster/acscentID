@@ -9,6 +9,8 @@
 .upd-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 10px; background: #eff4ff; font-size: 18px; }
 .upd-list b { font-weight: 800; }
 .upd-list em { font-style: normal; font-weight: 800; color: #1d4ed8; }
+/* 옛 앱(1.0.0) 다시 설치 — 설치 파일 주소 */
+.upd-url { display: block; margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: #eff4ff; color: #1d4ed8; font-size: 17px; word-break: break-all; }
 
 /* 키오스크 관리자 홈 아래 줄 */
 .upd-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: var(--rt-face); border: 2px solid var(--rt-edge); box-shadow: var(--rt-raised); }

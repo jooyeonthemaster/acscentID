@@ -274,7 +274,8 @@ export function JimffApp({ demo }: { demo: boolean }) {
     if ((baseSettings.mode ?? null) !== JIMFF_MODE) window.location.reload()
   }, [demo, synced, phase, operator, admin, baseSettings.mode])
   // 오른쪽 아래 길게 누르기(BoothAdminLayer) → 운영자 화면
-  useBoothAdminRequest(() => { if (!demo) setOperator(true) })
+  // 오른쪽 아래 길게 누르기는 어느 프로그램이든 같은 관리자 창(2026-12-17). 운영자 화면은 F2 나 관리자 홈의 칸으로 연다
+  useBoothAdminRequest(() => { if (!demo) { setOperator(false); setAdmin(true) } })
 
   const goIdle = useCallback(() => {
     sessionRef.current += 1
@@ -623,7 +624,10 @@ export function JimffApp({ demo }: { demo: boolean }) {
         <img className="jc-print-area" src={job.sheet} alt="" />
       )}
       {admin && (
-        <BoothAdminDialog screen={screenSettings} design={screenSettings.settings.ui === 'retro' ? 'retro' : 'mac'} onClose={() => setAdmin(false)} standalone />
+        <BoothAdminDialog
+          screen={screenSettings} onClose={() => setAdmin(false)}
+          extra={{ title: 'JIMFFLEX 운영자 화면', sub: '다시 찍기 · 인화 · 대기 화면 · 컷 수 · 인화 남음 · 리모컨 — 키보드 F2 로도 열려요', open: () => { setAdmin(false); setOperator(true) } }}
+        />
       )}
     </div>
   )

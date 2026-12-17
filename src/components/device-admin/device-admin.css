@@ -1,0 +1,75 @@
+/* 기기 관리자 창 — 포토부스 · 키오스크 · 앱의 끊김 화면이 같은 모양(2026-12-17).
+   손님 화면의 프로그램 · 화면 디자인 · 배경 · 글꼴과 상관없이 늘 이 모양이다.
+   ★ 색 · 크기를 바꾸면 tools/booth-app/app/offline.html 도 같이 고친다(앱이 인터넷 없이 여는 화면이라 이 파일을 못 읽는다). */
+
+.dadm {
+  position: fixed;
+  inset: 0;
+  z-index: 2147481000;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  padding: 16px 8px;
+  background: rgb(20 25 39 / 46%);
+  text-align: left;
+  word-break: keep-all;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: auto;
+  animation: dadm-in 0.16s ease-out both;
+}
+@keyframes dadm-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dadm { animation: none; } }
+/* 뒤 화면이 비치지 않게 — 프로그램마다 창 색이 달라 보이던 까닭 하나 */
+.rt[data-ui='mac'].dadm { --mac-material: #fafafb; --mac-toolbar: #f0f1f4; --rt-title-size: 16px; --rt-title-h: 52px; --rt-body-pad: 24px; }
+.rt[data-ui='mac'].dadm .rt-win { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.dadm button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+.dadm-dialog { position: relative; display: flex; outline: none; max-height: 100%; }
+.dadm-dialog > .rt-win { width: 100%; max-height: 100%; }
+.dadm-dialog[data-size='pin'] { width: min(420px, 100%); }
+.dadm-dialog[data-size='full'] { width: min(1200px, 100%); height: min(920px, 100%); }
+.rt--kiosk .dadm-dialog[data-size='full'] { width: min(544px, 100%); height: min(1000px, 100%); }
+.rt .dadm-body { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.rt--kiosk .dadm-dialog[data-size='full'] .dadm-body { padding: 14px 14px 12px; }
+
+/* ── 비밀번호 ── */
+.rt .dadm-dialog[data-size='pin'] .dadm-body { padding: 20px 20px 22px; overflow-y: auto; }
+.dpin { text-align: center; }
+.dpin h2 { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.3; color: var(--rt-ink); }
+.dpin p { margin: 6px 0 0; font-size: 16px; line-height: 1.4; color: var(--rt-ink-soft); }
+.dpin-dots { display: flex; justify-content: center; gap: 16px; margin: 18px 0 0; }
+.dpin-dots i { width: 18px; height: 18px; border: 2px solid #b7bcc7; border-radius: 50%; }
+.dpin-dots i[data-on] { border-color: #0964c7; background: #0964c7; }
+.dpin p.dpin-status { min-height: 22px; margin: 12px 0; font-size: 16px; font-weight: 600; }
+.dpin p.dpin-status[data-error] { color: #b3261e; }
+.dpin-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.rt .dpin-pad .rt-btn { min-height: 68px; padding: 0; font-size: 26px; }
+.rt .dpin-pad .rt-btn[data-word] { font-size: 18px; }
+@media (max-height: 640px) {
+  .rt .dpin-pad .rt-btn { min-height: 56px; }
+  .dpin-dots { margin-top: 12px; }
+  .dpin p.dpin-status { margin: 8px 0; }
+}
+
+/* ── 인터넷이 끊겼을 때의 띠 · 흐린 칸 ── */
+.dadm-offline { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 10px 12px 10px 16px; border: 1px solid #e7c672; border-radius: 12px; background: #fff6dc; color: #5a3b00; font-size: 16px; line-height: 1.45; }
+.dadm-offline b { margin-right: 10px; font-weight: 800; }
+.rt .dadm-offline .rt-btn { flex: none; min-height: 48px; padding: 6px 16px; font-size: 17px; }
+.rt--kiosk .dadm-offline { font-size: 15px; }
+.rt--kiosk .dadm-offline b { display: block; }
+.dadm .bad-tile:disabled, .dadm .bad-recent-item:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+
+/* ── 홈 · 설정의 칸 — 창 틀과 같은 둥근 모서리 · 가는 선. 예전엔 레트로용 각진 굵은 선이 그대로 나왔다 ── */
+.dadm :is(.bad-tile, .bad-now, .bad-card, .bad-recent-item, .bad-now-stats, .bad-now-notice, .bad-common-row, .upd-row, .smp-set > li, .smp-set, .bad-stat, .bad-chart, .bad-folder-items button, .bad-banner, .bad-bag-pop, .kad-search, .bad-notice-state, .bad-note--box, .bad-error, .kad-legacy) { border-width: 1px; border-radius: 14px; }
+.dadm :is(.bad-tabs button, .bad-chips button, .bad-input, .bad-card-tools button, .bad-icon-btn, .bad-bag-pop button, .bad-frames-grid button, .bad-cam-preview) { border-width: 1px; border-radius: 10px; }
+.dadm .bad-thumb { border-width: 1px; border-radius: 10px; }
+.dadm .bad-thumb--sm, .dadm .kad-thumb--sm { border-radius: 8px; }
+.dadm .bad-badge { border-radius: 6px; }
+.dadm :is(.bad-tile, .bad-card, .bad-recent-item, .bad-now-stats, .bad-common-row, .upd-row, .bad-stat, .bad-chart) { background: #fff; }
+.dadm .bad-now { box-shadow: none; border: 1px solid var(--rt-edge); }
+.dadm .bad-tile--primary { background: linear-gradient(#267fde, #0964c7); border-color: #1468c5; }
+.dadm .bad-tile[data-on] { background: #fff6dc; border-color: #e0b04a; }
+.dadm .bad-card[aria-pressed='true'] { outline-width: 3px; background: #edf5ff; }
+.dadm .bad-stats-table { border-width: 1px; }

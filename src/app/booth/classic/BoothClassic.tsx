@@ -3034,7 +3034,7 @@ export function BoothClassic() {
       <AnimatePresence>
         {/* 관리자 창 — 매장 · 프로그램 화면과 같은 창(BoothAdminDialog, 2026-12-09 개편). 클래식 화면엔 .rt 틀이 없어 standalone */}
         {backgroundAdminOpen && (
-          <BoothAdminDialog key="booth-admin" screen={screenSettings} design="mac" onClose={closeAdmin} standalone />
+          <BoothAdminDialog key="booth-admin" screen={screenSettings} onClose={closeAdmin} />
         )}
       </AnimatePresence>
 

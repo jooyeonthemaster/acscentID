@@ -11,6 +11,7 @@ import {
 } from '@/lib/booth/device-prefs'
 import { playTestTone } from '@/lib/booth/device-audio'
 import { UpdateCheckButton } from '@/components/screen/UpdateCheck'
+import { needsReinstall } from '@/lib/device-update'
 
 /** 부스 앱 화면 배율 선택지 — 큰 모니터일수록 키운다 (매장 1920x1080 모니터는 150%) */
 const SCREEN_ZOOM_OPTIONS = [1, 1.25, 1.5, 1.75] as const
@@ -114,10 +115,12 @@ function NameRow() {
   )
 }
 
-export function DeviceCommon({ screenZoom, onZoom, appVersion }: {
+export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false }: {
   screenZoom: number | null
   onZoom: (factor: number) => void
   appVersion: string | null
+  /** 인터넷이 끊겨 있다 — 새로 받아 와야 하는 것(점검 화면 · 업데이트 · 다시 불러오기)은 끈다 */
+  offline?: boolean
 }) {
   const prefs = useDevicePrefs()
   const set = (patch: Parameters<typeof writeDevicePrefs>[0]) => { try { writeDevicePrefs(patch) } catch { /* 저장 공간 없음 */ } }
@@ -173,17 +176,17 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion }: {
       </section>
       <section className="bad-common-row">
         <b><Stethoscope size={20} aria-hidden="true" /> 기기 점검</b>
-        <button type="button" className="rt-btn" onClick={() => window.location.assign('/booth/diag')}>카메라 · 프린터 · 인터넷 점검 열기</button>
+        <button type="button" className="rt-btn" disabled={offline} onClick={() => window.location.assign('/booth/diag')}>카메라 · 프린터 · 인터넷 점검 열기</button>
         <span className="bad-note">점검 화면 위 「부스 화면으로」를 누르면 돌아와요.</span>
       </section>
       <section className="bad-common-row">
         <b>앱 버전 · 업데이트</b>
-        <UpdateCheckButton />
-        <span className="bad-note">{appVersion ? `버전 ${appVersion} · 켤 때와 손님이 없을 때 저절로 업데이트돼요. 바로 하려면 위 단추를 누르세요.` : '브라우저에서 보는 중'}</span>
+        {offline ? <button type="button" className="rt-btn" disabled>인터넷이 연결되면 쓸 수 있어요</button> : <UpdateCheckButton />}
+        <span className="bad-note">{appVersion && needsReinstall(appVersion) ? `버전 ${appVersion} · 자동 업데이트가 없는 옛 버전이에요. 위 단추를 누르면 다시 설치하는 법이 나와요.` : appVersion ? `버전 ${appVersion} · 켤 때와 손님이 없을 때 저절로 업데이트돼요. 바로 하려면 위 단추를 누르세요.` : '브라우저에서 보는 중'}</span>
       </section>
       <section className="bad-common-row">
         <b>화면 다시 불러오기</b>
-        <button type="button" className="rt-btn" onClick={() => window.location.reload()}>지금 다시 불러오기</button>
+        <button type="button" className="rt-btn" disabled={offline} onClick={() => window.location.reload()}>지금 다시 불러오기</button>
         <span className="bad-note">화면이 멈추거나 이상할 때. 고른 프로그램 · 설정은 그대로예요.</span>
       </section>
     </div>

@@ -579,7 +579,7 @@ export function RobotShowApp({ demo }: { demo: boolean }) {
       {standby && <RobotStandby program={findProgram('nh-face')!} hello={hello} onHello={() => { helloAt.current = Date.now() }} seen={passer.seen} watching={passer.watching} volume={voiceLevel} autoWake={1000}
         // 앞에 그대로 있던 손님이 깨우면 처음 온 손님처럼 「안녕하세요…」부터 하지 않는다(체험을 했으면 「또 무엇을 봐 드릴까요?」)
         onWake={(same) => { setStandby(false); lastInput.current = Date.now(); if (!same) setVisits(0) }} />}
-      {admin && <BoothAdminDialog screen={screenSettings} design={screenSettings.settings.ui === 'retro' ? 'retro' : 'mac'} onClose={() => setAdmin(false)} standalone extra={{ title: '원격 조종', ...remoteSummary, node: <RemoteAdminPanel /> }} />}
+      {admin && <BoothAdminDialog screen={screenSettings} onClose={() => setAdmin(false)} extra={{ title: '원격 조종', ...remoteSummary, node: <RemoteAdminPanel /> }} />}
       {passerbyParam() === 'debug' && createPortal(<p className="rb-passer-debug">{passer.status}</p>, document.body)}
       {voice.blocked && !standby && <p className="sh-muted">소리 꺼짐 · 화면을 한 번 눌러 주세요</p>}
       {demo && opts.watermark && <BoothWatermark />}

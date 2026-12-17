@@ -25,6 +25,10 @@ export function compareVersion(a: string, b: string): number {
   return 0
 }
 
+/** 자동 업데이트가 처음 들어간 앱 버전 — 그 전(1.0.0, 2026-09 ~ 12-08 설치)은 껐다 켜도 그대로라 설치 파일을 한 번 돌려야 한다 */
+export const needsReinstall = (version: string): boolean => compareVersion(version, '1.1.0') < 0
+export const BOOTH_SETUP_PATH = '/booth-app/ACSCENT-Photobooth-Setup.cmd'
+
 /** 화면 HTML 에서 배포 번호 — 개발 서버처럼 없으면 null */
 export function deployIdOf(html: string): string | null {
   return html.match(/dpl=(dpl_[A-Za-z0-9]+)/)?.[1] ?? null

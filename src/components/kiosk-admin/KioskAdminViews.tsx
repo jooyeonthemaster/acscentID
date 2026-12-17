@@ -12,6 +12,7 @@ import {
 import { UpdateRow } from '@/components/screen/UpdateCheck'
 import type { KioskBridge } from '@/lib/kiosk/kiosk-bridge'
 import { PrintTestRow } from './PrintTest'
+import { AdminTile } from '@/components/device-admin/AdminFrame'
 import '@/app/booth/admin/admin.css'
 import './kiosk-admin-shell.css'
 
@@ -44,6 +45,8 @@ export interface KioskAdminCtx {
   kiosk: KioskBridge | undefined
   /** 윈도우 앱이 아닐 때 홈 아래 줄에 보일 기기 이름(안드로이드 앱 버전) */
   deviceLabel?: string
+  /** 인터넷 없이 연 창 — 인터넷이 필요한 칸은 흐려진다 */
+  offline?: boolean
 }
 
 export function KioskThumb({ info, size = 'md', fallback }: { info: KioskModeInfo; size?: 'sm' | 'md' | 'lg'; /** 그림이 없는 매장 기본에 대신 깔 배경 */ fallback?: string | null }) {
@@ -80,7 +83,7 @@ export function KioskAdminHome({ ctx }: { ctx: KioskAdminCtx }) {
             {ctx.deviceMode ? '이 키오스크만 따로 고른 프로그램 · 앱을 다시 켜도 이 프로그램으로 시작해요' : '매장 기본 — 모든 키오스크가 함께 써요'}
           </p>
           {hasKioskProgramSettings(current) && (
-            <button type="button" className="rt-btn bad-now-settings" onClick={() => ctx.openSettings(current)}>
+            <button type="button" className="rt-btn bad-now-settings" disabled={ctx.offline} onClick={() => ctx.openSettings(current)}>
               <SlidersHorizontal size={18} aria-hidden="true" /> 이 프로그램 설정
             </button>
           )}
@@ -92,38 +95,14 @@ export function KioskAdminHome({ ctx }: { ctx: KioskAdminCtx }) {
         )}
       </section>
       <div className="bad-tiles kad-tiles">
-        <button type="button" className="bad-tile bad-tile--primary kad-tile--wide" onClick={() => ctx.go('programs')}>
-          <LayoutGrid aria-hidden="true" />
-          <b>프로그램 바꾸기</b>
-          <span>{KIOSK_MODE_INFOS.length}종 · 누르면 이 키오스크에서 바로 시작</span>
-        </button>
-        <button type="button" className="bad-tile" data-on={n.active || undefined} onClick={() => ctx.go('break')}>
-          <Megaphone aria-hidden="true" />
-          <b>운영 안내 화면</b>
-          <span>{n.active ? `띄우는 중 · ${n.title}` : '휴식 · 운영 종료 · 재개 시각'}</span>
-        </button>
-        <button type="button" className="bad-tile" onClick={() => ctx.go('look')}>
-          <Type aria-hidden="true" />
-          <b>화면 · 글꼴</b>
-          <span>기본 디자인과 글씨 · 모든 키오스크 공통{storeOnly}</span>
-        </button>
-        <button type="button" className="bad-tile" onClick={() => ctx.go('backgrounds')}>
-          <ImageIcon aria-hidden="true" />
-          <b>평소 배경</b>
-          <span>행사가 없을 때의 배경 · 모든 키오스크 공통</span>
-        </button>
-        <button type="button" className="bad-tile" onClick={() => ctx.go('events')}>
-          <CalendarDays aria-hidden="true" />
-          <b>행사 배경</b>
-          <span>{ctx.liveEvent ? `적용 중 · ${ctx.liveEvent}` : '지금 적용 · 기간 예약'}</span>
-        </button>
+        <AdminTile primary wide blocked={ctx.offline} icon={<LayoutGrid aria-hidden="true" />} title="프로그램 바꾸기" sub={`${KIOSK_MODE_INFOS.length}종 · 누르면 이 키오스크에서 바로 시작`} onClick={() => ctx.go('programs')} />
+        <AdminTile on={n.active} icon={<Megaphone aria-hidden="true" />} title="운영 안내 화면" sub={n.active ? `띄우는 중 · ${n.title}` : '휴식 · 운영 종료 · 재개 시각'} onClick={() => ctx.go('break')} />
+        <AdminTile blocked={ctx.offline} icon={<Type aria-hidden="true" />} title="화면 · 글꼴" sub={`기본 디자인과 글씨 · 모든 키오스크 공통${storeOnly}`} onClick={() => ctx.go('look')} />
+        <AdminTile blocked={ctx.offline} icon={<ImageIcon aria-hidden="true" />} title="평소 배경" sub="행사가 없을 때의 배경 · 모든 키오스크 공통" onClick={() => ctx.go('backgrounds')} />
+        <AdminTile blocked={ctx.offline} icon={<CalendarDays aria-hidden="true" />} title="행사 배경" sub={ctx.liveEvent ? `적용 중 · ${ctx.liveEvent}` : '지금 적용 · 기간 예약'} onClick={() => ctx.go('events')} />
         {/* 안드로이드 앱은 프린터가 없는 기기다 */}
         {!ctx.kiosk?.version.startsWith('android-') && (
-          <button type="button" className="bad-tile kad-tile--wide" onClick={() => ctx.go('samples')}>
-            <Printer aria-hidden="true" />
-            <b>샘플 인쇄</b>
-            <span>새로 만든 영수증 샘플을 이 키오스크 프린터로 바로 뽑아요</span>
-          </button>
+          <AdminTile wide blocked={ctx.offline} icon={<Printer aria-hidden="true" />} title="샘플 인쇄" sub="새로 만든 영수증 샘플을 이 키오스크 프린터로 바로 뽑아요" onClick={() => ctx.go('samples')} />
         )}
       </div>
       {recent.length > 0 && (
@@ -133,7 +112,7 @@ export function KioskAdminHome({ ctx }: { ctx: KioskAdminCtx }) {
             {recent.map((id) => {
               const r = kioskModeInfo(id)
               return (
-                <button key={id} type="button" className="bad-recent-item" disabled={!!ctx.switching} onClick={() => void ctx.switchTo(id)}>
+                <button key={id} type="button" className="bad-recent-item" disabled={!!ctx.switching || ctx.offline} onClick={() => void ctx.switchTo(id)}>
                   <KioskThumb info={r} size="sm" fallback={ctx.storeThumb} />
                   <span><em>{r.wordmark}{r.video ? ' · 영상판' : ''}</em>{r.name}</span>
                 </button>
@@ -143,7 +122,7 @@ export function KioskAdminHome({ ctx }: { ctx: KioskAdminCtx }) {
         </section>
       )}
       <PrintTestRow kiosk={ctx.kiosk} />
-      <UpdateRow fallbackVersion={ctx.deviceLabel} />
+      {!ctx.offline && <UpdateRow fallbackVersion={ctx.deviceLabel} />}
       {ctx.switchError && <p className="bad-error" role="alert">{ctx.switchError}</p>}
     </div>
   )

@@ -21,24 +21,85 @@
       /* 관리자 입구 — 보이지 않는 자리. 손님 화면과 같은 곳: 키오스크는 오른쪽 위를 누르기, 포토부스는 오른쪽 아래를 1.5초 길게 */
       #admin { position: fixed; right: 0; bottom: 0; width: 120px; height: 120px; margin: 0; padding: 0; border: 0; background: transparent; opacity: 0; cursor: default; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       .kiosk #admin { top: 0; bottom: auto; }
-      #scrim { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.7); }
-      .box { width: min(420px, 100%); max-height: 100%; overflow: auto; padding: 24px; border-radius: 16px; background: #fff; color: #111827; }
-      .box h2 { margin: 0; font-size: 24px; font-weight: 800; }
-      .box p { margin-top: 8px; font-size: 16px; color: #4b5563; }
-      .dots { display: flex; justify-content: center; gap: 12px; margin: 18px 0 8px; }
-      .dots i { width: 16px; height: 16px; border: 2px solid #9ca3af; border-radius: 50%; }
-      .dots i.on { border-color: #1d4ed8; background: #1d4ed8; }
-      .box .err { min-height: 24px; margin: 0 0 8px; font-size: 16px; font-weight: 700; color: #b91c1c; }
-      .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-      .pad button, .acts button { min-height: 58px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #111827; font-size: 22px; font-weight: 800; }
-      .pad button:active, .acts button:active { background: #e5e7eb; }
-      .pad button:disabled { opacity: 0.4; }
+      /* 관리자 창 — 웹의 관리자 창과 같은 모양(src/components/device-admin/device-admin.css · admin.css). 인터넷이 없어 그 파일을 못 읽으니 여기 옮겨 적는다: 한쪽을 바꾸면 같이 고칠 것 */
+      #scrim { position: fixed; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 16px 8px; background: rgb(20 25 39 / 46%); color: #202126; color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; text-align: left; -webkit-font-smoothing: antialiased; }
+      #scrim p { color: #53565e; }
+      .win { display: flex; flex-direction: column; max-height: 100%; border-radius: 22px; background: #fafafb; box-shadow: 0 24px 70px -22px rgb(20 27 48 / 30%), 0 2px 8px rgb(20 27 48 / 8%), 0 0 0 1px rgb(60 66 82 / 10%); overflow: hidden; }
+      #pin { width: min(420px, 100%); }
+      #home { width: min(1200px, 100%); height: min(920px, 100%); }
+      .kiosk #home { width: min(544px, 100%); height: min(1000px, 100%); }
+      .bar { flex: none; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 2px 4px 2px 16px; background: #f0f1f4; border-bottom: 1px solid rgb(42 48 64 / 10%); color: #494c55; font-size: 15px; font-weight: 600; letter-spacing: 0.025em; }
+      .bar::before { content: ''; width: 58px; height: 14px; flex: none; background: radial-gradient(circle at 7px 7px, #ff6058 0 5px, #db4844 5px 6px, transparent 6px), radial-gradient(circle at 27px 7px, #febc2e 0 5px, #d9a02b 5px 6px, transparent 6px), radial-gradient(circle at 47px 7px, #28c840 0 5px, #24a436 5px 6px, transparent 6px); }
+      .bar span { flex: 1; }
+      .bar button { width: 48px; height: 48px; border: 0; border-radius: 50%; background: transparent; color: #494c55; font-size: 18px; }
+      .bar button:active { background: #e2e5eb; }
+      .body { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 24px; overflow-y: auto; }
+      .kiosk #home .body { padding: 14px 14px 12px; }
+      #pin .body { padding: 20px 20px 22px; text-align: center; }
+      .btn { min-height: 52px; padding: 8px 18px; border: 1px solid #d5d8e0; border-radius: 12px; background: #fff; color: #202126; font-size: 19px; font-weight: 600; box-shadow: 0 1px 2px rgb(20 25 40 / 7%); }
+      .btn:active:not(:disabled) { background: #e9edf3; box-shadow: none; }
+      .nav .btn { display: inline-flex; align-items: center; gap: 6px; }
+      .bar button { display: grid; place-items: center; }
+      .btn.blue { border-color: #1468c5; background: linear-gradient(#267fde, #0964c7); color: #fff; }
+      .btn.red { color: #b3261e; }
+      .btn:disabled { opacity: 0.45; cursor: default; }
+      #pin h2 { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.3; letter-spacing: -0.025em; }
+      #pin p { margin: 6px 0 0; font-size: 16px; line-height: 1.4; }
+      .dots { display: flex; justify-content: center; gap: 16px; margin: 18px 0 0; }
+      .dots i { width: 18px; height: 18px; border: 2px solid #b7bcc7; border-radius: 50%; }
+      .dots i.on { border-color: #0964c7; background: #0964c7; }
+      #pin .err { min-height: 22px; margin: 12px 0; font-weight: 600; color: #b3261e; }
+      .pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+      .pad .btn { min-height: 68px; padding: 0; font-size: 26px; }
       .pad .word { font-size: 18px; }
-      .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
-      .acts button { font-size: 19px; }
+      @media (max-height: 640px) { .pad .btn { min-height: 56px; } .dots { margin-top: 12px; } #pin .err { margin: 8px 0; } }
+      .nav { display: flex; align-items: center; gap: 12px; margin: -4px 0 14px; }
+      .nav h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.025em; }
+      .nav small { flex: 1; color: #646770; font-size: 16px; }
+      .note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 10px 12px 10px 16px; border: 1px solid #e7c672; border-radius: 12px; background: #fff6dc; color: #5a3b00; font-size: 16px; line-height: 1.45; }
+      .note b { margin-right: 10px; font-weight: 800; }
+      .note .btn { flex: none; min-height: 48px; padding: 6px 16px; font-size: 17px; }
+      .grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 18px 20px; }
+      .now { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #ced1d8; border-radius: 14px; background: #f0f1f4; overflow: hidden; }
+      .now em { color: #646770; font-size: 15px; font-style: normal; font-weight: 700; }
+      .now div { display: grid; place-items: center; aspect-ratio: 16 / 9; min-height: 0; flex: 0 1 auto; border-radius: 10px; background: #3a3f4b; color: #fff; font-size: 28px; font-weight: 900; text-align: center; }
+      .now b { font-size: 28px; font-weight: 800; line-height: 1.25; }
+      .now p { font-size: 16px; overflow-wrap: anywhere; }
+      .tiles { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 14px; min-height: 0; }
+      .tile { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-height: 0; padding: 18px; border: 1px solid #ced1d8; border-radius: 14px; background: #fff; opacity: 0.45; }
+      .tile svg { margin-bottom: auto; color: #0964c7; }
+      .tile.blue svg { color: rgb(255 255 255 / 92%); }
+      .tile b { font-size: 25px; font-weight: 800; }
+      .tile span { font-size: 15px; line-height: 1.45; color: #53565e; }
+      .tile.blue { border-color: #1468c5; background: linear-gradient(#267fde, #0964c7); color: #fff; }
+      .tile.blue span { color: rgb(255 255 255 / 92%); }
+      .tile.wide { grid-column: 1 / -1; }
+      .kiosk .nav { gap: 8px; margin: 0 0 12px; }
+      .kiosk .nav h2 { font-size: 20px; }
+      .kiosk .nav small { font-size: 13px; }
+      .kiosk .nav .btn { min-height: 48px; padding: 6px 12px; font-size: 16px; }
+      .kiosk .note { font-size: 15px; }
+      .kiosk .note b { display: block; }
+      .kiosk .grid { display: flex; flex-direction: column; gap: 12px; }
+      .kiosk .now { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-content: center; gap: 6px 14px; padding: 12px; flex: none; }
+      .kiosk .now div { grid-row: 1 / span 3; aspect-ratio: 3 / 4; font-size: 18px; }
+      .kiosk .now em { align-self: end; font-size: 13px; }
+      .kiosk .now b { font-size: 22px; }
+      .kiosk .now p { font-size: 14px; }
+      .kiosk .tiles { grid-auto-rows: auto; gap: 10px; }
+      .kiosk .tile { min-height: 96px; padding: 14px; gap: 4px; }
+      .kiosk .tile b { font-size: 19px; }
+      .kiosk .tile span { font-size: 13px; }
+      /* 앱 종료 확인 — src/components/screen/quit-confirm.css */
+      #quit { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: rgb(20 25 39 / 46%); }
+      .ask { width: min(440px, 100%); padding: 28px 24px 22px; border-radius: 22px; background: #fff; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.4); text-align: center; }
+      .ask h2 { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.35; }
+      .ask p { margin-top: 10px; font-size: 16px; line-height: 1.55; }
+      .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
+      .acts button { min-height: 60px; border: 1px solid #d5d8e0; border-radius: 12px; background: #fff; color: #202126; font-size: 19px; font-weight: 800; }
       .acts .danger { border-color: #dc2626; background: #dc2626; color: #fff; }
-      .acts .danger:active { background: #b91c1c; }
       .acts button:disabled { opacity: 0.6; }
+      @media (max-height: 760px) { .tile { position: relative; padding: 10px 16px; gap: 2px; overflow: hidden; } .tile svg { position: absolute; top: 12px; right: 14px; width: 28px; height: 28px; } .tile b { font-size: 23px; } .tile span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } }
     </style>
   </head>
   <body>
@@ -50,19 +111,39 @@
     <button type="button" id="admin" tabindex="-1" aria-label="관리자"></button>
 
     <div id="scrim" hidden>
-      <div class="box" id="pin" role="dialog" aria-modal="true" aria-labelledby="pin-t" hidden>
-        <h2 id="pin-t">관리자 비밀번호</h2>
-        <p>앱을 종료하려면 6자리를 눌러 주세요</p>
-        <div class="dots" id="dots" role="img"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <p class="err" id="err" role="alert"></p>
-        <div class="pad" id="pad"></div>
+      <div class="win" id="pin" role="dialog" aria-modal="true" aria-labelledby="pin-t" hidden>
+        <div class="bar"><span data-title></span><button type="button" data-close data-icon="x" aria-label="닫기"></button></div>
+        <div class="body">
+          <h2 id="pin-t">관리자 비밀번호</h2>
+          <p>6자리를 눌러 주세요</p>
+          <div class="dots" id="dots" role="img"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <p class="err" id="err" role="alert"></p>
+          <div class="pad" id="pad"></div>
+        </div>
       </div>
-      <div class="box" id="quit" role="alertdialog" aria-modal="true" aria-labelledby="quit-t" hidden>
-        <h2 id="quit-t">앱을 종료할까요?</h2>
-        <p>윈도우 바탕화면으로 나갑니다. 인터넷을 연결한 뒤 바탕화면의 바로가기로 다시 켜 주세요.</p>
-        <div class="acts">
-          <button type="button" id="no">취소</button>
-          <button type="button" id="yes" class="danger">앱 종료</button>
+      <div class="win" id="home" role="dialog" aria-modal="true" aria-labelledby="home-t" hidden>
+        <div class="bar"><span data-title></span><button type="button" data-close data-icon="x" aria-label="닫기"></button></div>
+        <div class="body">
+          <div class="nav">
+            <h2 id="home-t">관리자 홈</h2><small id="ver"></small>
+            <button type="button" class="btn red" id="ask-quit" data-icon="power">앱 종료</button>
+            <button type="button" class="btn blue" data-close data-icon="x">손님 화면으로</button>
+          </div>
+          <div class="note"><span><b>인터넷이 끊겨 있어요</b>흐린 칸은 인터넷이 연결되면 쓸 수 있어요.</span><button type="button" class="btn" id="again">다시 연결</button></div>
+          <div class="grid">
+            <section class="now"><em id="now-k"></em><div>연결 안 됨</div><b>인터넷 연결을 확인해 주세요</b><p id="now-d"></p></section>
+            <section class="tiles" id="tiles"></section>
+          </div>
+        </div>
+      </div>
+      <div id="quit" hidden>
+        <div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="quit-t">
+          <h2 id="quit-t">앱을 종료할까요?</h2>
+          <p>종료하면 손님이 이용할 수 없어요. 다시 켜려면 바탕화면의 바로가기를 눌러 주세요.</p>
+          <div class="acts">
+            <button type="button" id="no">취소</button>
+            <button type="button" id="yes" class="danger">앱 종료</button>
+          </div>
         </div>
       </div>
     </div>
@@ -109,15 +190,17 @@
       }
       function show(id) {
         $('scrim').hidden = false
+        // 종료 확인은 홈 위에 겹쳐 뜬다(비밀번호를 모르는 기기는 종료 확인만)
         $('pin').hidden = id !== 'pin'
+        $('home').hidden = id !== 'home' && !(id === 'quit' && !$('home').hidden)
         $('quit').hidden = id !== 'quit'
-        ;(id === 'pin' ? $('pad').firstChild : $('no')).focus()
+        ;(id === 'pin' ? $('pad').firstChild : id === 'home' ? $('again') : $('no')).focus()
       }
       function close() {
         clearTimeout(idle)
         pin = ''
         $('err').textContent = ''
-        $('scrim').hidden = true
+        $('scrim').hidden = $('home').hidden = true
         document.activeElement?.blur()
         shell.offlineHold(false)
       }
@@ -134,7 +217,7 @@
         busy = false
         pin = ''
         if ($('scrim').hidden) return
-        if (r.ok) show('quit')
+        if (r.ok) show('home')
         else if (r.waitSec) lock(r.waitSec)
         else $('err').textContent = '비밀번호가 올바르지 않아요'
         draw()
@@ -144,7 +227,7 @@
         b.type = 'button'
         b.dataset.key = key
         b.textContent = key === 'close' ? '닫기' : key === 'back' ? '지우기' : key
-        if (key.length > 1) b.className = 'word'
+        b.className = key.length > 1 ? 'btn word' : 'btn'
         b.onclick = () => press(key)
         $('pad').append(b)
       }
@@ -152,6 +235,36 @@
       if (!shell || !shell.checkPin) $('admin').hidden = true
       const isKiosk = q.get('kiosk') === '1'
       document.body.classList.toggle('kiosk', isKiosk)
+      // 아이콘(lucide) — 웹 관리자 창과 같은 그림
+      const ICONS = {
+        program: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+        folder: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+        notice: '<path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/>',
+        settings: '<path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+        font: '<path d="M12 4v16"/><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M9 20h6"/>',
+        image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+        calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>',
+        printer: '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+        power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
+        x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+      }
+      const icon = (name, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
+      for (const el of document.querySelectorAll('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon, 20))
+      // 홈 — 웹 관리자 홈과 같은 자리 · 같은 이름. 여기서는 웹이 없어 모두 흐린 채로 보인다
+      for (const el of document.querySelectorAll('[data-title]')) el.textContent = isKiosk ? '키오스크 관리자' : '포토부스 관리자'
+      $('now-k').textContent = isKiosk ? '지금 이 키오스크' : '지금 이 부스'
+      $('now-d').textContent = [q.get('url'), q.get('reason')].filter(Boolean).join(' · ')
+      for (const [name, glyph, cls] of isKiosk
+        ? [['프로그램 바꾸기', 'program', 'blue wide'], ['운영 안내 화면', 'notice'], ['화면 · 글꼴', 'font'], ['평소 배경', 'image'], ['행사 배경', 'calendar'], ['샘플 인쇄', 'printer', 'wide']]
+        : [['프로그램 바꾸기', 'program', 'blue'], ['내 묶음', 'folder'], ['운영 안내 화면', 'notice'], ['이 기기 설정', 'settings'], ['샘플 인쇄', 'printer', 'wide']]) {
+        const tile = document.createElement('div')
+        tile.className = `tile ${cls || ''}`
+        tile.setAttribute('aria-disabled', 'true')
+        tile.innerHTML = icon(glyph, isKiosk ? 28 : 34)
+        tile.append(Object.assign(document.createElement('b'), { textContent: name }), Object.assign(document.createElement('span'), { textContent: '인터넷이 연결되면 쓸 수 있어요' }))
+        $('tiles').append(tile)
+      }
+      shell?.info?.().then((info) => { $('ver').textContent = info?.version ? `앱 ${info.version}` : '' }).catch(() => {})
       async function openAdmin() {
         clearTimeout(hold)
         touch()
@@ -170,14 +283,27 @@
       $('admin').onpointerup = $('admin').onpointercancel = () => clearTimeout(hold)
       $('admin').oncontextmenu = (e) => e.preventDefault()
       $('admin').onclick = () => { if (isKiosk && $('scrim').hidden) openAdmin() }
-      $('no').onclick = close
+      $('ask-quit').onclick = () => { touch(); show('quit') }
+      $('no').onclick = () => { if ($('home').hidden) close(); else { touch(); show('home') } }
+      for (const b of document.querySelectorAll('[data-close]')) b.onclick = close
+      // 연결되면 창을 닫고 손님 화면으로 넘어간다
+      $('again').onclick = async () => {
+        const b = $('again')
+        touch()
+        b.disabled = true
+        b.textContent = '확인하는 중…'
+        const r = await shell.offlineRetry().catch(() => null)
+        if (r?.ok) { close(); void shell.offlineRetry(); return }
+        b.textContent = '아직 안 돼요'
+        setTimeout(() => { b.disabled = false; b.textContent = '다시 연결' }, 2000)
+      }
       $('yes').onclick = () => { $('yes').disabled = true; $('yes').textContent = '종료하는 중…'; shell.quit() }
-      $('scrim').onpointerdown = (e) => { if (e.target === $('scrim')) close() }
+      $('scrim').onpointerdown = (e) => { if (e.target === $('scrim')) close(); else if (e.target === $('quit')) $('no').click(); else touch() }
       addEventListener('keydown', (e) => {
         if ($('scrim').hidden) return
-        if (e.key === 'Escape') return close()
+        if (e.key === 'Escape') return $('quit').hidden ? close() : $('no').click()
         if (e.key === 'Tab') {
-          const items = [...$('scrim').querySelectorAll('button')].filter((b) => b.offsetParent && !b.disabled)
+          const items = [...($('quit').hidden ? $('scrim') : $('quit')).querySelectorAll('button')].filter((b) => b.offsetParent && !b.disabled)
           const at = items.indexOf(document.activeElement)
           e.preventDefault()
           items[(at + (e.shiftKey ? -1 : 1) + items.length) % items.length]?.focus()

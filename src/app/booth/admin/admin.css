@@ -432,7 +432,6 @@ textarea.bad-input { line-height: 1.5; }
   border: 2px solid var(--rt-edge);
 }
 .bad-frames-grid button[aria-pressed='true'] i { background: var(--rt-blue-600); }
-.bad-exit { margin: -6px 0 10px; font-size: 15px; color: var(--rt-danger); }
 .bad-now-settings { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; font-size: 18px; }
 .bad-badge--set { color: #173a8a; background: #dbe7ff; border: 1px solid var(--rt-blue-600); }
 .bad-psettings--one { flex: 1; min-height: 0; overflow-y: auto; max-width: 720px; }

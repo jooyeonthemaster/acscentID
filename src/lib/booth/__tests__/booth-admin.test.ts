@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { readDeviceBoothMode, readDeviceBoothToken, takeShellStartMode } from '../device-mode'
 import { BOOTH_MODES, BOOTH_MODE_IDS } from '../modes'
 import { MODE_GROUPS, MODE_INFOS } from '../../../app/booth/admin/mode-info'
+import { needsReinstall } from '../../device-update'
 
 test('묶음: 없어진 모드 · 겹친 모드 · 빈 이름 · 이상한 id 를 뺀다', () => {
   const out = cleanFolders([
@@ -129,4 +130,8 @@ test('설치 때 고른 시작 프로그램은 고를 때마다 한 번만 — �
     takeShellStartMode()
     assert.equal(readDeviceBoothMode(), 'housing-2046')
   } finally { delete g.window; delete g.localStorage }
+})
+
+test('자동 업데이트가 없는 옛 앱(1.1.0 전)만 다시 설치를 안내한다', () => {
+  assert.deepEqual(['1.0.0', '1.1.0', '1.1.9', '1.2.6'].map(needsReinstall), [true, false, false, false])
 })

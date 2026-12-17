@@ -1,5 +1,5 @@
 /* 키오스크 관리자 창 틀(2026-12-13) — 포토부스 관리자 창(src/app/booth/admin/admin.css · BoothAdminDialog)과 같은 모양.
-   창은 RetroWindow(.rt rt--kiosk), 색 · 단추는 --rt-* · rt-btn, 홈 · 카드 · 아래 줄은 포토부스의 bad-* 를 그대로 쓴다.
+   바깥 바탕 · 창 · 비밀번호는 포토부스와 같이 쓰는 src/components/device-admin, 색 · 단추는 --rt-* · rt-btn, 홈 · 카드 · 아래 줄은 포토부스의 bad-* 를 그대로 쓴다.
    여기서는 세로 화면(CSS 폭 560px, 실기 1080×1920 · 셸 zoom≈1.93)에 맞춰 배치 · 글자 크기만 고친다.
    화면 · 글꼴 · 배경 · 행사 · 운영 안내는 예전 화면(.kadm-*)을 .kadm--embed 안에 그대로 싣는다 — 색만 이 틀에 맞춘다. */
 
@@ -7,51 +7,6 @@
 .kadm-hotspot { position: fixed; top: 0; right: 0; z-index: 2147483100; width: 96px; height: 36px; margin: 0; padding: 0; border: 0; background: transparent; opacity: 0; cursor: default; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 /* 체험 모드는 「처음으로」 단추가 위쪽(22px~)에 있어 조금 낮게 */
 body:has(.kx-root) .kadm-hotspot { height: 30px; }
-
-/* ── 바깥(어두운 바탕) · 창 ── */
-.kadm2 {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  place-items: center;
-  padding: 12px 8px;
-  background: rgba(34, 44, 102, 0.42);
-  text-align: left;
-  word-break: keep-all;
-  user-select: none;
-  -webkit-user-select: none;
-  animation: kadm2-in 0.16s ease-out both;
-}
-@keyframes kadm2-in {
-  from { opacity: 0; }
-}
-.kadm2-dialog {
-  position: relative;
-  display: flex;
-  width: min(544px, 100%);
-  height: min(1000px, 100%);
-  outline: none;
-}
-.kadm2-dialog[data-small] {
-  width: min(460px, 100%);
-  height: auto;
-  max-height: 100%;
-}
-.kadm2-dialog > .rt-win {
-  width: 100%;
-  max-height: 100%;
-}
-.rt .kadm2-body {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 14px 14px 12px;
-  overflow: hidden;
-}
-.kadm2 button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
 /* ── 위 줄(돌아가기 · 제목 · 종료 · 손님 화면으로) — 포토부스 .bad-nav 를 좁은 폭에 ── */
 .kadm2 .bad-nav { gap: 8px; margin: 0 0 12px; flex-wrap: wrap; }
@@ -66,15 +21,6 @@ body:has(.kx-root) .kadm-hotspot { height: 30px; }
   -webkit-overflow-scrolling: touch;
   margin: 0 -6px;
   padding: 0 6px 4px;
-}
-.kadm2-flash {
-  margin: 0 0 10px;
-  padding: 8px 12px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #0d4a2c;
-  background: #dcf6e8;
-  border: 1px solid #2f9a66;
 }
 
 /* ── 견본 그림 — 키오스크 프로그램 그림은 세로(600×1067)라 위쪽을 보인다 ── */
@@ -186,21 +132,6 @@ body:has(.kx-root) .kadm-hotspot { height: 30px; }
 .kadm2 .kad-program-head b { display: block; font-size: 19px; font-weight: 800; }
 .kadm2 .kad-program-head span { font-size: 13px; color: var(--rt-ink-faint); }
 
-/* ── 인증(PIN) — 포토부스 키패드와 같은 모양 ── */
-.kadm2 .kad-pin { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 4px 4px 2px; text-align: center; }
-.kadm2 .kad-pin h2 { margin: 0; font-size: 22px; font-weight: 800; color: var(--rt-ink); }
-.kadm2 .kad-pin-sub { margin: 0; font-size: 15px; line-height: 1.5; color: var(--rt-ink-soft); }
-.kadm2 .kad-pin-dots.rt-field { justify-content: center; gap: 16px; min-height: 64px; }
-.kadm2 .kad-pin-dots i { width: 20px; height: 20px; border: 2px solid var(--rt-lo-2, #7884c4); }
-.kadm2 .kad-pin-dots i[data-filled] { background: var(--rt-blue-600); border-color: var(--rt-blue-700); }
-.kadm2 .kad-pin-status { min-height: 46px; display: grid; place-items: center; font-size: 15px; line-height: 1.45; }
-.kadm2 .kad-pin-status b { display: block; color: var(--rt-danger); }
-.kadm2 .kad-pin-status span { color: var(--rt-ink-soft); }
-.kadm2 .kad-pin-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.kadm2 .kad-pin-pad .rt-btn { min-height: 64px; font-size: 24px; }
-.kadm2 .kad-pin-pad .rt-btn[data-action] { font-size: 17px; }
-.kadm2 .kad-pin > .rt-btn { margin-top: 4px; }
-
 /* 인증 시간이 끝남 · 인터넷 없이 연 창 */
 .kadm2 .kad-expired { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 12px; text-align: center; }
 .kadm2 .kad-expired svg { color: var(--rt-blue-600); }
@@ -233,7 +164,3 @@ body:has(.kx-root) .kadm-hotspot { height: 30px; }
 .kadm2 :is(.kadm-modal-scrim, .kadm-zoom) { position: fixed; z-index: 1010; }
 /* 화면 제목은 위 줄에 있다 — 안쪽 제목은 작게 */
 .kadm2 .kadm--embed .kadm-h1 { font-size: 21px; }
-/* 레트로 창 안에서는 예전 화면의 둥근 모서리를 각지게(포토부스 레트로 창과 같게) — 동그라미(선택 점 · 체크 · 스위치)는 그대로 */
-.kadm2[data-ui='retro'] .kadm--embed *:not(.kadm-radio, .kadm-radio *, .kadm-check, .kadm-spin, .kadm-switch > i, .kadm-hint > svg, .kadm-empty--page > i, .kadm-event-images button > i, .kadm-pin-dots > i) {
-  border-radius: 2px;
-}
