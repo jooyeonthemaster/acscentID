@@ -70,8 +70,9 @@ import { ColorShareSheet } from '../pc/ColorShareSheet'
 import { drawColorCard } from '../pc/color-card'
 import { drawFgColorCard } from '../pc/fg-color-card'
 import { fgWithPrintQr } from '@/lib/funground/fg-card'
+import { fgDslrStill, isFgDslrStream, openFgDslrStream } from '@/lib/funground/dslr-feed'
 import { fgOutfitShownFor } from '@/lib/funground/color-outfit'
-import { FgPrintOverlayLazy, fgBlobToDataUrl } from '@/components/funground/FgResultSheet'
+import { FgPrintOverlayLazy, fgBlobToDataUrl, type FgSheetMode } from '@/components/funground/FgResultSheet'
 import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
 import { FG_MIN_LOADING_MS, isFungroundSite } from '@/lib/funground/demo'
 import '../pc/color-pc.css'
@@ -311,6 +312,8 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
   useEffect(() => { if (pc) setGarmentDownloadFast(true) }, [pc])
   /** 노트북 — 결과 [휴대폰으로 받기] 창 */
   const [sharing, setSharing] = useState(false)
+  /** 펀그라운드 — 같은 창을 인쇄로 열었나 휴대폰 받기로 열었나(제목 · 안내가 다르다) */
+  const [fgSheetMode, setFgSheetMode] = useState<FgSheetMode>('print')
   /** 프린터 없는 기기(안드로이드 키오스크 앱) — 영수증 원판을 올린 휴대폰 QR. 한 손님에 한 번 올리고, 영수증을 다시 열면 그 QR 을 그대로 쓴다 */
   const [receiptQr, setReceiptQr] = useState<{ state: 'uploading' | 'ready' | 'failed'; qr?: string; url?: string; expiresAt?: number } | null>(null)
   const receiptQrRef = useRef(receiptQr)
@@ -510,6 +513,7 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
     receiptOpen,
     qrWaiting: step === 'capture' && photoSource === 'qr',
     analyzeFailed: analyzeError !== null,
+    funground: isFungroundSite(),
   })
   // 하린 루트는 대사가 저절로 넘어가 터치 없이 몇 장면이 흐른다 — 안내창까지 2분(더 긴 규칙 · QR 대기 등은 그대로)
   const idleSilent = harinRoute && idleWin ? Math.max(idleWin.silent, HARIN_IDLE_SILENT_S) : idleWin?.silent ?? 0
@@ -560,7 +564,8 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
       try {
         const hasLive = streamRef.current?.getVideoTracks().some((t) => t.readyState === 'live')
         if (!hasLive) {
-          const stream = await navigator.mediaDevices.getUserMedia({
+          // 펀그라운드 설치 기기(주소 camera=dslr)만 캐논 카메라 먼저 — 그 밖에는 늘 null
+          const stream = await openFgDslrStream() ?? await navigator.mediaDevices.getUserMedia({
             video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } },
             audio: false,
           })
@@ -599,17 +604,31 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
     }
   }, [step, photo, photoSource])
 
-  const capturePhoto = useCallback(() => {
+  /** 캐논 원본을 기다리는 차례 — 촬영 단계를 떠나면 올려서 늦게 온 사진을 버린다 */
+  const stillRun = useRef(0)
+  useEffect(() => () => { stillRun.current += 1 }, [step, photoSource])
+  const capturePhoto = useCallback((still?: ImageBitmap | 'live') => {
     const video = videoRef.current
-    if (!video || video.videoWidth === 0) {
+    if (!still && isFgDslrStream(streamRef.current)) {
+      // 셔터를 눌러 원본을 받는다(약 4초, 그동안 카운트 1 에 머물러 단추가 잠김). 못 받으면 보이던 라이브뷰로
+      const mine = stillRun.current
+      setCountdown(1)
+      void fgDslrStill().catch((e) => { console.error('[kiosk] 카메라 원본을 받지 못했습니다 — 미리보기로 대신합니다:', e); return 'live' as const }).then((made) => {
+        if (stillRun.current === mine) shootRef.current(made)
+        if (made !== 'live') made.close()
+      })
+      return
+    }
+    const source = still instanceof ImageBitmap ? still : video
+    if (!source || !video || (source === video && video.videoWidth === 0)) {
       // 스트림이 아직 준비 전 — countdown을 고착시키지 않고 재시도 안내
       setCountdown(null)
       showToast(t.toastCamNotReady)
       return
     }
     // 미리보기(3:4 cover)와 동일한 중앙 크롭 + 좌우반전, 최대 720x960 JPEG
-    const vw = video.videoWidth
-    const vh = video.videoHeight
+    const vw = source instanceof ImageBitmap ? source.width : video.videoWidth
+    const vh = source instanceof ImageBitmap ? source.height : video.videoHeight
     const targetRatio = 3 / 4
     let cw = vw
     let ch = vh
@@ -625,10 +644,12 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
     const ctx = canvas.getContext('2d')!
     ctx.translate(outW, 0)
     ctx.scale(-1, 1)
-    ctx.drawImage(video, sx, sy, cw, ch, 0, 0, outW, outH)
+    ctx.drawImage(source, sx, sy, cw, ch, 0, 0, outW, outH)
     setPhoto(canvas.toDataURL('image/jpeg', 0.8))
     setCountdown(null)
   }, [showToast, t])
+  const shootRef = useRef(capturePhoto)
+  useEffect(() => { shootRef.current = capturePhoto }, [capturePhoto])
 
   const startCountdown = useCallback(() => {
     if (countdownTimer.current) window.clearInterval(countdownTimer.current)
@@ -1912,6 +1933,7 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
             gender={gender}
             onGender={setGender}
             onOpenKeyboard={() => setOskOpen(true)}
+            noName={isFungroundSite()}
             nameField={pc ? (
               // 노트북 — 자판으로 바로 친다(한글 입력기 그대로). Enter 는 성별을 골랐으면 다음으로
               <input
@@ -2330,8 +2352,8 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
               {pc && isColorResult(result) && chapterIdx === chapters.length - 1 && isFungroundSite() ? (
                 // 펀그라운드 — 6종 같은 자리 · 같은 단추 둘(2026-12-08 사용자 지시): 검정 「인쇄하기」 · 흰 「QR로 받기」, 둘 다 같은 미리보기 · QR 창. 처음으로는 위 막대에
                 <div className="ksk-actions fg-take">
-                  <button className="ksk-btn ksk-btn-primary" onClick={() => setSharing(true)}>인쇄하기</button>
-                  <button className="ksk-btn" onClick={() => setSharing(true)}>QR로 받기</button>
+                  <button className="ksk-btn ksk-btn-primary" onClick={() => { setFgSheetMode('print'); setSharing(true) }}>인쇄하기</button>
+                  <button className="ksk-btn" onClick={() => { setFgSheetMode('qr'); setSharing(true) }}>QR로 받기</button>
                 </div>
               ) : (
               <div className="ksk-actions" style={{ paddingBottom: 6 }}>
@@ -2419,14 +2441,14 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
       {/* 펀그라운드 — 6종 같은 인쇄 미리보기 · QR 창(FgResultSheet, 2026-12-08 UX 점검 #5) */}
       {pc && sharing && result && isColorResult(result) && isFungroundSite() && (
         <FgPrintOverlayLazy
-          program="color"
+          program="color" mode={fgSheetMode}
           cacheKey={`color|${result.colorDiagnosis.typeId}|${result.colorDiagnosis.title}|${photo?.length ?? 0}|${photo?.slice(-40) ?? ''}|${fgOutfitShownFor(photo) ?? ''}`}
           make={async () => {
             const sticker = await fgStickerWithin(photo, 'ai')
             // 카드 사진 칸 — 결과 화면에 보인 옷 입힌 사진(2026-12-08 사용자 지시). 없으면 찍은 사진
             const cardPhoto = fgOutfitShownFor(photo) ?? photo
             const draw = async () => fgBlobToDataUrl(await drawFgColorCard({ result, px, photo: cardPhoto, sticker }))
-            return { image: await draw(), label: px.color.receipt.title, fileName: 'funground-personal-color', printer: 'photo', withQr: (url) => fgWithPrintQr(url, draw) }
+            return { image: await draw(), label: '퍼스널 컬러 카드', fileName: 'funground-personal-color', printer: 'photo', withQr: (url) => fgWithPrintQr(url, draw) }
           }}
           onClose={() => setSharing(false)}
         />

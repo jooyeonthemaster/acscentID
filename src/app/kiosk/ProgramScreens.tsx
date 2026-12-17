@@ -97,7 +97,7 @@ export function ProgramTopBar({ brand, langMenu, progress }: { brand: string; la
 
 // ───────────────────────── 고객 정보 ─────────────────────────
 
-export function ProgramInfoStep({ theme, t, ui, eyebrow, name, gender, onGender, onOpenKeyboard, keyboard, nameField, onHome, onNext }: {
+export function ProgramInfoStep({ theme, t, ui, eyebrow, name, gender, onGender, onOpenKeyboard, keyboard, nameField, noName = false, onHome, onNext }: {
   theme: KioskProgramTheme
   t: KioskText
   ui: ProgramUiText
@@ -111,6 +111,8 @@ export function ProgramInfoStep({ theme, t, ui, eyebrow, name, gender, onGender,
   keyboard: ReactNode | null
   /** 노트북 가로 화면 — 터치 키보드 대신 실제 입력 칸(노트북 자판·한글 입력기로 친다) */
   nameField?: ReactNode
+  /** 이름을 묻지 않는다 — 펀그라운드 별내(자판이 없는 벽걸이 터치 화면, 2026-12-17 사용자 결정). 성별만 고른다 */
+  noName?: boolean
   onHome: () => void
   onNext: () => void
 }) {
@@ -119,17 +121,17 @@ export function ProgramInfoStep({ theme, t, ui, eyebrow, name, gender, onGender,
   return (
     <div className="ksk-body pg-body pg-info" data-typing={typing || undefined}>
       {!color && eyebrow && <p className="pg-eyebrow">{eyebrow}</p>}
-      <h1 className="pg-title" data-center={color || undefined}>{color && typing ? ui.color.typingTitle : t.infoTitleSelf}</h1>
-      <p className="pg-desc" data-center={color || undefined}>{color ? (typing ? ui.color.typingDesc : ui.color.infoDesc) : t.infoDesc}</p>
+      <h1 className="pg-title" data-center={color || undefined}>{noName ? '성별을 골라 주세요' : color && typing ? ui.color.typingTitle : t.infoTitleSelf}</h1>
+      <p className="pg-desc" data-center={color || undefined}>{noName ? '나에게 어울리는 색을 찾을 때 참고해요' : color ? (typing ? ui.color.typingDesc : ui.color.infoDesc) : t.infoDesc}</p>
       <div className={color ? 'pg-card pg-info-card' : 'pg-info-card'}>
-        <p className="pg-label">{color ? ui.color.nameLabel : t.nameLabel} <em>{t.nameOptional}</em></p>
-        {nameField ?? (
+        {!noName && <p className="pg-label">{color ? ui.color.nameLabel : t.nameLabel} <em>{t.nameOptional}</em></p>}
+        {!noName && (nameField ?? (
           <button type="button" className="pg-input" data-empty={!name || undefined} data-active={typing || undefined} onClick={onOpenKeyboard}>
             <span>{name || t.namePlaceholder}</span>
             {color && !typing && <Pencil size={22} strokeWidth={1.6} aria-hidden="true" />}
           </button>
-        )}
-        <p className="pg-label">{color ? ui.color.genderLabel : t.genderLabel}</p>
+        ))}
+        {!noName && <p className="pg-label">{color ? ui.color.genderLabel : t.genderLabel}</p>}
         <div className="pg-choices">
           {GENDER_OPTIONS.map((g) => (
             <button key={g.key} type="button" className="pg-choice" data-on={gender === g.key || undefined} aria-pressed={gender === g.key} onClick={() => onGender(g.key)}>

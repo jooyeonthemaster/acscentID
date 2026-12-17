@@ -248,3 +248,17 @@
 .fgsj-rphoto > .fgsj-rtag { z-index: 3; }
 @keyframes fgsj-look-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fgsj-look-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+
+/* ── UX 점검 2차(2026-12-17) ──
+   #14 아직 안 고른 휠 — 강조색 띠 없이 흐린 글자만. #16 미리 쓴 풀이 안내는 검정. #15 결과 글자는 모두 24px 이상 */
+.fgsj-wheel[data-empty] .fgsj-wheel-band { background: #ececec; }
+.fgsj-datehint { margin: 0; color: #111111; font: 700 26px/1.35 var(--fge-text); letter-spacing: -0.02em; word-break: keep-all; }
+.fgsj-fun[data-notice] { color: #111111; font-weight: 800; }
+.fg-stage[data-fgv] .fgsj-scroll .fgsj-h2 > small { font-size: 24px; }
+.fg-stage[data-fgv] .fgsj-pillar-label { font-size: 24px; }
+.fg-stage[data-fgv] .fgsj-glyph > i { font-size: 24px; letter-spacing: -0.04em; }
+.fg-stage[data-fgv] .fgsj-glyph--none { font-size: 24px; }
+.fg-stage[data-fgv] .fgsj-bar-name { font-size: 24px; }
+.fg-stage[data-fgv] .fgsj-bar-pct { font-size: 24px; }
+.fg-stage[data-fgv] .fgsj-bars > li { grid-template-columns: 104px minmax(0, 1fr) 64px; }
+.fg-stage[data-fgv] .fgsj-lucky small, .fg-stage[data-fgv] .fgsj-lucky b { font-size: 24px; }

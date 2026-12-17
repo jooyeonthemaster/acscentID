@@ -31,5 +31,11 @@ export interface BoothShell {
 
 export function getBoothShell(): BoothShell | null {
   if (typeof window === 'undefined') return null
-  return (window as unknown as { boothShell?: BoothShell }).boothShell ?? null
+  const own = (window as unknown as { boothShell?: BoothShell }).boothShell
+  if (own) return own
+  // 앱은 바깥 창에만 기능을 넣는다(Electron preload) — 펀그라운드 시작 화면처럼 같은 사이트 iframe 안에서 연 프로그램은 바깥 창 것을 쓴다.
+  // 안 그러면 시작 화면으로 들어간 프로그램이 모두 프린터를 못 찾는다(2026-12-17). 다른 사이트에 끼워진 화면이면 접근이 막혀 null
+  try {
+    return (window.parent as unknown as { boothShell?: BoothShell } | undefined)?.boothShell ?? null
+  } catch { return null }
 }

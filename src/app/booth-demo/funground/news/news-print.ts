@@ -55,6 +55,8 @@ export interface NewsPrintInput {
   cutout: HTMLCanvasElement | null
   /** A안 「현장 사진」(2026-12-08) — AI 가 만든 2046년 보도 현장 사진. 있으면 장면 그림 · 오려 낸 사람 대신 사진 칸을 이것으로 채운다 */
   photo?: HTMLImageElement | null
+  /** 카메라 없이 만든 신문 — 사람 자리 표시(견본) 없이 미래 장면 그림만 */
+  noPerson?: boolean
   /** 기사 쓴 곳 — 지면에 작게(AI 기자 · 편집부) */
   byline: string
   /** 인쇄용 — 받기 주소. 있으면 오른쪽 위 귀퉁이 상자에 QR · 「휴대폰으로 받기 · 24시간」(2026-12-08 사용자 지시) */
@@ -150,7 +152,7 @@ function wrapIndented(ctx: CanvasRenderingContext2D, text: string, width: number
 }
 
 export async function drawNewsPrint(input: NewsPrintInput): Promise<HTMLCanvasElement> {
-  const { story, memo, dateline, today, scene, backdrop, cutout, byline, photo } = input
+  const { story, memo, dateline, today, scene, backdrop, cutout, byline, photo, noPerson } = input
   const sans = sansFamily()
   const serif = serifFamily()
   // 명조는 글자 묶음(unicode-range)마다 따로 내려온다 — 지면에 쓰는 글자로 불러 둔다
@@ -298,8 +300,8 @@ export async function drawNewsPrint(input: NewsPrintInput): Promise<HTMLCanvasEl
     ctx.fillStyle = sky
     ctx.fillRect(box.x, box.y, box.w, box.h)
   }
-  if (photo) {
-    // 현장 사진에는 아무것도 얹지 않는다
+  if (photo || (noPerson && !cutout)) {
+    // 현장 사진 · 사진 없이 만든 신문에는 아무것도 얹지 않는다
   } else if (cutout) {
     // 무리(1~4명)를 사진 칸 아래 가운데에 — 가로로 넓은 무리는 폭 가득, 원본보다 2.4배 넘게 키우지 않는다
     const wide = cutout.width / cutout.height > 1.8

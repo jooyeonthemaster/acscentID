@@ -21,7 +21,7 @@ import {
   Lightbulb, Loader2, PawPrint, RefreshCw, RotateCcw, Smile, Star, Trees, Users, type LucideIcon,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { FgResultButtons, fgPrintImage, type FgPrintable } from '@/components/funground/FgResultSheet'
+import { FgResultButtons, fgSendToPrinter, type FgPrintable } from '@/components/funground/FgResultSheet'
 import { useFgVideoOn } from '@/components/funground/FgVideo'
 import { FgStage, useFgHome, type FgStep } from '@/components/funground/FgStage'
 import { useCamera } from '@/app/booth/programs/use-camera'
@@ -35,6 +35,7 @@ import {
   type NewsAnswers, type NewsDreamId, type NewsLikeId, type NewsSceneId, type NewsStory, type NewsWishId,
 } from '@/lib/funground/news-template'
 import { drawNewsPrint, type NewsPrintInput } from './news-print'
+import { countFaces } from '@/lib/booth/face-detect'
 import './news.css'
 
 type Engine = 'ai' | 'local'
@@ -111,6 +112,12 @@ async function cutoutShot(canvas: HTMLCanvasElement): Promise<HTMLCanvasElement>
   const { canvas: person, coverage } = await cutoutWebcamPerson(canvas)
   if (coverage < MIN_COVERAGE) throw new Error('no-person')
   return person
+}
+
+/** 사진에 사람이 있나 — 얼굴이 보이면 바로, 안 보이면(옆모습 · 얼굴 인식을 못 씀) 사람 오려 내기가 끝날 때까지 기다려 본다 */
+async function personSeen({ of, job }: { of: HTMLCanvasElement; job: Promise<HTMLCanvasElement> }): Promise<boolean> {
+  if (await countFaces(of) > 0) return true
+  return job.then(() => true, () => false)
 }
 
 /** A안 — AI 기자에게 대답 셋만 보낸다. 무엇이 실패하든 B안 기사 + 알림 한 줄 */
@@ -268,6 +275,8 @@ export function FungroundNews() {
   const [today] = useState<Date | null>(() => (typeof window === 'undefined' ? null : new Date()))
   /** 사진을 확인한 순간 시작한 사람 오려 내기 */
   const cutoutJob = useRef<{ of: HTMLCanvasElement; job: Promise<HTMLCanvasElement> } | null>(null)
+  /** 카메라가 없어 「사진 없이 계속」으로 왔다 — 사람 없이 미래 장면 그림으로 만든다(2026-12-17 UX 점검 2차 #19) */
+  const noPhoto = useRef(false)
   /** 대답별 기사(A안 — 다시 찍어도 다시 받지 않는다) */
   const stories = useRef(new Map<string, Promise<{ story: NewsStory; ai: boolean; note: string | null }>>())
   const backdrops = useRef(new Map<NewsSceneId, Promise<HTMLImageElement | null>>())
@@ -301,19 +310,23 @@ export function FungroundNews() {
 
   const printable = useMemo<FgPrintable | null>(
     () => (result ? {
-      image: result.image, label: ai ? 'AI 미래 신문' : '2046 별내 신문', fileName: 'funground-future-news', printer: 'photo',
+      image: result.image, label: '2046 별내 신문', fileName: 'funground-future-news', printer: 'photo',
       // 인쇄물에는 받기 QR(오른쪽 위 귀퉁이) — 휴대폰으로 받는 그림은 QR 없는 처음 그림
       withQr: async (url: string) => (await drawNewsPrint({ ...result.input, qrUrl: url })).toDataURL('image/jpeg', 0.92),
     } : null),
-    [result, ai],
+    [result],
   )
 
   const { state: camState, error: camError, retry: camRetry, source: camSource, videoRef, liveRef, still: takeStill } = useCamera({ enabled: step === 'camera', allowDslr })
 
+  /** 손님 차례 — 원본을 기다리는 사이 처음으로 돌아갔으면 늦게 온 사진을 버린다(다음 손님 화면에 남지 않게) */
+  const turn = useRef(0)
   const reset = useCallback(() => {
+    turn.current += 1
     setStep('intro'); setDream(null); setLike(null); setWish(null); setShot(null); setResult(null); setNotice(null); setError(null)
     setCount(null); setPrintState('idle'); setProgress({ cutout: false, story: false, photo: false })
     cutoutJob.current = null
+    noPhoto.current = false
   }, [])
   const home = useFgHome(reset)
 
@@ -323,16 +336,23 @@ export function FungroundNews() {
   }, [step])
 
   // 무입력(2026-12-07 — 6종 같은 안내창 · 시간, FgStage idle): 찍는 중 · 만드는 중에는 세지 않는다
-  const fgIdle = { active: step !== 'intro' && step !== 'making' && count === null, result: step === 'result', busy: step === 'making' }
+  const fgIdle = { active: step !== 'intro' && step !== 'making' && count === null, result: step === 'result', capture: step === 'camera', busy: step === 'making' }
 
   // 3-2-1 → 찍기
+  /** 셔터를 누르고 원본을 기다리는 중 — 설치 기기 캐논 카메라는 약 4초, 그동안 단추를 잠근다 */
+  const [taking, setTaking] = useState(false)
   const capture = useCallback(async () => {
+    const mine = turn.current
+    setTaking(true)
     try {
       const canvas = cropToAspect(await takeStill(), SHOT_ASPECT)
+      if (turn.current !== mine) return
       setShot({ canvas, url: canvas.toDataURL('image/jpeg', 0.9) })
       setStep('review')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '사진을 찍지 못했어요.')
+    } finally {
+      setTaking(false)
     }
   }, [takeStill])
   useEffect(() => {
@@ -366,19 +386,21 @@ export function FungroundNews() {
   /** 만들기 — 사람 오려 내기(이미 시작됨) + 기사 → 신문 1면 */
   const make = useCallback(async (a: NewsAnswers) => {
     const job = cutoutJob.current
-    if (!job || !today || !engine) return
-    setStep('making'); setError(null); setNotice(null); setProgress({ cutout: false, story: false, photo: false })
+    if ((!job && !noPhoto.current) || !today || !engine) return
+    setStep('making'); setError(null); setNotice(null); setProgress({ cutout: !job, story: false, photo: !job })
     const started = Date.now()
     const storyJob = storyFor(a).then((s) => { setProgress((p) => ({ ...p, story: true })); return s })
-    // A안 — 현장 사진(사진 칸). 오려 내기와 같이 돈다
-    const photoJob = ai ? fetchNewsPhoto(job.of, a).then((img) => { setProgress((p) => ({ ...p, photo: true })); return img }) : Promise.resolve(null)
+    // A안 — 현장 사진(사진 칸). 사진에서 사람을 찾은 뒤에만 부탁한다 — 사람이 없는 사진에 AI 비용이 나가지 않게(2026-12-17 UX 점검 2차 #18).
+    const photoJob = ai && job
+      ? personSeen(job).then((seen) => (seen ? fetchNewsPhoto(job.of, a) : null)).then((img) => { setProgress((p) => ({ ...p, photo: true })); return img })
+      : Promise.resolve(null)
     try {
-      const person = await job.job
+      const person = job ? await job.job : null
       setProgress((p) => ({ ...p, cutout: true }))
       const [{ story, ai: byAi, note }, art, photo] = await Promise.all([storyJob, backdrop(NEWS_DREAM_BY_ID[a.dream].scene), photoJob])
       const input: NewsPrintInput = {
         story, memo: newsMemoRows(a), dateline: newsDateline(today), today, scene: NEWS_DREAM_BY_ID[a.dream].scene,
-        backdrop: art, cutout: person, photo, byline: byAi ? '글 · AI 기자(상상 기사)' : '글 · 미래 신문 편집부',
+        backdrop: art, cutout: person, photo, noPerson: !person, byline: byAi ? '글 · AI 기자(상상 기사)' : '글 · 미래 신문 편집부',
       }
       const canvas = await drawNewsPrint(input)
       const wait = MIN_MAKING_MS[engine] - (Date.now() - started)
@@ -401,6 +423,7 @@ export function FungroundNews() {
   /** 사진 확인 — 사람 오려 내기를 바로 시작하고, 대답이 다 있으면(다시 찍기) 곧장 만든다 */
   const confirmPhoto = () => {
     if (!shot) return
+    noPhoto.current = false
     const job = cutoutShot(shot.canvas)
     cutoutJob.current = { of: shot.canvas, job }
     // 질문에 답하는 동안 사람 오려 내기가 실패하면 바로 다시 찍게 한다 — 셋을 다 답한 뒤에 알리지 않게, 답은 그대로(2026-12-08 UX 점검 #8)
@@ -415,6 +438,15 @@ export function FungroundNews() {
     else setStep('dream')
   }
 
+  /** 카메라가 안 될 때 — 사진 없이 질문으로(FORTUNE! 과 같은 길) */
+  const skipPhoto = () => {
+    setShot(null); setError(null)
+    cutoutJob.current = null
+    noPhoto.current = true
+    if (answers) void make(answers)
+    else setStep('dream')
+  }
+
   const retake = () => {
     setShot(null); setResult(null); setError(null); setPrintState('idle'); setNotice(null)
     cutoutJob.current = null
@@ -423,17 +455,10 @@ export function FungroundNews() {
 
   /** 설치 기기(부스 앱)만 — 브라우저는 FgResultButtons 창이 맡는다 */
   const print = async () => {
-    const shell = getBoothShell()
-    if (!printable || !shell || printState === 'sending' || printState === 'sent') return
+    if (!printable || !getBoothShell() || printState === 'sending' || printState === 'sent') return
     setPrintState('sending')
-    try {
-      // 받기 주소를 먼저 올리고 QR 을 넣은 지면을 인쇄한다(올리기 실패면 QR 없이)
-      const image = await fgPrintImage(printable).then((made) => made.image, () => printable.image)
-      const res = await shell.print(image)
-      setPrintState(res.ok ? 'sent' : 'failed')
-    } catch {
-      setPrintState('failed')
-    }
+    // 받기 주소를 먼저 올리고 QR 을 넣은 지면을 인쇄한다(올리기가 실패하거나 늦으면 QR 없이)
+    setPrintState(await fgSendToPrinter(printable) ? 'sent' : 'failed')
   }
 
   if (!engine) return null
@@ -441,7 +466,7 @@ export function FungroundNews() {
   const year = today ? newsDateline(today).year : new Date().getFullYear() + 20
   // B안 표기: 「AI」는 사람 오려 내기(기기 안 AI 인물 인식)에만
   const label = ai ? `${year} 별내 신문 · AI 기자` : `${year} 별내 신문 · AI 인물 인식`
-  const privacy = ai ? '사진은 현장 사진을 만드는 데만 쓰고 저장하지 않아요' : '사진은 이 기기 안에서만 · 외부 AI로 보내지 않아요'
+  const privacy = ai ? '사진은 현장 사진을 그릴 때만 AI에 보내고 저장하지 않아요' : '사진은 이 기기 안에서만 · 외부 AI로 보내지 않아요'
 
   const picked: Record<QuestionKey, string | null> = {
     dream: dream ? NEWS_DREAM_BY_ID[dream].label : null,
@@ -500,11 +525,16 @@ export function FungroundNews() {
             <span className="fge-steplabel">02 / 촬영</span>
             <h2 className="fge-head">1면에 실릴 <u>사진</u></h2>
             <p className="fge-lead">1~4명 · 얼굴이 네모 칸 안에</p>
-            <p className="fge-count fnw-count" data-idle={count === null || undefined} aria-live="polite">{count ?? 3}</p>
+            {/* 숫자는 「촬영하기」를 누른 뒤에만 — 먼저 뜬 회색 3 이 찍기 시작한 것처럼 보였다(2026-12-17 UX 점검 2차 #24) */}
+            <p className="fge-count fnw-count" data-idle={count === null || undefined} aria-live="polite">{count ?? ''}</p>
             {error && <p className="fnw-error" role="alert">{error}</p>}
-            <button type="button" className="fge-btn fge-btn--wide" disabled={camState !== 'ready' || count !== null} onClick={() => { setError(null); setCount(3) }}>
-              {count !== null ? '곧 찍어요' : '촬영하기'}<Camera size={48} strokeWidth={1.4} aria-hidden="true" />
-            </button>
+            {camState === 'error' ? (
+              <button type="button" className="fge-btn fge-btn--wide" onClick={skipPhoto}>사진 없이 계속<Arrow /></button>
+            ) : (
+              <button type="button" className="fge-btn fge-btn--wide" disabled={camState !== 'ready' || count !== null || taking} onClick={() => { setError(null); setCount(3) }}>
+                {count !== null ? '곧 찍어요' : '촬영하기'}<Camera size={48} strokeWidth={1.4} aria-hidden="true" />
+              </button>
+            )}
             <p className="fnw-fine">{privacy}</p>
           </div>
         </section>
@@ -577,6 +607,8 @@ export function FungroundNews() {
             <div className="fge-labelrow"><span className="fge-label">오늘의 1면</span></div>
             <h2 className="fge-head fnw-headline"><u>{result.story.headline}</u></h2>
             <p className="fnw-subhead">{result.story.subhead}</p>
+            {/* 신문 속 본문은 4×6 크기라 화면에서 읽기 어렵다 — 같은 기사를 크게(2026-12-17 UX 점검 2차 #5) */}
+            <div className="fnw-article">{result.story.article.map((line, i) => <p key={i}>{line}</p>)}</div>
             {notice && <p className="fnw-notice" role="status">{notice}</p>}
             {printState === 'sent' && <p className="fnw-notice" role="status">프린터로 보냈어요. 1분쯤 뒤 출구에서 나와요.</p>}
             {printState === 'failed' && <p className="fnw-error" role="alert">지금은 인쇄할 수 없어요. 직원에게 프린터 확인을 요청해 주세요.</p>}

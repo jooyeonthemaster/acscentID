@@ -161,6 +161,9 @@
 .pg[data-site='funground'] .pg-btn--line { border: 2px solid #111111; background: #ffffff; color: #111111; }
 .pg[data-site='funground'] .pg-btn--wide.pg-btn--accent, .pg[data-site='funground'] .pg-btn--shoot { min-height: 80px; font-size: 33px; font-weight: 900; }
 
+/* 확인 · 실패 화면 단추 높이 — 6종 같은 111px(1920 화면, 2026-12-17 UX 점검 2차 #10) */
+.pg[data-site='funground'] :is(.pg-capture-step, .pg-generating--error) .pg-btn { min-height: 74px; }
+
 /* ── 촬영 ── */
 .pg[data-site='funground'] .pg-capture { gap: 0; }
 .pg[data-site='funground'] .pg-cam { border-radius: 0; box-shadow: none; border: 0; }
@@ -169,6 +172,16 @@
 .pg[data-site='funground'] .pg-cam-ready i { background: var(--pgf-accent); border-radius: 0; }
 .pg[data-site='funground'] .pg-cam figcaption, .pg[data-site='funground'] .pg-cam-turn { border-radius: 0; background: #111111; }
 .pg[data-site='funground'] .pg-cam-retake { border-radius: 4px; background: #111111; color: #ffffff; }
+/* DREAM! — 저장되는 사진 전체를 자르지 않고 보인다(2026-12-17 UX 점검 2차 #2). 왼쪽 칸(768×656)을 16:9 카메라 432 + 아래 224 로 나눠,
+   아래 왼쪽은 길잡이 작은 창(fg-video.css 256×192), 오른쪽은 한 줄 안내. DSLR(3:2)도 전체가 보이게 contain */
+.pg[data-site='funground'] .pgf-whole { grid-template-rows: 432fr 224fr; background: #ffffff; }
+.pg[data-site='funground'] .pgf-whole > .pg-cam { background: #111111; }
+.pg[data-site='funground'] .pgf-whole > .pg-cam > img, .pg[data-site='funground'] .pgf-whole .pg-cam-video { object-fit: contain; }
+/* 사진도 칸에 붙인다 — 높이 100% 가 안 먹어 3:2 사진(캐논)은 확인 화면에서 아래가 잘렸다(웹캠 16:9 는 칸과 같아 안 보였다) */
+.pg[data-site='funground'] .pgf-whole > .pg-cam > img { position: absolute; inset: 0; }
+.pg[data-site='funground'] .pgf-cam-tip { grid-row: 2; display: grid; align-content: center; gap: 8px; margin: 0; padding: 0 28px 0 304px; border-top: 1px solid #111111; color: #111111; word-break: keep-all; }
+.pg[data-site='funground'] .pgf-cam-tip b { font: 400 32px/1.2 var(--pgf-head); letter-spacing: -0.02em; }
+.pg[data-site='funground'] .pgf-cam-tip span { font: 600 19px/1.4 var(--pgf-text); }
 /* 얼굴 자리 — 점선 대신 강조색 모서리 괄호 넷 */
 .pg[data-site='funground'] .pg-guide i { border: 0; border-radius: 0;
   background:

@@ -9,6 +9,7 @@ import { ArrowLeft, ArrowRight, CameraOff, Check, Download, Home, Loader2, Print
 import type { ExperienceId } from '@/lib/kiosk/experience'
 import { KIOSK_LANGS, type KioskLang, type KioskText } from '@/lib/kiosk/i18n'
 import { getKioskBridge, receiptByQr } from '@/lib/kiosk/kiosk-bridge'
+import { fgDslrStill, isFgDslrStream, openFgDslrStream } from '@/lib/funground/dslr-feed'
 import { OnScreenKeyboard } from '../classic/OnScreenKeyboard'
 import type { KxCommonText } from './kx-i18n'
 import { renderKxReceipt, type KxReceipt } from './kx-receipt'
@@ -199,6 +200,8 @@ export function useKxCamera(active: boolean, { sharp = false, ratio = KX_PHOTO_R
   const video = useRef<HTMLVideoElement | null>(null)
   const stream = useRef<MediaStream | null>(null)
   const timer = useRef<number | undefined>(undefined)
+  /** 카메라를 켠 차례 — 셔터를 누르고 기다리는(약 4초) 사이에 화면을 떠났으면 그 사진은 버린다 */
+  const session = useRef(0)
 
   const play = useCallback(() => {
     const el = video.current
@@ -214,13 +217,14 @@ export function useKxCamera(active: boolean, { sharp = false, ratio = KX_PHOTO_R
     let rate: number | undefined
     const start = async () => {
       try {
-        const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', ...(sharp ? SHARP_VIDEO : USUAL_VIDEO) }, audio: false })
+        // 펀그라운드 설치 기기(주소 camera=dslr)만 캐논 카메라 먼저 — 그 밖에는 늘 null
+        const media = await openFgDslrStream() ?? await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', ...(sharp ? SHARP_VIDEO : USUAL_VIDEO) }, audio: false })
         if (!alive) { media.getTracks().forEach((track) => track.stop()); return }
         stream.current = media
         setState('ready')
         play()
         // 큰 영상이 버거운 기기인지 잠깐 재 본다 — 실제로 화면에 나온 장수로(설정값이 아니라)
-        if (sharp) rate = window.setTimeout(() => {
+        if (sharp && !isFgDslrStream(media)) rate = window.setTimeout(() => {
           const el = video.current
           const before = el?.getVideoPlaybackQuality?.().totalVideoFrames
           if (!el || before === undefined) return
@@ -239,9 +243,11 @@ export function useKxCamera(active: boolean, { sharp = false, ratio = KX_PHOTO_R
     void start()
     return () => {
       alive = false
+      session.current += 1
       window.clearTimeout(retry)
       window.clearTimeout(rate)
       window.clearInterval(timer.current)
+      timer.current = undefined
       stream.current?.getTracks().forEach((track) => track.stop())
       stream.current = null
       setCountdown(null)
@@ -254,11 +260,12 @@ export function useKxCamera(active: boolean, { sharp = false, ratio = KX_PHOTO_R
     if (el) play()
   }, [play])
 
-  const capture = useCallback((): string | null => {
-    const el = video.current
-    if (!el || !el.videoWidth) return null
+  const capture = useCallback((still?: ImageBitmap): string | null => {
+    const el = still ?? video.current
+    const [vw, vh] = !el ? [0, 0] : el instanceof HTMLVideoElement ? [el.videoWidth, el.videoHeight] : [el.width, el.height]
+    if (!el || !vw) return null
     // 가운데에서 비율(기본 3:4)대로 자른다. 거울처럼 보이던 그대로(좌우 반전) 찍는다
-    const sw = Math.min(el.videoWidth, el.videoHeight * ratio)
+    const sw = Math.min(vw, vh * ratio)
     const sh = sw / ratio
     const scale = Math.min(1, (sharp ? SHARP_LONG_EDGE : PHOTO_LONG_EDGE) / Math.max(sw, sh))
     const canvas = document.createElement('canvas')
@@ -268,7 +275,7 @@ export function useKxCamera(active: boolean, { sharp = false, ratio = KX_PHOTO_R
     if (!ctx) return null
     ctx.translate(canvas.width, 0)
     ctx.scale(-1, 1)
-    ctx.drawImage(el, (el.videoWidth - sw) / 2, (el.videoHeight - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height)
+    ctx.drawImage(el, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height)
     return canvas.toDataURL('image/jpeg', 0.9)
   }, [sharp, ratio])
 
@@ -282,6 +289,19 @@ export function useKxCamera(active: boolean, { sharp = false, ratio = KX_PHOTO_R
       window.clearInterval(timer.current)
       timer.current = undefined
       setCountdown(null)
+      if (isFgDslrStream(stream.current)) {
+        // 캐논 카메라 — 셔터를 눌러 원본을 받는다(약 4초, 그동안 촬영 단추는 잠김). 못 받으면 지금 보이던 라이브뷰로
+        const mine = session.current
+        setState('starting')
+        void fgDslrStill().catch((error) => { console.error('[kiosk] 카메라 원본을 받지 못했습니다 — 미리보기로 대신합니다:', error); return undefined }).then((still) => {
+          const photo = session.current === mine ? capture(still) : null
+          still?.close()
+          if (session.current !== mine) return
+          setState('ready')
+          if (photo) onPhoto(photo)
+        })
+        return
+      }
       const photo = capture()
       if (photo) onPhoto(photo)
     }, 1000)

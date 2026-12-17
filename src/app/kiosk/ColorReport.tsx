@@ -94,16 +94,22 @@ function useGarmentTryOn(photo: string | null, hex: string, palette: string[]) {
   return { state, overlay: overlays[hex] ?? null, overlays, retry }
 }
 
-type OutfitItem = { status: 'loading' | 'ready' | 'failed'; url?: string }
+interface OutfitRun { photo: string | null; set: Set<string>; urls: string[]; tries: number; busy: boolean; next: string | null }
+const newOutfitRun = (photo: string | null): OutfitRun => ({ photo, set: new Set(), urls: [], tries: 0, busy: false, next: null })
+type OutfitItem = { status: 'loading' | 'ready' | 'failed' | 'full'; url?: string }
+/** 한 손님이 옷을 입혀 볼 수 있는 색 수(2026-12-17 사용자 결정 — 한 벌마다 AI 비용이 든다) · 실패해 다시 하는 것까지 친 요청 수 */
+const OUTFIT_MAX = 4
+const OUTFIT_TRIES = 6
 
 /**
  * 펀그라운드 「옷 입혀 보기」(2026-12-08 사용자 결정: 1등 색 자동 + 누르면 추가) — 결과가 뜨면 잘 어울리는 1등 색 한 벌을 바로 만들고,
  * 다른 색은 누를 때 만든다(색마다 한 번 · 실패한 색은 다시 누르면 다시). AI 사진 위에 원본 얼굴을 다시 얹는다(color-outfit.ts).
+ * 한 번에 한 벌만 만든다 — 만드는 중에 다른 색을 누르면 마지막에 누른 색 하나만 기다린다. 한 손님 네 벌까지(OUTFIT_MAX).
  * 사진 · 결과는 이 화면 메모리(blob:)에만 — 사진이 바뀌거나 화면을 떠나면 버린다.
  */
 function useFgOutfit(photo: string | null, on: boolean, hex: string, first: string, nameOf: (hex: string) => string | null) {
   const [items, setItems] = useState<{ photo: string | null; map: Record<string, OutfitItem> }>({ photo, map: {} })
-  const started = useRef<{ photo: string | null; set: Set<string>; urls: string[] }>({ photo, set: new Set(), urls: [] })
+  const started = useRef<OutfitRun>(newOutfitRun(photo))
   const nameRef = useRef(nameOf)
   useEffect(() => { nameRef.current = nameOf })
   // 사진이 바뀌면 처음부터 — 지난 사진의 결과는 버린다
@@ -111,11 +117,26 @@ function useFgOutfit(photo: string | null, on: boolean, hex: string, first: stri
 
   const start = useCallback((color: string) => {
     if (!photo) return
-    const run = started.current.photo === photo ? started.current : (started.current = { photo, set: new Set(), urls: [] })
+    const run = started.current.photo === photo ? started.current : (started.current = newOutfitRun(photo))
+    const put = (key: string, item: OutfitItem | null) => {
+      if (started.current !== run) return
+      setItems((o) => {
+        if (o.photo !== photo) return o
+        const map = { ...o.map }
+        if (item) map[key] = item
+        else delete map[key]
+        return { photo, map }
+      })
+    }
+    // 기다리던 색은 마지막에 누른 것 하나만 — 앞에 누른 색 · 이미 만든 색으로 돌아갔으면 비운다
+    if (run.next && run.next !== color) { put(run.next, null); run.next = null }
     if (run.set.has(color)) return
+    if (run.set.size >= OUTFIT_MAX || run.tries >= OUTFIT_TRIES) { put(color, { status: 'full' }); return }
+    put(color, { status: 'loading' })
+    if (run.busy) { run.next = color; return }
     run.set.add(color)
-    const put = (item: OutfitItem) => { if (started.current === run) setItems((o) => (o.photo === photo ? { photo, map: { ...o.map, [color]: item } } : o)) }
-    put({ status: 'loading' })
+    run.tries += 1
+    run.busy = true
     void (async () => {
       try {
         const res = await fetch('/api/funground/outfit', {
@@ -128,14 +149,21 @@ function useFgOutfit(photo: string | null, on: boolean, hex: string, first: stri
         const prep = await prepareGarment(photo).catch(() => null)
         const made = await composeOutfit(photo, data.image, prep?.faceMask)
         run.urls.push(made.url)
-        put({ status: 'ready', url: made.url })
+        put(color, { status: 'ready', url: made.url })
       } catch (error) {
         console.warn('[funground] 옷 입혀 보기 실패:', error)
         run.set.delete(color)
-        put({ status: 'failed' })
+        put(color, { status: 'failed' })
+      } finally {
+        run.busy = false
+        const waiting = run.next
+        run.next = null
+        if (waiting && started.current === run) startRef.current(waiting)
       }
     })()
   }, [photo])
+  const startRef = useRef(start)
+  useEffect(() => { startRef.current = start })
 
   useEffect(() => {
     if (on) start(first)
@@ -192,6 +220,8 @@ export function ColorReportView({ result, photo, px, ui, name, pc = false }: {
   useEffect(() => { if (fgOutfitOn && photo && outfit?.status === 'ready' && outfit.url) setFgOutfitShown(photo, outfit.url) }, [fgOutfitOn, photo, outfit])
   const nameList = (avoid: boolean) => {
     const names = avoid ? d.avoidColorNames : d.bestColorNames
+    // 펀그라운드 — 조각 수와 안 맞는 이름 줄은 다른 색 이야기로 읽힌다 → 아예 빼고, 맞을 때만 고른 색 이름을 사진 위에(2026-12-17 UX 점검 2차 #9)
+    if (fgOutfitOn) return null
     return !namesMatch(avoid) && names.length > 0 ? <p className="clr-names">{names.join(' · ')}</p> : null
   }
   const pick = (hex: string) => {
@@ -313,6 +343,7 @@ export function ColorReportView({ result, photo, px, ui, name, pc = false }: {
           </p>
           {fgOutfitOn && outfit?.status === 'loading' && <p className="clr2-status clr2-status--outfit" role="status"><RefreshCw className="pg-spin" size={18} strokeWidth={1.8} aria-hidden="true" />AI가 이 색 옷을 입히는 중이에요</p>}
           {fgOutfitOn && outfit?.status === 'failed' && <p className="clr2-status clr2-status--outfit">이 색은 옷을 입히지 못했어요 · 다시 누르면 한 번 더 해요</p>}
+          {fgOutfitOn && outfit?.status === 'full' && <p className="clr2-status clr2-status--outfit">옷 입혀 보기는 {OUTFIT_MAX}가지 색까지예요 · 입혀 본 색을 다시 눌러 보세요</p>}
           {!fgOutfitOn && photo && tryOn.state === 'loading' && <p className="clr2-status" role="status"><RefreshCw className="pg-spin" size={18} strokeWidth={1.8} aria-hidden="true" />{u.tryOnPreparing}</p>}
           {!fgOutfitOn && photo && tryOn.state === 'no-garment' && <p className="clr2-status">{u.tryOnNoGarment}</p>}
           {!fgOutfitOn && photo && tryOn.state === 'failed' && (

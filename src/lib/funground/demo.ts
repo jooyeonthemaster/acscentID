@@ -81,9 +81,9 @@ export const FUNGROUND_PROGRAMS: FungroundProgram[] = [
     note: '사주(SAJU!)에서 향 처방을 빼고 공부 · 친구 · 진로 · 꿈 이야기로',
   },
   {
-    key: 'a-news', plan: 'a', no: 4, tag: 'FUTURE NEWS!', name: '2046 별내 신문', desc: '사진 한 장과 질문 세 개로, AI 기자가 2046년 신문 1면에 나의 미래 이야기를 써 줘요. 얼굴은 진짜 나 그대로예요.', phase: 2, build: 'new', badges: ['AI 생성(글)', '4×6 인화', '재미로 보는 상상'], color: '#2b2f3a', screen: shot('a-news'),
+    key: 'a-news', plan: 'a', no: 4, tag: 'FUTURE NEWS!', name: '2046 별내 신문', desc: '사진 한 장과 질문 세 개로, AI 기자가 2046년 신문 1면에 나의 미래 이야기를 써 줘요. 얼굴은 진짜 나 그대로예요.', phase: 2, build: 'new', badges: ['AI 생성', '4×6 인화', '재미로 보는 상상'], color: '#2b2f3a', screen: shot('a-news'),
     targets: [{ kind: 'screen', id: 'news', query: { engine: 'ai' } }],
-    note: '사진은 기기 안에서 오려 신문에 · AI는 기사 글만 써요',
+    note: 'AI가 기사 글과 현장 사진을 만들어요',
   },
   {
     key: 'a-dream', plan: 'a', no: 5, tag: 'DREAM!', name: '꿈의 직업 포토', desc: '천문학자 · 셰프 · 수의사 · 과학자 · 소방관 · 게임 개발자 — 얼굴은 그대로, 꿈의 직업 옷과 일터로 바꿔 4×6 사진으로 줘요.', phase: 2, build: 'new', badges: ['AI 생성', '1~4명', '4×6 인화'], color: '#1f8fd0', screen: shot('a-dream'),

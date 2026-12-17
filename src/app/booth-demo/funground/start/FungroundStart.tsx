@@ -7,8 +7,9 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { FG_ACCENT, FG_H, FG_W, FgStage, fgAccentVars, useFgScale, useSearch, type FgProgramKey } from '@/components/funground/FgStage'
 import { DEMO_CLEAN_KEY_PARAM, DEMO_CLEAN_VALUE } from '@/lib/demo-clean'
+import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import {
-  PLAN_INFO, fungroundPlanPrograms, fungroundTargetHref,
+  fungroundPlanPrograms, fungroundTargetHref,
   type FungroundPlan, type FungroundProgram, type FungroundTarget,
 } from '@/lib/funground/demo'
 import './start.css'
@@ -22,7 +23,9 @@ function readQuery(search: string) {
   // A안만(2026-12-07 — B안을 뺐다). 옛 주소 plan=b 도 A안으로
   const plan: FungroundPlan = 'a'
   const key = q.get('demo') === DEMO_CLEAN_VALUE ? q.get(DEMO_CLEAN_KEY_PARAM) ?? undefined : undefined
-  return { plan, cleanKey: key }
+  // 설치 기기(부스 앱 · 캐논 카메라) — 여는 프로그램마다 camera=dslr 을 붙인다. 부스 앱 안이면 주소에 없어도 붙고, 카메라 브리지가 없으면 프로그램이 웹캠으로 넘어간다
+  const camera = q.get('camera') ?? (getBoothShell() ? 'dslr' : null)
+  return { plan, cleanKey: key, dslr: camera === 'dslr' }
 }
 
 /** 프로그램 → 에디토리얼 강조색 키(a-color → color …) */
@@ -35,8 +38,11 @@ const fgKeyOf = (p: FungroundProgram): FgProgramKey => {
 /** 타일 그림 — 영상판 길잡이가 그 프로그램 스튜디오 문 앞에 선 복도 장면(2026-12-07, 같은 복도 · 같은 구도). 영상 첫 장면 그림을 타일 비율로 뜬 것 */
 const tilePhoto = (p: FungroundProgram) => `/assets/funground-video/tiles/${p.key.split('-')[1]}.webp`
 
-/** 시작 화면 타일 아래 한 줄 — AI 표기 규칙: B안은 테마 포토(AI 인물 인식) · 퍼스널 컬러(AI 인식 기반)만 'AI' */
-const kindLine = (p: FungroundProgram) => p.badges[0]
+/** 시작 화면 타일 아래 한 줄 — 무엇을 하는지(2026-12-17 UX 점검 2차 #23: 「AI 분석」 · 「AI 생성」은 아이가 알기 어려운 말). AI 표기는 프로그램마다 첫 화면 · 촬영 화면에 있다 */
+const KIND_LINE: Record<string, string> = {
+  color: '나에게 어울리는 색 찾기', next: '미래 직업 알아보기', fortune: '생일로 보는 나의 이야기', news: '20년 뒤 신문에 나오기', dream: '꿈의 직업 옷 입어 보기', cheese: '네 컷 사진 찍기',
+}
+const kindLine = (p: FungroundProgram) => KIND_LINE[p.key.split('-')[1]] ?? p.badges[0]
 
 export function FungroundStart() {
   const search = useSearch()
@@ -66,7 +72,7 @@ export function FungroundStart() {
   const open = (program: FungroundProgram, target: FungroundTarget) => {
     const src = fungroundTargetHref(target, state.cleanKey)
     // 모든 프로그램에 시작 화면에서 열렸음을 알린다(처음으로 · 무입력 → 시작 화면) — 전용 화면(FgStage) · 노트북판(FgPcFrame) · 부스(ProgramApp) 모두(2026-12-07)
-    setOpened({ program, target, src: `${src}&from=start` })
+    setOpened({ program, target, src: `${src}&from=start${state.dslr ? '&camera=dslr' : ''}` })
   }
 
   // 모든 프로그램을 시작 화면과 같은 자리 · 크기(16:9 화면 칸)에
@@ -78,7 +84,7 @@ export function FungroundStart() {
       {/* 고를 단계가 없는 첫 화면 — 위 막대 01 02 03 은 숨긴다(UX 점검 #18) */}
       <FgStage className="fgs" program="start">
         <section className="fgs-hero">
-          <div className="fge-labelrow"><span className="fge-label">{PLAN_INFO[state.plan].title}</span></div>
+          <div className="fge-labelrow"><span className="fge-label">사진으로 노는 체험 {programs.length}가지</span></div>
           <h1 className="fge-head fge-head--xl">오늘은 뭐 하고<br /><u>놀아 볼까?</u></h1>
           <p className="fge-lead">하고 싶은 체험을 눌러 주세요</p>
         </section>

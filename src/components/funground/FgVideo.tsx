@@ -20,6 +20,8 @@ interface FgGuide {
   plan: VideoPlan
   /** 그림 칸이 일을 하는 장면(카메라 · 결과) — 도착 인사 뒤 작은 창으로 */
   pip: string[]
+  /** 기다림 단계(AI 가 만드는 동안) — 옮기는 영상을 기다리지 않고 제목 · 진행 막대를 바로 보인다(2026-12-17 사용자: 이 화면만 예외) */
+  waits: string[]
   /** 장면마다 한 줄(도착한 뒤 뜬다) */
   lines: Record<string, string>
   /** 단계마다 한 줄 — 같은 장면이라도 이 단계면 장면 대사 대신(분석 오류 등) */
@@ -51,9 +53,10 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
       moves: moves(['door', 'desk', 'window', 'drape', 'mirror'], { 'door>desk': [2.5, 5], 'desk>window': [3, 5], 'window>drape': [3, 5], 'drape>mirror': [3, 4.5], 'mirror>door': [3.5, 4.5], 'drape>window': [3, 4.5], 'mirror>window': [2.5, 5] }, [['drape', 'window'], ['mirror', 'window']]),
     },
     pip: ['window', 'mirror'],
+    waits: ['analyzing'],
     lines: {
       door: '어서 와요. 오늘 나한테 어울리는 색, 같이 찾아봐요.',
-      desk: '먼저 몇 가지만 알려 줘요.',
+      desk: '먼저 하나만 알려 줘요.',
       window: '빛이 고른 창가예요. 정면을 보고 서 볼래요?',
       drape: '천을 대 보면서 얼굴빛을 읽는 중이에요.',
       mirror: '찾았어요. 이 색들이 제일 잘 어울려요.',
@@ -70,6 +73,7 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
       moves: moves(['gate', 'map', 'badge', 'scope', 'doors'], { 'gate>map': [2.5, 4.5], 'map>badge': [2.5, 5], 'badge>scope': [2, 4.5], 'scope>doors': [4, 5.5], 'doors>gate': [2.5, 5], 'badge>map': [3, 5] }, [['badge', 'map']]),
     },
     pip: ['badge', 'doors'],
+    waits: ['career-ai'],
     lines: {
       gate: '어서 와요. 오늘은 미래 직업 탐험이에요.',
       map: '질문 여덟 개, 끌리는 쪽으로 골라 봐요.',
@@ -88,6 +92,7 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
       moves: moves(['dome', 'lens', 'dial', 'sky', 'card'], { 'dome>lens': [3, 4.5], 'lens>dial': [3, 5], 'dial>sky': [3.5, 4.5], 'sky>card': [3, 5.5], 'card>dome': [4, 5.5], 'dial>lens': [3, 4.5] }, [['dial', 'lens']]),
     },
     pip: ['lens', 'card'],
+    waits: ['loading'],
     lines: {
       dome: '어서 와요. 오늘 밤하늘로 나를 읽어 봐요.',
       lens: '카드에 들어갈 사진 한 장, 렌즈를 봐요.',
@@ -106,6 +111,7 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
       moves: moves(['lobby', 'studio', 'desk', 'press', 'front'], { 'lobby>studio': [3, 5], 'studio>desk': [2.5, 4.5], 'desk>press': [2.5, 5.5], 'press>front': [3, 5], 'front>lobby': [2, 4.5], 'desk>studio': [4, 4.5] }, [['desk', 'studio']]),
     },
     pip: ['studio', 'front'],
+    waits: ['making'],
     lines: {
       lobby: '2046 별내 신문, 이번 호 1면 주인공을 찾고 있어요.',
       studio: '1면에 실릴 사진, 정면으로 한 장 갈게요.',
@@ -119,11 +125,12 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
     plan: {
       base: base('dream'), start: 'closet', firstFlow: 'camera', idles: 2,
       // PhotoFlow step(시작 화면은 start)
-      steps: { start: 'closet', capture: 'camera', options: 'rack', generating: 'fitting', result: 'wall', save: 'wall' },
+      steps: { start: 'closet', capture: 'camera', options: 'rack', generating: 'fitting', error: 'fitting', result: 'wall', save: 'wall' },
       pics: pics(['closet', 'camera', 'rack', 'fitting', 'wall']),
       moves: moves(['closet', 'camera', 'rack', 'fitting', 'wall'], { 'closet>camera': [4, 5], 'camera>rack': [3.5, 4.5], 'rack>fitting': [3.5, 5], 'fitting>wall': [3, 5], 'wall>closet': [3, 5], 'rack>camera': [4, 5], 'wall>rack': [2, 4] }, [['rack', 'camera'], ['wall', 'rack']]),
     },
     pip: ['camera', 'wall'],
+    waits: ['generating'],
     lines: {
       closet: '어서 와요. 꿈의 직업 옷, 골라 입어 볼까요?',
       camera: '옷을 맞추려면 사진부터 한 장 찍을게요.',
@@ -131,6 +138,7 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
       fitting: '옷 맞추는 중이에요. 조금만 기다려요.',
       wall: '다 됐어요. 꿈의 직업 포스터예요.',
     },
+    stepLines: { error: '이런, 옷이 잘 안 맞았어요. 오른쪽에서 골라 주세요.' },
   },
 }
 
@@ -172,8 +180,10 @@ export function FgVideo({ program, step, mode, top, match }: {
     return () => window.clearTimeout(t)
   }, [scene, arrived])
   const here = arrived === scene
-  const hereRef = useRef(here)
-  useLayoutEffect(() => { hereRef.current = here }, [here])
+  /** 기다림 화면 — 오른쪽 제목 · 진행 막대를 숨기지 않는다. 왼쪽 칸 폭도 도착을 기다리지 않고 바로 맞춘다(글을 덮지 않게) */
+  const waiting = guide.waits.includes(step)
+  const hereRef = useRef(here || waiting)
+  useLayoutEffect(() => { hereRef.current = here || waiting }, [here, waiting])
   // 영상이 늦게 올 때(2026-12-07): 옮기는 동안 화면에 보이는 영상이 1.5초 넘게 한 프레임도 안 나아가면(받는 중 · 멈춤) 도착한 것으로 치고
   // 다음 장면 그림을 덮어 화면 글 · 단추를 띄운다. 영상이 실제로 그 장면에 도착하면(onArrive) 그림을 걷는다
   const [lateFor, setLateFor] = useState<string | null>(null)
@@ -196,11 +206,13 @@ export function FgVideo({ program, step, mode, top, match }: {
 
   // 장면을 옮기는 동안(이동 영상) html 에 표시 — 화면 글 · 단추는 영상이 다음 장면에 도착한 뒤에 떠오른다(2026-12-07 사용자 지시, fg-video.css)
   //   그리기 전에(layout) 단다 — 다음 단계 화면이 한 프레임 비치고 숨던 것(2026-12-08)
+  //   기다림 화면(waits)만 예외 — 몇 초 동안 글 없는 화면이 멈춘 것처럼 보였다(2026-12-17 UX 점검 2차)
+  const hide = !here && !waiting
   useLayoutEffect(() => {
     const root = document.documentElement
-    root.toggleAttribute('data-fgv-moving', !here)
+    root.toggleAttribute('data-fgv-moving', hide)
     return () => root.removeAttribute('data-fgv-moving')
-  }, [here])
+  }, [hide])
   const wantPip = guide.pip.includes(scene)
   useEffect(() => {
     if (!wantPip || !here) return
@@ -230,7 +242,7 @@ export function FgVideo({ program, step, mode, top, match }: {
     measure()
     const t = window.setInterval(measure, 400)
     return () => window.clearInterval(t)
-  }, [match, mode, here, step])
+  }, [match, mode, here, waiting, step])
 
   const line = guide.stepLines?.[step] ?? guide.lines[scene]
   const style = { ...(mode === 'fixed' ? { top } : {}), ...(width ? { width } : {}), '--fg-accent': ACCENT[program][0], '--fg-on-accent': ACCENT[program][1] } as CSSProperties

@@ -18,6 +18,7 @@
 import { Camera, CameraOff, Check, ChevronDown, Loader2, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { useCamera } from '@/app/booth/programs/use-camera'
+import { fgDslrWanted } from '@/lib/funground/dslr-feed'
 import { FgResultButtons, type FgPrintable } from '@/components/funground/FgResultSheet'
 import { useFgVideoOn } from '@/components/funground/FgVideo'
 import { FgStage, useFgHome } from '@/components/funground/FgStage'
@@ -52,6 +53,7 @@ const WHEEL_ROW = 160
 const elementAmount = (percent: number) => (percent >= 30 ? '많음' : percent >= 13 ? '보통' : '적음')
 const HERO = '/assets/booth-programs/funground-editorial/fortune-hero.webp'
 const SKY = '/assets/booth-programs/funground-editorial/fortune-sky.webp'
+const ZODIAC = ['쥐', '소', '호랑이', '토끼', '용', '뱀', '말', '양', '원숭이', '닭', '개', '돼지'] as const
 const PILLAR_WORDS = ['時', '日', '月', '年'] as const
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -123,13 +125,16 @@ interface WheelItem { value: number; text: string; unit: string }
 /**
  * 숫자 휠 — 손가락(또는 마우스 휠)으로 넘기면 가운데 줄에 멈추고 그 값을 고른다. 위 · 아래 줄을 누르면 그 값으로 굴러간다.
  * 한 줄 160px(누르는 곳 96px 이상). 고른 줄은 강조색 띠.
+ * value 가 null 이면 아직 안 고름 — from 값을 가운데에 흐리게 두고, 손님이 넘기거나 누르면 그때 고른다(2026-12-17 UX 점검 2차 #14)
  */
-function Wheel({ label, items, value, onChange }: { label: string; items: WheelItem[]; value: number; onChange: (v: number) => void }) {
+function Wheel({ label, items, value, from, onChange }: { label: string; items: WheelItem[]; value: number | null; from: number; onChange: (v: number) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const latest = useRef({ items, value, onChange })
   useEffect(() => { latest.current = { items, value, onChange } })
-  const index = Math.max(0, items.findIndex((it) => it.value === value))
+  const index = Math.max(0, items.findIndex((it) => it.value === (value ?? from)))
   const first = useRef(true)
+  /** 손님이 이 휠을 만졌나 — 처음 자리를 맞추는 스크롤은 고른 것으로 치지 않는다 */
+  const touched = useRef(false)
 
   // 값이 바뀌면(처음 · 줄 누르기 · 범위가 줄어 값이 바뀜) 그 줄을 가운데로
   useEffect(() => {
@@ -147,6 +152,7 @@ function Wheel({ label, items, value, onChange }: { label: string; items: WheelI
     let timer = 0
     const settle = () => {
       const { items: list, value: now, onChange: pick } = latest.current
+      if (now === null && !touched.current) return
       const i = Math.min(list.length - 1, Math.max(0, Math.round(el.scrollTop / WHEEL_ROW)))
       if (list[i] && list[i].value !== now) pick(list[i].value)
     }
@@ -156,7 +162,7 @@ function Wheel({ label, items, value, onChange }: { label: string; items: WheelI
   }, [])
 
   return (
-    <div className="fgsj-wheel">
+    <div className="fgsj-wheel" data-empty={value === null || undefined} onPointerDown={() => { touched.current = true }} onWheel={() => { touched.current = true }}>
       <span className="fgsj-wheel-band" aria-hidden="true" />
       <div ref={ref} className="fgsj-wheel-scroll" role="listbox" aria-label={label}>
         {items.map((it) => (
@@ -175,11 +181,12 @@ export function FungroundSaju() {
   const [step, setStep] = useState<Step>('intro')
   // 영상판(2026-12-05) — 왼쪽 그림 칸에 길잡이 영상(FgVideo). 주소 &lab=basic 이면 예전 화면
   const fgv = useFgVideoOn() ? { program: 'fortune' as const, step } : undefined
-  const [year, setYear] = useState(() => todayParts().y - YEAR_START_AGE)
+  /** 생일 — 손님이 고르기 전에는 비어 있다(기본값 그대로 넘어가 엉뚱한 띠가 나오지 않게, 2026-12-17 UX 점검 2차 #14) */
+  const [pickedYear, setYear] = useState<number | null>(null)
   const [calendar, setCalendar] = useState<'solar' | 'lunar'>('solar')
   const [leap, setLeap] = useState(false)
-  const [pickedMonth, setMonth] = useState(1)
-  const [pickedDay, setDay] = useState(1)
+  const [pickedMonth, setMonth] = useState<number | null>(null)
+  const [pickedDay, setDay] = useState<number | null>(null)
   const [hourIndex, setHourIndex] = useState<number | null>(null)
   const [dateError, setDateError] = useState<string | null>(null)
   const [result, setResult] = useState<FgSajuResult | null>(null)
@@ -203,11 +210,11 @@ export function FungroundSaju() {
     runId.current += 1
     clearFortuneLook()
     setStep('intro')
-    setYear(todayParts().y - YEAR_START_AGE)
+    setYear(null)
     setCalendar('solar')
     setLeap(false)
-    setMonth(1)
-    setDay(1)
+    setMonth(null)
+    setDay(null)
     setHourIndex(null)
     setDateError(null)
     setResult(null)
@@ -220,15 +227,23 @@ export function FungroundSaju() {
   }, [clearFortuneLook])
   const home = useFgHome(reset)
   // 무입력(2026-12-07 — 6종 같은 안내창 · 시간, FgStage idle): 찍는 중 · 계산 중에는 세지 않는다
-  const fgIdle = { active: step !== 'intro' && step !== 'loading' && count === null, result: step === 'result' }
+  const fgIdle = { active: step !== 'intro' && step !== 'loading' && count === null, result: step === 'result', capture: step === 'photo' }
 
-  // 사진 — 사진 단계에서만 카메라를 켠다(넘어가면 끈다). 노트북 웹캠 · DSLR 은 찾지 않는다
-  const { state: camState, error: camError, retry: camRetry, videoRef: camVideoRef, still: takeStill } = useCamera({ enabled: step === 'photo', allowDslr: false })
+  // 사진 — 사진 단계에서만 카메라를 켠다(넘어가면 끈다). 노트북은 웹캠만, 설치 기기(주소 camera=dslr)는 캐논 카메라 먼저(2026-12-17)
+  const [allowDslr] = useState(fgDslrWanted)
+  const { state: camState, error: camError, retry: camRetry, source: camSource, videoRef: camVideoRef, liveRef: camLiveRef, still: takeStill } = useCamera({ enabled: step === 'photo', allowDslr })
+  /** 셔터를 누르고 원본을 기다리는 중 — 설치 기기 캐논 카메라는 약 4초, 그동안 단추를 잠근다 */
+  const [taking, setTaking] = useState(false)
   const capture = useCallback(async () => {
+    const mine = runId.current
+    setTaking(true)
     try {
-      setShot(cropPortrait(await takeStill()))
+      const still = cropPortrait(await takeStill())
+      if (runId.current === mine) setShot(still)
     } catch (cause) {
       setShotError(cause instanceof Error ? cause.message : '사진을 찍지 못했어요.')
+    } finally {
+      setTaking(false)
     }
   }, [takeStill])
   // 3-2-1 → 찰칵(1초마다 한 칸, 1 다음에 찍는다)
@@ -266,17 +281,20 @@ export function FungroundSaju() {
     return () => { alive = false }
   }, [result, photo, cardPhoto, lookPending, calendar, stickerKind])
   const printable = useMemo<FgPrintable | null>(() => (card && card.of === result
-    ? { image: card.image, withQr: card.withQr, label: engine === 'ai' ? 'AI 포춘 카드' : '포춘 카드', fileName: engine === 'ai' ? 'funground-fortune' : 'funground-saju', printer: 'photo' }
+    ? { image: card.image, withQr: card.withQr, label: '포춘 카드', fileName: engine === 'ai' ? 'funground-fortune' : 'funground-saju', printer: 'photo' }
     : null), [card, result, engine])
 
   // 설치 기기는 며칠씩 켜 둔다 — 그릴 때마다 오늘을 다시 본다
   const today = todayParts()
   // 휠에 보이는 값 — 오지 않은 해 · 달 · 날은 양력일 때 빼 둔다(음력 · 윤달은 다음 단추에서 날짜를 바꿔 본 뒤 거른다)
   // 해 · 달 · 양음력을 바꿔 고른 달 · 날이 범위 밖이 되면 끝 값으로 당겨 쓴다(state 는 그대로 두고 쓰는 값만 — 휠도 이 값을 가운데에 둔다)
+  //   아직 안 고른 칸은 14살 해 · 1월 · 1일을 가운데에 흐리게 둔다 — 셋을 다 골라야 「다음」이 켜진다
+  const year = pickedYear ?? today.y - YEAR_START_AGE
+  const datePicked = pickedYear !== null && pickedMonth !== null && pickedDay !== null
   const lastMonth = calendar === 'solar' && year === today.y ? today.m : 12
-  const month = Math.min(pickedMonth, lastMonth)
+  const month = Math.min(pickedMonth ?? 1, lastMonth)
   const lastDay = Math.min(monthDays(year, month, calendar), calendar === 'solar' && year === today.y && month === today.m ? today.d : 31)
-  const day = Math.min(pickedDay, lastDay)
+  const day = Math.min(pickedDay ?? 1, lastDay)
   const yearItems = useMemo<WheelItem[]>(() => Array.from({ length: today.y - YEAR_MIN + 1 }, (_, i) => ({ value: YEAR_MIN + i, text: String(YEAR_MIN + i), unit: '년' })), [today.y])
   const monthItems = useMemo<WheelItem[]>(() => Array.from({ length: lastMonth }, (_, i) => ({ value: i + 1, text: String(i + 1), unit: '월' })), [lastMonth])
   const dayItems = useMemo<WheelItem[]>(() => Array.from({ length: lastDay }, (_, i) => ({ value: i + 1, text: String(i + 1), unit: '일' })), [lastDay])
@@ -366,7 +384,7 @@ export function FungroundSaju() {
             <p className="fge-lead">공부 · 친구 · 진로 · 꿈 이야기로 풀어 줘요</p>
             <button type="button" className="fge-btn fge-btn--wide" onClick={() => setStep('photo')}>시작하기<Arrow /></button>
             <p className="fgsj-fine">
-              {ai ? '생일과 사진은 저장하지 않아요. 사진은 카드 캐릭터를 그릴 때만 AI에 보내요.' : '재미로 보는 풀이예요 · 생일과 사진은 이 기기에서만 써요.'}
+              {ai ? '생일과 사진은 저장하지 않아요. 사진은 풍경 사진과 카드 캐릭터를 그릴 때만 AI에 보내요.' : '재미로 보는 풀이예요 · 생일과 사진은 이 기기에서만 써요.'}
             </p>
           </section>
         </div>
@@ -385,6 +403,8 @@ export function FungroundSaju() {
             {shot ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={shot} alt="방금 찍은 사진" />
+            ) : camSource === 'dslr' ? (
+              <canvas ref={camLiveRef} />
             ) : (
               <video ref={camVideoRef} className="fgsj-mirror" muted playsInline autoPlay />
             )}
@@ -413,10 +433,10 @@ export function FungroundSaju() {
             ) : camState === 'error' ? (
               <div className="fgsj-shot-done" aria-hidden="true" />
             ) : (
-              <p className="fge-count fgsj-count" data-idle={!counting || undefined} aria-live="polite">{count ?? 3}</p>
+              <p className="fge-count fgsj-count" data-idle={!counting || undefined} aria-live="polite">{count ?? ''}</p>
             )}
             {shotError && <p className="fgsj-error" role="alert">{shotError}</p>}
-            <p className="fgsj-fine">{ai ? '사진은 카드 캐릭터를 그릴 때만 AI에 보내고 저장하지 않아요.' : '사진은 이 기기에서 결과 화면과 카드에만 써요.'}</p>
+            <p className="fgsj-fine">{ai ? '사진은 풍경 사진과 카드 캐릭터를 그릴 때만 AI에 보내고 저장하지 않아요.' : '사진은 이 기기에서 결과 화면과 카드에만 써요.'}</p>
             {shot ? (
               <div className="fgsj-nav">
                 <button type="button" className="fge-btn fge-btn--ghost" onClick={() => { setShot(null); setShotError(null) }}>다시 찍기</button>
@@ -430,7 +450,7 @@ export function FungroundSaju() {
             ) : (
               <div className="fgsj-nav">
                 <button type="button" className="fge-btn fge-btn--ghost" disabled={counting} onClick={() => setStep('intro')}>이전</button>
-                <button type="button" className="fge-btn" disabled={camState !== 'ready' || counting} onClick={() => { setShotError(null); setCount(3) }}>
+                <button type="button" className="fge-btn" disabled={camState !== 'ready' || counting || taking} onClick={() => { setShotError(null); setCount(3) }}>
                   <Camera size={48} strokeWidth={1.5} aria-hidden="true" />{counting ? '곧 찍어요' : '촬영하기'}
                 </button>
               </div>
@@ -456,14 +476,16 @@ export function FungroundSaju() {
               </button>
             </div>
             <div className="fgsj-wheels">
-              <Wheel label="태어난 해" items={yearItems} value={year} onChange={(v) => { setYear(v); setDateError(null) }} />
-              <Wheel label="태어난 달" items={monthItems} value={month} onChange={(v) => { setMonth(v); setDateError(null) }} />
-              <Wheel label="태어난 날" items={dayItems} value={day} onChange={(v) => { setDay(v); setDateError(null) }} />
+              <Wheel label="태어난 해" items={yearItems} value={pickedYear} from={year} onChange={(v) => { setYear(v); setDateError(null) }} />
+              <Wheel label="태어난 달" items={monthItems} value={pickedMonth === null ? null : month} from={month} onChange={(v) => { setMonth(v); setDateError(null) }} />
+              <Wheel label="태어난 날" items={dayItems} value={pickedDay === null ? null : day} from={day} onChange={(v) => { setDay(v); setDateError(null) }} />
             </div>
-            <p className="fgsj-error" role="alert">{dateError ?? ''}</p>
+            {dateError
+              ? <p className="fgsj-error" role="alert">{dateError}</p>
+              : <p className="fgsj-datehint">{datePicked ? '사주는 2월 4일쯤(입춘) 새해가 시작돼요 · 1월 1일~2월 3일생은 앞 해 띠예요' : '위아래로 넘겨 해 · 달 · 날을 하나씩 골라 주세요'}</p>}
             <div className="fgsj-nav">
               <button type="button" className="fge-btn fge-btn--ghost" onClick={() => { setShot(photo); setStep('photo') }}>이전</button>
-              <button type="button" className="fge-btn" onClick={checkDate}>다음<Arrow /></button>
+              <button type="button" className="fge-btn" disabled={!datePicked} onClick={checkDate}>다음<Arrow /></button>
             </div>
           </section>
         </div>
@@ -527,6 +549,9 @@ export function FungroundSaju() {
   // 맨 아래 늘 같은 자리: 인쇄하기 · QR로 받기
   const { chart, reading } = result
   const dm = reading.dayMaster
+  // 양력 새해 ~ 입춘 전에 태어나면 사주는 앞 해 띠 — 아는 띠와 달라 틀렸다고 느끼지 않게 표시한다
+  const solarYear = Number(/\d{4}/.exec(chart.solarLabel)?.[0] ?? 0)
+  const beforeIpchun = solarYear > 0 && chart.zodiac !== ZODIAC[(solarYear - 4) % 12]
   const titleSize = Math.max(88, Math.min(176, Math.floor(1150 / Math.max(dm.title.length, 1))))
   const rows = [
     { key: 'y27', label: `${FG_YEAR}년`, title: reading.year2027.title },
@@ -556,7 +581,8 @@ export function FungroundSaju() {
           <div className="fgsj-rlabel">
             <span className="fge-label">나의 일간 · {dm.gan}{dm.element}({dm.hanja}{FG_ELEMENT_HANJA[dm.element]})</span>
             <i aria-hidden="true" />
-            <span className="fgsj-fun">재미로 보는 풀이예요</span>
+            {/* 글 풀이를 못 받아 미리 쓴 풀이를 보일 때는 그 까닭을(2026-12-17 UX 점검 2차 #16 — 맨 아래 안내는 한 화면 판에서 숨는다) */}
+            <span className="fgsj-fun" role={notice ? 'status' : undefined} data-notice={notice ? true : undefined}>{notice ?? '재미로 보는 풀이예요'}</span>
           </div>
           <h1 className="fgsj-rtitle" style={{ fontSize: titleSize }}><u>{dm.title}</u></h1>
 
@@ -571,7 +597,7 @@ export function FungroundSaju() {
             {/* 만세력 · 오행 */}
             <div className="fgsj-chartrow">
               <section className="fgsj-block">
-                <h2 className="fgsj-h2">나의 만세력<small>{calendar === 'lunar' ? chart.lunarLabel : chart.solarLabel} · {chart.zodiac}띠{chart.isThreePillar ? ' · 시간 모름' : ''}</small></h2>
+                <h2 className="fgsj-h2">나의 만세력<small>{calendar === 'lunar' ? chart.lunarLabel : chart.solarLabel} · {chart.zodiac}띠{beforeIpchun ? '(입춘 전)' : ''}{chart.isThreePillar ? ' · 시간 모름' : ''}</small></h2>
                 <div className="fgsj-pillars">
                   {chart.pillars.map(({ key, label, pillar }) => (
                     <div key={key} className="fgsj-pillar" data-me={key === 'day' || undefined}>

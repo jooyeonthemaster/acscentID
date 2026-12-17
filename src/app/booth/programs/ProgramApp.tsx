@@ -23,7 +23,7 @@ import type { FlowCtx } from './flow'
 import { PhotoFlow } from './PhotoFlow'
 import { FgVideo, useFgVideoOn } from '@/components/funground/FgVideo'
 import { fgReturnToStart, useFgScale } from '@/components/funground/FgStage'
-import { FG_IDLE_RESULT_MS, FG_IDLE_SILENT_MS, FgIdleDialog } from '@/components/funground/FgDialogs'
+import { FG_IDLE_CAPTURE_MS, FG_IDLE_RESULT_MS, FG_IDLE_SILENT_MS, FgIdleDialog } from '@/components/funground/FgDialogs'
 import { isFungroundSite } from '@/lib/funground/demo'
 import { MvFlow } from './MvFlow'
 import { MovieFlow } from './MovieFlow'
@@ -228,12 +228,13 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
     window.addEventListener('keydown', touch)
     return () => { window.removeEventListener('pointerdown', touch); window.removeEventListener('keydown', touch) }
   }, [])
-  // 펀그라운드는 6종 공통 시간(src/components/funground/FgDialogs.tsx — 30초 조용 · 결과 80초 → 10초 안내, 2026-12-07)
+  // 펀그라운드는 6종 공통 시간(src/components/funground/FgDialogs.tsx — 30초 조용 · 결과 80초 · 촬영 90초 → 10초 안내, 2026-12-07)
   const fgResult = fgSite && ['result', 'save'].includes(fgVideo ? fgStep : flowView.step)
+  const fgCapture = fgSite && ['capture', 'shoot'].includes(fgVideo ? fgStep : flowView.step)
   const { idleSec } = useDevicePrefs()
   // 로봇판 — 결과 책은 읽는 시간이 길어 120초, 받기(QR · 인쇄)는 다음 손님에게 앞사람 QR 이 오래 남지 않게 30초(2026-12-09 검토 R1-13 · R1-14)
   const robotIdle = robotOn && screen === 'flow' ? (flowView.step === 'result' ? 120_000 : flowView.step === 'save' ? 30_000 : null) : null
-  const idleMs = fgSite ? (fgResult ? FG_IDLE_RESULT_MS : FG_IDLE_SILENT_MS) : robotIdle ?? (idleSec ? idleSec * 1000 : IDLE_MS)
+  const idleMs = fgSite ? (fgCapture ? FG_IDLE_CAPTURE_MS : fgResult ? FG_IDLE_RESULT_MS : FG_IDLE_SILENT_MS) : robotIdle ?? (idleSec ? idleSec * 1000 : IDLE_MS)
   useEffect(() => {
     if (screen === 'start' || busy || idlePrompt || admin) return
     lastInput.current = Date.now()

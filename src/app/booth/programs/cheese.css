@@ -314,6 +314,7 @@
    #13 주 단추 85px · 35px(1920 화면에서 128 · 52 — 다른 5종 주 단추와 같은 크기), 동의 문구 16px(화면 24px)
    #2 프레임 고르기: 모니터 속 장수 · 다시 찍기 줄을 위로 — 오른쪽 아래 인쇄하기 · QR로 받기(.ch-take)와 겹치지 않게 */
 .pg[data-cheese][data-site='funground'] .ch-actions .pg-btn { min-height: 85px; height: 85px; font: 900 35px/1 var(--pgf-text); }
+.pg[data-cheese][data-site='funground'] .ch-actions .ch-fg-again { padding: 0 8px; font-size: 24px; white-space: nowrap; }
 .pg[data-cheese][data-site='funground'] .ch-consent { font-size: 16px; }
 .pg[data-cheese][data-site='funground'] .ch-screen .ch-app-body { padding-bottom: 50px; }
 
@@ -335,7 +336,17 @@
 /* 인쇄하기 · QR로 받기 — 모니터 화면(베젤) 안, 다시 찍기 옆 한 줄(2026-12-08 사용자 지시). 무대 오른쪽 아래 자리(.ch-take)는 쓰지 않는다 */
 .pg[data-cheese][data-site='funground'] .ch-screen .ch-app-body { padding-bottom: 14px; }
 .pg[data-cheese][data-site='funground'] .ch-screen .ch-app-foot { gap: 10px; }
-.pg[data-cheese][data-site='funground'] .ch-screen .ch-app-foot .pg-btn { min-height: 60px; height: 60px; }
+.pg[data-cheese][data-site='funground'] .ch-screen .ch-app-foot .pg-btn { min-height: 74px; height: 74px; }
 .pg[data-cheese][data-site='funground'] .ch-screen .ch-app-foot .ch-fg-take { flex: 1 1 0; justify-content: center; padding: 0 12px; font-size: 22px; }
 .pg[data-cheese][data-site='funground'] .ch-screen .ch-app-foot .ch-go.ch-fg-take { background: #111111; color: #ffffff; border: 2px solid #111111; }
 .pg[data-cheese][data-site='funground'] .ch-screen .ch-app-foot .ch-line.ch-fg-take { background: #ffffff; color: #111111; border: 2px solid #111111; }
+
+/* 펀그라운드 — 촬영이 끝나고 모니터까지 옮기는 동안의 안내(UX 점검 2차 #4). 영상이 화면 앞에 도착하면 숨는다 */
+.ch-fg-wait {
+  position: absolute; left: 50%; bottom: 40px; z-index: 6; display: grid; gap: 6px; width: 560px; margin: 0; padding: 20px 26px 24px; transform: translateX(-50%);
+  border: 1px solid #111111; border-radius: 4px; background: #ffffff; color: #111111; text-align: center; word-break: keep-all;
+}
+.ch-fg-wait b { font: 400 30px/1.2 var(--pgf-head); letter-spacing: -0.02em; }
+.ch-fg-wait span { font: 600 18px/1.4 var(--pgf-text); color: var(--pgf-soft); }
+.ch-fg-wait i { display: block; height: 8px; margin-top: 8px; background: linear-gradient(var(--pgf-accent), var(--pgf-accent)) -40% 0 / 40% 100% no-repeat, #d6d6d6; animation: pgf-bar 1.4s linear infinite; }
+.pg[data-cheese][data-arrived] .ch-fg-wait { display: none; }

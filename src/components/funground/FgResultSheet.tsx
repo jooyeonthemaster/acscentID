@@ -1,7 +1,7 @@
 'use client'
 
 // 펀그라운드 데모 「인쇄하기」 — 노트북 · 폰에서는 프린터가 없으니 인쇄물 미리보기 창을 띄우고, 같은 결과를 QR 로 휴대폰에 받게 한다.
-// 설치 기기에서는 같은 단추가 4×6 포토 프린터 · 영수증 프린터로 바로 보낸다(브리지 연결은 설치 때).
+// 설치 기기(부스 앱)에서는 같은 단추가 4×6 포토 프린터로 바로 보내고, 같은 창이 보냄 · 실패를 알린다(fgSendToPrinter, 2026-12-17).
 // QR: 창을 처음 열 때 결과 그림을 우리 서버에 올린다(/api/kiosk/share — 키오스크 「휴대폰으로 받기」와 같은 저장소, 받기를 누른 결과만 24시간 보관,
 // AI 호출 아님). 2026-11-14 사용자 결정: B안 결과도 QR 로 받는다. 받기 페이지는 /kiosk/get/<token>(머리 「FUN GROUND」).
 // FgStage 안(1920×1080 좌표)에 그린다.
@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { uploadShare, type KxShare } from '@/app/kiosk/experience/kx-share'
 import { anton } from '@/app/booth/programs/fonts'
+import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { FG_H, FG_W, fgAccentVars, useFgScale, type FgProgramKey } from './FgStage'
 
 export interface FgPrintable {
@@ -25,6 +26,12 @@ export interface FgPrintable {
   /** 인쇄용 — 받기 주소의 QR 을 모서리에 넣어 다시 그린 그림(2026-12-08). 없으면 image 그대로 인쇄 */
   withQr?: (url: string) => Promise<string>
 }
+
+/** 창을 연 단추 — 인쇄하기 · QR로 받기. 제목과 안내가 다르다(2026-12-17 UX 점검 2차 #21) */
+export type FgSheetMode = 'print' | 'qr'
+
+/** 설치 기기(부스 앱 · DSLR 주소)인가 — 여러 손님이 쓰는 기기라 「이 기기에 저장」을 숨긴다(2026-12-17 사용자 결정) */
+const onInstalledDevice = () => getBoothShell() !== null || new URLSearchParams(window.location.search).get('camera') === 'dslr'
 
 const toBlob = async (dataUrl: string) => (await fetch(dataUrl)).blob()
 const typeOf = (dataUrl: string) => (dataUrl.startsWith('data:image/png') ? 'image/png' as const : 'image/jpeg' as const)
@@ -77,7 +84,40 @@ export function fgPrintImage(printable: FgPrintable): Promise<{ share: KxShare; 
   return job
 }
 
-export function FgResultSheet({ printable, onClose }: { printable: FgPrintable; onClose: () => void }) {
+/** 받기 주소(QR)를 기다리는 상한 — 올리기가 늦으면 QR 없이 인쇄한다(인터넷이 느려도 사진은 나오게) */
+const PRINT_QR_WAIT_MS = 15_000
+/** 프린터로 보낸 그림 — 창을 닫았다 다시 열어도 같은 결과는 한 장만. 실패한 것은 지워 다시 보낼 수 있다 */
+const sentPrints = new Map<string, Promise<boolean>>()
+
+/** 부스 앱의 4×6 프린터로 바로 보낸다 — 됐으면 true. 부스 앱이 아니면 false */
+export function fgSendToPrinter(printable: FgPrintable): Promise<boolean> {
+  const shell = getBoothShell()
+  if (!shell) return Promise.resolve(false)
+  let job = sentPrints.get(printable.image)
+  if (!job) {
+    job = Promise.race([
+      fgPrintImage(printable).then((made) => made.image, () => printable.image),
+      new Promise<string>((resolve) => setTimeout(() => resolve(printable.image), PRINT_QR_WAIT_MS)),
+    ]).then((image) => shell.print(image)).then((res) => res.ok, (cause) => { console.warn('[funground] 인쇄를 보내지 못했어요:', cause); return false })
+    sentPrints.set(printable.image, job)
+    void job.then((ok) => { if (!ok) sentPrints.delete(printable.image) })
+  }
+  return job
+}
+
+export function FgResultSheet({ printable, mode = 'print', onClose }: { printable: FgPrintable; mode?: FgSheetMode; onClose: () => void }) {
+  const [installed] = useState(onInstalledDevice)
+  /** 설치 기기의 「인쇄하기」 — 창이 열리면 바로 프린터로 */
+  const [direct] = useState(() => mode === 'print' && printable.printer === 'photo' && getBoothShell() !== null)
+  const [sending, setSending] = useState<'sending' | 'sent' | 'failed'>('sending')
+  const [printTry, setPrintTry] = useState(0)
+  useEffect(() => {
+    if (!direct) return
+    let alive = true
+    void fgSendToPrinter(printable).then((ok) => { if (alive) setSending(ok ? 'sent' : 'failed') })
+    return () => { alive = false }
+  }, [direct, printable, printTry])
+  const heading = mode === 'qr' ? '휴대폰으로 받기' : direct ? '인쇄하기' : '인쇄 미리보기'
   const [share, setShare] = useState<KxShare | null>(null)
   /** 미리보기 · 저장 그림 — QR 을 넣은 인쇄용(만들어지기 전에는 처음 그림) */
   const [shown, setShown] = useState(printable.image)
@@ -93,10 +133,9 @@ export function FgResultSheet({ printable, onClose }: { printable: FgPrintable; 
   }, [printable, attempt])
 
   const retry = useCallback(() => { setError(null); setAttempt((n) => n + 1) }, [])
-  const until = share ? new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(share.expiresAt) : ''
 
   return (
-    <div className="fg-sheet" role="dialog" aria-modal="true" aria-label={`${printable.label} 인쇄 미리보기`} onClick={onClose}>
+    <div className="fg-sheet" role="dialog" aria-modal="true" aria-label={`${printable.label} ${heading}`} onClick={onClose}>
       <div className="fg-sheet-card" onClick={(e) => e.stopPropagation()}>
         <figure className="fg-sheet-preview" data-printer={printable.printer}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -104,11 +143,16 @@ export function FgResultSheet({ printable, onClose }: { printable: FgPrintable; 
           <figcaption>{printable.printer === 'photo' ? '4×6 사진 미리보기' : '영수증 미리보기'}</figcaption>
         </figure>
         <div className="fg-sheet-side">
-          <p className="fg-kicker">인쇄 미리보기</p>
+          <p className="fg-kicker">{heading}</p>
           <h2 className="fg-sheet-title">{printable.label}</h2>
-          <p className="fg-sheet-note">
-            설치 기기에서는 이 단추를 누르면 {printable.printer === 'photo' ? '4×6 사진이 바로 인쇄돼요' : '영수증 프린터로 바로 나와요'}.
-            지금은 미리보기로 보여 드려요.
+          <p className="fg-sheet-note" role={direct ? 'status' : undefined}>
+            {direct ? (
+              sending === 'sent' ? '프린터로 보냈어요. 1분쯤 뒤 출구에서 나와요.'
+                : sending === 'failed' ? '지금은 인쇄할 수 없어요. 직원에게 프린터 확인을 요청해 주세요.'
+                  : '프린터로 보내고 있어요…'
+            ) : mode === 'qr' ? '휴대폰 카메라로 아래 QR을 찍으면 이 그림을 저장할 수 있어요.' : (
+              <>설치 기기에서는 이 단추를 누르면 {printable.printer === 'photo' ? '4×6 사진이 바로 인쇄돼요' : '영수증 프린터로 바로 나와요'}. 지금은 미리보기로 보여 드려요.</>
+            )}
           </p>
           <div className="fg-sheet-qr">
             <div className="fg-sheet-qr-code">
@@ -123,13 +167,18 @@ export function FgResultSheet({ printable, onClose }: { printable: FgPrintable; 
             </div>
             <div className="fg-sheet-qr-text">
               <b><Smartphone size={34} aria-hidden="true" />휴대폰으로 받기</b>
-              {error ? <span role="alert">{error}</span> : share ? <span>휴대폰 카메라로 QR을 찍으면 저장할 수 있어요. {until}까지 받을 수 있어요.</span> : <span>QR을 만드는 중이에요…</span>}
+              {error ? <span role="alert">{error}</span> : share ? <span>{mode === 'qr' ? '' : '휴대폰 카메라로 QR을 찍으면 저장할 수 있어요. '}내일 이 시간까지 받을 수 있어요.</span> : <span>QR을 만드는 중이에요…</span>}
             </div>
           </div>
           <div className="fg-sheet-actions">
-            <a className="fg-btn fg-btn--ghost" href={shown} download={`${printable.fileName}.${typeOf(shown) === 'image/png' ? 'png' : 'jpg'}`}>
-              <Download size={38} aria-hidden="true" />이 기기에 저장
-            </a>
+            {!installed && (
+              <a className="fg-btn fg-btn--ghost" href={shown} download={`${printable.fileName}.${typeOf(shown) === 'image/png' ? 'png' : 'jpg'}`}>
+                <Download size={38} aria-hidden="true" />이 기기에 저장
+              </a>
+            )}
+            {direct && sending === 'failed' && (
+              <button type="button" className="fg-btn fg-btn--ghost" onClick={() => { setSending('sending'); setPrintTry((n) => n + 1) }}><RotateCcw size={38} aria-hidden="true" />다시 인쇄</button>
+            )}
             <button type="button" className="fg-btn fg-btn--primary" onClick={onClose}><X size={38} aria-hidden="true" />닫기</button>
           </div>
           <p className="fg-sheet-fine">QR로 받은 결과는 24시간 뒤 지워져요.</p>
@@ -141,18 +190,18 @@ export function FgResultSheet({ printable, onClose }: { printable: FgPrintable; 
 
 /**
  * 결과 화면 단추 둘(에디토리얼 · 늘 같은 자리) — 검정 「인쇄하기」 · 흰 테두리 「QR로 받기」. 둘 다 같은 미리보기 · QR 창을 연다
- * (설치 기기에서는 인쇄하기가 프린터로 바로 보낸다 — 브리지 연결은 설치 때)
+ * (설치 기기에서는 인쇄하기가 프린터로 바로 보낸다 — FgResultSheet direct)
  */
 export function FgResultButtons({ printable, onOpen }: { printable: FgPrintable | null; onOpen?: () => void }) {
-  const [open, setOpen] = useState(false)
-  const show = () => { setOpen(true); onOpen?.() }
+  const [open, setOpen] = useState<FgSheetMode | null>(null)
+  const show = (mode: FgSheetMode) => { setOpen(mode); onOpen?.() }
   return (
     <>
       <div className="fge-actions">
-        <button type="button" className="fge-btn" disabled={!printable} onClick={show}>인쇄하기</button>
-        <button type="button" className="fge-btn fge-btn--ghost" disabled={!printable} onClick={show}>QR로 받기</button>
+        <button type="button" className="fge-btn" disabled={!printable} onClick={() => show('print')}>인쇄하기</button>
+        <button type="button" className="fge-btn fge-btn--ghost" disabled={!printable} onClick={() => show('qr')}>QR로 받기</button>
       </div>
-      {open && printable && <FgResultSheet printable={printable} onClose={() => setOpen(false)} />}
+      {open && printable && <FgResultSheet printable={printable} mode={open} onClose={() => setOpen(null)} />}
     </>
   )
 }
@@ -161,7 +210,7 @@ export function FgResultButtons({ printable, onOpen }: { printable: FgPrintable 
  * FgStage 밖 화면(노트북판 COLOR! · NEXT!, 부스 DREAM! · CHEESE!)에서 같은 인쇄 미리보기 · QR 창을 띄운다 — 창을 1920×1080 덮개에 그려 화면에 맞춰 줄인다.
  * 6종 인쇄 창을 하나로(2026-12-08 UX 점검 #5 — 예전에는 프로그램마다 창이 넷으로 갈렸다)
  */
-export function FgPrintOverlay({ printable, program, onClose }: { printable: FgPrintable; program: FgProgramKey; onClose: () => void }) {
+export function FgPrintOverlay({ printable, program, mode, onClose }: { printable: FgPrintable; program: FgProgramKey; mode?: FgSheetMode; onClose: () => void }) {
   const scale = useFgScale()
   if (typeof document === 'undefined' || !scale) return null
   return createPortal(
@@ -170,7 +219,7 @@ export function FgPrintOverlay({ printable, program, onClose }: { printable: FgP
         className="fg-stage fg-stage--overlay" data-theme="editorial" data-program={program}
         style={{ width: FG_W, height: FG_H, transform: `translate(-50%, -50%) scale(${scale})`, ...fgAccentVars(program) }}
       >
-        <FgResultSheet printable={printable} onClose={onClose} />
+        <FgResultSheet printable={printable} mode={mode} onClose={onClose} />
       </div>
     </div>,
     document.body,
@@ -191,10 +240,11 @@ export function fgBlobToDataUrl(blob: Blob): Promise<string> {
 const lazyPrintables = new Map<string, Promise<FgPrintable>>()
 
 /** 인쇄 그림을 그린 뒤 FgPrintOverlay 를 띄운다 — 그리는 동안은 같은 덮개에 「인쇄할 결과를 만들고 있어요」 */
-export function FgPrintOverlayLazy({ cacheKey, make, program, onClose }: {
+export function FgPrintOverlayLazy({ cacheKey, make, program, mode, onClose }: {
   cacheKey: string
   make: () => Promise<FgPrintable>
   program: FgProgramKey
+  mode?: FgSheetMode
   onClose: () => void
 }) {
   const [made, setMade] = useState<{ key: string; printable: FgPrintable | null } | null>(null)
@@ -216,7 +266,7 @@ export function FgPrintOverlayLazy({ cacheKey, make, program, onClose }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cacheKey])
   const ready = made?.key === cacheKey ? made.printable : undefined
-  if (ready) return <FgPrintOverlay printable={ready} program={program} onClose={onClose} />
+  if (ready) return <FgPrintOverlay printable={ready} program={program} mode={mode} onClose={onClose} />
   if (typeof document === 'undefined' || !scale) return null
   return createPortal(
     <div className={`fg-viewport fge-viewport fg-viewport--overlay ${anton.variable}`} onClick={onClose}>
@@ -224,8 +274,8 @@ export function FgPrintOverlayLazy({ cacheKey, make, program, onClose }: {
         <div className="fg-sheet" role="dialog" aria-modal="true" aria-label="인쇄 미리보기">
           <div className="fg-sheet-card fg-sheet-card--wait" role="status">
             {ready === null
-              ? <><b>인쇄할 결과를 만들지 못했어요.</b><button type="button" className="fg-btn fg-btn--primary" onClick={onClose}><X size={38} aria-hidden="true" />닫기</button></>
-              : <><Loader2 className="fg-sheet-spin" size={64} aria-hidden="true" /><b>인쇄할 결과를 만들고 있어요…</b></>}
+              ? <><b>{mode === 'qr' ? '휴대폰으로 받을 결과를 만들지 못했어요.' : '인쇄할 결과를 만들지 못했어요.'}</b><button type="button" className="fg-btn fg-btn--primary" onClick={onClose}><X size={38} aria-hidden="true" />닫기</button></>
+              : <><Loader2 className="fg-sheet-spin" size={64} aria-hidden="true" /><b>{mode === 'qr' ? '휴대폰으로 받을 결과를 만들고 있어요…' : '인쇄할 결과를 만들고 있어요…'}</b></>}
           </div>
         </div>
       </div>

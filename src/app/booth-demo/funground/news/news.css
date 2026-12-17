@@ -139,3 +139,16 @@
 .fg-stage[data-fgv] .fnw-side-actions { flex-direction: row; gap: 14px; margin-top: 0; }
 .fg-stage[data-fgv] .fnw-back { flex: 0 0 260px; min-height: 104px; }
 .fg-stage[data-fgv] .fnw-next { flex: 1; min-height: 104px; }
+
+/* ── 영상판 결과 — 신문 한 장이 다 보이게(2026-12-17 UX 점검 2차 #5). 왼쪽 아래 길잡이 작은 창(x 24~408 · 높이 312) 오른쪽에 600×900 으로 세우고,
+      기사 본문은 오른쪽 칸에 크게. 부제는 신문 안에 있어 화면에서는 뺀다 ── */
+.fnw-article { display: none; }
+.fg-stage[data-fgv] .fnw-result { grid-template-columns: 1068px minmax(0, 1fr); }
+.fg-stage[data-fgv] .fnw-sheet { left: 436px; top: 36px; width: 600px; transform: rotate(-1.2deg); }
+.fg-stage[data-fgv] .fnw-result-panel { gap: 14px; padding: 24px 60px 158px 36px; }
+.fg-stage[data-fgv] .fnw-headline { font-size: 50px; }
+.fg-stage[data-fgv] .fnw-subhead { display: none; }
+.fg-stage[data-fgv] .fnw-article { display: grid; gap: 12px; }
+.fg-stage[data-fgv] .fnw-article p { margin: 0; color: #111111; font: 600 27px/1.45 var(--fge-text); letter-spacing: -0.02em; word-break: keep-all; }
+.fg-stage[data-fgv] .fnw-result-actions { gap: 8px; margin-top: 0; }
+.fg-stage[data-fgv] .fnw-retake { min-height: 68px; }

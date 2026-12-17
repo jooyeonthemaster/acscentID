@@ -14,13 +14,14 @@ import {
 import { KX_IDLE, KxCamView, KxFoot, KxHome, KxLang, KxPage, KxReceiptSheet, KxSaveSheet, KxSpinner, KxStart, KxSteps, KxTop, useKx, useKxCamera, useKxScreen, type KxShareFile } from '../kx'
 import type { KxReceipt } from '../kx-receipt'
 import type { CareerAiAnalysis } from '@/lib/kiosk/career-ai'
+import { FG_CAPTURE_IDLE_SILENT_S } from '@/lib/kiosk/idle'
 import { kxText } from '../kx-i18n'
 import { canvasBlob, drawCover, fillLines, fontsReady, kxFontFamily, loadImage, makeCanvas, roundRect, wrapLines } from '../kx-canvas'
 import { PC_PHOTO_NOTE } from '@/lib/kiosk/pc'
 import { useDemoLink, useFungroundLink } from '../../pc/demo-link'
 import { drawCareerPrint } from '@/app/booth-demo/funground/career/career-print'
 import { fgWithPrintQr } from '@/lib/funground/fg-card'
-import { FgPrintOverlayLazy } from '@/components/funground/FgResultSheet'
+import { FgPrintOverlayLazy, type FgSheetMode } from '@/components/funground/FgResultSheet'
 import { pickCareerCombo } from '@/lib/funground/career-combos'
 import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
 import { FG_MIN_LOADING_MS } from '@/lib/funground/demo'
@@ -267,7 +268,7 @@ export default function CareerMode() {
   const [cluesOpen, setCluesOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   /** 펀그라운드 — 인쇄 미리보기 · QR 창(FgPrintOverlayLazy) */
-  const [fgPrinting, setFgPrinting] = useState(false)
+  const [fgPrinting, setFgPrinting] = useState<FgSheetMode | null>(null)
   const [printing, setPrinting] = useState(false)
   /** AI 분석 — 결과에 붙는 풀이(실패·건너뛰기면 null) */
   const [analysis, setAnalysis] = useState<CareerAiAnalysis | null>(null)
@@ -279,7 +280,7 @@ export default function CareerMode() {
   const QUESTIONS_FROM = 2
   const lastAsk = QUESTIONS_FROM + CAREER_QUESTIONS.length - 1
 
-  useKxScreen(step === 'start' ? 'start' : step === 'ai' || shot || cam.countdown !== null ? 'busy' : saving || guideOpen || cluesOpen ? KX_IDLE.save : step === 'result' ? KX_IDLE.result : step === 'face' ? KX_IDLE.camera : KX_IDLE.step)
+  useKxScreen(step === 'start' ? 'start' : step === 'ai' || shot || cam.countdown !== null ? 'busy' : saving || guideOpen || cluesOpen ? KX_IDLE.save : step === 'result' ? KX_IDLE.result : step === 'face' ? (fgTheme ? FG_CAPTURE_IDLE_SILENT_S : KX_IDLE.camera) : KX_IDLE.step)
 
   // 질문에 답하는 동안 얼굴 인식 도구를 조금씩 받아 둔다(관상 단계에서 기다리지 않게)
   useEffect(() => {
@@ -617,12 +618,12 @@ export default function CareerMode() {
   const takePart = (
     <div className="crr-take">
       {/* 노트북(pc)에는 영수증 프린터가 없다 — 휴대폰으로 받기 하나를 크게. 영업용 데모(…?demo=)는 [인쇄하기] → 인쇄 미리보기 + QR */}
-      <button type="button" className={pc ? 'kx-btn kx-btn--primary crr-next' : 'kx-btn crr-next'} onClick={() => (fgTheme && printPreview ? setFgPrinting(true) : setSaving(true))}>
+      <button type="button" className={pc ? 'kx-btn kx-btn--primary crr-next' : 'kx-btn crr-next'} onClick={() => (fgTheme && printPreview ? setFgPrinting('print') : setSaving(true))}>
         {printPreview ? <Printer size={24} strokeWidth={2.2} aria-hidden="true" /> : <Download size={24} strokeWidth={2.2} aria-hidden="true" />}{printPreview ? t.print : t.save}
       </button>
       {/* 펀그라운드 데모 — 목업대로 [인쇄하기] 옆에 흰 [QR로 받기](같은 미리보기 창: 카드 + QR) */}
       {fgTheme && printPreview && (
-        <button type="button" className="kx-btn crr-next crr-qr" onClick={() => setFgPrinting(true)}>QR로 받기</button>
+        <button type="button" className="kx-btn crr-next crr-qr" onClick={() => setFgPrinting('qr')}>QR로 받기</button>
       )}
       {!pc && (
         <button type="button" className="kx-btn kx-btn--primary crr-next" onClick={() => setPrinting(true)}>
@@ -666,7 +667,7 @@ export default function CareerMode() {
             <h2>{t.guideTitle}</h2>
             <p className="kx-sheet-desc">{t.careers[topCareer].first}</p>
             <ol>{t.guides[CAREERS[topCareer].primary].map((line, i) => <li key={i}><b>{i + 1}</b><span>{line}</span></li>)}</ol>
-            <button type="button" className="kx-btn kx-btn--primary" onClick={() => setGuideOpen(false)}>OK</button>
+            <button type="button" className="kx-btn kx-btn--primary" onClick={() => setGuideOpen(false)}>{fgTheme ? '닫기' : 'OK'}</button>
           </div>
         </div>
       )}
@@ -688,19 +689,19 @@ export default function CareerMode() {
               </>
             )}
             <p className="kx-sheet-keep">{t.faceDisclaimer}</p>
-            <button type="button" className="kx-btn kx-btn--primary" onClick={() => setCluesOpen(false)}>OK</button>
+            <button type="button" className="kx-btn kx-btn--primary" onClick={() => setCluesOpen(false)}>{fgTheme ? '닫기' : 'OK'}</button>
           </div>
         </div>
       )}
       {/* 펀그라운드 — 6종 같은 인쇄 미리보기 · QR 창(FgResultSheet, 2026-12-08 UX 점검 #5) */}
       {fgPrinting && result && (
         <FgPrintOverlayLazy
-          program="next" cacheKey={`next|${shareKey}|${result.careers.map((id) => fgLooks[id]?.status ?? '').join()}`}
+          program="next" mode={fgPrinting} cacheKey={`next|${shareKey}|${result.careers.map((id) => fgLooks[id]?.status ?? '').join()}`}
           make={async () => {
             const image = await drawFgCareer()
-            return { image, label: 'AI 미래 직업 탐색 카드', fileName: 'funground-career', printer: 'photo', withQr: (url) => fgWithPrintQr(url, drawFgCareer) }
+            return { image, label: '미래 직업 카드', fileName: 'funground-career', printer: 'photo', withQr: (url) => fgWithPrintQr(url, drawFgCareer) }
           }}
-          onClose={() => setFgPrinting(false)}
+          onClose={() => setFgPrinting(null)}
         />
       )}
       <KxSaveSheet open={saving} cacheKey={shareKey} build={build} onClose={() => setSaving(false)} title={t.saveTitle} preview={printPreview} />

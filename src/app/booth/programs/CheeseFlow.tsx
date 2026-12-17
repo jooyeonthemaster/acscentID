@@ -18,7 +18,7 @@ import { PhoneSheet } from './PhotoFlow'
 import { photoKeepLabel, savePhoto } from './save'
 import { PrintCard, QrCard, usePrint, useSavedLink } from './SavePanel'
 import { makeStripQr, type StripQr } from './strip-print'
-import { FgPrintOverlay } from '@/components/funground/FgResultSheet'
+import { FgPrintOverlay, type FgSheetMode } from '@/components/funground/FgResultSheet'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import './cheese.css'
 
@@ -26,6 +26,8 @@ type Step = 'shoot' | 'frame' | 'save'
 const SHOTS = 4
 /** 컷마다 카운트다운 3초(2026-11-25 사용자 지시) */
 const COUNT_S = 3
+/** 펀그라운드 — 컷 사이에 자세를 바꿀 시간을 1초 더(2026-12-17 UX 점검 2차 #13) */
+const FG_COUNT_S = 4
 /** 찍힌 컷을 잠깐 보여 주는 시간 */
 const HOLD_MS = 900
 const COPIES = [1, 2, 3, 4]
@@ -128,7 +130,7 @@ function ShootStep({ ctx, shots, onShots, onNext }: { ctx: FlowCtx; shots: HTMLC
   const later = (ms: number, fn: () => void) => { timers.current.push(window.setTimeout(fn, ms)) }
   /** 컷 하나 — 카운트다운 → 찰칵 → 잠깐 보여 주고 다음 컷 */
   const shootCut = useCallback((cut: number, taken: HTMLCanvasElement[]) => {
-    const n = COUNT_S
+    const n = fgSite ? FG_COUNT_S : COUNT_S
     setRun({ cut, left: n })
     for (let i = 1; i < n; i++) later(i * 1000, () => setRun({ cut, left: n - i }))
     later(n * 1000, async () => {
@@ -148,7 +150,7 @@ function ShootStep({ ctx, shots, onShots, onNext }: { ctx: FlowCtx; shots: HTMLC
         setError(cause instanceof Error ? cause.message : '촬영하지 못했어요.')
       }
     })
-  }, [camera, onShots])
+  }, [camera, onShots, fgSite])
   const start = () => {
     if (run || camera.state !== 'ready') return
     setError(null); clear(); onShots([])
@@ -188,13 +190,13 @@ function ShootStep({ ctx, shots, onShots, onNext }: { ctx: FlowCtx; shots: HTMLC
   // 대사는 문장마다 줄을 나눈다(\n — 자막이 어절 중간에서 어색하게 끊기지 않게)
   const say = done ? '네 컷 다 찍었어요! 너무 잘 나왔는데요?\n이제 프레임 고르러 가요.'
     : run ? (run.cut === 0 ? '자, 카메라 렌즈 보시고요.\n하나, 둘…' : run.cut === SHOTS - 1 ? '마지막 컷이에요!\n제일 좋은 표정으로!' : ['', '좋아요!\n이번엔 다른 포즈로 가 볼까요?', '너무 좋아요!\n이번엔 더 크게 웃어 볼게요.'][run.cut])
-      : '네 컷을 이어서 찍어요.\n컷마다 포즈를 바꿔 보세요!'
+      : fgSite ? '2명까지 함께 찍을 수 있어요.\n네모 안에 들어오게 가까이 서 주세요!' : '네 컷을 이어서 찍어요.\n컷마다 포즈를 바꿔 보세요!'
   return (
     <Panel
       wide className="ch-shoot" mark={`${fgSite ? '02 · 촬영' : '01 · SHOOTING'} · ${Math.min(shots.length + (run && !hold ? 1 : 0), SHOTS)}/${SHOTS}`} say={say}
       actions={done ? (
         <>
-          <button type="button" className="pg-btn ch-line" onClick={() => onShots([])}><RotateCcw size={20} />다시 찍기</button>
+          <button type="button" className={`pg-btn ch-line${fgSite ? ' ch-fg-again' : ''}`} onClick={() => onShots([])}><RotateCcw size={20} />{fgSite ? '네 컷 다시 찍기' : '다시 찍기'}</button>
           <button type="button" className="pg-btn ch-go" onClick={onNext}><span>프레임 고르기</span><ArrowRight size={22} aria-hidden="true" /></button>
         </>
       ) : (
@@ -277,15 +279,17 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
   const preview = sheets[frame.id]
   const order = (print: boolean) => preview && onPrint({ sheet: preview.full, frame, shots, copies, print })
   /** 펀그라운드 브라우저(프린터 없음) — 인화 데스크 대신 6종 같은 인쇄 미리보기 · QR 창(2026-12-08 UX 점검 #1 · #5) */
-  const [sheet, setSheet] = useState(false)
-  const take = (print: boolean) => (getBoothShell() ? order(print) : preview && setSheet(true))
+  const [sheet, setSheet] = useState<FgSheetMode | null>(null)
+  const take = (print: boolean) => (getBoothShell() ? order(print) : preview && setSheet(print ? 'print' : 'qr'))
   const printable = useMemo(() => (preview ? {
-    image: preview.full, label: 'CHEESE! 네 컷', fileName: 'funground-cheese', printer: 'photo' as const,
+    image: preview.full, label: '네 컷 사진', fileName: 'funground-cheese', printer: 'photo' as const,
     // 받기 주소(/kiosk/get, 24시간)의 QR 을 오른쪽 아래에 넣어 다시 그린다
     withQr: async (url: string) => renderCheese(frame, shots, { ...makeStripQr(url), keepHours: 24 }).toDataURL('image/jpeg', 0.93),
   } : null), [preview, frame, shots])
   return (
     <>
+    {/* 펀그라운드 — 모니터까지 옮기는 동안(약 10초) 멈춘 것처럼 보이지 않게 안내 · 진행 막대. 도착하면(data-arrived) 사라진다(2026-12-17 UX 점검 2차 #4) */}
+    {fgSite && <p className="ch-fg-wait" role="status"><b>네 컷을 모니터에 펼치는 중이에요</b><span>잠시 뒤 프레임을 고를 수 있어요</span><i aria-hidden="true" /></p>}
     <ScreenApp say="사진 진짜 잘 나왔어요! 마음에 드는 프레임을 골라 주세요.">
       <div className="ch-app-body">
         <div className="ch-app-view">
@@ -319,7 +323,7 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
               {COPIES.map((n) => <button key={n} type="button" role="radio" aria-checked={copies === n} onClick={() => onCopies(n)}>{n}장</button>)}
             </div>
           )}
-          <button type="button" className="pg-btn ch-line" onClick={onRetake}><RotateCcw size={18} />다시 찍기</button>
+          <button type="button" className="pg-btn ch-line" onClick={onRetake}><RotateCcw size={18} />{fgSite ? '네 컷 다시 찍기' : '다시 찍기'}</button>
           {/* 펀그라운드 — 인쇄하기 · QR로 받기도 모니터 화면 안(베젤 안)에, 다시 찍기 옆으로(2026-12-08 사용자 지시) */}
           {fgSite && (
             <>
@@ -335,7 +339,7 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
         </div>
       </div>
     </ScreenApp>
-    {sheet && printable && <FgPrintOverlay program="cheese" printable={printable} onClose={() => setSheet(false)} />}
+    {sheet && printable && <FgPrintOverlay program="cheese" mode={sheet} printable={printable} onClose={() => setSheet(null)} />}
     </>
   )
 }

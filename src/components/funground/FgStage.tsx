@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type CSSPropert
 import { BoothWatermark } from '@/components/photobooth/BoothWatermark'
 import { anton } from '@/app/booth/programs/fonts'
 import { FgVideo, type FgVideoProgram } from './FgVideo'
-import { FG_IDLE_RESULT_MS, FG_IDLE_SILENT_MS, FgConfirmHome, FgIdleDialog, useFgIdle } from './FgDialogs'
+import { FG_IDLE_CAPTURE_MS, FG_IDLE_RESULT_MS, FG_IDLE_SILENT_MS, FgConfirmHome, FgIdleDialog, useFgIdle } from './FgDialogs'
 import './funground.css'
 import './editorial.css'
 
@@ -134,8 +134,8 @@ export function FgStage({ children, onHome, homeLabel = '처음으로', tone, cl
   step?: FgStep
   /** 영상판(FgVideo) — 화면 단계 이름을 넘기면 왼쪽 그림 칸에 길잡이 영상을 깐다 */
   video?: { program: FgVideoProgram; step: string; match?: string }
-  /** 무입력 안내(6종 공통, FgDialogs) — active 동안 30초(결과 80초) 손이 없으면 10초 안내창 뒤 onHome. 에디토리얼 화면만 */
-  idle?: { active: boolean; result?: boolean; busy?: boolean }
+  /** 무입력 안내(6종 공통, FgDialogs) — active 동안 30초(결과 80초 · 촬영 90초) 손이 없으면 10초 안내창 뒤 onHome. 에디토리얼 화면만 */
+  idle?: { active: boolean; result?: boolean; capture?: boolean; busy?: boolean }
 }) {
   const scale = useFgScale()
   const demo = useIsDemo()
@@ -143,7 +143,7 @@ export function FgStage({ children, onHome, homeLabel = '처음으로', tone, cl
   // 처음으로 확인 · 무입력 안내(2026-12-07 — 6종 같은 모양 · 시간). 첫 화면(step 1)에서는 확인 없이
   const [confirm, setConfirm] = useState(false)
   const askHome = onHome && editorial && step && step > 1 ? () => setConfirm(true) : onHome
-  const { prompt, stay } = useFgIdle(Boolean(editorial && onHome && idle?.active && !confirm), idle?.result ? FG_IDLE_RESULT_MS : FG_IDLE_SILENT_MS)
+  const { prompt, stay } = useFgIdle(Boolean(editorial && onHome && idle?.active && !confirm), idle?.capture ? FG_IDLE_CAPTURE_MS : idle?.result ? FG_IDLE_RESULT_MS : FG_IDLE_SILENT_MS)
   const style: CSSProperties = {
     width: FG_W, height: FG_H, transform: `translate(-50%, -50%) scale(${scale || 0.0001})`,
     ...(tone ? { ['--fg-tone' as string]: tone } : {}),
