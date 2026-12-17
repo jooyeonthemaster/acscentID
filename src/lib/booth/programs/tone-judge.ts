@@ -1,0 +1,132 @@
+// COLOR!(행사판) 퍼스널 컬러 판정 — 2026-12-17 사용자 「실제 진단이 보는 요소를 조사해서 근거 있는 기준으로」. 조사 · 출처 · 한계는 docs/color-diagnosis-basis.md
+// 키오스크 · 펀그라운드 규칙(src/lib/kiosk/color-rules.ts)은 그대로 두고 COLOR! 만 이 규칙을 쓴다. 순수 함수 + 부스 기준(localStorage).
+//
+// 차례(진단가 · 분석 도구들이 공통으로 쓰는 차례)
+//  1) 웜/쿨 — 피부 색상각(노란 기 ↔ 붉은 기). 얼굴을 잰 논문에서 웜/쿨 사이에 뚜렷이 달랐던 것은 b*(노란 기)뿐
+//  2) 명도 축(피부 + 머리카락)과 청탁 축(피부–머리카락 대비 + 피부 채도) 가운데 보통에서 더 멀리 벗어난 쪽이 유형을 정한다
+//     명도: 밝으면 라이트 · 어두우면 딥 / 청탁: 또렷하면 브라이트 · 은은하면 뮤트
+//  3) 「보통」은 논문의 한국인 평균에서 시작해, 이 부스에서 찍은 사람들의 가운데 값으로 옮겨 간다(카메라 · 조명마다 같은 피부도 값이 다르다)
+
+import { skinHue, type MeasuredDiagnosis } from '@/lib/kiosk/color-rules'
+import { PERSONAL_COLOR_TYPES } from '@/lib/kiosk/color-types'
+import type { ColorMeasure } from '@/lib/kiosk/garment-core'
+
+export interface ToneReference { hue: number; skinL: number; hairL: number; chroma: number }
+
+/**
+ * 논문 값에서 시작하는 「보통」.
+ *  hue 53.4 — 웜 평균(a* 9.56 · b* 15.67 → 58.6°)과 쿨 평균(10.85 · 12.12 → 48.2°)의 가운데(AJBC, 여성 얼굴)
+ *  skinL 62.5 — 여성 63.4~64.8 · 20대 남성 59.9 사이 / hairL 15.4 — 20대 남성 600명 머리카락 / chroma 20 — 위 논문들의 평균 피부 채도 16~22 사이
+ */
+export const PAPER_REFERENCE: ToneReference = { hue: 53.4, skinL: 62.5, hairL: 15.4, chroma: 20 }
+
+/** 사람 사이 흩어짐(표준편차) — 피부 L* 2.5~3.0 · 머리카락 L* 4.0 은 논문 값, 카메라로 재는 흔들림을 조금 더했다. 채도 · 색상각은 어림 */
+const SPREAD = { hue: 5, skinL: 3.2, hairL: 5, chroma: 2.5 }
+/** 부스 기준이 논문 기준과 같은 무게가 되는 사람 수 */
+const PRIOR_WEIGHT = 5
+/** 이만큼은 찍어야 부스 기준을 쓴다 — 한두 사람에게 기준이 끌려가지 않게 */
+const MIN_SEEN = 5
+/** 머리카락이 명도 축을 밝은 쪽으로 미는 한도 — 염색 · 흰머리는 타고난 밝음이 아니라 대비를 누그러뜨리는 것으로 본다(대비에는 그대로 들어간다) */
+const HAIR_LIGHT_CAP = 1
+
+const median = (v: number[]) => { const s = [...v].sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2 }
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+const chromaOf = (m: ColorMeasure) => Math.hypot(m.skin.a, m.skin.b)
+
+/** 피부로 볼 수 있는 값인가 — 조명이 심하게 치우쳤거나 얼굴이 너무 작으면 숫자로 정하지 않는다(AI 가 사진으로 고른다) */
+export function usable(m: ColorMeasure | null | undefined): m is ColorMeasure {
+  return Boolean(m) && m!.skin.L >= 25 && m!.skin.L <= 90 && chromaOf(m!) >= 6 && chromaOf(m!) <= 42 && m!.skinShare >= 0.02
+}
+
+/** 이 부스에서 찍은 사람들로 「보통」을 옮긴다 — 사람이 적을 때는 논문 쪽에, 많아질수록 부스 쪽에 */
+export function boothReference(seen: ColorMeasure[]): ToneReference {
+  const ok = seen.filter(usable)
+  if (ok.length < MIN_SEEN) return PAPER_REFERENCE
+  const blend = (base: number, v: number[]) => (v.length ? (base * PRIOR_WEIGHT + median(v) * v.length) / (PRIOR_WEIGHT + v.length) : base)
+  return {
+    hue: blend(PAPER_REFERENCE.hue, ok.map(skinHue)),
+    skinL: blend(PAPER_REFERENCE.skinL, ok.map((m) => m.skin.L)),
+    hairL: blend(PAPER_REFERENCE.hairL, ok.flatMap((m) => (m.hair ? [m.hair.L] : []))),
+    chroma: blend(PAPER_REFERENCE.chroma, ok.map(chromaOf)),
+  }
+}
+
+/** 눈금 — 보통이 50, 표준편차 하나에 18. 끝에 붙은 0 · 100 은 쓰지 않는다 */
+const gauge = (z: number) => Math.round(clamp(50 + z * 18, 6, 95))
+
+export function judgeTone(m: ColorMeasure | null | undefined, ref: ToneReference = PAPER_REFERENCE): MeasuredDiagnosis | null {
+  if (!usable(m)) return null
+  const z = (v: number, mean: number, sd: number) => clamp((v - mean) / sd, -3, 3)
+  const zHue = z(skinHue(m), ref.hue, SPREAD.hue)
+  const undertone = zHue >= 0 ? 'warm' : 'cool'
+  const zSkin = z(m.skin.L, ref.skinL, SPREAD.skinL)
+  const zHair = m.hair ? z(m.hair.L, ref.hairL, SPREAD.hairL) : null
+  const zChroma = z(chromaOf(m), ref.chroma, SPREAD.chroma)
+  const gapSd = Math.hypot(SPREAD.skinL, SPREAD.hairL)
+  const zContrast = m.hair ? z(m.skin.L - m.hair.L, ref.skinL - ref.hairL, gapSd) : null
+  // 두 축 모두 여러 값을 섞은 것이라 흩어짐을 1 로 맞춘다(한쪽 축이 늘 이기지 않게)
+  const value = zHair === null ? zSkin : (0.6 * zSkin + 0.4 * Math.min(HAIR_LIGHT_CAP, zHair)) / Math.hypot(0.6, 0.4)
+  const clarity = zContrast === null ? zChroma : (0.7 * zContrast + 0.3 * zChroma) / Math.hypot(0.7, 0.3)
+  const tone = Math.abs(value) >= Math.abs(clarity) ? (value >= 0 ? 'light' : 'deep') : clarity >= 0 ? 'bright' : 'mute'
+  const typeId = PERSONAL_COLOR_TYPES.find((t) => t.undertone === undertone && t.tone === tone)!.id
+  const warmth = gauge(zHue)
+  return {
+    undertone, typeId,
+    scores: {
+      warmth: undertone === 'warm' ? Math.max(55, warmth) : Math.min(45, warmth),
+      brightness: gauge(value), clarity: gauge(clarity), contrast: zContrast === null ? null : gauge(zContrast),
+    },
+    edge: Math.abs(zHue) < 0.3,
+  }
+}
+
+/** 유형을 정한 축이 보통(50)에 가까운가 — 눈금 9 = 표준편차 반 */
+const SLIGHT = 9
+/** 손님에게 보이는 근거 한 줄 — 잰 것 둘(피부의 기운 · 유형을 정한 축)만 말한다. 보통에 가까우면 「조금 ~ 편」으로, 숫자보다 세게 말하지 않는다. 세로 결과지 한 줄(26자 안팎)에 들어가게 짧게 */
+export function basisLine(d: MeasuredDiagnosis): string {
+  const skin = d.edge ? '웜 · 쿨 중간인 피부에' : d.undertone === 'warm' ? '노란 기가 도는 피부에' : '분홍 기가 도는 피부에'
+  const tone = PERSONAL_COLOR_TYPES.find((t) => t.id === d.typeId)?.tone
+  const slight = Math.abs((tone === 'light' || tone === 'deep' ? d.scores.brightness : d.scores.clarity) - 50) < SLIGHT
+  const says = { light: ['전체 톤이 밝고 가벼워요', '톤이 조금 밝은 편이에요'], deep: ['전체 톤이 깊고 진해요', '톤이 조금 깊은 편이에요'], bright: ['머리색과의 대비가 또렷해요', '대비가 조금 또렷해요'], mute: ['머리색과의 대비가 은은해요', '대비가 조금 은은해요'] }
+  return `${skin} ${says[tone ?? 'mute'][slight ? 1 : 0]}`
+}
+
+/** 글 AI 에게 주는 잰 값의 뜻 — 대비가 은은한데 「선명한 대비」라고 쓰는 일이 있었다 */
+export function contrastNote(d: MeasuredDiagnosis): string {
+  const c = d.scores.contrast
+  return c === null ? '머리색과의 대비는 재지 못했습니다. 대비 이야기는 쓰지 않습니다.' : c < 42 ? '머리색과의 대비는 은은한 편입니다. "선명한 대비", "대비가 뚜렷" 같은 말은 쓰지 않습니다.' : c > 58 ? '머리색과의 대비는 또렷한 편입니다.' : '머리색과의 대비는 보통입니다. 대비가 강하다거나 약하다고 쓰지 않습니다.'
+}
+
+/** 기기가 보낸 부스 기준을 읽는다(서버) — 범위를 벗어나면 논문 기준 */
+export function readReference(v: unknown): ToneReference {
+  const r = v as Partial<ToneReference> | null, ok = (n: unknown, lo: number, hi: number) => typeof n === 'number' && n >= lo && n <= hi
+  return r && typeof r === 'object' && ok(r.hue, 0, 110) && ok(r.skinL, 25, 90) && ok(r.hairL, 0, 90) && ok(r.chroma, 4, 45) ? (r as ToneReference) : PAPER_REFERENCE
+}
+
+// ───────────────────────── 이 부스에서 찍은 사람들 ─────────────────────────
+
+const SEEN_KEY = 'booth:color:seen'
+/** 하루가 지나면 비운다 — 장소 · 조명이 바뀌었을 수 있다 */
+const SEEN_MS = 12 * 3_600_000
+const SEEN_MAX = 60
+
+/** 같은 사람이 이어서 다시 찍은 것 — 10분 안에 거의 같은 값이면 한 번만 센다 */
+const AGAIN_MS = 10 * 60_000
+export const samePerson = (a: ColorMeasure, b: ColorMeasure) => Math.abs(a.skin.L - b.skin.L) < 2 && Math.abs(skinHue(a) - skinHue(b)) < 2 && Math.abs((a.hair?.L ?? 0) - (b.hair?.L ?? 0)) < 3
+
+/** 사진 · 이름은 없다. 잰 피부 · 머리카락 색 숫자만 이 기기에 */
+export function seenMeasures(now = Date.now()): ColorMeasure[] {
+  try {
+    const list = JSON.parse(window.localStorage.getItem(SEEN_KEY) ?? '[]') as { at: number; m: ColorMeasure }[]
+    return list.filter((x) => now - x.at < SEEN_MS && usable(x.m)).map((x) => x.m)
+  } catch { return [] }
+}
+
+export function rememberMeasure(m: ColorMeasure | null, now = Date.now()): void {
+  if (!usable(m)) return
+  try {
+    const list = (JSON.parse(window.localStorage.getItem(SEEN_KEY) ?? '[]') as { at: number; m: ColorMeasure }[]).filter((x) => now - x.at < SEEN_MS)
+    if (list.some((x) => now - x.at < AGAIN_MS && samePerson(x.m, m))) return
+    window.localStorage.setItem(SEEN_KEY, JSON.stringify([...list, { at: now, m }].slice(-SEEN_MAX)))
+  } catch { /* 저장소를 못 쓰면 논문 기준으로만 */ }
+}

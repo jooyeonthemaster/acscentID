@@ -189,8 +189,10 @@ export async function generateParsed<T>(opts: {
   minAttemptMs?: number
   /** 최대 시도 횟수(기본 3) — 규칙을 어기면 한 번만 다시 받고 미리 쓴 문장으로 넘어가는 곳(펀그라운드 NEXT!)은 2 */
   attempts?: number
+  /** 사이트 기본 키 대신 쓸 키 — 고객 행사 전용 키(포토부스 COLOR!) */
+  apiKey?: string
 }): Promise<T> {
-  const model = getModelWithConfig({ maxOutputTokens: MAX_OUTPUT_TOKENS, temperature: opts.temperature, model: opts.model })
+  const model = getModelWithConfig({ maxOutputTokens: MAX_OUTPUT_TOKENS, temperature: opts.temperature, model: opts.model, apiKey: opts.apiKey })
   const deadline = Date.now() + (opts.deadlineMs ?? DEADLINE_MS)
   const minAttempt = opts.minAttemptMs ?? MIN_ATTEMPT_MS
   let lastError = ''

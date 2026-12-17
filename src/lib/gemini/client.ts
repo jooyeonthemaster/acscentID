@@ -36,6 +36,8 @@ export interface OpenRouterChatOptions {
   json?: boolean;
   /** 이미지 생성 모델용 (예: ['image', 'text']) */
   modalities?: Array<'text' | 'image'>;
+  /** 사이트 기본 키(OPENROUTER_API_KEY) 대신 쓸 키 — 고객 행사 전용 키가 있는 곳만(예: COLOR! 행사 B2B_APRO_PROD_DONGJU) */
+  apiKey?: string;
 }
 
 export interface OpenRouterCompletion {
@@ -79,7 +81,7 @@ export async function openRouterChat(
   const res = await fetch(OPENROUTER_URL, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${getApiKey()}`,
+      Authorization: `Bearer ${options.apiKey || getApiKey()}`,
       'Content-Type': 'application/json',
       'X-Title': "AC'SCENT",
     },
@@ -154,6 +156,8 @@ export function getModelWithConfig(options: {
   json?: boolean;
   /** 기본 OPENROUTER_TEXT_MODEL 대신 쓸 모델(예: 재시도용 빠른 모델) */
   model?: string;
+  /** 사이트 기본 키 대신 쓸 키(OpenRouterChatOptions.apiKey) */
+  apiKey?: string;
 } = {}): GeminiCompatModel {
   return {
     async generateContent(request) {
@@ -163,6 +167,7 @@ export function getModelWithConfig(options: {
         temperature: options.temperature,
         maxOutputTokens: options.maxOutputTokens,
         json: options.json,
+        apiKey: options.apiKey,
       });
       const text = extractResponseText(data);
       const finishReason = data.choices?.[0]?.finish_reason;

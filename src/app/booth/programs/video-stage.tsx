@@ -42,6 +42,8 @@ export interface VideoPlan {
   voice?: number
   /** 은은한 배경음악 — base 안의 반복 파일 이름(확장자 포함). 말할 때 작게 · 대기화면이면 끔(stage-bgm.ts, 2026-12-09) */
   bgm?: string
+  /** 다른 프로그램 폴더의 그림 · 영상을 그대로 쓴다(이름 → 폴더) — COLOR! 가 TONE! 의 홀 · 네 계절 조각을 복사하지 않고 쓴다 */
+  shared?: Record<string, string>
   /** 결과 장면에서 손님 초상을 그릴 빈 비단 — 1920×1080 기준(금색 테 안쪽) */
   frame?: { scene: string; x: number; y: number; w: number; h: number }
 }
@@ -186,7 +188,61 @@ const CHEESE: VideoPlan = {
   via: { 'camera>screen': 'monitor', 'screen>print': 'monitor', 'screen>camera': 'monitor', 'screen>lounge': 'monitor' },
 }
 
-export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'nh-face': FACE, 'nh-saju': SAJU, 'nh-palm': PALM, later: LATER, cheese: CHEESE }
+/**
+ * TONE! 퍼스널 컬러(늘 영상판 — ToneFlow.tsx) — 컬러 디렉터 「유채」의 색 미술관: 네 계절 문이 있는 홀(시작) → 색 비단 세트(네 컷) → 비단이 떠도는 방(진단)
+ * → 손님의 계절(봄 · 여름 · 가을 · 겨울 중 하나: 결과 · 인화 · 저장) → 다시 홀. 흐름이 report 로 계절 이름을 알린다. 원본 design-review/tone-art(시트 · 그림 · spec tone-clips.json · clips)
+ */
+const TONE: VideoPlan = {
+  base: '/assets/booth-programs/tone-video',
+  start: 'hall', firstFlow: 'set',
+  steps: { shoot: 'set', analyze: 'silk', spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'winter' },
+  pics: { hall: 'hall', set: 'set', silk: 'silk', spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'winter' },
+  idles: 2,
+  moves: {
+    'hall>set': { src: 'move-set', out: 2.5, in: 4.9, len: 8 },
+    // 비단이 감싸며 장면이 바뀐다 — 걸어 나가고 들어오는 구간이 없어 같은 빠르기로 내내
+    'set>silk': { src: 'move-silk', out: 5, in: 5, len: 5, walk: 1.2 },
+    'silk>spring': { src: 'move-spring', out: 5, in: 5, len: 5, walk: 1.1 },
+    'silk>summer': { src: 'move-summer', out: 5, in: 5, len: 5, walk: 1.1 },
+    'silk>autumn': { src: 'move-autumn', out: 5, in: 5, len: 5, walk: 1.1 },
+    'silk>winter': { src: 'move-winter', out: 5, in: 5, len: 5, walk: 1.1 },
+    'spring>hall': { src: 'move-spring-hall', out: 5, in: 5, len: 5, walk: 1.3 },
+    'summer>hall': { src: 'move-summer-hall', out: 5, in: 5, len: 5, walk: 1.3 },
+    'autumn>hall': { src: 'move-autumn-hall', out: 5, in: 5, len: 5, walk: 1.3 },
+    'winter>hall': { src: 'move-winter-hall', out: 5, in: 5, len: 5, walk: 1.3 },
+  },
+}
+
+/**
+ * COLOR! 메이크업숍(2026-12-16 사용자) 장면 거울 유리 — 1920×1080 기준. 촬영 · 진단 때 이 자리에 카메라 화면 · 찍은 사진(+ 천)이 들어간다(color-mirror.tsx).
+ * 유리는 살짝 원근이 진 사다리꼴(잰 값: 왼 1001 · 오른 1546, 위 143→128, 아래 830→844) — 칸은 그 둘레 상자, 모양은 clip(칸 비율 %, 왼위 · 오른위 · 오른아래 · 왼아래).
+ * 금색 테 쪽으로 2~3px 겹쳐 흰 유리가 안 보이게(사용자 「뒤에 하얀 부분 안 보이게」)
+ */
+export const COLOR_MIRROR = { x: 998, y: 125, w: 551, h: 722, clip: [[0, 2.2], [100, 0], [100, 100], [0, 98.1]] as [number, number][] }
+
+const TONE_BASE = '/assets/booth-programs/tone-video'
+const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const
+/**
+ * COLOR!(행사판) — TONE! 의 홀 · 네 계절은 그대로 두고, 촬영 · 진단만 메이크업숍(일인칭으로 의자에 앉아 거울을 본다, 2026-12-16 사용자):
+ * 홀 → 걸어 들어가 의자에 앉음(move-vanity) → 거울 옆 유채(vanity, 거울 = 카메라 화면) → 천을 대 보는 유채(drape, 같은 그림 · 거울 = 찍은 사진 + 천)
+ * → 천이 휘몰아치며 손님의 계절로(move-drape-<계절>) → 계절에서 홀로는 TONE! 그대로. 원본 design-review/tone-event-art/video(그림 · spec color-clips.json · clips)
+ */
+const COLOR: VideoPlan = {
+  base: '/assets/booth-programs/color-video',
+  start: 'hall', firstFlow: 'vanity',
+  steps: { shoot: 'vanity', analyze: 'drape', spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'winter' },
+  pics: { hall: 'hall', vanity: 'vanity', drape: 'vanity', spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'winter' },
+  idles: 2,
+  moves: {
+    'hall>vanity': { src: 'move-vanity', out: 3, in: 5, len: 8 },
+    'vanity>drape': { src: 'move-drape', out: 4, in: 4, len: 4, walk: 1.2 },
+    ...Object.fromEntries(SEASONS.map((s) => [`drape>${s}`, { src: `move-drape-${s}`, out: 5, in: 5, len: 5, walk: 1.1 }])),
+    ...Object.fromEntries(SEASONS.map((s) => [`${s}>hall`, TONE.moves[`${s}>hall`]])),
+  },
+  shared: Object.fromEntries(['hall', 'hi-hall', 'idle-hall-1', 'idle-hall-2', ...SEASONS.flatMap((s) => [s, `hi-${s}`, `idle-${s}-1`, `idle-${s}-2`, `move-${s}-hall`])].map((n) => [n, TONE_BASE])),
+}
+
+export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'nh-face': FACE, 'nh-saju': SAJU, 'nh-palm': PALM, later: LATER, cheese: CHEESE, tone: TONE, color: COLOR }
 
 /**
  * CHEESE! 펀그라운드 별내판(주소 site=funground, 2026-12-05) — 온유 조각은 그대로, 처음 장면만 펀그라운드 건물 복도의 스튜디오 문 앞(hall)으로.
@@ -245,11 +301,19 @@ function after(plan: VideoPlan, cur: Clip, target: string, pick: number, talk = 
   return talk && plan.talks?.includes(cur.at) ? greet(plan, cur.at, id) : idle(cur.at, pick, id)
 }
 
+/** 그림 · 영상 이름(확장자 없이)이 있는 폴더 */
+const baseOf = (plan: VideoPlan, name: string) => plan.shared?.[name] ?? plan.base
+
+/** 한 번에 미리 받는 영상 수 */
+const PRELOAD_LANES = 2
 /** 첫 손님이 기다리지 않게 그림 · 영상을 미리 받아 둔다 */
 export function preloadVideoPlan(plan: VideoPlan) {
-  for (const p of Object.values(plan.pics)) { const i = new Image(); i.src = `${plan.base}/${p}.webp` }
+  for (const p of Object.values(plan.pics)) { const i = new Image(); i.src = `${baseOf(plan, p)}/${p}.webp` }
   const names = [...Object.values(plan.moves).map((m) => m.src), ...(plan.talks ?? []).map((s) => `talk-${s}`), ...Object.keys(plan.pics).flatMap((s) => [`hi-${s}`, ...Array.from({ length: plan.idles }, (_, i) => `idle-${s}-${i + 1}`)])]
-  for (const v of names) void fetch(`${plan.base}/${v}.mp4`).catch(() => undefined)
+  // 한 번에 PRELOAD_LANES 개씩만 — 다 같이 받으면 바로 틀 다음 조각이 브라우저 연결 한도(주소마다 6개)에 밀려 멈췄다(2026-12-14 TONE! 조각 31개에서 실측).
+  // 몸통까지 다 받고 나서 다음 것으로(머리만 받고 넘어가면 결국 다 같이 받는다)
+  const lane = async () => { for (let v = names.shift(); v; v = names.shift()) await fetch(`${baseOf(plan, v)}/${v}.mp4`, { priority: 'low' }).then((r) => r.blob()).catch(() => undefined) }
+  for (let i = 0; i < PRELOAD_LANES; i++) void lane()
   if (plan.bgm) void fetch(`${plan.base}/${plan.bgm}`).catch(() => undefined)
 }
 
@@ -299,11 +363,11 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
   const plate = plan.pics[cur.move ? cur.from ?? cur.at : cur.at]
   return (
     <div className="vs" aria-hidden="true" ref={rootRef}>
-      <img className="vs-v vs-plate" src={`${plan.base}/${plate}.webp`} alt="" draggable={false} />
-      {prev && <Film key={key(prev)} base={plan.base} src={prev.src} play move={prev.move} sound={false} />}
-      <Film key={key(cur)} base={plan.base} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene} sound={Boolean(cur.sound) && !mute} gain={plan.voice ?? 1}
+      <img className="vs-v vs-plate" src={`${baseOf(plan, plate)}/${plate}.webp`} alt="" draggable={false} />
+      {prev && <Film key={key(prev)} base={baseOf(plan, prev.src)} src={prev.src} play move={prev.move} sound={false} />}
+      <Film key={key(cur)} base={baseOf(plan, cur.src)} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene} sound={Boolean(cur.sound) && !mute} gain={plan.voice ?? 1}
         onShown={() => shown(cur.id)} onEnd={() => ended(cur.id, next)} />
-      <Film key={key(next)} base={plan.base} src={next.src} play={false} sound={false} />
+      <Film key={key(next)} base={baseOf(plan, next.src)} src={next.src} play={false} sound={false} />
       {frame && art && (staying || leaving) && (
         <SilkArt key={art.art} frame={frame} art={art} video={topVideo} leaving={leaving}
           style={{ left: pct(frame.x, 1920), top: pct(frame.y, 1080), width: pct(frame.w, 1920), height: pct(frame.h, 1080) } as CSSProperties} />

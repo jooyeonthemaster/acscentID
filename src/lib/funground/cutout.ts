@@ -377,6 +377,8 @@ export type WebcamCutoutMethod = 'modnet' | 'mp'
 export interface WebcamCutoutOptions {
   /** modnet(기본 — MediaPipe 자리 + MODNet 경계) · mp(MediaPipe 만 + 컬러 가이드 필터, MODNet 을 못 불러올 때와 같은 길) */
   method?: WebcamCutoutMethod
+  /** 사진 크기 그대로(투명 여백을 자르지 않고, 네 변을 흐리지 않는다) — 같은 사진 자리에 배경색만 바꿔 깔 때(TONE! 퍼스널 컬러) */
+  fullFrame?: boolean
 }
 
 export interface WebcamCutoutResult extends CutoutResult {
@@ -417,7 +419,7 @@ async function canvasToImage(canvas: HTMLCanvasElement): Promise<HTMLImageElemen
   }
 }
 
-async function cutoutWebcam(source: Source, { method = 'modnet' }: WebcamCutoutOptions): Promise<WebcamCutoutResult> {
+async function cutoutWebcam(source: Source, { method = 'modnet', fullFrame = false }: WebcamCutoutOptions): Promise<WebcamCutoutResult> {
   const t0 = performance.now()
   const timings: Record<string, number> = {}
   const lap = (() => {
@@ -548,6 +550,11 @@ async function cutoutWebcam(source: Source, { method = 'modnet' }: WebcamCutoutO
   octx.imageSmoothingQuality = 'high'
   octx.drawImage(source, 0, 0, width, height)
   writeCutout(octx, maskCanvas, width, height)
+
+  if (fullFrame) {
+    timings.total = Math.round(performance.now() - t0)
+    return { canvas: out, coverage: covered / alpha.length, method: used, timings }
+  }
 
   // 원본 테두리에 닿아 잘린 몸(팔 · 몸통)은 네 변을 알파로 살짝 흐려 감춘다(cutoutPerson 과 같다)
   octx.globalCompositeOperation = 'destination-in'

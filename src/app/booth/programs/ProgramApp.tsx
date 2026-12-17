@@ -42,6 +42,7 @@ import { RobotStandby } from './RobotStandby'
 import { ROBOT_KIND, RobotStage } from './robot-stage'
 import { passerbyParam, usePasserby } from './robot-passerby'
 import { CheeseFlow, CheeseStart } from './CheeseFlow'
+import { ToneFlow, ToneStart } from './ToneFlow'
 import './programs.css'
 import './housing-fonts.css'
 import './housing-theme.css' // 주거복지대전 4종 공통 A안 「에디토리얼」(2026-12-07) — 프로그램 파일보다 먼저
@@ -117,6 +118,8 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   const later = program.id === 'later'
   // CHEESE! 스튜디오도 늘 영상판 — 화면 · CSS 는 CheeseFlow.tsx · cheese.css(data-cheese, 밝은 스튜디오 톤)
   const cheese = program.kind === 'studio'
+  // TONE! 퍼스널 컬러도 늘 영상판 — ToneFlow.tsx · tone.css(data-tone)
+  const tone = program.kind === 'tone'
   // 매장 · 행사 기기(데모 아님)는 영상 계획이 있으면 늘 영상판(2026-12-02 사용자 지시 — 기기 앱은 주소에 &lab 을 못 붙인다).
   // 데모 랜딩은 기본판 · 영상판 카드가 따로라 주소(&lab=video)를 따른다. 기기에서 기본판이 필요하면 주소에 &lab=basic
   // 펀그라운드 별내(주소 site=funground, 2026-12-05) — DREAM! 은 FgVideo(왼쪽 그림 칸 영상), CHEESE! 는 복도 장면을 붙인 계획(CHEESE_FG)
@@ -127,7 +130,7 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   const [fgStep, setFgStep] = useState('capture')
   // 로봇판(사주 로봇 포토부스, 2026-12-09) — 관리자 모드 nh-*-robot 또는 데모 주소 &lab=robot. 영상 대신 로봇 얼굴(robot-stage.tsx), 흐름 화면은 영상판 것을 쓴다(report · 한지 책 · 족자)
   const robotOn = Boolean(ROBOT_KIND[program.id]) && (robot || lab === 'robot')
-  const plan = robotOn ? undefined : later || cheese || lab === 'video' || (!demo && lab !== 'basic') ? (cheese && fgSite ? CHEESE_FG : VIDEO_PLANS[program.id]) : undefined
+  const plan = robotOn ? undefined : later || cheese || tone || lab === 'video' || (!demo && lab !== 'basic') ? (cheese && fgSite ? CHEESE_FG : VIDEO_PLANS[program.id]) : undefined
   const [flowView, setFlowView] = useState<{ step: string; overlay: StageArt | null }>({ step: '', overlay: null })
   const report = useCallback((step: string, overlay: StageArt | null) => setFlowView((v) => (v.step === step && v.overlay?.art === overlay?.art && v.overlay?.title === overlay?.title && v.overlay?.decoKey === overlay?.decoKey ? v : { step, overlay })), [])
   useEffect(() => { if (plan) preloadVideoPlan(plan) }, [plan])
@@ -264,7 +267,7 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   }
 
   return (
-    <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-quiet={program.quiet ? '' : undefined} data-site={fge ? 'funground' : undefined} data-fgv={fgVideo ? '' : undefined} data-video={(plan && !later && !cheese) || robotOn ? '' : undefined} data-robot={robotOn ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-scene={cheese && scene ? scene : undefined} data-arrived={(plan && scene && arrived === scene) || robotOn ? '' : undefined}>
+    <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-quiet={program.quiet ? '' : undefined} data-site={fge ? 'funground' : undefined} data-fgv={fgVideo ? '' : undefined} data-video={(plan && !later && !cheese && !tone) || robotOn ? '' : undefined} data-robot={robotOn ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-tone={tone ? '' : undefined} data-scene={(cheese || tone) && scene ? scene : undefined} data-arrived={(plan && scene && arrived === scene) || robotOn ? '' : undefined}>
       <div className="pg-stage" style={{ '--pg-scale': scale } as CSSProperties}>
         {robotOn && <RobotStage kind={ROBOT_KIND[program.id]!} step={screen === 'flow' ? flowView.step || 'start' : 'start'} mute={standby || admin} wakes={wakes} cue={cue} seen={passer.seen} />}
         {plan && scene && <VideoStage plan={plan} scene={scene} overlay={flowView.overlay} onArrive={setArrived} mute={standby} wake={wakes} />}
@@ -275,11 +278,12 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
           : fge ? <FgeTopBar step={screen === 'start' ? 1 : screen === 'pass' ? 2 : step} onHome={requestHome} />
             : <TopBar program={program} screen={screen} step={step} onHome={requestHome} onHelp={() => setHelp(true)} />}
         <main className="pg-body"><PlainText.Provider value={Boolean(plan) || robotOn}><QuietText.Provider value={Boolean(program.quiet)}>
-          {screen === 'start' && (later ? <LaterStart program={program} onStart={start} /> : cheese ? <CheeseStart program={program} onStart={start} /> : program.kind === 'strip' ? <AsvStart program={program} onStart={start} /> : fge ? <FgeStart program={program} art={fge} onStart={start} /> : HOUSING_SCREENS.has(program.id) ? <HousingStart program={program} onStart={start} onHelp={() => setHelp(true)} /> : <StartScreen program={program} onStart={start} plain={Boolean(plan) || robotOn} quiet={Boolean(program.quiet)} />)}
+          {screen === 'start' && (later ? <LaterStart program={program} onStart={start} /> : cheese ? <CheeseStart program={program} onStart={start} /> : tone ? <ToneStart program={program} onStart={start} /> : program.kind === 'strip' ? <AsvStart program={program} onStart={start} /> : fge ? <FgeStart program={program} art={fge} onStart={start} /> : HOUSING_SCREENS.has(program.id) ? <HousingStart program={program} onStart={start} onHelp={() => setHelp(true)} /> : <StartScreen program={program} onStart={start} plain={Boolean(plan) || robotOn} quiet={Boolean(program.quiet)} />)}
           {screen === 'pass' && <PassScreen onBack={home} onTicket={(t) => { ticketRef.current = t; setScreen('flow') }} />}
           {screen === 'flow' && (
             cheese ? <CheeseFlow key={session} ctx={ctx} />
             : program.kind === 'photo' ? <PhotoFlow key={session} ctx={ctx} />
+            : tone ? <ToneFlow key={session} ctx={ctx} place={arrived} />
               : program.kind === 'mv' ? <MvFlow key={session} ctx={ctx} />
                 : later ? <LaterFlow key={session} ctx={ctx} />
                 : program.kind === 'strip' ? <StripFlow key={session} ctx={ctx} />
@@ -331,7 +335,7 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
             <ul className="pg-help">
               <li><Camera size={22} />화면의 가이드 안에 얼굴이 들어오게 서 주세요. 타이머가 끝나면 찍혀요.</li>
               <li><ImageIcon size={22} />카메라가 안 되면 휴대폰 사진으로도 할 수 있어요.</li>
-              <li><Sparkles size={22} />{program.kind === 'studio' ? '네 컷을 이어서 찍어요(컷마다 카운트다운). 다 찍으면 프레임을 고르고 4×6 사진으로 뽑아요.' : program.kind === 'strip' ? '미래 사진 세 장은 보통 30~40초 걸려요. 4명까지 함께 찍을 수 있고, 아기는 안고 찍어도 돼요.' : program.kind === 'photo' ? 'AI 사진은 보통 20~40초 걸려요. 실패해도 찍은 사진과 옵션은 그대로예요.' : program.kind === 'policy' ? '내 집 사진은 보통 20~40초 걸려요. 사진을 못 만들면 찍은 사진으로 처방전을 만들어 드려요.' : program.kind === 'tojeong' ? '명당 우리 집 사진은 보통 20~40초 걸려요. 사진을 못 만들면 찍은 사진으로 토정비결을 만들어 드려요.' : program.kind === 'family' ? '10년 뒤 가족사진은 보통 30~40초 걸려요. 4명까지 함께 찍을 수 있고, 아기는 안고 찍어도 돼요.' : program.kind === 'reading' ? (program.id === 'nh-face' ? '초상과 새해 이야기는 보통 10~20초면 나와요. 초상을 못 그리면 찍은 사진을 옛 사진 빛깔로 넣어 드려요.' : '새해 이야기는 보통 5~10초면 나와요. 사진은 그대로 새해 카드에 들어가요(AI가 그림을 새로 그리지 않아요).') : '영상은 길이만큼 시간이 걸려요. 완성되면 QR로 휴대폰에 받아요.'}</li>
+              <li><Sparkles size={22} />{program.kind === 'studio' ? '네 컷을 이어서 찍어요(컷마다 카운트다운). 다 찍으면 프레임을 고르고 4×6 사진으로 뽑아요.' : tone ? '안경 · 모자를 벗고 얼굴 앞에서 빛이 오게 서면 색을 더 정확히 재요. 진단은 보통 10~20초 걸려요.' : program.kind === 'strip' ? '미래 사진 세 장은 보통 30~40초 걸려요. 4명까지 함께 찍을 수 있고, 아기는 안고 찍어도 돼요.' : program.kind === 'photo' ? 'AI 사진은 보통 20~40초 걸려요. 실패해도 찍은 사진과 옵션은 그대로예요.' : program.kind === 'policy' ? '내 집 사진은 보통 20~40초 걸려요. 사진을 못 만들면 찍은 사진으로 처방전을 만들어 드려요.' : program.kind === 'tojeong' ? '명당 우리 집 사진은 보통 20~40초 걸려요. 사진을 못 만들면 찍은 사진으로 토정비결을 만들어 드려요.' : program.kind === 'family' ? '10년 뒤 가족사진은 보통 30~40초 걸려요. 4명까지 함께 찍을 수 있고, 아기는 안고 찍어도 돼요.' : program.kind === 'reading' ? (program.id === 'nh-face' ? '초상과 새해 이야기는 보통 10~20초면 나와요. 초상을 못 그리면 찍은 사진을 옛 사진 빛깔로 넣어 드려요.' : '새해 이야기는 보통 5~10초면 나와요. 사진은 그대로 새해 카드에 들어가요(AI가 그림을 새로 그리지 않아요).') : '영상은 길이만큼 시간이 걸려요. 완성되면 QR로 휴대폰에 받아요.'}</li>
               <li><CircleHelp size={22} />{program.kind === 'strip' || program.kind === 'reading' || program.kind === 'policy' || program.kind === 'tojeong' || program.kind === 'family' ? '문제가 계속되면 부스 운영 스태프에게 말씀해 주세요.' : '문제가 계속되면 매장 직원에게 말씀해 주세요.'}</li>
             </ul>
             )}

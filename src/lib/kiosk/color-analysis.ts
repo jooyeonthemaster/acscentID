@@ -52,9 +52,10 @@ function measureLines(m: ColorMeasure): string {
   return lines.join('\n')
 }
 
-export function buildColorPrompt(input: { name: string; gender: string; lang: KioskLang; focused?: boolean; measure?: ColorMeasure | null }): string {
+export function buildColorPrompt(input: { name: string; gender: string; lang: KioskLang; focused?: boolean; measure?: ColorMeasure | null; measured?: MeasuredDiagnosis | null }): string {
   // 측정으로 정해진 만큼만 보여 준다 — 유형까지 정해졌으면 그 유형 하나, 웜/쿨만 정해졌으면 그 4유형
-  const measured = diagnoseFromMeasure(input.measure)
+  // measured 를 주면 그 판정을 쓴다(부스 COLOR! 는 tone-judge.ts) — 안 주면 키오스크 규칙
+  const measured = input.measured === undefined ? diagnoseFromMeasure(input.measure) : input.measured
   const candidates = PERSONAL_COLOR_TYPES.filter((t) => !measured || (measured.typeId ? t.id === measured.typeId : t.undertone === measured.undertone))
   const types = candidates.map((t) => `- ${t.id}: ${TYPE_GUIDE[t.id]}`).join('\n')
   const palettes = candidates

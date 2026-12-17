@@ -37,11 +37,14 @@ const LINES: { pts: number[]; closed: boolean }[] = [
   { pts: [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185], closed: true },
 ]
 
+/** 화면마다 다른 안내 타원 — w 는 칸 너비 비율, cy 는 타원 가운데의 칸 높이 비율. 없으면 programs.css .pg-guide 자리 */
+export type GuideOval = { w: number; cy: number }
+
 /** 안내 타원(programs.css .pg-guide i — 카메라 칸 너비의 30%, 3:4, 가운데에서 너비 3% 위) 안에서 얼굴 자리 · 크기를 본다. 점은 칸 비율(0~1) */
-export function faceStateOf(p: Pt[], box: { w: number; h: number }, blend: Record<string, number>, matrix: ArrayLike<number> | null): FaceState {
+export function faceStateOf(p: Pt[], box: { w: number; h: number }, blend: Record<string, number>, matrix: ArrayLike<number> | null, oval?: GuideOval): FaceState {
   const px = p.map((q) => ({ x: q.x * box.w, y: q.y * box.h, z: (q.z ?? 0) * box.w }))
-  const ovalW = box.w * 0.3, ovalH = ovalW * 4 / 3
-  const ox = box.w / 2, oy = box.h / 2 - box.w * 0.03
+  const ovalW = box.w * (oval?.w ?? 0.3), ovalH = ovalW * 4 / 3
+  const ox = box.w / 2, oy = oval ? box.h * oval.cy : box.h / 2 - box.w * 0.03
   const faceW = Math.hypot(px[454].x - px[234].x, px[454].y - px[234].y)
   // 크기는 넉넉히 — 타원보다 조금 커도 재는 데 문제없다(너무 작거나 화면을 꽉 채울 때만 알린다)
   if (faceW < ovalW * 0.5) return 'far'
@@ -56,7 +59,7 @@ export function faceStateOf(p: Pt[], box: { w: number; h: number }, blend: Recor
   return 'ok'
 }
 
-export function FaceTrack({ source, mirrored, onState, hands = false }: {
+export function FaceTrack({ source, mirrored, onState, hands = false, oval }: {
   /** 지금 카메라 화면 — 웹캠 video 또는 DSLR 라이브뷰 canvas */
   source: () => HTMLVideoElement | HTMLCanvasElement | null
   /** 웹캠은 CSS 로 거울처럼 보이므로 그림도 같이 뒤집는다(DSLR 캔버스는 이미 거울) */
@@ -64,10 +67,13 @@ export function FaceTrack({ source, mirrored, onState, hands = false }: {
   onState: (state: FaceState | null) => void
   /** 얼굴 위의 손도 본다(손 모델을 같이 돌린다) — 손이 얼굴에 있으면 'hand' */
   hands?: boolean
+  /** 안내 타원이 기본 자리(.pg-guide)와 다를 때 */
+  oval?: GuideOval
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const report = useRef(onState)
-  useEffect(() => { report.current = onState })
+  const ovalRef = useRef(oval)
+  useEffect(() => { report.current = onState; ovalRef.current = oval })
 
   useEffect(() => {
     let alive = true, raf = 0, engine: FaceLandmarker | null = null, handEngine: HandLandmarker | null = null
@@ -122,7 +128,7 @@ export function FaceTrack({ source, mirrored, onState, hands = false }: {
               handNext = now + 200
               try { handOn = handOnFace(target, handEngine.detect(work).landmarks) } catch { handOn = false }
             }
-            const st = faceStateOf(seen, { w: cw, h: ch }, blend, found.facialTransformationMatrixes?.[pick]?.data ?? null)
+            const st = faceStateOf(seen, { w: cw, h: ch }, blend, found.facialTransformationMatrixes?.[pick]?.data ?? null, ovalRef.current)
             settle(handOn && st !== 'far' && st !== 'near' && st !== 'off' ? 'hand' : st)
           } else if (now - lastSeen > 300) { target = null; settle('none') }
         } catch { /* 한 프레임 놓쳐도 다음에 */ }

@@ -162,10 +162,11 @@ export const BOOTH_MODES: BoothMode[] = [
   })),
   // 프로그램 모드 — 행사 전용 프로그램(event)은 위에 행사 모드로 따로 둔다
   // 특정 고객 전용(site — 펀그라운드 QUEST! · MVP!)은 운영 모드에 넣지 않는다 — 데모 주소(/booth?mode=quest&demo=1&site=funground)로만 연다
-  ...PROGRAMS.filter((p) => !p.event && !p.site).map((p): BoothMode => ({
+  // TONE!(tone)은 COLOR! 의 바탕 — 아직 초안이라 목록에 넣지 않는다(주소 /booth?mode=tone&demo=1 로만, 2026-12-17)
+  ...PROGRAMS.filter((p) => !p.event && !p.site && p.id !== 'tone').map((p): BoothMode => ({
     id: p.id,
     label: `${p.wordmark} ${p.name}`,
-    note: p.kind === 'photo' ? `프로그램 · AI 사진${p.capture.people > 1 ? ' · 2인' : p.capture.group ? ' · 1~4인' : ''} · 4×6 인화·QR` : p.kind === 'strip' ? '프로그램 · AI 미래 네 컷 · 1~4인 · 2×6 사진 · QR' : p.kind === 'studio' ? '프로그램 · 네 컷 촬영 · 프레임 8종 · 4×6 세로 2×2 인화 · QR' : '프로그램 · 영상 · QR 다운로드',
+    note: p.kind === 'photo' ? `프로그램 · AI 사진${p.capture.people > 1 ? ' · 2인' : p.capture.group ? ' · 1~4인' : ''} · 4×6 인화·QR` : p.kind === 'strip' ? '프로그램 · AI 미래 네 컷 · 1~4인 · 2×6 사진 · QR' : p.kind === 'studio' ? '프로그램 · 네 컷 촬영 · 프레임 8종 · 4×6 세로 2×2 인화 · QR' : p.kind === 'tone' ? (p.id === 'color' ? '프로그램 · 행사 · 네 컷 촬영 · 퍼스널 컬러 8유형 · 결과지 세로/가로 4×6 · QR' : '프로그램 · 네 컷 촬영 · 퍼스널 컬러 8유형 · 4×6 인화 3종 · QR') : '프로그램 · 영상 · QR 다운로드',
     brandLine: `${p.wordmark} · AI PHOTOBOOTH`,
     storeEvents: false,
     program: p.id,
@@ -174,7 +175,7 @@ export const BOOTH_MODES: BoothMode[] = [
 
 /** 기기에서 영상판(길잡이 인물 영상 위에서 도는 화면)으로 도는 모드 — 관리자 목록에 「영상판」 배지.
  *  src/app/booth/programs/video-stage.tsx 의 VIDEO_PLANS 와 같은 목록(그 파일은 화면 전용이라 여기서 싣지 않는다) */
-export const BOOTH_VIDEO_MODE_IDS: readonly string[] = ['nh-face', 'nh-saju', 'nh-palm', 'later', 'cheese']
+export const BOOTH_VIDEO_MODE_IDS: readonly string[] = ['nh-face', 'nh-saju', 'nh-palm', 'later', 'cheese', 'tone', 'color']
 
 export const DEFAULT_BOOTH_MODE = BOOTH_MODES[0]
 

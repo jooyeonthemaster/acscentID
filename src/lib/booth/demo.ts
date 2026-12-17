@@ -66,7 +66,7 @@ const BOOTH_BASE: BoothDemo[] = [
   { id: 'idol-mv-still', mode: 'kwave-2026', concept: 'mv-still', tag: 'MV', name: '뮤비 스틸', desc: '네온이 가득한 뮤직비디오의 한 장면처럼, 강한 컬러 조명과 액세서리.', needs: ['camera', 'ai', 'print'], group: 'idol', color: '#1f8a9a', screen: shot('idol-mv-still'), print: shot('print-mv-still') },
   // 포토부스 프로그램 14종 — 화면 견본은 실제 시작 화면 캡처(/assets/booth-demo/program-<id>.webp).
   // 행사 전용(event)과 특정 고객 전용(site — 펀그라운드)은 아래 「행사 · 고객 맞춤」 묶음에 따로 싣는다
-  ...PROGRAMS.filter((p) => !p.event && !p.site).map((p): BoothDemo => ({
+  ...PROGRAMS.filter((p) => !p.event && !p.site && p.id !== 'tone').map((p): BoothDemo => ({
     id: `program-${p.id}`,
     mode: p.id,
     tag: p.card.tag,
@@ -74,7 +74,7 @@ const BOOTH_BASE: BoothDemo[] = [
     desc: p.card.desc,
     needs: p.kind === 'photo'
       ? ['camera', 'ai', ...(p.capture.people > 1 ? ['two' as const] : []), 'print']
-      : p.kind === 'mv' ? ['camera', 'mic', 'video', 'qr'] : p.kind === 'reading' ? ['camera', 'print', 'qr'] : p.kind === 'strip' ? ['camera', 'ai', 'video', 'print', 'qr'] : p.kind === 'studio' ? ['camera', 'print', 'qr'] : ['phone', 'video', 'qr'],
+      : p.kind === 'mv' ? ['camera', 'mic', 'video', 'qr'] : p.kind === 'reading' ? ['camera', 'print', 'qr'] : p.kind === 'strip' ? ['camera', 'ai', 'video', 'print', 'qr'] : p.kind === 'tone' ? ['camera', 'ai', 'print', 'qr'] : p.kind === 'studio' ? ['camera', 'print', 'qr'] : ['phone', 'video', 'qr'],
     badges: p.card.badges,
     // 주거복지대전 제안서(2026-10-26) 묶음: 입주 기념사진 · 2046 미래 도시 주민 · 과거로의 여행(TIME!)
     group: ['housing-movein', 'housing-2046', 'history'].includes(p.id) ? 'housing' : p.kind === 'photo' ? 'photo' : 'video',
