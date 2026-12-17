@@ -30,6 +30,7 @@ import { ProgramSettings } from './admin/ProgramSettings'
 import { DeviceCommon } from './admin/DeviceCommon'
 import { StatsView } from './admin/StatsView'
 import { AppVersion, UpdateCheckButton } from '@/components/screen/UpdateCheck'
+import { BoothSamplePrint } from '@/components/screen/SamplePrint'
 import { useDevicePrefs } from '@/lib/booth/device-prefs'
 import { modeInfo } from './admin/mode-info'
 import { useBoothFolders } from './admin/use-folders'
@@ -375,6 +376,7 @@ function AdminBody({ screen, onClose, onQuit, exitNotice, settingsNode, extra }:
       {view === 'notice' && <NoticeEditor ctx={ctx} onShown={onClose} />}
       {view === 'settings' && settingsNode}
       {view === 'stats' && <StatsView boothName={boothName} />}
+      {view === 'samples' && <BoothSamplePrint />}
       {view === 'remote' && extra?.node}
       {view === 'program' && settingsFor && <ProgramSettings mode={settingsFor.mode} screen={screen} />}
     </div>

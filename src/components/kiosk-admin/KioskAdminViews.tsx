@@ -5,7 +5,7 @@
 // kiosk-admin-shell.css 가 고친다. 화면 · 글꼴 · 배경 · 행사 · 운영 안내 화면은 예전 화면(KioskAdminPanel 의 각 화면)을 이 틀 안에 싣는다.
 
 import { useMemo, useState } from 'react'
-import { CalendarDays, ChevronRight, ImageIcon, LayoutGrid, Megaphone, Play, Search, SlidersHorizontal, Type, X } from 'lucide-react'
+import { CalendarDays, ChevronRight, ImageIcon, LayoutGrid, Megaphone, Play, Printer, Search, SlidersHorizontal, Type, X } from 'lucide-react'
 import {
   KIOSK_MODE_GROUPS, KIOSK_MODE_INFOS, hasKioskProgramSettings, kioskModeInfo, readRecentKioskModes, type KioskModeGroup, type KioskModeInfo,
 } from './kiosk-mode-info'
@@ -15,10 +15,10 @@ import { PrintTestRow } from './PrintTest'
 import '@/app/booth/admin/admin.css'
 import './kiosk-admin-shell.css'
 
-export type KioskAdminView = 'home' | 'programs' | 'program' | 'look' | 'backgrounds' | 'events' | 'break'
+export type KioskAdminView = 'home' | 'programs' | 'program' | 'look' | 'backgrounds' | 'events' | 'break' | 'samples'
 
 export const KIOSK_VIEW_TITLES: Record<KioskAdminView, string> = {
-  home: '관리자 홈', programs: '프로그램 고르기', program: '프로그램 설정', look: '화면 · 글꼴', backgrounds: '평소 배경', events: '행사 배경', break: '운영 안내 화면',
+  home: '관리자 홈', programs: '프로그램 고르기', program: '프로그램 설정', look: '화면 · 글꼴', backgrounds: '평소 배경', events: '행사 배경', break: '운영 안내 화면', samples: '샘플 인쇄',
 }
 
 export interface KioskAdminCtx {
@@ -117,6 +117,14 @@ export function KioskAdminHome({ ctx }: { ctx: KioskAdminCtx }) {
           <b>행사 배경</b>
           <span>{ctx.liveEvent ? `적용 중 · ${ctx.liveEvent}` : '지금 적용 · 기간 예약'}</span>
         </button>
+        {/* 안드로이드 앱은 프린터가 없는 기기다 */}
+        {!ctx.kiosk?.version.startsWith('android-') && (
+          <button type="button" className="bad-tile kad-tile--wide" onClick={() => ctx.go('samples')}>
+            <Printer aria-hidden="true" />
+            <b>샘플 인쇄</b>
+            <span>새로 만든 영수증 샘플을 이 키오스크 프린터로 바로 뽑아요</span>
+          </button>
+        )}
       </div>
       {recent.length > 0 && (
         <section className="bad-recent" aria-label="최근에 돌린 프로그램">

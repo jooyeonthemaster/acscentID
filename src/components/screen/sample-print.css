@@ -1,0 +1,32 @@
+/* 샘플 인쇄 — 포토부스 · 키오스크 관리자 창이 같이 쓴다. 색은 창 틀(.rt)의 --rt-* */
+.smp-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; }
+.smp { display: grid; gap: 12px; align-content: start; }
+.smp-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.smp-copies { display: flex; gap: 6px; }
+.rt .smp .rt-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 6px 14px; font-size: 16px; }
+/* 오른쪽 여백 — 고른 단추의 체크 표시가 글자를 가리지 않게 */
+.rt .smp .rt-choice { min-height: 48px; padding: 6px 38px 6px 16px; font-size: 16px; }
+.rt .smp .rt-btn:disabled, .rt .smp .rt-choice:disabled { opacity: 0.5; }
+.smp-msg { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; font-size: 16px; font-weight: 700; line-height: 1.45; word-break: keep-all; color: #173a86; background: #e8f0ff; border: 1px solid #6f93dd; }
+.smp-msg svg { flex: none; }
+.smp-msg[data-tone='ok'] { color: #0d4a2c; background: #dcf6e8; border-color: #2f9a66; }
+.smp-msg[data-tone='bad'] { color: #8c1f15; background: #fdeae7; border-color: #cf6a5e; }
+.smp-empty { margin: 0; padding: 36px 12px; font-size: 17px; line-height: 1.55; text-align: center; color: var(--rt-ink-soft); word-break: keep-all; }
+.smp-set { display: grid; gap: 12px; padding: 14px; background: var(--rt-face); border: 2px solid var(--rt-edge); box-shadow: var(--rt-raised); }
+.smp-set header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.smp-set header > div { display: grid; gap: 2px; min-width: 0; }
+.smp-set header b { font-size: 20px; font-weight: 800; color: var(--rt-ink); word-break: keep-all; }
+.smp-set header span { font-size: 14px; color: var(--rt-ink-soft); }
+.smp-set ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.smp-set li { display: grid; grid-template-rows: auto 1fr auto; gap: 8px; min-width: 0; }
+.smp-set li img { display: block; width: 100%; height: 220px; object-fit: contain; background: #d9dbe2; }
+/* 영수증은 길다 — 위쪽만 보인다 */
+.smp-set ul[data-kind='receipt'] img { height: 260px; padding: 10px 10px 0; object-fit: cover; object-position: 50% 0; }
+.smp-set li span { font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--rt-ink); word-break: keep-all; }
+
+.smp-sheet { display: none; }
+@media print {
+  body:has(> .smp-sheet) { visibility: hidden; }
+  .smp-sheet { display: block; visibility: visible; position: fixed; inset: 0; z-index: 2147483647; background: #fff; }
+  .smp-sheet img { visibility: visible; width: 100%; height: 100%; object-fit: contain; }
+}

@@ -41,6 +41,7 @@ import { getBreakNoticeSnapshot, getServerBreakNoticeSnapshot, subscribeBreakNot
 import { AdminLayerProvider, AdminModal, Notice, Spinner, errorStatus, errorText, isAuthError, useAdminLayerRoot, useFocusTrap, type NoticeTone } from './admin-ui'
 import { KIOSK_VIEW_TITLES, KioskAdminHome, KioskProgramPicker, KioskThumb, type KioskAdminCtx, type KioskAdminView } from './KioskAdminViews'
 import { PrintTestRow } from './PrintTest'
+import { KioskSamplePrint } from '@/components/screen/SamplePrint'
 import { kioskModeInfo, pushRecentKioskMode } from './kiosk-mode-info'
 import dynamic from 'next/dynamic'
 import '@/components/retro/retro.css'
@@ -352,6 +353,11 @@ function AdminWindow({ onClose, screen, kiosk, notice }: { onClose: () => void; 
       {view === 'look' && embed(<LookTab screen={screen} onAuthExpired={onAuthExpired} go={go} />)}
       {view === 'backgrounds' && embed(<BackgroundsTab screen={screen} onAuthExpired={onAuthExpired} />)}
       {view === 'break' && embed(<BreakNoticeTab notice={notice} onClose={onClose} canSave={canSaveBreak} />)}
+      {view === 'samples' && (
+        <div className="kadm2-scroll" ref={scrollRef}>
+          <KioskSamplePrint kiosk={kiosk} onAuthExpired={onAuthExpired} />
+        </div>
+      )}
       {view === 'events' && embed(
         <AdminEvents modeName={kioskModeInfo(mode.id).name} storeEvents={mode.storeEvents && !programTheme} detailId={eventId} onDetail={setEventId}
           onApplied={() => void screen.refresh()} onAuthExpired={onAuthExpired} onHome={() => go('home')} />,
