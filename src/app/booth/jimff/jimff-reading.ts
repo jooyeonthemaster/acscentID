@@ -74,7 +74,11 @@ export async function cropFace(wide: HTMLCanvasElement, zoom: StageZoom): Promis
   const tries: Rect[] = [seen, zoomRect(W, H, WIDE_VIEW), zoomRect(W, H, { k: 1.6, x: 0.5, y: 0.35 }), zoomRect(W, H, { k: 3.2, x: 0.5, y: 0.3 }), zoomRect(W, H, { k: 3.2, x: 0.5, y: 0.5 })]
   let box: Box | null = null
   for (const r of tries) { box = await faceIn(wide, r).catch((error) => { console.warn('[jimff-reading] 얼굴 찾기', error); return null }); if (box) break }
-  if (!box) return { photo: cut(wide, seen, SHOT_W, SHOT_H), found: false }
+  if (!box) {
+    // 얼굴을 못 찾음 — 보던 자리 가운데를 세로 2:3 으로(가로 카메라면 보던 자리가 가로라 그대로 넣으면 눌린다)
+    const w = Math.min(seen.w, seen.h / 1.5), h = w * 1.5
+    return { photo: cut(wide, { x: seen.x + (seen.w - w) / 2, y: seen.y + (seen.h - h) / 2, w, h }, SHOT_W, SHOT_H), found: false }
+  }
   const w = Math.min(W, H / 1.5, (box.x1 - box.x0) * FACE_SPAN), h = w * 1.5
   const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2
   const r = { x: Math.max(0, Math.min(W - w, cx - w / 2)), y: Math.max(0, Math.min(H - h, cy - h * 0.42)), w, h }

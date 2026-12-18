@@ -12,6 +12,10 @@ export { JIMFF_MODE } from './mode'
 export type JimffFrame = 'A' | 'B' | 'C'
 /** 라이브뷰 · 원본을 돌리는 각도(시계 방향) — 카메라를 세로로 넣으면 90 이나 270 */
 export type JimffRotation = 0 | 90 | 270
+/** 찍히는 모양 — portrait: 세로 2:3(카메라를 세워 넣음) · landscape: 가로 3:2(카메라를 눕혀 넣음, 단체 사진). 2026-12-18 사용자 「관리자창에서 가로 · 세로」 */
+export type JimffOrientation = 'portrait' | 'landscape'
+/** 무대가 터치 화면의 어느 쪽인가 — 「무대로 올라가세요」 화살표 방향 */
+export type JimffStageSide = 'right' | 'left'
 
 export interface JimffRemoteSettings {
   /** 컴퓨터 스페이스바 */
@@ -49,6 +53,15 @@ export interface JimffSettings {
   /** AI 화질 기본값의 판 — 기본을 바꾸면 올린다. 옛 판으로 저장된 기기는 새 기본값으로 한 번 바뀐다 */
   aiRev: number
   rotation: JimffRotation
+  /** 세로 · 가로 — 라이브뷰 · 찍힌 사진 · 레드카펫 인화본 모양이 같이 바뀐다(사주 · 관상은 늘 세로 얼굴 사진) */
+  orientation: JimffOrientation
+  /** 안내 목소리 · 효과음(카운트다운 삑 · 셔터) — 무대 TV 와 터치 화면이 같이 따른다 */
+  sound: boolean
+  /** 안내 소리 크기 10~100 */
+  soundVol: number
+  stageSide: JimffStageSide
+  /** 흐름 기본값의 판 — 옛 판으로 저장된 기기는 새 기본(확인 화면 끔 등)으로 한 번 바뀐다 */
+  flowRev: number
   /** 라이브뷰만 좌우 반전(찍힌 사진은 늘 그대로 — 백월 글씨가 뒤집히지 않게) */
   mirror: boolean
   remote: JimffRemoteSettings
@@ -82,6 +95,7 @@ export const JIMFF_LIMITS = {
   readingY: [0, 100],
   readingSec: [10, 180],
   readingCopies: [1, 4],
+  soundVol: [10, 100],
   paperLeft: [0, 9999],
   poses: 12,
   poseLength: 12,
@@ -90,13 +104,16 @@ export const JIMFF_LIMITS = {
 
 /** 2 — 2026-12-13 기본 고급 → 중간 */
 export const AI_REV = 2
+/** 1 — 2026-12-18 찍기 흐름 단순화(사용자 「찍기 흐름도 좀 더 단순화」): 찍은 사진 확인 화면 끔 · 컷 사이 3초 */
+export const FLOW_REV = 1
 
 export const DEFAULT_JIMFF_SETTINGS: JimffSettings = {
   cuts: 4,
   firstSec: 5,
-  gapSec: 4,
+  gapSec: 3,
   resultSec: 20,
-  reviewSec: 8,
+  // 다 찍으면 바로 만들기로(확인 · 다시 찍기 단계 없음 — 다시 찍기는 운영자 화면에서). 0 이 아니면 예전처럼 확인 화면
+  reviewSec: 0,
   poses: ['브이', '손하트', '볼하트', '자유 포즈'],
   frame: 'B',
   copies: 2,
@@ -106,6 +123,11 @@ export const DEFAULT_JIMFF_SETTINGS: JimffSettings = {
   aiRev: AI_REV,
   // 현장 DSLR 은 세로로 넣어 90 이나 270 — 설치 때 운영자 화면에서 고른다. 기본은 돌리지 않음(웹캠 미리보기가 눕지 않게)
   rotation: 0,
+  orientation: 'portrait',
+  sound: true,
+  soundVol: 80,
+  stageSide: 'right',
+  flowRev: FLOW_REV,
   // 라이브뷰는 거울처럼(2026-12-12 사용자 지시) — 손님이 화면을 거울로 보고 선다. 찍힌 사진은 늘 그대로(백월 글씨)
   mirror: true,
   remote: { space: true, clicker: true, shutter: true, learned: [] },
@@ -145,12 +167,14 @@ export function normalizeJimffSettings(raw: unknown): JimffSettings {
     ? [...new Set(remote.learned.filter((k): k is string => typeof k === 'string' && k.length > 0 && k.length <= 40))].slice(0, JIMFF_LIMITS.learned)
     : []
   const programs = Array.isArray(r.programs) ? JIMFF_PROGRAMS.filter((p) => (r.programs as unknown[]).includes(p)) : []
+  // 옛 흐름 판으로 저장된 기기 — 확인 화면 · 컷 사이 초를 새 기본으로 한 번 바꾼다(다른 값은 그대로)
+  const oldFlow = r.flowRev !== FLOW_REV && raw !== null && raw !== undefined
   return {
     cuts: int(r.cuts, JIMFF_LIMITS.cuts, d.cuts),
     firstSec: int(r.firstSec, JIMFF_LIMITS.firstSec, d.firstSec),
-    gapSec: int(r.gapSec, JIMFF_LIMITS.gapSec, d.gapSec),
+    gapSec: oldFlow ? d.gapSec : int(r.gapSec, JIMFF_LIMITS.gapSec, d.gapSec),
     resultSec: int(r.resultSec, JIMFF_LIMITS.resultSec, d.resultSec),
-    reviewSec: int(r.reviewSec, JIMFF_LIMITS.reviewSec, d.reviewSec),
+    reviewSec: oldFlow ? d.reviewSec : int(r.reviewSec, JIMFF_LIMITS.reviewSec, d.reviewSec),
     poses: poses.length ? poses : [...d.poses],
     frame: r.frame === 'A' || r.frame === 'B' || r.frame === 'C' ? r.frame : d.frame,
     copies: int(r.copies, JIMFF_LIMITS.copies, d.copies),
@@ -159,6 +183,11 @@ export function normalizeJimffSettings(raw: unknown): JimffSettings {
     aiModel: r.aiRev === AI_REV && isAiModel(r.aiModel) ? r.aiModel : d.aiModel,
     aiRev: AI_REV,
     rotation: r.rotation === 0 || r.rotation === 90 || r.rotation === 270 ? r.rotation : d.rotation,
+    orientation: r.orientation === 'landscape' || r.orientation === 'portrait' ? r.orientation : d.orientation,
+    sound: typeof r.sound === 'boolean' ? r.sound : d.sound,
+    soundVol: int(r.soundVol, JIMFF_LIMITS.soundVol, d.soundVol),
+    stageSide: r.stageSide === 'left' || r.stageSide === 'right' ? r.stageSide : d.stageSide,
+    flowRev: FLOW_REV,
     mirror: typeof r.mirror === 'boolean' ? r.mirror : d.mirror,
     remote: {
       space: typeof remote.space === 'boolean' ? remote.space : d.remote.space,

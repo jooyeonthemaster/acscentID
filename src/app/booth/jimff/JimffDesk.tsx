@@ -6,6 +6,7 @@
 // 부스 PC 의 결과는 매장망으로 받는다(src/lib/booth/jimff/desk.ts · tools/booth-app/app/gallery-server.js). 인터넷이 없어도 된다.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { ArrowLeftRight, Expand, Gamepad2, House, Monitor, Power, Printer, Wifi, WifiOff, X } from 'lucide-react'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { PROGRAM_INFO, type JimffProgram } from '@/lib/booth/jimff/link'
 import {
@@ -266,17 +267,17 @@ export function JimffDeskStaff() {
         <header className="jd-top">
           <h1>JIMFFLEX <em>DESK</em></h1>
           <button type="button" className="jd-link" data-state={error ? 'bad' : booth ? 'ok' : 'none'} onClick={() => setSetup(true)}>
-            <i />
+            {booth && !error ? <Wifi aria-hidden="true" /> : <WifiOff aria-hidden="true" />}
             {!booth ? '부스 연결 안 됨' : error ? (error.kind === 'code' ? '부스 번호가 달라요' : error.kind === 'lock' ? '번호 잠김 · 1분 뒤' : '부스를 다시 찾는 중') : `부스 연결됨 · ${boothName || booth.name || booth.origin.replace('http://', '')}`}
           </button>
           <span className="jd-top-gap" />
           <button type="button" className="jd-btn" data-on={autoPrint || undefined} onClick={toggleAuto} title="부스 운영자 화면 「인화하는 곳」이 안내데스크일 때 맡긴 인화를 받자마자 뽑아요">
-            부스 인화 받기 · {autoPrint ? '켬' : '끔'}{autoPrint && waiting.length > 0 ? ` (${waiting.length}장 기다림)` : ''}
+            <Printer aria-hidden="true" />부스 인화 받기 · {autoPrint ? '켬' : '끔'}{autoPrint && waiting.length > 0 ? ` (${waiting.length}장 기다림)` : ''}
           </button>
-          <button type="button" className="jd-btn" onClick={() => setRemote(true)} disabled={!booth}>부스 원격</button>
-          {!solo && shell?.swapScreens && <button type="button" className="jd-btn" onClick={() => void shell.swapScreens?.()}>두 화면 바꾸기</button>}
-          {!solo && <button type="button" className="jd-btn" onClick={clearGuest} disabled={!shown}>손님 화면 대기로</button>}
-          {shell && <button type="button" className="jd-btn jd-btn--quiet" onClick={() => { if (window.confirm('데스크 앱을 끌까요?')) void shell.quit() }}>끄기</button>}
+          <button type="button" className="jd-btn" onClick={() => setRemote(true)} disabled={!booth}><Gamepad2 aria-hidden="true" />부스 원격</button>
+          {!solo && shell?.swapScreens && <button type="button" className="jd-btn" onClick={() => void shell.swapScreens?.()}><ArrowLeftRight aria-hidden="true" />두 화면 바꾸기</button>}
+          {!solo && <button type="button" className="jd-btn" onClick={clearGuest} disabled={!shown}><House aria-hidden="true" />손님 화면 대기로</button>}
+          {shell && <button type="button" className="jd-btn jd-btn--quiet" onClick={() => { if (window.confirm('데스크 앱을 끌까요?')) void shell.quit() }}><Power aria-hidden="true" />끄기</button>}
         </header>
 
         <section className="jd-list" data-offline={offline || undefined}>
@@ -350,14 +351,14 @@ export function JimffDeskStaff() {
               <p className="jd-pick-title"><b>{pick.no}</b>번 · {pick.label} <small>{dayLabel(pick.day, today)} {hhmm(pick.at)}</small></p>
               <p className="jd-pick-state">{solo ? (pick.url ? '휴대폰 QR 있음 — 「크게 보기」에서 손님이 찍어요' : 'QR 없음(부스가 인터넷에 못 붙었던 사진)') : `${shown === pick.id ? '● 손님 화면에 보이는 중' : '손님 화면에는 안 보여요'}${pick.url ? ' · 휴대폰 QR 있음' : ' · QR 없음'}`}</p>
               <div className="jd-actions">
-                {solo ? <button type="button" className="jd-btn" onClick={() => void show(pick)}>크게 보기</button> : shown !== pick.id && <button type="button" className="jd-btn" onClick={() => void show(pick)}>손님 화면에 보이기</button>}
+                {solo ? <button type="button" className="jd-btn" onClick={() => void show(pick)}><Expand aria-hidden="true" />크게 보기</button> : shown !== pick.id && <button type="button" className="jd-btn" onClick={() => void show(pick)}><Monitor aria-hidden="true" />손님 화면에 보이기</button>}
                 <div className="jd-copies">
                   <button type="button" onClick={() => setCopies((c) => Math.max(1, c - 1))} aria-label="한 장 덜">−</button>
                   <span>{copies}장</span>
                   <button type="button" onClick={() => setCopies((c) => Math.min(DESK_MAX_COPIES, c + 1))} aria-label="한 장 더">+</button>
                 </div>
                 <button type="button" className="jd-btn jd-btn--gold" onClick={() => void doPrint(pick)} disabled={print?.state === 'sending' || offline}>
-                  {print?.id === pick.id && print.state === 'sending' ? '보내는 중…' : offline ? '연결 끊김' : '인화'}
+                  <Printer aria-hidden="true" />{print?.id === pick.id && print.state === 'sending' ? '보내는 중…' : offline ? '연결 끊김' : '인화'}
                 </button>
               </div>
               {print?.id === pick.id && print.state !== 'sending' && (
@@ -396,14 +397,14 @@ export function JimffDeskStaff() {
                 <button type="button" onClick={() => setCopies((c) => Math.min(DESK_MAX_COPIES, c + 1))} aria-label="한 장 더">+</button>
               </div>
               <button type="button" className="jd-btn jd-btn--gold jd-big-print" onClick={() => void doPrint(big.item)} disabled={print?.state === 'sending' || offline}>
-                {print?.id === big.item.id && print.state === 'sending' ? '보내는 중…' : offline ? '연결 끊김' : '인화'}
+                <Printer aria-hidden="true" />{print?.id === big.item.id && print.state === 'sending' ? '보내는 중…' : offline ? '연결 끊김' : '인화'}
               </button>
               {print?.id === big.item.id && print.state !== 'sending' && (
                 <p className="jd-print-note" data-state={print.state}>
                   {print.state === 'sent' ? `프린터로 보냈어요 (${print.copies}장) — 한 번 더 누르면 또 뽑아요` : print.state === 'preview' ? '브라우저라 미리보기 창만 열었어요(데스크 앱에서는 바로 인화)' : `인화 실패 — ${print.error}`}
                 </p>
               )}
-              <button type="button" className="jd-btn jd-btn--quiet" onClick={() => setBig(null)}>닫기</button>
+              <button type="button" className="jd-btn jd-btn--quiet" onClick={() => setBig(null)}><X aria-hidden="true" />닫기</button>
             </div>
           </div>
         )}

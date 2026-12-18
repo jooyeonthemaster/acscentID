@@ -6,6 +6,7 @@
 //   부스와 같은 와이파이 · 같은 부스 번호면 된다(gallery-server.js /remote/…). 손님이 쓰는 중이면 한 번 묻는다.
 
 import { useCallback, useEffect, useState } from 'react'
+import { Download, Gamepad2, House, RefreshCw, RotateCcw, Search, Settings2, X } from 'lucide-react'
 import { remoteCommand, remoteShotUrl, remoteStatus, type BoothRemoteStatus, type DeskBooth, type RemoteCommand } from '@/lib/booth/jimff/desk'
 import { PROGRAM_INFO } from '@/lib/booth/jimff/link'
 import { buildLabel } from './JimffAppAdmin'
@@ -55,9 +56,9 @@ export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () 
   return (
     <div className="jr" role="dialog" aria-label="부스 원격">
       <header className="jr-head">
-        <h2>부스 원격 <small>{st?.name ?? booth.name ?? ''}</small></h2>
+        <h2><Gamepad2 aria-hidden="true" />부스 원격 <small>{st?.name ?? booth.name ?? ''}</small></h2>
         <span className="jr-state" data-bad={err ? '' : undefined}>{err ? (busy === 'restart' || note?.includes('다시 켜') || updating ? '부스가 다시 켜지는 중…' : err) : stage ? (stage.ageSec > 15 ? `무대 화면이 ${stage.ageSec}초째 조용해요` : `● ${PHASE[stage.phase] ?? stage.phase}${stage.making ? ' · AI 만드는 중' : ''}${stage.operator ? ' · 운영자 화면 열림' : ''}`) : st ? '무대 화면 소식 없음' : '부스에 묻는 중…'}</span>
-        <button type="button" className="jd-btn jd-btn--quiet" onClick={onClose}>닫기</button>
+        <button type="button" className="jd-btn jd-btn--quiet" onClick={onClose}><X aria-hidden="true" />닫기</button>
       </header>
 
       <div className="jr-body">
@@ -87,6 +88,8 @@ export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () 
               <Row label="AI 레드카펫" value={s.ai ? 'on' : 'off'} options={[['on', '켬'], ['off', '끔']]} onPick={(v) => set({ ai: v === 'on' })} />
               <Row label="AI 화질" value={s.aiModel} options={[['best', '고급'], ['mid', '중간'], ['fast', '빠름']]} onPick={(v) => set({ aiModel: v })} />
               <Row label="사주 · 관상 AI 초상" value={s.readingAi ? 'on' : 'off'} options={[['on', '켬'], ['off', '끔']]} onPick={(v) => set({ readingAi: v === 'on' })} />
+              {s.orientation && <Row label="카메라 모양" value={s.orientation} options={[['portrait', '세로'], ['landscape', '가로']]} onPick={(v) => set({ orientation: v })} />}
+              {s.sound !== undefined && <Row label="안내 소리" value={s.sound ? 'on' : 'off'} options={[['on', '켬'], ['off', '끔']]} onPick={(v) => set({ sound: v === 'on' })} />}
               <Row label="레드카펫 장수" value={String(s.copies)} options={[['1', '1장'], ['2', '2장'], ['3', '3장']]} onPick={(v) => set({ copies: Number(v) })} />
               <p className="jr-progs">고르기 화면: {s.programs.map((x) => PROGRAM_INFO[x]?.name ?? x).join(' · ')}</p>
             </div>
@@ -101,14 +104,14 @@ export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () 
           {(note || (p?.phase === 'failed' && p.error) || st?.checkError) && <p className="jr-note">{note ?? (p?.phase === 'failed' ? `업데이트 실패 — ${p.error}` : st?.checkError)}</p>}
 
           <div className="jr-actions">
-            <button type="button" className="jd-btn" disabled={!st || busy !== null} onClick={() => void send('idle', null, '부스를 대기 화면으로 돌릴까요?')}>대기 화면으로</button>
-            <button type="button" className="jd-btn" disabled={!st || busy !== null} onClick={() => void send('operator')}>운영자 화면 열기</button>
-            <button type="button" className="jd-btn" disabled={!st || busy !== null} onClick={() => void send('reload', null, '부스 두 화면을 새로고침할까요?')}>화면 새로고침</button>
-            <button type="button" className="jd-btn" disabled={!st || busy !== null || updating} onClick={() => void send('restart', null, '부스 앱을 다시 켤까요?(20~40초)')}>앱 다시 시작</button>
+            <button type="button" className="jd-btn" disabled={!st || busy !== null} onClick={() => void send('idle', null, '부스를 대기 화면으로 돌릴까요?')}><House aria-hidden="true" />대기 화면으로</button>
+            <button type="button" className="jd-btn" disabled={!st || busy !== null} onClick={() => void send('operator')}><Settings2 aria-hidden="true" />운영자 화면 열기</button>
+            <button type="button" className="jd-btn" disabled={!st || busy !== null} onClick={() => void send('reload', null, '부스 두 화면을 새로고침할까요?')}><RefreshCw aria-hidden="true" />화면 새로고침</button>
+            <button type="button" className="jd-btn" disabled={!st || busy !== null || updating} onClick={() => void send('restart', null, '부스 앱을 다시 켤까요?(20~40초)')}><RotateCcw aria-hidden="true" />앱 다시 시작</button>
           </div>
           <div className="jr-actions">
-            <button type="button" className="jd-btn" disabled={!st?.canUpdate || busy !== null || updating} onClick={() => void send('check')}>{busy === 'check' ? '확인하는 중…' : '업데이트 확인'}</button>
-            <button type="button" className="jd-btn jd-btn--gold" disabled={!st?.canUpdate || busy !== null || updating} onClick={() => void send('update', null, '부스를 최신 버전으로 업데이트할까요?\n다 받으면 부스 앱이 저절로 다시 켜져요(1~3분).')}>{updating ? '업데이트 중…' : '최신으로 업데이트'}</button>
+            <button type="button" className="jd-btn" disabled={!st?.canUpdate || busy !== null || updating} onClick={() => void send('check')}><Search aria-hidden="true" />{busy === 'check' ? '확인하는 중…' : '업데이트 확인'}</button>
+            <button type="button" className="jd-btn jd-btn--gold" disabled={!st?.canUpdate || busy !== null || updating} onClick={() => void send('update', null, '부스를 최신 버전으로 업데이트할까요?\n다 받으면 부스 앱이 저절로 다시 켜져요(1~3분).')}><Download aria-hidden="true" />{updating ? '업데이트 중…' : '최신으로 업데이트'}</button>
           </div>
           {st && !st.canUpdate && <p className="jr-note">부스 앱에 업데이트 주소가 없어요 — 부스 PC 에 새 설치 파일을 한 번 깔아 주세요.</p>}
         </section>

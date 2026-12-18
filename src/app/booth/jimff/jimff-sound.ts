@@ -1,0 +1,108 @@
+'use client'
+
+// 「JIMFFLEX」 안내 소리(2026-12-18 사용자 「안내 사운드도 넣어줘. 글만 읽고 하기에는 헷갈릴 것 같아」).
+//   · 목소리 — 미리 만든 mp3(public/assets/booth-programs/jimff/voice, ElevenLabs Yooni · eleven_multilingual_v2, 받아쓰기로 발음 확인).
+//     새 말을 틀면 앞 말은 멈춘다(한 화면에 한 목소리). 무대 TV 와 터치 화면은 같은 PC 의 다른 창이라 서로 겹치지 않게 차례를 나눠 말한다
+//     (터치 = 고르기 · 무대로 올라가기, 무대 = 리모컨 누른 뒤부터).
+//   · 효과음 — Web Audio 로 합성(파일 없음): 카운트다운 삑 · 마지막 삑 · 셔터 · 완성 차임 · 누름.
+// 켜고 끄기 · 크기는 운영자 설정(sound · soundVol, src/lib/booth/jimff/settings.ts). 부스 앱은 자동 재생 제한이 꺼져 있다(main.js autoplay-policy).
+// 브라우저에서는 첫 누름(리모컨 키 · 터치) 뒤에야 소리가 난다.
+
+import { readJimffSettings } from '@/lib/booth/jimff/settings'
+
+export type JimffVoice =
+  | 't-go' | 't-wait' | 't-saju' | 't-face'
+  | 's-press' | 's-pick-first' | 's-start' | 's-read-saju' | 's-read-face' | 's-next'
+  | 'p-v' | 'p-heart' | 'p-cheek' | 'p-free'
+  | 's-done' | 's-reading' | 's-again' | 's-result' | 's-result-read'
+
+const VOICE_DIR = '/assets/booth-programs/jimff/voice/'
+/** 기본 포즈 이름 → 그 포즈를 부르는 목소리. 운영자가 바꾼 포즈는 「다음 포즈로 바꿔 주세요」 */
+const POSE_VOICE: Record<string, JimffVoice> = { 브이: 'p-v', 손하트: 'p-heart', 볼하트: 'p-cheek', '자유 포즈': 'p-free' }
+export const poseVoice = (pose: string): JimffVoice => POSE_VOICE[pose.trim()] ?? 's-next'
+
+let player: HTMLAudioElement | null = null
+let speakingUntil = 0
+let ctx: AudioContext | null = null
+
+const on = () => typeof window !== 'undefined' && readJimffSettings().sound
+const level = () => readJimffSettings().soundVol / 100
+
+/** 첫 누름에 소리 장치를 깨운다(브라우저 자동 재생 제한) — 화면이 한 번 부른다 */
+export function wakeJimffSound() {
+  if (typeof window === 'undefined') return () => undefined
+  const wake = () => { if (ctx?.state === 'suspended') void ctx.resume() }
+  window.addEventListener('pointerdown', wake, true)
+  window.addEventListener('keydown', wake, true)
+  return () => { window.removeEventListener('pointerdown', wake, true); window.removeEventListener('keydown', wake, true) }
+}
+
+/** 목소리 — 앞 말은 끊는다 */
+export function say(id: JimffVoice) {
+  if (!on()) return
+  try {
+    player?.pause()
+    const audio = new Audio(`${VOICE_DIR}${id}.mp3`)
+    audio.volume = level()
+    player = audio
+    speakingUntil = performance.now() + 4000
+    audio.addEventListener('loadedmetadata', () => { if (player === audio && Number.isFinite(audio.duration)) speakingUntil = performance.now() + audio.duration * 1000 })
+    audio.addEventListener('ended', () => { if (player === audio) speakingUntil = 0 })
+    void audio.play().catch(() => { if (player === audio) speakingUntil = 0 })
+  } catch { /* 소리 없음 */ }
+}
+
+export function hush() {
+  player?.pause()
+  player = null
+  speakingUntil = 0
+}
+
+/** 지금 목소리가 나오는 중인가 — 카운트다운 삑이 말을 덮지 않게 */
+export const speaking = () => performance.now() < speakingUntil
+
+function audio(): AudioContext | null {
+  if (typeof window === 'undefined') return null
+  try {
+    ctx ??= new AudioContext()
+    if (ctx.state === 'suspended') void ctx.resume()
+    return ctx
+  } catch { return null }
+}
+
+function tone(c: AudioContext, freq: number, at: number, dur: number, gain: number, type: OscillatorType = 'sine') {
+  const o = c.createOscillator(), g = c.createGain()
+  o.type = type; o.frequency.value = freq
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.exponentialRampToValueAtTime(gain, at + 0.012)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+  o.connect(g).connect(c.destination)
+  o.start(at); o.stop(at + dur + 0.02)
+}
+
+export type JimffSfx = 'tick' | 'go' | 'shutter' | 'chime' | 'tap'
+
+/** 효과음 */
+export function sfx(kind: JimffSfx) {
+  if (!on()) return
+  const c = audio()
+  if (!c) return
+  const t = c.currentTime + 0.01, v = level()
+  if (kind === 'tick') tone(c, 880, t, 0.12, 0.25 * v)
+  else if (kind === 'go') tone(c, 1320, t, 0.22, 0.3 * v)
+  else if (kind === 'tap') tone(c, 660, t, 0.06, 0.12 * v, 'triangle')
+  else if (kind === 'chime') [784, 988, 1175, 1568].forEach((f, i) => tone(c, f, t + i * 0.11, 0.5, 0.18 * v, 'triangle'))
+  else {
+    // 셔터 — 짧은 잡음 두 번(찰-칵)
+    const len = Math.round(c.sampleRate * 0.05)
+    const buf = c.createBuffer(1, len, c.sampleRate)
+    const data = buf.getChannelData(0)
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2
+    for (const [k, at] of [[0.9, t], [0.6, t + 0.09]] as const) {
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain()
+      src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.8; g.gain.value = 0.9 * k * v
+      src.connect(f).connect(g).connect(c.destination)
+      src.start(at)
+    }
+  }
+}

@@ -4,12 +4,19 @@
 // 첫 장(화면초안 4 운영자): 카메라 · 프린터 · 리모컨 상태 점 · 오늘 촬영 · 인화 남음 · [다시 찍기] [인화](한 장 더) [대기 화면].
 // 설정 장: 컷 수 · 초 · 결과 화면 시간 · 포즈 목록 · AI 시상식(켬 · 시즌) · 인화 틀 · 인화 매수 · 인화 남음 · 라이브뷰 회전 · 리모컨 키(묶음 켜고 끄기 · 키 배우기).
 // 설정은 이 기기에만 저장된다(src/lib/booth/jimff/settings.ts). 운영 모드 바꾸기 · 기기 설정은 [부스 관리자 창](비밀번호).
+// 2026-12-18 저녁(사용자 「관리자창이 텍스트 위주라 불편해. 아이콘 같은 걸」): 탭 · 상태 · 큰 단추 · 설정 묶음마다 아이콘(lucide-react).
+//   설정에 카메라 모양(세로 · 가로) · 안내 소리(켬 · 크기 · 들어 보기) · 무대 방향(터치 화면 화살표)을 더했다.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  Camera, Gamepad2, House, Image as ImageIcon, KeyRound, LayoutGrid, MonitorSmartphone, Play, Printer, RectangleHorizontal, RectangleVertical,
+  RotateCcw, Settings2, Sparkles, TabletSmartphone, Timer, Volume2, VolumeX, Wrench, X, type LucideIcon,
+} from 'lucide-react'
+import { say } from './jimff-sound'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import {
   cleanPoses, frameNotice, JIMFF_LIMITS, useTodayShots, withCuts, withFrame, writeJimffSettings,
-  type JimffRotation, type JimffSettings,
+  type JimffOrientation, type JimffRotation, type JimffSettings, type JimffStageSide,
 } from '@/lib/booth/jimff/settings'
 import type { JimffAiModel, JimffSeasonSetting } from '@/lib/booth/jimff/awards'
 import { keyLabel, learnRemoteKey, REMOTE_PRESETS, useRemoteLast, type RemotePreset } from '@/lib/booth/jimff/remote'
@@ -148,12 +155,12 @@ export function JimffOperator({ settings, camera, job, demo, touchOn, next, onTo
       <header className="jc-op-top">
         <p className="jc-brand jc-op-brand">JIMFFLEX</p>
         <nav className="jc-op-nav">
-          <button type="button" data-on={view === 'main' || undefined} onClick={() => setView('main')}>운영</button>
-          <button type="button" data-on={view === 'settings' || undefined} onClick={() => setView('settings')}>설정</button>
-          <button type="button" data-on={view === 'two' || undefined} onClick={() => setView('two')}>두 화면 · 사주 · 관상</button>
-          <button type="button" data-on={view === 'sheet' || undefined} onClick={() => setView('sheet')} disabled={!job}>인화 미리보기</button>
-          {onAdmin && <button type="button" onClick={onAdmin}>부스 관리자 창</button>}
-          <button type="button" onClick={onClose}>닫기 <kbd>Esc</kbd></button>
+          <button type="button" data-on={view === 'main' || undefined} onClick={() => setView('main')}><LayoutGrid aria-hidden="true" />운영</button>
+          <button type="button" data-on={view === 'settings' || undefined} onClick={() => setView('settings')}><Settings2 aria-hidden="true" />설정</button>
+          <button type="button" data-on={view === 'two' || undefined} onClick={() => setView('two')}><MonitorSmartphone aria-hidden="true" />두 화면 · 사주 · 관상</button>
+          <button type="button" data-on={view === 'sheet' || undefined} onClick={() => setView('sheet')} disabled={!job}><ImageIcon aria-hidden="true" />인화 미리보기</button>
+          {onAdmin && <button type="button" onClick={onAdmin}><Wrench aria-hidden="true" />부스 관리자 창</button>}
+          <button type="button" onClick={onClose}><X aria-hidden="true" />닫기 <kbd>Esc</kbd></button>
         </nav>
       </header>
 
@@ -161,24 +168,24 @@ export function JimffOperator({ settings, camera, job, demo, touchOn, next, onTo
         <section className="jc-op-main">
           <div className="jc-op-stats">
             <ul className="jc-op-status">
-              {([['카메라', cam], ['프린터', prn], ['리모컨', rem], ['터치', tch]] as const).map(([name, [dot, state, detail]]) => (
+              {([['카메라', Camera, cam], ['프린터', Printer, prn], ['리모컨', Gamepad2, rem], ['터치', TabletSmartphone, tch]] as const).map(([name, Icon, [dot, state, detail]]) => (
                 <li key={name}>
-                  <i data-dot={dot} />
+                  <i data-dot={dot}><Icon aria-hidden="true" /></i>
                   <b>{name}</b>
                   <span>{state}</span>
                   <small>{detail}</small>
                 </li>
               ))}
             </ul>
-            <div className="jc-op-num"><b>{today}</b><span>오늘 촬영</span></div>
+            <div className="jc-op-num"><Camera className="jc-op-num-icon" aria-hidden="true" /><b>{today}</b><span>오늘 촬영</span></div>
             {settings.printAt === 'desk'
-              ? <div className="jc-op-num" data-word=""><b>데스크</b><span>인화하는 곳<small>안내데스크 PC 가 뽑아요 · 인화지도 거기서</small></span></div>
-              : <div className="jc-op-num" data-low={settings.paperLeft <= 20 || undefined}><b>{settings.paperLeft}</b><span>인화 남음<small>인화지를 넣으면 「설정」에서 적어요</small></span></div>}
+              ? <div className="jc-op-num" data-word=""><Printer className="jc-op-num-icon" aria-hidden="true" /><b>데스크</b><span>인화하는 곳<small>안내데스크 PC 가 뽑아요 · 인화지도 거기서</small></span></div>
+              : <div className="jc-op-num" data-low={settings.paperLeft <= 20 || undefined}><Printer className="jc-op-num-icon" aria-hidden="true" /><b>{settings.paperLeft}</b><span>인화 남음<small>인화지를 넣으면 「설정」에서 적어요</small></span></div>}
           </div>
           <div className="jc-op-actions">
-            <button type="button" className="jc-btn" onClick={onRetake}>{retakeLabel} 다시 찍기</button>
-            <button type="button" className="jc-btn jc-btn--red" onClick={onReprint} disabled={!job?.sheet || job.print === 'sending'}>{settings.printAt === 'desk' ? '1장 더 — 데스크에서' : '마지막 손님 1장 더'}</button>
-            <button type="button" className="jc-btn" onClick={onIdle}>대기 화면</button>
+            <button type="button" className="jc-btn jc-tile" onClick={onRetake}><RotateCcw aria-hidden="true" /><span>{retakeLabel} 다시 찍기</span></button>
+            <button type="button" className="jc-btn jc-btn--red jc-tile" onClick={onReprint} disabled={!job?.sheet || job.print === 'sending'}><Printer aria-hidden="true" /><span>{settings.printAt === 'desk' ? '1장 더 — 데스크에서' : '마지막 손님 1장 더'}</span></button>
+            <button type="button" className="jc-btn jc-tile" onClick={onIdle}><House aria-hidden="true" /><span>대기 화면</span></button>
           </div>
           {onTouch && <p className="jc-op-touchnote">터치 화면에서 연 운영자 화면이에요 · 1분 동안 손대지 않으면 저절로 닫혀요</p>}
           {deskFails > 0 && <p className="jc-op-warn">데스크 PC 로 보내지 못한 결과가 {deskFails}장 있어요 — 「두 화면 · 사주 · 관상」 탭의 데스크 칸을 확인해 주세요</p>}
@@ -210,6 +217,11 @@ export function JimffOperator({ settings, camera, job, demo, touchOn, next, onTo
   )
 }
 
+/** 설정 묶음 제목 — 아이콘 + 글 */
+function H({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return <h2><Icon aria-hidden="true" />{children}</h2>
+}
+
 function Stepper({ value, min, max, unit, step = 1, onChange }: { value: number; min: number; max: number; unit: string; step?: number; onChange: (v: number) => void }) {
   return (
     <span className="jc-step">
@@ -220,7 +232,7 @@ function Stepper({ value, min, max, unit, step = 1, onChange }: { value: number;
   )
 }
 
-function Seg<T extends string | number>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
+function Seg<T extends string | number>({ value, options, onChange }: { value: T; options: [T, ReactNode][]; onChange: (v: T) => void }) {
   return (
     <span className="jc-seg">
       {options.map(([v, label]) => <button key={String(v)} type="button" data-on={v === value || undefined} onClick={() => onChange(v)}>{label}</button>)}
@@ -244,7 +256,7 @@ function Settings({ settings: s, learnState, onLearn }: { settings: JimffSetting
   return (
     <section className="jc-op-set">
       <div className="jc-op-col">
-        <h2>촬영</h2>
+        <H icon={Timer}>촬영</H>
         <div className="jc-row"><span>컷 수</span><Seg value={s.cuts} options={[[1, '1'], [2, '2'], [3, '3'], [4, '4']]} onChange={(v) => writeJimffSettings((p) => withCuts(p, v))} /></div>
         <div className="jc-row"><span>첫 컷 전</span><Stepper value={s.firstSec} min={JIMFF_LIMITS.firstSec[0]} max={JIMFF_LIMITS.firstSec[1]} unit="초" onChange={(v) => set({ firstSec: v })} /></div>
         <div className="jc-row"><span>컷 사이</span><Stepper value={s.gapSec} min={JIMFF_LIMITS.gapSec[0]} max={JIMFF_LIMITS.gapSec[1]} unit="초" onChange={(v) => set({ gapSec: v })} /></div>
@@ -256,7 +268,7 @@ function Settings({ settings: s, learnState, onLearn }: { settings: JimffSetting
         </label>
       </div>
       <div className="jc-op-col">
-        <h2>인화</h2>
+        <H icon={Printer}>인화</H>
         <div className="jc-row"><span>인화 틀</span><Seg value={s.frame} options={[['A', 'A 한 컷'], ['B', 'B 네 컷'], ['C', 'C 와인']]} onChange={(v) => writeJimffSettings((p) => withFrame(p, v))} /></div>
         {notice && <p className="jc-op-warn">{notice}</p>}
         <div className="jc-row"><span>레드카펫 인화 매수<small>사주 · 관상은 「두 화면 · 사주 · 관상」 탭</small></span><Stepper value={s.copies} min={JIMFF_LIMITS.copies[0]} max={JIMFF_LIMITS.copies[1]} unit="장" onChange={(v) => set({ copies: v })} /></div>
@@ -267,16 +279,17 @@ function Settings({ settings: s, learnState, onLearn }: { settings: JimffSetting
             <button type="button" onClick={() => set({ paperLeft: s.paperLeft + 100 })}>+100</button>
           </span>
         </div>
-        <h2>카메라</h2>
-        <div className="jc-row"><span>라이브뷰 회전<small>원본도 같이 돌아요</small></span><Seg<JimffRotation> value={s.rotation} options={[[0, '그대로'], [90, '시계 90°'], [270, '반시계 90°']]} onChange={(v) => set({ rotation: v })} /></div>
+        <H icon={Camera}>카메라</H>
+        <div className="jc-row"><span>카메라 모양<small>세로: 카메라를 세워 넣음 · 가로: 눕혀 넣음(단체 사진) — 인화본도 같이</small></span><Seg<JimffOrientation> value={s.orientation} options={[['portrait', <><RectangleVertical aria-hidden="true" />세로</>], ['landscape', <><RectangleHorizontal aria-hidden="true" />가로</>]]} onChange={(v) => set(v === 'landscape' ? { orientation: v, rotation: 0 } : { orientation: v })} /></div>
+        <div className="jc-row"><span>라이브뷰 회전<small>카메라를 세워 넣었으면 90° · 원본도 같이 돌아요</small></span><Seg<JimffRotation> value={s.rotation} options={[[0, '그대로'], [90, '시계 90°'], [270, '반시계 90°']]} onChange={(v) => set({ rotation: v })} /></div>
         <div className="jc-row"><span>라이브뷰 좌우 반전<small>찍힌 사진은 뒤집지 않아요</small></span><Seg value={s.mirror ? 'on' : 'off'} options={[['off', '끔'], ['on', '켬']]} onChange={(v) => set({ mirror: v === 'on' })} /></div>
-        <h2>AI 시상식</h2>
+        <H icon={Sparkles}>AI 시상식</H>
         <div className="jc-row"><span>레드카펫 사진 · 수상<small>끄면 찍은 그대로 인화</small></span><Seg value={s.ai ? 'on' : 'off'} options={[['on', '켬'], ['off', '끔']]} onChange={(v) => set({ ai: v === 'on' })} /></div>
         <div className="jc-row"><span>AI 화질<small>{AI_MODEL_NOTE[s.aiModel]}</small></span><Seg<JimffAiModel> value={s.aiModel} options={[['best', '고급'], ['mid', '중간'], ['fast', '빠름']]} onChange={(v) => set({ aiModel: v })} /></div>
         <div className="jc-row"><span>시즌<small>자동: 1월 1일부터 신년</small></span><Seg<JimffSeasonSetting> value={s.season} options={[['auto', '자동'], ['xmas', '겨울'], ['newyear', '신년']]} onChange={(v) => set({ season: v })} /></div>
       </div>
       <div className="jc-op-col">
-        <h2>리모컨 키</h2>
+        <H icon={Gamepad2}>리모컨 키</H>
         {(Object.keys(REMOTE_PRESETS) as RemotePreset[]).map((p) => (
           <div className="jc-row" key={p}>
             <span>{REMOTE_PRESETS[p].label}<small>{REMOTE_PRESETS[p].note}</small></span>
@@ -294,7 +307,11 @@ function Settings({ settings: s, learnState, onLearn }: { settings: JimffSetting
           <button type="button" className="jc-btn jc-btn--sm" data-on={learnState === 'on' || undefined} onClick={onLearn}>{learnState === 'on' ? '리모컨을 한 번 누르세요 · Esc 취소' : '키 배우기'}</button>
         </div>
         <p className="jc-muted">0.8초 안에 두 번 눌리면 한 번만 받아요.</p>
-        <h2>운영자 번호</h2>
+        <H icon={Volume2}>안내 소리</H>
+        <div className="jc-row"><span>목소리 · 삑 소리<small>무대 TV 와 터치 화면이 같이 따라요</small></span><Seg value={s.sound ? 'on' : 'off'} options={[['on', <><Volume2 aria-hidden="true" />켬</>], ['off', <><VolumeX aria-hidden="true" />끔</>]]} onChange={(v) => set({ sound: v === 'on' })} /></div>
+        <div className="jc-row"><span>크기</span><span className="jc-paper"><Stepper value={s.soundVol} step={10} min={JIMFF_LIMITS.soundVol[0]} max={JIMFF_LIMITS.soundVol[1]} unit="" onChange={(v) => set({ soundVol: v })} /><button type="button" className="jc-icon-btn" onClick={() => say('s-press')} aria-label="들어 보기"><Play aria-hidden="true" /></button></span></div>
+        <div className="jc-row"><span>무대 방향<small>터치 화면 「무대로 올라가세요」 화살표</small></span><Seg<JimffStageSide> value={s.stageSide} options={[['left', '← 왼쪽'], ['right', '오른쪽 →']]} onChange={(v) => set({ stageSide: v })} /></div>
+        <H icon={KeyRound}>운영자 번호</H>
         <PinRow pin={s.operatorPin} onSave={(operatorPin) => set({ operatorPin })} />
       </div>
     </section>
@@ -341,14 +358,14 @@ function TwoScreens({ settings: s, camera, touchOn, next, onTouch, onRedCarpet, 
         <p className="jc-muted">{live ? '사주 · 관상은 얼굴을 찾아 안내 타원에 맞게 저절로 키워요' : '대기 화면에서 열면 카메라가 보여요'}</p>
       </div>
       <div className="jc-op-col">
-        <h2>고를 수 있는 프로그램</h2>
+        <H icon={LayoutGrid}>고를 수 있는 프로그램</H>
         {JIMFF_PROGRAMS.map((p) => (
           <div className="jc-row" key={p}>
             <span>{PROGRAM_INFO[p].name}</span>
             <Seg value={s.programs.includes(p) ? 'on' : 'off'} options={[['on', '켬'], ['off', '끔']]} onChange={(v) => { const on = JIMFF_PROGRAMS.filter((x) => (x === p ? v === 'on' : s.programs.includes(x))); if (on.length) set({ programs: on }) }} />
           </div>
         ))}
-        <h2>사주 · 관상</h2>
+        <H icon={Sparkles}>사주 · 관상</H>
         <div className="jc-row"><span>확대 한도<small>얼굴이 작으면 이만큼까지 키워요</small></span><Stepper value={s.readingZoom / 10} step={0.1} min={1} max={4} unit="배" onChange={(v) => set({ readingZoom: Math.round(v * 10) })} /></div>
         <div className="jc-row"><span>인화하는 곳<small>안내데스크: 데스크 PC 가 받자마자 뽑음(프린터가 데스크에만 있을 때) · 이 부스: 부스 PC 에 프린터를 꽂았을 때</small></span><Seg value={s.printAt} options={[['booth', '이 부스'], ['desk', '안내데스크']]} onChange={(v) => set({ printAt: v })} /></div>
         <div className="jc-row"><span>AI 초상<small>얼굴이 달라지면 찍은 사진으로</small></span><Seg value={s.readingAi ? 'on' : 'off'} options={[['on', '켬'], ['off', '끔']]} onChange={(v) => set({ readingAi: v === 'on' })} /></div>
@@ -356,7 +373,7 @@ function TwoScreens({ settings: s, camera, touchOn, next, onTouch, onRedCarpet, 
         <div className="jc-row"><span>사주 · 관상 인화 매수</span><Stepper value={s.readingCopies} min={JIMFF_LIMITS.readingCopies[0]} max={JIMFF_LIMITS.readingCopies[1]} unit="장" onChange={(v) => set({ readingCopies: v })} /></div>
       </div>
       <div className="jc-op-col">
-        <h2>화면</h2>
+        <H icon={MonitorSmartphone}>화면</H>
         <p className="jc-muted">{touchOn ? '터치 화면이 켜져 있어요. 먼저 골라야 시작해요.' : '터치 화면이 없어요. 리모컨을 누르면 바로 레드카펫이에요.'}</p>
         {/* 터치 화면에서 연 동안은 두 창이 잠깐 자리를 바꿔 있어 눌러도 보이는 게 없다 — F2(키보드)로 열었을 때만(점검 S-5) */}
         {shell?.swapScreens && (onTouch
@@ -380,7 +397,7 @@ function DeskInfo() {
   }, [])
   return (
     <div className="jc-op-desk">
-      <h2>데스크 PC 연결</h2>
+      <H icon={Printer}>데스크 PC 연결</H>
       {hello === undefined
         ? <p className="jc-muted">확인하는 중…</p>
         : hello

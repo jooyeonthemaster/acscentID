@@ -4,6 +4,8 @@
 //   1 고르기 — 레드카펫 사진 · 사주 · 관상   2 사주는 생년월일, 관상은 먼저 볼 궁 하나   3 「무대로 올라가세요」
 // 예약은 무대 화면(JimffApp)이 들고 있고 이 화면은 무대가 알려 준 대로 보여 준다(src/lib/booth/jimff/link.ts). 카메라 · 프린터 · 인터넷을 쓰지 않는다.
 // 리모컨 신호가 이 창으로 들어오면(이 창을 마지막에 만졌을 때) 무대로 넘긴다. 가로 · 세로 모니터 모두 — 짧은 변에 맞춰 키운다.
+// 2026-12-18 저녁(사용자 현장 시험 뒤): 고른 뒤 「무대로 올라가세요」에 무대 쪽으로 밀려 나가는 화살표(설정 stageSide) · 리모컨 누르는 몸짓(Cues.tsx) ·
+//   안내 목소리(jimff-sound.ts — 고르기 · 무대로 올라가기는 이 화면이, 리모컨을 누른 뒤부터는 무대 TV 가 말한다).
 // 오른쪽 위 모서리를 2초 누르고 운영자 번호 네 자리를 넣으면 무대의 운영자 화면(F2 와 같은 것) — 앱이면 연 동안 그 화면이 이 터치 모니터로 온다(2026-12-18).
 //   예전엔 오른쪽 끝 세로 띠 전체 2초만으로 열려 손님 · 아이도 열 수 있었다(1차 점검 S-1 · G-6).
 
@@ -11,7 +13,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { PALACES, type PalaceId } from '@/lib/booth/programs/face-reading'
 import { sajuViewOf } from '@/lib/booth/programs/reading'
 import { FG_HOURS, type FgBirth } from '@/lib/funground/saju-reading'
-import { readJimffSettings } from '@/lib/booth/jimff/settings'
+import { readJimffSettings, useJimffSettings, type JimffStageSide } from '@/lib/booth/jimff/settings'
+import { RemoteCue, StageArrow } from './Cues'
+import { say, sfx, wakeJimffSound } from './jimff-sound'
 import { JimffAppAdmin } from './JimffAppAdmin'
 import { BEAT_MS, LOST_MS, newerStage, newTicketId, openJimffLink, PROGRAM_INFO, type JimffLink, type JimffProgram, type JimffTicket, type StageBeat, type StageId } from '@/lib/booth/jimff/link'
 import { FlapBoard, HostMark, RedFilm, type Burst } from './Flap'
@@ -68,6 +72,8 @@ export function JimffTouch({ demo }: { demo: boolean }) {
   const sendingRef = useRef<string | null>(null)
 
   useEffect(() => { document.title = 'JIMFFLEX 고르기' }, [])
+  useEffect(() => wakeJimffSound(), [])
+  const { stageSide } = useJimffSettings()
   useEffect(() => {
     const link = openJimffLink(demo, (message) => {
       if (message.t === 'stage-bye') {
@@ -109,6 +115,14 @@ export function JimffTouch({ demo }: { demo: boolean }) {
   }, [])
 
   const next = stage?.next ?? null
+  // 안내 목소리 — 사주 · 관상 입력 화면에 들어올 때, 예약이 받아졌을 때(무대가 비었으면 「무대로」, 앞 팀이 있으면 「기다려」), 기다리다 무대가 비었을 때
+  useEffect(() => { if (view === 'saju') say('t-saju'); else if (view === 'face') say('t-face') }, [view])
+  const readyOpen = Boolean(next) && stage?.phase === 'idle'
+  const nextId = next?.id ?? null
+  useEffect(() => {
+    if (!nextId) return
+    say(readyOpen ? 't-go' : 't-wait')
+  }, [nextId, readyOpen])
   // 무대가 받았다고 할 때까지 0.5초마다 다시 보낸다(무대 창이 막 새로 열렸을 때)
   useEffect(() => {
     if (!sending) return
@@ -139,13 +153,13 @@ export function JimffTouch({ demo }: { demo: boolean }) {
   }, [view, touched])
 
   const programs = stage?.programs ?? []
-  const pick = (p: JimffProgram) => (p === 'photo' ? reserve({ program: 'photo' }) : setView(p))
+  const pick = (p: JimffProgram) => { sfx('tap'); if (p === 'photo') reserve({ program: 'photo' }); else setView(p) }
 
   let body: ReactNode
   if (!stage) {
     body = <Message board={['WAIT']} title="잠시 준비하고 있어요" sub="무대 화면이 켜지면 바로 시작돼요" />
   } else if (next) {
-    body = <Ready program={next.program} open={stage.phase === 'idle'} onCancel={() => linkRef.current?.send({ t: 'cancel', id: next.id })} />
+    body = <Ready program={next.program} open={stage.phase === 'idle'} side={stageSide} onCancel={() => linkRef.current?.send({ t: 'cancel', id: next.id })} />
   } else if (view === 'saju') {
     body = <Birth busy={Boolean(sending)} onBack={() => setView('home')} onDone={(birth) => reserve({ program: 'saju', birth })} />
   } else if (view === 'face') {
@@ -207,7 +221,7 @@ function Message({ board, title, sub }: { board: string[]; title: string; sub: s
 }
 
 /** 골랐다 — 무대가 비었으면 올라가라고, 앞 팀이 있으면 기다리라고 */
-function Ready({ program, open, onCancel }: { program: JimffProgram; open: boolean; onCancel: () => void }) {
+function Ready({ program, open, side, onCancel }: { program: JimffProgram; open: boolean; side: JimffStageSide; onCancel: () => void }) {
   const info = PROGRAM_INFO[program]
   /** 「다시 고르기」는 한 번 묻는다 — 뒤에 온 사람이 앞 팀 예약을 지우지 않게(점검 G-4) */
   const [asking, setAsking] = useState(false)
@@ -218,9 +232,25 @@ function Ready({ program, open, onCancel }: { program: JimffProgram; open: boole
   }, [asking])
   return (
     <section className="jt-center jt-ready" aria-live="polite" data-open={open || undefined}>
-      <FlapBoard rows={[info.flap, open ? ' GO ' : 'NEXT']} tile={230} red={open ? [4, 5, 6, 7] : []} label={info.name} />
-      <h1>{open ? '무대로 올라가세요' : '앞 팀이 끝나면 올라가세요'}</h1>
-      <p>{open ? <>무대에서 <b>리모컨</b>을 한 번 누르면 <b>{info.name}</b> 시작</> : <><b>{info.name}</b> 예약 중 · 이 화면이 바뀌면 올라가세요</>}</p>
+      <FlapBoard rows={[info.flap, open ? ' GO ' : 'NEXT']} tile={open ? 150 : 200} red={open ? [4, 5, 6, 7] : []} label={info.name} />
+      {open ? (
+        <>
+          {/* 무대 쪽으로 밀려 나가는 화살표(2026-12-18 사용자 「동선 유도」) */}
+          <div className="jt-way" data-side={side}>
+            <h1>무대로 올라가세요</h1>
+            <StageArrow side={side} size={150} />
+          </div>
+          <div className="jt-press">
+            <RemoteCue size={190} />
+            <p>무대에서 <b>리모컨 단추</b>를<br />한 번 누르면 <b>{info.name}</b> 시작</p>
+          </div>
+        </>
+      ) : (
+        <>
+          <h1>앞 팀이 끝나면 올라가세요</h1>
+          <p><b>{info.name}</b> 예약 중 · 이 화면이 바뀌면 올라가세요</p>
+        </>
+      )}
       <p className="jt-ready-own">다음 손님은 이 팀이 무대에 오른 뒤 고를 수 있어요</p>
       {asking ? (
         <div className="jt-ask" role="alertdialog" aria-label="예약 취소">

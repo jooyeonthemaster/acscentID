@@ -251,7 +251,8 @@ export interface BoothStageStatus {
   camera: string
   /** 무대 화면이 마지막으로 알린 뒤 지난 초 — 크면 무대 화면이 멈췄거나 꺼진 것 */
   ageSec: number
-  settings: { printAt: 'booth' | 'desk'; ai: boolean; aiModel: string; readingAi: boolean; season: string; programs: JimffProgram[]; copies: number; readingCopies: number; paperLeft: number }
+  /** orientation · sound 는 2026-12-18 저녁 판부터(예전 부스는 없다) */
+  settings: { printAt: 'booth' | 'desk'; ai: boolean; aiModel: string; readingAi: boolean; season: string; programs: JimffProgram[]; copies: number; readingCopies: number; paperLeft: number; orientation?: 'portrait' | 'landscape'; sound?: boolean }
 }
 export interface BoothRemoteStatus extends JimffAppInfo {
   name: string

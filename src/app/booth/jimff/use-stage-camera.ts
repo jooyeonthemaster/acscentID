@@ -12,16 +12,18 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { captureDslrStill, fetchDslrFrame, probeDslrBridge } from '@/lib/photobooth/dslr-bridge'
 import { liveFaceBoxes } from '@/lib/booth/face-detect'
 import { cameraVideoConstraint } from '@/lib/booth/device-prefs'
-import type { JimffRotation } from '@/lib/booth/jimff/settings'
+import type { JimffOrientation, JimffRotation } from '@/lib/booth/jimff/settings'
 
 export type StageCameraState = 'starting' | 'ready' | 'error'
 
-/** 인화 · 저장용 한 컷 크기(세로 2:3, 4×6 300dpi 의 한 면) */
+/** 인화 · 저장용 한 컷 크기(세로 2:3, 4×6 300dpi 의 한 면) — 사주 · 관상 얼굴 사진은 늘 이 크기 */
 export const SHOT_W = 1200
 export const SHOT_H = 1800
-/** 라이브뷰 캔버스(세로 2:3) */
-const LIVE_W = 720
-const LIVE_H = 1080
+/** 세로 · 가로(설정 orientation, 2026-12-18)마다 — 한 컷 · 라이브뷰 · 얼굴 찾기 화면 크기. 가로는 3:2 */
+export const DIMS: Record<JimffOrientation, { shot: [number, number]; live: [number, number]; track: [number, number] }> = {
+  portrait: { shot: [SHOT_W, SHOT_H], live: [720, 1080], track: [480, 720] },
+  landscape: { shot: [SHOT_H, SHOT_W], live: [1620, 1080], track: [720, 480] },
+}
 /** DSLR 라이브뷰가 이만큼 잇달아 안 오면 끊긴 것으로 */
 const DSLR_FAIL_LIMIT = 40
 
@@ -44,9 +46,7 @@ const EASE_MS = 420
 /** 얼굴을 찾는 간격 · 얼굴이 이만큼 안 보이면 넓게 되돌림 */
 const TRACK_MS = 200
 const LOST_MS = 1500
-/** 얼굴을 찾는 화면 크기(세로 2:3) — 무대 끝에 선 사람 얼굴도 잡히게 너무 줄이지 않는다 */
-const TRACK_W = 480
-const TRACK_H = 720
+/* 얼굴을 찾는 화면 크기(DIMS.track) — 무대 끝에 선 사람 얼굴도 잡히게 너무 줄이지 않는다 */
 
 /** src(가로 sw × 세로 sh)를 rotation 만큼 돌려 W×H 를 빈틈없이 채운다(가운데 자르기). mirror 는 돌린 뒤 화면 기준 좌우 반전 */
 export function drawRotatedCover(ctx: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number, W: number, H: number, rotation: JimffRotation, mirror = false, zoom: StageZoom | null = null) {
@@ -74,12 +74,12 @@ export interface StageCamera {
   /** DSLR 기종 · 웹캠 이름 */
   name: string | null
   error: string | null
-  /** 라이브뷰를 그리는 캔버스 — 화면에 그대로 붙인다(세로 2:3) */
+  /** 라이브뷰를 그리는 캔버스 — 화면에 그대로 붙인다(세로 2:3 · 가로 3:2) */
   liveRef: React.RefObject<HTMLCanvasElement | null>
   retry: () => void
-  /** 지금 장면 한 컷(세로 2:3, SHOT_W×SHOT_H, 거울 아님) */
+  /** 지금 장면 한 컷(세로 1200×1800 · 가로 1800×1200, 거울 아님) */
   still: () => Promise<HTMLCanvasElement>
-  /** 지금 장면 전체(세로 2:3, 원본 화소 그대로 — 큰 변 WIDE_EDGE 까지, 거울 아님). 사주 · 관상이 여기서 얼굴 둘레만 잘라 쓴다 */
+  /** 지금 장면 전체(세로 2:3 · 가로 3:2, 원본 화소 그대로 — 큰 변 WIDE_EDGE 까지, 거울 아님). 사주 · 관상이 여기서 얼굴 둘레만 잘라 쓴다 */
   wide: () => Promise<HTMLCanvasElement>
   /** 지금 라이브뷰가 보는 자리(거울 반영 뒤) */
   view: () => StageZoom
@@ -97,11 +97,11 @@ const errorText = (error: unknown) => {
 }
 
 /** track: 얼굴을 따라 이 배율까지 키운다(사주 · 관상). null 이면 넓게(천천히 되돌아간다) */
-export function useStageCamera({ rotation, mirror, track = null }: { rotation: JimffRotation; mirror: boolean; track?: number | null }): StageCamera {
+export function useStageCamera({ rotation, mirror, orientation = 'portrait', track = null }: { rotation: JimffRotation; mirror: boolean; orientation?: JimffOrientation; track?: number | null }): StageCamera {
   const liveRef = useRef<HTMLCanvasElement | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
-  const viewRef = useRef<{ rotation: JimffRotation; mirror: boolean }>({ rotation, mirror })
-  useEffect(() => { viewRef.current = { rotation, mirror } }, [rotation, mirror])
+  const viewRef = useRef<{ rotation: JimffRotation; mirror: boolean; orientation: JimffOrientation }>({ rotation, mirror, orientation })
+  useEffect(() => { viewRef.current = { rotation, mirror, orientation } }, [rotation, mirror, orientation])
   /** 지금 보는 자리 · 가려는 자리 · 얼굴 찾기에 쓸 넓은 화면(찾을 차례에만 그린다) */
   const nowRef = useRef<StageZoom>(WIDE_VIEW)
   const goalRef = useRef<StageZoom>(WIDE_VIEW)
@@ -121,9 +121,10 @@ export function useStageCamera({ rotation, mirror, track = null }: { rotation: J
     const paint = (src: CanvasImageSource, sw: number, sh: number) => {
       const canvas = liveRef.current
       if (!canvas || !sw || !sh) return
-      if (canvas.width !== LIVE_W) { canvas.width = LIVE_W; canvas.height = LIVE_H }
+      const { rotation: rot, mirror: mir, orientation: shape } = viewRef.current
+      const [LIVE_W, LIVE_H] = DIMS[shape].live, [TRACK_W, TRACK_H] = DIMS[shape].track
+      if (canvas.width !== LIVE_W || canvas.height !== LIVE_H) { canvas.width = LIVE_W; canvas.height = LIVE_H }
       const ctx = canvas.getContext('2d')
-      const { rotation: rot, mirror: mir } = viewRef.current
       // 목표 쪽으로 천천히 — 프레임 간격이 달라도(DSLR ≈ 15장 · 웹캠 60장) 같은 빠르기
       const t = performance.now(), dt = paintedRef.current ? Math.min(200, t - paintedRef.current) : 0
       paintedRef.current = t
@@ -132,7 +133,7 @@ export function useStageCamera({ rotation, mirror, track = null }: { rotation: J
       if (ctx) drawRotatedCover(ctx, src, sw, sh, LIVE_W, LIVE_H, rot, mir, nowRef.current)
       const raw = rawRef.current
       if (raw.want) {
-        raw.canvas ??= Object.assign(document.createElement('canvas'), { width: TRACK_W, height: TRACK_H })
+        if (!raw.canvas || raw.canvas.width !== TRACK_W || raw.canvas.height !== TRACK_H) raw.canvas = Object.assign(document.createElement('canvas'), { width: TRACK_W, height: TRACK_H })
         drawRotatedCover(raw.canvas.getContext('2d')!, src, sw, sh, TRACK_W, TRACK_H, rot, mir)
         raw.want = false; raw.ready = true
       }
@@ -208,7 +209,9 @@ export function useStageCamera({ rotation, mirror, track = null }: { rotation: J
         const t = performance.now()
         if (box) {
           seenAt = t
-          const k = Math.min(track, Math.max(1, FACE_FILL / Math.max(0.01, box.x1 - box.x0)))
+          // 가로 화면은 폭이 1.5² 배 넓다 — 얼굴이 같은 크기(화면 높이 기준)로 오게 몫을 줄인다
+          const fill = viewRef.current.orientation === 'landscape' ? FACE_FILL * (4 / 9) : FACE_FILL
+          const k = Math.min(track, Math.max(1, fill / Math.max(0.01, box.x1 - box.x0)))
           const next = clampView({ k, x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 + (0.5 - FACE_AT_Y) / k })
           const goal = goalRef.current
           if (Math.abs(next.k - goal.k) / goal.k > 0.08 || Math.abs(next.x - goal.x) * next.k > 0.04 || Math.abs(next.y - goal.y) * next.k > 0.04) goalRef.current = next
@@ -226,15 +229,16 @@ export function useStageCamera({ rotation, mirror, track = null }: { rotation: J
 
   const still = useCallback(async () => {
     const out = document.createElement('canvas')
-    out.width = SHOT_W; out.height = SHOT_H
+    const { rotation: rot, mirror: mir, orientation: shape } = viewRef.current
+    const [SW, SH] = DIMS[shape].shot
+    out.width = SW; out.height = SH
     const ctx = out.getContext('2d')!
-    const { rotation: rot, mirror: mir } = viewRef.current
     if (source === 'dslr') {
       try {
         const bitmap = await captureDslrStill(2400)
         // 이미 세로로 왔으면(EXIF 방향) 그대로, 가로로 왔으면 설정 각도만큼
         const turn: JimffRotation = bitmap.width > bitmap.height ? rot : 0
-        drawRotatedCover(ctx, bitmap, bitmap.width, bitmap.height, SHOT_W, SHOT_H, turn)
+        drawRotatedCover(ctx, bitmap, bitmap.width, bitmap.height, SW, SH, turn)
         bitmap.close()
         return out
       } catch (cause) {
@@ -242,22 +246,28 @@ export function useStageCamera({ rotation, mirror, track = null }: { rotation: J
         console.error('[jimff] DSLR 원본 실패 — 라이브뷰로 대신:', cause)
         const live = liveRef.current
         if (!live) throw cause
-        drawRotatedCover(ctx, live, live.width, live.height, SHOT_W, SHOT_H, 0, mir)
+        drawRotatedCover(ctx, live, live.width, live.height, SW, SH, 0, mir)
         return out
       }
     }
     const video = videoRef.current
     if (!video || !video.videoWidth) throw new Error('카메라 화면이 아직 준비되지 않았어요.')
-    drawRotatedCover(ctx, video, video.videoWidth, video.videoHeight, SHOT_W, SHOT_H, rot)
+    drawRotatedCover(ctx, video, video.videoWidth, video.videoHeight, SW, SH, rot)
     return out
   }, [source])
 
   const wide = useCallback(async () => {
-    const { rotation: rot } = viewRef.current
+    const { rotation: rot, orientation: shape } = viewRef.current
     const draw = (src: CanvasImageSource, sw: number, sh: number, turn: JimffRotation) => {
       const rw = turn ? sh : sw, rh = turn ? sw : sh
-      const h = Math.round(Math.min(rh, rw * 1.5)), out = document.createElement('canvas')
-      out.width = Math.round(h / 1.5); out.height = h
+      const out = document.createElement('canvas')
+      if (shape === 'landscape') {
+        const w = Math.round(Math.min(rw, rh * 1.5))
+        out.width = w; out.height = Math.round(w / 1.5)
+      } else {
+        const h = Math.round(Math.min(rh, rw * 1.5))
+        out.width = Math.round(h / 1.5); out.height = h
+      }
       drawRotatedCover(out.getContext('2d')!, src, sw, sh, out.width, out.height, turn)
       return out
     }

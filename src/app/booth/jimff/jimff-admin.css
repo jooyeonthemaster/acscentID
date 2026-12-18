@@ -33,3 +33,10 @@
 .ja-actions { display: flex; flex-wrap: wrap; gap: 1.6vmin; margin-top: 2.4vmin; }
 .ja-actions--quiet { margin-top: 3.4vmin; padding-top: 2.6vmin; border-top: 1px solid rgba(239, 193, 99, 0.3); }
 .ja-foot { margin-top: 2.6vmin; font-size: 2vmin; color: rgba(248, 239, 221, 0.55); }
+/* 아이콘(2026-12-18 저녁 사용자 「텍스트 위주라 불편」) */
+.ja-btn { display: inline-flex; align-items: center; justify-content: center; gap: 1.2vmin; }
+.ja-btn svg { width: 3.2vmin; height: 3.2vmin; flex: none; }
+.ja-panel h2 { display: flex; align-items: center; gap: 1.4vmin; }
+.ja-panel h2 > svg { width: 5vmin; height: 5vmin; color: #efc163; }
+.ja-actions .ja-btn { min-height: 9vmin; font-size: 3vmin; }
+.ja-pin h2 { display: flex; align-items: center; justify-content: center; gap: 1.4vmin; } .ja-pin h2 svg { width: 4.6vmin; height: 4.6vmin; color: #efc163; }

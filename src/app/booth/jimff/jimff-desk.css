@@ -189,3 +189,11 @@
 .jr-note { font-size: 22px; line-height: 1.45; color: #f3c98b; }
 .jr-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .jr-actions .jd-btn { flex: 1; height: 68px; font-size: 23px; }
+/* 아이콘(2026-12-18 저녁 사용자 「관리자창이 텍스트 위주라 불편」) */
+.jd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.jd-btn svg { width: 26px; height: 26px; flex: none; }
+.jd-link svg { width: 26px; height: 26px; flex: none; }
+.jd-link[data-state='ok'] svg { color: #6fd08a; }
+.jd-link[data-state='bad'] svg, .jd-link[data-state='none'] svg { color: #ff8a7d; }
+.jr-head h2 { display: flex; align-items: center; gap: 12px; }
+.jr-head h2 > svg { width: 34px; height: 34px; color: var(--jc-gold); }

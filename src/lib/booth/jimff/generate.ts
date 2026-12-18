@@ -40,12 +40,15 @@ const ATTEMPTS: Record<JimffAiModel, [ImageModelKey, number][]> = {
   fast: [['seedream-5-flash', 55_000], [FALLBACK_IMAGE_MODEL, 45_000]],
 }
 
-export async function dressOne(photo: string, refs: string[], season: JimffSeason, model: JimffAiModel, label: string): Promise<string | null> {
+/** 가로 카메라(부스 설정 orientation 'landscape', 2026-12-18)로 찍은 컷 — 가로 그림으로 받고, 무대를 옆으로 넓혀 그리게 한 줄 더 */
+const WIDE_NOTE = 'Format: this is a WIDE landscape photo (4:3). Extend the red backdrop, the valance and the carpet naturally to the left and right so the wall fills the whole width; keep the people centred and just as tall in the frame.'
+
+export async function dressOne(photo: string, refs: string[], season: JimffSeason, model: JimffAiModel, label: string, wide = false): Promise<string | null> {
   try {
     const made = await generateWithModels({
       key: { value: key(), title: "AC'SCENT photobooth jimff" }, log: 'jimff-outfit',
       attempts: ATTEMPTS[model],
-      prompt: scenePrompt(season, model), photos: [photo, ...refs], label, aspect: '3:4',
+      prompt: wide ? `${scenePrompt(season, model)}\n${WIDE_NOTE}` : scenePrompt(season, model), photos: [photo, ...refs], label, aspect: wide ? '4:3' : '3:4',
     })
     return made.image
   } catch (error) {
@@ -65,12 +68,12 @@ export async function writeAward(photo: string, season: JimffSeason): Promise<{ 
   return { award: fallbackAward(), ai: false }
 }
 
-export async function makeJimffAwards(photos: string[], season: JimffSeason, model: JimffAiModel, origin: string) {
+export async function makeJimffAwards(photos: string[], season: JimffSeason, model: JimffAiModel, origin: string, wide = false) {
   if (!jimffConfigured()) throw new IdolError('이 부스의 AI 키가 아직 설정되지 않았어요. 평상복 사진으로 인화해요.', 503)
   const started = Date.now()
   const refs = await sceneRefs(origin)
   const [images, award] = await Promise.all([
-    Promise.all(photos.map((p, i) => dressOne(p, refs, season, model, `${season} ${i + 1}/${photos.length}`))),
+    Promise.all(photos.map((p, i) => dressOne(p, refs, season, model, `${season} ${i + 1}/${photos.length}${wide ? ' 가로' : ''}`, wide))),
     writeAward(photos[0], season),
   ])
   console.log('[jimff] 완료', season, `${images.filter(Boolean).length}/${photos.length}장`, `수상 ${award.ai ? 'AI' : '기본'}`, `${Math.round((Date.now() - started) / 1000)}s`)

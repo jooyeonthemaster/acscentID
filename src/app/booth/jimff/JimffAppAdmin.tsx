@@ -6,6 +6,7 @@
 //   부스의 운영자 화면(오른쪽 위 2초)과 다른 것 — 이 창은 앱 자체를 다룬다.
 
 import { useCallback, useEffect, useState } from 'react'
+import { Download, KeyRound, MonitorCog, Power, RefreshCw, RotateCcw, Search, X } from 'lucide-react'
 import { getBoothShell, type JimffAppInfo } from '@/lib/photobooth/booth-shell'
 import './jimff-admin.css'
 
@@ -89,7 +90,7 @@ export function AdminPin({ title, pin, onClose, onOk }: { title: string; pin: ()
   return (
     <div className="ja-veil" role="dialog" aria-label={title} onClick={onClose}>
       <div className="ja-pin" onClick={(e) => e.stopPropagation()} data-wrong={wrong || undefined}>
-        <h2>{title}</h2>
+        <h2><KeyRound aria-hidden="true" />{title}</h2>
         <p className="ja-dots" aria-live="polite">{[0, 1, 2, 3].map((i) => <i key={i} data-on={i < digits.length || undefined} />)}</p>
         <p className="ja-note">{wrong ? '번호가 달라요' : '직원만 눌러 주세요'}</p>
         <div className="ja-keys">
@@ -148,8 +149,8 @@ function AppPanel({ label, onClose }: { label: string; onClose: () => void }) {
     <div className="ja-veil" role="dialog" aria-label="앱 관리" onPointerDown={() => setTouched((n) => n + 1)}>
       <div className="ja-panel">
         <header>
-          <h2>앱 관리 <small>{label}</small></h2>
-          {!updating && <button type="button" className="ja-btn ja-btn--quiet" onClick={onClose}>닫기</button>}
+          <h2><MonitorCog aria-hidden="true" />앱 관리 <small>{label}</small></h2>
+          {!updating && <button type="button" className="ja-btn ja-btn--quiet" onClick={onClose}><X aria-hidden="true" />닫기</button>}
         </header>
         {!jimff ? (
           <p className="ja-line">브라우저에서 보는 중이에요 — 버전 확인 · 업데이트는 설치한 앱에서만 돼요.</p>
@@ -168,16 +169,16 @@ function AppPanel({ label, onClose }: { label: string; onClose: () => void }) {
             )}
             {(note || info?.checkError || p?.error) && <p className="ja-line" data-bad={/실패|못|않아요|달라요/.test(note ?? info?.checkError ?? p?.error ?? '') || undefined}>{note ?? (p?.phase === 'failed' ? `업데이트 실패 — ${p.error}` : info?.checkError)}</p>}
             <div className="ja-actions">
-              <button type="button" className="ja-btn" onClick={() => void check()} disabled={!info?.canUpdate || busy !== '' || updating}>{busy === 'check' ? '확인하는 중…' : '업데이트 확인'}</button>
-              <button type="button" className="ja-btn ja-btn--gold" onClick={() => void update()} disabled={!info?.canUpdate || busy !== '' || updating}>{updating ? '업데이트 중…' : info?.newer ? '지금 업데이트' : '최신으로 업데이트'}</button>
+              <button type="button" className="ja-btn" onClick={() => void check()} disabled={!info?.canUpdate || busy !== '' || updating}><Search aria-hidden="true" />{busy === 'check' ? '확인하는 중…' : '업데이트 확인'}</button>
+              <button type="button" className="ja-btn ja-btn--gold" onClick={() => void update()} disabled={!info?.canUpdate || busy !== '' || updating}><Download aria-hidden="true" />{updating ? '업데이트 중…' : info?.newer ? '지금 업데이트' : '최신으로 업데이트'}</button>
             </div>
             {!info?.canUpdate && info && <p className="ja-line">이 설치본에는 업데이트 주소가 없어요 — 새 설치 파일로 한 번 다시 깔아 주세요.</p>}
           </>
         )}
         <div className="ja-actions ja-actions--quiet">
-          <button type="button" className="ja-btn ja-btn--quiet" disabled={updating} onClick={() => { if (jimff) void jimff.reload(); else window.location.reload() }}>화면 새로고침</button>
-          {jimff && <button type="button" className="ja-btn ja-btn--quiet" disabled={updating} onClick={() => { if (window.confirm('앱을 다시 켤까요?')) void jimff.restart() }}>앱 다시 시작</button>}
-          {shell && <button type="button" className="ja-btn ja-btn--quiet" disabled={updating} onClick={() => { if (window.confirm('앱을 끌까요?')) void shell.quit() }}>앱 끄기</button>}
+          <button type="button" className="ja-btn ja-btn--quiet" disabled={updating} onClick={() => { if (jimff) void jimff.reload(); else window.location.reload() }}><RefreshCw aria-hidden="true" />화면 새로고침</button>
+          {jimff && <button type="button" className="ja-btn ja-btn--quiet" disabled={updating} onClick={() => { if (window.confirm('앱을 다시 켤까요?')) void jimff.restart() }}><RotateCcw aria-hidden="true" />앱 다시 시작</button>}
+          {shell && <button type="button" className="ja-btn ja-btn--quiet" disabled={updating} onClick={() => { if (window.confirm('앱을 끌까요?')) void shell.quit() }}><Power aria-hidden="true" />앱 끄기</button>}
         </div>
         <p className="ja-foot">업데이트는 인터넷이 필요해요 · 바뀐 파일만 받아요 · 다 받으면 앱이 저절로 다시 켜져요</p>
       </div>

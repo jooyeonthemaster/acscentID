@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createPressGate, keyIdOf, keyLabel, matchesRemote, primaryKeyLabel } from '../remote'
 import { acceptTicket, type JimffProgram } from '../link'
 import { AWARD_REVIEW_MAX, FALLBACK_AWARDS, SEASONS, fallbackAward, parseAward, seasonOn } from '../awards'
-import { AI_REV, DEFAULT_JIMFF_SETTINGS, effectiveFrame, frameNotice, normalizeJimffSettings, poseAt, withCuts, withFrame } from '../settings'
+import { AI_REV, DEFAULT_JIMFF_SETTINGS, FLOW_REV, effectiveFrame, frameNotice, normalizeJimffSettings, poseAt, withCuts, withFrame } from '../settings'
 
 const remote = DEFAULT_JIMFF_SETTINGS.remote
 
@@ -119,10 +119,35 @@ test('AI 설정 — 기본 켬 · 자동 시즌, 틀린 값은 기본으로', ()
   assert.equal(normalizeJimffSettings(normalizeJimffSettings({ aiModel: 'best' })).aiRev, AI_REV)
 })
 
-test('찍은 사진 확인 시간 — 기본 8초, 0 은 끔, 범위를 넘으면 자른다', () => {
-  assert.equal(normalizeJimffSettings({}).reviewSec, 8)
-  assert.equal(normalizeJimffSettings({ reviewSec: 0 }).reviewSec, 0)
-  assert.equal(normalizeJimffSettings({ reviewSec: 99 }).reviewSec, 20)
+test('찍은 사진 확인 시간 — 기본 0(끔, 2026-12-18 흐름 단순화), 범위를 넘으면 자른다', () => {
+  assert.equal(normalizeJimffSettings({}).reviewSec, 0)
+  assert.equal(normalizeJimffSettings({ flowRev: FLOW_REV, reviewSec: 8 }).reviewSec, 8)
+  assert.equal(normalizeJimffSettings({ flowRev: FLOW_REV, reviewSec: 99 }).reviewSec, 20)
+})
+
+test('흐름 판 — 옛 판으로 저장된 기기는 확인 화면 끔 · 컷 사이 3초로 한 번 바뀌고, 다른 값은 그대로', () => {
+  const old = normalizeJimffSettings({ reviewSec: 8, gapSec: 6, cuts: 2, firstSec: 7 })
+  assert.equal(old.reviewSec, 0)
+  assert.equal(old.gapSec, 3)
+  assert.equal(old.cuts, 2)
+  assert.equal(old.firstSec, 7)
+  assert.equal(old.flowRev, FLOW_REV)
+  // 한 번 바뀐 뒤(새 판) 운영자가 다시 켠 값은 그대로
+  assert.equal(normalizeJimffSettings({ ...old, reviewSec: 5 }).reviewSec, 5)
+})
+
+test('카메라 모양 · 안내 소리 · 무대 방향 — 아는 값만, 아니면 기본(세로 · 켬 80 · 오른쪽)', () => {
+  const d = normalizeJimffSettings({})
+  assert.equal(d.orientation, 'portrait')
+  assert.equal(d.sound, true)
+  assert.equal(d.soundVol, 80)
+  assert.equal(d.stageSide, 'right')
+  const s = normalizeJimffSettings({ orientation: 'landscape', sound: false, soundVol: 300, stageSide: 'left' })
+  assert.equal(s.orientation, 'landscape')
+  assert.equal(s.sound, false)
+  assert.equal(s.soundVol, 100)
+  assert.equal(s.stageSide, 'left')
+  assert.equal(normalizeJimffSettings({ orientation: 'sideways', stageSide: 'up' }).orientation, 'portrait')
 })
 
 // ───────────── 두 화면판(2026-12-18) ─────────────
