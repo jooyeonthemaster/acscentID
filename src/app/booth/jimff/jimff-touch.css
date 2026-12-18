@@ -191,7 +191,8 @@
 
 /* ───── 골랐다 · 무대로(2026-12-18 저녁) — 화살표가 무대 쪽으로 밀려 나가고, 아래에 리모컨 누르는 몸짓 ───── */
 .jt-ready[data-open] { padding-top: 40px; }
-.jt-ready[data-open] h1 { margin-top: 0; font-size: 104px; }
+.jt-ready[data-open] h1 { margin-top: 0; font-size: 96px; white-space: nowrap; }
+.jt-ready[data-open] .jq-runway { margin-top: 30px; }
 .jt-way { margin-top: 34px; display: flex; align-items: center; gap: 44px; }
 .jt-way[data-side='left'] { flex-direction: row-reverse; }
 .jt-press { margin-top: 30px; display: flex; align-items: center; gap: 34px; padding: 18px 46px 18px 26px; border: 2px solid var(--jc-goldline); border-radius: 18px; background: var(--jt-plate); box-shadow: var(--jc-hang); text-align: left; }
@@ -200,5 +201,7 @@
 .jt-ready[data-open] .jt-ready-own { margin-top: 18px; font-size: 26px; }
 .jt-ready[data-open] .jt-btn { margin-top: 26px; height: 92px; font-size: 34px; }
 .jt[data-tall] .jt-way { flex-direction: column; gap: 20px; }
-.jt[data-tall] .jt-ready[data-open] h1 { font-size: 92px; }
+.jt[data-tall] .jt-ready[data-open] h1 { font-size: 76px; }
+.jt[data-tall] .jq-runway { height: 190px; }
+.jt[data-tall] .jq-runway-label { padding: 6px 30px; }
 .jt[data-tall] .jt-press { flex-direction: column; text-align: center; padding: 26px 40px; }

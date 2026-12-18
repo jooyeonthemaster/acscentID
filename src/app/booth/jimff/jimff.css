@@ -385,7 +385,7 @@
   border-radius: 8px;
   background: transparent;
   color: var(--jc-ink);
-  font: inherit;
+  font-family: inherit;
   font-size: 24px;
   line-height: 1.4;
   padding: 8px 12px;
@@ -520,7 +520,27 @@
 .jq-arrow svg:first-child { margin-left: 0; }
 .jq-arrow[data-side='left'] svg:first-child { margin-right: 0; }
 @keyframes jq-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(calc(var(--dir) * 40px)); } }
-@keyframes jq-chev { 0%, 100% { opacity: 0.22; } 40% { opacity: 1; } }
+@keyframes jq-chev { 0%, 100% { opacity: 0.45; } 40% { opacity: 1; } }
+.jq-arrow { color: #ffd77a; }
+/* 무대 쪽 띠(StageRunway, 2026-12-18 밤) — 화살표 줄이 무대 쪽으로 흐르고 끝에 「무대」 문 */
+.jq-runway { --run: 150px; position: relative; z-index: 6; /* 양옆 커튼(.jc-decor 5) 위로 — 끝의 「무대」 문이 화면 가장자리까지 보이게 */ width: 100%; height: 210px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: linear-gradient(90deg, rgba(20, 0, 4, 0) 0, rgba(20, 0, 4, 0.42) 12%, rgba(20, 0, 4, 0.42) 88%, rgba(20, 0, 4, 0) 100%);
+  border-block: 2px solid rgba(239, 193, 99, 0.45); }
+.jq-runway-flip { position: absolute; inset: 0; display: flex; align-items: center;
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.25), #000 70%); mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.25), #000 70%); }
+.jq-runway[data-side='left'] .jq-runway-flip { transform: scaleX(-1); }
+.jq-runway-track { display: flex; align-items: center; margin-left: calc(var(--run) * -1); animation: jq-run 0.75s linear infinite; }
+.jq-runway-track svg { flex: none; width: var(--run); height: 130px; color: #ffd77a; filter: drop-shadow(0 4px 8px rgba(20, 0, 4, 0.6)); }
+@keyframes jq-run { from { transform: translateX(0); } to { transform: translateX(var(--run)); } }
+.jq-runway-edge { position: absolute; z-index: 1; top: 0; bottom: 0; right: 0; width: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: #efc163; box-shadow: -30px 0 40px rgba(239, 193, 99, 0.45); color: #3a0610; animation: jq-edge 1.5s ease-in-out infinite; }
+.jq-runway[data-side='left'] .jq-runway-edge { right: auto; left: 0; box-shadow: 30px 0 40px rgba(239, 193, 99, 0.45); }
+.jq-runway-edge b { font-size: 46px; font-weight: 900; line-height: 1; }
+.jq-runway-edge small { font-size: 20px; font-weight: 800; letter-spacing: 0.12em; }
+.jq-runway-edge svg { width: 54px; height: 54px; }
+.jq-runway[data-side='left'] .jq-runway-edge svg { transform: scaleX(-1); }
+@keyframes jq-edge { 0%, 100% { filter: brightness(0.88); } 50% { filter: brightness(1.18); } }
+.jq-runway-label { position: relative; z-index: 2; padding: 6px 56px; border-radius: 16px; background: #540610; border: 2px solid var(--jc-goldline, rgba(239, 193, 99, 0.6)); box-shadow: 0 10px 30px rgba(20, 0, 4, 0.6); }
 
 /* ═════ 운영자 화면 아이콘(2026-12-18 저녁 사용자 「텍스트 위주라 불편해」) ═════ */
 .jc-op svg { flex: none; }

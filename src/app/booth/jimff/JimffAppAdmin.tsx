@@ -6,7 +6,7 @@
 //   부스의 운영자 화면(오른쪽 위 2초)과 다른 것 — 이 창은 앱 자체를 다룬다.
 
 import { useCallback, useEffect, useState } from 'react'
-import { Download, KeyRound, MonitorCog, Power, RefreshCw, RotateCcw, Search, X } from 'lucide-react'
+import { CircleCheck, Download, KeyRound, MonitorCog, Power, RefreshCw, RotateCcw, Search, TriangleAlert, X } from 'lucide-react'
 import { getBoothShell, type JimffAppInfo } from '@/lib/photobooth/booth-shell'
 import './jimff-admin.css'
 
@@ -112,7 +112,19 @@ function AppPanel({ label, onClose }: { label: string; onClose: () => void }) {
   const updating = Boolean(info?.progress && !['done', 'failed'].includes(info.progress.phase)) || busy === 'update'
 
   const refresh = useCallback(async () => { if (jimff) setInfo(await jimff.info().catch(() => null)) }, [jimff])
-  useEffect(() => { const t = window.setTimeout(() => void refresh(), 0); return () => window.clearTimeout(t) }, [refresh])
+  // 창을 열면 바로 새 버전을 물어본다 — 직원이 「업데이트 확인」을 찾지 않아도 되게(2026-12-18 밤 사용자 「지금 업데이트 버튼이 잘 안 보여」)
+  const [asked, setAsked] = useState(false)
+  useEffect(() => {
+    const t = window.setTimeout(async () => {
+      await refresh()
+      if (!jimff) return
+      const now = await jimff.info().catch(() => null)
+      if (now?.canUpdate && !(now.progress && !['done', 'failed'].includes(now.progress.phase))) await check()
+      setAsked(true)
+    }, 0)
+    return () => window.clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 열 때 한 번
+  }, [])
   // 업데이트 중에는 1초마다 진행을 본다
   useEffect(() => {
     if (!updating) return
@@ -131,7 +143,7 @@ function AppPanel({ label, onClose }: { label: string; onClose: () => void }) {
     setBusy('check'); setNote(null)
     const r = await jimff.check().catch((e) => ({ error: e instanceof Error ? e.message : '확인하지 못했어요' }) as Partial<JimffAppInfo>)
     if ('app' in r) setInfo(r as JimffAppInfo)
-    setNote(r.error ? r.error : (r as JimffAppInfo).newer ? '새 버전이 있어요 — 「지금 업데이트」를 누르세요' : '지금이 최신이에요')
+    setNote(r.error ? r.error : null)
     setBusy('')
   }
   const update = async () => {
@@ -156,23 +168,45 @@ function AppPanel({ label, onClose }: { label: string; onClose: () => void }) {
           <p className="ja-line">브라우저에서 보는 중이에요 — 버전 확인 · 업데이트는 설치한 앱에서만 돼요.</p>
         ) : (
           <>
+            {/* 업데이트 — 맨 위에 크게. 새 버전이 있으면 화면 너비만 한 금색 단추가 깜빡인다 */}
+            {(() => {
+              const bad = (t?: string | null) => Boolean(t && /실패|못|않|달라요|없어요/.test(t))
+              const failed = bad(note) || p?.phase === 'failed' || Boolean(info?.checkError)
+              const state = updating ? 'updating' : !info ? 'loading' : !info.canUpdate ? 'cannot' : busy === 'check' || !asked ? 'checking' : failed ? 'failed' : info.newer ? 'newer' : 'latest'
+              return (
+                <section className="ja-update" data-state={state}>
+                  <p className="ja-update-head">
+                    {state === 'newer' ? <Download aria-hidden="true" /> : state === 'latest' ? <CircleCheck aria-hidden="true" /> : state === 'failed' || state === 'cannot' ? <TriangleAlert aria-hidden="true" /> : <RefreshCw aria-hidden="true" className="ja-spin" />}
+                    <b>{state === 'newer' ? '새 버전이 있어요' : state === 'latest' ? '지금이 최신이에요' : state === 'updating' ? '업데이트하는 중이에요' : state === 'checking' || state === 'loading' ? '새 버전을 확인하는 중…' : state === 'cannot' ? '이 설치본은 업데이트할 수 없어요' : '확인하지 못했어요'}</b>
+                    {state === 'newer' && info?.latest && <small>{buildLabel(info.latest.build)} 판 · 지금 {info ? buildLabel(info.build) : ''}</small>}
+                    {state === 'latest' && info && <small>{buildLabel(info.build)} 판</small>}
+                  </p>
+                  {updating && (
+                    <div className="ja-progress">
+                      <p>{p?.phase === 'install' ? '까는 중…' : p?.phase === 'done' ? '다 됐어요 — 다시 켜는 중' : p?.phase === 'check' ? '확인하는 중…' : `받는 중 ${p?.done ?? 0} / ${p?.total ?? 0}`}{p?.fetched ? ` · 새 파일 ${p.fetched}개 ${(p.bytes / 1048576).toFixed(1)}MB` : ''}</p>
+                      <span><i style={{ width: `${p?.phase === 'done' ? 100 : pct}%` }} /></span>
+                    </div>
+                  )}
+                  {note && !bad(note) && <p className="ja-line">{note}</p>}
+                  {state === 'failed' && <p className="ja-line" data-bad="">{bad(note) ? note : p?.phase === 'failed' ? `업데이트 실패 — ${p.error}` : info?.checkError}</p>}
+                  {state === 'cannot' && <p className="ja-line">새 설치 파일(ACSCENT-Jimfflex-…-Setup.cmd)로 한 번 다시 깔아 주세요. 그다음부터는 여기서 업데이트돼요.</p>}
+                  {state === 'newer' && (
+                    <button type="button" className="ja-big" onClick={() => void update()}><Download aria-hidden="true" />지금 업데이트</button>
+                  )}
+                  {(state === 'latest' || state === 'failed') && (
+                    <div className="ja-actions">
+                      <button type="button" className="ja-btn" onClick={() => void check()}><Search aria-hidden="true" />다시 확인</button>
+                      {state === 'latest' && <button type="button" className="ja-btn ja-btn--quiet" onClick={() => void update()}><Download aria-hidden="true" />그래도 다시 받기</button>}
+                    </div>
+                  )}
+                </section>
+              )
+            })()}
             <dl className="ja-facts">
               <div><dt>앱 버전</dt><dd>{info?.appVersion ?? '…'}</dd></div>
               <div><dt>화면 버전</dt><dd>{info ? buildLabel(info.build) : '…'}<small>{info?.build}</small></dd></div>
               <div><dt>최신</dt><dd>{info?.latest ? buildLabel(info.latest.build) : info?.checkedAt ? '—' : '아직 확인 안 함'}{info?.latest && <small>{info.newer ? '새 버전 있음' : '지금이 최신'}</small>}</dd></div>
             </dl>
-            {updating && (
-              <div className="ja-progress">
-                <p>{p?.phase === 'install' ? '까는 중…' : p?.phase === 'done' ? '다 됐어요 — 다시 켜는 중' : p?.phase === 'check' ? '확인하는 중…' : `받는 중 ${p?.done ?? 0} / ${p?.total ?? 0}`}{p?.fetched ? ` · 새 파일 ${p.fetched}개 ${(p.bytes / 1048576).toFixed(1)}MB` : ''}</p>
-                <span><i style={{ width: `${p?.phase === 'done' ? 100 : pct}%` }} /></span>
-              </div>
-            )}
-            {(note || info?.checkError || p?.error) && <p className="ja-line" data-bad={/실패|못|않아요|달라요/.test(note ?? info?.checkError ?? p?.error ?? '') || undefined}>{note ?? (p?.phase === 'failed' ? `업데이트 실패 — ${p.error}` : info?.checkError)}</p>}
-            <div className="ja-actions">
-              <button type="button" className="ja-btn" onClick={() => void check()} disabled={!info?.canUpdate || busy !== '' || updating}><Search aria-hidden="true" />{busy === 'check' ? '확인하는 중…' : '업데이트 확인'}</button>
-              <button type="button" className="ja-btn ja-btn--gold" onClick={() => void update()} disabled={!info?.canUpdate || busy !== '' || updating}><Download aria-hidden="true" />{updating ? '업데이트 중…' : info?.newer ? '지금 업데이트' : '최신으로 업데이트'}</button>
-            </div>
-            {!info?.canUpdate && info && <p className="ja-line">이 설치본에는 업데이트 주소가 없어요 — 새 설치 파일로 한 번 다시 깔아 주세요.</p>}
           </>
         )}
         <div className="ja-actions ja-actions--quiet">

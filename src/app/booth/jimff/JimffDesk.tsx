@@ -6,7 +6,7 @@
 // 부스 PC 의 결과는 매장망으로 받는다(src/lib/booth/jimff/desk.ts · tools/booth-app/app/gallery-server.js). 인터넷이 없어도 된다.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeftRight, Expand, Gamepad2, House, Monitor, Power, Printer, Wifi, WifiOff, X } from 'lucide-react'
+import { ArrowLeftRight, Ban, Check, Expand, Gamepad2, House, Monitor, Power, Printer, ShieldCheck, ShieldOff, Wifi, WifiOff, X } from 'lucide-react'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { PROGRAM_INFO, type JimffProgram } from '@/lib/booth/jimff/link'
 import {
@@ -16,6 +16,7 @@ import {
 import { makeScreenQr } from '../programs/save'
 import { FlapBoard, HostMark, RedFilm, type Burst } from './Flap'
 import { JimffAppAdmin } from './JimffAppAdmin'
+import { sfx } from './jimff-sound'
 import { JimffRemote } from './JimffRemote'
 import './jimff.css'
 import './jimff-desk.css'
@@ -26,6 +27,10 @@ const GUEST_IDLE_MS = 4 * 60_000
 const PRINTED_KEY = 'jimff-desk-printed'
 /** 부스가 맡긴 인화를 받자마자 뽑기(인화하는 곳 = 안내데스크) — 기본 켬. 이 데스크에 프린터가 없으면 끈다 */
 const AUTO_PRINT_KEY = 'jimff-desk-autoprint'
+/** 인화 승인(2026-12-18 밤 사용자 「관리자가 승인해야 프린트 · 켜고 끌 수 있게」) — 켜면 부스가 맡긴 인화를 바로 뽑지 않고
+ *  「승인 기다림」에 올려 두고, 직원이 「승인 · 인화」를 눌러야 뽑는다. 「안 뽑기」는 그 장을 목록에서 내린다. 기본 켬 */
+const APPROVE_KEY = 'jimff-desk-approve'
+const DECLINED_KEY = 'jimff-desk-declined'
 /** 데스크 한 번 인화 상한 — 부스 운영자 화면 인화 매수(4장)와 맞춘다(점검 S-4) */
 const DESK_MAX_COPIES = 4
 
@@ -56,6 +61,14 @@ const dayLabel = (day: string, today: string) => {
 }
 const todayOf = () => new Date().toLocaleDateString('sv-SE')
 const programName = (p: DeskItem['program']) => (p ? PROGRAM_INFO[p as JimffProgram]?.name ?? p : '사진')
+
+function readDeclined(): Record<string, number> {
+  try {
+    const all = JSON.parse(localStorage.getItem(DECLINED_KEY) ?? '{}') as Record<string, number>
+    // 부스 쪽 맡김은 30분만 보이므로 하루 지난 것은 버린다
+    return Object.fromEntries(Object.entries(all).filter(([, at]) => Date.now() - at < 86_400_000))
+  } catch { return {} }
+}
 
 function readPrinted(): Record<string, number> {
   try { return JSON.parse(localStorage.getItem(PRINTED_KEY) ?? '{}') as Record<string, number> } catch { return {} }
@@ -94,6 +107,8 @@ export function JimffDeskStaff() {
   /** 부스가 맡긴 인화(최근 30분) · 받자마자 뽑기 켬 · 이미 뽑아 본 것(실패해도 다시 저절로 뽑지 않는다 — 직원이 「인화」로) */
   const [queue, setQueue] = useState<DeskItem[]>([])
   const [autoPrint, setAutoPrint] = useState(true)
+  const [approve, setApprove] = useState(true)
+  const [declined, setDeclined] = useState<Record<string, number>>({})
   const autoTried = useRef(new Set<string>())
   /** 목록을 받은 때 — 「NEW」(5분 안) 를 가린다 */
   const [now, setNow] = useState(0)
@@ -110,7 +125,8 @@ export function JimffDeskStaff() {
     setBooth(saved)
     setSetup(!saved)
     setPrinted(readPrinted())
-    try { setAutoPrint(localStorage.getItem(AUTO_PRINT_KEY) !== 'off') } catch { /* */ }
+    try { setAutoPrint(localStorage.getItem(AUTO_PRINT_KEY) !== 'off'); setApprove(localStorage.getItem(APPROVE_KEY) !== 'off') } catch { /* */ }
+    setDeclined(readDeclined())
   }, [])
 
   // 손님 창에 지금 보일 것. 대기 화면에는 다른 손님 사진을 돌리지 않는다(점검 「결정 3」 — 동의 문구에 공개 이야기가 없다)
@@ -248,8 +264,34 @@ export function JimffDeskStaff() {
   }, [booth, print, shown, copies, shell, sendView])
 
   // 부스가 맡긴 인화 — 오래된 것부터 하나씩. 이 데스크에서 이미 뽑은 것(printed)은 건너뛴다
-  const waiting = queue.filter((q) => !printed[q.id] && !autoTried.current.has(q.id)).sort((a, b) => a.at - b.at)
-  const nextAuto = autoPrint && booth && !error && print?.state !== 'sending' ? waiting[0] ?? null : null
+  const waiting = queue.filter((q) => !printed[q.id] && !autoTried.current.has(q.id) && !declined[q.id]).sort((a, b) => a.at - b.at)
+  const nextAuto = autoPrint && !approve && booth && !error && print?.state !== 'sending' ? waiting[0] ?? null : null
+  /** 승인 기다림 — 인화 승인이 켜져 있을 때만 */
+  const pending = autoPrint && approve ? waiting : []
+  // 새 승인 요청이 오면 「띵」 — 직원이 다른 일을 하다가도 알게
+  const pendingCount = useRef(0)
+  useEffect(() => {
+    if (pending.length > pendingCount.current) sfx('chime')
+    pendingCount.current = pending.length
+  }, [pending.length])
+  const approveOne = (item: DeskItem) => {
+    if (print?.state === 'sending') return
+    autoTried.current.add(item.id)
+    void doPrint(item, Math.min(DESK_MAX_COPIES, Math.max(1, item.ask ?? 1)))
+  }
+  const declineOne = (item: DeskItem) => setDeclined((d) => {
+    const next = { ...d, [item.id]: Date.now() }
+    try { localStorage.setItem(DECLINED_KEY, JSON.stringify(next)) } catch { /* */ }
+    return next
+  })
+  const toggleApprove = () => {
+    // 끄면 기다리던 장이 한꺼번에 나간다 — 한 번 묻는다
+    if (approve && pending.length > 0 && !window.confirm(`승인 기다리는 ${pending.length}장이 바로 인화돼요. 인화 승인을 끌까요?`)) return
+    setApprove((on) => {
+      try { localStorage.setItem(APPROVE_KEY, on ? 'off' : 'on') } catch { /* */ }
+      return !on
+    })
+  }
   useEffect(() => {
     if (!nextAuto) return
     autoTried.current.add(nextAuto.id)
@@ -272,7 +314,10 @@ export function JimffDeskStaff() {
           </button>
           <span className="jd-top-gap" />
           <button type="button" className="jd-btn" data-on={autoPrint || undefined} onClick={toggleAuto} title="부스 운영자 화면 「인화하는 곳」이 안내데스크일 때 맡긴 인화를 받자마자 뽑아요">
-            <Printer aria-hidden="true" />부스 인화 받기 · {autoPrint ? '켬' : '끔'}{autoPrint && waiting.length > 0 ? ` (${waiting.length}장 기다림)` : ''}
+            <Printer aria-hidden="true" />부스 인화 받기 · {autoPrint ? '켬' : '끔'}{autoPrint && !approve && waiting.length > 0 ? ` (${waiting.length}장 기다림)` : ''}
+          </button>
+          <button type="button" className="jd-btn jd-approve-toggle" data-on={approve || undefined} onClick={toggleApprove} disabled={!autoPrint} title="켜면 부스가 맡긴 인화를 직원이 「승인 · 인화」를 눌러야 뽑아요">
+            {approve ? <ShieldCheck aria-hidden="true" /> : <ShieldOff aria-hidden="true" />}인화 승인 · {approve ? '켬' : '끔'}{pending.length > 0 && <em className="jd-badge">{pending.length}</em>}
           </button>
           <button type="button" className="jd-btn" onClick={() => setRemote(true)} disabled={!booth}><Gamepad2 aria-hidden="true" />부스 원격</button>
           {!solo && shell?.swapScreens && <button type="button" className="jd-btn" onClick={() => void shell.swapScreens?.()}><ArrowLeftRight aria-hidden="true" />두 화면 바꾸기</button>}
@@ -313,6 +358,32 @@ export function JimffDeskStaff() {
               )}
             </form>
           </div>
+          {pending.length > 0 && (
+            <div className="jd-approve" role="region" aria-label="인화 승인 기다림">
+              <p className="jd-approve-head"><ShieldCheck aria-hidden="true" /><b>인화 승인 기다림 {pending.length}</b><small>부스에서 맡긴 인화예요 · 확인하고 「승인 · 인화」를 눌러야 뽑혀요</small></p>
+              <ul>
+                {pending.map((q) => (
+                  <li key={q.id} data-sending={(print?.id === q.id && print.state === 'sending') || undefined}>
+                    <button type="button" className="jd-approve-thumb" onClick={() => choose(q.id)} aria-label={`${q.no}번 미리 보기`}>
+                      {booth && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={deskFileUrl(booth, q.id, 'thumb')} alt="" draggable={false} />
+                      )}
+                    </button>
+                    <div className="jd-approve-info">
+                      <b>{q.no}<small>번</small></b>
+                      <span>{programName(q.program)} · {hhmm(q.at)}</span>
+                      <span className="jd-approve-ask">{Math.min(DESK_MAX_COPIES, Math.max(1, q.ask ?? 1))}장 요청</span>
+                    </div>
+                    <div className="jd-approve-btns">
+                      <button type="button" className="jd-btn jd-btn--gold" onClick={() => approveOne(q)} disabled={print?.state === 'sending' || offline}><Check aria-hidden="true" />{print?.id === q.id && print.state === 'sending' ? '보내는 중…' : '승인 · 인화'}</button>
+                      <button type="button" className="jd-btn jd-btn--quiet" onClick={() => declineOne(q)}><Ban aria-hidden="true" />안 뽑기</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {offline && items.length > 0 && <p className="jd-offline">{error?.message} — 다시 붙으면 저절로 이어져요</p>}
           {print?.state === 'failed' && autoTried.current.has(print.id) && print.id !== pick?.id && (
             <p className="jd-offline">부스가 맡긴 {queue.find((q) => q.id === print.id)?.no ?? ''}번 인화 실패 — {print.error} · 사진을 골라 「인화」를 다시 눌러 주세요</p>

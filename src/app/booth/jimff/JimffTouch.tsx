@@ -14,7 +14,7 @@ import { PALACES, type PalaceId } from '@/lib/booth/programs/face-reading'
 import { sajuViewOf } from '@/lib/booth/programs/reading'
 import { FG_HOURS, type FgBirth } from '@/lib/funground/saju-reading'
 import { readJimffSettings, useJimffSettings, type JimffStageSide } from '@/lib/booth/jimff/settings'
-import { RemoteCue, StageArrow } from './Cues'
+import { RemoteCue, StageRunway } from './Cues'
 import { say, sfx, wakeJimffSound } from './jimff-sound'
 import { JimffAppAdmin } from './JimffAppAdmin'
 import { BEAT_MS, LOST_MS, newerStage, newTicketId, openJimffLink, PROGRAM_INFO, type JimffLink, type JimffProgram, type JimffTicket, type StageBeat, type StageId } from '@/lib/booth/jimff/link'
@@ -232,14 +232,11 @@ function Ready({ program, open, side, onCancel }: { program: JimffProgram; open:
   }, [asking])
   return (
     <section className="jt-center jt-ready" aria-live="polite" data-open={open || undefined}>
-      <FlapBoard rows={[info.flap, open ? ' GO ' : 'NEXT']} tile={open ? 150 : 200} red={open ? [4, 5, 6, 7] : []} label={info.name} />
+      <FlapBoard rows={[info.flap, open ? ' GO ' : 'NEXT']} tile={open ? 120 : 200} red={open ? [4, 5, 6, 7] : []} label={info.name} />
       {open ? (
         <>
-          {/* 무대 쪽으로 밀려 나가는 화살표(2026-12-18 사용자 「동선 유도」) */}
-          <div className="jt-way" data-side={side}>
-            <h1>무대로 올라가세요</h1>
-            <StageArrow side={side} size={150} />
-          </div>
+          {/* 화면을 가로지르는 화살표 띠 — 무대 쪽으로 흐르고 끝에 「무대」 문(2026-12-18 사용자 「동선 유도」 · 밤 「화살표 어딨어?」 → 크게) */}
+          <StageRunway side={side}><h1>무대로 올라가세요</h1></StageRunway>
           <div className="jt-press">
             <RemoteCue size={190} />
             <p>무대에서 <b>리모컨 단추</b>를<br />한 번 누르면 <b>{info.name}</b> 시작</p>
