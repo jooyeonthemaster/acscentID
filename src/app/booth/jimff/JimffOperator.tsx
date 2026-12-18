@@ -124,7 +124,8 @@ export function JimffOperator({ settings, camera, job, demo, touchOn, next, onTo
   const cam: [Dot, string, string] = camera.state === 'ready'
     ? ['ok', '연결됨', camera.source === 'dslr' ? `DSLR · ${camera.name ?? ''}` : `웹캠 미리보기 · ${camera.name ?? ''}`]
     : camera.state === 'starting' ? ['wait', '확인 중', 'DSLR 브리지 → 웹캠 순서로 찾는 중'] : ['bad', '안 됨', camera.error ?? '']
-  const prn: [Dot, string, string] = !printer.checked ? ['wait', '확인 중', '']
+  // 인화하는 곳 = 안내데스크면 이 부스엔 프린터가 없는 게 정상 — 빨간 「없음」 대신 어디서 뽑는지
+  const prn: [Dot, string, string] = settings.printAt === 'desk' ? ['ok', '안내데스크', '데스크 PC 가 받아서 뽑아요 · 데스크 연결은 「두 화면 · 사주 · 관상」 탭'] : !printer.checked ? ['wait', '확인 중', '']
     : printer.shell ? (printer.name ? ['ok', '연결됨', printer.name] : ['bad', '없음', '부스 앱에 프린터가 잡히지 않아요'])
       : ['wait', '미리보기', '브라우저 — 부스 앱에서 열면 바로 인화']
   const rem: [Dot, string, string] = last ? ['ok', '받음', `${keyLabel(last.key)} · ${ago ?? 0}초 전`] : ['wait', '기다림', '리모컨을 한 번 눌러 보세요']
@@ -170,11 +171,13 @@ export function JimffOperator({ settings, camera, job, demo, touchOn, next, onTo
               ))}
             </ul>
             <div className="jc-op-num"><b>{today}</b><span>오늘 촬영</span></div>
-            <div className="jc-op-num" data-low={settings.paperLeft <= 20 || undefined}><b>{settings.paperLeft}</b><span>인화 남음<small>인화지를 넣으면 「설정」에서 적어요</small></span></div>
+            {settings.printAt === 'desk'
+              ? <div className="jc-op-num" data-word=""><b>데스크</b><span>인화하는 곳<small>안내데스크 PC 가 뽑아요 · 인화지도 거기서</small></span></div>
+              : <div className="jc-op-num" data-low={settings.paperLeft <= 20 || undefined}><b>{settings.paperLeft}</b><span>인화 남음<small>인화지를 넣으면 「설정」에서 적어요</small></span></div>}
           </div>
           <div className="jc-op-actions">
             <button type="button" className="jc-btn" onClick={onRetake}>{retakeLabel} 다시 찍기</button>
-            <button type="button" className="jc-btn jc-btn--red" onClick={onReprint} disabled={!job?.sheet || job.print === 'sending'}>마지막 손님 1장 더</button>
+            <button type="button" className="jc-btn jc-btn--red" onClick={onReprint} disabled={!job?.sheet || job.print === 'sending'}>{settings.printAt === 'desk' ? '1장 더 — 데스크에서' : '마지막 손님 1장 더'}</button>
             <button type="button" className="jc-btn" onClick={onIdle}>대기 화면</button>
           </div>
           {onTouch && <p className="jc-op-touchnote">터치 화면에서 연 운영자 화면이에요 · 1분 동안 손대지 않으면 저절로 닫혀요</p>}

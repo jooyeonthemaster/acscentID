@@ -343,6 +343,7 @@
 .jc-op-status small { grid-column: 2 / span 2; margin-top: 6px; font-size: 20px; color: var(--jc-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .jc-op-num { height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; border-left: 1px solid var(--jc-mute); }
 .jc-op-num b { font-size: 160px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; }
+.jc-op-num[data-word] b { font-size: 96px; letter-spacing: 0; padding: 32px 0; }
 .jc-op-num span { margin-top: 20px; font-size: 46px; font-weight: 500; }
 .jc-op-num[data-low] b { color: var(--jc-gold); }
 
