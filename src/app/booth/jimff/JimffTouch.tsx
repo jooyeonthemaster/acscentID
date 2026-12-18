@@ -25,7 +25,7 @@ const TITLE_GOLD = [9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
 const TITLE_GOLD_TALL = TITLE_GOLD.map((n) => n - 1)
 /** 카드 썸네일 — 결과물 예시(시험 인화본에 AI 로 만든 가상 인물을 넣은 것 — 실제 손님 아님) */
 const THUMBS: Record<JimffProgram, string> = {
-  photo: '/assets/booth-programs/jimff/thumbs/star.webp?v=2',
+  photo: '/assets/booth-programs/jimff/thumbs/star.webp?v=3',
   face: '/assets/booth-programs/jimff/thumbs/face.webp?v=2',
   saju: '/assets/booth-programs/jimff/thumbs/saju.webp?v=2',
 }
