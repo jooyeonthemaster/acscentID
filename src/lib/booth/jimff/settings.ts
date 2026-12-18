@@ -4,10 +4,11 @@
 
 import { useSyncExternalStore } from 'react'
 import { isAiModel, type JimffAiModel, type JimffSeasonSetting } from './awards'
+import { JIMFF_PROGRAMS, type JimffProgram } from './link'
 
 export { JIMFF_MODE } from './mode'
 
-/** A 한 컷(흰 테두리) · B 네 컷(흰 카드 2×2) · C 검정(검정 카드 한 컷) */
+/** A 한 컷 · B 네 컷(2×2) — 레드필름 빨강 카드, C 와인(짙은 와인 카드 한 컷) — 2026-12-18 레드필름으로 바꿈 */
 export type JimffFrame = 'A' | 'B' | 'C'
 /** 라이브뷰 · 원본을 돌리는 각도(시계 방향) — 카메라를 세로로 넣으면 90 이나 270 */
 export type JimffRotation = 0 | 90 | 270
@@ -41,7 +42,7 @@ export interface JimffSettings {
   copies: number
   /** AI 시상식 의상 · 수상 문구(운영계획(안) 07) — 끄면 찍은 사진 그대로 */
   ai: boolean
-  /** 시즌 — auto: 12/31 까지 크리스마스 · 1/1 부터 신년(awards.ts) */
+  /** 시즌 — auto: 12/31 까지 겨울(xmas) · 1/1 부터 신년(awards.ts) */
   season: JimffSeasonSetting
   /** AI 사진 모델 — best: GPT Image 2.6(얼굴 · 구도 좋음, 비쌈 · 1분 남짓) · mid: FLUX.3(기본, 값 1/3 · 45초) · fast: Seedream(싸고 빠름) — awards.ts */
   aiModel: JimffAiModel
@@ -51,8 +52,23 @@ export interface JimffSettings {
   /** 라이브뷰만 좌우 반전(찍힌 사진은 늘 그대로 — 백월 글씨가 뒤집히지 않게) */
   mirror: boolean
   remote: JimffRemoteSettings
+  /** 터치 화면에서 고를 수 있는 프로그램(두 화면판) — 적어도 하나 */
+  programs: JimffProgram[]
+  /** 사주 · 관상 — 얼굴을 따라 키우는 한도(10 = 그대로, 30 = 3배). readingY 는 2026-12-18 얼굴 따라가기로 바꾸며 쓰지 않는다(예전 설정 읽기용) */
+  readingZoom: number
+  readingY: number
+  /** 사주 · 관상 결과 화면 시간(초) · 인화 매수 */
+  readingSec: number
+  readingCopies: number
+  /** 사주 · 관상 AI 초상(관상 = 옛 초상화, 사주 = 새해 소원 카드) — 원본 얼굴과 다르면 찍은 사진으로 */
+  readingAi: boolean
   /** 인화 남음 — 인화지를 넣을 때 운영자가 넣고, 인화할 때마다 줄인다 */
   paperLeft: number
+  /** 운영자 번호 네 자리 — 터치 화면 오른쪽 위 모서리 2초 뒤에 묻는다(손님이 운영자 화면을 열지 못하게, 1차 점검 S-1). F2(키보드)는 묻지 않는다 */
+  operatorPin: string
+  /** 인화하는 곳 — booth: 부스 PC 프린터(기본) · desk: 안내데스크 PC 가 받자마자 뽑는다(부스에서 약 10m, 2026-12-18 사용자).
+   *  desk 인데 데스크 갤러리에 못 넣으면 부스 프린터로 */
+  printAt: 'booth' | 'desk'
 }
 
 export const JIMFF_LIMITS = {
@@ -62,6 +78,10 @@ export const JIMFF_LIMITS = {
   resultSec: [5, 120],
   reviewSec: [0, 20],
   copies: [1, 4],
+  readingZoom: [10, 40],
+  readingY: [0, 100],
+  readingSec: [10, 180],
+  readingCopies: [1, 4],
   paperLeft: [0, 9999],
   poses: 12,
   poseLength: 12,
@@ -89,7 +109,15 @@ export const DEFAULT_JIMFF_SETTINGS: JimffSettings = {
   // 라이브뷰는 거울처럼(2026-12-12 사용자 지시) — 손님이 화면을 거울로 보고 선다. 찍힌 사진은 늘 그대로(백월 글씨)
   mirror: true,
   remote: { space: true, clicker: true, shutter: true, learned: [] },
+  programs: [...JIMFF_PROGRAMS],
+  readingZoom: 30,
+  readingY: 30,
+  readingSec: 40,
+  readingCopies: 1,
+  readingAi: true,
   paperLeft: 0,
+  operatorPin: '2580',
+  printAt: 'desk',
 }
 
 const int = (v: unknown, [min, max]: readonly [number, number], fallback: number) =>
@@ -116,6 +144,7 @@ export function normalizeJimffSettings(raw: unknown): JimffSettings {
   const learned = Array.isArray(remote.learned)
     ? [...new Set(remote.learned.filter((k): k is string => typeof k === 'string' && k.length > 0 && k.length <= 40))].slice(0, JIMFF_LIMITS.learned)
     : []
+  const programs = Array.isArray(r.programs) ? JIMFF_PROGRAMS.filter((p) => (r.programs as unknown[]).includes(p)) : []
   return {
     cuts: int(r.cuts, JIMFF_LIMITS.cuts, d.cuts),
     firstSec: int(r.firstSec, JIMFF_LIMITS.firstSec, d.firstSec),
@@ -137,7 +166,15 @@ export function normalizeJimffSettings(raw: unknown): JimffSettings {
       shutter: typeof remote.shutter === 'boolean' ? remote.shutter : d.remote.shutter,
       learned,
     },
+    programs: programs.length ? programs : [...d.programs],
+    readingZoom: int(r.readingZoom, JIMFF_LIMITS.readingZoom, d.readingZoom),
+    readingY: int(r.readingY, JIMFF_LIMITS.readingY, d.readingY),
+    readingSec: int(r.readingSec, JIMFF_LIMITS.readingSec, d.readingSec),
+    readingCopies: int(r.readingCopies, JIMFF_LIMITS.readingCopies, d.readingCopies),
+    readingAi: typeof r.readingAi === 'boolean' ? r.readingAi : d.readingAi,
     paperLeft: int(r.paperLeft, JIMFF_LIMITS.paperLeft, d.paperLeft),
+    operatorPin: typeof r.operatorPin === 'string' && /^\d{4}$/.test(r.operatorPin) ? r.operatorPin : d.operatorPin,
+    printAt: r.printAt === 'desk' || r.printAt === 'booth' ? r.printAt : d.printAt,
   }
 }
 
@@ -162,7 +199,7 @@ export function frameNotice(s: Pick<JimffSettings, 'cuts' | 'frame'>): string | 
   return null
 }
 
-export const FRAME_LABELS: Record<JimffFrame, string> = { A: 'A 한 컷', B: 'B 네 컷', C: 'C 검정' }
+export const FRAME_LABELS: Record<JimffFrame, string> = { A: 'A 한 컷', B: 'B 네 컷', C: 'C 와인' }
 
 /** 컷 수를 바꾸면 틀도 맞춘다 — 1컷이면 A(C 였으면 C), 2컷 이상이면 B */
 export function withCuts(s: JimffSettings, cuts: number): JimffSettings {

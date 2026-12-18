@@ -1,9 +1,10 @@
-// 「JIMFFLEX」 4×6 인화본(1200×1800, 300dpi) — 틀 셋(B2B 화면초안 3_인화틀_3안.png):
-//   A 한 컷 — 흰 테두리(아래가 넓음) 큰 사진 한 장, 아래 JIMFFLEX · 작은 빨간 네모 · 날짜
+// 「JIMFFLEX」 4×6 인화본(1200×1800, 300dpi) — 틀 셋. 2026-12-18 레드필름 통일세트(행사 디자인물 v3)로 바꿨다:
+//   붉은 벨벳 카드 + 종이 질감, 사진은 크림 테두리 + 금색 가는 줄, 아래 띠는 크림 입체 「JIMFFLEX」 · 금색 Cinzel 영문 · 날짜.
+//   A 한 컷 — 큰 사진 한 장
 //   (AI 시상식이 켜져 있으면 세 틀 모두 아래 띠가 「JIMFFLEX AWARDS」 · 날짜 · 시즌 · 수상 부문 · 심사평 — 운영계획(안) 10쪽 견본)
-//   B 네 컷 — 흰 카드에 2×2(칸이 거의 세로 2:3 이라 얼굴 · 몸이 다 들어온다), 아래 JIMFFLEX · JIMFF 2026 WINTER.
-//            2026-12-12 세로 쌓기(약 3:1 띠)는 얼굴이 잘려 2×2 로 바꿈(사용자 지시). 2컷은 나란히 두 칸, 3컷은 위 두 칸 + 아래 넓은 한 칸
-//   C 검정 — 검정 카드에 큰 사진 한 장(얇은 흰 선), 아래 JIMFFLEX · 빨간 선 · 날짜
+//   B 네 컷 — 2×2(칸이 거의 세로 2:3 이라 얼굴 · 몸이 다 들어온다). 2컷은 나란히 두 칸, 3컷은 위 두 칸 + 아래 넓은 한 칸
+//   C 와인 — 짙은 와인 카드에 큰 사진 한 장
+// 그림(종이 질감 · 불꽃)과 글꼴(JIMFF Display · JIMFF Cinzel — jimff.css)은 loadJimffFonts 가 먼저 받아 둔다. 못 받으면 단색 · 기본 글꼴로 그린다.
 // 인화본에만 오른쪽 아래 작은 폰 저장 QR(qr) — 폰에 저장되는 사진은 qr 없이 그린다.
 // 아래 글자 · QR 은 종이 끝에서 6mm(약 72px) 안쪽 — 중고 포토부스 프린터가 테두리 없이 뽑으며 3~4% 키워도 잘리지 않게(strip-print.ts 실측).
 
@@ -14,18 +15,20 @@ export const PRINT_W = 1200
 export const PRINT_H = 1800
 export const JIMFF_FONT = 'JIMFF Pretendard'
 
-const PAPER = '#f7f4ee'
-const INK = '#1a1716'
-const DARK = '#141110'
-const CREAM = '#f3eee6'
-const RED = '#8c1c22'
+const CREAM = '#f8efdd'
+const DEEP = '#6a0a14'
+const GOLD = '#efc163'
+const DISPLAY = `'JIMFF Display', '${JIMFF_FONT}', Pretendard, sans-serif`
+const LATIN = `'JIMFF Cinzel', '${JIMFF_FONT}', serif`
+const RF = '/assets/booth-programs/jimff/redfilm/'
+/** 받아 둔 그림 — 종이 질감 · 금빛 불꽃 */
+const art: { grain?: HTMLImageElement; burst?: HTMLImageElement } = {}
 
 const SIDE = 48
 const TOP = 48
 /** 사진이 끝나는 곳 — 그 아래가 글자 띠 */
 const PHOTO_BOTTOM = 1578
-/** 글자 띠의 가운데 줄 · QR 아래 끝 */
-const FOOT_Y = 1666
+/** QR 아래 끝 */
 const QR_BOTTOM = 1722
 const GAP = 24
 /** 넓적한 칸(3컷의 아래 칸)은 서 있는 손님의 얼굴 · 상반신이 들어오게 위쪽을 잡는다 */
@@ -35,7 +38,18 @@ type Ctx = CanvasRenderingContext2D
 
 export async function loadJimffFonts() {
   if (typeof document === 'undefined' || !document.fonts) return
-  await Promise.all(['400', '500', '600', '700'].map((w) => document.fonts.load(`${w} 40px '${JIMFF_FONT}'`).catch(() => undefined)))
+  const pic = async (key: keyof typeof art, name: string) => {
+    if (art[key]) return
+    const img = new Image()
+    img.src = `${RF}${name}`
+    if (await img.decode().then(() => true, () => false)) art[key] = img
+  }
+  await Promise.all([
+    ...['400', '500', '600', '700'].map((w) => document.fonts.load(`${w} 40px '${JIMFF_FONT}'`).catch(() => undefined)),
+    document.fonts.load(`800 40px 'JIMFF Display'`, 'JIMFFLEX AWARDS').catch(() => undefined),
+    document.fonts.load(`600 40px 'JIMFF Cinzel'`, 'JECHEON 2026').catch(() => undefined),
+    pic('grain', 'grain.png'), pic('burst', 'burst-b.webp'),
+  ])
 }
 
 /** 찍은 날 — 2026.12.23 */
@@ -54,9 +68,9 @@ function cover(ctx: Ctx, pic: CanvasImageSource & { width: number; height: numbe
   ctx.restore()
 }
 
-function label(ctx: Ctx, value: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign, spacing = 0, weight = 500) {
+function label(ctx: Ctx, value: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign, spacing = 0, weight = 500, family = `'${JIMFF_FONT}', Pretendard, sans-serif`) {
   ctx.save()
-  ctx.font = `${weight} ${size}px '${JIMFF_FONT}', Pretendard, sans-serif`
+  ctx.font = `${weight} ${size}px ${family}`
   ctx.fillStyle = color
   ctx.textAlign = align
   ctx.textBaseline = 'middle'
@@ -126,19 +140,76 @@ function fitLabel(ctx: Ctx, value: string, x: number, y: number, size: number, m
   return label(ctx, value, x, y, px, color, 'left', 0, weight)
 }
 
+/** 크림 입체 글자(무대 화면 큰 글자와 같은 모양) — 가는 크림 줄 · 짙은 빨강 일곱 겹 · 크림 면. 돌려주는 값은 글자 폭 */
+function emboss(ctx: Ctx, value: string, x: number, y: number, size: number, align: CanvasTextAlign = 'left', spacing = 0) {
+  ctx.save()
+  ctx.font = `800 ${size}px ${DISPLAY}`
+  ctx.textAlign = align
+  ctx.textBaseline = 'middle'
+  ;(ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${spacing}px`
+  const at = (k: number) => [x + 0.0078 * k * size, y + 0.0115 * k * size] as const
+  ctx.fillStyle = 'rgba(248, 239, 221, 0.62)'; ctx.fillText(value, ...at(7))
+  ctx.fillStyle = DEEP
+  for (let k = 6; k >= 1; k--) ctx.fillText(value, ...at(k))
+  const face = ctx.createLinearGradient(0, y - size / 2, 0, y + size / 2)
+  face.addColorStop(0, '#fffaf0'); face.addColorStop(0.55, '#f6ead3'); face.addColorStop(1, '#e6d5b4')
+  ctx.fillStyle = face
+  ctx.fillText(value, x, y)
+  const width = ctx.measureText(value).width
+  ctx.restore()
+  return width
+}
+
+/** 붉은 벨벳 바탕 + 종이 질감 + 아래 모서리 불꽃 — C 는 짙은 와인 */
+function velvet(ctx: Ctx, wine: boolean) {
+  const g = ctx.createRadialGradient(PRINT_W / 2, PRINT_H * 0.44, 0, PRINT_W / 2, PRINT_H * 0.44, PRINT_H * 0.72)
+  const stops = wine ? ['#7c0d18', '#640a14', '#4a0710', '#32040a'] : ['#c61c2a', '#ad1522', '#860d18', '#5b0811']
+  ;[0, 0.38, 0.7, 1].forEach((at, i) => g.addColorStop(at, stops[i]))
+  ctx.fillStyle = g; ctx.fillRect(0, 0, PRINT_W, PRINT_H)
+  if (art.grain) {
+    const pattern = ctx.createPattern(art.grain, 'repeat')
+    if (pattern) { ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = pattern; ctx.fillRect(0, 0, PRINT_W, PRINT_H); ctx.restore() }
+  }
+}
+
+function sparkle(ctx: Ctx, img: HTMLImageElement | undefined, cx: number, cy: number, w: number) {
+  if (!img) return
+  const h = (w * img.height) / img.width
+  ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h); ctx.restore()
+}
+
+/** 사진 칸 테두리 — 크림 띠 + 바깥 금색 가는 줄(무대 화면 사진 틀과 같은 모양) */
+function frameLines(ctx: Ctx, frame: JimffFrame, shots: number, bottomY: number) {
+  const photoW = PRINT_W - SIDE * 2, photoH = bottomY - TOP
+  const boxes: [number, number, number, number][] = []
+  const n = frame === 'B' ? Math.max(1, Math.min(4, shots)) : 1
+  const colW = (photoW - GAP) / 2, rowH = (photoH - GAP) / 2, right = SIDE + colW + GAP, lower = TOP + rowH + GAP
+  if (n === 1) boxes.push([SIDE, TOP, photoW, photoH])
+  else if (n === 2) boxes.push([SIDE, TOP, colW, photoH], [right, TOP, colW, photoH])
+  else {
+    boxes.push([SIDE, TOP, colW, rowH], [right, TOP, colW, rowH])
+    if (n === 3) boxes.push([SIDE, lower, photoW, rowH])
+    else boxes.push([SIDE, lower, colW, rowH], [right, lower, colW, rowH])
+  }
+  ctx.save()
+  ctx.strokeStyle = CREAM; ctx.lineWidth = 8
+  for (const [x, y, w, h] of boxes) ctx.strokeRect(x + 4, y + 4, w - 8, h - 8)
+  ctx.strokeStyle = 'rgba(239, 193, 99, 0.85)'; ctx.lineWidth = 2
+  ctx.strokeRect(SIDE - 14, TOP - 14, photoW + 28, photoH + 28)
+  ctx.restore()
+}
+
 /** AI 시상식 띠 — 「JIMFFLEX AWARDS」 / 날짜 · 시즌 / ■ 수상 부문 / AI 심사위원 · 심사평 (견본: 운영계획(안) 10쪽) */
-function drawAwardBand(ctx: Ctx, award: NonNullable<JimffPrintInput['award']>, date: string, qr: StripQr | null, dark: boolean) {
-  const ink = dark ? CREAM : INK
-  const mute = dark ? '#b9b2a8' : '#6b6560'
+function drawAwardBand(ctx: Ctx, award: NonNullable<JimffPrintInput['award']>, date: string, qr: StripQr | null) {
   const x = SIDE + 8
   const end = placeQr(ctx, qr)
   const maxW = end - x - 12
-  // 견본(운영계획(안) 10쪽)처럼 제목만 빨강 — 검정 카드에선 크림(빨강은 어두워 안 읽힌다)
-  label(ctx, 'JIMFFLEX AWARDS', x, 1544, 30, dark ? CREAM : RED, 'left', 8, 700)
-  fitLabel(ctx, `${date} · ${award.band}`, x, 1590, 22, maxW, mute, 400)
-  ctx.fillStyle = RED; ctx.fillRect(x, 1642 - 9, 18, 18)
-  fitLabel(ctx, award.title, x + 32, 1642, 36, maxW - 32, ink, 700)
-  fitLabel(ctx, `${award.ai ? 'AI 심사위원' : '심사평'} · ${award.review}`, x, 1692, 22, maxW, mute, 400)
+  emboss(ctx, 'JIMFFLEX AWARDS', x, 1546, 40, 'left', 2)
+  fitLabel(ctx, `${date} · ${award.band}`, x, 1598, 22, maxW, GOLD, 500)
+  ctx.save(); ctx.fillStyle = GOLD; ctx.translate(x + 9, 1646); ctx.rotate(Math.PI / 4); ctx.fillRect(-7, -7, 14, 14); ctx.restore()
+  fitLabel(ctx, award.title, x + 32, 1646, 36, maxW - 32, CREAM, 700)
+  // 심사평 — 흐린 22px 는 4×6 에서 겨우 읽혀 크림색 26px 로(2026-12-18 점검 D-4)
+  fitLabel(ctx, `${award.ai ? 'AI 심사위원' : '심사평'} · ${award.review}`, x, 1696, 26, maxW, CREAM, 400)
 }
 
 /** 인화본 한 장 — qr 이 있으면 오른쪽 아래에(인쇄본), 없으면 폰 저장본 */
@@ -148,30 +219,20 @@ export function renderJimffPrint({ frame, shots, at, award = null }: JimffPrintI
   const ctx = canvas.getContext('2d')!
   const date = printDate(at)
   const bottomY = award ? AWARD_PHOTO_BOTTOM : PHOTO_BOTTOM
-  const dark = frame === 'C'
 
-  ctx.fillStyle = dark ? DARK : PAPER; ctx.fillRect(0, 0, PRINT_W, PRINT_H)
+  velvet(ctx, frame === 'C')
   drawPhotos(ctx, frame, shots, bottomY)
-  if (dark) {
-    ctx.strokeStyle = CREAM; ctx.lineWidth = 2
-    ctx.strokeRect(SIDE - 1, TOP - 1, PRINT_W - SIDE * 2 + 2, bottomY - TOP + 2)
-  }
-  if (award) { drawAwardBand(ctx, award, date, qr, dark); return canvas }
+  frameLines(ctx, frame, shots.length, bottomY)
+  if (award) { drawAwardBand(ctx, award, date, qr); return canvas }
 
   const end = placeQr(ctx, qr)
-  if (frame === 'C') {
-    const titleW = label(ctx, 'JIMFFLEX', SIDE + 8, FOOT_Y, 32, CREAM, 'left', 9)
-    const dateW = label(ctx, date, end, FOOT_Y, 30, CREAM, 'right', 1, 400)
-    // 제목과 날짜 사이 가운데에 짧은 빨간 선
-    const mid = (SIDE + 8 + titleW + end - dateW) / 2
-    ctx.fillStyle = RED; ctx.fillRect(mid - 60, FOOT_Y - 1, 120, 3)
-  } else if (frame === 'B') {
-    label(ctx, 'JIMFFLEX', SIDE + 8, FOOT_Y, 30, INK, 'left', 8)
-    label(ctx, 'JIMFF 2026 WINTER', end, FOOT_Y, 26, INK, 'right', 1, 500)
-  } else {
-    label(ctx, 'JIMFFLEX', SIDE + 8, FOOT_Y, 32, INK, 'left', 9)
-    const dateW = label(ctx, date, end, FOOT_Y, 30, INK, 'right', 1, 400)
-    ctx.fillStyle = RED; ctx.fillRect(end - dateW - 44, FOOT_Y - 8, 16, 16)
-  }
+  const x = SIDE + 8
+  const titleW = emboss(ctx, 'JIMFFLEX', x, 1652, 62, 'left', 2)
+  label(ctx, 'JECHEON INTERNATIONAL MUSIC & FILM FESTIVAL', x, 1712, 16, GOLD, 'left', 3, 600, LATIN)
+  label(ctx, date, end, 1652, 30, GOLD, 'right', 3, 600, LATIN)
+  label(ctx, frame === 'B' ? 'JIMFF 2026 WINTER' : 'NOW SHOWING', end, 1712, 16, GOLD, 'right', 3, 600, LATIN)
+  // 제목과 날짜 사이 금빛 불꽃 하나(QR 이 있으면 자리가 좁아 작게)
+  const gap = end - 190 - (x + titleW)
+  if (gap > 90) sparkle(ctx, art.burst, (x + titleW + end - 190) / 2, 1664, Math.min(130, gap - 20))
   return canvas
 }

@@ -20,12 +20,56 @@ const MYEONGJO = "'nh-myeongjo', 'Noto Serif KR', 'AppleMyungjo', 'Batang', seri
 const HANJA = "'nh-hanja', 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif"
 const SANS = "'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"
 
-const PAPER = '#ece1c8'
-const INK = '#1e1711'
-const BODY = '#3a2f24'
-const MUTE = '#7d6e5c'
-const RED = '#a3271c'
-const RULE = 'rgba(120, 70, 35, 0.35)'
+/** 감정서 색 — 한지(기본, 농협 등) · 레드필름(JIMFFLEX, 2026-12-18 행사 디자인물 v3 — 붉은 벨벳 · 크림 글 · 금색) */
+interface FaceTheme {
+  paper: string; ink: string; body: string; mute: string; red: string; rule: string
+  seal: { bg: string; ink: string; line: string }
+  /** 세로 제목 뒤 번짐 */
+  halo: string
+  /** 상도 판 위 · 아래 띠 */
+  band: string
+  /** 붉은 벨벳 바탕 · 사진은 색 그대로(세피아 아님) */
+  velvet: boolean
+}
+const HANJI: FaceTheme = {
+  paper: '#ece1c8', ink: '#1e1711', body: '#3a2f24', mute: '#7d6e5c', red: '#a3271c', rule: 'rgba(120, 70, 35, 0.35)',
+  seal: { bg: '#a3271c', ink: '#f6ecd6', line: '#f3e7cf' }, halo: 'rgba(240,230,208,0.95)', band: '#3b2a1c', velvet: false,
+}
+const REDFILM: FaceTheme = {
+  paper: '#8a0e19', ink: '#f8efdd', body: 'rgba(248, 239, 221, 0.9)', mute: 'rgba(248, 239, 221, 0.66)', red: '#efc163', rule: 'rgba(239, 193, 99, 0.5)',
+  seal: { bg: '#efc163', ink: '#5a0710', line: '#5a0710' }, halo: 'rgba(60, 4, 12, 0.9)', band: '#4d0710', velvet: true,
+}
+/** 지금 그리는 감정서의 색(renderFacePrint 가 정한다) */
+let T: FaceTheme = HANJI
+
+/** 바탕 — 한지는 단색, 레드필름은 붉은 벨벳(가운데 밝은 빨강 → 가장자리 와인) + 고운 점 */
+function paper(ctx: Ctx, W: number, H: number) {
+  if (!T.velvet) { ctx.fillStyle = T.paper; ctx.fillRect(0, 0, W, H); return }
+  const g = ctx.createRadialGradient(W / 2, H * 0.46, 0, W / 2, H * 0.46, H * 0.74)
+  ;[['#c61c2a', 0], ['#ad1522', 0.38], ['#860d18', 0.7], ['#5b0811', 1]].forEach(([c, at]) => g.addColorStop(at as number, c as string))
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
+  for (let i = 0; i < 9000; i++) {
+    ctx.fillStyle = Math.random() < 0.5 ? `rgba(30,0,4,${Math.random() * 0.18})` : `rgba(255,236,214,${Math.random() * 0.1})`
+    ctx.fillRect(Math.random() * W, Math.random() * H, 2, 2)
+  }
+}
+
+/** 초상 칸 — 레드필름은 사진 가장자리(오른쪽 · 아래)를 투명하게 지워 벨벳에 스며들게 */
+function photoBox(ctx: Ctx, w: number, h: number, draw: (c: Ctx) => void) {
+  const off = document.createElement('canvas')
+  off.width = w; off.height = Math.ceil(h)
+  const o = off.getContext('2d', { willReadFrequently: true })!
+  draw(o)
+  o.globalCompositeOperation = 'destination-out'
+  let g = o.createLinearGradient(w - 170, 0, w, 0)
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)')
+  o.fillStyle = g; o.fillRect(w - 170, 0, 171, h)
+  g = o.createLinearGradient(0, h - 190, 0, h)
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)')
+  o.fillStyle = g; o.fillRect(0, h - 190, w, 191)
+  ctx.drawImage(off, 0, 0)
+  off.width = off.height = 0
+}
 
 /** 감정서 바닥 안내 — 무엇을 재고 무엇을 하지 않는지 */
 export const FACE_NOTICE = '옛 관상서(『신상전편』 · 『마의상법』 · 『빙감』)의 법도로 재미로 풀어 본 전통 관상이에요. 건강 · 인연 · 앞날을 판정하지 않아요. 얼굴은 기기 안에서만 재고 저장하지 않아요.'
@@ -59,11 +103,11 @@ function para(ctx: Ctx, text: string, font: string, color: string, lh: number, x
 /** 觀相 도장 */
 function seal(ctx: Ctx, x: number, y: number, s: number) {
   ctx.save()
-  ctx.fillStyle = RED; ctx.globalAlpha = 0.92
+  ctx.fillStyle = T.seal.bg; ctx.globalAlpha = 0.92
   ctx.beginPath(); ctx.moveTo(x + 2, y + 1); ctx.lineTo(x + s - 1, y + 3); ctx.lineTo(x + s, y + s - 2); ctx.lineTo(x + 1, y + s); ctx.closePath(); ctx.fill()
   ctx.globalAlpha = 1
-  ctx.strokeStyle = '#f3e7cf'; ctx.lineWidth = 2; ctx.strokeRect(x + 7, y + 7, s - 14, s - 14)
-  ctx.fillStyle = '#f6ecd6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  ctx.strokeStyle = T.seal.line; ctx.lineWidth = 2; ctx.strokeRect(x + 7, y + 7, s - 14, s - 14)
+  ctx.fillStyle = T.seal.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
   ctx.font = `${Math.round(s * 0.36)}px ${HANJA}`
   ctx.fillText('觀', x + s / 2, y + s * 0.3); ctx.fillText('相', x + s / 2, y + s * 0.7)
   ctx.textBaseline = 'alphabetic'
@@ -71,7 +115,7 @@ function seal(ctx: Ctx, x: number, y: number, s: number) {
 }
 
 function rule(ctx: Ctx, x: number, y: number, w: number) {
-  ctx.strokeStyle = RULE; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.stroke()
+  ctx.strokeStyle = T.rule; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.stroke()
 }
 
 /** 삼정 비율 한 줄 */
@@ -88,17 +132,17 @@ function heroBlock(ctx: Ctx, r: FaceReport, x: number, y: number, w: number, dra
   ctx.font = `${kwSize}px ${HANJA}`
   const kwW = Math.min(w * 0.36, ctx.measureText(kw).width)
   if (draw) {
-    ctx.textAlign = 'left'; ctx.fillStyle = INK
+    ctx.textAlign = 'left'; ctx.fillStyle = T.ink
     ctx.fillText(kw, x, y + kwSize * 0.92, w * 0.36)
-    ctx.fillStyle = RED; ctx.font = `${Math.round(22 * s)}px ${SANS}`
+    ctx.fillStyle = T.red; ctx.font = `${Math.round(22 * s)}px ${SANS}`
     ctx.fillText('주인공 관(官)', x + 2, y + kwSize * 0.92 + 34 * s)
   }
   const tx = x + kwW + 34 * s, tw = w - kwW - 34 * s
   let cy = y + 4 * s
-  cy += para(ctx, h.title, `${Math.round(40 * s)}px ${MYEONGJO}`, INK, 52 * s, tx, cy, tw, draw)
+  cy += para(ctx, h.title, `${Math.round(40 * s)}px ${MYEONGJO}`, T.ink, 52 * s, tx, cy, tw, draw)
   cy += 6 * s
-  cy += para(ctx, h.reading, `${Math.round(25 * s)}px ${MYEONGJO}`, BODY, 37 * s, tx, cy, tw, draw)
-  if (h.classic) { cy += 6 * s; cy += para(ctx, `「${h.classic.text}」 ${h.classic.src}`, `${Math.round(20 * s)}px ${HANJA}`, RED, 30 * s, tx, cy, tw, draw) }
+  cy += para(ctx, h.reading, `${Math.round(25 * s)}px ${MYEONGJO}`, T.body, 37 * s, tx, cy, tw, draw)
+  if (h.classic) { cy += 6 * s; cy += para(ctx, `「${h.classic.text}」 ${h.classic.src}`, `${Math.round(20 * s)}px ${HANJA}`, T.red, 30 * s, tx, cy, tw, draw) }
   return Math.max(cy - y, kwSize + 44 * s)
 }
 
@@ -116,23 +160,25 @@ function officeTable(ctx: Ctx, r: FaceReport, x: number, y: number, w: number, d
     const name = typeName(v)
     const nameW = ctx.measureText(name).width
     if (draw) {
-      ctx.textAlign = 'left'; ctx.fillStyle = hero ? RED : INK
+      ctx.textAlign = 'left'; ctx.fillStyle = hero ? T.red : T.ink
       ctx.fillText(name, x + c1, ry + 29 * s)
     }
-    ctx.font = `${Math.round(18 * s)}px ${SANS}`
+    // 잰 값 — 레드필름(짐플렉스)은 붉은 바탕이라 크게 · 밝게(4×6 에서 4pt 로 안 읽히던 것, 2026-12-18 점검 D-1). 못 잰 부위(귀)는 아래 풀이와 같은 말이라 뺀다(D-2)
+    ctx.font = `${Math.round((T.velvet ? 23 : 18) * s)}px ${SANS}`
     const obsW = w - c1 - nameW - 24 * s
-    const obs = v.observe && ctx.measureText(v.observe).width <= obsW ? v.observe : ''
-    if (draw && obs) { ctx.fillStyle = MUTE; ctx.textAlign = 'right'; ctx.fillText(obs, x + w, ry + 27 * s) }
+    const measured = v.short !== '—'
+    const obs = measured && v.observe && ctx.measureText(v.observe).width <= obsW ? v.observe : ''
+    if (draw && obs) { ctx.fillStyle = T.velvet ? T.body : T.mute; ctx.textAlign = 'right'; ctx.fillText(obs, x + w, ry + 27 * s) }
     ry += 40 * s
-    if (!short) ry += para(ctx, firstSentence(v.reading), `${Math.round(23 * s)}px ${MYEONGJO}`, BODY, 33 * s, x + c1, ry, w - c1, draw)
-    else if (v.observe && !obs) ry += para(ctx, v.observe, `${Math.round(18 * s)}px ${SANS}`, MUTE, 26 * s, x + c1, ry, w - c1, draw)
+    if (!short) ry += para(ctx, firstSentence(v.reading), `${Math.round(23 * s)}px ${MYEONGJO}`, T.body, 33 * s, x + c1, ry, w - c1, draw)
+    else if (v.observe && !obs) ry += para(ctx, v.observe, `${Math.round(18 * s)}px ${SANS}`, T.mute, 26 * s, x + c1, ry, w - c1, draw)
     const rowH = Math.max(ry - top, 74 * s) + 12 * s
     if (draw) {
       // 부위 한 글자(붉게) · 관 이름
       ctx.textAlign = 'left'
-      ctx.fillStyle = RED; ctx.font = `${Math.round(46 * s)}px ${HANJA}`; ctx.fillText(o.partHanja, x, top + 48 * s)
-      ctx.fillStyle = MUTE; ctx.font = `${Math.round(17 * s)}px ${HANJA}`; ctx.fillText(o.hanja, x + 2, top + 72 * s)
-      if (hero) { ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(x + 62 * s, top + 22 * s, 5 * s, 0, Math.PI * 2); ctx.fill() }
+      ctx.fillStyle = T.red; ctx.font = `${Math.round(46 * s)}px ${HANJA}`; ctx.fillText(o.partHanja, x, top + 48 * s)
+      ctx.fillStyle = T.mute; ctx.font = `${Math.round(17 * s)}px ${HANJA}`; ctx.fillText(o.hanja, x + 2, top + 72 * s)
+      if (hero) { ctx.fillStyle = T.red; ctx.beginPath(); ctx.arc(x + 62 * s, top + 22 * s, 5 * s, 0, Math.PI * 2); ctx.fill() }
       if (id !== OFFICE_ORDER[OFFICE_ORDER.length - 1]) { ctx.save(); ctx.setLineDash([4, 6]); rule(ctx, x, top + rowH - 6 * s, w); ctx.restore() }
     }
     cy = top + rowH
@@ -152,32 +198,36 @@ function detailRows(ctx: Ctx, r: FaceReport, x: number, y: number, w: number, dr
   const c1 = 118 * s
   let cy = y
   for (const [label, text] of rows) {
-    if (draw) { ctx.textAlign = 'left'; ctx.fillStyle = RED; ctx.font = `${Math.round(label.length > 3 ? 22 : 26) * s}px ${HANJA}`; ctx.fillText(label, x, cy + 28 * s, c1 - 10 * s) }
-    cy += para(ctx, text, `${Math.round(22 * s)}px ${MYEONGJO}`, BODY, 32 * s, x + c1, cy, w - c1, draw) + 10 * s
+    if (draw) { ctx.textAlign = 'left'; ctx.fillStyle = T.red; ctx.font = `${Math.round(label.length > 3 ? 22 : 26) * s}px ${HANJA}`; ctx.fillText(label, x, cy + 28 * s, c1 - 10 * s) }
+    cy += para(ctx, text, `${Math.round(22 * s)}px ${MYEONGJO}`, T.body, 32 * s, x + c1, cy, w - c1, draw) + 10 * s
   }
   return cy - y
 }
 
 /** 맺음(冰鑑) + 안내 + 도장 — 아래에서 위로. 높이를 돌려준다 */
+/** 레드필름(짐플렉스) 맨 아래 안내 — 한 줄로 줄이고 크게(4×6 에서 읽히게, 점검 D-1) */
+const FACE_NOTICE_SHORT = '옛 관상서로 재미로 풀어 본 전통 관상이에요 · 앞날을 판정하지 않고, 얼굴은 저장하지 않아요'
 function footer(ctx: Ctx, programId: string, r: FaceReport, x: number, bottom: number, w: number, draw: boolean): number {
   const brand = eventBrandFor(programId)
-  ctx.font = `400 16px ${SANS}`
-  const notice = wrap(ctx, FACE_NOTICE, w - 110)
-  const h = 50 + 34 + notice.length * 23 + (brand?.line ? 30 : 0)
+  const noteFont = T.velvet ? `400 21px ${SANS}` : `400 16px ${SANS}`
+  const noteLine = T.velvet ? 28 : 23
+  ctx.font = noteFont
+  const notice = wrap(ctx, T.velvet ? FACE_NOTICE_SHORT : FACE_NOTICE, w - 110)
+  const h = 50 + 34 + notice.length * noteLine + (brand?.line ? 30 : 0)
   if (!draw) return h
   let y = bottom - h
   rule(ctx, x, y, w)
   y += 12
   ctx.textAlign = 'left'
-  ctx.fillStyle = RED; ctx.font = `34px ${HANJA}`; ctx.fillText(`${r.closing.text.replace('，', ' ')}`, x, y + 34)
+  ctx.fillStyle = T.red; ctx.font = `34px ${HANJA}`; ctx.fillText(`${r.closing.text.replace('，', ' ')}`, x, y + 34)
   const cw = ctx.measureText(r.closing.text).width
-  ctx.fillStyle = MUTE; ctx.font = `17px ${HANJA}`; ctx.fillText(r.closing.src, x + cw + 14, y + 32)
+  ctx.fillStyle = T.mute; ctx.font = `${T.velvet ? 21 : 17}px ${HANJA}`; ctx.fillText(r.closing.src, x + cw + 14, y + 32)
   y += 50
-  ctx.fillStyle = BODY; ctx.font = `21px ${MYEONGJO}`; ctx.fillText(r.closing.reading, x, y + 22, w - 110)
+  ctx.fillStyle = T.body; ctx.font = `21px ${MYEONGJO}`; ctx.fillText(r.closing.reading, x, y + 22, w - 110)
   y += 34
-  if (brand?.line) { ctx.fillStyle = INK; ctx.font = `600 20px ${SANS}`; ctx.fillText(brand.line, x, y + 20); y += 30 }
-  ctx.fillStyle = MUTE; ctx.font = `400 16px ${SANS}`
-  notice.forEach((l, i) => ctx.fillText(l, x, y + 17 + i * 23))
+  if (brand?.line) { ctx.fillStyle = T.ink; ctx.font = `600 20px ${SANS}`; ctx.fillText(brand.line, x, y + 20); y += 30 }
+  ctx.fillStyle = T.velvet ? T.body : T.mute; ctx.font = noteFont
+  notice.forEach((l, i) => ctx.fillText(l, x, y + 17 + i * noteLine))
   seal(ctx, x + w - 84, bottom - 86, 84)
   return h
 }
@@ -187,7 +237,7 @@ function footer(ctx: Ctx, programId: string, r: FaceReport, x: number, bottom: n
 function certificate(ctx: Ctx, program: ProgramDef, input: FacePrintInput) {
   const W = READING_W, H = READING_H, M = 64
   const r = input.report
-  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H)
+  paper(ctx, W, H)
   const footH = footer(ctx, program.id, r, M, H - 44, W - M * 2, false)
   // 글 칸 높이를 먼저 재서 초상 칸 높이를 정한다(초상 560~760). 넘치면 글을 줄인다
   let s = 1, textH = 0, topH = 0
@@ -200,29 +250,37 @@ function certificate(ctx: Ctx, program: ProgramDef, input: FacePrintInput) {
 
   // 위 왼쪽 — 초상(없으면 찍은 사진 세피아)
   const pw = 700
-  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, topH); ctx.clip()
-  if (input.portrait) drawFitted(ctx, input.portrait, fitFaces(input.portrait, input.faces, 0, 0, pw, topH, 40, topH - 30, 0), 0, 0, pw, topH)
-  else { cover(ctx, input.photo, input.focus, 0, 0, pw, topH); sepia(ctx, 0, 0, pw, Math.round(topH)) }
-  ctx.restore()
-  // 오른쪽 · 아래로 한지에 번진다
-  let g = ctx.createLinearGradient(pw - 150, 0, pw, 0)
-  g.addColorStop(0, 'rgba(236,225,200,0)'); g.addColorStop(1, 'rgba(236,225,200,1)')
-  ctx.fillStyle = g; ctx.fillRect(pw - 150, 0, 151, topH)
-  g = ctx.createLinearGradient(0, topH - 170, 0, topH)
-  g.addColorStop(0, 'rgba(236,225,200,0)'); g.addColorStop(1, 'rgba(236,225,200,1)')
-  ctx.fillStyle = g; ctx.fillRect(0, topH - 170, pw, 171)
+  if (T.velvet) {
+    // 레드필름 — 사진은 색 그대로, 가장자리만 벨벳에 스며든다
+    photoBox(ctx, pw, topH, (c) => {
+      if (input.portrait) drawFitted(c, input.portrait, fitFaces(input.portrait, input.faces, 0, 0, pw, topH, 40, topH - 30, 0), 0, 0, pw, topH)
+      else cover(c, input.photo, input.focus, 0, 0, pw, topH)
+    })
+  } else {
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, topH); ctx.clip()
+    if (input.portrait) drawFitted(ctx, input.portrait, fitFaces(input.portrait, input.faces, 0, 0, pw, topH, 40, topH - 30, 0), 0, 0, pw, topH)
+    else { cover(ctx, input.photo, input.focus, 0, 0, pw, topH); sepia(ctx, 0, 0, pw, Math.round(topH)) }
+    ctx.restore()
+    // 오른쪽 · 아래로 한지에 번진다
+    let g = ctx.createLinearGradient(pw - 150, 0, pw, 0)
+    g.addColorStop(0, 'rgba(236,225,200,0)'); g.addColorStop(1, 'rgba(236,225,200,1)')
+    ctx.fillStyle = g; ctx.fillRect(pw - 150, 0, 151, topH)
+    g = ctx.createLinearGradient(0, topH - 170, 0, topH)
+    g.addColorStop(0, 'rgba(236,225,200,0)'); g.addColorStop(1, 'rgba(236,225,200,1)')
+    ctx.fillStyle = g; ctx.fillRect(0, topH - 170, pw, 171)
+  }
   // 왼쪽 위 세로 「觀相 · 관상 감정서」
-  withHalo(ctx, 'rgba(240,230,208,0.95)', 16, () => { ctx.fillStyle = RED; ctx.font = `40px ${HANJA}`; verticalLine(ctx, '觀相', M - 8, 48, 44) })
-  withHalo(ctx, 'rgba(240,230,208,0.95)', 16, () => { ctx.fillStyle = INK; ctx.font = `27px ${MYEONGJO}`; verticalLine(ctx, '관상 감정서', M - 8, 150, 30) })
+  withHalo(ctx, T.halo, 16, () => { ctx.fillStyle = T.red; ctx.font = `40px ${HANJA}`; verticalLine(ctx, '觀相', M - 8, 48, 44) })
+  withHalo(ctx, T.halo, 16, () => { ctx.fillStyle = T.ink; ctx.font = `27px ${MYEONGJO}`; verticalLine(ctx, '관상 감정서', M - 8, 150, 30) })
 
   // 위 오른쪽 — 상도
   const cx = pw - 10, cw = W - cx - 30
-  ctx.textAlign = 'left'; ctx.fillStyle = RED; ctx.font = `34px ${HANJA}`; ctx.fillText('相圖', cx + 8, 70)
-  ctx.fillStyle = MUTE; ctx.font = `19px ${SANS}`; ctx.fillText(`얼굴 ${r.measured}곳을 재어 그린 그림`, cx + 90, 66)
-  drawFaceChart(ctx, input.chart, cx, 96, cw, topH - 170, { ink: INK, red: RED, label: SANS, hanja: HANJA, report: r, gutterL: 120, gutterR: 74, pad: 0.03 })
-  ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.font = `30px ${HANJA}`
+  ctx.textAlign = 'left'; ctx.fillStyle = T.red; ctx.font = `34px ${HANJA}`; ctx.fillText('相圖', cx + 8, 70)
+  ctx.fillStyle = T.mute; ctx.font = `${T.velvet ? 23 : 19}px ${SANS}`; ctx.fillText(`얼굴 ${r.measured}곳을 재어 그린 그림`, cx + 90, 66)
+  drawFaceChart(ctx, input.chart, cx, 96, cw, topH - 170, { ink: T.ink, red: T.red, label: SANS, hanja: HANJA, report: r, gutterL: 120, gutterR: 74, pad: 0.03 })
+  ctx.textAlign = 'center'; ctx.fillStyle = T.ink; ctx.font = `30px ${HANJA}`
   ctx.fillText(`${r.shape.zi}字面 · ${r.shape.wx}形`, cx + cw / 2 + 20, topH - 38)
-  grain(ctx, 0, 0, W, H, 900, 0.05)
+  if (!T.velvet) grain(ctx, 0, 0, W, H, 900, 0.05)
 
   // 아래 — 주인공 · 오관 · 바탕 · 삼정 · 궁 · 유년
   let y = topH + 10
@@ -240,14 +298,14 @@ function certificate(ctx: Ctx, program: ProgramDef, input: FacePrintInput) {
 function chartSheet(ctx: Ctx, program: ProgramDef, input: FacePrintInput) {
   const W = READING_W, H = READING_H, M = 64
   const r = input.report
-  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H)
-  grain(ctx, 0, 0, W, H, 1200, 0.06)
+  paper(ctx, W, H)
+  if (!T.velvet) grain(ctx, 0, 0, W, H, 1200, 0.06)
   // 위 · 아래 굵은 띠(옛 책 판심)
-  ctx.fillStyle = '#3b2a1c'; ctx.fillRect(0, 0, W, 18); ctx.fillRect(0, H - 18, W, 18)
+  ctx.fillStyle = T.band; ctx.fillRect(0, 0, W, 18); ctx.fillRect(0, H - 18, W, 18)
   // 제목
-  ctx.textAlign = 'left'; ctx.fillStyle = RED; ctx.font = `64px ${HANJA}`; ctx.fillText('相圖', M, 108)
-  ctx.fillStyle = INK; ctx.font = `34px ${MYEONGJO}`; ctx.fillText(r.hero.title, M + 160, 92)
-  ctx.fillStyle = MUTE; ctx.font = `20px ${SANS}`; ctx.fillText(`얼굴 ${r.measured}곳을 재어 그린 관상 그림 · ${r.shape.zi}字面 ${r.shape.wx}形`, M + 162, 124)
+  ctx.textAlign = 'left'; ctx.fillStyle = T.red; ctx.font = `64px ${HANJA}`; ctx.fillText('相圖', M, 108)
+  ctx.fillStyle = T.ink; ctx.font = `34px ${MYEONGJO}`; ctx.fillText(r.hero.title, M + 160, 92)
+  ctx.fillStyle = T.mute; ctx.font = `20px ${SANS}`; ctx.fillText(`얼굴 ${r.measured}곳을 재어 그린 관상 그림 · ${r.shape.zi}字面 ${r.shape.wx}形`, M + 162, 124)
   rule(ctx, M, 150, W - M * 2)
 
   const footH = footer(ctx, program.id, r, M, H - 44, W - M * 2, false)
@@ -262,7 +320,7 @@ function chartSheet(ctx: Ctx, program: ProgramDef, input: FacePrintInput) {
   const tctx = tone.getContext('2d', { willReadFrequently: true })!
   tctx.drawImage(input.photo, 0, 0)
   sepia(tctx, 0, 0, iw, ih)
-  drawFaceChart(ctx, input.chart, M, chartTop, W - M * 2, chartH, { ink: INK, red: RED, label: SANS, hanja: HANJA, report: r, gutterL: 170, gutterR: 110, pad: 0.1, photo: { image: tone, scale: input.photoScale, alpha: 0.5 } })
+  drawFaceChart(ctx, input.chart, M, chartTop, W - M * 2, chartH, { ink: T.ink, red: T.red, label: SANS, hanja: HANJA, report: r, gutterL: 170, gutterR: 110, pad: 0.1, photo: { image: tone, scale: input.photoScale, alpha: 0.5 } })
   tone.width = tone.height = 0
 
   let y = chartTop + chartH + 14
@@ -271,7 +329,9 @@ function chartSheet(ctx: Ctx, program: ProgramDef, input: FacePrintInput) {
   footer(ctx, program.id, r, M, H - 44, W - M * 2, true)
 }
 
-export function renderFacePrint(program: ProgramDef, design: 0 | 1, input: FacePrintInput): string {
+/** design 0 = 초상 감정서, 1 = 상도. theme 'redfilm' 은 JIMFFLEX 레드필름 색(기본 한지) */
+export function renderFacePrint(program: ProgramDef, design: 0 | 1, input: FacePrintInput, theme: 'hanji' | 'redfilm' = 'hanji'): string {
+  T = theme === 'redfilm' ? REDFILM : HANJI
   const canvas = document.createElement('canvas')
   canvas.width = READING_W
   canvas.height = READING_H

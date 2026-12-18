@@ -27,6 +27,14 @@ export interface BoothShell {
   checkPin?(pin: string): Promise<{ known: boolean; ok: boolean; waitSec?: number }>
   /** 화면 배율 (1 = 100%) — 모니터 크기에 맞춰 매장에서 고른다. exe 옆 config.json 에 저장 */
   setZoom(factor: number): Promise<{ ok: boolean; zoomFactor: number }>
+  /** 짐플렉스 전용 앱(모니터 두 대)에만 — 무대 화면과 터치 화면의 모니터를 서로 바꾼다(기기에 저장) */
+  swapScreens?(): Promise<{ ok: boolean; screens: number }>
+  /** 짐플렉스 — 운영자 화면을 연 동안 무대 창을 터치 모니터로 잠깐 옮긴다(false 면 제자리, 저장 안 함) */
+  stageOnTouch?(on: boolean): Promise<{ ok: boolean }>
+  /** 짐플렉스 데스크 PC 에만 — 매장망에서 방송이 들린 부스(tools/booth-app/app/gallery-server.js) */
+  deskBooths?(): Promise<{ name: string; host: string; port: number; seen: number }[]>
+  /** 들린 부스가 없으면 같은 망을 한 바퀴 물어 찾는다(몇 초) */
+  deskFind?(scan?: boolean): Promise<{ name: string; host: string; port: number; seen: number }[]>
 }
 
 export function getBoothShell(): BoothShell | null {

@@ -1,6 +1,7 @@
 // 「JIMFFLEX」 AI 시상식 — 시즌 · AI 의상 지시문 · AI 수상 부문 · 한 줄 심사평(화면 · 서버 공용, React 없음).
 // 근거: B2B PJ-2612-16 「제천국제음악영화제_홍보부스_설치·운영계획(안).pdf」(2026-12-09) 07 AI 콘텐츠와 결과물
-//   · 12. 23. ~ 12. 31. 크리스마스 시상식 — 크리스마스 의상(레드 · 그린 벨벳 드레스 · 벨벳 턱시도) · 사진 띠 「크리스마스 영화제」
+//   · 12. 23. ~ 12. 31. 겨울 시상식 — 겨울 정장(벨벳 · 새틴 드레스 · 턱시도) · 사진 띠 「JIMFF 겨울 영화제」
+//     (운영계획엔 「크리스마스」였으나 2026-12-18 사용자: 「크리스마스로 특정하지 마」 — 값 이름 xmas 만 예전 설정 호환으로 남긴다)
 //   · 1. 1. ~ 1. 30. 신년 시상식 — 신년 의상(모던 한복 드레스 · 금 자수 턱시도) · 사진 띠 「2027 정미년」
 //   · AI 시상식 의상 — 처음엔 옷만 바꿨으나 12/12 사용자 지시: 「개떡같이 찍어도 찰떡같이」 — 어디서 찍었든 포토존 레드카펫 위 정식 사진처럼
 //     (얼굴 · 사람 수 · 손동작만 지키고 배경은 포토존 판으로 · 전신 · 시상식 의상 · 어린이는 어린이 옷). 견본: 예상도/AI의상_견본
@@ -28,9 +29,9 @@ export function isAiModel(v: unknown): v is JimffAiModel {
 
 export const SEASONS: Record<JimffSeason, { label: string; band: string; outfit: string }> = {
   xmas: {
-    label: '크리스마스 시상식',
-    band: '크리스마스 영화제',
-    outfit: 'glamorous Christmas awards-ceremony red-carpet attire: women in floor-length red or deep green velvet evening gowns, men in velvet tuxedos (burgundy, deep green or black) with bow ties',
+    label: '겨울 시상식',
+    band: 'JIMFF 겨울 영화제',
+    outfit: 'glamorous winter awards-ceremony red-carpet attire: women in floor-length velvet or satin evening gowns in deep jewel tones (burgundy, navy, emerald or black), men in classic black or midnight-blue tuxedos with bow ties — no holiday or Christmas motifs',
   },
   newyear: {
     label: '신년 시상식',
@@ -41,7 +42,7 @@ export const SEASONS: Record<JimffSeason, { label: string; band: string; outfit:
 
 const KST = 9 * 3600_000
 
-/** 날짜로 고른 시즌 — 2027-01-01(한국 시간)부터 신년, 그 전은 크리스마스 */
+/** 날짜로 고른 시즌 — 2027-01-01(한국 시간)부터 신년, 그 전은 겨울(xmas — 이름만 예전 그대로) */
 export function seasonOn(ts: number, setting: JimffSeasonSetting = 'auto'): JimffSeason {
   if (setting !== 'auto') return setting
   return new Date(ts + KST).toISOString().slice(0, 10) >= '2027-01-01' ? 'newyear' : 'xmas'

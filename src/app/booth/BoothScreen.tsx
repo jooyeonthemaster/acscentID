@@ -28,6 +28,20 @@ const Jimff = dynamic(() => import('./jimff/JimffApp').then(m => m.JimffApp), {
   ssr: false,
   loading: () => <div style={{ position: 'fixed', inset: 0, background: '#141110' }} aria-busy="true" />,
 })
+/** 짐플렉스 두 화면판의 터치 화면(2026-12-18) — 무대에 오르기 전에 프로그램 고르기. 무대 화면(Jimff)과 같은 컴퓨터의 다른 모니터에 뜬다 */
+const JimffTouch = dynamic(() => import('./jimff/JimffTouch').then(m => m.JimffTouch), {
+  ssr: false,
+  loading: () => <div style={{ position: 'fixed', inset: 0, background: '#141110' }} aria-busy="true" />,
+})
+/** 짐플렉스 데스크(2026-12-18) — 부스와 다른 PC 에서 결과를 손님에게 보여 주고 다시 뽑는다(직원 · 손님 두 화면) */
+const JimffDeskStaff = dynamic(() => import('./jimff/JimffDesk').then(m => m.JimffDeskStaff), {
+  ssr: false,
+  loading: () => <div style={{ position: 'fixed', inset: 0, background: '#22040a' }} aria-busy="true" />,
+})
+const JimffDeskGuest = dynamic(() => import('./jimff/JimffDesk').then(m => m.JimffDeskGuest), {
+  ssr: false,
+  loading: () => <div style={{ position: 'fixed', inset: 0, background: '#8a0e19' }} aria-busy="true" />,
+})
 const Program = dynamic(() => import('./programs/ProgramApp').then(m => m.ProgramApp), {
   ssr: false,
   loading: () => <div style={{ position: 'fixed', inset: 0, background: '#111' }} aria-busy="true" />,
@@ -38,6 +52,10 @@ export function BoothScreen() {
   // 영업용 데모(?demo=1)는 주소의 모드로 — 기기 설정(화면 디자인·운영 모드)을 따르지 않는다.
   // 프로그램 모드면 프로그램 화면, 아니면 매장과 같은 맥 화면
   const query = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
+  if (query?.get('app') === 'jimff-desk') return query.get('screen') === 'staff' ? <JimffDeskStaff /> : <JimffDeskGuest />
+  if (query?.get('screen') === 'touch') return <JimffTouch demo={query.has(BOOTH_DEMO_PARAM)} />
+  // 짐플렉스 전용 앱(tools/booth-app/build-jimff.mjs) — 운영 모드와 상관없이 늘 짐플렉스 무대 화면
+  if (query?.get('app') === 'jimff') return <><Jimff demo={false} own /><BoothAdminLayer /></>
   if (query?.has(BOOTH_DEMO_PARAM)) {
     const mode = query.get('mode')
     if (isProgramId(mode)) return <Program id={mode} demo />

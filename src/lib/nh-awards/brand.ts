@@ -26,8 +26,12 @@ export const NH_BRAND: { booth: EventBrand; kiosk: EventBrand } = {
 export const NH_BOOTH_PROGRAMS = ['nh-face', 'nh-saju', 'nh-palm'] as const
 export const NH_KIOSK_EXPERIENCES = ['sommelier-nh'] as const
 
+/** 제천국제음악영화제 「JIMFFLEX」 두 화면판의 사주 · 관상 인화물(src/app/booth/jimff/jimff-reading.ts) — 맨 아래 한 줄 */
+const JIMFF_BRAND: EventBrand = { enabled: true, line: 'JIMFFLEX · 제천국제음악영화제 2026 WINTER', printLogo: null, receiptLogo: null }
+
 /** 그 프로그램 · 체험에 켜진 브랜드(없으면 null) */
 export function eventBrandFor(id: string): EventBrand | null {
+  if (id === 'jimff-face' || id === 'jimff-saju') return JIMFF_BRAND
   const brand = (NH_BOOTH_PROGRAMS as readonly string[]).includes(id) ? NH_BRAND.booth : (NH_KIOSK_EXPERIENCES as readonly string[]).includes(id) ? NH_BRAND.kiosk : null
   return brand?.enabled ? brand : null
 }

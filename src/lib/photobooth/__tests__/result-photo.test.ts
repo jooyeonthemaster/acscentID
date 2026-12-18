@@ -14,6 +14,8 @@ import {
   resultTokenExpiresAt,
   resultTokenFromUrl,
   resultTokenTtlHours,
+  resultPhotoPath,
+  RESULT_PHOTO_EVENT_UNTIL,
 } from '../result-photo'
 import { boothText } from '../../booth/i18n'
 
@@ -22,7 +24,25 @@ const NOW = Date.UTC(2026, 11, 7, 3, 0, 0)
 
 test('site 표시 → 보관 종류: 펀그라운드만 24시간', () => {
   assert.equal(resultRetentionForSite('funground'), 'day')
-  for (const site of [undefined, null, '', 'nh', 'FUNGROUND', 1, {}]) assert.equal(resultRetentionForSite(site), 'week')
+  assert.equal(resultRetentionForSite('jimff'), 'event')
+  for (const site of [undefined, null, '', 'nh', 'FUNGROUND', 'JIMFF', 1, {}]) assert.equal(resultRetentionForSite(site), 'week')
+})
+
+test('JIMFFLEX 토큰은 2027-03-01(한국 시간)이 끝날 때까지 · 그 뒤에 올리면 7일 · 따로 폴더', () => {
+  const ev = createResultToken(NOW, 'event')
+  assert.equal(ev.length, 29)
+  assert.equal(ev[8], 'j')
+  assert.ok(isResultToken(ev))
+  assert.equal(resultTokenCreatedAt(ev), NOW)
+  assert.ok(resultTokenExpiresAt(ev) >= RESULT_PHOTO_EVENT_UNTIL)
+  assert.ok(resultTokenExpiresAt(ev) - RESULT_PHOTO_EVENT_UNTIL < HOUR)
+  assert.equal(isResultExpired(ev, Date.parse('2027-03-01T23:00:00+09:00')), false)
+  assert.equal(isResultExpired(ev, Date.parse('2027-03-02T01:00:00+09:00')), true)
+  const late = createResultToken(Date.parse('2027-03-10T00:00:00+09:00'), 'event')
+  assert.equal(resultTokenTtlHours(late), RESULT_PHOTO_TTL_HOURS)
+  assert.match(resultPhotoPath(ev), /^photobooth\/results-event\//)
+  assert.match(resultPhotoPath(createResultToken(NOW)), /^photobooth\/results\//)
+  assert.equal(resultTokenFromUrl(`https://www.acscent.co.kr/booth/photo/${ev}?plain=1`), ev)
 })
 
 test('펀그라운드 토큰은 24시간, 기본 토큰은 7일', () => {

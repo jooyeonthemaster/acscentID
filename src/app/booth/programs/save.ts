@@ -34,10 +34,11 @@ export function photoKeepLabel(): string {
 }
 
 /** 사진(JPEG data URL) 올리기 → 폰 저장 페이지. 펀그라운드 화면이면 site 표시를 붙여 24시간 보관으로 */
-export async function savePhoto(ticket: string, jpeg: string): Promise<SavedLink> {
+/** site: 'jimff' — JIMFFLEX 부스 결과는 행사 끝나고 30일 보관(result-photo.ts). 없으면 펀그라운드 화면만 표시 */
+export async function savePhoto(ticket: string, jpeg: string, site?: 'jimff'): Promise<SavedLink> {
   const res = await fetch('/api/photobooth/result', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ticket, imageBase64: jpeg, ...(isFungroundSite() ? { site: FUNGROUND_SITE } : {}) }),
+    body: JSON.stringify({ ticket, imageBase64: jpeg, ...(site ? { site } : isFungroundSite() ? { site: FUNGROUND_SITE } : {}) }),
   })
   if (!res.ok) throw await readError(res, '사진을 올리지 못했어요.')
   const data = await res.json()

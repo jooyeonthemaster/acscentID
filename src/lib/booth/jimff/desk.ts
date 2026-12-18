@@ -1,0 +1,236 @@
+// 「JIMFFLEX 데스크」(2026-12-18) — 부스 PC 와 다른 PC 에서 손님 결과를 보여 주고 다시 뽑는다. 데스크도 모니터 두 대(직원 · 손님).
+//   부스 PC: 결과가 나오면 이 PC 안의 갤러리 서버(tools/booth-app/app/gallery-server.js, 127.0.0.1:17880)에 넣는다 → 날마다 1번부터 번호.
+//   데스크 PC: 매장망에서 부스를 찾아(UDP 방송 · 앱만) 연결 번호(4자리)로 목록 · 원판을 받는다. 직원 창 ↔ 손님 창은 같은 PC 라 BroadcastChannel.
+// 인터넷 · 운영 서버를 거치지 않는다.
+
+import { getBoothShell } from '@/lib/photobooth/booth-shell'
+import type { JimffProgram } from './link'
+
+export const GALLERY_PORT = 17880
+/** 부스 PC · 휴대폰 저장본 보관 — 행사(2027-01-30 마감) 끝나고 30일(2026-12-18 사용자 지시). 부스 앱 config galleryKeepUntil · result-photo.ts 와 같게 */
+export const KEEP_UNTIL_LABEL = '2027년 3월 1일'
+const LOCAL = `http://127.0.0.1:${GALLERY_PORT}`
+
+export interface DeskItem {
+  id: string
+  /** 그날 번호(1부터) */
+  no: number
+  day: string
+  program: JimffProgram | ''
+  label: string
+  at: number
+  /** 손님 휴대폰 저장 주소(QR) — 못 받았으면 null */
+  url: string | null
+  /** 부스가 데스크에 맡긴 인화 장수(인화하는 곳 = 안내데스크) — 없으면 맡기지 않음 */
+  ask?: number
+}
+
+export interface DeskBooth {
+  /** http://192.168.0.12:17880 */
+  origin: string
+  code: string
+  name?: string
+}
+
+/**
+ * 부스 PC — 결과를 이 PC 갤러리에 넣는다. 같은 id 로 다시 부르면 폰 주소만 고친다(원판도 같이 보내 두면 첫 넣기가 실패했어도 그때 들어간다).
+ * 결과: { no } · 'none' = 갤러리가 없음(브라우저 · 예전 앱 — 다시 보낼 것 없음) · 'failed' = 갤러리는 있는데 못 넣음(다시 보낸다)
+ */
+export async function deskAdd(entry: { id: string; program: JimffProgram; label: string; image?: string; url?: string | null; ask?: number }): Promise<{ no: number } | 'none' | 'failed'> {
+  let thumb: string | undefined
+  try { thumb = entry.image ? await shrinkJpeg(entry.image, 420) : undefined } catch { /* 작은 그림 없이 */ }
+  let res: Response
+  try {
+    res = await fetch(`${LOCAL}/gallery/add`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...entry, thumb }),
+      signal: AbortSignal.timeout(10000),
+    })
+  } catch {
+    return 'none'
+  }
+  try {
+    if (!res.ok) return 'failed'
+    const data = (await res.json()) as { no?: number }
+    return typeof data.no === 'number' ? { no: data.no } : 'failed'
+  } catch {
+    return 'failed'
+  }
+}
+
+/** 부스 PC 운영자 창 — 데스크에 알려 줄 이 PC 주소 · 연결 번호 */
+export interface DeskHello { code: string; port: number; addresses: string[]; count: number; freeMb: number | null; error: string | null }
+export async function deskHello(): Promise<DeskHello | null> {
+  try {
+    const res = await fetch(`${LOCAL}/gallery/hello`, { signal: AbortSignal.timeout(2500) })
+    const data = (await res.json()) as Partial<DeskHello>
+    return data.code ? { code: data.code, port: data.port ?? GALLERY_PORT, addresses: data.addresses ?? [], count: data.count ?? 0, freeMb: data.freeMb ?? null, error: data.error ?? null } : null
+  } catch {
+    return null
+  }
+}
+
+/** 「192.168.0.12」 · 「192.168.0.12:17880」 · 「http://…」 → http://host:port */
+export function boothOrigin(input: string): string | null {
+  const raw = input.trim()
+  if (!raw) return null
+  try {
+    const url = new URL(/^https?:\/\//.test(raw) ? raw : `http://${raw}`)
+    if (!url.port) url.port = String(GALLERY_PORT)
+    return url.origin
+  } catch {
+    return null
+  }
+}
+
+/** code: 번호가 다름 · lock: 여러 번 틀려 잠깐 막힘 · net: 닿지 않음 */
+export class DeskError extends Error {
+  constructor(message: string, readonly kind: 'code' | 'net' | 'lock') { super(message) }
+}
+export const WRONG_CODE = '부스 번호가 달라요. 부스 운영자 화면의 금색 숫자 네 자리를 다시 확인해 주세요.'
+export const LOCKED = '번호를 여러 번 틀려 1분 동안 막혔어요. 1분 뒤 다시 넣어 주세요.'
+
+export interface DeskListing {
+  items: DeskItem[]
+  total: number
+  name: string
+  /** 부스 PC 의 시각 · 오늘 · 보낸 날 — 두 PC 시계가 달라도 부스 기준으로 「오늘」 */
+  now: number
+  today: string
+  day: string
+  /** 사진이 있는 날(새 날부터) */
+  days: { day: string; count: number }[]
+  /** 부스가 인화를 맡긴 것(최근 30분, 날짜와 상관없이) — 데스크가 받자마자 뽑는다 */
+  queue: DeskItem[]
+}
+
+/** 데스크 — 그날 목록(새것부터). day 를 안 주면 부스 PC 의 오늘 */
+export async function deskList(booth: DeskBooth, day?: string): Promise<DeskListing> {
+  let res: Response
+  try {
+    res = await fetch(`${booth.origin}/gallery/list?code=${encodeURIComponent(booth.code)}${day ? `&day=${day}` : ''}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+  } catch {
+    throw new DeskError('부스 PC 에 닿지 않아요. 같은 와이파이에 있는지, 부스 앱이 켜져 있는지 확인해 주세요.', 'net')
+  }
+  if (res.status === 403) throw new DeskError(WRONG_CODE, 'code')
+  if (res.status === 429) throw new DeskError(LOCKED, 'lock')
+  if (!res.ok) throw new DeskError(`부스 PC 가 답하지 않아요(${res.status}).`, 'net')
+  const data = (await res.json()) as Partial<DeskListing>
+  const now = data.now ?? Date.now()
+  const today = data.today ?? new Date(now).toLocaleDateString('sv-SE')
+  return { items: data.items ?? [], total: data.total ?? 0, name: data.name ?? '', now, today, day: data.day ?? today, days: data.days ?? [], queue: data.queue ?? [] }
+}
+
+/**
+ * 연결 번호 네 자리만으로 부스를 찾는다 — 앱이면 매장망에서 찾은 부스(방송 · 한 바퀴)마다, 브라우저면 이 PC · 이 주소의 PC 에 그 번호로 물어본다.
+ * 번호가 맞는 첫 부스. 못 찾으면 DeskError(net: 부스가 없음 · code: 부스는 있는데 번호가 다름)
+ */
+export async function findBoothByCode(code: string): Promise<DeskBooth & { name: string }> {
+  const shell = getBoothShell()
+  const tried = new Set<string>()
+  let wrong = false, locked = false
+  const tryHosts = async (hosts: string[]) => {
+    for (const host of hosts) {
+      if (tried.has(host)) continue
+      tried.add(host)
+      const booth = { origin: `http://${host}`, code }
+      try {
+        const got = await deskList(booth)
+        return { ...booth, name: got.name }
+      } catch (e) {
+        if (e instanceof DeskError && e.kind === 'code') wrong = true
+        if (e instanceof DeskError && e.kind === 'lock') locked = true
+      }
+    }
+    return null
+  }
+  const first: string[] = []
+  if (shell?.deskFind) for (const b of await shell.deskFind().catch(() => [])) first.push(`${b.host}:${b.port}`)
+  first.push(`127.0.0.1:${GALLERY_PORT}`)
+  if (typeof window !== 'undefined' && window.location.hostname && window.location.hostname !== 'localhost') first.push(`${window.location.hostname}:${GALLERY_PORT}`)
+  const hit = await tryHosts(first)
+  if (hit) return hit
+  // 들린 부스(방송) 중에 번호 맞는 곳이 없으면 — 같은 망을 한 바퀴 더 물어본다(다른 부스만 방송이 들릴 때, 점검 C-7)
+  if (shell?.deskFind) {
+    const more = await shell.deskFind(true).catch(() => [])
+    const again = await tryHosts(more.map((b) => `${b.host}:${b.port}`))
+    if (again) return again
+  }
+  throw locked
+    ? new DeskError(LOCKED, 'lock')
+    : wrong
+      ? new DeskError(WRONG_CODE, 'code')
+      : new DeskError('부스를 찾지 못했어요. 부스 앱이 켜져 있는지, 두 PC 가 같은 와이파이에 있는지(무선 격리가 꺼져 있는지) 확인해 주세요.', 'net')
+}
+
+export const deskFileUrl = (booth: DeskBooth, id: string, kind: 'file' | 'thumb' = 'file') => `${booth.origin}/gallery/${kind}/${encodeURIComponent(id)}?code=${encodeURIComponent(booth.code)}`
+
+/** 목록용 작은 그림 — 긴 변 size px. 원판(1800px)을 수십 장 띄우면 데스크 화면이 무거워진다 */
+function shrinkJpeg(src: string, size: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => {
+      const k = size / Math.max(img.naturalWidth, img.naturalHeight)
+      const c = document.createElement('canvas')
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k)
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+      resolve(c.toDataURL('image/jpeg', 0.82))
+    }
+    img.onerror = () => reject(new Error('thumb'))
+    img.src = src
+  })
+}
+
+/** 인화용 — 원판을 data URL 로 */
+export async function deskFileData(booth: DeskBooth, id: string): Promise<string> {
+  let res: Response
+  try {
+    res = await fetch(deskFileUrl(booth, id), { signal: AbortSignal.timeout(15000) })
+  } catch {
+    throw new Error('부스 PC 에서 사진을 받지 못했어요. 부스 연결을 확인해 주세요.')
+  }
+  if (!res.ok) throw new Error(res.status === 404 ? '부스 PC 에 이 사진이 없어요(보관 기간이 지나 지워졌을 수 있어요).' : '부스 PC 에서 사진을 받지 못했어요.')
+  const blob = await res.blob()
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(new Error('원판을 읽지 못했어요.'))
+    reader.readAsDataURL(blob)
+  })
+}
+
+// ── 데스크 PC 안의 두 창(직원 → 손님)
+
+/** 손님 화면에 보일 것 — idle: 오늘 사진이 지나가는 대기 · show: 고른 한 장 */
+export type GuestView =
+  | { t: 'idle' }
+  | { t: 'show'; item: DeskItem; src: string; qr: string | null; printing: number }
+
+export type DeskMessage =
+  | { t: 'view'; view: GuestView; recent: string[] }
+  | { t: 'hello' }
+
+const CHANNEL = 'jimff-desk'
+export function openDeskChannel(onMessage: (m: DeskMessage) => void): { post: (m: DeskMessage) => void; close: () => void } {
+  if (typeof BroadcastChannel === 'undefined') return { post: () => {}, close: () => {} }
+  const ch = new BroadcastChannel(CHANNEL)
+  ch.onmessage = (e: MessageEvent<DeskMessage>) => onMessage(e.data)
+  return { post: (m) => ch.postMessage(m), close: () => ch.close() }
+}
+
+const BOOTH_KEY = 'jimff-desk-booth'
+export function readDeskBooth(): DeskBooth | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(BOOTH_KEY) ?? 'null') as DeskBooth | null
+    return v?.origin && v.code ? v : null
+  } catch {
+    return null
+  }
+}
+export function writeDeskBooth(b: DeskBooth | null) {
+  try {
+    if (b) localStorage.setItem(BOOTH_KEY, JSON.stringify(b))
+    else localStorage.removeItem(BOOTH_KEY)
+  } catch { /* 사생활 보호 창 */ }
+}

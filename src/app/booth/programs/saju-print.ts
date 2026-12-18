@@ -11,6 +11,9 @@
 
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
 import { READING_NOTICE } from '@/lib/booth/programs/reading'
+
+/** 짐플렉스 사주 카드 맨 아래 — 생년월일로 푼 재미 이야기, 생일은 저장하지 않는다 */
+const SAJU_NOTICE_REDFILM = '생년월일로 재미 삼아 풀어 본 새해 이야기예요 · 앞날을 판정하지 않고, 생년월일은 저장하지 않아요'
 import { ELEMENT_HANJA, GAN, GAN_ELEMENT, GAN_HANJA, JI, JI_ELEMENT, JI_HANJA, principalStemOf, sipseongOf, type Element, type Gan } from '@/lib/saju'
 import { eventBrandFor } from '@/lib/nh-awards/brand'
 import type { ReadingPrintInput } from './reading-print'
@@ -129,11 +132,18 @@ interface Theme {
   seal: { bg: string; ink: string }
   /** 종이 결(밝은 면만) */
   grain: boolean
+  /** 붉은 벨벳 바탕(JIMFFLEX 레드필름) — 오른쪽 면이 가운데 밝은 빨강 → 가장자리 와인, 고운 점 */
+  velvet?: boolean
 }
 
 const NIGHT: Theme = {
   name: 'night', paper: '#0e0e10', ink: '#f6efdd', body: '#e4dfd2', mute: '#a29e95', line: '#34333a', accent: '#e8c35a',
   band: 'rgba(10,10,12,0.84)', bandInk: '#f5e3b0', bandEdge: '#e8c35a', seal: { bg: '#b3261e', ink: '#fff4dc' }, grain: false,
+}
+/** 와인 — JIMFFLEX 레드필름(2026-12-18 행사 디자인물 v3). 짙은 와인 바탕 · 크림 글 · 금색 */
+const WINE: Theme = {
+  name: 'wine', paper: '#8a0e19', ink: '#f8efdd', body: '#f3e7d2', mute: '#e2c3ab', line: 'rgba(239,193,99,0.45)', accent: '#efc163',
+  band: 'rgba(77,7,16,0.86)', bandInk: '#f8efdd', bandEdge: '#efc163', seal: { bg: '#efc163', ink: '#5a0710' }, grain: false, velvet: true,
 }
 const HANJI: Theme = {
   name: 'hanji', paper: '#f4efe3', ink: '#1b1a17', body: '#3d3a33', mute: '#857e70', line: '#d6cdb9', accent: '#a3241b',
@@ -162,7 +172,8 @@ function leftFace(ctx: Ctx, program: ProgramDef, input: SajuPrintInput, t: Theme
   cover(ctx, input.photo, input.portrait ? null : input.focus, 0, 0, HALF, SAJU_H)
   // 위 · 아래 살짝 어둡게(글씨가 얹히는 자리)
   const top = ctx.createLinearGradient(0, 0, 0, 220)
-  top.addColorStop(0, 'rgba(8,10,24,0.55)'); top.addColorStop(1, 'rgba(8,10,24,0)')
+  const shade = t.velvet ? '60,4,12' : '8,10,24'
+  top.addColorStop(0, `rgba(${shade},0.55)`); top.addColorStop(1, `rgba(${shade},0)`)
   ctx.fillStyle = top; ctx.fillRect(0, 0, HALF, 220)
 
   // 왼쪽 위 — 워드마크 · 해
@@ -195,6 +206,14 @@ function leftFace(ctx: Ctx, program: ProgramDef, input: SajuPrintInput, t: Theme
 function rightFace(ctx: Ctx, program: ProgramDef, input: SajuPrintInput, t: Theme) {
   const x0 = HALF, pad = 64, x = x0 + pad, w = HALF - pad * 2
   ctx.fillStyle = t.paper; ctx.fillRect(x0, 0, HALF, SAJU_H)
+  if (t.velvet) {
+    const g = ctx.createRadialGradient(x0 + HALF / 2, SAJU_H * 0.45, 0, x0 + HALF / 2, SAJU_H * 0.45, HALF * 0.95)
+    ;[['#c61c2a', 0], ['#ad1522', 0.4], ['#860d18', 0.75], ['#5b0811', 1]].forEach(([c, at]) => g.addColorStop(at as number, c as string))
+    ctx.fillStyle = g; ctx.fillRect(x0, 0, HALF, SAJU_H)
+    for (let i = 0; i < 4000; i++) { ctx.fillStyle = Math.random() < 0.5 ? `rgba(30,0,4,${Math.random() * 0.18})` : `rgba(255,236,214,${Math.random() * 0.1})`; ctx.fillRect(x0 + Math.random() * HALF, Math.random() * SAJU_H, 2, 2) }
+    // 금색 가는 테두리(이용방법 입간판처럼)
+    ctx.strokeStyle = 'rgba(239,193,99,0.55)'; ctx.lineWidth = 2; ctx.strokeRect(x0 + 22, 22, HALF - 44, SAJU_H - 44)
+  }
   if (t.grain) for (let i = 0; i < 500; i++) { ctx.fillStyle = `rgba(90,80,60,${Math.random() * 0.04})`; ctx.fillRect(x0 + Math.random() * HALF, Math.random() * SAJU_H, 2, 2) }
   // 접는 자리 표시(위 · 아래 짧은 눈금)
   ctx.fillStyle = t.line; ctx.fillRect(x0, 0, 2, 26); ctx.fillRect(x0, SAJU_H - 26, 2, 26)
@@ -222,7 +241,7 @@ function rightFace(ctx: Ctx, program: ProgramDef, input: SajuPrintInput, t: Them
     data.cols.forEach((col, i) => {
       const cx = x + i * (cw + gap) + cw / 2
       ctx.textAlign = 'center'
-      ctx.fillStyle = t.mute; ctx.font = `500 19px ${BODY}`; ctx.fillText(col.label, cx, y + 20)
+      ctx.fillStyle = t.mute; ctx.font = `500 ${t.velvet ? 23 : 19}px ${BODY}`; ctx.fillText(col.label, cx, y + 20)
       ctx.fillStyle = t.ink; ctx.font = head(24); ctx.fillText(col.gan?.sipseong ?? '', cx, y + 48)
       const g = [col.gan, col.ji]
       g.forEach((glyph, k) => {
@@ -257,9 +276,11 @@ function rightFace(ctx: Ctx, program: ProgramDef, input: SajuPrintInput, t: Them
   // 아래부터 — 안내 · 브랜드
   const brand = eventBrandFor(program.id)
   const logo = brand?.printLogo ? logoCache.get(brand.printLogo) : null
-  ctx.font = `400 18px ${BODY}`
-  const notice = wrap(ctx, READING_NOTICE, w)
-  const footH = 18 + notice.length * 26 + (brand?.line ? 30 : 0) + (logo ? 60 : 0)
+  // 레드필름(짐플렉스) — 사주 카드에 맞는 문장으로, 크게(예전엔 공용 문장이라 「얼굴 생김새 · 손금」 이야기가 나왔다, 2026-12-18 점검 D-3)
+  const noteSize = t.velvet ? 22 : 18, noteLine = t.velvet ? 30 : 26
+  ctx.font = `400 ${noteSize}px ${BODY}`
+  const notice = wrap(ctx, t.velvet ? SAJU_NOTICE_REDFILM : READING_NOTICE, w)
+  const footH = 18 + notice.length * noteLine + (brand?.line ? 30 : 0) + (logo ? 60 : 0)
   const bottom = SAJU_H - 44 - footH
 
   // 제목 + 단락 셋 + 행운 + 덕담 — 자리에 맞게 본문 크기를 줄인다
@@ -312,8 +333,8 @@ function rightFace(ctx: Ctx, program: ProgramDef, input: SajuPrintInput, t: Them
   ctx.textAlign = 'left'
   if (logo) { const lh = 48, lw = Math.min(300, (logo.naturalWidth / logo.naturalHeight) * lh); ctx.drawImage(logo, x, fy, lw, lh); fy += lh + 12 }
   if (brand?.line) { ctx.fillStyle = t.ink; ctx.font = head(22); ctx.fillText(brand.line, x, fy + 20); fy += 30 }
-  ctx.fillStyle = t.mute; ctx.font = `400 18px ${BODY}`
-  notice.forEach((l, i) => ctx.fillText(l, x, fy + 18 + i * 26))
+  ctx.fillStyle = t.velvet ? t.ink : t.mute; ctx.font = `400 ${noteSize}px ${BODY}`
+  notice.forEach((l, i) => ctx.fillText(l, x, fy + 18 + i * noteLine))
 }
 
 function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
@@ -322,13 +343,13 @@ function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: numb
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath()
 }
 
-/** design 0 = 밤하늘, 1 = 한지 */
-export function renderSajuPrint(program: ProgramDef, design: 0 | 1, input: SajuPrintInput): string {
+/** design 0 = 밤하늘, 1 = 한지, 2 = 와인(JIMFFLEX) */
+export function renderSajuPrint(program: ProgramDef, design: 0 | 1 | 2, input: SajuPrintInput): string {
   const canvas = document.createElement('canvas')
   canvas.width = SAJU_W
   canvas.height = SAJU_H
   const ctx = canvas.getContext('2d')!
-  const t = design === 0 ? NIGHT : HANJI
+  const t = design === 0 ? NIGHT : design === 2 ? WINE : HANJI
   leftFace(ctx, program, input, t)
   rightFace(ctx, program, input, t)
   const out = canvas.toDataURL('image/jpeg', 0.92)

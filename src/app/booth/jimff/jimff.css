@@ -1,9 +1,9 @@
 /* 「JIMFFLEX」 포토부스 — 43″ 가로 모니터(1920×1080 기준, 화면에 맞춰 키우고 줄인다). 3m 떨어져서 읽힌다.
-   아주 어두운 월넛 벽 · 흰 글씨 · 깊은 빨강 하나 · 1px 선. 커튼 · 금테 · 전구 · 필름 장식 · 그라데이션 없음. 그림자는 벽에 걸린 것(전광판 · 사진)에만.
-   디자인 C 「크레딧」(2026-12-12 시안 넷 중 사용자 선택 — design-review/jimff-cinema-20261212/mockups):
-   한글 검은고딕 · 도현(원래 원티드 산스) · 작은 영문 Cormorant 이탤릭 · 뒤에 아주 옅은 Bodoni 윤곽 글자 JIMFFLEX · 왼쪽 세로 크레딧 한 줄.
-   2026-12-13 플랩 전광판(로고 시안 05 상영시간표 · Flap.tsx) — 모든 화면이 왼쪽 사진(130~) · 오른쪽 전광판 칸(760~1824). 윤곽 글자는 전광판으로 바뀌어 뺐다. 빨강은 로고 #d81f2e.
-   자리는 B2B 화면초안(1_화면흐름_4장.png · 2_촬영화면.png)을 1920 으로 옮긴 값. */
+   2026-12-18 레드필름 통일세트(B2B PJ-2612-16 · 05_디자인출력물_최종_v3 — 백월 · 이용방법 · TV 아래 합판)로 갈아엎었다(사용자 지시 「이 디자인을 반영해서 싹 갈아엎어」).
+   붉은 벨벳(가운데 밝은 빨강 → 가장자리 와인) + 종이 질감 · 양옆 커튼 기둥 · 위 전구 장식 띠와 눈송이 깃발 · 금빛 불꽃(백월에서 오린 그림 public/assets/booth-programs/jimff/redfilm).
+   큰 글자 = 크림 종이 면 + 짙은 빨강 입체 + 가는 크림 테두리(Flap.tsx). 영문 큰 글 몬세라트 800 · 한글 큰 글 검은고딕 · 작은 영문 Cinzel 금색 · 작은 한글 도현.
+   강조색은 금색 하나(--jc-red 이름은 그대로 두고 값만 금색). 장식은 .jc-decor(무대 바깥 틀), 내용은 .jc-body 에 넣어 장식 안쪽으로 줄여 앉힌다.
+   자리(left 130 · 760 등)는 예전 화면 그대로 — .jc-body 가 통째로 0.9 배로 줄어 커튼 · 장식 띠 안에 들어간다. */
 
 @font-face {
   font-family: 'JIMFF Pretendard';
@@ -11,28 +11,37 @@
   font-weight: 100 900;
   font-display: block;
 }
-/* 손님 화면 한글(2026-12-13 사용자 지시 — 전광판에 맞춘 글꼴): 큰 글 = 검은고딕(JIMFF Sign), 포즈 판 · 작은 안내 = 도현(JIMFF Text — 검은고딕은 획이 촘촘해 가운데 틈과 겹치면 안 읽힌다). 없는 글자와 운영자 화면은 원티드 산스.
+/* 손님 화면 한글: 큰 글 = 검은고딕(JIMFF Sign), 작은 안내 = 도현(JIMFF Text). 없는 글자와 운영자 화면은 원티드 산스.
    인화본(캔버스)은 그대로 JIMFF Pretendard. 한 굵기짜리 글꼴이라 weight 를 넓게 적어 가짜 굵기를 막는다 */
 @font-face { font-family: 'JIMFF Sign'; src: url('/fonts/black-han-sans/BlackHanSans-Regular.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
 @font-face { font-family: 'JIMFF Text'; src: url('/fonts/do-hyeon/DoHyeon-Regular.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
 @font-face { font-family: 'JIMFF Wanted'; src: url('/fonts/wanted-sans/WantedSansVariable.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
 @font-face { font-family: 'JIMFF Cormorant'; src: url('/fonts/cormorant-garamond/CormorantGaramond-italic-latin.woff2') format('woff2'); font-weight: 300 700; font-style: italic; font-display: block; }
-@font-face { font-family: 'JIMFF Flap'; src: url('/fonts/archivo/ArchivoCondensedBlack-flap.woff2') format('woff2'); font-weight: 900; font-display: block; }
+/* 레드필름 — 큰 영문(백월 JIMFFLEX · NOW SHOWING 과 같은 굵은 기하 글꼴) · 작은 금색 영문. 둘 다 OFL */
+@font-face { font-family: 'JIMFF Display'; src: url('/fonts/montserrat/Montserrat-800-latin.woff2') format('woff2'); font-weight: 100 900; font-display: block; unicode-range: U+0000-00FF, U+2013-2014, U+2018-201D; }
+@font-face { font-family: 'JIMFF Cinzel'; src: url('/fonts/cinzel/Cinzel-latin.woff2') format('woff2'); font-weight: 400 900; font-display: block; }
 
 .jc {
-  --jc-bg: #141110;
-  --jc-ink: #f3eee6;
-  --jc-red: #d81f2e;
-  --jc-mute: rgba(243, 238, 230, 0.56);
-  --jc-faint: rgba(243, 238, 230, 0.18);
+  --jc-bg: #4d0710;
+  --jc-ink: #f8efdd;
+  --jc-red: #efc163; /* 강조 = 금색(이름만 예전 그대로) */
+  --jc-gold: #efc163;
+  --jc-deep: #6a0a14;
+  --jc-mute: rgba(248, 239, 221, 0.72);
+  --jc-faint: rgba(248, 239, 221, 0.28);
+  --jc-goldline: rgba(239, 193, 99, 0.72);
   position: fixed;
   inset: 0;
   overflow: hidden;
-  /* 아주 어두운 월넛 벽(2026-12-13 사용자 지시) — 전광판 · 사진이 이 벽에 걸려 있다. 못 받으면 단색 */
-  background: var(--jc-bg) url('/assets/booth-programs/jimff/wall.webp') center / cover;
-  --jc-hang: 0 2px 3px rgba(0, 0, 0, 0.7), 0 14px 22px rgba(0, 0, 0, 0.55), 0 34px 70px rgba(0, 0, 0, 0.5);
+  /* 붉은 벨벳 — 가운데가 밝고 가장자리가 와인으로 가라앉는다 */
+  background: radial-gradient(ellipse 72% 78% at 50% 46%, #c61c2a 0%, #ad1522 38%, #860d18 70%, #5b0811 100%) #8a0e19;
+  --jc-hang: 0 2px 3px rgba(38, 0, 6, 0.55), 0 16px 26px rgba(38, 0, 6, 0.45), 0 36px 70px rgba(38, 0, 6, 0.4);
+  /* 한글 큰 글 입체 — 백월 「지금 상영 중」처럼 짙은 빨강이 오른쪽 아래로 */
+  --jc-3d: 0.018em 0.028em 0 var(--jc-deep), 0.034em 0.052em 0 var(--jc-deep), 0.05em 0.075em 0 var(--jc-deep), 0.06em 0.092em 0 rgba(248, 239, 221, 0.55), 0.07em 0.11em 0.08em rgba(38, 0, 6, 0.45);
   color: var(--jc-ink);
   --jc-sign: 'JIMFF Sign', 'JIMFF Wanted', sans-serif;
+  --jc-display: 'JIMFF Display', 'JIMFF Sign', 'JIMFF Wanted', sans-serif;
+  --jc-latin: 'JIMFF Cinzel', 'JIMFF Cormorant', serif;
   font-family: 'JIMFF Text', 'JIMFF Wanted', 'JIMFF Pretendard', sans-serif;
   font-feature-settings: 'tnum';
   -webkit-font-smoothing: antialiased;
@@ -40,7 +49,12 @@
   -webkit-user-select: none;
   cursor: none;
 }
+/* 종이 질감 — 화면 전체에 고운 점 */
+.jc::before { content: ''; position: absolute; inset: 0; background: url('/assets/booth-programs/jimff/redfilm/grain.png'); opacity: 0.7; pointer-events: none; }
 .jc *, .jc *::before, .jc *::after { box-sizing: border-box; }
+/* 줄바꿈 — 한글은 낱말 단위로만 꺾고(keep-all), 여러 줄이면 줄 길이를 고르게(balance). 아주 긴 덩어리만 어쩔 수 없이 자른다 */
+.jc { word-break: keep-all; overflow-wrap: break-word; }
+.jc :where(p, h1, h2, small, figcaption, button, li) { text-wrap: balance; }
 .jc :where(p, h1, h2, ul, ol, figure) { margin: 0; padding: 0; }
 .jc :where(ul, ol) { list-style: none; }
 /* :where — 아래 단추 클래스(.jc-btn 등)의 글자 크기를 덮지 않게 */
@@ -55,85 +69,104 @@
   transform: translate(-50%, -50%) scale(var(--jc-scale, 1));
   transform-origin: center;
 }
+/* 내용 — 장식 띠(위 124) · 커튼(양옆 150) 안쪽으로 통째로 줄여 앉힌다 */
+.jc-body { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: translateY(98px) scale(0.9); transform-origin: 50% 0; }
 
-/* 왼쪽 위 이름 — 자간을 넓힌 작은 대문자(이 글자만) */
-.jc-brand {
-  position: absolute;
-  left: 96px;
-  top: 44px;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: 0.55em;
-  line-height: 1;
+/* ───────── 레드필름 장식(Flap.tsx RedFilm) — 내용 위에 얹히는 틀. 누르는 것을 막지 않는다 ───────── */
+.jc-decor { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.jc-decor > * { position: absolute; }
+.rf-curtain { top: 0; bottom: 0; width: var(--rf-curtain, 150px); background: url('/assets/booth-programs/jimff/redfilm/curtain-l.webp') right center / auto 100% no-repeat; }
+/* 안쪽 가장자리는 바탕으로 스며들게 */
+.rf-curtain[data-side='l'] { left: 0; -webkit-mask-image: linear-gradient(to right, #000 55%, transparent); mask-image: linear-gradient(to right, #000 55%, transparent); }
+.rf-curtain[data-side='r'] { right: 0; background-image: url('/assets/booth-programs/jimff/redfilm/curtain-r.webp'); background-position: left center; -webkit-mask-image: linear-gradient(to left, #000 55%, transparent); mask-image: linear-gradient(to left, #000 55%, transparent); }
+.rf-valance { left: 0; right: 0; top: 0; height: 124px; background: url('/assets/booth-programs/jimff/redfilm/valance.webp') center top / 1920px 124px repeat-x; filter: drop-shadow(0 10px 14px rgba(38, 0, 6, 0.45)); }
+/* 금빛 불꽃 — 천천히 숨 쉬듯 반짝인다 */
+.rf-burst { width: calc(var(--s) * 1px); aspect-ratio: 1; background: url('/assets/booth-programs/jimff/redfilm/burst-b.webp') center / contain no-repeat; mix-blend-mode: screen; transform: translate(-50%, -50%); animation: rf-twinkle 4.2s ease-in-out infinite alternate; }
+.rf-burst[data-b='a'] { background-image: url('/assets/booth-programs/jimff/redfilm/burst-a.webp'); }
+.rf-burst[data-b='c'] { background-image: url('/assets/booth-programs/jimff/redfilm/burst-c.webp'); }
+.rf-burst[data-b='d'] { background-image: url('/assets/booth-programs/jimff/redfilm/burst-d.webp'); }
+@keyframes rf-twinkle {
+  from { opacity: 0.45; transform: translate(-50%, -50%) scale(0.9) rotate(0deg); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1.04) rotate(8deg); }
 }
+/* 주관 로고 · 금색 가는 줄과 눈송이 · 작은 금색 영문 */
+.rf-host { display: block; height: 46px; width: auto; filter: drop-shadow(0 2px 3px rgba(38, 0, 6, 0.4)); }
+.rf-rule { display: flex; align-items: center; justify-content: center; gap: 18px; color: var(--jc-gold); font-size: 22px; line-height: 1; }
+.rf-rule::before, .rf-rule::after { content: ''; width: 160px; height: 1px; background: var(--jc-goldline); }
+.rf-latin { font-family: var(--jc-latin); font-weight: 600; text-transform: uppercase; letter-spacing: 0.2em; color: var(--jc-gold); font-variant-numeric: lining-nums; }
 
-/* ───────── 플랩 전광판 — 칸 하나가 기계 사진 한 장(Flap.tsx). 칸끼리 붙여 테두리가 한 틀로 이어진다 ───────── */
-.jc-board { display: grid; justify-content: center; width: max-content; margin-inline: auto; box-shadow: var(--jc-hang); }
+/* ───────── 큰 글자판(Flap.tsx) — 글자 하나 = 크림 종이 면 + 짙은 빨강 입체 + 가는 크림 테두리 ───────── */
+.jc-board { display: grid; justify-items: center; width: max-content; margin-inline: auto; }
+.jc-board-row { display: flex; justify-content: center; line-height: 1; }
 .jc-flap {
-  --flap-axis: 48.83%;
-  position: relative;
-  display: block;
-  width: calc(var(--flap-h) * 0.802);
-  height: var(--flap-h);
+  display: inline-block;
+  margin: 0 0.012em;
+  font-family: var(--jc-display);
+  font-weight: 800;
+  font-size: calc(var(--flap-h, 120px) * var(--g, 0.8));
+  line-height: 1.12;
+  letter-spacing: 0;
+  white-space: pre;
 }
-.jc-flap[data-wide] { --flap-axis: 50%; width: calc(var(--flap-h) * 4); }
-.jc-flap > * { position: absolute; left: 0; width: 100%; }
-/* 빈 판이 걸린 기계 사진 — 글자판을 다 받기 전에도 이 사진은 보인다 */
-.jc-flap > [data-base] { inset: 0; background: #101011 url('/assets/booth-programs/jimff/flap/ink-base.webp') center / 100% 100%; }
-.jc-flap[data-tone='red'] > [data-base] { background-image: url('/assets/booth-programs/jimff/flap/red-base.webp'); }
-.jc-flap[data-wide] > [data-base] { background-image: url('/assets/booth-programs/jimff/flap/wide-base.webp'); }
-.jc-flap[data-mirror] > [data-base] { transform: scaleX(-1); }
-/* 반쪽 넷 — 위 · 아래는 서 있는 판, front · back 은 넘어가는 앞 · 뒷장. 경첩 높이에서 갈라진다 */
-.jc-flap > canvas { display: block; }
-.jc-flap > [data-half='top'], .jc-flap > [data-half='front'] { top: 0; height: var(--flap-axis); transform-origin: 50% 100%; }
-.jc-flap > [data-half='bottom'], .jc-flap > [data-half='back'] { top: var(--flap-axis); height: calc(100% - var(--flap-axis)); transform-origin: 50% 0; }
-.jc-flap > [data-half='front'], .jc-flap > [data-half='back'] { visibility: hidden; backface-visibility: hidden; }
-/* 넘어가는 장이 드리우는 그림자 — 판 자리에만 */
-.jc-flap > [data-shade] { left: 3.7%; width: 92.5%; opacity: 0; }
-.jc-flap > [data-shade='top'] { top: 4.6%; height: 43.5%; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.85)); border-radius: calc(var(--flap-h) * 0.055) calc(var(--flap-h) * 0.055) 0 0; }
-.jc-flap > [data-shade='bottom'] { top: 49.6%; height: 41.6%; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.6) 55%, rgba(0, 0, 0, 0)); border-radius: 0 0 calc(var(--flap-h) * 0.055) calc(var(--flap-h) * 0.055); transform-origin: 50% 0; }
-.jc-flap[data-wide] > [data-shade] { left: 1.3%; width: 97.4%; }
-.jc-flap[data-wide] > [data-shade='top'] { top: 7.8%; height: 41%; }
-.jc-flap[data-wide] > [data-shade='bottom'] { top: 51.2%; height: 40.4%; }
-.jc-flap > [data-dim] { inset: 0; background: #000; pointer-events: none; }
-/* 왼쪽 위 작은 로고 */
-.jc-brand-flap { position: absolute; left: 130px; top: 24px; }
-/* 글 사이의 작은 숫자판 */
-.jc-flap-inline { --flap-h: 104px; display: inline-block; margin: 0 12px 0 10px; vertical-align: middle; }
-
-/* 왼쪽 세로 크레딧 */
-.jc-credit {
+.jc-flap[data-wide] { display: block; margin: 0; text-align: center; font-family: var(--jc-sign); font-weight: 400; word-spacing: -0.06em; }
+.jc-glyph { position: relative; display: inline-block; animation: jc-pop var(--pop-ms, 0.5s) cubic-bezier(0.2, 1.35, 0.45, 1) var(--pop-delay, 0ms) both; }
+/* 입체 — 같은 글자를 뒤에 깔아 짙은 빨강을 쌓고, 맨 끝에 가는 크림 줄 하나 */
+.jc-glyph::before {
+  content: attr(data-c);
   position: absolute;
-  left: 46px;
-  top: 540px;
-  transform: translate(-50%, -50%) rotate(-90deg);
-  white-space: nowrap;
-  pointer-events: none;
-  font-family: 'JIMFF Cormorant', serif;
-  font-style: italic;
-  font-size: 20px;
-  letter-spacing: 0.16em;
-  font-variant-numeric: lining-nums;
-  color: rgba(243, 238, 230, 0.45);
+  left: 0;
+  top: 0;
+  color: var(--jc-deep);
+  text-shadow:
+    0.008em 0.012em 0 var(--jc-deep), 0.016em 0.024em 0 var(--jc-deep), 0.024em 0.036em 0 var(--jc-deep), 0.032em 0.048em 0 var(--jc-deep),
+    0.04em 0.06em 0 var(--jc-deep), 0.046em 0.069em 0 var(--jc-deep),
+    0.054em 0.079em 0 rgba(248, 239, 221, 0.62),
+    0.06em 0.1em 0.07em rgba(38, 0, 6, 0.5);
 }
+.jc-glyph > em {
+  position: relative;
+  font: inherit;
+  font-style: normal;
+  color: transparent;
+  text-shadow: none;
+  background: url('/assets/booth-programs/jimff/redfilm/grain.png') 0 0 / 200px, linear-gradient(180deg, #fffaf0 0%, #f6ead3 55%, #eadbbd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.jc-flap[data-tone='red'] .jc-glyph > em { background-image: url('/assets/booth-programs/jimff/redfilm/grain.png'), linear-gradient(180deg, #fff1c4 0%, #f2c867 48%, #d29a39 100%); }
+@keyframes jc-pop {
+  0% { opacity: 0; transform: translateY(0.32em) scale(0.62) rotate(-5deg); }
+  55% { opacity: 1; transform: translateY(-0.05em) scale(1.06) rotate(1deg); }
+  100% { opacity: 1; transform: none; }
+}
+/* 왼쪽 위 작은 로고 */
+/* 장식 띠(화면 위 124px) 아래 · 사진 틀 금색 줄(81) 위 빈자리 — 띠에 가려지지 않게(2026-12-18 사용자 지적) */
+.jc-brand-flap { position: absolute; left: 124px; top: 30px; }
+/* 글 사이의 작은 숫자판 */
+.jc-flap-inline { --flap-h: 104px; --g: 0.9 !important; margin: 0 14px 0 10px; vertical-align: -0.12em; line-height: 1; }
 
 .jc-key {
   display: inline-block;
   padding: 6px 18px 5px;
-  border: 1px solid var(--jc-ink);
-  border-radius: 8px;
+  border: 2px solid var(--jc-ink);
+  border-radius: 10px;
+  background: rgba(77, 7, 16, 0.55);
+  box-shadow: 0 4px 0 var(--jc-deep);
   font-family: inherit;
   font-size: 30px;
   font-weight: 500;
   letter-spacing: 0.06em;
   line-height: 1.2;
+  color: var(--jc-ink);
 }
 
-/* ───────── 라이브뷰(세로 2:3, 얇은 흰 선) ───────── */
+/* ───────── 라이브뷰(세로 2:3) — 크림 테두리 + 바깥 금색 가는 줄 ───────── */
 .jc-live {
   position: absolute;
-  border: 1px solid var(--jc-ink);
-  background: #0c0a09;
+  border: 5px solid var(--jc-ink);
+  outline: 1.5px solid var(--jc-goldline);
+  outline-offset: 12px;
+  background: #2a0409;
   box-shadow: var(--jc-hang);
 }
 .jc-live[data-phase='idle'], .jc-live[data-phase='shoot'] { left: 130px; top: 95px; width: 552px; height: 828px; }
@@ -148,31 +181,41 @@
   font-size: 34px;
   color: var(--jc-mute);
 }
+/* 라이브뷰 위 작은 금색 이름표 */
+.jc-live-tag { position: absolute; left: 50%; top: -60px; transform: translateX(-50%); white-space: nowrap; font-size: 22px; }
 
-/* ───────── 1 대기 ───────── */
-.jc-idle-cap { position: absolute; left: 760px; width: 1064px; top: 95px; }
-.jc-idle-go { margin-top: 38px; display: flex; align-items: center; gap: 30px; }
-.jc-idle-go p { font-family: var(--jc-sign); font-size: 58px; letter-spacing: 0; word-spacing: -0.06em; }
+/* ───────── 1 대기 — 오른쪽 칸이 백월처럼: 큰 로고 · 금색 영문 두 줄 · 눈송이 줄 · 안내 · 주관 로고 ───────── */
+.jc-idle-cap { position: absolute; left: 760px; width: 1064px; top: 70px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.jc-idle-cap .jc-board { min-height: 430px; align-content: center; }
+.jc-idle-fest { margin-top: 30px; font-size: 31px; letter-spacing: 0.16em; }
+.jc-idle-show { margin-top: 18px; font-size: 21px; letter-spacing: 0.34em; word-spacing: 0.4em; }
+.jc-idle-cap .rf-rule { margin-top: 30px; }
+.jc-idle-go { margin-top: 30px; max-width: 980px; }
+.jc-idle-go p { font-family: var(--jc-sign); font-size: 58px; line-height: 1.22; letter-spacing: 0; word-spacing: -0.06em; text-shadow: var(--jc-3d); }
+.jc-idle-go b { white-space: nowrap; }
+/* 키 표시는 글 끝에 붙어 다닌다 — 혼자 다음 줄로 떨어지지 않게 앞 낱말과 묶이도록 nowrap */
+.jc-idle-go .jc-key { margin-left: 22px; vertical-align: 0.18em; white-space: nowrap; text-shadow: none; word-spacing: 0; }
 /* 동의 안내 — 촬영을 시작하면 동의한 것으로(2026-12-13) */
-.jc-consent { position: absolute; left: 760px; top: 892px; font-size: 28px; line-height: 1.2; color: var(--jc-mute); }
+.jc-consent { position: absolute; left: 760px; width: 1064px; top: 922px; text-align: center; font-size: 27px; line-height: 1.2; color: var(--jc-mute); }
+.jc-idle-host { position: absolute; left: 760px; width: 1064px; top: 978px; display: flex; justify-content: center; }
 
 /* ───────── 2 촬영 ───────── */
 .jc-count { position: absolute; left: 760px; width: 1064px; top: 0; height: 1080px; text-align: center; }
 .jc-count > * { position: absolute; left: 0; right: 0; }
 .jc-num { top: 95px; }
-.jc-paused { top: 95px; height: 372px; font-family: var(--jc-sign); font-size: 132px; line-height: 372px; }
-.jc-cut { top: 494px; font-size: 60px; font-weight: 500; line-height: 1; word-spacing: 0.1em; }
+.jc-paused { top: 95px; height: 372px; font-family: var(--jc-sign); font-size: 132px; line-height: 372px; text-shadow: var(--jc-3d); }
+.jc-cut { top: 494px; font-family: var(--jc-display); font-size: 58px; line-height: 1; word-spacing: 0.1em; }
 .jc-dots { top: 564px; display: flex; justify-content: center; gap: 30px; }
-.jc-dots li { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--jc-ink); }
+.jc-dots li { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--jc-ink); }
 .jc-dots li[data-state='done'] { background: var(--jc-red); border-color: var(--jc-red); }
 .jc-dots li[data-state='now'] { background: var(--jc-ink); }
-.jc-pose-label { top: 612px; font-family: 'JIMFF Cormorant', serif; font-style: italic; font-size: 46px; font-weight: 500; color: var(--jc-mute); line-height: 1; }
-.jc-pose { top: 670px; --flap-h: 266px; box-shadow: var(--jc-hang); }
+.jc-pose-label { top: 626px; font-family: var(--jc-latin); font-size: 30px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3em; color: var(--jc-gold); line-height: 1; }
+.jc-pose { top: 670px; --flap-h: 266px; }
 
 /* 맨 아래 남은 시간 빨간 줄 + 오른쪽 아래 키 안내 */
-.jc-bar { position: absolute; left: 46px; top: 1000px; width: 1530px; height: 6px; }
-.jc-bar i { display: block; height: 100%; background: var(--jc-red); transform-origin: left center; transition: transform 0.1s linear; }
-.jc-hint { position: absolute; right: 46px; top: 982px; display: flex; align-items: center; gap: 18px; font-size: 36px; font-weight: 500; color: var(--jc-mute); }
+.jc-bar { position: absolute; left: 130px; top: 1004px; width: 1290px; height: 6px; border-radius: 3px; background: rgba(38, 0, 6, 0.35); }
+.jc-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #d29a39, var(--jc-gold) 60%, #fff1c4); box-shadow: 0 0 12px rgba(239, 193, 99, 0.55); transform-origin: left center; transition: transform 0.1s linear; }
+.jc-hint { position: absolute; right: 96px; top: 980px; display: flex; align-items: center; gap: 18px; font-size: 36px; font-weight: 500; color: var(--jc-mute); }
 .jc-hint .jc-key { color: var(--jc-ink); }
 
 /* 셔터 순간 — 화면 전체가 짧게 하얗게 */
@@ -180,11 +223,13 @@
 @keyframes jc-flash { from { opacity: 1; } to { opacity: 0; } }
 
 /* ───────── 3 결과 ───────── */
-.jc-print { position: absolute; left: 130px; top: 108px; width: 574px; height: 861px; outline: 1px solid var(--jc-faint); box-shadow: var(--jc-hang); }
+.jc-print { position: absolute; left: 130px; top: 108px; width: 574px; height: 861px; border: 5px solid var(--jc-ink); outline: 1.5px solid var(--jc-goldline); outline-offset: 12px; background: #2a0409; box-shadow: var(--jc-hang); }
 .jc-print img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .jc-print-wait { display: grid; place-items: center; height: 100%; font-size: 34px; color: var(--jc-mute); }
+/* AI 를 못 써서 찍은 사진으로 넣었을 때 — 인화본 미리보기 아래에 띠 한 줄(손님에게 알림) */
+.jc-ai-miss { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 16px 20px; background: rgba(20, 0, 4, 0.88); border-top: 2px solid var(--jc-gold); font-size: 27px; line-height: 1.35; font-weight: 600; color: var(--jc-ink); text-align: center; word-break: keep-all; }
 .jc-take { position: absolute; left: 760px; width: 1064px; top: 168px; text-align: center; }
-.jc-take h1 { font-family: var(--jc-sign); font-size: 94px; font-weight: 400; line-height: 1.14; letter-spacing: -0.01em; word-spacing: -0.08em; }
+.jc-take h1 { font-family: var(--jc-sign); font-size: 94px; font-weight: 400; line-height: 1.18; letter-spacing: -0.01em; word-spacing: -0.08em; text-shadow: var(--jc-3d); }
  /* 결과 연출 — 컷들이 화면 오른쪽 밖에서 들어와 왼쪽 밖으로 천천히 지나간다(REVEAL_MS 11초와 같은 길이) */
 .jc-gallery {
   position: absolute;
@@ -195,15 +240,17 @@
   animation: jc-pan 11s cubic-bezier(0.3, 0.1, 0.7, 0.9) both;
 }
 .jc-gallery figure { flex: none; width: 594px; }
-.jc-gallery img { display: block; width: 594px; height: 792px; object-fit: cover; outline: 1px solid var(--jc-faint); outline-offset: 10px; }
+.jc-gallery img { display: block; width: 594px; height: 792px; object-fit: cover; border: 5px solid var(--jc-ink); outline: 1.5px solid var(--jc-goldline); outline-offset: 12px; box-shadow: var(--jc-hang); }
 .jc-gallery figcaption {
-  margin-top: 26px;
-  font-family: 'JIMFF Cormorant', serif;
-  font-style: italic;
-  font-size: 30px;
-  letter-spacing: 0.12em;
+  margin-top: 34px;
+  text-align: center;
+  font-family: var(--jc-latin);
+  font-weight: 600;
+  font-size: 28px;
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
   font-variant-numeric: lining-nums;
-  color: var(--jc-mute);
+  color: var(--jc-gold);
 }
 @keyframes jc-pan { from { transform: translateX(1920px); } to { transform: translateX(-100%); } }
 /* 연출 뒤 인화본 · 안내가 아래에서 살짝 떠오른다 */
@@ -220,15 +267,17 @@
   top: 0;
   height: 180px;
   pointer-events: none;
-  background: linear-gradient(to bottom, rgba(243, 238, 230, 0), rgba(243, 238, 230, 0.08) 88%, rgba(243, 238, 230, 0.7) 99%, rgba(243, 238, 230, 0));
+  background: linear-gradient(to bottom, rgba(239, 193, 99, 0), rgba(239, 193, 99, 0.1) 88%, rgba(255, 241, 196, 0.8) 99%, rgba(239, 193, 99, 0));
   animation: jc-scan 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 @keyframes jc-scan { from { transform: translateY(-180px); } to { transform: translateY(861px); } }
 .jc-making { top: 108px; }
 .jc-making-board { display: grid; }
-.jc-making-tag { margin-top: 44px !important; font-family: var(--jc-sign); font-size: 58px; word-spacing: -0.06em; }
+.jc-making-tag { margin-top: 44px !important; font-family: var(--jc-sign); font-size: 58px; word-spacing: -0.06em; text-shadow: var(--jc-3d); }
 .jc-making-sub { margin-top: 22px !important; font-size: 38px; color: var(--jc-mute); }
-.jc-ticket { display: flex; justify-content: center; gap: 24px; margin-bottom: 40px; }
+.jc-ticket { display: flex; justify-content: center; margin-bottom: 40px; }
+/* 글자판 안 빈칸 — 낱말 사이를 글자 폭의 0.3 쯤으로 */
+.jc-flap[data-shown=' '] { width: 0.3em; overflow: hidden; }
 .jc-ticket + h1 { font-size: 80px; }
 /* 찍은 사진 확인 — 넘어간다는 말이 크고, 다시 찍기는 선 아래 따로 */
 .jc-review { top: 236px; }
@@ -236,14 +285,26 @@
 .jc-review-auto, .jc-review-retake span { white-space: nowrap; }
 .jc-review-auto { margin-top: 44px; font-size: 50px; font-weight: 500; }
 .jc-review-auto b { font-weight: 700; font-variant-numeric: tabular-nums; }
-.jc-review-retake { margin-top: 84px !important; padding-top: 52px !important; border-top: 1px solid var(--jc-faint); display: flex; justify-content: center; align-items: center; gap: 24px; font-size: 39px; color: var(--jc-mute); }
+.jc-review-retake { margin-top: 84px !important; padding-top: 52px !important; border-top: 1px solid var(--jc-goldline); display: flex; justify-content: center; align-items: center; gap: 24px; font-size: 39px; color: var(--jc-mute); }
 .jc-review-retake .jc-key { color: var(--jc-ink); }
 .jc-review[data-asking] .jc-review-retake { color: var(--jc-ink); }
-.jc-qr { width: 300px; height: 300px; margin: 48px auto 0; background: #fff; display: grid; place-items: center; }
+.jc-qr { width: 300px; height: 300px; margin: 48px auto 0; padding: 12px; background: #fff; border-radius: 6px; box-shadow: 0 0 0 4px var(--jc-ink), 0 0 0 6px var(--jc-goldline), var(--jc-hang); display: grid; place-items: center; }
 .jc-qr img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-.jc-qr[data-state='wait'] { background: transparent; border: 1px solid var(--jc-faint); font-size: 30px; color: var(--jc-mute); }
+.jc-qr[data-state='wait'] { background: rgba(77, 7, 16, 0.4); box-shadow: inset 0 0 0 1.5px var(--jc-goldline); font-size: 30px; color: var(--jc-mute); }
 .jc-qr[data-state='none'] { visibility: hidden; }
-.jc-qr-label { margin-top: 28px; font-size: 46px; font-weight: 500; }
+.jc-qr-label { margin-top: 34px; font-size: 46px; font-weight: 500; }
+/* 데스크 PC 에서 다시 찾을 번호(2026-12-18) */
+/* 사진 번호 — 손님이 기억해 데스크에 말한다(1차 점검 G-2: 크게, 쓰임 한 줄) */
+.jc-desk-no { display: inline-flex; align-items: center; gap: 22px; margin-top: 26px; padding: 14px 26px; border: 2px solid var(--jc-gold); border-radius: 14px; background: rgba(30, 0, 6, 0.45); text-align: left; }
+.jc-desk-no > span { font-size: 38px; font-weight: 600; color: var(--jc-ink); white-space: nowrap; }
+.jc-desk-no > small { font-size: 26px; line-height: 1.35; color: var(--jc-mute); }
+.jc-desk-no .jc-desk-no-board { margin: 0; }
+.jc-desk-no[data-compact] { gap: 16px; margin-top: 14px; padding: 6px 18px; border-width: 1.5px; }
+.jc-desk-no[data-compact] > span { font-size: 28px; }
+.jc-desk-no[data-compact] > small { font-size: 22px; white-space: nowrap; }
+.jc-op-desk { margin-top: 26px; }
+.jc-op-desk .jc-row b { font-size: 26px; }
+.jc-op-code { font-family: var(--jc-latin); font-size: 40px !important; letter-spacing: 0.2em; color: var(--jc-gold); }
 
 /* 브라우저 인쇄(운영자 「인화 미리보기」 → 브라우저로 인쇄) — 인쇄 때만 */
 .jc-print-area { display: none; }
@@ -272,18 +333,18 @@
 .jc-op-nav kbd { margin-left: 6px; font-family: inherit; font-size: 16px; color: var(--jc-mute); }
 
 .jc-op-stats { position: absolute; left: 140px; right: 140px; top: 190px; height: 420px; display: grid; grid-template-columns: 1.35fr 1fr 1fr; align-items: center; }
-.jc-op-status { display: grid; gap: 40px; padding-right: 48px; min-width: 0; }
+.jc-op-status { display: grid; gap: 22px; padding-right: 48px; min-width: 0; }
 .jc-op-status li { display: grid; grid-template-columns: 26px 150px 1fr; column-gap: 22px; align-items: center; }
 .jc-op-status i { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--jc-ink); }
 .jc-op-status i[data-dot='ok'] { background: #4a9a5c; border-color: #4a9a5c; }
-.jc-op-status i[data-dot='bad'] { background: var(--jc-red); border-color: var(--jc-red); }
+.jc-op-status i[data-dot='bad'] { background: #ff6a5a; border-color: #ff6a5a; }
 .jc-op-status b { font-size: 44px; font-weight: 500; }
 .jc-op-status span { font-size: 44px; font-weight: 500; }
 .jc-op-status small { grid-column: 2 / span 2; margin-top: 6px; font-size: 20px; color: var(--jc-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .jc-op-num { height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; border-left: 1px solid var(--jc-mute); }
 .jc-op-num b { font-size: 160px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; }
 .jc-op-num span { margin-top: 20px; font-size: 46px; font-weight: 500; }
-.jc-op-num[data-low] b { color: #c9474e; }
+.jc-op-num[data-low] b { color: var(--jc-gold); }
 
 .jc-op-actions { position: absolute; left: 140px; right: 140px; top: 716px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 90px; }
 .jc-btn {
@@ -294,10 +355,10 @@
   font-size: 44px;
   font-weight: 500;
 }
-.jc-btn--red { background: var(--jc-red); border-color: var(--jc-red); }
+.jc-btn--red { background: var(--jc-red); border-color: var(--jc-red); color: var(--jc-bg); }
 .jc-btn:disabled { opacity: 0.35; cursor: default; }
 .jc-btn--sm { height: 60px; padding: 0 24px; font-size: 24px; }
-.jc-btn--sm[data-on] { background: var(--jc-red); border-color: var(--jc-red); }
+.jc-btn--sm[data-on] { background: var(--jc-red); border-color: var(--jc-red); color: var(--jc-bg); }
 .jc-op-foot { position: absolute; left: 140px; right: 140px; top: 900px; display: flex; justify-content: center; align-items: center; gap: 28px; font-size: 26px; color: var(--jc-mute); text-align: center; }
 .jc-link { border: 0; background: none; text-decoration: underline; text-underline-offset: 6px; font-size: 26px; color: var(--jc-ink) !important; }
 .jc-op-demo { padding: 4px 12px; border: 1px solid var(--jc-faint); border-radius: 6px; font-size: 20px; }
@@ -332,7 +393,7 @@
 .jc-paper { display: inline-flex; gap: 10px; }
 .jc-paper input { width: 130px; height: 52px; }
 .jc-paper button { height: 52px; padding: 0 14px; border: 1px solid var(--jc-mute); border-radius: 8px; background: transparent; font-size: 22px; }
-.jc-op-warn { margin: 10px 0 4px; padding: 10px 14px; border: 1px solid var(--jc-red); border-radius: 8px; font-size: 20px; line-height: 1.4; }
+.jc-op-warn { margin: 10px 0 4px; padding: 10px 14px; border: 1px solid var(--jc-gold); border-radius: 8px; font-size: 20px; line-height: 1.4; }
 .jc-op-learn { display: grid; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--jc-faint); }
 .jc-op-learn > span { font-size: 26px; font-weight: 500; }
 .jc-op-learn ul { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -348,3 +409,7 @@
 .jc-op-sheet div { display: grid; gap: 18px; font-size: 28px; }
 .jc-op-sheet .jc-btn { margin-top: 20px; width: 420px; font-size: 32px; height: 96px; }
 .jc-op-url { font-size: 18px; color: var(--jc-mute); word-break: break-all; max-width: 760px; }
+
+.jc-op-num span small { display: block; margin-top: 6px; font-size: 18px; font-weight: 400; color: var(--jc-mute); }
+.jc-op-touchnote { position: absolute; left: 140px; right: 140px; top: 860px; text-align: center; font-size: 22px; color: var(--jc-mute); }
+.jc-op-main > .jc-op-warn { position: absolute; left: 140px; right: 140px; top: 970px; text-align: center; }

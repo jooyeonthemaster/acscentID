@@ -1,0 +1,190 @@
+/* 「JIMFFLEX」 터치 화면 — 무대 TV 와 같은 레드필름(붉은 벨벳 · 커튼 · 장식 띠 · 크림 입체 글자 · 금색 하나, jimff.css 의 변수를 그대로 쓴다).
+   카드는 이용방법 입간판(D8)처럼 와인 판 + 금색 가는 테두리 두 줄.
+   가로 1920×1080, 세로로 세운 모니터면 1080×1920([data-tall]). 손가락으로 누르는 것은 모두 세로 96px 이상. */
+.jt { cursor: auto; touch-action: none; }
+.jt-stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform: translate(-50%, -50%) scale(var(--jc-scale, 1)); }
+.jt[data-tall] .jt-stage { width: 1080px; height: 1920px; }
+.jt :where(h1, h2) { font-family: var(--jc-sign); font-weight: 400; word-spacing: -0.06em; text-shadow: var(--jc-3d); }
+.jt[data-tall] { --rf-curtain: 84px; }
+/* 와인 판 — 카드 · 칸 · 단추가 같이 쓴다 */
+.jt { --jt-plate: rgba(84, 6, 16, 0.78); --jt-plate-on: rgba(120, 10, 24, 0.9); }
+.jt button { font-family: inherit; color: var(--jc-ink); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.jt button:disabled { opacity: 0.35; }
+
+.jt-btn { height: 108px; padding: 0 48px; border: 2px solid var(--jc-ink); border-radius: 12px; background: var(--jt-plate); box-shadow: 0 6px 0 var(--jc-deep), var(--jc-hang); font-size: 42px; }
+.jt-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 var(--jc-deep); }
+.jt-btn--red { background: linear-gradient(180deg, #fbe2a0, var(--jc-gold) 55%, #d6a040); border-color: #fff1c4; color: var(--jc-bg) !important; }
+
+/* ───── 1 고르기 ───── */
+.jt-head { position: absolute; left: 0; right: 0; top: 118px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.jt-head .rf-latin { margin-top: 10px; font-size: 22px; }
+.jt-head h1 { margin-top: 20px; font-size: 60px; line-height: 1.05; }
+.jt-head p { margin-top: 12px; font-size: 32px; color: var(--jc-mute); }
+.jt-cards { position: absolute; left: 200px; right: 200px; top: 412px; height: 520px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
+.jt-cards[data-count='2'] { left: 380px; right: 380px; grid-template-columns: repeat(2, 1fr); }
+.jt-cards[data-count='1'] { left: 660px; right: 660px; grid-template-columns: 1fr; }
+.jt-plate, .jt-cards button, .jt-topics button { border: 2px solid var(--jc-goldline); border-radius: 14px; background: var(--jt-plate); outline: 1px solid rgba(239, 193, 99, 0.38); outline-offset: -12px; box-shadow: var(--jc-hang); }
+.jt-cards button { position: relative; width: 100%; height: 100%; padding: 30px 30px 24px; display: flex; flex-direction: column; align-items: center; transition: transform 0.12s ease-out; }
+.jt-cards button:active, .jt-topics button:active { transform: scale(0.975); background: var(--jt-plate-on); border-color: var(--jc-gold); }
+.jt-cards li:nth-child(1) button::after, .jt-cards li:nth-child(2) button::after, .jt-cards li:nth-child(3) button::after { position: absolute; left: 30px; top: 22px; font-family: var(--jc-latin); font-weight: 600; font-size: 26px; color: var(--jc-gold); }
+.jt-cards li:nth-child(1) button::after { content: '01'; }
+.jt-cards li:nth-child(2) button::after { content: '02'; }
+.jt-cards li:nth-child(3) button::after { content: '03'; }
+.jt-thumb { height: 214px; display: flex; align-items: center; justify-content: center; }
+.jt-thumb img { height: 100%; width: auto; border: 4px solid var(--jc-ink); border-radius: 3px; box-shadow: 0 0 0 1.5px var(--jc-gold), 0 14px 26px rgba(30, 0, 6, 0.55); transform: rotate(-2deg); }
+.jt-cards li:nth-child(2) .jt-thumb img { transform: rotate(1.6deg); }
+.jt-cards button > b { margin-top: 20px; font-family: var(--jc-sign); font-weight: 400; font-size: 52px; line-height: 1.05; word-spacing: -0.06em; text-shadow: var(--jc-3d); }
+.jt-cards button > .jt-desc { margin-top: 12px; font-size: 28px; line-height: 1.34; word-break: keep-all; text-align: center; }
+.jt-cards button > small { margin-top: auto; font-size: 28px; color: var(--jc-gold); }
+.jt-foot { position: absolute; left: 0; right: 0; bottom: 30px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.jt-fine { text-align: center; font-size: 24px; color: var(--jc-mute); }
+
+/* ───── 3 골랐다 · 준비 중 ───── */
+.jt-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.jt-center .jc-board { margin-inline: 0; }
+.jt-center { padding-top: 60px; }
+.jt-center h1 { margin-top: 54px; font-size: 108px; line-height: 1.12; }
+.jt-center p { margin-top: 28px; font-size: 46px; color: var(--jc-mute); word-break: keep-all; }
+.jt-center p b { font-weight: 400; color: var(--jc-ink); }
+.jt-center .jt-btn { margin-top: 62px; }
+
+/* ───── 2 사주 · 관상 ───── */
+.jt-step { position: absolute; inset: 150px 190px 54px; display: flex; flex-direction: column; }
+.jt-step > header { position: relative; text-align: center; }
+.jt-step > header h1 { font-size: 72px; line-height: 1.1; }
+.jt-step > header p { margin-top: 14px; font-size: 36px; color: var(--jc-mute); }
+.jt-back { position: absolute; left: 0; top: 6px; height: 96px; padding: 0 30px; font-size: 32px; }
+.jt-topics { flex: 1; margin-top: 44px !important; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+.jt-topics button { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+.jt-topics button > b { font-family: var(--jc-sign); font-weight: 400; font-size: 78px; line-height: 1; word-spacing: -0.06em; text-shadow: var(--jc-3d); }
+.jt-topics button > span { font-size: 34px; color: var(--jc-gold); }
+.jt-topics i { font-family: 'Noto Serif KR', 'Batang', serif; font-style: normal; }
+
+.jt-birth { flex: 1; min-height: 0; margin-top: 40px; display: grid; grid-template-columns: 1fr 640px; gap: 56px; }
+.jt-birth-left { display: flex; flex-direction: column; }
+.jt-birth-date { display: flex; gap: 18px; }
+.jt-birth-date span { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: 28px 6px 24px; border: 2px solid var(--jc-faint); border-radius: 12px; background: var(--jt-plate); }
+.jt-birth-date span:first-child { flex: 1.65; }
+.jt-birth-date span[data-active] { border-color: var(--jc-gold); box-shadow: inset 0 0 0 2px var(--jc-gold), 0 0 24px rgba(239, 193, 99, 0.35); }
+.jt-birth-date b { font-family: 'JIMFF Wanted', sans-serif; font-weight: 700; font-size: 96px; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.jt-birth-date i { font-style: normal; opacity: 0.16; }
+.jt-birth-date small { font-size: 38px; color: var(--jc-mute); }
+.jt-birth-note { margin-top: 22px !important; min-height: 46px; font-size: 34px; color: var(--jc-mute); }
+.jt-birth-note[data-error] { color: #ffe08a; }
+.jt-toggle { margin-top: 24px; display: flex; gap: 18px; }
+.jt-toggle button { flex: 1; height: 100px; border: 2px solid var(--jc-faint); border-radius: 12px; background: var(--jt-plate); font-size: 40px; }
+.jt-toggle button[data-on] { background: var(--jc-ink); border-color: var(--jc-ink); color: var(--jc-bg); }
+.jt-hour { margin-top: 18px; height: 100px; padding: 0 34px; display: flex; align-items: center; justify-content: space-between; border: 2px solid var(--jc-faint); border-radius: 12px; background: var(--jt-plate); font-size: 38px; }
+.jt-hour span { color: var(--jc-mute); }
+.jt-hour b { font-weight: 400; }
+.jt-go { margin-top: auto; height: 130px; font-size: 52px; }
+.jt-keys { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 18px; }
+.jt-keys button { border: 2px solid var(--jc-goldline); border-radius: 14px; background: var(--jt-plate); box-shadow: 0 5px 0 var(--jc-deep); font-family: 'JIMFF Wanted', sans-serif; font-weight: 600; font-size: 72px; }
+.jt-keys button:active { background: var(--jc-ink); color: var(--jc-bg); }
+.jt-keys button[data-key='clear'] { font-family: 'JIMFF Text', sans-serif; font-weight: 400; font-size: 42px; color: var(--jc-mute); }
+
+.jt-sheet { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(38, 0, 6, 0.8); }
+.jt-sheet > div { width: min(92vw, 1180px); max-height: 94vh; overflow: auto; padding: 44px; border: 2px solid var(--jc-goldline); outline: 1px solid rgba(239, 193, 99, 0.38); outline-offset: -12px; border-radius: 16px; background: var(--jc-bg); text-align: center; }
+.jt-sheet h2 { font-size: 54px; }
+.jt-sheet ul { margin: 30px 0 !important; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.jt-sheet li button { width: 100%; height: 124px; border: 2px solid var(--jc-faint); border-radius: 12px; background: var(--jt-plate); }
+.jt-sheet li button[data-on] { background: var(--jc-ink); color: var(--jc-bg); }
+.jt-sheet li b { display: block; font-weight: 400; font-size: 36px; }
+.jt-sheet li span { font-size: 26px; opacity: 0.6; }
+/* 운영자 화면 — 오른쪽 끝 세로 띠를 2초(손님 단추는 이 띠 안에 없다) */
+.jt-hold { position: fixed; right: 0; top: 0; width: 120px; height: 160px; border: 0; background: transparent; z-index: 20; touch-action: none; }
+
+/* ───── 세로 모니터 ───── */
+.jt[data-tall] .jt-head { top: 160px; }
+.jt[data-tall] .jt-head .rf-latin { font-size: 17px; letter-spacing: 0.1em; }
+.jt[data-tall] .jt-cards, .jt[data-tall] .jt-cards[data-count] { left: 120px; right: 120px; top: 600px; height: 1110px; grid-template-columns: 1fr; grid-auto-rows: 1fr; gap: 30px; }
+.jt[data-tall] .jt-cards button { padding: 26px 24px; }
+.jt[data-tall] .jt-cards button { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto 1fr; column-gap: 36px; align-items: start; justify-items: start; text-align: left; padding: 28px 40px 26px 34px; }
+.jt[data-tall] .jt-thumb { grid-row: 1 / 4; height: 290px; align-self: center; }
+.jt[data-tall] .jt-cards button > b { margin-top: 26px; }
+.jt[data-tall] .jt-cards button > .jt-desc { margin-top: 14px; text-align: left; }
+.jt[data-tall] .jt-cards button > small { align-self: end; }
+.jt[data-tall] .jt-cards li button::after { left: auto; right: 34px; }
+.jt[data-tall] .jt-center h1 { font-size: 92px; }
+.jt[data-tall] .jt-center p { padding: 0 80px; }
+.jt[data-tall] .jt-step { inset: 160px 110px 70px; }
+.jt[data-tall] .jt-back { position: static; display: block; margin-bottom: 50px; }
+.jt[data-tall] .jt-birth { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 40px; }
+.jt[data-tall] .jt-go { margin-top: 26px; }
+
+/* ═════ 무대 TV 쪽 — 사주 · 관상(JimffApp.tsx) ═════ */
+.jc-idle-go b { font-weight: 400; color: var(--jc-gold); }
+.jc-live-guide { position: absolute; left: 50%; top: 42%; width: 46%; height: 41%; transform: translate(-50%, -50%); border: 3px dashed rgba(255, 241, 196, 0.9); border-radius: 50%; box-shadow: 0 0 0 2000px rgba(42, 4, 9, 0.3); clip-path: none; }
+.jc-live:has(.jc-live-guide) { overflow: hidden; }
+.jc-count .jc-close-hint { top: 884px; left: 40px; right: 40px; font-size: 36px; color: var(--jc-mute); }
+.jc-print .jc-reading-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
+.jc-print[data-reading] { overflow: hidden; }
+.jc-chart { position: absolute; inset: 0; width: 100%; height: 100%; background: rgba(42, 4, 9, 0.3); }
+.jc-chart path, .jc-chart line { fill: none; stroke: var(--jc-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: jc-draw 0.9s ease-out forwards; }
+.jc-chart line { stroke: var(--jc-gold); stroke-width: 2; }
+@keyframes jc-draw { to { stroke-dashoffset: 0; } }
+
+.jc-told { position: absolute; left: 760px; width: 1064px; top: 104px; height: 872px; display: flex; flex-direction: column; }
+.jc-told-tag { font-size: 36px; color: var(--jc-gold); }
+.jc-told h1 { margin-top: 14px; font-family: var(--jc-sign); font-weight: 400; font-size: 124px; line-height: 1.08; word-spacing: -0.08em; white-space: nowrap; text-shadow: var(--jc-3d); }
+.jc-told h1 small { margin-left: 26px; font-family: 'nh-hanja', 'Noto Serif KR', serif; font-size: 70px; color: var(--jc-gold); text-shadow: 0.03em 0.05em 0 var(--jc-deep); }
+.jc-told h2 { margin: 10px 0 0; font-size: 50px; font-weight: 400; line-height: 1.2; }
+.jc-told-line { margin-top: 24px !important; font-size: 38px; line-height: 1.4; word-break: keep-all; color: rgba(248, 239, 221, 0.92); }
+.jc-told-lucky { margin-top: 26px !important; display: flex; gap: 46px; font-size: 34px; color: var(--jc-mute); }
+.jc-told-lucky b { margin-left: 8px; font-weight: 400; color: var(--jc-ink); }
+/* 사주는 여덟 글자가 한 줄 더 — 조금씩 줄인다 */
+.jc-told[data-program='saju'] h1 { font-size: 108px; margin-top: 4px; }
+.jc-told[data-program='saju'] h2 { font-size: 46px; }
+.jc-told[data-program='saju'] .jc-told-line { margin-top: 20px !important; font-size: 36px; }
+.jc-told[data-program='saju'] .jc-told-lucky { margin-top: 20px !important; }
+.jc-told-take { margin-top: auto; padding-top: 24px; border-top: 1px solid var(--jc-goldline); display: flex; align-items: center; gap: 38px; }
+.jc-told-take .jc-qr { flex: none; width: 190px; height: 190px; margin: 0 0 0 8px; padding: 8px; }
+.jc-told-take .jc-qr[data-state='wait'] { font-size: 24px; }
+.jc-told-take .jc-qr[data-state='none'] { display: none; }
+.jc-told-take p { font-family: var(--jc-sign); font-size: 58px; line-height: 1.1; word-spacing: -0.06em; text-shadow: var(--jc-3d); }
+.jc-told-take p b { font-weight: 400; color: var(--jc-gold); }
+.jc-told-take small { display: block; margin-top: 16px; font-size: 32px; color: var(--jc-mute); }
+.jc-pillars { margin-top: 24px !important; display: flex; gap: 14px; }
+.jc-pillars li { display: grid; grid-template-columns: auto auto; column-gap: 8px; row-gap: 6px; justify-items: center; }
+.jc-pillars span { grid-column: 1 / -1; font-size: 25px; color: var(--jc-mute); }
+.jc-pillars b { width: 92px; height: 92px; display: grid; place-items: center; border-radius: 10px; box-shadow: 0 0 0 2px rgba(248, 239, 221, 0.75), 0 5px 0 2px var(--jc-deep); font-family: 'nh-hanja', 'Noto Serif KR', serif; font-weight: 400; font-size: 58px; }
+.jc-pillars [data-el='목'] { background: #2f8a4c; }
+.jc-pillars [data-el='화'] { background: #cf3a2b; }
+.jc-pillars [data-el='토'] { background: #e2b11a; color: #1a1a1a; }
+.jc-pillars [data-el='금'] { background: #f1f0ec; color: #1a1a1a; }
+.jc-pillars [data-el='수'] { background: #1b2030; box-shadow: inset 0 0 0 2px #5b6380; }
+.jc-pillars [data-el='none'] { border: 2px dashed var(--jc-faint); font-family: inherit; font-size: 22px; color: var(--jc-mute); }
+
+/* 운영자 — 두 화면 */
+.jc-op-two { position: absolute; left: 80px; right: 80px; top: 130px; bottom: 50px; display: grid; grid-template-columns: 500px 1fr 1fr; gap: 64px; }
+.jc-op-zoom { position: relative; width: 500px; height: 750px; border: 1px solid var(--jc-faint); background: #2a0409; }
+.jc-op-zoom canvas { display: block; width: 100%; height: 100%; }
+.jc-op-zoom i { position: absolute; border: 3px solid var(--jc-red); }
+.jc-op-zoom + p { margin-top: 12px; }
+.jc-op-two .jc-btn { width: 100%; margin-top: 16px; height: 84px; font-size: 30px; }
+
+/* 무대 화면이 둘 이상 열렸을 때 — 먼저 연 창은 쉰다(JimffApp benched) */
+.jc-benched { position: absolute; inset: 0; z-index: 90; display: grid; place-content: center; gap: 28px; text-align: center; background: rgba(60, 5, 12, 0.96); }
+.jc-benched p { font-family: 'JIMFF Sign', sans-serif; font-size: 84px; color: #f8efdd; text-shadow: var(--jc-3d); }
+.jc-benched small { font-family: 'JIMFF Text', sans-serif; font-size: 40px; color: rgba(248, 239, 221, 0.75); }
+
+/* 운영자 번호(1차 점검 S-1) — 무대 확대 밖이라 화면 짧은 변(vmin) 기준 */
+.jt-pin { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(20, 2, 6, 0.72); }
+.jt-pin-box { width: 62vmin; padding: 4vmin 4.5vmin; border-radius: 2vmin; background: #3a0610; border: 2px solid var(--jc-gold); box-shadow: 0 3vmin 8vmin rgba(0, 0, 0, 0.6); text-align: center; }
+.jt-pin-box h2 { font-family: 'JIMFF Text', sans-serif; font-size: 4.4vmin; color: var(--jc-ink); }
+.jt-pin-dots { display: flex; justify-content: center; gap: 2.6vmin; margin: 3vmin 0 1.4vmin; }
+.jt-pin-dots i { width: 3.2vmin; height: 3.2vmin; border-radius: 50%; border: 2px solid var(--jc-gold); }
+.jt-pin-dots i[data-on] { background: var(--jc-gold); }
+.jt-pin-note { font-size: 2.6vmin; color: var(--jc-mute); }
+.jt-pin-box[data-wrong] .jt-pin-note { color: #ff8a7d; }
+.jt-pin-keys { margin: 2.4vmin 0; height: 46vmin; gap: 1.4vmin; }
+.jt-pin-keys button { font-size: 5vmin; }
+.jt-pin-keys button[data-key='clear'] { font-size: 3vmin; }
+.jt-pin-box > .jt-btn { height: 7.5vmin; font-size: 3vmin; padding: 0 5vmin; }
+/* 예약 화면(점검 G-4) */
+.jt-ready-own { margin-top: 18px; font-size: 30px !important; color: var(--jc-mute); }
+.jt-center .jt-ask { margin-top: 48px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px; }
+.jt-ask p { flex-basis: 100%; font-size: 38px; }
+.jt-ask p small { display: block; margin-top: 8px; font-size: 28px; color: var(--jc-mute); }
+.jt-center .jt-ask .jt-btn { margin-top: 0; }
+.jt-head p[data-refused] { color: #ffb3a8; }

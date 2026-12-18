@@ -8,16 +8,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import {
-  cleanPoses, FRAME_LABELS, frameNotice, JIMFF_LIMITS, useTodayShots, withCuts, withFrame, writeJimffSettings,
-  type JimffFrame, type JimffRotation, type JimffSettings,
+  cleanPoses, frameNotice, JIMFF_LIMITS, useTodayShots, withCuts, withFrame, writeJimffSettings,
+  type JimffRotation, type JimffSettings,
 } from '@/lib/booth/jimff/settings'
 import type { JimffAiModel, JimffSeasonSetting } from '@/lib/booth/jimff/awards'
 import { keyLabel, learnRemoteKey, REMOTE_PRESETS, useRemoteLast, type RemotePreset } from '@/lib/booth/jimff/remote'
+import { JIMFF_PROGRAMS, PROGRAM_INFO, type JimffProgram, type JimffTicket } from '@/lib/booth/jimff/link'
+import { deskHello, KEEP_UNTIL_LABEL } from '@/lib/booth/jimff/desk'
 import type { StageCamera } from './use-stage-camera'
 
 export interface JimffJob {
   id: number
-  frame: JimffFrame
+  /** 무엇을 했나 — 「레드카펫 사진 · B 네 컷」 · 「사주」 */
+  label: string
+  /** 무엇을 했나(데스크 갤러리 분류) */
+  program?: JimffProgram
   copies: number
   /** 화면에 보일 인화본(QR 을 넣기 전엔 폰 저장본) */
   preview: string
@@ -27,12 +32,12 @@ export interface JimffJob {
   qr: string | null
   url: string | null
   /** preparing: 만드는 중 · sending: 보내는 중 · sent: 프린터로 보냄 · preview: 브라우저라 미리보기만 · failed */
-  print: 'preparing' | 'sending' | 'sent' | 'preview' | 'failed'
+  print: 'preparing' | 'sending' | 'sent' | 'preview' | 'failed' | 'desk'
   error: string | null
   shotId: string | null
 }
 
-type View = 'main' | 'settings' | 'sheet'
+type View = 'main' | 'settings' | 'two' | 'sheet'
 type Dot = 'ok' | 'bad' | 'wait'
 
 const PRINT_TEXT: Record<JimffJob['print'], string> = {
@@ -41,6 +46,7 @@ const PRINT_TEXT: Record<JimffJob['print'], string> = {
   sent: '프린터로 보냄',
   preview: '브라우저라 미리보기만(인쇄 앱 없음)',
   failed: '인화 실패',
+  desk: '안내데스크에 인화 맡김',
 }
 
 /** 설정 「AI 화질」 설명 — 값 · 시간은 awards.ts 의 비교 시험(1달러 약 1,400원) */
@@ -71,13 +77,25 @@ function useSecondsAgo(at: number | null) {
   return at === null ? null : Math.max(0, Math.round((now - at) / 1000))
 }
 
-export function JimffOperator({ settings, camera, job, demo, onClose, onRetake, onReprint, onIdle, onAdmin }: {
+export function JimffOperator({ settings, camera, job, demo, touchOn, next, onTouch = false, deskFails = 0, retakeLabel = '레드카펫 사진', onClose, onRetake, onRedCarpet, onCancelNext, onReprint, onIdle, onAdmin }: {
   settings: JimffSettings
   camera: StageCamera
   job: JimffJob | null
   demo: boolean
+  /** 터치 화면(두 화면판)이 켜져 있나 · 터치 화면에서 고른 다음 팀 */
+  touchOn: boolean
+  next: JimffTicket | null
+  /** 터치 화면에서 열었다(앱이면 이 화면이 터치 모니터에 와 있다) — 1분 동안 손대지 않으면 닫힌다 */
+  onTouch?: boolean
+  /** 데스크 갤러리에 넣지 못한 장수 */
+  deskFails?: number
+  /** [다시 찍기]가 찍을 것 — 마지막 손님이 한 프로그램 */
+  retakeLabel?: string
   onClose: () => void
   onRetake: () => void
+  /** 터치 화면에서 고르지 않고 레드카펫 바로 */
+  onRedCarpet: () => void
+  onCancelNext: () => void
   onReprint: () => void
   onIdle: () => void
   /** 부스 관리자 창(운영 모드 · 기기 설정) — 데모 주소에는 없다 */
@@ -111,6 +129,8 @@ export function JimffOperator({ settings, camera, job, demo, onClose, onRetake, 
       : ['wait', '미리보기', '브라우저 — 부스 앱에서 열면 바로 인화']
   const rem: [Dot, string, string] = last ? ['ok', '받음', `${keyLabel(last.key)} · ${ago ?? 0}초 전`] : ['wait', '기다림', '리모컨을 한 번 눌러 보세요']
 
+  const tch: [Dot, string, string] = touchOn ? ['ok', '연결됨', next ? `다음 팀 · ${PROGRAM_INFO[next.program].name}` : '고르기를 기다리는 중'] : ['wait', '없음', '없으면 리모컨으로 바로 레드카펫을 찍어요']
+
   const learn = async () => {
     if (learning.current) { learning.current.cancel(); return }
     const handle = learnRemoteKey()
@@ -129,6 +149,7 @@ export function JimffOperator({ settings, camera, job, demo, onClose, onRetake, 
         <nav className="jc-op-nav">
           <button type="button" data-on={view === 'main' || undefined} onClick={() => setView('main')}>운영</button>
           <button type="button" data-on={view === 'settings' || undefined} onClick={() => setView('settings')}>설정</button>
+          <button type="button" data-on={view === 'two' || undefined} onClick={() => setView('two')}>두 화면 · 사주 · 관상</button>
           <button type="button" data-on={view === 'sheet' || undefined} onClick={() => setView('sheet')} disabled={!job}>인화 미리보기</button>
           {onAdmin && <button type="button" onClick={onAdmin}>부스 관리자 창</button>}
           <button type="button" onClick={onClose}>닫기 <kbd>Esc</kbd></button>
@@ -139,7 +160,7 @@ export function JimffOperator({ settings, camera, job, demo, onClose, onRetake, 
         <section className="jc-op-main">
           <div className="jc-op-stats">
             <ul className="jc-op-status">
-              {([['카메라', cam], ['프린터', prn], ['리모컨', rem]] as const).map(([name, [dot, state, detail]]) => (
+              {([['카메라', cam], ['프린터', prn], ['리모컨', rem], ['터치', tch]] as const).map(([name, [dot, state, detail]]) => (
                 <li key={name}>
                   <i data-dot={dot} />
                   <b>{name}</b>
@@ -149,15 +170,17 @@ export function JimffOperator({ settings, camera, job, demo, onClose, onRetake, 
               ))}
             </ul>
             <div className="jc-op-num"><b>{today}</b><span>오늘 촬영</span></div>
-            <div className="jc-op-num" data-low={settings.paperLeft <= 20 || undefined}><b>{settings.paperLeft}</b><span>인화 남음</span></div>
+            <div className="jc-op-num" data-low={settings.paperLeft <= 20 || undefined}><b>{settings.paperLeft}</b><span>인화 남음<small>인화지를 넣으면 「설정」에서 적어요</small></span></div>
           </div>
           <div className="jc-op-actions">
-            <button type="button" className="jc-btn" onClick={onRetake}>다시 찍기</button>
-            <button type="button" className="jc-btn jc-btn--red" onClick={onReprint} disabled={!job?.sheet || job.print === 'sending'}>인화</button>
+            <button type="button" className="jc-btn" onClick={onRetake}>{retakeLabel} 다시 찍기</button>
+            <button type="button" className="jc-btn jc-btn--red" onClick={onReprint} disabled={!job?.sheet || job.print === 'sending'}>마지막 손님 1장 더</button>
             <button type="button" className="jc-btn" onClick={onIdle}>대기 화면</button>
           </div>
+          {onTouch && <p className="jc-op-touchnote">터치 화면에서 연 운영자 화면이에요 · 1분 동안 손대지 않으면 저절로 닫혀요</p>}
+          {deskFails > 0 && <p className="jc-op-warn">데스크 PC 로 보내지 못한 결과가 {deskFails}장 있어요 — 「두 화면 · 사주 · 관상」 탭의 데스크 칸을 확인해 주세요</p>}
           <p className="jc-op-foot">
-            {job ? <>마지막 손님 · {FRAME_LABELS[job.frame]} · {job.copies}장 · {PRINT_TEXT[job.print]}{job.error ? ` — ${job.error}` : ''}</> : '아직 찍은 손님이 없어요'}
+            {job ? <>마지막 손님 · {job.label} · {job.copies}장 · {PRINT_TEXT[job.print]}{job.error ? ` — ${job.error}` : ''}</> : '아직 찍은 손님이 없어요'}
             {camera.state !== 'ready' && <button type="button" className="jc-link" onClick={camera.retry}>카메라 다시 연결</button>}
             {demo && <span className="jc-op-demo">데모 주소 — 통계 · 관리자 창 없음</span>}
           </p>
@@ -166,13 +189,15 @@ export function JimffOperator({ settings, camera, job, demo, onClose, onRetake, 
 
       {view === 'settings' && <Settings settings={settings} learnState={learnState} onLearn={() => void learn()} />}
 
+      {view === 'two' && <TwoScreens settings={settings} camera={camera} touchOn={touchOn} next={next} onTouch={onTouch} onRedCarpet={onRedCarpet} onCancelNext={onCancelNext} />}
+
       {view === 'sheet' && job && (
         <section className="jc-op-sheet">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={job.sheet ?? job.preview} alt="인화 원판 4×6" />
           <div>
-            <p>4×6 인화 원판 · 1200×1800</p>
-            <p>{job.sheet ? '오른쪽 아래 QR 포함(폰 저장본에는 없음)' : 'QR 을 넣는 중'}</p>
+            <p>4×6 인화 원판 · {job.label}</p>
+            <p>{job.sheet ? '사주는 가로 원판이라 프린터가 돌려 찍어요' : 'QR 을 넣는 중'}</p>
             {job.url && <p className="jc-op-url">{job.url}</p>}
             <button type="button" className="jc-btn" onClick={() => window.print()} disabled={!job.sheet}>브라우저로 인쇄</button>
           </div>
@@ -182,12 +207,12 @@ export function JimffOperator({ settings, camera, job, demo, onClose, onRetake, 
   )
 }
 
-function Stepper({ value, min, max, unit, onChange }: { value: number; min: number; max: number; unit: string; onChange: (v: number) => void }) {
+function Stepper({ value, min, max, unit, step = 1, onChange }: { value: number; min: number; max: number; unit: string; step?: number; onChange: (v: number) => void }) {
   return (
     <span className="jc-step">
-      <button type="button" onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label="줄이기">−</button>
+      <button type="button" onClick={() => onChange(Math.max(min, value - step))} disabled={value <= min} aria-label="줄이기">−</button>
       <b>{value}{unit}</b>
-      <button type="button" onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label="늘리기">+</button>
+      <button type="button" onClick={() => onChange(Math.min(max, value + step))} disabled={value >= max} aria-label="늘리기">+</button>
     </span>
   )
 }
@@ -229,9 +254,9 @@ function Settings({ settings: s, learnState, onLearn }: { settings: JimffSetting
       </div>
       <div className="jc-op-col">
         <h2>인화</h2>
-        <div className="jc-row"><span>인화 틀</span><Seg value={s.frame} options={[['A', 'A 한 컷'], ['B', 'B 네 컷'], ['C', 'C 검정']]} onChange={(v) => writeJimffSettings((p) => withFrame(p, v))} /></div>
+        <div className="jc-row"><span>인화 틀</span><Seg value={s.frame} options={[['A', 'A 한 컷'], ['B', 'B 네 컷'], ['C', 'C 와인']]} onChange={(v) => writeJimffSettings((p) => withFrame(p, v))} /></div>
         {notice && <p className="jc-op-warn">{notice}</p>}
-        <div className="jc-row"><span>인화 매수</span><Stepper value={s.copies} min={JIMFF_LIMITS.copies[0]} max={JIMFF_LIMITS.copies[1]} unit="장" onChange={(v) => set({ copies: v })} /></div>
+        <div className="jc-row"><span>레드카펫 인화 매수<small>사주 · 관상은 「두 화면 · 사주 · 관상」 탭</small></span><Stepper value={s.copies} min={JIMFF_LIMITS.copies[0]} max={JIMFF_LIMITS.copies[1]} unit="장" onChange={(v) => set({ copies: v })} /></div>
         <div className="jc-row">
           <span>인화 남음<small>인화지를 넣으면 장수를 적어요</small></span>
           <span className="jc-paper">
@@ -245,7 +270,7 @@ function Settings({ settings: s, learnState, onLearn }: { settings: JimffSetting
         <h2>AI 시상식</h2>
         <div className="jc-row"><span>레드카펫 사진 · 수상<small>끄면 찍은 그대로 인화</small></span><Seg value={s.ai ? 'on' : 'off'} options={[['on', '켬'], ['off', '끔']]} onChange={(v) => set({ ai: v === 'on' })} /></div>
         <div className="jc-row"><span>AI 화질<small>{AI_MODEL_NOTE[s.aiModel]}</small></span><Seg<JimffAiModel> value={s.aiModel} options={[['best', '고급'], ['mid', '중간'], ['fast', '빠름']]} onChange={(v) => set({ aiModel: v })} /></div>
-        <div className="jc-row"><span>시즌<small>자동: 1월 1일부터 신년</small></span><Seg<JimffSeasonSetting> value={s.season} options={[['auto', '자동'], ['xmas', '크리스마스'], ['newyear', '신년']]} onChange={(v) => set({ season: v })} /></div>
+        <div className="jc-row"><span>시즌<small>자동: 1월 1일부터 신년</small></span><Seg<JimffSeasonSetting> value={s.season} options={[['auto', '자동'], ['xmas', '겨울'], ['newyear', '신년']]} onChange={(v) => set({ season: v })} /></div>
       </div>
       <div className="jc-op-col">
         <h2>리모컨 키</h2>
@@ -266,7 +291,104 @@ function Settings({ settings: s, learnState, onLearn }: { settings: JimffSetting
           <button type="button" className="jc-btn jc-btn--sm" data-on={learnState === 'on' || undefined} onClick={onLearn}>{learnState === 'on' ? '리모컨을 한 번 누르세요 · Esc 취소' : '키 배우기'}</button>
         </div>
         <p className="jc-muted">0.8초 안에 두 번 눌리면 한 번만 받아요.</p>
+        <h2>운영자 번호</h2>
+        <PinRow pin={s.operatorPin} onSave={(operatorPin) => set({ operatorPin })} />
       </div>
     </section>
+  )
+}
+
+/** 두 화면판 — 고를 수 있는 프로그램, 사주 · 관상 확대(빨간 네모가 찍힐 자리), 화면 바꾸기 */
+/** 운영자 번호 네 자리 — 터치 화면 오른쪽 위 모서리 2초 뒤에 묻는다 */
+function PinRow({ pin, onSave }: { pin: string; onSave: (pin: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const value = draft ?? pin
+  const save = () => { if (draft && /^\d{4}$/.test(draft)) onSave(draft); setDraft(null) }
+  return (
+    <div className="jc-row">
+      <span>터치 화면에서 열 때<small>오른쪽 위 모서리 2초 → 이 네 자리</small></span>
+      <span className="jc-paper">
+        <input inputMode="numeric" maxLength={4} value={value} onChange={(e) => setDraft(e.target.value.replace(/\D/g, '').slice(0, 4))} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') save() }} aria-label="운영자 번호" />
+      </span>
+    </div>
+  )
+}
+
+function TwoScreens({ settings: s, camera, touchOn, next, onTouch, onRedCarpet, onCancelNext }: { settings: JimffSettings; camera: StageCamera; touchOn: boolean; next: JimffTicket | null; onTouch: boolean; onRedCarpet: () => void; onCancelNext: () => void }) {
+  const set = (patch: Partial<JimffSettings>) => writeJimffSettings((prev) => ({ ...prev, ...patch }))
+  const shell = getBoothShell()
+  const preview = useRef<HTMLCanvasElement>(null)
+  const [live, setLive] = useState(false)
+  const { liveRef } = camera
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const from = liveRef.current, to = preview.current
+      if (!to) return
+      setLive(Boolean(from))
+      if (from) to.getContext('2d')!.drawImage(from, 0, 0, to.width, to.height)
+    }, 100)
+    return () => window.clearInterval(timer)
+  }, [liveRef])
+  return (
+    <section className="jc-op-two">
+      <div>
+        <div className="jc-op-zoom">
+          <canvas ref={preview} width={500} height={750} />
+        </div>
+        <p className="jc-muted">{live ? '사주 · 관상은 얼굴을 찾아 안내 타원에 맞게 저절로 키워요' : '대기 화면에서 열면 카메라가 보여요'}</p>
+      </div>
+      <div className="jc-op-col">
+        <h2>고를 수 있는 프로그램</h2>
+        {JIMFF_PROGRAMS.map((p) => (
+          <div className="jc-row" key={p}>
+            <span>{PROGRAM_INFO[p].name}</span>
+            <Seg value={s.programs.includes(p) ? 'on' : 'off'} options={[['on', '켬'], ['off', '끔']]} onChange={(v) => { const on = JIMFF_PROGRAMS.filter((x) => (x === p ? v === 'on' : s.programs.includes(x))); if (on.length) set({ programs: on }) }} />
+          </div>
+        ))}
+        <h2>사주 · 관상</h2>
+        <div className="jc-row"><span>확대 한도<small>얼굴이 작으면 이만큼까지 키워요</small></span><Stepper value={s.readingZoom / 10} step={0.1} min={1} max={4} unit="배" onChange={(v) => set({ readingZoom: Math.round(v * 10) })} /></div>
+        <div className="jc-row"><span>인화하는 곳<small>안내데스크: 데스크 PC 가 받자마자 뽑음(프린터가 데스크에만 있을 때) · 이 부스: 부스 PC 에 프린터를 꽂았을 때</small></span><Seg value={s.printAt} options={[['booth', '이 부스'], ['desk', '안내데스크']]} onChange={(v) => set({ printAt: v })} /></div>
+        <div className="jc-row"><span>AI 초상<small>얼굴이 달라지면 찍은 사진으로</small></span><Seg value={s.readingAi ? 'on' : 'off'} options={[['on', '켬'], ['off', '끔']]} onChange={(v) => set({ readingAi: v === 'on' })} /></div>
+        <div className="jc-row"><span>결과 화면</span><Stepper value={s.readingSec} step={5} min={JIMFF_LIMITS.readingSec[0]} max={JIMFF_LIMITS.readingSec[1]} unit="초" onChange={(v) => set({ readingSec: v })} /></div>
+        <div className="jc-row"><span>사주 · 관상 인화 매수</span><Stepper value={s.readingCopies} min={JIMFF_LIMITS.readingCopies[0]} max={JIMFF_LIMITS.readingCopies[1]} unit="장" onChange={(v) => set({ readingCopies: v })} /></div>
+      </div>
+      <div className="jc-op-col">
+        <h2>화면</h2>
+        <p className="jc-muted">{touchOn ? '터치 화면이 켜져 있어요. 먼저 골라야 시작해요.' : '터치 화면이 없어요. 리모컨을 누르면 바로 레드카펫이에요.'}</p>
+        {/* 터치 화면에서 연 동안은 두 창이 잠깐 자리를 바꿔 있어 눌러도 보이는 게 없다 — F2(키보드)로 열었을 때만(점검 S-5) */}
+        {shell?.swapScreens && (onTouch
+          ? <p className="jc-muted">두 화면 서로 바꾸기는 키보드 F2 로 연 운영자 화면에서 해 주세요.</p>
+          : <button type="button" className="jc-btn" onClick={() => void shell.swapScreens?.()}>두 화면 서로 바꾸기</button>)}
+        <button type="button" className="jc-btn" onClick={onCancelNext} disabled={!next}>고른 것 지우기{next ? ` (${PROGRAM_INFO[next.program].name})` : ''}</button>
+        <button type="button" className="jc-btn" onClick={onRedCarpet}>고르지 않고 레드카펫 바로 시작</button>
+        <DeskInfo />
+      </div>
+    </section>
+  )
+}
+
+/** 데스크 PC(사진 보여 주기 · 다시 뽑기)에 넣을 이 부스 PC 주소 · 연결 번호 — 부스 앱 안에서만 */
+function DeskInfo() {
+  const [hello, setHello] = useState<Awaited<ReturnType<typeof deskHello>> | undefined>(undefined)
+  useEffect(() => {
+    let alive = true
+    void deskHello().then((h) => { if (alive) setHello(h) })
+    return () => { alive = false }
+  }, [])
+  return (
+    <div className="jc-op-desk">
+      <h2>데스크 PC 연결</h2>
+      {hello === undefined
+        ? <p className="jc-muted">확인하는 중…</p>
+        : hello
+          ? <>
+              <p className="jc-row"><span>부스 번호<small>데스크 앱에 이 네 자리만 넣으면 돼요</small></span><b className="jc-op-code">{hello.code}</b></p>
+              <p className="jc-muted">두 PC 가 같은 와이파이에 있어야 해요 · 이 PC {hello.addresses.join(' · ') || '와이파이 연결 없음'} · 모아 둔 결과 {hello.count}장({KEEP_UNTIL_LABEL}까지 보관){hello.freeMb !== null ? ` · 남은 공간 ${hello.freeMb >= 1024 ? `${(hello.freeMb / 1024).toFixed(1)}GB` : `${hello.freeMb}MB`}` : ''}</p>
+              {(hello.error || (hello.freeMb !== null && hello.freeMb < 2048)) && <p className="jc-op-warn">{hello.error ?? '디스크 공간이 2GB 아래예요 — 사진을 저장하지 못할 수 있어요'}</p>}
+            </>
+          : getBoothShell()
+            ? <p className="jc-op-warn">데스크용 사진 보관이 켜지지 않았어요(포트 17880 을 다른 프로그램이 쓰는 중일 수 있어요). 앱을 껐다 켜 주세요.</p>
+            : <p className="jc-muted">부스 앱 안에서만 켜져요(브라우저에서는 데스크로 보내지 않아요).</p>}
+    </div>
   )
 }

@@ -5,6 +5,7 @@ import { readIdolTicket } from '@/lib/booth/idol-generate'
 import {
   RESULT_PHOTO_BUCKET,
   RESULT_PHOTO_DIR,
+  RESULT_PHOTO_EVENT_DIR,
   createResultToken,
   isResultExpired,
   isResultToken,
@@ -41,6 +42,7 @@ function validTicket(ticket: unknown) {
  * 영업용 데모(/booth-demo)는 촬영 기록 대신 데모 표로: { demoTicket, imageBase64 } — 매장 통계에 남기지 않는다.
  * 포토부스 프로그램 14종은 생성 표로: { ticket, imageBase64 }.
  * site: 'funground' — 펀그라운드 별내 화면(주소 site=funground)에서 올린 결과는 24시간만 보관(토큰에 표시가 들어간다).
+ * site: 'jimff' — JIMFFLEX 부스 결과는 행사 끝나고 30일(2027-03-01)까지 · 따로 폴더(result-photo.ts).
  *
  * 손님이 [폰으로 받기]를 누른 사진과 인화물 QR(행사 모드)용 사진을 7일(펀그라운드 24시간) 보관한다 (src/lib/photobooth/result-photo.ts).
  */
@@ -146,6 +148,14 @@ async function removeExpired(serviceClient: ReturnType<typeof createServiceRoleC
       expired.push(...tokens.filter((token) => isResultExpired(token)).map((token) => resultPhotoPath(token)))
       const newest = tokens.length ? resultTokenCreatedAt(tokens[tokens.length - 1]) : 0
       if (files.length < CLEANUP_PAGE || newest > shortCutoff) break
+    }
+    // 행사 폴더(JIMFFLEX) — 만료 시각이 올린 순서를 따르므로 오래된 것부터 보다 안 지난 것에 닿으면 멈춘다
+    const { data: eventFiles } = await bucket.list(RESULT_PHOTO_EVENT_DIR, { limit: CLEANUP_PAGE, sortBy: { column: 'created_at', order: 'asc' } })
+    for (const file of eventFiles ?? []) {
+      const token = file.name.replace(/\.jpg$/, '')
+      if (!isResultToken(token)) continue
+      if (!isResultExpired(token)) break
+      expired.push(resultPhotoPath(token))
     }
     if (expired.length === 0) return
     const { error: removeError } = await bucket.remove(expired)

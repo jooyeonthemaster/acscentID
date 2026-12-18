@@ -1,0 +1,471 @@
+'use client'
+
+// 「JIMFFLEX 데스크」(2026-12-18) — 부스 PC 와 다른 PC. 모니터 두 대: 직원 화면(고르기 · 인화)과 손님 화면(크게 보여 주기).
+//   /booth?app=jimff-desk               손님 화면(TV · 큰 모니터) — 데스크 앱의 첫 창
+//   /booth?app=jimff-desk&screen=staff  직원 화면(주 모니터)
+// 부스 PC 의 결과는 매장망으로 받는다(src/lib/booth/jimff/desk.ts · tools/booth-app/app/gallery-server.js). 인터넷이 없어도 된다.
+
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { getBoothShell } from '@/lib/photobooth/booth-shell'
+import { PROGRAM_INFO, type JimffProgram } from '@/lib/booth/jimff/link'
+import {
+  DeskError, deskFileData, deskFileUrl, deskList, findBoothByCode, openDeskChannel, readDeskBooth, writeDeskBooth,
+  type DeskBooth, type DeskItem, type DeskListing, type DeskMessage, type GuestView,
+} from '@/lib/booth/jimff/desk'
+import { makeScreenQr } from '../programs/save'
+import { FlapBoard, HostMark, RedFilm, type Burst } from './Flap'
+import './jimff.css'
+import './jimff-desk.css'
+
+const POLL_MS = 3000
+/** 손님 화면에 한 장을 띄워 두고 아무것도 안 하면 대기로 */
+const GUEST_IDLE_MS = 4 * 60_000
+const PRINTED_KEY = 'jimff-desk-printed'
+/** 부스가 맡긴 인화를 받자마자 뽑기(인화하는 곳 = 안내데스크) — 기본 켬. 이 데스크에 프린터가 없으면 끈다 */
+const AUTO_PRINT_KEY = 'jimff-desk-autoprint'
+/** 데스크 한 번 인화 상한 — 부스 운영자 화면 인화 매수(4장)와 맞춘다(점검 S-4) */
+const DESK_MAX_COPIES = 4
+
+/** 「Failed to fetch」 · 「signal timed out」 같은 영어 오류를 손님 · 직원이 읽을 말로(점검 S-12) */
+function koreanError(e: unknown): string {
+  const m = e instanceof Error ? e.message : ''
+  if (!m || /fetch|network|timed? ?out|abort|signal/i.test(m)) return '부스 PC 나 프린터가 답하지 않아요. 연결을 확인하고 다시 눌러 주세요.'
+  if (!/[가-힣]/.test(m)) return `프린터가 받지 않았어요(${m}).`
+  return m
+}
+
+function useFit() {
+  const [scale, setScale] = useState(1)
+  useEffect(() => {
+    const measure = () => setScale(Math.min(window.innerWidth / 1920, window.innerHeight / 1080))
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [])
+  return scale
+}
+
+const hhmm = (t: number) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })
+const dayLabel = (day: string, today: string) => {
+  if (day === today) return '오늘'
+  const [, m, d] = day.split('-').map(Number)
+  return `${m}/${d}`
+}
+const todayOf = () => new Date().toLocaleDateString('sv-SE')
+const programName = (p: DeskItem['program']) => (p ? PROGRAM_INFO[p as JimffProgram]?.name ?? p : '사진')
+
+function readPrinted(): Record<string, number> {
+  try { return JSON.parse(localStorage.getItem(PRINTED_KEY) ?? '{}') as Record<string, number> } catch { return {} }
+}
+
+// ── 직원 화면
+
+type PrintState = { id: string; copies: number; state: 'sending' | 'sent' | 'preview' | 'failed'; error?: string } | null
+
+export function JimffDeskStaff() {
+  const scale = useFit()
+  const [booth, setBooth] = useState<DeskBooth | null>(null)
+  const [setup, setSetup] = useState(false)
+  const [items, setItems] = useState<DeskItem[]>([])
+  const [boothName, setBoothName] = useState('')
+  const [error, setError] = useState<DeskError | null>(null)
+  const [filter, setFilter] = useState<'all' | JimffProgram>('all')
+  /** 직원이 고른 날 — 없으면 부스 PC 의 오늘을 따라간다(밤새 켜 두어도 다음 날로, 점검 S-9) */
+  const [pickedDay, setPickedDay] = useState<string | null>(null)
+  const [boothToday, setBoothToday] = useState<string>(todayOf())
+  const [days, setDays] = useState<DeskListing['days']>([])
+  const [query, setQuery] = useState('')
+  /** 번호 칸 — 엔터 · 「보이기」를 눌러야 손님 화면에(한 자리만 쳐도 남의 사진이 뜨지 않게, 점검 S-6) */
+  const [setupNote, setSetupNote] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [shown, setShown] = useState<string | null>(null)
+  const [copies, setCopies] = useState(1)
+  const [print, setPrint] = useState<PrintState>(null)
+  const [printed, setPrinted] = useState<Record<string, number>>({})
+  /** 부스가 맡긴 인화(최근 30분) · 받자마자 뽑기 켬 · 이미 뽑아 본 것(실패해도 다시 저절로 뽑지 않는다 — 직원이 「인화」로) */
+  const [queue, setQueue] = useState<DeskItem[]>([])
+  const [autoPrint, setAutoPrint] = useState(true)
+  const autoTried = useRef(new Set<string>())
+  /** 목록을 받은 때 — 「NEW」(5분 안) 를 가린다 */
+  const [now, setNow] = useState(0)
+  const channel = useRef<ReturnType<typeof openDeskChannel> | null>(null)
+  const refindAt = useRef(0)
+  const viewRef = useRef<GuestView>({ t: 'idle' })
+  /** 손님 화면 보이기 차례 — 늦게 끝난 앞 요청(QR 만들기)이 덮어쓰지 않게 */
+  const showSeq = useRef(0)
+  const shell = getBoothShell()
+  const day = pickedDay ?? boothToday
+
+  useEffect(() => {
+    const saved = readDeskBooth()
+    setBooth(saved)
+    setSetup(!saved)
+    setPrinted(readPrinted())
+    try { setAutoPrint(localStorage.getItem(AUTO_PRINT_KEY) !== 'off') } catch { /* */ }
+  }, [])
+
+  // 손님 창에 지금 보일 것. 대기 화면에는 다른 손님 사진을 돌리지 않는다(점검 「결정 3」 — 동의 문구에 공개 이야기가 없다)
+  const sendView = useCallback((view: GuestView) => {
+    viewRef.current = view
+    channel.current?.post({ t: 'view', view, recent: [] })
+  }, [])
+  useEffect(() => {
+    const ch = openDeskChannel((m: DeskMessage) => { if (m.t === 'hello') sendView(viewRef.current) })
+    channel.current = ch
+    return () => ch.close()
+  }, [sendView])
+
+  // 목록 — 3초마다 그날 것을 통째로(폰 주소가 늦게 붙는 것도 같이 받는다)
+  useEffect(() => {
+    if (!booth) return
+    let alive = true, timer = 0
+    const pull = async () => {
+      try {
+        const got = await deskList(booth, pickedDay ?? undefined)
+        if (!alive) return
+        setItems(got.items); setBoothName(got.name); setError(null)
+        setBoothToday(got.today); setDays(got.days); setQueue(got.queue)
+        setNow(got.now)
+      } catch (e) {
+        if (!alive) return
+        const err = e instanceof DeskError ? e : new DeskError('부스 PC 에 닿지 않아요.', 'net')
+        setError(err)
+        // 번호가 다르거나 잠겼으면 더 묻지 않는다 — 3초마다 틀린 번호로 물어 스스로 잠기던 것(점검 S-7). 번호 창을 연다
+        if (err.kind !== 'net') { setSetupNote(err.message); setSetup(true); return }
+        // 닿지 않으면(부스 PC 주소가 바뀜 · 잠깐 꺼짐) 30초에 한 번 같은 번호로 다시 찾아 붙는다
+        if (err.kind === 'net' && Date.now() - refindAt.current > 30_000) {
+          refindAt.current = Date.now()
+          const again = await findBoothByCode(booth.code).catch(() => null)
+          if (alive && again && again.origin !== booth.origin) { const b = { origin: again.origin, code: again.code, name: again.name }; writeDeskBooth(b); setBooth(b); return }
+        }
+      }
+      if (alive) timer = window.setTimeout(pull, POLL_MS)
+    }
+    void pull()
+    return () => { alive = false; window.clearTimeout(timer) }
+  }, [booth, pickedDay])
+
+  /** 보관이 행사 끝나고 30일이라 날짜가 마흔 날 넘게 쌓인다 — 칩은 최근 넷(+ 고른 날), 나머지는 「다른 날」 목록에서 */
+  const allDays = useMemo(() => {
+    const set = new Set(days.map((d) => d.day))
+    if (boothToday) set.add(boothToday)
+    return [...set].sort().reverse()
+  }, [days, boothToday])
+  const dayChips = useMemo(() => {
+    const recent = allDays.slice(0, 4)
+    return pickedDay && !recent.includes(pickedDay) ? [...recent, pickedDay] : recent
+  }, [allDays, pickedDay])
+  const pickDay = (d: string) => { setPickedDay(d === boothToday ? null : d); setItems([]); setQuery('') }
+  const offline = Boolean(error)
+  const dayItems = useMemo(() => items.filter((i) => i.day === day), [items, day])
+  const wanted = query.replace(/^0+/, '')
+  const list = useMemo(() => dayItems.filter((i) => (filter === 'all' || i.program === filter) && (!wanted || String(i.no) === wanted)), [dayItems, filter, wanted])
+  const pick = items.find((i) => i.id === selected) ?? null
+  const counts = useMemo(() => ({
+    all: dayItems.length,
+    photo: dayItems.filter((i) => i.program === 'photo').length,
+    saju: dayItems.filter((i) => i.program === 'saju').length,
+    face: dayItems.filter((i) => i.program === 'face').length,
+  }), [dayItems])
+
+  const choose = useCallback((id: string | null) => {
+    setSelected((cur) => {
+      if (cur !== id) setCopies(1) // 손님이 바뀌면 인화 장수는 1장부터(점검 S-11)
+      return id
+    })
+  }, [])
+  const show = useCallback(async (item: DeskItem) => {
+    if (!booth) return
+    const seq = ++showSeq.current
+    choose(item.id); setShown(item.id)
+    const qr = item.url ? await makeScreenQr(item.url).catch(() => null) : null
+    if (seq !== showSeq.current) return
+    sendView({ t: 'show', item, src: deskFileUrl(booth, item.id), qr, printing: 0 })
+  }, [booth, sendView, choose])
+  const clearGuest = useCallback(() => { showSeq.current++; setShown(null); sendView({ t: 'idle' }) }, [sendView])
+
+  // 손님 화면에 오래 띄워 두면 대기로
+  useEffect(() => {
+    if (!shown) return
+    const timer = window.setTimeout(clearGuest, GUEST_IDLE_MS)
+    return () => window.clearTimeout(timer)
+  }, [shown, print, clearGuest])
+
+  // 번호에 맞는 한 장은 직원 화면에서만 골라 둔다 — 손님 화면에는 엔터 · 「손님 화면에 보이기」로
+  const hit = wanted ? dayItems.filter((i) => String(i.no) === wanted) : []
+  const hitId = hit.length === 1 ? hit[0].id : null
+  useEffect(() => { if (hitId) choose(hitId) }, [hitId, choose])
+
+  const doPrint = useCallback(async (item: DeskItem, n?: number) => {
+    if (!booth || print?.state === 'sending') return
+    const count = n ?? copies
+    setPrint({ id: item.id, copies: count, state: 'sending' })
+    if (shown === item.id && viewRef.current.t === 'show') sendView({ ...viewRef.current, printing: count })
+    try {
+      const data = await deskFileData(booth, item.id)
+      let state: 'sent' | 'preview' = 'preview'
+      if (shell) {
+        const r = await shell.print(data, count > 1 ? { copies: count } : undefined)
+        if (!r.ok) throw new Error(r.error || '프린터가 답하지 않아요.')
+        state = 'sent'
+      } else {
+        const w = window.open('', '_blank', 'width=640,height=900')
+        w?.document.write(`<title>인화 미리보기</title><img src="${data}" style="max-width:100%">`)
+      }
+      setPrint({ id: item.id, copies: count, state })
+      setPrinted((p) => {
+        const next = { ...p, [item.id]: (p[item.id] ?? 0) + count }
+        try { localStorage.setItem(PRINTED_KEY, JSON.stringify(next)) } catch { /* */ }
+        return next
+      })
+    } catch (e) {
+      setPrint({ id: item.id, copies: count, state: 'failed', error: koreanError(e) })
+    } finally {
+      window.setTimeout(() => { if (viewRef.current.t === 'show') sendView({ ...viewRef.current, printing: 0 }) }, 6000)
+    }
+  }, [booth, print, shown, copies, shell, sendView])
+
+  // 부스가 맡긴 인화 — 오래된 것부터 하나씩. 이 데스크에서 이미 뽑은 것(printed)은 건너뛴다
+  const waiting = queue.filter((q) => !printed[q.id] && !autoTried.current.has(q.id)).sort((a, b) => a.at - b.at)
+  const nextAuto = autoPrint && booth && !error && print?.state !== 'sending' ? waiting[0] ?? null : null
+  useEffect(() => {
+    if (!nextAuto) return
+    autoTried.current.add(nextAuto.id)
+    void doPrint(nextAuto, Math.min(DESK_MAX_COPIES, Math.max(1, nextAuto.ask ?? 1)))
+  }, [nextAuto, doPrint])
+  const toggleAuto = () => setAutoPrint((on) => {
+    try { localStorage.setItem(AUTO_PRINT_KEY, on ? 'off' : 'on') } catch { /* */ }
+    return !on
+  })
+
+  const today = boothToday
+  return (
+    <div className="jc jd jd-staff" style={{ '--jc-scale': scale } as CSSProperties}>
+      <div className="jd-stage">
+        <header className="jd-top">
+          <h1>JIMFFLEX <em>DESK</em></h1>
+          <button type="button" className="jd-link" data-state={error ? 'bad' : booth ? 'ok' : 'none'} onClick={() => setSetup(true)}>
+            <i />
+            {!booth ? '부스 연결 안 됨' : error ? (error.kind === 'code' ? '부스 번호가 달라요' : error.kind === 'lock' ? '번호 잠김 · 1분 뒤' : '부스를 다시 찾는 중') : `부스 연결됨 · ${boothName || booth.name || booth.origin.replace('http://', '')}`}
+          </button>
+          <span className="jd-top-gap" />
+          <button type="button" className="jd-btn" data-on={autoPrint || undefined} onClick={toggleAuto} title="부스 운영자 화면 「인화하는 곳」이 안내데스크일 때 맡긴 인화를 받자마자 뽑아요">
+            부스 인화 받기 · {autoPrint ? '켬' : '끔'}{autoPrint && waiting.length > 0 ? ` (${waiting.length}장 기다림)` : ''}
+          </button>
+          {shell?.swapScreens && <button type="button" className="jd-btn" onClick={() => void shell.swapScreens?.()}>두 화면 바꾸기</button>}
+          <button type="button" className="jd-btn" onClick={clearGuest} disabled={!shown}>손님 화면 대기로</button>
+          {shell && <button type="button" className="jd-btn jd-btn--quiet" onClick={() => { if (window.confirm('데스크 앱을 끌까요?')) void shell.quit() }}>끄기</button>}
+        </header>
+
+        <section className="jd-list" data-offline={offline || undefined}>
+          <div className="jd-filters">
+            <div className="jd-chips">
+              {dayChips.map((d) => <button type="button" key={d} data-on={d === day || undefined} onClick={() => pickDay(d)}>{dayLabel(d, today)}</button>)}
+              {allDays.length > dayChips.length && (
+                <select className="jd-day-more" value="" onChange={(e) => { if (e.target.value) pickDay(e.target.value) }} aria-label="다른 날 고르기">
+                  <option value="">다른 날 ▾</option>
+                  {allDays.filter((d) => !dayChips.includes(d)).map((d) => <option key={d} value={d}>{dayLabel(d, today)} · {days.find((x) => x.day === d)?.count ?? 0}장</option>)}
+                </select>
+              )}
+            </div>
+            <div className="jd-chips">
+              {(['all', 'photo', 'saju', 'face'] as const).map((f) => (
+                <button type="button" key={f} data-on={f === filter || undefined} onClick={() => setFilter(f)}>
+                  {f === 'all' ? '전체' : PROGRAM_INFO[f].name}<small>{counts[f]}</small>
+                </button>
+              ))}
+            </div>
+            <form className="jd-search" onSubmit={(e) => { e.preventDefault(); if (hit.length === 1) void show(hit[0]) }}>
+              <span>번호</span>
+              <input inputMode="numeric" value={query} placeholder="—" maxLength={4} onChange={(e) => setQuery(e.target.value.replace(/\D/g, ''))} aria-label="사진 번호" />
+              {query && <button type="button" onClick={() => setQuery('')} aria-label="번호 지우기">×</button>}
+              <button type="submit" className="jd-search-go" disabled={hit.length !== 1}>손님 화면에 ↵</button>
+            </form>
+          </div>
+          {offline && items.length > 0 && <p className="jd-offline">{error?.message} — 다시 붙으면 저절로 이어져요</p>}
+          {print?.state === 'failed' && autoTried.current.has(print.id) && print.id !== pick?.id && (
+            <p className="jd-offline">부스가 맡긴 {queue.find((q) => q.id === print.id)?.no ?? ''}번 인화 실패 — {print.error} · 사진을 골라 「인화」를 다시 눌러 주세요</p>
+          )}
+          {!booth || (error && !items.length)
+            ? <p className="jd-empty">{error?.message ?? '위 「부스 연결 안 됨」을 누르고 부스 번호 네 자리를 넣어 주세요.'}</p>
+            : list.length === 0
+              ? <p className="jd-empty">{query ? `${dayLabel(day, today)} ${query}번 사진이 없어요` : `${dayLabel(day, today)} 찍은 사진이 아직 없어요`}</p>
+              : (
+                <ul className="jd-grid">
+                  {list.map((i) => (
+                    <li key={i.id}>
+                      <button type="button" onClick={() => choose(i.id)} onDoubleClick={() => void show(i)} data-on={i.id === selected || undefined} data-shown={i.id === shown || undefined}>
+                        <span className="jd-thumb">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={deskFileUrl(booth, i.id, 'thumb')} alt="" loading="lazy" draggable={false} />
+                        </span>
+                        <b>{i.no}</b>
+                        <span className="jd-meta">{programName(i.program)} · {hhmm(i.at)}</span>
+                        {now - i.at < 5 * 60_000 && <em className="jd-new">NEW</em>}
+                        {printed[i.id] ? <em className="jd-printed">인화 {printed[i.id]}</em> : null}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+        </section>
+
+        <aside className="jd-pick">
+          {pick && booth ? (
+            <>
+              <figure className="jd-preview" data-wide={pick.program === 'saju' || undefined}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={deskFileUrl(booth, pick.id)} alt={`${pick.no}번 결과`} />
+              </figure>
+              <p className="jd-pick-title"><b>{pick.no}</b>번 · {pick.label} <small>{dayLabel(pick.day, today)} {hhmm(pick.at)}</small></p>
+              <p className="jd-pick-state">{shown === pick.id ? '● 손님 화면에 보이는 중' : '손님 화면에는 안 보여요'}{pick.url ? ' · 휴대폰 QR 있음' : ' · QR 없음'}</p>
+              <div className="jd-actions">
+                {shown !== pick.id && <button type="button" className="jd-btn" onClick={() => void show(pick)}>손님 화면에 보이기</button>}
+                <div className="jd-copies">
+                  <button type="button" onClick={() => setCopies((c) => Math.max(1, c - 1))} aria-label="한 장 덜">−</button>
+                  <span>{copies}장</span>
+                  <button type="button" onClick={() => setCopies((c) => Math.min(DESK_MAX_COPIES, c + 1))} aria-label="한 장 더">+</button>
+                </div>
+                <button type="button" className="jd-btn jd-btn--gold" onClick={() => void doPrint(pick)} disabled={print?.state === 'sending' || offline}>
+                  {print?.id === pick.id && print.state === 'sending' ? '보내는 중…' : offline ? '연결 끊김' : '인화'}
+                </button>
+              </div>
+              {print?.id === pick.id && print.state !== 'sending' && (
+                <p className="jd-print-note" data-state={print.state}>
+                  {print.state === 'sent' ? `프린터로 보냈어요 (${print.copies}장)` : print.state === 'preview' ? '브라우저라 미리보기 창만 열었어요(데스크 앱에서는 바로 인화)' : `인화 실패 — ${print.error}`}
+                </p>
+              )}
+            </>
+          ) : (
+            <div className="jd-pick-empty">
+              <p>왼쪽에서 사진을 누르면<br />여기에 먼저 보여요</p>
+              <small>손님이 말한 번호를 위 「번호」 칸에 넣고 엔터 — 그때 손님 화면에 떠요</small>
+            </div>
+          )}
+        </aside>
+
+        {setup && <BoothSetup current={booth} note={setupNote} onClose={booth && !setupNote ? () => setSetup(false) : undefined} onDone={(b) => { writeDeskBooth(b); setBooth(b); setItems([]); setError(null); setSetupNote(null); setSetup(false) }} />}
+      </div>
+    </div>
+  )
+}
+
+/** 부스 PC 와 잇기 — 부스 화면(F2)에 보이는 숫자 네 자리만 넣는다. 네 자리가 되면 바로 매장망에서 그 번호의 부스를 찾는다 */
+function BoothSetup({ current, note, onClose, onDone }: { current: DeskBooth | null; note?: string | null; onClose?: () => void; onDone: (b: DeskBooth) => void }) {
+  const [code, setCode] = useState(note ? '' : current?.code ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(note ?? null)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => { input.current?.focus() }, [])
+  const connect = useCallback(async (value: string) => {
+    setBusy(true); setError(null)
+    try {
+      const b = await findBoothByCode(value)
+      onDone({ origin: b.origin, code: b.code, name: b.name })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '연결하지 못했어요.')
+      setCode('')
+      input.current?.focus()
+    } finally { setBusy(false) }
+  }, [onDone])
+  const type = (value: string) => {
+    const v = value.replace(/\D/g, '').slice(0, 4)
+    setCode(v)
+    if (v.length === 4 && !busy) void connect(v)
+  }
+  return (
+    <div className="jd-setup" role="dialog" aria-label="부스 PC 연결">
+      <div className="jd-setup-box">
+        <h2>부스 번호 네 자리</h2>
+        <ol className="jd-setup-how">
+          <li>부스 <b>터치 화면 오른쪽 위 모서리</b>를 2초 누르고 운영자 번호를 넣어요</li>
+          <li>운영자 화면 「<b>두 화면 · 사주 · 관상</b>」 탭</li>
+          <li>「<b>데스크 PC 연결</b>」 칸의 <b className="jd-gold">금색 네 자리</b>를 여기에</li>
+        </ol>
+        <label className="jd-code" data-busy={busy || undefined} onClick={() => input.current?.focus()}>
+          {[0, 1, 2, 3].map((i) => <span key={i} data-on={i === code.length || undefined}>{code[i] ?? ''}</span>)}
+          <input ref={input} value={code} inputMode="numeric" autoComplete="off" maxLength={4} onChange={(e) => type(e.target.value)} aria-label="부스 번호 네 자리" disabled={busy} />
+        </label>
+        <p className="jd-setup-state" data-error={error ? '' : undefined}>{busy ? '부스를 찾는 중… (몇 초 걸려요)' : error ?? ' '}</p>
+        {onClose && <div className="jd-setup-actions"><button type="button" className="jd-btn jd-btn--quiet" onClick={onClose}>닫기</button></div>}
+      </div>
+    </div>
+  )
+}
+
+// ── 손님 화면
+
+const GUEST_BURSTS: Burst[] = [['a', 300, 230, 220, 0], ['b', 1640, 240, 190, 1.6], ['d', 230, 980, 90, 2.4], ['c', 1700, 970, 100, 3.2]]
+
+export function JimffDeskGuest() {
+  const scale = useFit()
+  const [view, setView] = useState<GuestView>({ t: 'idle' })
+  const [recent, setRecent] = useState<string[]>([])
+  const [seenAt, setSeenAt] = useState(0)
+  useEffect(() => {
+    const ch = openDeskChannel((m) => { if (m.t === 'view') { setView(m.view); setRecent(m.recent); setSeenAt(Date.now()) } })
+    ch.post({ t: 'hello' })
+    return () => ch.close()
+  }, [])
+  // 직원 화면이 없어져도(모니터 한 대 · 꺼짐) 한 사람 사진이 계속 떠 있지 않게 — 손님 창 스스로 대기로(점검 S-8)
+  useEffect(() => {
+    if (view.t !== 'show') return
+    const timer = window.setTimeout(() => setView({ t: 'idle' }), GUEST_IDLE_MS + 30_000)
+    return () => window.clearTimeout(timer)
+  }, [view, seenAt])
+  const showItem = view.t === 'show' ? view : null
+  return (
+    <div className="jc jd jd-guest" data-view={view.t} style={{ '--jc-scale': scale } as CSSProperties}>
+      <div className="jd-stage">
+        <RedFilm bursts={showItem ? [] : GUEST_BURSTS} />
+        <div className="jd-body">
+        {showItem ? (
+          <div className="jd-show" key={showItem.item.id}>
+            <figure className="jd-show-print" data-wide={showItem.item.program === 'saju' || undefined}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={showItem.src} alt={`${showItem.item.no}번 결과`} />
+            </figure>
+            <section className="jd-show-side">
+              <p className="rf-latin">Your JIMFFLEX moment</p>
+              <FlapBoard rows={[`NO.${showItem.item.no}`]} tile={150} red={[3, 4, 5, 6]} spin={4} label={`${showItem.item.no}번`} />
+              <h1>{programName(showItem.item.program)}</h1>
+              {showItem.printing > 0
+                ? <p className="jd-show-printing">인화하고 있어요 · {showItem.printing}장</p>
+                : showItem.qr ? (
+                  <div className="jd-show-qr">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={showItem.qr} alt="휴대폰으로 받기 QR" />
+                    <p>휴대폰 카메라로 찍으면<br /><b>사진을 받을 수 있어요</b></p>
+                  </div>
+                ) : <p className="jd-show-noqr">인화본은 직원이<br /><b>바로 뽑아 드려요</b></p>}
+            </section>
+          </div>
+        ) : (
+          <div className="jd-idle">
+            <FlapBoard rows={['JIMFFLEX']} tile={170} spin={5} />
+            <p className="rf-latin">AI Photobooth · Gallery</p>
+            <h1>찍은 사진을 다시 보고, 뽑아 드려요</h1>
+            <p className="jd-idle-sub">결과 화면에 나온 <b>사진 번호</b>를 직원에게 알려 주세요</p>
+            <ol className="jd-idle-steps">
+              <li><b>1</b><span>무대 결과 화면의<br /><em>사진 번호</em> 확인</span></li>
+              <li><b>2</b><span>직원에게<br />번호 말하기</span></li>
+              <li><b>3</b><span>이 화면에서 크게 보고<br /><em>더 뽑아 가기</em></span></li>
+            </ol>
+            {recent.length > 0 && (
+              <div className="jd-reel" aria-hidden="true">
+                <div className="jd-reel-track" style={{ '--n': recent.length } as CSSProperties}>
+                  {[...recent, ...recent].map((src, i) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={i} src={src} alt="" draggable={false} />
+                  ))}
+                </div>
+              </div>
+            )}
+            <HostMark className="jd-idle-host" />
+          </div>
+        )}
+        </div>
+      </div>
+    </div>
+  )
+}

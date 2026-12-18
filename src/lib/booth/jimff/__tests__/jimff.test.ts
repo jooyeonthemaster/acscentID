@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createPressGate, keyIdOf, keyLabel, matchesRemote, primaryKeyLabel } from '../remote'
-import { AWARD_REVIEW_MAX, FALLBACK_AWARDS, fallbackAward, parseAward, seasonOn } from '../awards'
+import { acceptTicket, type JimffProgram } from '../link'
+import { AWARD_REVIEW_MAX, FALLBACK_AWARDS, SEASONS, fallbackAward, parseAward, seasonOn } from '../awards'
 import { AI_REV, DEFAULT_JIMFF_SETTINGS, effectiveFrame, frameNotice, normalizeJimffSettings, poseAt, withCuts, withFrame } from '../settings'
 
 const remote = DEFAULT_JIMFF_SETTINGS.remote
@@ -122,4 +123,46 @@ test('찍은 사진 확인 시간 — 기본 8초, 0 은 끔, 범위를 넘으�
   assert.equal(normalizeJimffSettings({}).reviewSec, 8)
   assert.equal(normalizeJimffSettings({ reviewSec: 0 }).reviewSec, 0)
   assert.equal(normalizeJimffSettings({ reviewSec: 99 }).reviewSec, 20)
+})
+
+// ───────────── 두 화면판(2026-12-18) ─────────────
+test('두 화면판 — 프로그램 목록은 아는 것만, 다 빠지면 기본 셋', () => {
+  assert.deepEqual(normalizeJimffSettings({ programs: ['face', 'x', 'photo'] }).programs, ['photo', 'face'])
+  assert.deepEqual(normalizeJimffSettings({ programs: [] }).programs, ['photo', 'saju', 'face'])
+  assert.equal(normalizeJimffSettings({ readingZoom: 99 }).readingZoom, 40)
+})
+test('두 화면판 — 예약은 꺼 둔 프로그램 · 이미 시작한 표 · 생일 없는 사주를 받지 않는다', () => {
+  const state = { next: null, seen: new Set(['old']), programs: ['photo', 'saju'] as JimffProgram[] }
+  assert.equal(acceptTicket({ id: 'a', program: 'face' }, state), null)
+  assert.equal(acceptTicket({ id: 'old', program: 'photo' }, state), null)
+  assert.equal(acceptTicket({ id: 'b', program: 'saju' }, state), null)
+  assert.equal(acceptTicket({ id: 'c', program: 'photo' }, state)?.id, 'c')
+})
+
+test('예약이 있으면 다른 표로 덮어쓰지 않는다 — 같은 표를 다시 보낸 것은 그대로(점검 G-4)', () => {
+  const held = { id: 'first', program: 'face' as JimffProgram }
+  const state = { next: held, seen: new Set<string>(), programs: ['photo', 'saju', 'face'] as JimffProgram[] }
+  assert.equal(acceptTicket({ id: 'second', program: 'photo' }, state)?.id, 'first')
+  assert.equal(acceptTicket({ id: 'first', program: 'face' }, state)?.id, 'first')
+  assert.equal(acceptTicket({ id: 'x', program: 'photo' }, { ...state, next: null })?.id, 'x')
+})
+
+test('운영자 번호 — 네 자리 숫자만, 아니면 기본값', () => {
+  assert.equal(normalizeJimffSettings({}).operatorPin, DEFAULT_JIMFF_SETTINGS.operatorPin)
+  assert.equal(normalizeJimffSettings({ operatorPin: '1234' }).operatorPin, '1234')
+  assert.equal(normalizeJimffSettings({ operatorPin: '12a4' }).operatorPin, DEFAULT_JIMFF_SETTINGS.operatorPin)
+  assert.equal(normalizeJimffSettings({ operatorPin: 1234 }).operatorPin, DEFAULT_JIMFF_SETTINGS.operatorPin)
+})
+
+test('인화하는 곳 — 기본 이 부스, desk 만 따로 받는다', () => {
+  assert.equal(normalizeJimffSettings({}).printAt, 'desk')
+  assert.equal(normalizeJimffSettings({ printAt: 'booth' }).printAt, 'booth')
+  assert.equal(normalizeJimffSettings({ printAt: 'BOOTH' }).printAt, 'desk')
+})
+
+test('시즌 이름 — 크리스마스로 특정하지 않는다(2026-12-18 사용자)', () => {
+  for (const s of Object.values(SEASONS)) {
+    assert.doesNotMatch(`${s.label} ${s.band}`, /크리스마스|성탄|산타/)
+    assert.doesNotMatch(s.outfit.replace(/no holiday or Christmas motifs/, ''), /christmas|santa/i)
+  }
 })

@@ -6,7 +6,11 @@ import { buildFacePortraitPrompt, PORTRAIT_ATTEMPTS, PORTRAIT_USES, portraitPeop
 import { buildSajuPortraitPrompt } from '@/lib/booth/programs/saju-portrait'
 
 /** 초상을 그리는 프로그램 → 지시문(관상: 동양풍 옛 초상, 사주: 후광 · 구름 · 한복의 새해 소원 카드) */
-const PROMPTS: Record<'nh-face' | 'nh-saju', (people: number, solo: boolean) => string> = { 'nh-face': buildFacePortraitPrompt, 'nh-saju': () => buildSajuPortraitPrompt() }
+// jimff-face · jimff-saju: JIMFFLEX 두 화면판(2026-12-18) — 같은 초상, 짐플렉스 키로(맨 앞 한 사람만)
+const PROMPTS: Record<'nh-face' | 'nh-saju' | 'jimff-face' | 'jimff-saju', (people: number, solo: boolean) => string> = {
+  'nh-face': buildFacePortraitPrompt, 'nh-saju': () => buildSajuPortraitPrompt(),
+  'jimff-face': () => buildFacePortraitPrompt(1, true), 'jimff-saju': () => buildSajuPortraitPrompt(),
+}
 type PortraitProgram = keyof typeof PROMPTS
 const isPortraitProgram = (v: unknown): v is PortraitProgram => typeof v === 'string' && v in PROMPTS
 
@@ -41,14 +45,15 @@ export async function POST(request: NextRequest) {
     const used = made.get(payload) ?? 0
     if (used >= PORTRAIT_USES) throw new IdolError('이번 이용권으로 만들 수 있는 초상을 다 만들었어요.', 429)
     // SBS 로봇 쇼(robot-show, show: 'robot')는 이 쇼 키로 — 없으면 원래 초상 키
-    const key = (body?.show === 'robot' && process.env.OPENROUTER_ROBOT_SHOW_API_KEY) || portraitKey()
+    // JIMFFLEX 는 그 행사 키만 — 다른 키로 대신하지 않는다
+    const key = program.startsWith('jimff-') ? process.env.OPENROUTER_JIMFF_API_KEY ?? '' : (body?.show === 'robot' && process.env.OPENROUTER_ROBOT_SHOW_API_KEY) || portraitKey()
     if (!key) throw new IdolError('AI 초상 키가 아직 설정되지 않았어요.', 503)
     if (pass === DEMO_TICKET_OWNER) await takeDemoGeneration()
     made.set(payload, used + 1)
     if (made.size > 2000) for (const key of [...made.keys()].slice(0, 1000)) made.delete(key)
 
     // solo: 관상 영상판 — 맨 앞 한 사람만(기기가 그 사람 둘레만 잘라 보낸다)
-    const solo = body?.solo === true
+    const solo = body?.solo === true || program === 'jimff-face'
     const people = solo ? 1 : portraitPeople(body?.people)
     const result = await generateWithModels({
       key: { value: key, title: `AC'SCENT photobooth ${program}` }, log: 'nh-portrait',
