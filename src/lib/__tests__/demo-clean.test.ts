@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { issueCleanDemoKey, readCleanDemoKey } from '../demo-clean-server'
+import { deviceOfReferer, issueCleanDemoKey, issueDeviceKey, readCleanDemoKey, readDeviceKey } from '../demo-clean-server'
 
 // 서명 비밀은 부를 때 읽는다
 process.env.SCREEN_BACKGROUND_SESSION_SECRET = 'test-secret'
@@ -39,4 +39,29 @@ test('DEMO_CLEAN_LINK_VERSION 을 바꾸면 그 전 링크가 모두 무효', ()
   assert.equal(readCleanDemoKey(key, now), null)
   delete process.env.DEMO_CLEAN_LINK_VERSION
   assert.notEqual(readCleanDemoKey(key, now), null)
+})
+
+test('설치 기기 키 — 기간 없이 통과, 고친 · 다른 기기 · 버전을 바꾼 키는 거절', () => {
+  const key = issueDeviceKey('funground-byeollae')
+  assert.match(key, /^dv-funground-byeollae\.[0-9a-f]{32}$/)
+  assert.equal(readDeviceKey(key), 'funground-byeollae')
+  const now = Date.UTC(2030, 0, 1)
+  assert.equal(readCleanDemoKey(key, now), now + 30 * 24 * 60 * 60 * 1000)
+  const sig = key.split('.')[1]
+  assert.equal(readDeviceKey(`dv-funground-other.${sig}`), null)
+  assert.equal(readDeviceKey(`${key.slice(0, -1)}${key.endsWith('0') ? '1' : '0'}`), null)
+  for (const bad of ['', 'dv-.x', 'dv-a.' + sig, null, 42]) assert.equal(readDeviceKey(bad), null)
+  process.env.DEVICE_KEY_VERSION = '2'
+  assert.equal(readDeviceKey(key), null)
+  delete process.env.DEVICE_KEY_VERSION
+  assert.throws(() => issueDeviceKey('Bad Name'))
+})
+
+test('설치 기기 키를 단 화면의 요청만 기기로 본다', () => {
+  const key = issueDeviceKey('funground-byeollae')
+  const req = (referer?: string) => new Request('https://www.acscent.co.kr/api/x', { headers: referer ? { referer } : {} })
+  assert.equal(deviceOfReferer(req(`https://www.acscent.co.kr/kiosk/pc/color?demo=clean&k=${key}&site=funground`)), 'funground-byeollae')
+  assert.equal(deviceOfReferer(req(`https://www.acscent.co.kr/kiosk/pc/color?demo=1&k=${key}`)), null)
+  assert.equal(deviceOfReferer(req('https://www.acscent.co.kr/kiosk/pc/color?demo=clean&k=dv-funground-byeollae.' + '0'.repeat(32))), null)
+  assert.equal(deviceOfReferer(req()), null)
 })

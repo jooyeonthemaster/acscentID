@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import { FUNGROUND_PRIMARY, generateFungroundImage } from '@/lib/booth/image-models'
 import { generateBoothImage, IdolError, spendIdolTicket } from '@/lib/booth/idol-generate'
 import { DEMO_TICKET_OWNER, takeDemoGeneration } from '@/lib/booth/demo-server'
+import { deviceOfReferer } from '@/lib/demo-clean-server'
 import { buildCommentPrompt, fallbackComment, hasComment, parseComment } from '@/lib/booth/programs/comment'
 import { extractJsonObject, generateParsed } from '@/lib/kiosk/program-core'
 import { blendMoveIn } from '@/lib/booth/programs/movein-blend'
@@ -52,7 +53,8 @@ export async function POST(request: NextRequest) {
     const owner = spendIdolTicket(body?.ticket)
     const demo = owner === DEMO_TICKET_OWNER
     if (program.site && !demo) return NextResponse.json({ error: '데모에서만 쓰는 프로그램이에요.' }, { status: 403 })
-    if (demo) await takeDemoGeneration(program.id)
+    // 설치 기기 키를 단 화면(펀그라운드 별내 체험기, 2026-12-18)은 데모 상한(1분 3장 · 하루 40장)을 세지 않는다 — 키의 월 한도로만 묶인다
+    if (demo && !deviceOfReferer(request)) await takeDemoGeneration(program.id)
     const funground = demo && (program.site === 'funground' || body?.site === 'funground') && Boolean(FUNGROUND_PRIMARY[program.id])
     if (funground) {
       const prompt = `${buildProgramPrompt(program, choices, photos.length, people)}\n\n${fungroundRules(program.id)}`

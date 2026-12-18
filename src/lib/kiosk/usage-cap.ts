@@ -15,6 +15,7 @@
 
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServiceRoleClient } from '@/lib/supabase/service'
+import { deviceOfReferer } from '@/lib/demo-clean-server'
 
 /** analysis: 글 분석(향 · 사주 · 컬러 · 타로 · 직업 · 체험 18종) / image: 그림 생성(캐리커처 · 머리 모양 · 명함 바탕 · 체험 그림) / share: 휴대폰으로 받기 올리기 */
 export type KioskUsageKind = 'analysis' | 'image' | 'share'
@@ -30,10 +31,12 @@ export function kioskDailyLimit(pool: KioskUsagePool, kind: KioskUsageKind): num
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : DEFAULT_LIMITS[pool][kind]
 }
 
-/** 데모 화면에서 온 요청이면 'demo' — Referer 의 주소에 demo= 가 있거나 /kiosk-demo 에서 왔을 때 */
+/** 데모 화면에서 온 요청이면 'demo' — Referer 의 주소에 demo= 가 있거나 /kiosk-demo 에서 왔을 때.
+ *  설치 기기 키(demo=clean&k=dv-…, 펀그라운드 별내 체험기 — demo-clean-server.ts)를 단 화면은 데모 화면이어도 매장 몫 'main'(2026-12-18) */
 export function kioskUsagePool(request: NextRequest): KioskUsagePool {
   const referer = request.headers.get('referer')
   if (!referer) return 'main'
+  if (deviceOfReferer(request)) return 'main'
   try {
     const url = new URL(referer)
     return url.searchParams.has('demo') || url.pathname.startsWith('/kiosk-demo') ? 'demo' : 'main'

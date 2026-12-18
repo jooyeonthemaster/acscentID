@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { NextRequest } from 'next/server'
 import { kioskDailyLimit, kioskUsagePool, takeKioskUsage, type KioskUsageStore } from '../usage-cap'
+import { issueDeviceKey } from '../../demo-clean-server'
 
 const req = (referer?: string) => new NextRequest('https://www.acscent.co.kr/api/kiosk/experience/caricature', { method: 'POST', headers: referer ? { referer } : {} })
 function memory() {
@@ -16,6 +17,11 @@ test('데모 화면(주소에 demo=)에서 온 요청은 demo 몫, 나머지는 
   assert.equal(kioskUsagePool(req('https://www.acscent.co.kr/kiosk?mode=studio-draw&demo=clean&k=abc')), 'demo')
   assert.equal(kioskUsagePool(req('https://www.acscent.co.kr/kiosk-demo')), 'demo')
   assert.equal(kioskUsagePool(req('https://www.acscent.co.kr/kiosk')), 'main')
+  // 설치 기기 키(펀그라운드 별내 체험기)를 단 데모 화면은 매장 몫 — 서명이 틀리면 그대로 데모 몫
+  process.env.SCREEN_BACKGROUND_SESSION_SECRET = process.env.SCREEN_BACKGROUND_SESSION_SECRET || 'test-secret'
+  const dv = issueDeviceKey('funground-byeollae')
+  assert.equal(kioskUsagePool(req(`https://www.acscent.co.kr/kiosk/pc/color?demo=clean&k=${dv}&site=funground`)), 'main')
+  assert.equal(kioskUsagePool(req(`https://www.acscent.co.kr/kiosk/pc/color?demo=clean&k=${dv.slice(0, -1)}x&site=funground`)), 'demo')
   assert.equal(kioskUsagePool(req('https://www.acscent.co.kr/kiosk/pc/caricature')), 'main')
   assert.equal(kioskUsagePool(req()), 'main')
   assert.equal(kioskUsagePool(req('not a url')), 'main')
