@@ -2,8 +2,38 @@
  * 매장 부스 exe(tools/booth-app) 가 preload 로 넣어주는 기능.
  * 브라우저에서 열면 없다 — 그때는 window.print() 등 웹 방식으로 폴백한다.
  */
+/** 짐플렉스 두 앱의 버전 · 업데이트 상태(tools/booth-app/app/main.js jimffInfo) */
+export interface JimffAppInfo {
+  app: 'booth' | 'desk' | ''
+  appVersion: string
+  /** 화면 빌드 — YYYYMMDD-HHMMSS(설치 파일 · 업데이트가 넣는다) */
+  build: string
+  builtAt: string
+  canUpdate: boolean
+  latest: { build: string; builtAt: string; appVersion: string } | null
+  newer: boolean
+  checkedAt: number
+  checkError: string
+  progress: { phase: 'check' | 'download' | 'install' | 'done' | 'failed'; done: number; total: number; fetched: number; bytes: number; error: string; startedAt: number } | null
+  error?: string
+}
+export interface JimffShell {
+  app: 'booth' | 'desk'
+  info(): Promise<JimffAppInfo>
+  check(): Promise<JimffAppInfo>
+  update(): Promise<{ ok: boolean; error?: string; already?: boolean }>
+  restart(): Promise<{ ok: boolean }>
+  reload(): Promise<{ ok: boolean }>
+  /** 무대 화면 → 앱: 지금 상태(데스크 원격 조종이 본다) */
+  status(s: Record<string, unknown>): void
+  /** 데스크 원격 명령 — 돌려준 함수로 그만 듣기 */
+  onRemote(cb: (m: { cmd: string; arg: unknown }) => void): () => void
+}
+
 export interface BoothShell {
   isShell: true
+  /** 짐플렉스 두 앱에만(2026-12-18) */
+  jimff?: JimffShell
   /** 설치할 때 고른 시작 프로그램(운영 모드 id)과 고른 때 — 새로 고르면 때가 바뀐다. 안 골랐으면 빈 글(1.2.4 부터) */
   startMode?: string
   startStamp?: string

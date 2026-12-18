@@ -1,0 +1,127 @@
+'use client'
+
+// 데스크의 「부스 원격」 창(2026-12-18 사용자 「관리자용 프로그램에서 포토부스쪽 프로그램을 원격으로 조정하고 업데이트도」).
+//   부스 두 화면(무대 TV · 터치)을 3초마다 사진으로 · 지금 상태(단계 · 오늘 촬영 · 카메라) · 앱 · 화면 버전
+//   명령: 대기 화면 · 운영자 화면 열기 · 화면 새로고침 · 앱 다시 시작 · 업데이트 확인 · 최신으로 업데이트 / 설정: 인화하는 곳 · AI 사진 · AI 화질 · 사주 · 관상 AI 초상 · 장수
+//   부스와 같은 와이파이 · 같은 부스 번호면 된다(gallery-server.js /remote/…). 손님이 쓰는 중이면 한 번 묻는다.
+
+import { useCallback, useEffect, useState } from 'react'
+import { remoteCommand, remoteShotUrl, remoteStatus, type BoothRemoteStatus, type DeskBooth, type RemoteCommand } from '@/lib/booth/jimff/desk'
+import { PROGRAM_INFO } from '@/lib/booth/jimff/link'
+import { buildLabel } from './JimffAppAdmin'
+
+const PHASE: Record<string, string> = { idle: '대기 중', shoot: '촬영 중', review: '찍은 사진 확인 중', result: '결과 보는 중' }
+const CAMERA: Record<string, string> = { ready: '연결됨', starting: '찾는 중', error: '안 됨', idle: '쉬는 중' }
+const uptime = (sec: number) => (sec < 3600 ? `${Math.max(1, Math.round(sec / 60))}분` : `${Math.floor(sec / 3600)}시간 ${Math.round((sec % 3600) / 60)}분`)
+
+export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () => void }) {
+  const [st, setSt] = useState<BoothRemoteStatus | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [bust, setBust] = useState(() => Date.now())
+  const [note, setNote] = useState<string | null>(null)
+  const [busy, setBusy] = useState<RemoteCommand | null>(null)
+
+  const load = useCallback(async () => {
+    try { setSt(await remoteStatus(booth)); setErr(null) } catch (e) { setErr(e instanceof Error ? e.message : '부스에 닿지 않아요') }
+  }, [booth])
+  useEffect(() => {
+    const first = window.setTimeout(() => void load(), 0)
+    const a = window.setInterval(() => void load(), 2000)
+    const b = window.setInterval(() => setBust(Date.now()), 3000)
+    return () => { window.clearTimeout(first); window.clearInterval(a); window.clearInterval(b) }
+  }, [load])
+
+  const stage = st?.stage ?? null
+  const inUse = Boolean(stage && stage.phase !== 'idle' && stage.ageSec < 15)
+  const updating = Boolean(st?.progress && !['done', 'failed'].includes(st.progress.phase))
+  const send = async (cmd: RemoteCommand, arg?: unknown, ask?: string) => {
+    if (ask && !window.confirm(inUse ? `손님이 쓰는 중이에요(${PHASE[stage?.phase ?? ''] ?? stage?.phase}).\n${ask}` : ask)) return
+    setBusy(cmd); setNote(null)
+    try {
+      const r = await remoteCommand(booth, cmd, arg)
+      if (!r.ok) setNote(`안 됐어요 — ${r.error ?? ''}`)
+      else if (cmd === 'check') setNote(r.info?.newer ? `새 버전이 있어요(${buildLabel(r.info.latest?.build ?? '')}) — 「최신으로 업데이트」를 누르세요` : '부스가 최신이에요')
+      else if (cmd === 'update') setNote('부스가 업데이트를 받는 중이에요 — 다 받으면 저절로 다시 켜져요')
+      else if (cmd === 'restart') setNote('부스 앱을 다시 켜는 중이에요(20~40초)')
+      else setNote('보냈어요')
+    } catch (e) { setNote(e instanceof Error ? e.message : '보내지 못했어요') }
+    setBusy(null)
+    window.setTimeout(() => void load(), 600)
+  }
+  const set = (patch: Record<string, unknown>) => void send('set', patch)
+  const s = stage?.settings
+  const p = st?.progress
+
+  return (
+    <div className="jr" role="dialog" aria-label="부스 원격">
+      <header className="jr-head">
+        <h2>부스 원격 <small>{st?.name ?? booth.name ?? ''}</small></h2>
+        <span className="jr-state" data-bad={err ? '' : undefined}>{err ? (busy === 'restart' || note?.includes('다시 켜') || updating ? '부스가 다시 켜지는 중…' : err) : stage ? (stage.ageSec > 15 ? `무대 화면이 ${stage.ageSec}초째 조용해요` : `● ${PHASE[stage.phase] ?? stage.phase}${stage.making ? ' · AI 만드는 중' : ''}${stage.operator ? ' · 운영자 화면 열림' : ''}`) : st ? '무대 화면 소식 없음' : '부스에 묻는 중…'}</span>
+        <button type="button" className="jd-btn jd-btn--quiet" onClick={onClose}>닫기</button>
+      </header>
+
+      <div className="jr-body">
+        <section className="jr-shots">
+          {(['stage', 'touch'] as const).map((w) => (
+            <figure key={w} data-off={(w === 'touch' && st && !st.touch) || undefined}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {!err && (w === 'stage' || st?.touch) ? <img src={remoteShotUrl(booth, w, bust)} alt="" draggable={false} /> : <span>{w === 'touch' && st && !st.touch ? '터치 모니터 없음' : '—'}</span>}
+              <figcaption>{w === 'stage' ? '무대 TV' : '터치 화면'}</figcaption>
+            </figure>
+          ))}
+        </section>
+
+        <section className="jr-side">
+          <dl className="jr-facts">
+            <div><dt>오늘 촬영</dt><dd>{stage?.todayShots ?? '—'}</dd></div>
+            <div><dt>마지막 번호</dt><dd>{stage?.lastNo ?? '—'}</dd></div>
+            <div><dt>카메라</dt><dd>{stage ? CAMERA[stage.camera] ?? stage.camera : '—'}</dd></div>
+            <div><dt>사진 보관</dt><dd>{st ? `${st.gallery.count}장` : '—'}<small>{st?.gallery.freeMb != null ? `빈 자리 ${(st.gallery.freeMb / 1024).toFixed(1)}GB` : ''}</small></dd></div>
+            <div><dt>앱 · 화면</dt><dd>{st ? buildLabel(st.build) : '—'}<small>{st ? `앱 ${st.appVersion}${st.uptimeSec ? ` · 켠 지 ${uptime(st.uptimeSec)}` : ''}` : ''}</small></dd></div>
+            <div><dt>최신</dt><dd>{st?.latest ? buildLabel(st.latest.build) : st?.checkedAt ? '—' : '확인 전'}<small>{st?.latest ? (st.newer ? '새 버전 있음' : '최신') : ''}</small></dd></div>
+          </dl>
+
+          {s && (
+            <div className="jr-sets">
+              <Row label="인화하는 곳" value={s.printAt} options={[['desk', '안내데스크'], ['booth', '이 부스']]} onPick={(v) => set({ printAt: v })} />
+              <Row label="AI 레드카펫" value={s.ai ? 'on' : 'off'} options={[['on', '켬'], ['off', '끔']]} onPick={(v) => set({ ai: v === 'on' })} />
+              <Row label="AI 화질" value={s.aiModel} options={[['best', '고급'], ['mid', '중간'], ['fast', '빠름']]} onPick={(v) => set({ aiModel: v })} />
+              <Row label="사주 · 관상 AI 초상" value={s.readingAi ? 'on' : 'off'} options={[['on', '켬'], ['off', '끔']]} onPick={(v) => set({ readingAi: v === 'on' })} />
+              <Row label="레드카펫 장수" value={String(s.copies)} options={[['1', '1장'], ['2', '2장'], ['3', '3장']]} onPick={(v) => set({ copies: Number(v) })} />
+              <p className="jr-progs">고르기 화면: {s.programs.map((x) => PROGRAM_INFO[x]?.name ?? x).join(' · ')}</p>
+            </div>
+          )}
+
+          {updating && p && (
+            <div className="jr-progress">
+              <p>{p.phase === 'install' ? '부스가 까는 중…' : p.phase === 'check' ? '확인하는 중…' : `부스가 받는 중 ${p.done} / ${p.total}`}{p.fetched ? ` · 새 파일 ${p.fetched}개 ${(p.bytes / 1048576).toFixed(1)}MB` : ''}</p>
+              <span><i style={{ width: `${p.total ? Math.round((p.done / p.total) * 100) : 5}%` }} /></span>
+            </div>
+          )}
+          {(note || (p?.phase === 'failed' && p.error) || st?.checkError) && <p className="jr-note">{note ?? (p?.phase === 'failed' ? `업데이트 실패 — ${p.error}` : st?.checkError)}</p>}
+
+          <div className="jr-actions">
+            <button type="button" className="jd-btn" disabled={!st || busy !== null} onClick={() => void send('idle', null, '부스를 대기 화면으로 돌릴까요?')}>대기 화면으로</button>
+            <button type="button" className="jd-btn" disabled={!st || busy !== null} onClick={() => void send('operator')}>운영자 화면 열기</button>
+            <button type="button" className="jd-btn" disabled={!st || busy !== null} onClick={() => void send('reload', null, '부스 두 화면을 새로고침할까요?')}>화면 새로고침</button>
+            <button type="button" className="jd-btn" disabled={!st || busy !== null || updating} onClick={() => void send('restart', null, '부스 앱을 다시 켤까요?(20~40초)')}>앱 다시 시작</button>
+          </div>
+          <div className="jr-actions">
+            <button type="button" className="jd-btn" disabled={!st?.canUpdate || busy !== null || updating} onClick={() => void send('check')}>{busy === 'check' ? '확인하는 중…' : '업데이트 확인'}</button>
+            <button type="button" className="jd-btn jd-btn--gold" disabled={!st?.canUpdate || busy !== null || updating} onClick={() => void send('update', null, '부스를 최신 버전으로 업데이트할까요?\n다 받으면 부스 앱이 저절로 다시 켜져요(1~3분).')}>{updating ? '업데이트 중…' : '최신으로 업데이트'}</button>
+          </div>
+          {st && !st.canUpdate && <p className="jr-note">부스 앱에 업데이트 주소가 없어요 — 부스 PC 에 새 설치 파일을 한 번 깔아 주세요.</p>}
+        </section>
+      </div>
+    </div>
+  )
+}
+
+function Row({ label, value, options, onPick }: { label: string; value: string; options: [string, string][]; onPick: (v: string) => void }) {
+  return (
+    <div className="jr-row">
+      <span>{label}</span>
+      <div>{options.map(([v, t]) => <button type="button" key={v} data-on={v === value || undefined} onClick={() => { if (v !== value) onPick(v) }}>{t}</button>)}</div>
+    </div>
+  )
+}

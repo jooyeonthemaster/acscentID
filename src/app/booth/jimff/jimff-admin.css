@@ -1,0 +1,35 @@
+/* 짐플렉스 「앱 관리」 창(JimffAppAdmin.tsx) — 부스 무대 · 터치 · 데스크 어느 화면에서나 같은 모양. vmin 으로(화면 크기 · 배율과 상관없이) */
+.ja-veil { position: fixed; inset: 0; z-index: 9100; display: flex; align-items: center; justify-content: center; background: rgba(16, 2, 5, 0.78); font-family: 'Pretendard', 'Wanted Sans', system-ui, sans-serif; color: #f8efdd; }
+.ja-pin, .ja-panel { background: #3a0610; border: 2px solid #efc163; border-radius: 2vmin; box-shadow: 0 3vmin 8vmin rgba(0, 0, 0, 0.6); }
+.ja-pin { width: 60vmin; padding: 4vmin 4.5vmin; text-align: center; }
+.ja-pin h2 { font-size: 4.2vmin; font-weight: 800; }
+.ja-dots { display: flex; justify-content: center; gap: 2.6vmin; margin: 3vmin 0 1.4vmin; }
+.ja-dots i { width: 3.2vmin; height: 3.2vmin; border-radius: 50%; border: 2px solid #efc163; }
+.ja-dots i[data-on] { background: #efc163; }
+.ja-note { font-size: 2.6vmin; color: rgba(248, 239, 221, 0.7); }
+.ja-pin[data-wrong] .ja-note { color: #ff8a7d; }
+.ja-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4vmin; margin: 2.4vmin 0; height: 44vmin; }
+.ja-keys button { border: 1.5px solid rgba(239, 193, 99, 0.55); border-radius: 1.4vmin; background: rgba(0, 0, 0, 0.22); color: #f8efdd; font-size: 5vmin; font-weight: 700; touch-action: manipulation; }
+.ja-keys button:active { background: rgba(239, 193, 99, 0.3); }
+.ja-keys button[data-key='clear'] { font-size: 3vmin; }
+.ja-btn { min-height: 7vmin; padding: 0 3.6vmin; border-radius: 1.2vmin; border: 2px solid #efc163; background: transparent; color: #f8efdd; font: inherit; font-size: 2.8vmin; font-weight: 700; touch-action: manipulation; }
+.ja-btn:disabled { opacity: 0.4; }
+.ja-btn--gold { background: #efc163; color: #4d0710; }
+.ja-btn--quiet { border-color: rgba(248, 239, 221, 0.35); font-weight: 600; }
+.ja-panel { width: min(92vw, 118vmin); max-height: 92vh; overflow: auto; padding: 4vmin 4.6vmin; }
+.ja-panel header { display: flex; align-items: center; justify-content: space-between; gap: 2vmin; }
+.ja-panel h2 { font-size: 4.4vmin; font-weight: 800; }
+.ja-panel h2 small { margin-left: 1.4vmin; font-size: 2.6vmin; font-weight: 600; color: #efc163; }
+.ja-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6vmin; margin: 3.2vmin 0 2.4vmin; }
+.ja-facts > div { padding: 2.2vmin 2.4vmin; border-radius: 1.4vmin; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(239, 193, 99, 0.3); }
+.ja-facts dt { font-size: 2.2vmin; color: rgba(248, 239, 221, 0.66); }
+.ja-facts dd { margin-top: 0.8vmin; font-size: 3.8vmin; font-weight: 800; }
+.ja-facts dd small { display: block; margin-top: 0.6vmin; font-size: 1.9vmin; font-weight: 500; color: rgba(248, 239, 221, 0.6); }
+.ja-line { margin: 1.6vmin 0; font-size: 2.6vmin; line-height: 1.45; color: #f8efdd; }
+.ja-line[data-bad] { color: #ffb3a8; }
+.ja-progress p { font-size: 2.6vmin; }
+.ja-progress span { display: block; height: 1.6vmin; margin-top: 1.2vmin; border-radius: 1vmin; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+.ja-progress i { display: block; height: 100%; background: #efc163; transition: width 0.4s; }
+.ja-actions { display: flex; flex-wrap: wrap; gap: 1.6vmin; margin-top: 2.4vmin; }
+.ja-actions--quiet { margin-top: 3.4vmin; padding-top: 2.6vmin; border-top: 1px solid rgba(239, 193, 99, 0.3); }
+.ja-foot { margin-top: 2.6vmin; font-size: 2vmin; color: rgba(248, 239, 221, 0.55); }

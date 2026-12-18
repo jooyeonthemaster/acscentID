@@ -22,7 +22,7 @@ import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { deskAdd } from '@/lib/booth/jimff/desk'
 import { countBoothStat, setStatsMode } from '@/lib/booth/stats'
 import { useScreenBackgrounds } from '@/lib/screen-backgrounds/use-screen-backgrounds'
-import { addTodayShot, effectiveFrame, FRAME_LABELS, JIMFF_MODE, poseAt, readJimffSettings, useJimffSettings, writeJimffSettings, type JimffSettings } from '@/lib/booth/jimff/settings'
+import { addTodayShot, effectiveFrame, FRAME_LABELS, JIMFF_MODE, poseAt, readJimffSettings, useJimffSettings, useTodayShots, writeJimffSettings, type JimffSettings } from '@/lib/booth/jimff/settings'
 import { useRemoteInput } from '@/lib/booth/jimff/remote'
 import { acceptTicket, BEAT_MS, LOST_MS, newerStage, newTicketId, openJimffLink, PROGRAM_INFO, RESERVE_IDLE_MS, type JimffLink, type JimffProgram, type JimffTicket, type StageId, type StagePhase } from '@/lib/booth/jimff/link'
 import { preloadFaceScan } from '../programs/face-scan'
@@ -38,6 +38,9 @@ import { cropFace, makeFaceReading, makeReadingPortrait, makeSajuReading, readFa
 import type { ChartGeometry } from '../programs/face-chart'
 import './jimff.css'
 import './jimff-touch.css'
+
+/** 데스크 원격으로 바꿀 수 있는 설정 — 나머지(운영자 번호 · 리모컨 키 · 카메라 방향)는 부스에서만 */
+const REMOTE_SET_KEYS = ['printAt', 'ai', 'aiModel', 'readingAi', 'season', 'programs', 'copies', 'readingCopies', 'paperLeft'] as const
 
 const BASE_W = 1920
 const BASE_H = 1080
@@ -424,6 +427,36 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     setPhase('idle'); setShoot(null); setReview(null); setMaking(0); setDraft(null); setReveal(null); shotsRef.current = []
     setCurrent(null); setChart(null); setTold(null); setAiMiss(null); readingRef.current = null; portraitRef.current = null
   }, [])
+
+  // ───── 데스크 원격 조종(2026-12-18 사용자 「관리자용 프로그램에서 포토부스를 원격으로 조정」) ─────
+  // 3초마다 앱(main.js)에 지금 상태를 알리고(데스크 「부스 원격」 창이 본다), 데스크가 보낸 명령을 받는다. 앱 밖(브라우저 · 데모)에서는 하지 않는다.
+  const todayShots = useTodayShots()
+  const remoteRef = useRef({ phase, program, todayShots, making: false, operator, lastNo: null as number | null, camera: '', settings })
+  remoteRef.current = { phase, program, todayShots, making: Boolean(making), operator, lastNo: shownNo, camera: camera.state, settings }
+  useEffect(() => {
+    const j = getBoothShell()?.jimff
+    if (!j || demo) return
+    const send = () => {
+      const r = remoteRef.current, st = r.settings
+      j.status({
+        phase: r.phase, program: r.program, todayShots: r.todayShots, making: r.making, operator: r.operator, lastNo: r.lastNo, camera: r.camera,
+        settings: { printAt: st.printAt, ai: st.ai, aiModel: st.aiModel, readingAi: st.readingAi, season: st.season, programs: st.programs, copies: st.copies, readingCopies: st.readingCopies, paperLeft: st.paperLeft },
+      })
+    }
+    send()
+    const timer = window.setInterval(send, 3000)
+    const off = j.onRemote((m) => {
+      if (m.cmd === 'idle') { setOperator(false); goIdle() }
+      else if (m.cmd === 'operator') setOperator(true)
+      else if (m.cmd === 'set' && m.arg && typeof m.arg === 'object') {
+        const a = m.arg as Record<string, unknown>
+        const pick = Object.fromEntries(REMOTE_SET_KEYS.filter((k) => k in a).map((k) => [k, a[k]]))
+        writeJimffSettings((prev) => ({ ...prev, ...pick }) as JimffSettings)
+      }
+      window.setTimeout(send, 300)
+    })
+    return () => { window.clearInterval(timer); off() }
+  }, [demo, goIdle])
 
   // ───── 터치 화면과 잇기 ─────
   /** 받은 표(다시 보내온 것을 거른다) · 지금 값(채널 콜백이 읽는다) */

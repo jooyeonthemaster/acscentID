@@ -5,10 +5,13 @@
 
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import type { JimffProgram } from './link'
+import type { JimffAppInfo } from '@/lib/photobooth/booth-shell'
 
 export const GALLERY_PORT = 17880
 /** 부스 PC · 휴대폰 저장본 보관 — 행사(2027-01-30 마감) 끝나고 30일(2026-12-18 사용자 지시). 부스 앱 config galleryKeepUntil · result-photo.ts 와 같게 */
 export const KEEP_UNTIL_LABEL = '2027년 3월 1일'
+/** 데스크 앱 관리 창(오른쪽 아래 2초) 번호 — 부스 운영자 번호의 처음 값과 같게 */
+export const DESK_PIN = '2580'
 const LOCAL = `http://127.0.0.1:${GALLERY_PORT}`
 
 export interface DeskItem {
@@ -233,4 +236,57 @@ export function writeDeskBooth(b: DeskBooth | null) {
     if (b) localStorage.setItem(BOOTH_KEY, JSON.stringify(b))
     else localStorage.removeItem(BOOTH_KEY)
   } catch { /* 사생활 보호 창 */ }
+}
+
+// ───── 부스 원격 조종(2026-12-18 사용자 「관리자용 프로그램에서 포토부스를 원격으로 조정하고 업데이트도」) ─────
+// 부스 앱(gallery-server.js /remote/…)에 같은 부스 번호로 묻는다. 인터넷 · 서버를 거치지 않는다.
+
+export interface BoothStageStatus {
+  phase: string
+  program: JimffProgram
+  todayShots: number
+  making: boolean
+  operator: boolean
+  lastNo: number | null
+  camera: string
+  /** 무대 화면이 마지막으로 알린 뒤 지난 초 — 크면 무대 화면이 멈췄거나 꺼진 것 */
+  ageSec: number
+  settings: { printAt: 'booth' | 'desk'; ai: boolean; aiModel: string; readingAi: boolean; season: string; programs: JimffProgram[]; copies: number; readingCopies: number; paperLeft: number }
+}
+export interface BoothRemoteStatus extends JimffAppInfo {
+  name: string
+  uptimeSec: number
+  screens: number
+  touch: boolean
+  stage: BoothStageStatus | null
+  gallery: { count: number; freeMb: number | null; error: string | null }
+}
+export type RemoteCommand = 'idle' | 'set' | 'operator' | 'reload' | 'restart' | 'check' | 'update'
+
+async function remoteFetch(booth: DeskBooth, path: string, init?: RequestInit): Promise<Response> {
+  let res: Response
+  try {
+    res = await fetch(`${booth.origin}${path}${path.includes('?') ? '&' : '?'}code=${encodeURIComponent(booth.code)}`, { cache: 'no-store', signal: AbortSignal.timeout(8000), ...init })
+  } catch {
+    throw new DeskError('부스 PC 에 닿지 않아요. 같은 와이파이에 있는지, 부스 앱이 켜져 있는지 확인해 주세요.', 'net')
+  }
+  if (res.status === 403) throw new DeskError(WRONG_CODE, 'code')
+  if (res.status === 429) throw new DeskError(LOCKED, 'lock')
+  if (res.status === 404 && path.startsWith('/remote/status')) throw new DeskError('부스 앱이 예전 설치본이라 원격 조종이 없어요 — 부스 PC 에 새 설치 파일을 한 번 깔아 주세요.', 'net')
+  return res
+}
+export async function remoteStatus(booth: DeskBooth): Promise<BoothRemoteStatus> {
+  const res = await remoteFetch(booth, '/remote/status')
+  if (!res.ok) throw new DeskError(`부스 PC 가 답하지 않아요(${res.status}).`, 'net')
+  return (await res.json()) as BoothRemoteStatus
+}
+/** 부스 화면 사진(무대 TV · 터치) — 바뀐 것을 보려고 매번 다른 주소 */
+export const remoteShotUrl = (booth: DeskBooth, which: 'stage' | 'touch', bust: number) =>
+  `${booth.origin}/remote/shot/${which}?code=${encodeURIComponent(booth.code)}&t=${bust}`
+/** 명령 — 본문은 글(text/plain)로 보내 다른 PC 로 가는 요청에 사전 확인이 붙지 않게 */
+export async function remoteCommand(booth: DeskBooth, cmd: RemoteCommand, arg?: unknown): Promise<{ ok: boolean; error?: string; info?: JimffAppInfo; started?: boolean }> {
+  const res = await remoteFetch(booth, '/remote/cmd', { method: 'POST', body: JSON.stringify({ cmd, arg: arg ?? null }) })
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; info?: JimffAppInfo; started?: boolean }
+  if (!res.ok) return { ok: false, error: data.error ?? `부스 PC 가 답하지 않아요(${res.status}).` }
+  return { ok: Boolean(data.ok), error: data.error, info: data.info, started: data.started }
 }

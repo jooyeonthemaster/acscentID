@@ -12,6 +12,7 @@ import { PALACES, type PalaceId } from '@/lib/booth/programs/face-reading'
 import { sajuViewOf } from '@/lib/booth/programs/reading'
 import { FG_HOURS, type FgBirth } from '@/lib/funground/saju-reading'
 import { readJimffSettings } from '@/lib/booth/jimff/settings'
+import { JimffAppAdmin } from './JimffAppAdmin'
 import { BEAT_MS, LOST_MS, newerStage, newTicketId, openJimffLink, PROGRAM_INFO, type JimffLink, type JimffProgram, type JimffTicket, type StageBeat, type StageId } from '@/lib/booth/jimff/link'
 import { FlapBoard, HostMark, RedFilm, type Burst } from './Flap'
 import './jimff.css'
@@ -189,6 +190,8 @@ export function JimffTouch({ demo }: { demo: boolean }) {
       </div>
       {/* 오른쪽 위 모서리 2초 + 운영자 번호 — 운영자 화면(F2 와 같은 것). 앱이면 연 동안 그 화면이 이 터치 모니터로 온다(2026-12-18 사용자) */}
       <StaffHold onOpen={() => linkRef.current?.send({ t: 'command', name: 'operator' })} />
+      {/* 오른쪽 아래 모서리 2초 + 운영자 번호 — 앱 관리(버전 · 업데이트 · 다시 시작, 2026-12-18 사용자) */}
+      <JimffAppAdmin pin={() => readJimffSettings().operatorPin} label="포토부스 · 터치 화면" />
     </div>
   )
 }

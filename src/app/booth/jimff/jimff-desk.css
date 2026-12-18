@@ -130,3 +130,62 @@
 .jd-idle-steps span { font-size: 34px; line-height: 1.4; text-align: center; }
 .jd-idle-steps em { font-style: normal; color: var(--jc-gold); }
 .jd-btn[data-on] { background: rgba(239, 193, 99, 0.18); }
+
+/* ── 터치 모니터 한 대 데스크(2026-12-18) — 숫자판 · 크게 보기 */
+.jd-search { position: relative; }
+.jd-pad { position: absolute; right: 0; top: 66px; z-index: 30; width: 420px; padding: 18px; border-radius: 18px; background: #3a0610; border: 2px solid var(--jc-gold); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); }
+.jd-pad-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.jd .jd-pad-keys button { height: 84px; border-radius: 12px; background: rgba(0, 0, 0, 0.32); font-family: var(--jc-display); font-size: 40px; color: var(--jc-ink, #f8efdd); }
+.jd .jd-pad-keys button[data-key='clear'], .jd .jd-pad-keys button[data-key='back'] { font-family: inherit; font-size: 26px; color: var(--jc-mute); }
+.jd .jd-pad-keys button:active { background: rgba(239, 193, 99, 0.3); }
+.jd-pad-foot { display: flex; gap: 10px; margin-top: 12px; }
+.jd-pad-foot .jd-btn { flex: 1; height: 72px; font-size: 28px; }
+.jd-setup-box .jd-pad { position: static; width: auto; margin-top: 22px; padding: 0; border: 0; background: none; box-shadow: none; }
+
+.jd-big { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; gap: 48px; padding: 48px 64px; background: rgba(20, 2, 6, 0.92); }
+.jd-big figure { flex: 1; height: 100%; margin: 0; display: flex; align-items: center; justify-content: center; }
+.jd-big figure img { max-width: 100%; max-height: 100%; border: 8px solid var(--jc-ink, #f8efdd); box-shadow: 0 0 0 3px var(--jc-gold), 0 30px 60px rgba(0, 0, 0, 0.6); }
+.jd-big-side { width: 520px; display: flex; flex-direction: column; align-items: stretch; gap: 18px; }
+.jd-big-no { font-size: 40px; }
+.jd-big-no b { font-family: var(--jc-display); font-size: 120px; line-height: 1; color: var(--jc-gold); margin-right: 8px; }
+.jd-big-label { font-size: 28px; color: var(--jc-mute); }
+.jd-big-qr { display: flex; align-items: center; gap: 22px; padding: 18px; border-radius: 16px; background: #f8efdd; color: #3a0610; }
+.jd-big-qr img { width: 210px; height: 210px; }
+.jd-big-qr span { font-size: 26px; line-height: 1.45; font-weight: 600; }
+.jd-big-noqr { font-size: 24px; color: var(--jc-mute); }
+.jd-big .jd-copies { align-self: flex-start; }
+.jd-big-print { height: 96px !important; font-size: 38px !important; }
+
+/* ── 부스 원격 창 */
+.jr { position: absolute; inset: 0; z-index: 25; display: flex; flex-direction: column; padding: 28px 40px 32px; background: radial-gradient(ellipse 80% 90% at 40% 30%, #4a0a14 0%, #2c050b 60%, #1a0307 100%) #22040a; }
+.jr-head { display: flex; align-items: center; gap: 24px; height: 76px; }
+.jr-head h2 { font-family: var(--jc-display); font-size: 40px; font-weight: 400; }
+.jr-head h2 small { margin-left: 12px; font-family: inherit; font-size: 24px; color: var(--jc-mute); }
+.jr-state { flex: 1; font-size: 26px; color: #5fd48a; }
+.jr-state[data-bad] { color: #ff8a7d; }
+.jr-body { flex: 1; min-height: 0; display: flex; gap: 32px; margin-top: 18px; }
+.jr-shots { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.jr-shots figure { position: relative; flex: 1; min-height: 0; margin: 0; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(239, 193, 99, 0.3); overflow: hidden; }
+.jr-shots figure img { max-width: 100%; max-height: 100%; }
+.jr-shots figure span { font-size: 26px; color: var(--jc-mute); }
+.jr-shots figure[data-off] { flex: 0 0 120px; }
+.jr-shots figcaption { position: absolute; left: 14px; top: 12px; padding: 4px 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.6); font-size: 20px; }
+.jr-side { width: 820px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.jr-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; }
+.jr-facts div { padding: 12px 16px; border-radius: 12px; background: rgba(0, 0, 0, 0.26); }
+.jr-facts dt { font-size: 19px; color: var(--jc-mute); }
+.jr-facts dd { margin: 4px 0 0; font-size: 30px; font-weight: 700; color: var(--jc-gold); }
+.jr-facts dd small { display: block; margin-top: 2px; font-size: 17px; font-weight: 400; color: var(--jc-mute); }
+.jr-sets { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 12px; background: rgba(0, 0, 0, 0.2); }
+.jr-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.jr-row > span { font-size: 23px; }
+.jr-row > div { display: flex; gap: 6px; }
+.jd .jr-row button { min-width: 92px; height: 52px; padding: 0 16px; border-radius: 26px; background: rgba(0, 0, 0, 0.3); font-size: 22px; }
+.jd .jr-row button[data-on] { background: var(--jc-gold); color: #3a0610; font-weight: 700; }
+.jr-progs { font-size: 19px; color: var(--jc-mute); }
+.jr-progress p { font-size: 22px; }
+.jr-progress span { display: block; height: 14px; margin-top: 8px; border-radius: 7px; background: rgba(0, 0, 0, 0.4); overflow: hidden; }
+.jr-progress i { display: block; height: 100%; background: var(--jc-gold); transition: width 0.4s; }
+.jr-note { font-size: 22px; line-height: 1.45; color: #f3c98b; }
+.jr-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.jr-actions .jd-btn { flex: 1; height: 68px; font-size: 23px; }

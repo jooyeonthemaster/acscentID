@@ -9,11 +9,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { PROGRAM_INFO, type JimffProgram } from '@/lib/booth/jimff/link'
 import {
-  DeskError, deskFileData, deskFileUrl, deskList, findBoothByCode, openDeskChannel, readDeskBooth, writeDeskBooth,
+  DESK_PIN, DeskError, deskFileData, deskFileUrl, deskList, findBoothByCode, openDeskChannel, readDeskBooth, writeDeskBooth,
   type DeskBooth, type DeskItem, type DeskListing, type DeskMessage, type GuestView,
 } from '@/lib/booth/jimff/desk'
 import { makeScreenQr } from '../programs/save'
 import { FlapBoard, HostMark, RedFilm, type Burst } from './Flap'
+import { JimffAppAdmin } from './JimffAppAdmin'
+import { JimffRemote } from './JimffRemote'
 import './jimff.css'
 import './jimff-desk.css'
 
@@ -64,6 +66,12 @@ type PrintState = { id: string; copies: number; state: 'sending' | 'sent' | 'pre
 
 export function JimffDeskStaff() {
   const scale = useFit()
+  /** 터치 모니터 한 대로 쓰는 데스크(2026-12-18 사용자) — 손님 화면 없이, 번호를 넣으면 이 화면에 크게(앱은 solo=1 을 붙여 연다) */
+  const [solo] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('solo'))
+  /** 크게 보기(solo) — 손님에게 이 화면을 돌려 보여 준다 · QR */
+  const [big, setBig] = useState<{ item: DeskItem; qr: string | null } | null>(null)
+  const [pad, setPad] = useState(false)
+  const [remote, setRemote] = useState(false)
   const [booth, setBooth] = useState<DeskBooth | null>(null)
   const [setup, setSetup] = useState(false)
   const [items, setItems] = useState<DeskItem[]>([])
@@ -176,14 +184,27 @@ export function JimffDeskStaff() {
   }, [])
   const show = useCallback(async (item: DeskItem) => {
     if (!booth) return
+    if (solo) {
+      choose(item.id); setPad(false)
+      setBig({ item, qr: null })
+      const qr = item.url ? await makeScreenQr(item.url).catch(() => null) : null
+      setBig((cur) => (cur?.item.id === item.id ? { item, qr } : cur))
+      return
+    }
     const seq = ++showSeq.current
     choose(item.id); setShown(item.id)
     const qr = item.url ? await makeScreenQr(item.url).catch(() => null) : null
     if (seq !== showSeq.current) return
     sendView({ t: 'show', item, src: deskFileUrl(booth, item.id), qr, printing: 0 })
-  }, [booth, sendView, choose])
+  }, [booth, sendView, choose, solo])
   const clearGuest = useCallback(() => { showSeq.current++; setShown(null); sendView({ t: 'idle' }) }, [sendView])
 
+  // 크게 보기도 오래 두면 닫는다(solo)
+  useEffect(() => {
+    if (!big) return
+    const timer = window.setTimeout(() => setBig(null), GUEST_IDLE_MS)
+    return () => window.clearTimeout(timer)
+  }, [big, print])
   // 손님 화면에 오래 띄워 두면 대기로
   useEffect(() => {
     if (!shown) return
@@ -252,8 +273,9 @@ export function JimffDeskStaff() {
           <button type="button" className="jd-btn" data-on={autoPrint || undefined} onClick={toggleAuto} title="부스 운영자 화면 「인화하는 곳」이 안내데스크일 때 맡긴 인화를 받자마자 뽑아요">
             부스 인화 받기 · {autoPrint ? '켬' : '끔'}{autoPrint && waiting.length > 0 ? ` (${waiting.length}장 기다림)` : ''}
           </button>
-          {shell?.swapScreens && <button type="button" className="jd-btn" onClick={() => void shell.swapScreens?.()}>두 화면 바꾸기</button>}
-          <button type="button" className="jd-btn" onClick={clearGuest} disabled={!shown}>손님 화면 대기로</button>
+          <button type="button" className="jd-btn" onClick={() => setRemote(true)} disabled={!booth}>부스 원격</button>
+          {!solo && shell?.swapScreens && <button type="button" className="jd-btn" onClick={() => void shell.swapScreens?.()}>두 화면 바꾸기</button>}
+          {!solo && <button type="button" className="jd-btn" onClick={clearGuest} disabled={!shown}>손님 화면 대기로</button>}
           {shell && <button type="button" className="jd-btn jd-btn--quiet" onClick={() => { if (window.confirm('데스크 앱을 끌까요?')) void shell.quit() }}>끄기</button>}
         </header>
 
@@ -277,9 +299,17 @@ export function JimffDeskStaff() {
             </div>
             <form className="jd-search" onSubmit={(e) => { e.preventDefault(); if (hit.length === 1) void show(hit[0]) }}>
               <span>번호</span>
-              <input inputMode="numeric" value={query} placeholder="—" maxLength={4} onChange={(e) => setQuery(e.target.value.replace(/\D/g, ''))} aria-label="사진 번호" />
+              <input inputMode="numeric" value={query} placeholder="—" maxLength={4} readOnly={solo} onPointerDown={() => { if (solo) setPad(true) }} onChange={(e) => setQuery(e.target.value.replace(/\D/g, ''))} aria-label="사진 번호" />
               {query && <button type="button" onClick={() => setQuery('')} aria-label="번호 지우기">×</button>}
-              <button type="submit" className="jd-search-go" disabled={hit.length !== 1}>손님 화면에 ↵</button>
+              <button type="submit" className="jd-search-go" disabled={hit.length !== 1}>{solo ? '크게 보기' : '손님 화면에 ↵'}</button>
+              {solo && pad && (
+                <NumPad
+                  onKey={(k) => setQuery((q) => (k === 'back' ? q.slice(0, -1) : k === 'clear' ? '' : (q + k).slice(0, 4)))}
+                  onGo={() => { setPad(false); if (hit.length === 1) void show(hit[0]) }}
+                  canGo={hit.length === 1}
+                  onClose={() => setPad(false)}
+                />
+              )}
             </form>
           </div>
           {offline && items.length > 0 && <p className="jd-offline">{error?.message} — 다시 붙으면 저절로 이어져요</p>}
@@ -318,9 +348,9 @@ export function JimffDeskStaff() {
                 <img src={deskFileUrl(booth, pick.id)} alt={`${pick.no}번 결과`} />
               </figure>
               <p className="jd-pick-title"><b>{pick.no}</b>번 · {pick.label} <small>{dayLabel(pick.day, today)} {hhmm(pick.at)}</small></p>
-              <p className="jd-pick-state">{shown === pick.id ? '● 손님 화면에 보이는 중' : '손님 화면에는 안 보여요'}{pick.url ? ' · 휴대폰 QR 있음' : ' · QR 없음'}</p>
+              <p className="jd-pick-state">{solo ? (pick.url ? '휴대폰 QR 있음 — 「크게 보기」에서 손님이 찍어요' : 'QR 없음(부스가 인터넷에 못 붙었던 사진)') : `${shown === pick.id ? '● 손님 화면에 보이는 중' : '손님 화면에는 안 보여요'}${pick.url ? ' · 휴대폰 QR 있음' : ' · QR 없음'}`}</p>
               <div className="jd-actions">
-                {shown !== pick.id && <button type="button" className="jd-btn" onClick={() => void show(pick)}>손님 화면에 보이기</button>}
+                {solo ? <button type="button" className="jd-btn" onClick={() => void show(pick)}>크게 보기</button> : shown !== pick.id && <button type="button" className="jd-btn" onClick={() => void show(pick)}>손님 화면에 보이기</button>}
                 <div className="jd-copies">
                   <button type="button" onClick={() => setCopies((c) => Math.max(1, c - 1))} aria-label="한 장 덜">−</button>
                   <span>{copies}장</span>
@@ -339,13 +369,66 @@ export function JimffDeskStaff() {
           ) : (
             <div className="jd-pick-empty">
               <p>왼쪽에서 사진을 누르면<br />여기에 먼저 보여요</p>
-              <small>손님이 말한 번호를 위 「번호」 칸에 넣고 엔터 — 그때 손님 화면에 떠요</small>
+              <small>{solo ? '손님이 말한 번호를 위 「번호」 칸에 넣고 「크게 보기」 — 이 화면을 손님에게 보여 주세요' : '손님이 말한 번호를 위 「번호」 칸에 넣고 엔터 — 그때 손님 화면에 떠요'}</small>
             </div>
           )}
         </aside>
 
+        {big && booth && (
+          <div className="jd-big" role="dialog" aria-label={`${big.item.no}번 크게 보기`} onClick={() => setBig(null)}>
+            <figure data-wide={big.item.program === 'saju' || undefined} onClick={(e) => e.stopPropagation()}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={deskFileUrl(booth, big.item.id)} alt={`${big.item.no}번 결과`} draggable={false} />
+            </figure>
+            <div className="jd-big-side" onClick={(e) => e.stopPropagation()}>
+              <p className="jd-big-no"><b>{big.item.no}</b>번</p>
+              <p className="jd-big-label">{big.item.label}</p>
+              {big.qr ? (
+                <div className="jd-big-qr">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={big.qr} alt="휴대폰으로 받기 QR" />
+                  <span>휴대폰 카메라로 찍으면<br />사진을 받을 수 있어요</span>
+                </div>
+              ) : <p className="jd-big-noqr">{big.item.url ? 'QR 만드는 중…' : '이 사진은 휴대폰 QR 이 없어요'}</p>}
+              <div className="jd-copies">
+                <button type="button" onClick={() => setCopies((c) => Math.max(1, c - 1))} aria-label="한 장 덜">−</button>
+                <span>{copies}장</span>
+                <button type="button" onClick={() => setCopies((c) => Math.min(DESK_MAX_COPIES, c + 1))} aria-label="한 장 더">+</button>
+              </div>
+              <button type="button" className="jd-btn jd-btn--gold jd-big-print" onClick={() => void doPrint(big.item)} disabled={print?.state === 'sending' || offline}>
+                {print?.id === big.item.id && print.state === 'sending' ? '보내는 중…' : offline ? '연결 끊김' : '인화'}
+              </button>
+              {print?.id === big.item.id && print.state !== 'sending' && (
+                <p className="jd-print-note" data-state={print.state}>
+                  {print.state === 'sent' ? `프린터로 보냈어요 (${print.copies}장) — 한 번 더 누르면 또 뽑아요` : print.state === 'preview' ? '브라우저라 미리보기 창만 열었어요(데스크 앱에서는 바로 인화)' : `인화 실패 — ${print.error}`}
+                </p>
+              )}
+              <button type="button" className="jd-btn jd-btn--quiet" onClick={() => setBig(null)}>닫기</button>
+            </div>
+          </div>
+        )}
+        {remote && booth && <JimffRemote booth={booth} onClose={() => setRemote(false)} />}
+        <JimffAppAdmin pin={() => DESK_PIN} label="데스크" />
         {setup && <BoothSetup current={booth} note={setupNote} onClose={booth && !setupNote ? () => setSetup(false) : undefined} onDone={(b) => { writeDeskBooth(b); setBooth(b); setItems([]); setError(null); setSetupNote(null); setSetup(false) }} />}
       </div>
+    </div>
+  )
+}
+
+const PAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'] as const
+/** 터치 숫자판(키보드 없는 터치 모니터 한 대 데스크) */
+function NumPad({ onKey, onGo, canGo, onClose, goLabel = '크게 보기' }: { onKey: (k: (typeof PAD_KEYS)[number]) => void; onGo?: () => void; canGo?: boolean; onClose?: () => void; goLabel?: string }) {
+  return (
+    <div className="jd-pad" onClick={(e) => e.stopPropagation()}>
+      <div className="jd-pad-keys">
+        {PAD_KEYS.map((k) => <button type="button" key={k} data-key={k} onClick={() => onKey(k)} aria-label={k === 'back' ? '한 글자 지우기' : k === 'clear' ? '모두 지우기' : k}>{k === 'back' ? '←' : k === 'clear' ? '지움' : k}</button>)}
+      </div>
+      {(onGo || onClose) && (
+        <div className="jd-pad-foot">
+          {onClose && <button type="button" className="jd-btn jd-btn--quiet" onClick={onClose}>닫기</button>}
+          {onGo && <button type="button" className="jd-btn jd-btn--gold" onClick={onGo} disabled={!canGo}>{goLabel}</button>}
+        </div>
+      )}
     </div>
   )
 }
@@ -386,6 +469,8 @@ function BoothSetup({ current, note, onClose, onDone }: { current: DeskBooth | n
           {[0, 1, 2, 3].map((i) => <span key={i} data-on={i === code.length || undefined}>{code[i] ?? ''}</span>)}
           <input ref={input} value={code} inputMode="numeric" autoComplete="off" maxLength={4} onChange={(e) => type(e.target.value)} aria-label="부스 번호 네 자리" disabled={busy} />
         </label>
+        {/* 키보드 없는 터치 모니터에서도 — 화면 숫자판 */}
+        <NumPad onKey={(k) => { if (busy) return; type(k === 'back' ? code.slice(0, -1) : k === 'clear' ? '' : code + k) }} />
         <p className="jd-setup-state" data-error={error ? '' : undefined}>{busy ? '부스를 찾는 중… (몇 초 걸려요)' : error ?? ' '}</p>
         {onClose && <div className="jd-setup-actions"><button type="button" className="jd-btn jd-btn--quiet" onClick={onClose}>닫기</button></div>}
       </div>
@@ -466,6 +551,7 @@ export function JimffDeskGuest() {
         )}
         </div>
       </div>
+      <JimffAppAdmin pin={() => DESK_PIN} label="데스크 · 손님 화면" />
     </div>
   )
 }
