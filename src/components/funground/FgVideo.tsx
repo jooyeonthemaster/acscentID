@@ -20,6 +20,8 @@ interface FgGuide {
   plan: VideoPlan
   /** 그림 칸이 일을 하는 장면(카메라 · 결과) — 도착 인사 뒤 작은 창으로 */
   pip: string[]
+  /** 인사한 뒤 작은 창으로 남지 않고 사라지는 장면 — 그림 칸의 사진이 주인공일 때 */
+  leave?: string[]
   /** 기다림 단계(AI 가 만드는 동안) — 옮기는 영상을 기다리지 않고 제목 · 진행 막대를 바로 보인다(2026-12-17 사용자: 이 화면만 예외) */
   waits: string[]
   /** 장면마다 한 줄(도착한 뒤 뜬다) */
@@ -53,7 +55,8 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
       pics: pics(['door', 'desk', 'window', 'drape', 'mirror']),
       moves: moves(['door', 'desk', 'window', 'drape', 'mirror'], { 'door>desk': [2.5, 8], 'desk>window': [0, 5], 'window>drape': [3, 5], 'drape>mirror': [3, 4.5], 'mirror>door': [3.5, 4.5], 'drape>window': [3, 4.5], 'mirror>window': [2.5, 5] }, [['drape', 'window'], ['mirror', 'window']]),
     },
-    pip: ['window', 'mirror'],
+    // 결과(mirror)는 왼쪽이 AI 화보 — 작은 창이 얼굴 · 옷을 가려서 사라지게(2026-12-17)
+    pip: ['window', 'mirror'], leave: ['mirror'],
     waits: ['analyzing'],
     lines: {
       door: '어서 와요. 오늘 나한테 어울리는 색, 같이 찾아봐요.',
@@ -220,6 +223,7 @@ export function FgVideo({ program, step, mode, top, match }: {
     return () => window.clearTimeout(t)
   }, [wantPip, here, scene])
   const pip = wantPip && here && pipFor === scene
+  const gone = pip && Boolean(guide.leave?.includes(scene))
 
   // 그림 칸 맞추기 — 화면이 바뀔 때마다(0.4초 간격) 그 요소의 오른쪽 끝을 무대 좌표로 잰다(무대는 transform · zoom 으로 줄어 있다).
   //   맞는 요소가 여럿이면 가장 오른쪽 끝, 크기 0(display: contents)은 뺀다
@@ -247,7 +251,7 @@ export function FgVideo({ program, step, mode, top, match }: {
   const line = guide.stepLines?.[step] ?? guide.lines[scene]
   const style = { ...(mode === 'fixed' ? { top } : {}), ...(width ? { width } : {}), '--fg-accent': ACCENT[program][0], '--fg-on-accent': ACCENT[program][1] } as CSSProperties
   return (
-    <div className="fgv" ref={rootRef} data-mode={mode} data-program={program} data-scene={scene} data-pip={pip || undefined} data-arrived={here || undefined} style={style} aria-hidden="true">
+    <div className="fgv" ref={rootRef} data-mode={mode} data-program={program} data-scene={scene} data-pip={(pip && !gone) || undefined} data-gone={gone || undefined} data-arrived={here || undefined} style={style} aria-hidden="true">
       <div className="fgv-win" ref={winRef}>
         <VideoStage plan={plan} scene={scene} overlay={null} onArrive={onArrive} />
         {/* eslint-disable-next-line @next/next/no-img-element */}

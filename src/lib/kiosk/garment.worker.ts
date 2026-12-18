@@ -3,7 +3,7 @@
 // 매장 기기(느린 CPU)에서 결과 화면이 멈추지 않게, 계산이 멈추면 화면 쪽이 워커째 끝낼 수 있게(garment-recolor.ts).
 
 import { ImageSegmenter } from '@mediapipe/tasks-vision'
-import { analyzeGarment, bilinear, faceKeepMask, focusOnPerson, maskGarment, measureColors, renderGarment, type ColorMeasure, type GarmentState } from './garment-core'
+import { analyzeGarment, bilinear, faceKeepMask, focusOnPerson, maskGarment, measureColors, renderGarment, type ColorMeasure, type GarmentState, type HeadBox } from './garment-core'
 
 /** SelfieMulticlass 분류 번호 — 0 배경 · 1 머리카락 · 2 몸 피부 · 3 얼굴 피부 · 4 옷 · 5 그 밖(액세서리) */
 const HAIR = 1
@@ -35,14 +35,14 @@ if (!importScriptsWorks) {
 
 export type GarmentWorkerRequest =
   | { type: 'init'; id: number; loader: string; binary: string; model: Uint8Array }
-  /** faceMask — 펀그라운드 「옷 입혀 보기」만: 원본 얼굴을 다시 얹을 마스크도 만든다 */
+  /** faceMask — 펀그라운드 AI 사진(NEXT! · FORTUNE!)만: 원본 얼굴을 다시 얹을 마스크도 만든다 */
   | { type: 'prepare'; id: number; key: number; width: number; height: number; pixels: ArrayBuffer; minCoverage: number; faceMask?: boolean }
   | { type: 'render'; id: number; key: number; hex: string }
   | { type: 'mask'; id: number; key: number }
   | { type: 'release'; id: number }
 
 export type GarmentWorkerResponse =
-  | { id: number; ok: true; coverage?: number; status?: 'ready' | 'no-garment'; blob?: Blob; focus?: Blob; measure?: ColorMeasure; faceMask?: Blob }
+  | { id: number; ok: true; coverage?: number; status?: 'ready' | 'no-garment'; blob?: Blob; focus?: Blob; measure?: ColorMeasure; head?: HeadBox; faceMask?: Blob }
   | { id: number; ok: false; error: string }
 
 let segmenter: ImageSegmenter | null = null
@@ -91,6 +91,7 @@ self.onmessage = async (event: MessageEvent<GarmentWorkerRequest>) => {
       // 진단용 — 옷·배경을 지운 얼굴 사진과 피부·머리카락 색(같은 분리 결과를 한 번 더 쓴다). 실패해도 옷 색 미리보기는 그대로
       let focus: Blob | undefined
       let measure: ColorMeasure | undefined
+      let head: HeadBox | undefined
       try {
         const face = bilinear(faceRaw, mw, mh, m.width, m.height)
         const hair = bilinear(hairRaw, mw, mh, m.width, m.height)
@@ -101,6 +102,7 @@ self.onmessage = async (event: MessageEvent<GarmentWorkerRequest>) => {
           const full = new OffscreenCanvas(m.width, m.height)
           full.getContext('2d')!.putImageData(new ImageData(person.rgba, m.width, m.height), 0, 0)
           const { x, y, w, h } = person.box
+          head = { x: x / m.width, y: y / m.height, w: w / m.width, h: h / m.height }
           const scale = Math.min(1, FOCUS_EDGE / Math.max(w, h))
           const cut = new OffscreenCanvas(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)))
           const ctx = cut.getContext('2d')!
@@ -120,7 +122,7 @@ self.onmessage = async (event: MessageEvent<GarmentWorkerRequest>) => {
           faceMask = undefined
         }
       }
-      reply({ id: m.id, ok: true, coverage: state.coverage, status: state.coverage < m.minCoverage ? 'no-garment' : 'ready', focus, measure, faceMask })
+      reply({ id: m.id, ok: true, coverage: state.coverage, status: state.coverage < m.minCoverage ? 'no-garment' : 'ready', focus, measure, head, faceMask })
     } else if (m.type === 'render' || m.type === 'mask') {
       if (!current || current.key !== m.key) throw new Error('superseded')
       const { state } = current

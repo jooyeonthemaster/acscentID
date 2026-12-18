@@ -2,7 +2,7 @@
 
 // 펀그라운드 NEXT! 결과 「직업 모습」(2026-12-08 사용자 지시) — 결과 왼쪽 그림 칸을 2×2 로: 지금의 나 · 추천 직업 셋을 입은 나.
 // AI 풀이를 시작할 때(직업 셋이 정해진 때) 셋을 한꺼번에 부른다 — 풀이 화면을 일부러 10초 두므로 결과가 뜰 즈음 대개 다 와 있다.
-// 직업마다 /api/funground/career-look(Seedream) → 원본 얼굴을 그대로 다시 얹는다(COLOR! 옷 입혀 보기와 같은 composeOutfit).
+// 직업마다 /api/funground/career-look(Seedream) → 원본 얼굴을 그대로 다시 얹는다(color-outfit.ts composeOutfit).
 // 실패한 칸은 지금 사진을 흐리게 두고 「사진을 만들지 못했어요」. 손님 사진 · 결과는 이 화면 메모리(blob:)에만 있다.
 
 import { useCallback, useEffect, useRef, useState } from 'react'

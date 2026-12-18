@@ -101,7 +101,7 @@ const BOOTH_BASE: BoothDemo[] = [
   eventDemo('nh-palm', { screen: shot('nh/palm'), print: shot('nh/print-palm'), webcam: true }),
   { ...eventDemo('nh-palm', { screen: '/assets/booth-programs/nh-palm-video/yard.webp', print: shot('nh/print-palm'), webcam: true }), id: 'event-nh-palm-video', variantOf: 'event-nh-palm', tag: 'PALM! · 영상판', name: '새해 손금 이야기 — 상의원 수방 나인', desc: '자수 나인 소담이 눈 내리는 수방 뜰에서 맞이해, 둥근 자수틀 앞에서 손바닥을 편 한 컷을 찍으면, 손과 손금을 재어 풀고 손만 오린 손금 감정서를 새해 아침에 보여 줍니다.', href: (cleanKey) => `${boothDemoHref({ mode: 'nh-palm' }, cleanKey)}&camera=webcam&lab=video` },
   // 펀그라운드 별내 상설 체험기(32인치 가로 터치) — 설치 기기 첫 화면 + 견적 데모(/booth-demo/funground)의 A안 6종.
-  // COLOR! · NEXT! 는 키오스크 프로그램의 노트북 가로판(/kiosk/pc/…)이지만 펀그라운드판은 옷 입혀 보기 · 직업 모습 2×2 등이 달라 여기에도 싣는다(2026-12-08 사용자 지시).
+  // COLOR! · NEXT! 는 키오스크 프로그램의 노트북 가로판(/kiosk/pc/…)이지만 펀그라운드판은 퍼스널 컬러 화보 · 직업 모습 2×2 등이 달라 여기에도 싣는다(2026-12-08 사용자 지시).
   // 견적에서 뺀 QUEST! · MVP! · THEME! · LATER!(B안) 도 화면이 남아 있어 함께 싣는다
   {
     id: 'funground-start', mode: 'funground-start', tag: 'FUN GROUND', name: '펀그라운드 별내 · 첫 화면', group: 'funground', color: '#111111', needs: [],

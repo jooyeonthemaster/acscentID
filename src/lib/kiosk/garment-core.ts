@@ -285,6 +285,9 @@ export function measureColors(s: GarmentState, face: Float32Array, hair: Float32
   }
 }
 
+/** 얼굴 · 머리카락 둘레 칸 — 사진 크기를 1로 본 자리 */
+export interface HeadBox { x: number; y: number; w: number; h: number }
+
 export interface FocusImage {
   /** 사람(얼굴·머리카락·몸 피부)만 남기고 나머지는 회색인 RGBA — 사진 전체 크기 */
   rgba: Uint8ClampedArray<ArrayBuffer>
@@ -323,7 +326,7 @@ export function focusOnPerson(px: Uint8ClampedArray, W: number, H: number, face:
 }
 
 /**
- * 펀그라운드 COLOR! 「옷 입혀 보기」(2026-12-08) — AI 가 옷을 바꾼 사진 위에 원본 얼굴을 그대로 다시 얹을 자리.
+ * 펀그라운드 AI 사진(NEXT! · FORTUNE!, 2026-12-08) — AI 가 옷을 바꾼 사진 위에 원본 얼굴을 그대로 다시 얹을 자리.
  * 얼굴 피부 분류(> 0.5)를 얼굴(이어진 덩어리)마다 줄마다 왼쪽 끝 ~ 오른쪽 끝으로 채우고(눈 · 안경 · 입 구멍을 메운다), 가장자리를 얼굴 폭의 6% 안으로 들인 뒤
  * 그만큼 부드럽게 흐린다 — 이음매는 피부 안쪽에 생긴다. 여러 명(NEXT! · FUTURE NEWS!)이면 얼굴마다 따로 채운다(얼굴 사이 배경은 얹지 않는다).
  * 가장 큰 얼굴의 4% 보다 작거나 폭 32px(긴 변 960 기준) 미만인 덩어리는 얹지 않는다. 얹을 얼굴이 없으면 null. 흰색 · 알파 = 얹는 정도

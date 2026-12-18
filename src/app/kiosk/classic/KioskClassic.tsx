@@ -71,8 +71,8 @@ import { drawColorCard } from '../pc/color-card'
 import { drawFgColorCard } from '../pc/fg-color-card'
 import { fgWithPrintQr } from '@/lib/funground/fg-card'
 import { fgDslrStill, isFgDslrStream, openFgDslrStream } from '@/lib/funground/dslr-feed'
-import { fgOutfitFor, releaseFgOutfit, startFgOutfit } from '@/lib/funground/color-outfit'
-import { fgBestColor } from '@/lib/funground/color-best'
+import { forgetFgHero } from '@/lib/funground/color-looks'
+import { fgPortraitFor, releaseFgPortrait, startFgPortrait } from '@/lib/funground/color-portrait'
 import { boothReference, judgeTone, rememberMeasure, seenMeasures } from '@/lib/booth/programs/tone-judge'
 import { FgPrintOverlayLazy, fgBlobToDataUrl, type FgSheetMode } from '@/components/funground/FgResultSheet'
 import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
@@ -156,8 +156,8 @@ const SAJU_STEPS_COMPAT: Step[] = ['info', 'purpose', 'birth', 'hour', 'partner'
 const COLOR_STEPS: Step[] = ['info', 'capture']
 // 펀그라운드 별내 — 성별 · 이름을 묻지 않고 바로 촬영(2026-12-17 사용자: 수원 행사판처럼)
 const FG_COLOR_STEPS: Step[] = ['capture']
-/** 펀그라운드 COLOR! — 추천 색 옷 사진을 기다리는 한도(만들기 시작한 때부터). 넘으면 찍은 사진으로 결과를 먼저 보이고, 다 되면 바뀐다 */
-const FG_OUTFIT_WAIT_MS = 30_000
+/** 펀그라운드 COLOR! — 퍼스널 컬러 화보를 기다리는 한도(만들기 시작한 때부터). 넘으면 찍은 사진으로 결과를 먼저 보이고, 다 되면 바뀐다 */
+const FG_PORTRAIT_WAIT_MS = 30_000
 const TAROT_STEPS: Step[] = ['info', 'topic', 'question', 'cards']
 
 const STEP_LABELS: Record<string, string> = {
@@ -434,7 +434,8 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
     clearCountdown()
     if (toastTimer.current) window.clearTimeout(toastTimer.current)
     setToast(null)
-    releaseFgOutfit()
+    releaseFgPortrait()
+    forgetFgHero()
     setStep('attract')
     setAnalyzeError(null)
     setProgram(DEFAULT_PROGRAM)
@@ -865,13 +866,13 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
       // 퍼스널 컬러 — 옷·배경을 지운 진단용 사진과 피부·머리카락 색(기기에 모델이 있을 때만). 진단이 옷 색에 끌리지 않게.
       // 원본은 그대로 같이 보낸다 — 진단용 사진을 못 쓰면 서버가 원본으로 진단한다
       const colorFocus = program === 'color' && photo ? await colorFocusFor(photo) : null
-      // 펀그라운드 COLOR!(2026-12-17) — 수원 행사판 판정 기준(tone-judge.ts)과 이 기기에서 찍은 사람들의 「보통」. 유형을 알면 글을 기다리지 않고 추천 색 옷 사진부터 만들기 시작한다
+      // 펀그라운드 COLOR!(2026-12-17) — 수원 행사판 판정 기준(tone-judge.ts)과 이 기기에서 찍은 사람들의 「보통」. 유형을 알면 글을 기다리지 않고 퍼스널 컬러 화보부터 만들기 시작한다
       const fgColor = program === 'color' && isFungroundSite()
       const reference = fgColor ? boothReference(seenMeasures()) : null
-      const outfitFrom = Date.now()
+      const portraitFrom = Date.now()
       const judged = reference && colorFocus ? judgeTone(colorFocus.measure, reference) : null
       if (judged && colorFocus) rememberMeasure(colorFocus.measure)
-      if (judged?.typeId && photo && isCurrent()) void startFgOutfit(photo, fgBestColor(judged.typeId))
+      if (judged?.typeId && photo && isCurrent()) void startFgPortrait(photo, judged.typeId, colorFocus?.head)
       const body = isSaju
         ? {
           name: name.trim() || t.guest,
@@ -973,8 +974,8 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
         recordPerfumerScent(id)
       }
       if (fgColor && photo && isColorResult(nextResult)) {
-        const job = startFgOutfit(photo, fgBestColor(nextResult.colorDiagnosis.typeId))
-        await Promise.race([job, new Promise((resolve) => window.setTimeout(resolve, Math.max(0, FG_OUTFIT_WAIT_MS - (Date.now() - outfitFrom))))])
+        const job = startFgPortrait(photo, nextResult.colorDiagnosis.typeId, colorFocus?.head)
+        await Promise.race([job, new Promise((resolve) => window.setTimeout(resolve, Math.max(0, FG_PORTRAIT_WAIT_MS - (Date.now() - portraitFrom))))])
         if (!isCurrent()) return
       }
       const hold = minAnalyzeMs - (Date.now() - started)
@@ -2460,11 +2461,11 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
       {pc && sharing && result && isColorResult(result) && isFungroundSite() && (
         <FgPrintOverlayLazy
           program="color" mode={fgSheetMode}
-          cacheKey={`color|${result.colorDiagnosis.typeId}|${result.colorDiagnosis.title}|${photo?.length ?? 0}|${photo?.slice(-40) ?? ''}|${fgOutfitFor(photo) ?? ''}`}
+          cacheKey={`color|${result.colorDiagnosis.typeId}|${result.colorDiagnosis.title}|${photo?.length ?? 0}|${photo?.slice(-40) ?? ''}|${fgPortraitFor(photo) ?? ''}`}
           make={async () => {
             const sticker = await fgStickerWithin(photo, 'ai')
-            // 카드 사진 칸 — 결과 화면에 보인 추천 색 옷 사진(2026-12-08 사용자 지시). 없으면 찍은 사진
-            const cardPhoto = fgOutfitFor(photo) ?? photo
+            // 카드 사진 칸 — 결과 화면에 보인 퍼스널 컬러 화보. 없으면 찍은 사진
+            const cardPhoto = fgPortraitFor(photo) ?? photo
             const draw = async () => fgBlobToDataUrl(await drawFgColorCard({ result, px, photo: cardPhoto, sticker }))
             return { image: await draw(), label: '퍼스널 컬러 카드', fileName: 'funground-personal-color', printer: 'photo', withQr: (url) => fgWithPrintQr(url, draw) }
           }}

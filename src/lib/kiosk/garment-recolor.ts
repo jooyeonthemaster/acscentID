@@ -14,7 +14,7 @@
 //
 // 진단(AI 분석)에는 이 모듈이 만든 이미지를 절대 쓰지 않는다 — 원본 사진은 화면이 따로 들고 있다.
 
-import type { ColorMeasure } from './garment-core'
+import type { ColorMeasure, HeadBox } from './garment-core'
 import type { GarmentWorkerRequest, GarmentWorkerResponse } from './garment.worker'
 import { isFungroundSite } from '@/lib/funground/demo'
 
@@ -46,7 +46,7 @@ export interface GarmentPrep {
   maskUrl(): Promise<string>
   /** 진단용 — 옷·배경을 회색으로 지우고 얼굴 둘레만 자른 사진(data: JPEG)과 피부·머리카락 색. 얼굴을 못 찾았으면 없다 */
   focus?: ColorFocus
-  /** 펀그라운드 「옷 입혀 보기」 — AI 사진 위에 원본 얼굴을 다시 얹을 마스크(blob: PNG, 사진 계산 크기 width × height). 얼굴을 못 찾았으면 없다 */
+  /** 펀그라운드 AI 사진(NEXT! · FORTUNE!) — AI 사진 위에 원본 얼굴을 다시 얹을 마스크(blob: PNG, 사진 계산 크기 width × height). 얼굴을 못 찾았으면 없다 */
   faceMask?: string
 }
 
@@ -54,6 +54,8 @@ export interface GarmentPrep {
 export interface ColorFocus {
   image: string
   measure: ColorMeasure
+  /** 얼굴 · 머리카락 자리(사진 크기를 1로) — 펀그라운드 화보 구도 맞추기에 쓴다 */
+  head?: HeadBox
 }
 
 // ───────────────────────── 파일 받기 ─────────────────────────
@@ -342,7 +344,7 @@ async function build(photo: string, urls: string[], gen: number, started: number
       reader.onerror = () => resolve(null)
       reader.readAsDataURL(res.focus as Blob)
     })
-    if (image) focus = { image, measure: res.measure }
+    if (image) focus = { image, measure: res.measure, head: res.head }
   }
 
   let faceMask: string | undefined

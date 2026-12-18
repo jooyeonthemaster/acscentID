@@ -1,6 +1,6 @@
 // 펀그라운드 NEXT! 결과 「직업 모습」(2026-12-08 사용자 지시) — 추천 직업 셋을 찍은 사진의 나에게 입힌다.
 // 결과 왼쪽 그림 칸 2×2: 지금의 나 · 01 · 02 · 03 직업. 직업마다 일하는 옷차림 + 일터 배경(흐리게)을 Seedream 으로 바꾸고,
-// 화면이 원본 얼굴을 그대로 다시 얹는다(COLOR! 옷 입혀 보기와 같은 길 — color-outfit.ts composeOutfit).
+// 화면이 원본 얼굴을 그대로 다시 얹는다(color-outfit.ts composeOutfit).
 // 서버(/api/funground/career-look)는 직업 id 만 받아 이 표에서 글을 꺼낸다(손님이 보낸 글을 프롬프트에 넣지 않는다).
 
 import { CAREER_IDS, type CareerId } from '@/app/kiosk/experience/career/data'

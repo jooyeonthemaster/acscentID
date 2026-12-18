@@ -246,7 +246,7 @@ html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-analyzing .pg-foot::
 /* ── 분석 실패 ── */
 html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-error-wrap > .pg-error { border: 2px solid #111111; border-radius: 4px; background: #ffffff; box-shadow: none; }
 
-/* ── ③ 결과(목업 color_3) — 왼쪽 추천 색 옷을 입은 내 사진 · 오른쪽 유형 · 추천 색 하나 · 맨 아래 인쇄하기 · QR로 받기 ── */
+/* ── ③ 결과(목업 color_3) — 왼쪽 AI 퍼스널 컬러 화보 · 오른쪽 유형 · 추천 색 하나 · 맨 아래 인쇄하기 · QR로 받기 ── */
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-body { padding: 0; }
 /* 사진 칸이 맨 아래까지 — 결과 틀(.ksk-result)을 두 칸 그리드로. 두 칸의 내용은 FgColorResult.tsx · fg-color-result.css */
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result { display: grid; grid-template-columns: var(--fgpc-left) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; padding-bottom: 0; }

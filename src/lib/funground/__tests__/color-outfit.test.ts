@@ -1,9 +1,8 @@
-// 펀그라운드 COLOR! 「옷 입혀 보기」(2026-12-08) — 원본 얼굴을 다시 얹을 마스크와 AI 지시문
+// 펀그라운드 AI 사진에 원본 얼굴을 다시 얹을 마스크(2026-12-08)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { faceKeepMask } from '../../kiosk/garment-core'
-import { fungroundOutfitPrompt } from '../../booth/image-models'
 
 /** 가운데 타원 얼굴(눈 자리 구멍 둘) — 얼굴 피부 분류 신뢰도 */
 function fakeFace(W: number, H: number): Float32Array {
@@ -47,13 +46,4 @@ test('얼굴이 너무 작으면 얹지 않는다(null)', () => {
   const f = new Float32Array(W * H)
   for (let y = 90; y < 110; y++) for (let x = 90; x < 110; x++) f[y * W + x] = 0.9
   assert.equal(faceKeepMask(f, W, H), null)
-})
-
-test('지시문 — 옷만 그 색으로, 얼굴 · 구도 · 나이는 그대로', () => {
-  const p = fungroundOutfitPrompt({ hex: '#C0583A', name: '테라코타' })
-  assert.match(p, /"테라코타" \(#C0583A\)/)
-  assert.match(p, /Change ONLY the clothing/)
-  assert.match(p, /camera framing, crop/)
-  assert.match(p, /children must stay children/)
-  assert.match(fungroundOutfitPrompt({ hex: '#556B2F', name: null }), /color #556B2F\./)
 })

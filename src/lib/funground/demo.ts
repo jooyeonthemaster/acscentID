@@ -67,7 +67,7 @@ export const FUNGROUND_PROGRAMS: FungroundProgram[] = [
   // ───────── A안 — AI 생성형(견적 26-217) ─────────
 
   {
-    key: 'a-color', plan: 'a', no: 1, tag: 'COLOR!', name: 'AI 퍼스널 컬러', desc: '사진 한 장으로 AI가 나의 퍼스널 컬러 하나를 찾아 주고, 그 색 옷을 입은 내 사진을 보여 줘요.', phase: 1, build: 'existing', badges: ['AI 분석', '결과 카드'], color: '#26307a', screen: shot('a-color'),
+    key: 'a-color', plan: 'a', no: 1, tag: 'COLOR!', name: 'AI 퍼스널 컬러', desc: '사진 한 장으로 AI가 나의 퍼스널 컬러 하나를 찾아 주고, 그 색으로 스타일링한 AI 화보를 찍어 줘요.', phase: 1, build: 'existing', badges: ['AI 분석', '결과 카드'], color: '#26307a', screen: shot('a-color'),
     // 설치 기기 화면이 가로라 키오스크 세로 화면 대신 같은 프로그램의 노트북 가로판(/kiosk/pc)을 연다
     targets: [{ kind: 'pc', id: 'color' }],
   },

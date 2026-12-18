@@ -43,7 +43,7 @@ const CODE: Record<string, string[]> = {
   dream: ['src/app/booth/programs/dream-print'],
   'funground-saju': ['src/app/booth-demo/funground/saju/', 'src/lib/funground/fortune-', 'src/lib/funground/saju', 'src/app/api/funground/fortune-'],
   'funground-news': ['src/app/booth-demo/funground/news/', 'src/lib/funground/news', 'src/app/api/funground/news'],
-  'funground-color': ['src/lib/funground/color', 'src/app/api/funground/outfit', 'src/app/kiosk/pc/color'],
+  'funground-color': ['src/lib/funground/color', 'src/app/api/funground/color-portrait', 'src/app/kiosk/pc/color'],
   'funground-career': ['src/app/kiosk/experience/career/Fg', 'src/lib/funground/career', 'src/app/api/funground/career', 'src/app/booth-demo/funground/career/'],
   'funground-start': ['src/app/booth-demo/funground/start/', 'src/components/funground/'],
   'funground-theme': ['src/app/booth-demo/funground/theme/', 'public/assets/booth-programs/funground-theme'],

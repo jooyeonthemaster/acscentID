@@ -18,6 +18,9 @@
 }
 .fgv[data-pip] .vs-v { object-position: 18% 40%; }
 
+/* 사진이 주인공인 장면(FgVideo leave — COLOR! 결과) — 인사한 뒤 스르르 사라져 사진이 다 보인다 */
+.fgv[data-gone] .fgv-win { opacity: 0; transition: opacity .6s ease; }
+
 /* 대사 — 도착한 뒤 아래에서 떠오른다(에디토리얼: 흰 바탕 · 검정 선 · 강조색 이름) */
 .fgv .fgv-line {
   position: absolute; left: 28px; right: 28px; bottom: 28px; margin: 0; padding: 18px 22px 20px;

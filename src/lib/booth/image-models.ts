@@ -10,6 +10,8 @@
 
 import sharp from 'sharp'
 import type { ProgramId } from './programs/catalog'
+import { fgLookPrompt, type FgLookId } from '@/lib/funground/color-looks'
+import type { PersonalColorTypeId } from '@/types/analysis'
 import { IdolError } from './idol-generate'
 
 export type ImageApi = 'images' | 'chat'
@@ -227,34 +229,22 @@ const FUNGROUND_AVATAR_PROMPT = [
 ].join(' ')
 
 /**
- * 펀그라운드 COLOR! 결과의 추천 색 옷 사진(2026-12-08 · 12-17부터 한 사람 한 장) — 찍은 사진의 옷만 추천 색 옷으로 바꾼다.
- * 시험(design-review/color-outfit-test-20261208, 가상 4명 · 2~70대): Seedream ArcFace 0.96~0.97 · 색이 가장 정확 · 10~12초 · $0.018,
- * 찍은 사진 비율로 요청하면 구도가 그대로라 화면이 원본 얼굴을 그대로 다시 얹는다(ColorReport · garment face mask).
- * 실패하면 Seedream 한 번 더. 키는 펀그라운드 키만.
+ * 펀그라운드 COLOR! 「퍼스널 컬러 화보」(2026-12-17 사용자 지시 — 수원 행사 COLOR! 의 결과 그림처럼, 한 사람 한 장).
+ * 지시문은 수원판(tone-event.ts tonePortraitPrompt — 고치지 않음)에서 옷 · 배경 · 조명만 유형별 추천 색(53) × 콘셉트 6 으로 바꾼 것(funground/color-looks.ts), 아이 · 청소년은 화장 없음.
+ * 시험(2026-12-17, 2명 × 4유형): 12~18초 · $0.018 · 얼굴 그대로. 실패 · 시간 초과면 Seedream 한 번 더. 키는 펀그라운드 키만.
  */
-export async function generateFungroundOutfit(photo: string, color: { hex: string; name: string | null }, aspect: ImageAspect, label: string): Promise<GeneratedImage> {
+export async function generateFungroundColorPortrait(photo: string, typeId: PersonalColorTypeId, look: FgLookId, hero: number): Promise<GeneratedImage> {
   if (!fungroundImageConfigured()) throw new IdolError('펀그라운드 데모용 AI 키가 아직 설정되지 않았어요.', 503)
   return generateWithModels({
-    key: { value: fungroundKey(), title: "AC'SCENT funground color outfit" }, log: 'funground-outfit',
-    attempts: [['seedream-5-flash', 40_000], ['seedream-5-flash', 40_000]], prompt: fungroundOutfitPrompt(color), photos: [photo], label, aspect,
+    key: { value: fungroundKey(), title: "AC'SCENT funground color portrait" }, log: 'funground-color-portrait',
+    attempts: [['seedream-5-flash', 45_000], ['seedream-5-flash', 45_000]], prompt: fgLookPrompt(typeId, look, hero), photos: [photo], label: `${typeId} ${look} #${hero}`, aspect: '3:4',
   })
-}
-
-export function fungroundOutfitPrompt({ hex, name }: { hex: string; name: string | null }): string {
-  const color = name ? `"${name}" (${hex})` : hex
-  return [
-    `Edit this photo. Change ONLY the clothing: dress the person in a natural, well-fitting, everyday outfit that suits their age, whose main top garment is the color ${color}.`,
-    'The garment color must clearly and accurately read as that color.',
-    "Keep the person's face, facial features, expression, skin tone, hair, glasses, head position and size, body pose, camera framing, crop, background and lighting exactly the same as the input photo — the same person, not a look-alike.",
-    'Keep the same age — children must stay children.',
-    'Photorealistic, same camera and lens, natural fabric texture, folds and shadows consistent with the original lighting. No accessories, text, logos or patterns.',
-  ].join(' ')
 }
 
 /**
  * 펀그라운드 NEXT! 결과 「직업 모습」(2026-12-08 사용자 지시) — 추천 직업 셋을 찍은 사진의 나에게 입힌다(옷차림 + 일터 배경).
  * 시험(design-review/career-look-test-20261208, 가상 3명 · 2~70대 × 직업 8장): 얼굴 · 머리 · 안경 그대로, 옷 · 일터만 자연스럽게 바뀜.
- * 옷 입혀 보기와 같이 찍은 사진 비율로 요청하고, 화면이 원본 얼굴을 다시 얹는다. 실패하면 Seedream 한 번 더. 키는 펀그라운드 키만.
+ * 찍은 사진 비율로 요청하고, 화면이 원본 얼굴을 다시 얹는다. 실패하면 Seedream 한 번 더. 키는 펀그라운드 키만.
  */
 export async function generateFungroundCareerLook(photo: string, prompt: string, aspect: ImageAspect, label: string): Promise<GeneratedImage> {
   if (!fungroundImageConfigured()) throw new IdolError('펀그라운드 데모용 AI 키가 아직 설정되지 않았어요.', 503)
