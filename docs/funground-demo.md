@@ -214,6 +214,15 @@ QR 받기 업로드는 우리 서버 저장소라 AI 비용이 없다. COLOR! ·
   - 카메라: 시작 화면이 부스 앱 안이거나 주소에 `camera=dslr` 이 있으면 여는 프로그램마다 `camera=dslr` 을 붙인다(웹캠으로 시험하려면 `camera=webcam`). 웹캠만 알던 COLOR! · NEXT! 는 `src/lib/funground/dslr-feed.ts` 가 브리지 라이브뷰를 MediaStream 으로 바꿔 주고, 찍을 때는 셔터를 눌러 원본을 받는다. 브리지가 없으면 웹캠으로.
 - 남은 일: 실제 기기(32인치 포텐터치)에서 보기, 대사 문구 확인, 길잡이 목소리(지금은 글자만), 시작 화면 타일 그림을 길잡이 그림으로 바꿀지, 나래 얼굴이 온유와 닮은 점 · 남자 길잡이 셋 얼굴이 비슷한 점(사용자 확인 — 이대로).
 
+## 별내 전용 앱 (2026-12-18, 사용자 지시 「관리자 기능은 그대로, 별내 프로그램만 · cmd 하나로 설치 · 원격 업데이트」)
+- 윈도우 앱은 포토부스 · 키오스크와 **같은 앱 코드 · 같은 자동 업데이트**(tools/booth-app, latest.json 서명). 다른 것은 설치 위치 `C:\ACSCENT-Funground` · 실행 파일 `ACSCENT-Funground.exe` · config `appUrl` = `https://www.acscent.co.kr/booth-demo/funground/start?plan=a&demo=1&device=1` · 캐논 연결 켬뿐.
+- 설치 파일 `ACSCENT-Funground-Setup.cmd` 하나(캐논 EDSDK · koffi · DNP DS-RX1/DS620 드라이버 내장 → public 에 올리지 않고 USB 로). 앱 코드는 설치할 때 사이트에서 받아 서명 확인. 만드는 도구 `tools/booth-app/build-funground-setup.mjs` · `funground-setup-template.ps1` 은 마스터 설치 도구(build-master.mjs 와 같은 재료)와 함께 아직 저장소 밖(로컬).
+- 화면은 main 배포 때마다, 앱 코드는 `publish.mjs` 로 새 버전을 올릴 때마다 기기가 스스로 바꾼다(켤 때 · 손님 없을 때 · 관리자 「최신 버전으로 업데이트」).
+- 관리자 창(`start/FgDeviceAdmin.tsx`) — 시작 화면이 앱 안(`getBoothShell`)이거나 주소에 `device=1` 일 때만. 오른쪽 아래 1.5초 → 포토부스와 같은 비밀번호 · 창 틀 · 끊김 처리.
+  홈: **프로그램 켜고 끄기**(6종, 이 기기 localStorage `fg-device-hidden-programs`, 적어도 하나) · 운영 안내 화면(포토부스 것) · 이 기기 설정(이름 · 소리 · 화면 크기 · 기기 점검(`/booth/diag?back=`) · 업데이트 · 다시 불러오기 — 카메라 고르기 · 멈춤 · 대기화면 시간은 별내 프로그램이 따로 정해 뺌) · 샘플 인쇄 · 앱 종료. 포토부스의 프로그램 바꾸기 · 묶음 · 통계는 /booth 운영 모드용이라 없다.
+  관리자 창을 열면 띄운 프로그램은 닫는다. 소리 크기는 iframe 프로그램에도 걸린다(`src/lib/funground/device-frame-audio.ts`, FgVideo 가 불러옴).
+- 아직 데모 주소(demo=1)라 DEMO 워터마크 · 데모 하루 상한이 그대로 — 바꾸면 웹만 고치면 된다(앱 · config 그대로).
+
 ## 문구 원칙
 외모 평가 · 점수 · 순위 없음. 퍼스널 컬러는 「어울리는 색」만. 사주 · 미래 직업은 「재미로 보는 풀이」를 화면에 늘 보인다. 연애 · 재물 같은 말은 빼거나 순화.
 

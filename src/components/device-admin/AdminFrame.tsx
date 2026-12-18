@@ -18,8 +18,10 @@ import './device-admin.css'
 
 const FONT_VARS = macFontVars()
 
-export function AdminFrame({ device, name, label, size, focusKey, onClose, children, overlay }: {
+export function AdminFrame({ device, name, label, size, focusKey, onClose, children, overlay, title }: {
   device: 'booth' | 'kiosk'
+  /** 창 제목(없으면 「포토부스 관리자」 · 「키오스크 관리자」) — 펀그라운드 별내 체험기 */
+  title?: string
   /** 기기 이름(「1번 부스」) — 창 제목 뒤에 */
   name?: string
   /** 화면을 읽어 주는 기기용 창 이름 */
@@ -42,7 +44,7 @@ export function AdminFrame({ device, name, label, size, focusKey, onClose, child
         <div className={`rt rt--${device} dadm ${device === 'kiosk' ? 'kadm2' : ''} ${RETRO_FONT_CLASS} ${KIOSK_FONT_CLASS}`} data-ui="mac" data-tone="light" style={FONT_VARS}
           onPointerDown={(event) => { if (event.target === event.currentTarget) layers.dismiss() }}>
           <div ref={ref} className="dadm-dialog" data-size={size} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown}>
-            <RetroWindow title={`${device === 'kiosk' ? '키오스크' : '포토부스'} 관리자${name ? ` · ${name}` : ''}`} onClose={onClose} closeLabel="닫기" bodyClassName="dadm-body">
+            <RetroWindow title={`${title ?? `${device === 'kiosk' ? '키오스크' : '포토부스'} 관리자`}${name ? ` · ${name}` : ''}`} onClose={onClose} closeLabel="닫기" bodyClassName="dadm-body">
               {children}
             </RetroWindow>
           </div>

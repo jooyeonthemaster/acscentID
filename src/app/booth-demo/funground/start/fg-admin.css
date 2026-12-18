@@ -1,0 +1,16 @@
+/* 펀그라운드 별내 체험기 관리자 창 「프로그램 켜고 끄기」(FgDeviceAdmin) — 창 틀 · 색 변수(--rt-*)는 포토부스 관리자 것 */
+.fga-programs { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
+.fga-programs ul { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.fga-program {
+  display: grid; grid-template-columns: 132px 1fr auto; align-items: center; gap: 14px;
+  width: 100%; padding: 10px 14px 10px 10px; font: inherit; text-align: left; color: var(--rt-ink);
+  background: var(--rt-face); border: 2px solid var(--rt-edge); box-shadow: var(--rt-raised); cursor: pointer;
+}
+.fga-program:active { box-shadow: var(--rt-sunken); }
+.fga-program img { width: 132px; height: 74px; object-fit: cover; background: #ddd; }
+.fga-program span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fga-program em { font-style: normal; font-size: 14px; font-weight: 800; color: var(--rt-blue-600); }
+.fga-program b { font-size: 21px; font-weight: 800; word-break: keep-all; }
+.fga-program i { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; font-style: normal; font-size: 16px; font-weight: 800; color: var(--rt-ink-soft); border: 2px solid var(--rt-edge); background: #eee; }
+.fga-program i[data-on] { color: #fff; background: #2a52bd; border-color: #172f7a; }
+.fga-program[aria-pressed='false'] img { filter: grayscale(1); opacity: 0.55; }

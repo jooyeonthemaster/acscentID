@@ -115,19 +115,27 @@ function NameRow() {
   )
 }
 
-export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false }: {
+/** 「이 기기 설정」의 줄 — 펀그라운드 별내 체험기처럼 일부만 쓰는 기기가 고른다(2026-12-18) */
+export type DeviceRow = 'name' | 'volume' | 'camera' | 'idle' | 'standby' | 'zoom' | 'diag' | 'update' | 'reload'
+
+export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, rows, diagBack }: {
   screenZoom: number | null
   onZoom: (factor: number) => void
   appVersion: string | null
   /** 인터넷이 끊겨 있다 — 새로 받아 와야 하는 것(점검 화면 · 업데이트 · 다시 불러오기)은 끈다 */
   offline?: boolean
+  /** 보일 줄(없으면 모두) */
+  rows?: readonly DeviceRow[]
+  /** 기기 점검 화면의 「돌아가기」 주소(없으면 /booth) */
+  diagBack?: string
 }) {
   const prefs = useDevicePrefs()
   const set = (patch: Parameters<typeof writeDevicePrefs>[0]) => { try { writeDevicePrefs(patch) } catch { /* 저장 공간 없음 */ } }
+  const show = (row: DeviceRow) => !rows || rows.includes(row)
   return (
     <div className="bad-common rt-scroll">
-      <NameRow />
-      <section className="bad-common-row">
+      {show('name') && <NameRow />}
+      {show('volume') && <section className="bad-common-row">
         <b><Volume2 size={20} aria-hidden="true" /> 소리 크기</b>
         <div className="bad-common-opts">
           {VOLUME_CHOICES.map((v) => (
@@ -138,9 +146,9 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false }
           <button type="button" className="rt-btn" onClick={playTestTone}>소리 시험</button>
         </div>
         <span className="bad-note">길잡이 대사 · 배경음악 · 효과음 모두. 바로 적용돼요.</span>
-      </section>
-      <CameraRow />
-      <section className="bad-common-row">
+      </section>}
+      {show('camera') && <CameraRow />}
+      {show('idle') && <section className="bad-common-row">
         <b>손님이 멈추면 안내까지</b>
         <div className="bad-common-opts">
           {IDLE_CHOICES.map((s) => (
@@ -150,8 +158,8 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false }
           ))}
         </div>
         <span className="bad-note">손이 이만큼 멈추면 「계속할까요?」가 뜨고, 그래도 없으면 처음으로 돌아가요. 기본은 프로그램 45초 · 매장 화면 30초(편집 · QR 화면은 더 길게).</span>
-      </section>
-      <section className="bad-common-row">
+      </section>}
+      {show('standby') && <section className="bad-common-row">
         <b>대기화면까지</b>
         <div className="bad-common-opts">
           {STANDBY_CHOICES.map((s) => (
@@ -161,8 +169,8 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false }
           ))}
         </div>
         <span className="bad-note">첫 화면에 손님이 없으면 대기화면(한복 로봇 등)으로. 대기화면이 있는 프로그램만.</span>
-      </section>
-      <section className="bad-common-row">
+      </section>}
+      {show('zoom') && <section className="bad-common-row">
         <b>화면 크기</b>
         {screenZoom !== null ? (
           <div className="bad-common-opts">
@@ -173,22 +181,22 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false }
             ))}
           </div>
         ) : <span className="bad-note">부스 앱에서만 바꿀 수 있어요(지금은 브라우저).</span>}
-      </section>
-      <section className="bad-common-row">
+      </section>}
+      {show('diag') && <section className="bad-common-row">
         <b><Stethoscope size={20} aria-hidden="true" /> 기기 점검</b>
-        <button type="button" className="rt-btn" disabled={offline} onClick={() => window.location.assign('/booth/diag')}>카메라 · 프린터 · 인터넷 점검 열기</button>
-        <span className="bad-note">점검 화면 위 「부스 화면으로」를 누르면 돌아와요.</span>
-      </section>
-      <section className="bad-common-row">
+        <button type="button" className="rt-btn" disabled={offline} onClick={() => window.location.assign(diagBack ? `/booth/diag?back=${encodeURIComponent(diagBack)}` : '/booth/diag')}>카메라 · 프린터 · 인터넷 점검 열기</button>
+        <span className="bad-note">점검 화면 위 「{diagBack ? '돌아가기' : '부스 화면으로'}」를 누르면 돌아와요.</span>
+      </section>}
+      {show('update') && <section className="bad-common-row">
         <b>앱 버전 · 업데이트</b>
         {offline ? <button type="button" className="rt-btn" disabled>인터넷이 연결되면 쓸 수 있어요</button> : <UpdateCheckButton />}
         <span className="bad-note">{appVersion && needsReinstall(appVersion) ? `버전 ${appVersion} · 자동 업데이트가 없는 옛 버전이에요. 위 단추를 누르면 다시 설치하는 법이 나와요.` : appVersion ? `버전 ${appVersion} · 켤 때와 손님이 없을 때 저절로 업데이트돼요. 바로 하려면 위 단추를 누르세요.` : '브라우저에서 보는 중'}</span>
-      </section>
-      <section className="bad-common-row">
+      </section>}
+      {show('reload') && <section className="bad-common-row">
         <b>화면 다시 불러오기</b>
         <button type="button" className="rt-btn" disabled={offline} onClick={() => window.location.reload()}>지금 다시 불러오기</button>
         <span className="bad-note">화면이 멈추거나 이상할 때. 고른 프로그램 · 설정은 그대로예요.</span>
-      </section>
+      </section>}
     </div>
   )
 }

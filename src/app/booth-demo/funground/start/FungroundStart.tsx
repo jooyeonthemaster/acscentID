@@ -12,6 +12,8 @@ import {
   fungroundPlanPrograms, fungroundTargetHref,
   type FungroundPlan, type FungroundProgram, type FungroundTarget,
 } from '@/lib/funground/demo'
+import { useFgHiddenPrograms, visibleFgPrograms } from '@/lib/funground/device-programs'
+import { FgDeviceAdmin } from './FgDeviceAdmin'
 import './start.css'
 
 const subscribeNever = () => () => {}
@@ -25,7 +27,9 @@ function readQuery(search: string) {
   const key = q.get('demo') === DEMO_CLEAN_VALUE ? q.get(DEMO_CLEAN_KEY_PARAM) ?? undefined : undefined
   // 설치 기기(부스 앱 · 캐논 카메라) — 여는 프로그램마다 camera=dslr 을 붙인다. 부스 앱 안이면 주소에 없어도 붙고, 카메라 브리지가 없으면 프로그램이 웹캠으로 넘어간다
   const camera = q.get('camera') ?? (getBoothShell() ? 'dslr' : null)
-  return { plan, cleanKey: key, dslr: camera === 'dslr' }
+  // 별내 설치 기기(별내 전용 앱 — 2026-12-18): 관리자 창(오른쪽 아래 길게) · 프로그램 켜고 끄기. 브라우저 시험은 &device=1
+  const device = Boolean(getBoothShell()) || q.get('device') === '1'
+  return { plan, cleanKey: key, dslr: camera === 'dslr', device }
 }
 
 /** 프로그램 → 에디토리얼 강조색 키(a-color → color …) */
@@ -67,7 +71,10 @@ export function FungroundStart() {
     return () => window.removeEventListener('message', onMessage)
   }, [close])
 
-  const programs = useMemo(() => (state ? fungroundPlanPrograms(state.plan) : []), [state])
+  const allPrograms = useMemo(() => (state ? fungroundPlanPrograms(state.plan) : []), [state])
+  const hidden = useFgHiddenPrograms()
+  // 관리자 창에서 끈 체험은 설치 기기 시작 화면에서만 뺀다(데모 링크는 늘 모두)
+  const programs = useMemo(() => (state?.device ? visibleFgPrograms(allPrograms, hidden) : allPrograms), [state, allPrograms, hidden])
   if (!state) return null
   const open = (program: FungroundProgram, target: FungroundTarget) => {
     const src = fungroundTargetHref(target, state.cleanKey)
@@ -122,6 +129,7 @@ export function FungroundStart() {
           {/* 「프로그램 고르기」 겹침 단추는 뺐다(2026-12-07 — 영상 칸 · 대사판 · 작은 창을 가렸다). 6종 모두 제 「처음으로」 · 무입력이 이 화면으로 돌아온다(fg:home) */}
         </div>
       )}
+      {state.device && <FgDeviceAdmin programs={allPrograms} onOpen={close} />}
     </>
   )
 }

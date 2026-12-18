@@ -8,7 +8,7 @@
  * 프린터가 실제로 어디까지 찍는지 눈으로 확인할 수 있다.
  */
 
-import { useState, useCallback, useRef, useEffect } from 'react'
+import { useState, useCallback, useRef, useEffect, useSyncExternalStore } from 'react'
 import { Camera, Printer, Send, Check, X, Loader2, Ruler } from 'lucide-react'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 
@@ -27,7 +27,17 @@ interface CameraResult {
 const PRINT_W = 1200
 const PRINT_H = 1800
 
+/** 「돌아가기」 주소 — ?back= 이 같은 사이트 경로(/로 시작, // 나 /\ 는 아님)일 때만 */
+function diagBackPath(): string {
+  if (typeof window === 'undefined') return '/booth'
+  const back = new URLSearchParams(window.location.search).get('back') ?? ''
+  return /^\/(?![\/\\])/.test(back) ? back : '/booth'
+}
+
+const subscribeNever = () => () => {}
+
 export default function BoothDiagPage() {
+  const backPath = useSyncExternalStore(subscribeNever, diagBackPath, () => '/booth')
   const [running, setRunning] = useState(false)
   const [report, setReport] = useState<Record<string, unknown> | null>(null)
   const [sent, setSent] = useState<'idle' | 'sending' | 'done' | 'failed'>('idle')
@@ -320,8 +330,9 @@ export default function BoothDiagPage() {
 
       <div className="max-w-3xl mx-auto">
         {/* 관리자 창 「이 기기 설정 → 기기 점검」에서 왔을 때 돌아가는 길(부스 앱은 주소창이 없다) */}
-        <button type="button" onClick={() => window.location.assign('/booth')} className="mb-4 rounded-xl border border-slate-300 bg-white px-4 py-2 font-bold">
-          ← 부스 화면으로
+        {/* 펀그라운드 별내 체험기처럼 /booth 가 아닌 기기는 ?back=/… 로 돌아갈 곳을 준다(같은 사이트 경로만, 2026-12-18) */}
+        <button type="button" onClick={() => window.location.assign(backPath)} className="mb-4 rounded-xl border border-slate-300 bg-white px-4 py-2 font-bold">
+          ← {backPath === '/booth' ? '부스 화면으로' : '돌아가기'}
         </button>
         <h1 className="text-2xl font-bold mb-1">부스 기기 진단</h1>
         <p className="text-sm text-slate-500 mb-6">

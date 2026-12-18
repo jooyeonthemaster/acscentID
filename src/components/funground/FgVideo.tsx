@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { VideoStage, preloadVideoPlan, useLab, type Move, type VideoPlan } from '@/app/booth/programs/video-stage'
 import './fg-video.css'
+import '@/lib/funground/device-frame-audio'
 
 export type FgVideoProgram = 'color' | 'next' | 'fortune' | 'news' | 'dream'
 
