@@ -1,0 +1,23 @@
+/* 별내 자동 촬영 안내(FgAutoShot.tsx) — 카메라 칸(position: relative) 위쪽 가운데. 아래쪽은 왼쪽 아래 길잡이 작은 창(FgVideo pip)에 가린다 */
+.fg-auto {
+  position: absolute; z-index: 3; left: 50%; top: 9%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: .55em; margin: 0; padding: .55em 1.05em;
+  border-radius: 999px; background: rgba(17, 17, 17, .78); color: #ffffff;
+  font: 800 28px/1.1 'FG Pretendard', 'Pretendard', system-ui, sans-serif; white-space: nowrap; width: max-content;
+  pointer-events: none; transition: background-color .25s ease;
+}
+.fg-auto > i { width: .62em; height: .62em; border-radius: 50%; background: #ffffff; opacity: .7; flex: none; }
+.fg-auto[data-state='ok'] { background: rgba(22, 150, 84, .92); }
+.fg-auto[data-state='ok'] > i { opacity: 1; animation: fg-auto-pulse .6s ease-in-out infinite alternate; }
+@keyframes fg-auto-pulse { from { transform: scale(.75); } to { transform: scale(1.15); } }
+/* 키오스크 세로 액자(NEXT! · COLOR! 노트북판)는 칸이 작다 */
+.kx-cam .fg-auto { font-size: 19px; top: 7%; }
+@media (prefers-reduced-motion: reduce) { .fg-auto[data-state='ok'] > i { animation: none; } }
+/* 노트북판 COLOR!(funground-editorial.css) — 카메라 칸이 static 이라 촬영 화면(.pg-capture) 왼쪽 칸(--fgpc-left)의 가운데에 */
+html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-capture .fg-auto { left: calc(var(--fgpc-left) / 2); top: 9%; font-size: 21px; }
+/* FORTUNE! — 「밝은 곳에서 정면으로」 라벨(.fge-camtag, 위 28px) 바로 밑에 붙인다 */
+.fge-cam .fg-auto { left: 28px; top: 92px; transform: none; }
+/* NEWS! — 가로 사진 칸은 라벨 밑 · 오른쪽 아래가 얼굴 괄호와 겹쳐, 칸 위 가운데에(라벨 오른쪽 · 왼쪽 아래는 길잡이 작은 창) */
+.fge-cam .fnw-frame .fg-auto { left: 50%; top: 24px; transform: translateX(-50%); font-size: 25px; }
+/* CHEESE! — 세로 카메라 칸이 좁다 */
+.ch-cam .fg-auto { font-size: 19px; top: 14%; }

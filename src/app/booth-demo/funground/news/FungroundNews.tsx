@@ -25,6 +25,7 @@ import { FgResultButtons, fgSendToPrinter, type FgPrintable } from '@/components
 import { useFgVideoOn } from '@/components/funground/FgVideo'
 import { FgStage, useFgHome, type FgStep } from '@/components/funground/FgStage'
 import { useCamera } from '@/app/booth/programs/use-camera'
+import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { cutoutWebcamPerson, warmupWebcamCutout } from '@/lib/funground/cutout'
 import { loadArtImage } from '@/lib/funground/theme-photo'
@@ -366,6 +367,12 @@ export function FungroundNews() {
     }, 1000)
     return () => window.clearTimeout(t)
   }, [count, capture])
+  // 정면을 보면 자동으로 3초를 센다(2026-12-18, FgAutoShot.tsx) — 촬영하기 단추와 같다
+  const autoShot = useFgAutoShot({
+    armed: step === 'camera' && camState === 'ready' && count === null && !taking,
+    source: () => (camSource === 'dslr' ? liveRef.current : videoRef.current),
+    onShoot: () => { setError(null); setCount(3) },
+  })
 
   // 고른 꿈의 사진 칸 배경을 미리 불러 둔다
   useEffect(() => {
@@ -509,6 +516,7 @@ export function FungroundNews() {
                 ? <canvas ref={liveRef} className="fnw-feed" />
                 : <video ref={videoRef} className="fnw-feed fnw-feed--mirror" muted playsInline autoPlay />}
               {camState === 'ready' && <div className="fge-brackets" aria-hidden="true"><span /><span /><span /><span /></div>}
+              <FgAutoHint state={autoShot} />
               {camState === 'starting' && <div className="fnw-view-msg"><Loader2 className="fnw-spin" size={64} strokeWidth={1.5} />카메라를 켜는 중…</div>}
               {camState === 'error' && (
                 <div className="fnw-view-msg">

@@ -84,6 +84,7 @@ import type { PerfumerCtx, PfStep } from '../perfumer/types'
 import { usePerfumerSwitch } from '../perfumer/usePerfumerSwitch'
 import { requestScentStamp, wrapScentVideoReceipt } from '../perfumer/scent-receipt'
 import { perfumerText } from '@/lib/kiosk/perfumer-i18n'
+import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
 
 /** 화면 언어에 맞는 첫 자판 — 손님이 모드를 찾아 누르지 않아도 바로 자기 언어로 쓴다 */
 function oskModeFor(lang: KioskLang): 'ko' | 'en' | 'ja' | 'zh' {
@@ -674,6 +675,12 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
       }
     }, 1000)
   }, [capturePhoto])
+  // 펀그라운드 COLOR! — 정면을 보면 자동으로 3초를 센다(2026-12-18, FgAutoShot.tsx). 촬영하기 단추와 같다
+  const fgAutoShot = useFgAutoShot({
+    armed: step === 'capture' && program === 'color' && pc && isFungroundSite() && !photo && photoSource === 'camera' && camReady && !camError && countdown === null,
+    source: () => videoRef.current,
+    onShoot: () => { setNoFacePhoto(null); startCountdown() },
+  })
 
   // ── 폰 QR 업로드 ──────────────────────────────────────────
   const startQrSession = useCallback(async () => {
@@ -2145,6 +2152,7 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
             onBackFromQr={() => { clearQr(); goPrev() }}
             onPrev={goPrev}
             onShoot={() => { setNoFacePhoto(null); startCountdown() }}
+            autoHint={<FgAutoHint state={fgAutoShot} />}
           />
         )}
         {step === 'capture' && program !== 'color' && (

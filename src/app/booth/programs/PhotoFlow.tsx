@@ -30,6 +30,7 @@ import { HousingAsk, HousingCapture, HousingMaking, HousingResult, HousingSave }
 import { HAND_STATE_TEXT, HandTrack, PalmGuide, type HandState } from './hand-track'
 import { FACE_STATE_TEXT, FaceTrack, type FaceState } from './face-track'
 import { robotVoice } from './robot-voice'
+import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
 
 type Step = 'capture' | 'options' | 'generating' | 'result' | 'save'
 type Shot = HTMLCanvasElement | HTMLImageElement
@@ -323,6 +324,12 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
     }, 150)
     return () => window.clearInterval(id)
   }, [autoReady, autoFace, cue, robot, shoot])
+  // 펀그라운드(DREAM!) — 정면을 보면 자동으로 센다(2026-12-18, FgAutoShot.tsx). 촬영하기 단추와 같다
+  const fgAuto = useFgAutoShot({
+    armed: Boolean(fge) && !ctx.robot && !autoFace && count === null && !done && !phone && camera.state === 'ready' && consentOk,
+    source: handSource,
+    onShoot: shoot,
+  })
 
   const retake = (i: number) => { faceCheck.current += 1; setShot(i, null); setFaceWarning(null) }
   /** 휴대폰에서 받은 사진을 빈 칸부터(빈 칸이 없으면 앞에서부터) 채운다 */
@@ -362,7 +369,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
           {track === 'hand' ? <PalmGuide /> : <div className={`pg-guide pg-guide--${program.capture.group ? 'group' : program.capture.people === 2 && need === 1 ? 2 : 1}`} aria-hidden="true"><i /><i /></div>}
           {camera.state === 'starting' && <p className="pg-cam-note">카메라를 켜는 중…</p>}
           {/* 영상판 사주는 카메라가 둥근 구리거울 안에 떠서, 이 표시가 거울 속 버튼처럼 보였다 — 그리지 않는다(2026-11-18 사용자 지시) */}
-          {camera.state === 'ready' && !camInRound && !(track === 'face' && faceState) && <p className="pg-cam-ready"><i />카메라 준비 완료</p>}
+          {camera.state === 'ready' && !camInRound && !(track === 'face' && faceState) && !(fge && fgAuto) && <p className="pg-cam-ready"><i />카메라 준비 완료</p>}
+          <FgAutoHint state={fgAuto} />
           {track === 'face' && camera.state === 'ready' && faceState && count === null && <p className="pg-face-state" data-state={faceState} role="status"><i aria-hidden="true" />{FACE_STATE_TEXT[faceState]}</p>}
           {need > 1 && <p className="pg-cam-turn">{active === 0 ? '첫 번째 사람' : '두 번째 사람'} · 촬영 중</p>}
           {count !== null && count > 0 && <b className="pg-count" aria-live="assertive">{count}</b>}

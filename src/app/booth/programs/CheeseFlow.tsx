@@ -20,6 +20,7 @@ import { PrintCard, QrCard, usePrint, useSavedLink } from './SavePanel'
 import { makeStripQr, type StripQr } from './strip-print'
 import { FgPrintOverlay, type FgSheetMode } from '@/components/funground/FgResultSheet'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
+import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
 import './cheese.css'
 
 type Step = 'shoot' | 'frame' | 'save'
@@ -156,6 +157,12 @@ function ShootStep({ ctx, shots, onShots, onNext }: { ctx: FlowCtx; shots: HTMLC
     setError(null); clear(); onShots([])
     shootCut(0, [])
   }
+  // 펀그라운드 — 정면을 보면 네 컷 촬영을 저절로 시작한다(2026-12-18, FgAutoShot.tsx). 촬영하기 단추와 같다
+  const autoShot = useFgAutoShot({
+    armed: fgSite && !done && !run && !phone && camera.state === 'ready',
+    source: () => (camera.source === 'dslr' ? camera.liveRef.current : camera.videoRef.current),
+    onShoot: start,
+  })
 
   const phoneSheet = phone && (
     <PhoneSheet ctx={ctx} need={SHOTS} onClose={() => setPhone(false)} onPhotos={(pics) => { setPhone(false); if (pics.length >= SHOTS) onShots(pics.slice(0, SHOTS).map(crop34)) }} />
@@ -220,6 +227,7 @@ function ShootStep({ ctx, shots, onShots, onNext }: { ctx: FlowCtx; shots: HTMLC
               <video ref={camera.videoRef} muted playsInline autoPlay className="pg-cam-video" hidden={camera.source === 'dslr'} />
               <canvas ref={camera.liveRef} className="pg-cam-video" hidden={camera.source !== 'dslr'} />
               <span className="ch-corners" aria-hidden="true" />
+              <FgAutoHint state={autoShot} />
               {camera.state === 'starting' && <p className="ch-cam-note">카메라를 켜는 중…</p>}
               {run && !hold && <b key={`${run.cut}-${run.left}`} className="ch-count" aria-live="assertive">{run.left}</b>}
               {/* eslint-disable-next-line @next/next/no-img-element */}

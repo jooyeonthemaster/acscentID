@@ -192,6 +192,8 @@ export interface ColorCaptureProps {
   onBackFromQr: () => void
   onPrev: () => void
   onShoot: () => void
+  /** 펀그라운드 — 정면을 보면 자동으로 찍는다는 안내(FgAutoShot.tsx, 2026-12-18). 카메라 칸 아래쪽에 겹친다 */
+  autoHint?: ReactNode
 }
 
 const TIP_ICONS = [Glasses, UserRound, ScanFace]
@@ -199,7 +201,7 @@ const TIP_ICONS = [Glasses, UserRound, ScanFace]
 const noSubscribe = () => () => {}
 
 export function ColorCaptureStep({
-  t, ui, titles, photo, photoSource, videoRef, frameRef, frameSize, onPhotoLoad, countdown, camError, inShell, onFile, noFacePhoto, qrState, qrDataUrl, qrCode, qrUnreachable, onRetake, onStart, onUseCamera, onUseQr, onRegenQr, onBackFromQr, onPrev, onShoot,
+  t, ui, titles, photo, photoSource, videoRef, frameRef, frameSize, onPhotoLoad, countdown, camError, inShell, onFile, noFacePhoto, qrState, qrDataUrl, qrCode, qrUnreachable, onRetake, onStart, onUseCamera, onUseQr, onRegenQr, onBackFromQr, onPrev, onShoot, autoHint,
 }: ColorCaptureProps) {
   // 펀그라운드(한국어) — 6종 같은 단추 이름 · 해요체 · 터치 체험기라 파일 고르기 없음(2026-12-08 UX 점검 #7 · #11 · #22)
   const fgKo = useSyncExternalStore(noSubscribe, isFungroundSite, () => false) && ui.color.confirmCheck === programUiText('ko').color.confirmCheck
@@ -289,6 +291,7 @@ export function ColorCaptureStep({
             </div>
           )}
           {!noFacePhoto && !camError && <span className="pg-guide" aria-hidden="true"><i /><b /></span>}
+          {!camError && autoHint}
           {(['tl', 'tr', 'bl', 'br'] as const).map((pos) => <i key={pos} className="pg-corner" data-pos={pos} aria-hidden="true" />)}
           {countdown !== null && <div key={countdown} className="pg-count" aria-live="assertive">{countdown}</div>}
           {camError && (

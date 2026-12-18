@@ -18,6 +18,7 @@
 import { Camera, CameraOff, Check, ChevronDown, Loader2, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { useCamera } from '@/app/booth/programs/use-camera'
+import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
 import { fgDslrWanted } from '@/lib/funground/dslr-feed'
 import { FgResultButtons, type FgPrintable } from '@/components/funground/FgResultSheet'
 import { useFgVideoOn } from '@/components/funground/FgVideo'
@@ -258,6 +259,12 @@ export function FungroundSaju() {
     }, 1000)
     return () => window.clearTimeout(t)
   }, [count, capture])
+  // 정면을 보면 자동으로 3초를 센다(2026-12-18, FgAutoShot.tsx) — 촬영하기 단추와 같다
+  const autoShot = useFgAutoShot({
+    armed: step === 'photo' && !shot && camState === 'ready' && count === null && !taking,
+    source: () => (camSource === 'dslr' ? camLiveRef.current : camVideoRef.current),
+    onShoot: () => { setShotError(null); setCount(3) },
+  })
 
   // 사진을 고르면 카드 앞에 붙일 아바타 스티커를 미리 만들기 시작한다(A안 AI 캐릭터 · B안 오린 사진 — src/lib/funground/fg-sticker.ts)
   const stickerKind = engine === 'ai' ? 'ai' : 'cutout'
@@ -412,6 +419,7 @@ export function FungroundSaju() {
               <>
                 <span className="fge-camtag">밝은 곳에서 정면으로</span>
                 <div className="fge-brackets fgsj-brackets" aria-hidden="true"><span /><span /><span /><span /></div>
+                <FgAutoHint state={autoShot} />
               </>
             )}
             {!shot && camState === 'starting' && <div className="fgsj-cam-msg"><Loader2 className="fgsj-spin" size={64} strokeWidth={1.5} aria-hidden="true" />카메라를 켜는 중…</div>}

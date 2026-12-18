@@ -12,6 +12,7 @@ import {
   Search, Sparkles, Users, X,
 } from 'lucide-react'
 import { KX_IDLE, KxCamView, KxFoot, KxHome, KxLang, KxPage, KxReceiptSheet, KxSaveSheet, KxSpinner, KxStart, KxSteps, KxTop, useKx, useKxCamera, useKxScreen, type KxShareFile } from '../kx'
+import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
 import type { KxReceipt } from '../kx-receipt'
 import type { CareerAiAnalysis } from '@/lib/kiosk/career-ai'
 import { FG_CAPTURE_IDLE_SILENT_S } from '@/lib/kiosk/idle'
@@ -380,6 +381,13 @@ export default function CareerMode() {
     }
   }, [analyze])
 
+  // 펀그라운드 — 정면을 보면 자동으로 3초를 센다(2026-12-18, FgAutoShot.tsx). 촬영하기 단추와 같다
+  const autoShot = useFgAutoShot({
+    armed: Boolean(fgTheme) && step === 'face' && !shot && cam.state === 'ready' && cam.countdown === null,
+    source: cam.element,
+    onShoot: () => cam.shoot((photo) => void read(photo)),
+  })
+
   if (step === 'start') {
     return (
       <KxStart
@@ -483,6 +491,7 @@ export default function CareerMode() {
             : (
               <KxCamView cam={cam}>
                 <svg className="crr-face-guide" viewBox="0 0 300 400" aria-hidden="true"><ellipse cx="150" cy="182" rx="94" ry="126" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2.2" strokeDasharray="7 7" /></svg>
+                <FgAutoHint state={autoShot} />
               </KxCamView>
             )}
         </div>
