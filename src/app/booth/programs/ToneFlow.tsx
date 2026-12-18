@@ -11,7 +11,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
 import { labToHex, mergeMeasures, SEASON_KO, TONE_TYPES, type ToneStory } from '@/lib/booth/programs/tone'
 import { cardScores, nextSerial, TONE_CARD, TONE_EVENT, TONE_EVENT_ID } from '@/lib/booth/programs/tone-event'
-import { basisLine, boothReference, judgeTone, rememberMeasure, seenMeasures, usable } from '@/lib/booth/programs/tone-judge'
+import { basisLine, boothReference, FAST_REFERENCE, judgeToneMixed, recentTypes, rememberMeasure, rememberType, seenMeasures, usable } from '@/lib/booth/programs/tone-judge'
 import { diagnoseFromMeasure } from '@/lib/kiosk/color-rules'
 import { PERSONAL_COLOR_TYPES, personalColorType, readableInk } from '@/lib/kiosk/color-types'
 import { colorFocusFor, prepareGarment, preloadGarmentModel, releaseGarment, setGarmentDownloadFast, warmGarmentEngine, type ColorFocus, type ColorMeasure } from '@/lib/kiosk/garment-recolor'
@@ -407,9 +407,11 @@ function AnalyzeStep({ ctx, arrived, place, shots, onRetake, onDone }: { ctx: Fl
       // 조명이 심하게 치우쳐 피부색으로 볼 수 없는 값도 마찬가지 — 빛을 얼굴 앞으로 하고 다시 찍는다
       if (event && !usable(merged)) { setError({ kind: 'face' }); setBusy(false); return }
       // COLOR! 는 조사한 진단 기준 + 이 부스에서 찍은 사람들의 가운데(카메라 · 조명 차이)로 정한다(tone-judge.ts)
-      const reference = event ? boothReference(seenMeasures()) : null
-      const measured = reference ? judgeTone(merged, reference) : diagnoseFromMeasure(merged)
-      if (event) rememberMeasure(merged)
+      // 2026-12-18 — 한 유형에 몰리지 않게 이 부스의 최근 결과와 섞는다(상위 4유형 안에서, judgeToneMixed). 서버도 같은 recent 로 같은 답
+      const reference = event ? boothReference(seenMeasures(), FAST_REFERENCE) : null
+      const recent = event ? recentTypes() : []
+      const measured = reference ? judgeToneMixed(merged, reference, recent) : diagnoseFromMeasure(merged)
+      if (event) { rememberMeasure(merged); if (measured?.typeId) rememberType(measured.typeId) }
       setStage(2)
       // 천 대 보기 — 첫 컷의 옷 영역을 다시 잡아 색마다 칠해 둔다(뒤에서, 진단을 늦추지 않게). 못 하면 사진 둘레 색 테두리로
       // COLOR! 는 옷 칠하기 대신 거울 속 목둘레 천(color-mirror.tsx)
@@ -427,7 +429,7 @@ function AnalyzeStep({ ctx, arrived, place, shots, onRetake, onDone }: { ctx: Fl
       const story = (async () => {
         const ticket = await getTicket().catch(() => null)
         if (!ticket) return null
-        return askStory({ ticket, program: programId, photo: focus?.image ?? jpegs[0], focused: Boolean(focus), measure: merged, reference }, abort.signal)
+        return askStory({ ticket, program: programId, photo: focus?.image ?? jpegs[0], focused: Boolean(focus), measure: merged, reference, recent }, abort.signal)
       })()
       const answer = Promise.race([story, wait(measured?.typeId ? STORY_WAIT_MS : 24_000).then(() => null)])
       // COLOR! — 유형을 알면 바로 화보를 맡긴다(잰 유형이 없으면 풀이 글이 고른 유형으로). 결과지는 화보까지 넣어 한 번에 보인다

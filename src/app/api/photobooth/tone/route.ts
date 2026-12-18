@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { IdolError, spendIdolTicket } from '@/lib/booth/idol-generate'
 import { storyFrom } from '@/lib/booth/programs/tone'
 import { TONE_EVENT_ID } from '@/lib/booth/programs/tone-event'
-import { basisLine, contrastNote, judgeTone, readReference } from '@/lib/booth/programs/tone-judge'
+import { basisLine, contrastNote, judgeToneMixed, readRecent, readReference } from '@/lib/booth/programs/tone-judge'
 import { buildColorPrompt, diagnoseFromMeasure, parseColorResponse, readColorMeasure } from '@/lib/kiosk/color-analysis'
 import { generateParsed } from '@/lib/kiosk/program-core'
 
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     const measure = readColorMeasure(body?.measure)
     // COLOR! 는 조사한 진단 기준(tone-judge.ts)과 그 부스의 기준으로 — 기기도 같은 값으로 정한다
     const event = body?.program === TONE_EVENT_ID
-    const measured = event ? judgeTone(measure, readReference(body?.reference)) : diagnoseFromMeasure(measure)
+    const measured = event ? judgeToneMixed(measure, readReference(body?.reference), readRecent(body?.recent)) : diagnoseFromMeasure(measure)
     const prompt = `${buildColorPrompt({ name: '손님', gender: '', lang: 'ko', focused: body?.focused === true, measure, measured })}
 ${event && measured ? `\n# 판정 근거 (summary 는 이것과 어긋나지 않게)\n- ${basisLine(measured)}\n- ${contrastNote(measured)}\n` : ''}
 # 길이와 말투 (위 안내보다 먼저)

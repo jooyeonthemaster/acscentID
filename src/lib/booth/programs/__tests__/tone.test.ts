@@ -97,3 +97,26 @@ test('COLOR! 판정 — 웜/쿨 먼저, 더 튀는 축이 유형을 정하고, �
   assert.deepEqual(boothReference(yellow.slice(0, 4)), PAPER_REFERENCE); assert.ok(boothReference(yellow).hue > 60)
   assert.deepEqual(readReference({ hue: 'x' }), PAPER_REFERENCE)
 })
+
+test('COLOR! 섞기 — 같은 쪽으로 잰 손님이 이어도 한 유형이 6명 중 2명을 넘지 않고, 늘 그 사람의 상위 4유형 안', async () => {
+  const { judgeTone, judgeToneMixed, PAPER_REFERENCE, basisLine, readRecent } = await import('../tone-judge')
+  // 12/18 현장처럼 어둡고 푸르게 잰 손님 열둘
+  const dark = Array.from({ length: 12 }, (_, i) => m(52 + (i % 3), 11, 11 + (i % 2), 10))
+  const recent: string[] = []
+  for (const x of dark) {
+    const d = judgeToneMixed(x, PAPER_REFERENCE, readRecent(recent))!
+    assert.ok(d.typeId)
+    recent.push(d.typeId!)
+    const last = recent.slice(-6)
+    assert.ok(last.filter((t) => t === d.typeId).length <= 2, recent.join())
+    // 숫자 · 근거 문장이 고른 유형과 어긋나지 않는다
+    const tone = d.typeId!.split('-')[1], s = d.scores
+    if (tone === 'mute') assert.ok(s.clarity < 50 && (s.contrast === null || s.contrast < 50)); if (tone === 'bright') assert.ok(s.clarity > 50)
+    if (tone === 'deep') assert.ok(s.brightness < 50); if (tone === 'light') assert.ok(s.brightness > 50)
+    assert.equal(d.undertone === 'warm', s.warmth >= 55); assert.ok(basisLine(d).length <= 32)
+  }
+  assert.ok(new Set(recent).size >= 3, recent.join())
+  // 앞 손님이 없으면 잰 그대로
+  assert.deepEqual(judgeToneMixed(dark[0], PAPER_REFERENCE, []), judgeTone(dark[0], PAPER_REFERENCE))
+  assert.deepEqual(readRecent(['winter-deep', 'x', 3]), ['winter-deep'])
+})

@@ -10,6 +10,7 @@
 import { skinHue, type MeasuredDiagnosis } from '@/lib/kiosk/color-rules'
 import { PERSONAL_COLOR_TYPES } from '@/lib/kiosk/color-types'
 import type { ColorMeasure } from '@/lib/kiosk/garment-core'
+import type { PersonalColorTypeId } from '@/types/analysis'
 
 export interface ToneReference { hue: number; skinL: number; hairL: number; chroma: number }
 
@@ -38,11 +39,17 @@ export function usable(m: ColorMeasure | null | undefined): m is ColorMeasure {
   return Boolean(m) && m!.skin.L >= 25 && m!.skin.L <= 90 && chromaOf(m!) >= 6 && chromaOf(m!) <= 42 && m!.skinShare >= 0.02
 }
 
+/**
+ * 수원 행사판(2026-12-18 현장) — 행사장 조명이 논문 값과 달라 첫 손님 여섯이 모두 겨울 딥으로 나왔다.
+ * 부스 기준을 셋째 사람부터 쓰고, 논문 값의 무게를 한 사람 몫으로 낮춰 현장 값을 빨리 따른다. 별내(KioskClassic)는 기본값 그대로
+ */
+export const FAST_REFERENCE = { prior: 1, min: 3 }
+
 /** 이 부스에서 찍은 사람들로 「보통」을 옮긴다 — 사람이 적을 때는 논문 쪽에, 많아질수록 부스 쪽에 */
-export function boothReference(seen: ColorMeasure[]): ToneReference {
+export function boothReference(seen: ColorMeasure[], opt: { prior: number; min: number } = { prior: PRIOR_WEIGHT, min: MIN_SEEN }): ToneReference {
   const ok = seen.filter(usable)
-  if (ok.length < MIN_SEEN) return PAPER_REFERENCE
-  const blend = (base: number, v: number[]) => (v.length ? (base * PRIOR_WEIGHT + median(v) * v.length) / (PRIOR_WEIGHT + v.length) : base)
+  if (ok.length < opt.min) return PAPER_REFERENCE
+  const blend = (base: number, v: number[]) => (v.length ? (base * opt.prior + median(v) * v.length) / (opt.prior + v.length) : base)
   return {
     hue: blend(PAPER_REFERENCE.hue, ok.map(skinHue)),
     skinL: blend(PAPER_REFERENCE.skinL, ok.map((m) => m.skin.L)),
@@ -54,11 +61,11 @@ export function boothReference(seen: ColorMeasure[]): ToneReference {
 /** 눈금 — 보통이 50, 표준편차 하나에 18. 끝에 붙은 0 · 100 은 쓰지 않는다 */
 const gauge = (z: number) => Math.round(clamp(50 + z * 18, 6, 95))
 
-export function judgeTone(m: ColorMeasure | null | undefined, ref: ToneReference = PAPER_REFERENCE): MeasuredDiagnosis | null {
-  if (!usable(m)) return null
+interface ToneAxes { zHue: number; value: number; clarity: number; zContrast: number | null }
+
+function toneAxes(m: ColorMeasure, ref: ToneReference): ToneAxes {
   const z = (v: number, mean: number, sd: number) => clamp((v - mean) / sd, -3, 3)
   const zHue = z(skinHue(m), ref.hue, SPREAD.hue)
-  const undertone = zHue >= 0 ? 'warm' : 'cool'
   const zSkin = z(m.skin.L, ref.skinL, SPREAD.skinL)
   const zHair = m.hair ? z(m.hair.L, ref.hairL, SPREAD.hairL) : null
   const zChroma = z(chromaOf(m), ref.chroma, SPREAD.chroma)
@@ -67,6 +74,13 @@ export function judgeTone(m: ColorMeasure | null | undefined, ref: ToneReference
   // 두 축 모두 여러 값을 섞은 것이라 흩어짐을 1 로 맞춘다(한쪽 축이 늘 이기지 않게)
   const value = zHair === null ? zSkin : (0.6 * zSkin + 0.4 * Math.min(HAIR_LIGHT_CAP, zHair)) / Math.hypot(0.6, 0.4)
   const clarity = zContrast === null ? zChroma : (0.7 * zContrast + 0.3 * zChroma) / Math.hypot(0.7, 0.3)
+  return { zHue, value, clarity, zContrast }
+}
+
+export function judgeTone(m: ColorMeasure | null | undefined, ref: ToneReference = PAPER_REFERENCE): MeasuredDiagnosis | null {
+  if (!usable(m)) return null
+  const { zHue, value, clarity, zContrast } = toneAxes(m, ref)
+  const undertone = zHue >= 0 ? 'warm' : 'cool'
   const tone = Math.abs(value) >= Math.abs(clarity) ? (value >= 0 ? 'light' : 'deep') : clarity >= 0 ? 'bright' : 'mute'
   const typeId = PERSONAL_COLOR_TYPES.find((t) => t.undertone === undertone && t.tone === tone)!.id
   const warmth = gauge(zHue)
@@ -78,6 +92,57 @@ export function judgeTone(m: ColorMeasure | null | undefined, ref: ToneReference
     },
     edge: Math.abs(zHue) < 0.3,
   }
+}
+
+// ───────────────────────── 섞기(수원 행사판) ─────────────────────────
+// 2026-12-18 사용자 「너무 한쪽에 치우쳐서 결과가 나오고 있어. 자동으로 강제로 섞이게 해. 단, 어느정도 실제 분석이 반영되어야 해」
+//  - 잰 값으로 8유형에 순위를 매긴다(웜/쿨 쪽 + 유형 축 쪽 — 1등은 judgeTone 과 같다)
+//  - 결과는 늘 그 사람의 상위 MIX_TOP 유형 안에서만 — 잰 값과 동떨어진 유형은 나오지 않는다
+//  - 이 부스의 최근 MIX_WINDOW 명 안에서 MIX_CAP 번 나온 유형은 건너뛰고 다음 순위로 — 한 유형이 3분의 1을 넘지 못한다
+
+const MIX_TOP = 4
+export const MIX_WINDOW = 6
+const MIX_CAP = 2
+/** 1등이 아닌 유형으로 넘겼을 때, 그 유형 쪽으로 보이게 하는 최소 눈금 — 「조금 ~ 편」(SLIGHT 9 안) */
+const NUDGE = 4
+
+const TONE_SIGN = { light: ['value', 1], deep: ['value', -1], bright: ['clarity', 1], mute: ['clarity', -1] } as const
+
+function rankTypes(ax: ToneAxes): PersonalColorTypeId[] {
+  const fit = (t: (typeof PERSONAL_COLOR_TYPES)[number]) => (t.undertone === 'warm' ? ax.zHue : -ax.zHue) + ax[TONE_SIGN[t.tone][0]] * TONE_SIGN[t.tone][1]
+  return [...PERSONAL_COLOR_TYPES].sort((a, b) => fit(b) - fit(a)).map((t) => t.id)
+}
+
+/** 다른 유형으로 넘길 때 결과지 숫자 · 근거 문장이 그 유형과 어긋나지 않게 — 넘긴 쪽으로 「조금」만 */
+function steer(d: MeasuredDiagnosis, typeId: PersonalColorTypeId): MeasuredDiagnosis {
+  const t = PERSONAL_COLOR_TYPES.find((x) => x.id === typeId)!
+  const side = (v: number, up: boolean) => (up ? Math.max(50 + NUDGE, v) : Math.min(50 - NUDGE, v))
+  const flipped = t.undertone !== d.undertone
+  const s = { ...d.scores }
+  s.warmth = flipped ? (t.undertone === 'warm' ? 55 : 45) : s.warmth
+  if (t.tone === 'light' || t.tone === 'deep') s.brightness = side(s.brightness, t.tone === 'light')
+  else {
+    s.clarity = side(s.clarity, t.tone === 'bright')
+    if (s.contrast !== null) s.contrast = side(s.contrast, t.tone === 'bright')
+  }
+  return { undertone: t.undertone, typeId, scores: s, edge: d.edge || flipped }
+}
+
+/** 수원 행사판 판정 — recent 는 이 부스에서 바로 앞 손님들의 결과(오래된 것부터). 기기와 서버가 같은 값을 넣으면 같은 답 */
+export function judgeToneMixed(m: ColorMeasure | null | undefined, ref: ToneReference, recent: readonly PersonalColorTypeId[]): MeasuredDiagnosis | null {
+  const d = judgeTone(m, ref)
+  if (!d || !usable(m)) return d
+  const last = recent.slice(-MIX_WINDOW)
+  const used = (id: PersonalColorTypeId) => last.filter((x) => x === id).length
+  const top = rankTypes(toneAxes(m, ref)).slice(0, MIX_TOP)
+  const pick = top.find((id) => used(id) < MIX_CAP) ?? top.reduce((a, b) => (used(b) < used(a) ? b : a))
+  return pick === d.typeId ? d : steer(d, pick)
+}
+
+/** 기기가 보낸 최근 결과를 읽는다(서버) — 모르는 값은 버린다 */
+export function readRecent(v: unknown): PersonalColorTypeId[] {
+  const ids = new Set<string>(PERSONAL_COLOR_TYPES.map((t) => t.id))
+  return Array.isArray(v) ? (v.filter((x) => typeof x === 'string' && ids.has(x)) as PersonalColorTypeId[]).slice(-MIX_WINDOW) : []
 }
 
 /** 유형을 정한 축이 보통(50)에 가까운가 — 눈금 9 = 표준편차 반 */
@@ -129,4 +194,23 @@ export function rememberMeasure(m: ColorMeasure | null, now = Date.now()): void 
     if (list.some((x) => now - x.at < AGAIN_MS && samePerson(x.m, m))) return
     window.localStorage.setItem(SEEN_KEY, JSON.stringify([...list, { at: now, m }].slice(-SEEN_MAX)))
   } catch { /* 저장소를 못 쓰면 논문 기준으로만 */ }
+}
+
+// ───────────────────────── 이 부스에서 낸 결과(섞기용) ─────────────────────────
+
+const TYPES_KEY = 'booth:color:types'
+
+/** 이 기기에서 최근에 낸 유형 — 오래된 것부터. 12시간 지나면 버린다(부스 기준과 같이) */
+export function recentTypes(now = Date.now()): PersonalColorTypeId[] {
+  try {
+    const list = JSON.parse(window.localStorage.getItem(TYPES_KEY) ?? '[]') as { at: number; id: PersonalColorTypeId }[]
+    return readRecent(list.filter((x) => now - x.at < SEEN_MS).map((x) => x.id))
+  } catch { return [] }
+}
+
+export function rememberType(id: PersonalColorTypeId, now = Date.now()): void {
+  try {
+    const list = (JSON.parse(window.localStorage.getItem(TYPES_KEY) ?? '[]') as { at: number; id: PersonalColorTypeId }[]).filter((x) => now - x.at < SEEN_MS)
+    window.localStorage.setItem(TYPES_KEY, JSON.stringify([...list, { at: now, id }].slice(-MIX_WINDOW * 2)))
+  } catch { /* 저장소를 못 쓰면 섞지 않고 잰 대로 */ }
 }
