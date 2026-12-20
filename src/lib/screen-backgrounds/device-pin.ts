@@ -23,8 +23,9 @@ const same = (a: string, b: string) => {
 }
 
 /** 이 기기에 정한 비밀번호(없으면 null). 읽지 못하면 던진다 — 공통 비밀번호로 몰래 열리지 않게 */
+// ?t= — 서버 안에서 같은 주소를 캐시해 바꾼 비밀번호를 늦게 읽지 않게(demo-server · usage-cap 과 같은 방법)
 export async function readDevicePin(device: string): Promise<SavedPin | null> {
-  const { data, error } = await createServiceRoleClient().storage.from(DEVICE_CONFIG_BUCKET).download(pinPath(device))
+  const { data, error } = await createServiceRoleClient().storage.from(DEVICE_CONFIG_BUCKET).download(`${pinPath(device)}?t=${Date.now()}`)
   if (error || !data) {
     if (!error) return null
     // 아직 한 번도 정하지 않음 — Supabase 는 StorageUnknownError("{}")에 원래 응답(400, NoSuchBucket · NoSuchKey)을 싣는다

@@ -7,6 +7,7 @@ export const APP_FILES = [
   ['preload.js', 'app/preload.js'],
   ['offline.html', 'app/offline.html'],
   ['booth.ico', 'app/booth.ico'],
+  ['funground.ico', 'app/funground.ico'],
   ['print-photo.ps1', 'app/print-photo.ps1'],
   ['raw-print.ps1', 'app/raw-print.ps1'],
   ['serial-probe.ps1', 'app/serial-probe.ps1'],

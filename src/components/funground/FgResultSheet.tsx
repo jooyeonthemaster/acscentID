@@ -12,8 +12,11 @@ import { createPortal } from 'react-dom'
 import { uploadShare, type KxShare } from '@/app/kiosk/experience/kx-share'
 import { anton } from '@/app/booth/programs/fonts'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
+import { noteFgDeviceEvent } from '@/lib/funground/device-events'
 import { countFgStat } from '@/lib/funground/stats'
-import { FG_H, FG_W, fgAccentVars, useFgScale, type FgProgramKey } from './FgStage'
+import { useFgAutoPrint, useFgHomeAfterPrint } from '@/lib/funground/device-settings'
+import { FgAutoPrintBar } from './FgAutoPrint'
+import { FG_H, FG_W, fgAccentVars, fgReturnToStart, useFgScale, type FgProgramKey } from './FgStage'
 
 export interface FgPrintable {
   /** 인쇄물 그림(data:image/jpeg|png) */
@@ -99,7 +102,16 @@ export function fgSendToPrinter(printable: FgPrintable): Promise<boolean> {
     job = Promise.race([
       fgPrintImage(printable).then((made) => made.image, () => printable.image),
       new Promise<string>((resolve) => setTimeout(() => resolve(printable.image), PRINT_QR_WAIT_MS)),
-    ]).then((image) => shell.print(image)).then((res) => { if (res.ok) countFgStat('print'); return res.ok }, (cause) => { console.warn('[funground] 인쇄를 보내지 못했어요:', cause); return false })
+    ]).then((image) => shell.print(image)).then((res) => {
+      if (res.ok) countFgStat('print')
+      // 원격 관리 · 알림(20분 안에 두 번이면 노션 알림) — lib/funground/device-beat
+      else noteFgDeviceEvent('print-fail', res.error || '프린터가 응답하지 않음')
+      return res.ok
+    }, (cause) => {
+      console.warn('[funground] 인쇄를 보내지 못했어요:', cause)
+      noteFgDeviceEvent('print-fail', cause instanceof Error ? cause.message : String(cause))
+      return false
+    })
     sentPrints.set(printable.image, job)
     void job.then((ok) => { if (!ok) sentPrints.delete(printable.image) })
   }
@@ -127,6 +139,8 @@ export function FgResultSheet({ printable, mode = 'print', onClose }: { printabl
     void fgSendToPrinter(printable).then((ok) => { if (alive) setSending(ok ? 'sent' : 'failed') })
     return () => { alive = false }
   }, [direct, printable, printTry])
+  // 인쇄를 보낸 뒤 시작 화면으로(이 기기 설정 「인쇄 뒤 처음으로」, 2026-12-21) — iframe 밖 시작 화면이 없으면 창만 닫는다
+  const homeAfter = useFgHomeAfterPrint(direct && sending === 'sent', () => { if (!fgReturnToStart()) onClose() })
   const heading = mode === 'qr' ? '휴대폰으로 받기' : direct ? '인쇄하기' : '인쇄 미리보기'
   const [share, setShare] = useState<KxShare | null>(null)
   /** 미리보기 · 저장 그림 — QR 을 넣은 인쇄용(만들어지기 전에는 처음 그림) */
@@ -157,7 +171,7 @@ export function FgResultSheet({ printable, mode = 'print', onClose }: { printabl
           <h2 className="fg-sheet-title">{printable.label}</h2>
           <p className="fg-sheet-note" role={direct ? 'status' : undefined}>
             {direct ? (
-              sending === 'sent' ? '프린터로 보냈어요. 1분쯤 뒤 출구에서 나와요.'
+              sending === 'sent' ? `프린터로 보냈어요. 1분쯤 뒤 출구에서 나와요.${homeAfter.left !== null ? ` ${homeAfter.left}초 뒤 처음 화면으로 돌아가요.` : ''}`
                 : sending === 'failed' ? '지금은 인쇄할 수 없어요. 직원에게 프린터 확인을 요청해 주세요.'
                   : '프린터로 보내고 있어요…'
             ) : mode === 'qr' ? '휴대폰 카메라로 아래 QR을 찍으면 이 그림을 저장할 수 있어요.' : (
@@ -189,6 +203,9 @@ export function FgResultSheet({ printable, mode = 'print', onClose }: { printabl
             {direct && sending === 'failed' && (
               <button type="button" className="fg-btn fg-btn--ghost" onClick={() => { setSending('sending'); setPrintTry((n) => n + 1) }}><RotateCcw size={38} aria-hidden="true" />다시 인쇄</button>
             )}
+            {homeAfter.left !== null
+              ? <button type="button" className="fg-btn fg-btn--ghost" onClick={homeAfter.cancel}>더 볼래요</button>
+              : null}
             <button type="button" className="fg-btn fg-btn--primary" onClick={onClose}><X size={38} aria-hidden="true" />닫기</button>
           </div>
           <p className="fg-sheet-fine">QR로 받은 결과는 24시간 뒤 지워져요.</p>
@@ -205,10 +222,13 @@ export function FgResultSheet({ printable, mode = 'print', onClose }: { printabl
 export function FgResultButtons({ printable, onOpen }: { printable: FgPrintable | null; onOpen?: () => void }) {
   const [open, setOpen] = useState<FgSheetMode | null>(null)
   const show = (mode: FgSheetMode) => { setOpen(mode); onOpen?.() }
+  // 결과가 나오면 N초 뒤 인쇄(이 기기 설정 「자동 인쇄」) — 창이 열려 있는 동안은 멈춘다
+  const auto = useFgAutoPrint({ ready: !!printable, paused: open !== null, resultKey: printable?.image ?? null, onPrint: () => show('print') })
   return (
     <>
+      <FgAutoPrintBar left={auto.left} onNow={auto.now} onStop={auto.stop} />
       <div className="fge-actions">
-        <button type="button" className="fge-btn" disabled={!printable} onClick={() => show('print')}>인쇄하기</button>
+        <button type="button" className="fge-btn" disabled={!printable} onClick={() => { auto.stop(); show('print') }}>인쇄하기</button>
         <button type="button" className="fge-btn fge-btn--ghost" disabled={!printable} onClick={() => show('qr')}>QR로 받기</button>
       </div>
       {open && printable && <FgResultSheet printable={printable} mode={open} onClose={() => setOpen(null)} />}

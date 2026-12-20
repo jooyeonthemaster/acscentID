@@ -5,73 +5,14 @@
 // 설치 기기(시작 주소에 설치 기기 키 dv-…)에서만 · 가상 손님 시험 중에는 세지 않는다 — 데모 링크 · 노트북 시연 · 시험이 섞이지 않게.
 
 import { useSyncExternalStore } from 'react'
-import { kstDay, kstHour, rangeDays, STATS_KEEP_DAYS, type StatRange } from '@/lib/booth/stats'
+import { rangeDays, type StatRange } from '@/lib/booth/stats'
 import { DEMO_CLEAN_KEY_PARAM, DEMO_CLEAN_VALUE } from '@/lib/demo-clean'
 import { fakeGuestOn } from './fake-guest'
 
 export { rangeDays, type StatRange }
-export type FgStatKind = 'start' | 'done' | 'print' | 'qr'
-export interface FgStatCell { start: number; done: number; print: number; qr: number; /** 한국 시간 0~23시별 시작 수 */ hours: number[] }
-export interface FgStatsFile { v: 1; days: Record<string, Record<string, FgStatCell>> }
-/** 별내 6종 — 통계 표의 차례 */
-export const FG_STAT_PROGRAMS = ['color', 'next', 'fortune', 'news', 'dream', 'cheese'] as const
-export type FgStatProgram = typeof FG_STAT_PROGRAMS[number]
-
+import { EMPTY_FG_STATS as EMPTY, normalizeFgStats as normalize, addFgStat, type FgStatKind, type FgStatProgram, type FgStatsFile } from './stats-core'
+export * from './stats-core'
 const KEY = 'acscent-funground-stats-v1'
-const EMPTY: FgStatsFile = { v: 1, days: {} }
-export const emptyFgCell = (): FgStatCell => ({ start: 0, done: 0, print: 0, qr: 0, hours: Array(24).fill(0) })
-const KINDS: readonly FgStatKind[] = ['start', 'done', 'print', 'qr']
-
-/** 순수 함수 — 한 건 더한 새 파일(오래된 날은 버린다) */
-export function addFgStat(file: FgStatsFile, program: string, kind: FgStatKind, n: number, ts: number): FgStatsFile {
-  const day = kstDay(ts)
-  const days = { ...file.days }
-  const programs = { ...(days[day] ?? {}) }
-  const cell = programs[program] ? { ...programs[program], hours: [...programs[program].hours] } : emptyFgCell()
-  cell[kind] += n
-  if (kind === 'start') cell.hours[kstHour(ts)] += n
-  programs[program] = cell
-  days[day] = programs
-  const oldest = kstDay(ts - (STATS_KEEP_DAYS - 1) * 86400_000)
-  for (const d of Object.keys(days)) if (d < oldest) delete days[d]
-  return { v: 1, days }
-}
-
-export interface FgStatSummary { total: FgStatCell; byProgram: Record<string, FgStatCell>; byDay: { day: string; cell: FgStatCell }[] }
-
-export function summarizeFg(file: FgStatsFile, days: string[]): FgStatSummary {
-  const total = emptyFgCell()
-  const byProgram: Record<string, FgStatCell> = {}
-  const add = (to: FgStatCell, c: FgStatCell) => {
-    for (const k of KINDS) to[k] += c[k]
-    c.hours.forEach((h, i) => { to.hours[i] += h })
-  }
-  const byDay = days.map((day) => {
-    const cell = emptyFgCell()
-    for (const [program, c] of Object.entries(file.days[day] ?? {})) {
-      add(cell, c); add(total, c)
-      add(byProgram[program] ??= emptyFgCell(), c)
-    }
-    return { day, cell }
-  })
-  return { total, byProgram, byDay }
-}
-
-function normalize(raw: unknown): FgStatsFile {
-  const r = raw as FgStatsFile | null
-  if (!r || r.v !== 1 || typeof r.days !== 'object' || !r.days) return EMPTY
-  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0)
-  const days: FgStatsFile['days'] = {}
-  for (const [day, programs] of Object.entries(r.days)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !programs || typeof programs !== 'object') continue
-    days[day] = {}
-    for (const [program, c] of Object.entries(programs)) {
-      if (!c || typeof c !== 'object') continue
-      days[day][program] = { start: num(c.start), done: num(c.done), print: num(c.print), qr: num(c.qr), hours: Array.isArray(c.hours) && c.hours.length === 24 ? c.hours.map(num) : Array(24).fill(0) }
-    }
-  }
-  return { v: 1, days }
-}
 
 let cacheRaw: string | null | undefined
 let cache: FgStatsFile = EMPTY
@@ -120,7 +61,28 @@ export function fgProgramHere(): FgStatProgram | null {
 
 export function countFgStat(kind: FgStatKind, program: string | null = fgProgramHere(), n = 1) {
   if (!program || !(n > 0) || !fgCountsHere()) return
-  try { window.localStorage.setItem(KEY, JSON.stringify(addFgStat(readFgStats(), program, kind, Math.floor(n), Date.now()))) } catch { /* 저장 공간 없음 — 통계만 빠진다 */ }
+  const now = Date.now()
+  try { window.localStorage.setItem(KEY, JSON.stringify(addFgStat(readFgStats(), program, kind, Math.floor(n), now))) } catch { /* 저장 공간 없음 — 통계만 빠진다 */ }
+  // 원격 관리 화면의 「마지막 손님 · 마지막 인쇄」(lib/funground/device-beat)
+  try {
+    const last = readFgLast()
+    window.localStorage.setItem(LAST_KEY, JSON.stringify({ ...last, [kind]: now }))
+  } catch { /* 없음 */ }
+  listeners.forEach((fn) => fn())
+}
+
+const LAST_KEY = 'acscent-funground-last-v1'
+/** 종류마다 마지막으로 센 때(이 기기) */
+export function readFgLast(): Partial<Record<FgStatKind, number>> {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(LAST_KEY) || '{}') as Record<string, unknown>
+    return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === 'number')) as Partial<Record<FgStatKind, number>>
+  } catch { return {} }
+}
+
+/** 서버에 모아 둔 통계를 이 기기에 되살린다(앱을 다시 깔았을 때 — 칸마다 큰 쪽) */
+export function restoreFgStats(merged: FgStatsFile) {
+  try { window.localStorage.setItem(KEY, JSON.stringify(merged)) } catch { return }
   listeners.forEach((fn) => fn())
 }
 

@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/screen-events",
       "schedule": "0 19 * * *"
+    },
+    {
+      "path": "/api/cron/device-watch",
+      "schedule": "*/5 * * * *"
     }
   ],
   "headers": [

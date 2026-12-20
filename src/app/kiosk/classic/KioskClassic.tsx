@@ -85,6 +85,8 @@ import { usePerfumerSwitch } from '../perfumer/usePerfumerSwitch'
 import { requestScentStamp, wrapScentVideoReceipt } from '../perfumer/scent-receipt'
 import { perfumerText } from '@/lib/kiosk/perfumer-i18n'
 import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { FgAutoPrintBar } from '@/components/funground/FgAutoPrint'
+import { FG_SHOT_COUNT_S, useFgAutoPrint } from '@/lib/funground/device-settings'
 
 /** 화면 언어에 맞는 첫 자판 — 손님이 모드를 찾아 누르지 않아도 바로 자기 언어로 쓴다 */
 function oskModeFor(lang: KioskLang): 'ko' | 'en' | 'ja' | 'zh' {
@@ -662,7 +664,8 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
 
   const startCountdown = useCallback(() => {
     if (countdownTimer.current) window.clearInterval(countdownTimer.current)
-    let n = 3
+    // 펀그라운드 COLOR! — 6종 같이 5초(2026-12-21 사용자 지시)
+    let n = program === 'color' && isFungroundSite() ? FG_SHOT_COUNT_S : 3
     setCountdown(n)
     countdownTimer.current = window.setInterval(() => {
       n -= 1
@@ -674,8 +677,8 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
         setCountdown(n)
       }
     }, 1000)
-  }, [capturePhoto])
-  // 펀그라운드 COLOR! — 정면을 보면 자동으로 3초를 센다(2026-12-18, FgAutoShot.tsx). 촬영하기 단추와 같다
+  }, [capturePhoto, program])
+  // 펀그라운드 COLOR! — 정면을 보면 자동으로 5초를 센다(2026-12-18, FgAutoShot.tsx · 5초는 2026-12-21). 촬영하기 단추와 같다
   const fgAutoShot = useFgAutoShot({
     armed: step === 'capture' && program === 'color' && pc && isFungroundSite() && !photo && photoSource === 'camera' && camReady && !camError && countdown === null,
     source: () => videoRef.current,
@@ -1065,6 +1068,23 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
       { label: t.chapterReading, render: () => <ChapterReading result={result} t={t} />, scroll: true },
     ]
   }, [result, t, sx, px, pu, name, photo, lang, kioskMode.resultOnePage, pc])
+
+  // 펀그라운드 COLOR! 자동 인쇄(이 기기 설정, 2026-12-21) — 화보가 다 만들어진(또는 실패한) 뒤부터 센다. 한 손님 결과에 한 번
+  const fgColorKey = isFungroundSite() && pc && result && isColorResult(result) && photo ? `${result.colorDiagnosis.typeId}|${photo.length}|${photo.slice(-40)}` : null
+  const [fgPortraitDone, setFgPortraitDone] = useState<string | null>(null)
+  const fgColorType = result && isColorResult(result) ? result.colorDiagnosis.typeId : null
+  useEffect(() => {
+    if (!fgColorKey || !photo || !fgColorType) return
+    let alive = true
+    void startFgPortrait(photo, fgColorType).then(() => { if (alive) setFgPortraitDone(fgColorKey) })
+    return () => { alive = false }
+  }, [fgColorKey, photo, fgColorType])
+  const fgColorAuto = useFgAutoPrint({
+    ready: step === 'result' && !!fgColorKey && chapterIdx === chapters.length - 1 && fgPortraitDone === fgColorKey,
+    paused: sharing,
+    resultKey: fgColorKey,
+    onPrint: () => { setFgSheetMode('print'); setSharing(true) },
+  })
 
   const scrollChapter = step === 'result' && Boolean(chapters[chapterIdx]?.scroll)
 
@@ -2379,7 +2399,8 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
               {pc && isColorResult(result) && chapterIdx === chapters.length - 1 && isFungroundSite() ? (
                 // 펀그라운드 — 6종 같은 자리 · 같은 단추 둘(2026-12-08 사용자 지시): 검정 「인쇄하기」 · 흰 「QR로 받기」, 둘 다 같은 미리보기 · QR 창. 처음으로는 위 막대에
                 <div className="ksk-actions fg-take">
-                  <button className="ksk-btn ksk-btn-primary" onClick={() => { setFgSheetMode('print'); setSharing(true) }}>인쇄하기</button>
+                  <FgAutoPrintBar left={fgColorAuto.left} onNow={fgColorAuto.now} onStop={fgColorAuto.stop} />
+                  <button className="ksk-btn ksk-btn-primary" onClick={() => { fgColorAuto.stop(); setFgSheetMode('print'); setSharing(true) }}>인쇄하기</button>
                   <button className="ksk-btn" onClick={() => { setFgSheetMode('qr'); setSharing(true) }}>QR로 받기</button>
                 </div>
               ) : (

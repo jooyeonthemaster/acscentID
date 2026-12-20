@@ -194,7 +194,7 @@ const USUAL_VIDEO = { width: { ideal: 1280 }, height: { ideal: 960 } }
  * 카메라 켜기·끄기와 촬영. active 가 꺼지면 장치를 놓는다.
  * sharp: 큰 영상으로 받는다. 매장 PC 가 그 영상을 못 따라가면(초당 10장 미만) 평소 크기로 내린다.
  */
-export function useKxCamera(active: boolean, { sharp = false, ratio = KX_PHOTO_RATIO }: { sharp?: boolean; /** 찍는 비율(가로/세로) — 여럿이 찍을 때는 가로로 */ ratio?: number } = {}): KxCamera {
+export function useKxCamera(active: boolean, { sharp = false, ratio = KX_PHOTO_RATIO, count = 3 }: { sharp?: boolean; /** 찍는 비율(가로/세로) — 여럿이 찍을 때는 가로로 */ ratio?: number; /** 셔터 카운트다운(초) — 펀그라운드는 5 */ count?: number } = {}): KxCamera {
   const [state, setState] = useState<KxCamera['state']>('starting')
   const [countdown, setCountdown] = useState<number | null>(null)
   const video = useRef<HTMLVideoElement | null>(null)
@@ -281,7 +281,7 @@ export function useKxCamera(active: boolean, { sharp = false, ratio = KX_PHOTO_R
 
   const shoot = useCallback((onPhoto: (photo: string) => void) => {
     if (timer.current !== undefined || state !== 'ready') return
-    let left = 3
+    let left = count
     setCountdown(left)
     timer.current = window.setInterval(() => {
       left -= 1
@@ -305,7 +305,7 @@ export function useKxCamera(active: boolean, { sharp = false, ratio = KX_PHOTO_R
       const photo = capture()
       if (photo) onPhoto(photo)
     }, 1000)
-  }, [capture, state])
+  }, [capture, state, count])
 
   const element = useCallback(() => video.current, [])
 

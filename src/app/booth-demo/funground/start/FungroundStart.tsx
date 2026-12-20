@@ -4,7 +4,7 @@
 // 고른 프로그램은 이 화면 위, 같은 16:9 화면 칸에 띄워 연다(iframe — 부스 프로그램 · 노트북판 진단 · 펀그라운드 전용 화면 모두 가로).
 // 위 왼쪽 「프로그램 고르기」로 돌아온다. 펀그라운드 전용 화면은 제 「처음으로」를 누르면 이 화면으로 돌아온다(postMessage 'fg:home').
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { FG_ACCENT, FG_H, FG_W, FgStage, fgAccentVars, useFgScale, useSearch, type FgProgramKey } from '@/components/funground/FgStage'
 import { DEMO_CLEAN_KEY_PARAM, DEMO_CLEAN_VALUE } from '@/lib/demo-clean'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
@@ -14,6 +14,7 @@ import {
 } from '@/lib/funground/demo'
 import { useFgHiddenPrograms, visibleFgPrograms } from '@/lib/funground/device-programs'
 import { countFgStat } from '@/lib/funground/stats'
+import { startFgBeat, watchFgFrame } from '@/lib/funground/device-beat'
 import { FgDeviceAdmin } from './FgDeviceAdmin'
 import './start.css'
 
@@ -73,6 +74,18 @@ export function FungroundStart() {
   }, [close])
 
   const allPrograms = useMemo(() => (state ? fungroundPlanPrograms(state.plan) : []), [state])
+  // 원격 관리 신호(2026-12-21) — 설치 기기 키를 단 별내 기기에서만. 1분마다 상태 · 통계 · 문제를 보내고 원격 명령을 받는다(lib/funground/device-beat)
+  const openedRef = useRef<Opened | null>(null)
+  useEffect(() => { openedRef.current = opened }, [opened])
+  const deviceKey = state?.device && state.cleanKey?.startsWith('dv-') ? state.cleanKey : undefined
+  useEffect(() => {
+    if (!deviceKey) return
+    return startFgBeat({
+      deviceKey,
+      programs: fungroundPlanPrograms('a').map((p) => p.key),
+      screen: () => openedRef.current?.program.key.split('-')[1] ?? 'start',
+    })
+  }, [deviceKey])
   const hidden = useFgHiddenPrograms()
   // 관리자 창에서 끈 체험은 설치 기기 시작 화면에서만 뺀다(데모 링크는 늘 모두)
   const programs = useMemo(() => (state?.device ? visibleFgPrograms(allPrograms, hidden) : allPrograms), [state, allPrograms, hidden])
@@ -128,11 +141,12 @@ export function FungroundStart() {
             title={opened.program.name}
             style={frame}
             allow="camera; microphone; fullscreen; clipboard-write"
+            onLoad={deviceKey ? (e) => watchFgFrame(e.currentTarget, opened.program.key.split('-')[1]) : undefined}
           />
           {/* 「프로그램 고르기」 겹침 단추는 뺐다(2026-12-07 — 영상 칸 · 대사판 · 작은 창을 가렸다). 6종 모두 제 「처음으로」 · 무입력이 이 화면으로 돌아온다(fg:home) */}
         </div>
       )}
-      {state.device && <FgDeviceAdmin programs={allPrograms} deviceKey={state.cleanKey?.startsWith('dv-') ? state.cleanKey : undefined} onOpen={close} />}
+      {state.device && <FgDeviceAdmin programs={allPrograms} deviceKey={deviceKey} onOpen={close} />}
     </>
   )
 }

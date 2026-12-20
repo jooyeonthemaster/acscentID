@@ -27,7 +27,7 @@ import { setFgProgramShown, useFgHiddenPrograms } from '@/lib/funground/device-p
 import type { FungroundProgram } from '@/lib/funground/demo'
 import { FAKE_GUEST_MINUTES, setFakeGuest, useFakeGuestLeft } from '@/lib/funground/fake-guest'
 import { rangeDays, summarizeFg, useFgStats } from '@/lib/funground/stats'
-import { FgPinChange, FgStatsView } from './FgAdminExtras'
+import { FgAutoSettings, FgPinChange, FgStatsView } from './FgAdminExtras'
 import '@/app/booth/booth.css'
 import '@/app/booth/admin/admin.css'
 import './fg-admin.css'
@@ -125,6 +125,7 @@ function FgAdminDialog({ programs, deviceKey, onClose }: { programs: readonly Fu
           {view === 'notice' && <NoticeView onShown={onClose} />}
           {view === 'settings' && (
             <DeviceCommon rows={ROWS} diagBack={`${window.location.pathname}${window.location.search}`} screenZoom={zoom} onZoom={(f) => void selectZoom(f)} appVersion={version} offline={offline}>
+              <FgAutoSettings />
               <FgPinChange deviceKey={deviceKey} offline={offline} />
             </DeviceCommon>
           )}

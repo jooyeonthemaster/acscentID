@@ -2,7 +2,7 @@
 
 // 별내 촬영 자동 셔터(2026-12-18 사용자 지시: 화면 정면을 바라보면 자동으로 찍히게) — 6종(COLOR! · NEXT! · FORTUNE! · NEWS! · DREAM! · CHEESE!) 공통.
 // 카메라가 켜진 촬영 화면에서 미리보기를 초당 몇 번 MediaPipe 얼굴 모델(kx-vision 'faces', 기기 안)에 넣어, 가장 큰 얼굴이
-// 화면 가운데쯤에서 카메라를 정면으로 보고(고개 돌림 · 숙임 · 기울임이 작다) 1초 이어지면 촬영하기를 누른 것과 같이 3초를 세고 찍는다.
+// 화면 가운데쯤에서 카메라를 정면으로 보고(고개 돌림 · 숙임 · 기울임이 작다) 1초 이어지면 촬영하기를 누른 것과 같이 5초(FG_SHOT_COUNT_S)를 세고 찍는다. 이 기기 설정 「자동 촬영」을 끄면 단추로만 찍는다(2026-12-21).
 // 카메라 칸이 보이기 시작한 뒤 1.2초는 기다린다(손님이 화면을 볼 틈 — 영상판은 길잡이가 도착해 카메라 칸이 드러난 뒤부터). 촬영하기 단추는 그대로 둔다 — 얼굴 모델을 못 불러와도 단추로 찍는다.
 // 관상(face-track.tsx)처럼 타원 · 표정까지 따지지 않는다 — 웃어도 · 여럿이어도 찍힌다.
 
@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FaceLandmarker } from '@mediapipe/tasks-vision'
 import { loadVision } from '@/app/kiosk/experience/kx-vision'
 import { poseOf, type Pt } from '@/lib/booth/programs/face-measure'
+import { useFgSettings } from '@/lib/funground/device-settings'
 import './fg-auto-shot.css'
 import './fg-cta.css'
 
@@ -68,13 +69,16 @@ export function useFgAutoShot({ armed, source, onShoot }: {
   source: () => HTMLVideoElement | HTMLCanvasElement | null
   onShoot: () => void
 }): FgAutoState | null {
+  // 이 기기 설정 「자동 촬영」이 꺼져 있으면 얼굴을 보지 않는다 — 안내 줄도 없다(촬영하기 단추로만)
+  const on = useFgSettings().autoShot
+  const live = armed && on
   const [state, setState] = useState<FgAutoState | null>(null)
   const shootRef = useRef(onShoot)
   const sourceRef = useRef(source)
   useEffect(() => { shootRef.current = onShoot; sourceRef.current = source })
 
   useEffect(() => {
-    if (!armed) return
+    if (!live) return
     let alive = true, timer = 0, since = 0, shownAt = 0
     let engine: FaceLandmarker | null = null
     const work = document.createElement('canvas')
@@ -120,9 +124,9 @@ export function useFgAutoShot({ armed, source, onShoot }: {
     }
     timer = window.setTimeout(tick, 0)
     return () => { alive = false; window.clearTimeout(timer); setState(null) }
-  }, [armed])
+  }, [live])
 
-  return armed ? state : null
+  return live ? state : null
 }
 
 /** 안내 줄과 길잡이 작은 창 사이 틈(px) */

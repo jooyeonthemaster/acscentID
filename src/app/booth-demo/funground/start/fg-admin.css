@@ -35,3 +35,6 @@
 
 /* 이 기기 통계(FgStatsView, 12/21) — 표의 체험 그림 */
 .fga-stat-thumb { flex: none; width: 72px; height: 40px; object-fit: cover; border-radius: 6px; background: #ddd; }
+
+/* 촬영 · 인쇄 자동(FgAutoSettings) — 켜기 · 끄기와 초 고르기 사이 */
+.fga-sep { width: 1px; align-self: stretch; margin: 0 6px; background: rgba(0, 0, 0, .15); }

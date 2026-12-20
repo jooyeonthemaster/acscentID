@@ -31,6 +31,8 @@ import { HAND_STATE_TEXT, HandTrack, PalmGuide, type HandState } from './hand-tr
 import { FACE_STATE_TEXT, FaceTrack, type FaceState } from './face-track'
 import { robotVoice } from './robot-voice'
 import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { FgAutoPrintBar } from '@/components/funground/FgAutoPrint'
+import { FG_SHOT_COUNT_S, useFgAutoPrint, useFgHomeAfterPrint } from '@/lib/funground/device-settings'
 
 type Step = 'capture' | 'options' | 'generating' | 'result' | 'save'
 type Shot = HTMLCanvasElement | HTMLImageElement
@@ -87,6 +89,9 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
     () => Object.fromEntries(program.options.groups.map((g) => [g.id, optionOf(program, g.id, choices[g.id])?.label ?? ''])),
     [program, choices],
   )
+  // 펀그라운드 DREAM! 자동 인쇄(이 기기 설정, 2026-12-21) — 결과가 나오고 N초 손대지 않으면 「인쇄하기」와 같이(설치 기기는 저장 화면에서 바로 인쇄)
+  const fgPrint = () => (fge && !getBoothShell() ? openFgSheet('print') : (setPrintNow(true), setStep('save')))
+  const fgAutoPrint = useFgAutoPrint({ ready: step === 'result' && !!result && !!fge, paused: fgSheet !== null, resultKey: result?.image.src ?? null, onPrint: fgPrint })
 
   return (
     <>
@@ -133,13 +138,14 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
           fge={fge} onFail={() => setFails((n) => n + 1)} canRetry={!fge || fails <= FG_RETRY_MAX}
         />
       )}
+      {step === 'result' && result && fge && <FgAutoPrintBar left={fgAutoPrint.left} onNow={fgAutoPrint.now} onStop={fgAutoPrint.stop} />}
       {step === 'result' && result && fge && (
         <FgeResult
           program={program} art={fge} image={result.image.src} prints={result.prints} comment={result.comment}
           design={design} onDesign={setDesign} label={Object.values(labels)[0] ?? program.name}
           onRetake={() => { setResult(null); shots.forEach((_, i) => setShot(i, null)); setStep('capture') }}
           onStyle={() => setStep('options')}
-          onPrint={() => (fge && !getBoothShell() ? openFgSheet('print') : (setPrintNow(true), setStep('save')))}
+          onPrint={() => { fgAutoPrint.stop(); fgPrint() }}
           onQr={() => (fge && !getBoothShell() ? openFgSheet('qr') : (setPrintNow(false), setStep('save')))}
         />
       )}
@@ -265,9 +271,11 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
   const shoot = useCallback(() => {
     if (count !== null || camera.state !== 'ready' || !consentOk || done) return
     setError(null)
-    setCount(delay)
-    for (let i = 1; i <= delay; i++) {
-      timers.current.push(window.setTimeout(() => setCount(delay - i > 0 ? delay - i : 0), i * 1000))
+    // 펀그라운드 — 6종 같이 5초(2026-12-21 사용자 지시)
+    const n = fge ? FG_SHOT_COUNT_S : delay
+    setCount(n)
+    for (let i = 1; i <= n; i++) {
+      timers.current.push(window.setTimeout(() => setCount(n - i > 0 ? n - i : 0), i * 1000))
     }
     timers.current.push(window.setTimeout(async () => {
       setFlash(true)
@@ -299,7 +307,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
       } finally {
         setCount(null)
       }
-    }, delay * 1000 + 50))
+    }, n * 1000 + 50))
   }, [count, camera, consentOk, done, delay, active, setShot, program.capture.people, program.capture.group, need, fge])
 
   // 로봇판 자동 촬영(2026-12-09 사용자 지시: 얼굴이 제대로 들어오면 자동으로, 음성으로도 안내) — 얼굴 · 손 상태가 「좋아요」로 1초 이어지면
@@ -691,6 +699,8 @@ export function SaveStep({ ctx, image, printNow = false, link, printWithQr }: {
   const [previewOnly] = useState(() => isFungroundSite() && printer.browser)
   const [preview, setPreview] = useState(() => printNow && previewOnly)
   const printedNow = useRef(false)
+  // 펀그라운드 설치 기기 — 인쇄를 보내면 몇 초 뒤 시작 화면으로(이 기기 설정 「인쇄 뒤 처음으로」, 2026-12-21)
+  const homeAfter = useFgHomeAfterPrint(isFungroundSite() && printer.state === 'sent', ctx.home)
   useEffect(() => {
     if (!printNow || printedNow.current) return
     if (previewOnly) { printedNow.current = true; markShot({ printed: true }); return }
@@ -718,7 +728,7 @@ export function SaveStep({ ctx, image, printNow = false, link, printWithQr }: {
         )}
       </div>
       {/* 다 끝낸 손님에게 「저장하지 않은 결과…」 경고를 띄우지 않는다(펀그라운드, UX 점검 #15) */}
-      <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={isFungroundSite() ? ctx.home : ctx.requestHome}>완료 · 처음으로</button>
+      <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={isFungroundSite() ? ctx.home : ctx.requestHome}>완료 · 처음으로{homeAfter.left !== null ? ` (${homeAfter.left})` : ''}</button>
       {preview && (
         <Modal label="인쇄 미리보기" onClose={() => setPreview(false)}>
           <div className="pg-fg-sheet">

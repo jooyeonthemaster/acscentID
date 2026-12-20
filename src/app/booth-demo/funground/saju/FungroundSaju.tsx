@@ -19,6 +19,7 @@ import { Camera, CameraOff, Check, ChevronDown, Loader2, RefreshCw } from 'lucid
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { useCamera } from '@/app/booth/programs/use-camera'
 import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { FG_SHOT_COUNT_S } from '@/lib/funground/device-settings'
 import { fgDslrWanted } from '@/lib/funground/dslr-feed'
 import { FgResultButtons, type FgPrintable } from '@/components/funground/FgResultSheet'
 import { useFgVideoOn } from '@/components/funground/FgVideo'
@@ -259,11 +260,11 @@ export function FungroundSaju() {
     }, 1000)
     return () => window.clearTimeout(t)
   }, [count, capture])
-  // 정면을 보면 자동으로 3초를 센다(2026-12-18, FgAutoShot.tsx) — 촬영하기 단추와 같다
+  // 정면을 보면 자동으로 5초를 센다(2026-12-18, FgAutoShot.tsx · 5초는 2026-12-21) — 촬영하기 단추와 같다
   const autoShot = useFgAutoShot({
     armed: step === 'photo' && !shot && camState === 'ready' && count === null && !taking,
     source: () => (camSource === 'dslr' ? camLiveRef.current : camVideoRef.current),
-    onShoot: () => { setShotError(null); setCount(3) },
+    onShoot: () => { setShotError(null); setCount(FG_SHOT_COUNT_S) },
   })
 
   // 사진을 고르면 카드 앞에 붙일 아바타 스티커를 미리 만들기 시작한다(A안 AI 캐릭터 · B안 오린 사진 — src/lib/funground/fg-sticker.ts)
@@ -458,7 +459,7 @@ export function FungroundSaju() {
             ) : (
               <div className="fgsj-nav">
                 <button type="button" className="fge-btn fge-btn--ghost" disabled={counting} onClick={() => setStep('intro')}>이전</button>
-                <button type="button" className="fge-btn" disabled={camState !== 'ready' || counting || taking} onClick={() => { setShotError(null); setCount(3) }}>
+                <button type="button" className="fge-btn" disabled={camState !== 'ready' || counting || taking} onClick={() => { setShotError(null); setCount(FG_SHOT_COUNT_S) }}>
                   <Camera size={48} strokeWidth={1.5} aria-hidden="true" />{counting ? '곧 찍어요' : '촬영하기'}
                 </button>
               </div>

@@ -21,14 +21,16 @@ import { makeStripQr, type StripQr } from './strip-print'
 import { FgPrintOverlay, type FgSheetMode } from '@/components/funground/FgResultSheet'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { FgAutoPrintBar } from '@/components/funground/FgAutoPrint'
+import { FG_SHOT_COUNT_S, useFgAutoPrint, useFgHomeAfterPrint } from '@/lib/funground/device-settings'
 import './cheese.css'
 
 type Step = 'shoot' | 'frame' | 'save'
 const SHOTS = 4
 /** 컷마다 카운트다운 3초(2026-11-25 사용자 지시) */
 const COUNT_S = 3
-/** 펀그라운드 — 컷 사이에 자세를 바꿀 시간을 1초 더(2026-12-17 UX 점검 2차 #13) */
-const FG_COUNT_S = 4
+/** 펀그라운드 — 컷 사이에 자세를 바꿀 시간을 1초 더(2026-12-17 UX 점검 2차 #13) → 6종 같이 5초(2026-12-21 사용자 지시) */
+const FG_COUNT_S = FG_SHOT_COUNT_S
 /** 찍힌 컷을 잠깐 보여 주는 시간 */
 const HOLD_MS = 900
 const COPIES = [1, 2, 3, 4]
@@ -289,6 +291,8 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
   /** 펀그라운드 브라우저(프린터 없음) — 인화 데스크 대신 6종 같은 인쇄 미리보기 · QR 창(2026-12-08 UX 점검 #1 · #5) */
   const [sheet, setSheet] = useState<FgSheetMode | null>(null)
   const take = (print: boolean) => (getBoothShell() ? order(print) : preview && setSheet(print ? 'print' : 'qr'))
+  // 펀그라운드 자동 인쇄(이 기기 설정, 2026-12-21) — 프레임을 고르는 동안(화면을 만지면) 처음부터 다시 센다. 이 화면을 다시 열면(다시 찍기) 새로
+  const autoPrint = useFgAutoPrint({ ready: fgSite && !!preview, paused: sheet !== null, resultKey: 'cheese-frame', onPrint: () => take(true) })
   const printable = useMemo(() => (preview ? {
     image: preview.full, label: '네 컷 사진', fileName: 'funground-cheese', printer: 'photo' as const,
     // 받기 주소(/kiosk/get, 24시간)의 QR 을 오른쪽 아래에 넣어 다시 그린다
@@ -335,7 +339,8 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
           {/* 펀그라운드 — 인쇄하기 · QR로 받기도 모니터 화면 안(베젤 안)에, 다시 찍기 옆으로(2026-12-08 사용자 지시) */}
           {fgSite && (
             <>
-              <button type="button" className="pg-btn ch-go ch-fg-take" disabled={!preview} onClick={() => take(true)}>인쇄하기</button>
+              <FgAutoPrintBar left={autoPrint.left} onNow={autoPrint.now} onStop={autoPrint.stop} />
+              <button type="button" className="pg-btn ch-go ch-fg-take" disabled={!preview} onClick={() => { autoPrint.stop(); take(true) }}>인쇄하기</button>
               <button type="button" className="pg-btn ch-line ch-fg-take" disabled={!preview} onClick={() => take(false)}>QR로 받기</button>
             </>
           )}
@@ -412,10 +417,12 @@ function SaveStep({ ctx, order }: { ctx: FlowCtx; order: CheeseOrder }) {
     void print()
   }, [print, printed, printNow])
   useEffect(() => { if (saved.link) { markShot({ downloaded: true }); setDirty(false) } }, [saved.link, markShot, setDirty])
+  // 펀그라운드 설치 기기 — 인쇄를 보내면 몇 초 뒤 시작 화면으로(이 기기 설정 「인쇄 뒤 처음으로」, 2026-12-21)
+  const homeAfter = useFgHomeAfterPrint(fgSite && printer.state === 'sent', ctx.home)
   return (
     <Panel
       wide className="ch-save" mark={fgSite ? '03 · 받기' : '03 · PRINT'} say={printNow ? "사진 나오고 있어요.\n오늘 와 주셔서 고마워요. 또 놀러 오세요!" : "QR을 찍으면 휴대폰으로 받을 수 있어요.\n오늘 와 주셔서 고마워요. 또 놀러 오세요!"}
-      actions={<button type="button" className="pg-btn ch-go" onClick={fgSite ? ctx.home : ctx.requestHome}><Home size={20} /><span>완료 · 처음으로</span></button>}
+      actions={<button type="button" className="pg-btn ch-go" onClick={fgSite ? ctx.home : ctx.requestHome}><Home size={20} /><span>완료 · 처음으로{homeAfter.left !== null ? ` (${homeAfter.left})` : ''}</span></button>}
     >
       <div className="ch-frame-body">
         <div className="ch-sheet">

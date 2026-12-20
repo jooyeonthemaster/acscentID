@@ -55,7 +55,7 @@ function Fetch($url, $out) {
 }
 
 Write-Host ''
-Write-Host "  AC'SCENT 키오스크 앱 설치 (2026-12-17 20:21)" -ForegroundColor Yellow
+Write-Host "  AC'SCENT 키오스크 앱 설치 (2026-12-21 01:58)" -ForegroundColor Yellow
 Write-Host "  설치 위치: $Dst"
 Write-Host "  시작 주소: $AppUrl"
 

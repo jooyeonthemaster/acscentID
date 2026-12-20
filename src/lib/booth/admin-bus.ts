@@ -44,6 +44,9 @@ function subscribe(fn: () => void) {
   return () => { listeners.delete(fn) }
 }
 
+/** 지금 관리자 창이 떠 있는가(훅 밖) */
+export const boothAdminOpenNow = () => openCount > 0
+
 /** 관리자 창이 떠 있는가 */
 export function useBoothAdminOpen(): boolean {
   return useSyncExternalStore(subscribe, () => openCount > 0, () => false)

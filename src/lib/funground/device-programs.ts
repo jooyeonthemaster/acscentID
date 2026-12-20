@@ -49,6 +49,18 @@ export function setFgProgramShown(key: string, shown: boolean, all: readonly str
   return true
 }
 
+/** 지금 숨긴 것(훅 밖 — 원격 관리 신호 lib/funground/device-beat) */
+export const readFgHiddenPrograms = (): readonly string[] => read()
+
+/** 원격 관리 화면이 정한 목록을 통째로 — 모두 끄게 되면 바꾸지 않고 false */
+export function setFgHiddenPrograms(hidden: readonly string[], all: readonly string[]): boolean {
+  const next = all.filter((k) => hidden.includes(k))
+  if (all.length && next.length >= all.length) return false
+  try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { return false }
+  window.dispatchEvent(new Event(EVENT))
+  return true
+}
+
 /** 시작 화면에 보일 프로그램 — 숨긴 것이 다 빠지면(옛 값 등) 모두 보인다 */
 export function visibleFgPrograms<T extends { key: string }>(programs: readonly T[], hidden: readonly string[]): T[] {
   const shown = programs.filter((p) => !hidden.includes(p.key))

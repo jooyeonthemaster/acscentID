@@ -13,6 +13,8 @@ import {
 } from 'lucide-react'
 import { KX_IDLE, KxCamView, KxFoot, KxHome, KxLang, KxPage, KxReceiptSheet, KxSaveSheet, KxSpinner, KxStart, KxSteps, KxTop, useKx, useKxCamera, useKxScreen, type KxShareFile } from '../kx'
 import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { FgAutoPrintBar } from '@/components/funground/FgAutoPrint'
+import { FG_SHOT_COUNT_S, useFgAutoPrint } from '@/lib/funground/device-settings'
 import type { KxReceipt } from '../kx-receipt'
 import type { CareerAiAnalysis } from '@/lib/kiosk/career-ai'
 import { FG_CAPTURE_IDLE_SILENT_S } from '@/lib/kiosk/idle'
@@ -286,7 +288,8 @@ export default function CareerMode() {
   const { looks: fgLooks, start: startFgLooks } = useFgCareerLooks()
   useFgLookModel(fgTheme)
   const aiRun = useRef(0)
-  const cam = useKxCamera(step === 'face' && !shot)
+  // 펀그라운드 — 셔터 카운트다운 5초(6종 같이, 2026-12-21 사용자 지시)
+  const cam = useKxCamera(step === 'face' && !shot, fgTheme ? { count: FG_SHOT_COUNT_S } : undefined)
   const QUESTIONS_FROM = 2
   const lastAsk = QUESTIONS_FROM + CAREER_QUESTIONS.length - 1
 
@@ -390,11 +393,19 @@ export default function CareerMode() {
     }
   }, [analyze])
 
-  // 펀그라운드 — 정면을 보면 자동으로 3초를 센다(2026-12-18, FgAutoShot.tsx). 촬영하기 단추와 같다
+  // 펀그라운드 — 정면을 보면 자동으로 5초를 센다(2026-12-18, FgAutoShot.tsx · 5초는 2026-12-21). 촬영하기 단추와 같다
   const autoShot = useFgAutoShot({
     armed: Boolean(fgTheme) && step === 'face' && !shot && cam.state === 'ready' && cam.countdown === null,
     source: cam.element,
     onShoot: () => cam.shoot((photo) => void read(photo)),
+  })
+  // 펀그라운드 자동 인쇄(이 기기 설정, 2026-12-21) — 직업 화보 넷이 다 나온(또는 실패한) 뒤부터 센다. 한 손님 결과에 한 번
+  const fgNextKey = fgTheme && printPreview && result ? `${result.careers.join()}|${facePhoto?.length ?? 0}|${facePhoto?.slice(-40) ?? ''}` : null
+  const fgNextAuto = useFgAutoPrint({
+    ready: !!fgNextKey && !!result && result.careers.every((id) => fgLooks[id] && fgLooks[id].status !== 'loading') && !guideOpen && !cluesOpen,
+    paused: fgPrinting !== null,
+    resultKey: fgNextKey,
+    onPrint: () => setFgPrinting('print'),
   })
 
   if (step === 'start') {
@@ -638,7 +649,8 @@ export default function CareerMode() {
   const takePart = (
     <div className="crr-take">
       {/* 노트북(pc)에는 영수증 프린터가 없다 — 휴대폰으로 받기 하나를 크게. 영업용 데모(…?demo=)는 [인쇄하기] → 인쇄 미리보기 + QR */}
-      <button type="button" className={pc ? 'kx-btn kx-btn--primary crr-next' : 'kx-btn crr-next'} onClick={() => (fgTheme && printPreview ? setFgPrinting('print') : setSaving(true))}>
+      <FgAutoPrintBar left={fgNextAuto.left} onNow={fgNextAuto.now} onStop={fgNextAuto.stop} />
+      <button type="button" className={pc ? 'kx-btn kx-btn--primary crr-next' : 'kx-btn crr-next'} onClick={() => (fgTheme && printPreview ? (fgNextAuto.stop(), setFgPrinting('print')) : setSaving(true))}>
         {printPreview ? <Printer size={24} strokeWidth={2.2} aria-hidden="true" /> : <Download size={24} strokeWidth={2.2} aria-hidden="true" />}{printPreview ? t.print : t.save}
       </button>
       {/* 펀그라운드 데모 — 목업대로 [인쇄하기] 옆에 흰 [QR로 받기](같은 미리보기 창: 카드 + QR) */}

@@ -26,6 +26,8 @@ import { useFgVideoOn } from '@/components/funground/FgVideo'
 import { FgStage, useFgHome, type FgStep } from '@/components/funground/FgStage'
 import { useCamera } from '@/app/booth/programs/use-camera'
 import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { FG_SHOT_COUNT_S, useFgAutoPrint, useFgHomeAfterPrint } from '@/lib/funground/device-settings'
+import { FgAutoPrintBar } from '@/components/funground/FgAutoPrint'
 import { FgBackdrop } from '@/components/funground/FgBackdrop'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { cutoutWebcamPerson, warmupWebcamCutout } from '@/lib/funground/cutout'
@@ -368,11 +370,11 @@ export function FungroundNews() {
     }, 1000)
     return () => window.clearTimeout(t)
   }, [count, capture])
-  // 정면을 보면 자동으로 3초를 센다(2026-12-18, FgAutoShot.tsx) — 촬영하기 단추와 같다
+  // 정면을 보면 자동으로 5초를 센다(2026-12-18, FgAutoShot.tsx · 5초는 2026-12-21) — 촬영하기 단추와 같다
   const autoShot = useFgAutoShot({
     armed: step === 'camera' && camState === 'ready' && count === null && !taking,
     source: () => (camSource === 'dslr' ? liveRef.current : videoRef.current),
-    onShoot: () => { setError(null); setCount(3) },
+    onShoot: () => { setError(null); setCount(FG_SHOT_COUNT_S) },
   })
 
   // 고른 꿈의 사진 칸 배경을 미리 불러 둔다
@@ -468,6 +470,9 @@ export function FungroundNews() {
     // 받기 주소를 먼저 올리고 QR 을 넣은 지면을 인쇄한다(올리기가 실패하거나 늦으면 QR 없이)
     setPrintState(await fgSendToPrinter(printable) ? 'sent' : 'failed')
   }
+  // 설치 기기 — 결과가 나오고 N초 뒤 인쇄 · 인쇄를 보내면 몇 초 뒤 처음으로(이 기기 설정, 2026-12-21). 브라우저는 FgResultButtons 가 맡는다
+  const autoPrint = useFgAutoPrint({ ready: step === 'result' && !!printable && printState === 'idle', resultKey: printable?.image ?? null, onPrint: () => void print() })
+  const homeAfter = useFgHomeAfterPrint(printState === 'sent', home)
 
   if (!engine) return null
 
@@ -543,7 +548,7 @@ export function FungroundNews() {
             {camState === 'error' ? (
               <button type="button" className="fge-btn fge-btn--wide" onClick={skipPhoto}>사진 없이 계속<Arrow /></button>
             ) : (
-              <button type="button" className="fge-btn fge-btn--wide" disabled={camState !== 'ready' || count !== null || taking} onClick={() => { setError(null); setCount(3) }}>
+              <button type="button" className="fge-btn fge-btn--wide" disabled={camState !== 'ready' || count !== null || taking} onClick={() => { setError(null); setCount(FG_SHOT_COUNT_S) }}>
                 {count !== null ? '곧 찍어요' : '촬영하기'}<Camera size={48} strokeWidth={1.4} aria-hidden="true" />
               </button>
             )}
@@ -622,12 +627,13 @@ export function FungroundNews() {
             {/* 신문 속 본문은 4×6 크기라 화면에서 읽기 어렵다 — 같은 기사를 크게(2026-12-17 UX 점검 2차 #5) */}
             <div className="fnw-article">{result.story.article.map((line, i) => <p key={i}>{line}</p>)}</div>
             {notice && <p className="fnw-notice" role="status">{notice}</p>}
-            {printState === 'sent' && <p className="fnw-notice" role="status">프린터로 보냈어요. 1분쯤 뒤 출구에서 나와요.</p>}
+            {printState === 'sent' && <p className="fnw-notice" role="status">프린터로 보냈어요. 1분쯤 뒤 출구에서 나와요.{homeAfter.left !== null ? ` ${homeAfter.left}초 뒤 처음 화면으로 돌아가요.` : ''}</p>}
             {printState === 'failed' && <p className="fnw-error" role="alert">지금은 인쇄할 수 없어요. 직원에게 프린터 확인을 요청해 주세요.</p>}
             <div className="fnw-result-actions">
               {hasShell ? (
                 <div className="fge-actions">
-                  <button type="button" className="fge-btn" onClick={() => void print()} disabled={printState === 'sending' || printState === 'sent'}>
+                  <FgAutoPrintBar left={autoPrint.left} onNow={autoPrint.now} onStop={autoPrint.stop} />
+                  <button type="button" className="fge-btn" onClick={() => { autoPrint.stop(); void print() }} disabled={printState === 'sending' || printState === 'sent'}>
                     {printState === 'sending' ? <Loader2 className="fnw-spin" size={48} /> : null}{printState === 'sent' ? '인쇄 보냄' : '인쇄하기'}
                   </button>
                 </div>

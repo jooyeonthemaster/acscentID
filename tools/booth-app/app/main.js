@@ -17,7 +17,7 @@
  *   - 키오스크 모드(appUrl 이 /kiosk): 키오스크 웹이 찾는 window.kiosk 를 건다(preload.js) — 영수증(감열) 프린터가 있으면
  *     영수증 PNG 를 ESC/POS 래스터로 바꿔 RAW 로 보내고(raw-print.ps1), 없으면 결과는 휴대폰 QR. 발권 번호는 그날 0001 부터(exe 옆 ticket.json). 화면 배율 'fit' = 설계 560×996 이 다 들어가게. 설치: ACSCENT-Kiosk-Setup.cmd
  */
-const { app, BrowserWindow, ipcMain, globalShortcut, session, screen, powerMonitor, nativeImage, net, desktopCapturer } = require('electron')
+const { app, BrowserWindow, ipcMain, globalShortcut, session, screen, powerMonitor, nativeImage, net, desktopCapturer, shell } = require('electron')
 const updater = require('./updater')
 const { execFile, fork } = require('child_process')
 const crypto = require('crypto')
@@ -456,8 +456,8 @@ function createWindow() {
     fullscreen: config.kiosk,
     autoHideMenuBar: true,
     backgroundColor: '#0a0a0a',
-    icon: path.join(__dirname, 'booth.ico'),
-    title: "AC'SCENT WOW 포토부스",
+    icon: APP_ICON,
+    title: isFungroundApp ? 'FUN GROUND 별내 체험기' : "AC'SCENT WOW 포토부스",
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -511,6 +511,67 @@ function createWindow() {
 
   loadBooth()
 }
+
+// ── 별내 체험기 앱 아이콘(1.2.8 — 2026-12-21 사용자 지시 「앱 아이콘: 파란 라운드 사각형 안 카메라 + 오른쪽 아래 한글 별내」)
+// 시작 주소가 펀그라운드 시작 화면이면 별내 아이콘(funground.ico)으로 창을 띄우고, 바탕화면 · 시작프로그램 바로가기 아이콘도 바꾼다(이미 깔린 기기 포함).
+const isFungroundApp = /\/booth-demo\/funground\//.test(String(config.appUrl || ''))
+const APP_ICON = path.join(__dirname, isFungroundApp && fs.existsSync(path.join(__dirname, 'funground.ico')) ? 'funground.ico' : 'booth.ico')
+
+function refreshShortcutIcons() {
+  if (process.platform !== 'win32' || !isFungroundApp) return
+  const folders = [app.getPath('desktop'), path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup')]
+  for (const dir of folders) {
+    let names = []
+    try { names = fs.readdirSync(dir).filter((n) => n.toLowerCase().endsWith('.lnk')) } catch { continue }
+    for (const name of names) {
+      const file = path.join(dir, name)
+      try {
+        const link = shell.readShortcutLink(file)
+        if (path.resolve(link.target || '').toLowerCase() !== path.resolve(process.execPath).toLowerCase()) continue
+        if (path.resolve(link.icon || '').toLowerCase() === APP_ICON.toLowerCase()) continue
+        shell.writeShortcutLink(file, 'update', { icon: APP_ICON, iconIndex: 0 })
+        log('바로가기 아이콘 바꿈', file)
+      } catch (e) {
+        log('바로가기 아이콘 못 바꿈', file, e.message)
+      }
+    }
+  }
+}
+
+// ── 사진 프린터 연결(1.2.8 — 원격 관리 · 알림용). 앱 설정 프린터(없으면 윈도우 기본 프린터)를 윈도우에 묻는다. 1분 동안 기억
+const PRINTER_ERRORS = { 4: '용지 없음', 6: '리본 · 잉크 없음', 7: '덮개 열림', 8: '용지 걸림', 10: '점검 필요', 11: '배출구 가득' }
+let printerCache = { at: 0, value: null }
+const psq = (v) => `'${String(v).replace(/'/g, "''")}'`
+function printerStatus() {
+  if (printerCache.value && Date.now() - printerCache.at < 60_000) return Promise.resolve(printerCache.value)
+  if (process.platform !== 'win32') return Promise.resolve({ state: 'ok', name: config.printerName || null, detail: null })
+  const want = String(config.printerName || '')
+  const script = [
+    `$w = ${psq(want)}`,
+    "$all = @(Get-CimInstance Win32_Printer)",
+    "$p = if ($w) { $all | Where-Object { $_.Name -eq $w } | Select-Object -First 1 } else { $all | Where-Object { $_.Default } | Select-Object -First 1 }",
+    "if (-not $p) { 'missing' } else { @($p.Name, $p.WorkOffline, $p.PrinterStatus, $p.ExtendedPrinterStatus, $p.DetectedErrorState) -join '|' }",
+  ].join('; ')
+  return new Promise((resolve) => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { windowsHide: true, timeout: 20000 }, (error, stdout) => {
+      const out = String(stdout || '').trim().split(/\r?\n/).pop() || ''
+      let value
+      if (error && !out) value = { state: 'error', name: want || null, detail: `상태를 읽지 못함: ${error.message}`.slice(0, 120) }
+      else if (out === 'missing') value = { state: 'missing', name: want || null, detail: want ? `윈도우에 「${want}」 프린터가 없음` : '윈도우 기본 프린터가 없음' }
+      else {
+        const [name, workOffline, status, extended, detected] = out.split('|')
+        const err = PRINTER_ERRORS[Number(detected)]
+        if (!want && /PDF|XPS|OneNote|Fax|팩스/i.test(name)) value = { state: 'missing', name, detail: `기본 프린터가 사진 프린터가 아님(${name})` }
+        else if (workOffline === 'True' || status === '7' || extended === '7' || detected === '9') value = { state: 'offline', name, detail: name }
+        else if (err) value = { state: 'error', name, detail: `${name} · ${err}` }
+        else value = { state: 'ok', name, detail: name }
+      }
+      printerCache = { at: Date.now(), value }
+      resolve(value)
+    })
+  })
+}
+ipcMain.handle('booth:printer-status', () => printerStatus())
 
 // ── 부스 웹이 부르는 기능 (preload.js 의 window.boothShell)
 ipcMain.handle('booth:info', () => ({
@@ -1145,6 +1206,8 @@ app.whenReady().then(async () => {
     fs.mkdirSync(dir, { recursive: true })
     item.setSavePath(path.join(dir, item.getFilename()))
   })
+
+  refreshShortcutIcons()
 
   // 켤 때 — 화면(웹)은 캐시를 비워 늘 최신 배포로, 앱은 새 버전이 있으면 깔고 다시 켠다(인터넷이 없으면 8초 안에 넘어간다)
   await session.defaultSession.clearCache().catch(() => {})

@@ -63,6 +63,8 @@ export interface BoothShell {
   rememberPin?(pin: string): Promise<{ ok: boolean }>
   /** 인터넷 없이 확인. known false = 이 기기가 아직 비밀번호를 모름(ok 는 true — 종료는 막지 않는다), waitSec = 여러 번 틀려 기다릴 초(1.2.2 부터) */
   checkPin?(pin: string): Promise<{ known: boolean; ok: boolean; waitSec?: number }>
+  /** 사진 프린터 연결(1.2.8 부터) — ok · offline(꺼짐 · 연결 끊김) · missing(윈도우에 없음) · error, detail = 프린터 이름 · 윈도우가 알린 상태 */
+  printerStatus?(): Promise<{ state: 'ok' | 'offline' | 'missing' | 'error'; name: string | null; detail: string | null }>
   /** 화면 배율 (1 = 100%) — 모니터 크기에 맞춰 매장에서 고른다. exe 옆 config.json 에 저장 */
   setZoom(factor: number): Promise<{ ok: boolean; zoomFactor: number }>
   /** 짐플렉스 전용 앱(모니터 두 대)에만 — 무대 화면과 터치 화면의 모니터를 서로 바꾼다(기기에 저장) */

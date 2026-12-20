@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('boothShell', {
   /** 끊김 화면(offline.html) 전용 — 관리자 창이 열려 있는 동안 넘어가지 않게 · 지금 다시 시도 */
   offlineHold: (on) => ipcRenderer.invoke('booth:offline-hold', on),
   offlineRetry: () => ipcRenderer.invoke('booth:offline-retry'),
+  /** 사진 프린터 연결(1.2.8) — { state: ok · offline · missing · error, name, detail } */
+  printerStatus: () => ipcRenderer.invoke('booth:printer-status'),
   /** 화면 배율 (1 = 100%) */
   setZoom: (factor) => ipcRenderer.invoke('booth:set-zoom', factor),
 })
