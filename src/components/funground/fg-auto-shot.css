@@ -15,6 +15,8 @@
 @media (prefers-reduced-motion: reduce) { .fg-auto[data-state='ok'] > i { animation: none; } }
 /* 노트북판 COLOR!(funground-editorial.css) — 카메라 칸이 static 이라 촬영 화면(.pg-capture) 왼쪽 칸(--fgpc-left)의 가운데에 */
 html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-capture .fg-auto { left: calc(var(--fgpc-left) / 2); top: 9%; font-size: 21px; }
+/* NEXT! 노트북판 관상 촬영(funground-editorial.css career-face) — 카메라 칸이 static 이라 화면 가운데(칸 경계)에 걸치던 것을 왼쪽 칸(--fgpc-left)의 가운데로(2026-12-20) */
+html[data-site='funground'] .kx-root[data-layout='pc'] [data-page='career-face'] .kx-cam .fg-auto { left: calc(var(--fgpc-left) / 2); top: 9%; font-size: 21px; }
 /* FORTUNE! — 「밝은 곳에서 정면으로」 라벨(.fge-camtag, 위 28px) 바로 밑에 붙인다 */
 .fge-cam .fg-auto { left: 28px; top: 92px; transform: none; }
 /* NEWS! — 가로 사진 칸은 라벨 밑 · 오른쪽 아래가 얼굴 괄호와 겹쳐, 칸 위 가운데에(라벨 오른쪽 · 왼쪽 아래는 길잡이 작은 창) */

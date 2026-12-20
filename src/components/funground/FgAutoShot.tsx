@@ -99,8 +99,11 @@ export function useFgAutoShot({ armed, source, onShoot }: {
           if (pick >= 0) frontal = isFrontal(found.faceLandmarks[pick], { w: work.width, h: work.height }, found.facialTransformationMatrixes?.[pick]?.data ?? null)
         } catch { /* 한 번 놓쳐도 다음에 */ }
         const now = performance.now()
-        setState(frontal ? 'ok' : 'look')
-        if (onScreen(src)) shownAt ||= now
+        // 손님이 카메라 칸을 못 보는 동안(길잡이 창이 덮음 · 장면 이동 중)은 안내도 숨긴다 — 덮인 채 「좋아요! 그대로 있으면 찍혀요」가
+        // 떠서 가려진 채로 세는 것처럼 보였다(2026-12-20 별내 실기 NEXT!). 세기는 칸이 드러난 뒤부터라 그대로
+        const visible = onScreen(src)
+        setState(!visible ? null : frontal ? 'ok' : 'look')
+        if (visible) shownAt ||= now
         else shownAt = 0
         if (!frontal || !shownAt || now - shownAt < WARMUP_MS) since = 0
         else since ||= now
