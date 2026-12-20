@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15161a">
+<title>ACSCENT 사이니지 제어</title>
+<style>
+  :root { --bg: #15161a; --panel: #1f2127; --line: #2e3139; --text: #eceae4; --sub: #9a9ea8; --gold: #f3c74b; --red: #ff6b6b; --green: #5fd38d; --blue: #8cc8ff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Segoe UI', sans-serif; }
+  body { padding: 0 0 calc(80px + env(safe-area-inset-bottom)); }
+  button { font: inherit; color: inherit; background: #2a2d35; border: 1px solid #383c46; border-radius: 10px; padding: 9px 12px; cursor: pointer; white-space: nowrap; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--gold); color: #1b1a17; border-color: var(--gold); font-weight: 700; }
+  button.danger { color: var(--red); }
+  button.on { background: #3a3220; border-color: var(--gold); color: var(--gold); font-weight: 700; }
+  button:disabled { opacity: .4; }
+  input, select { font: inherit; color: var(--text); background: #121317; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; }
+  header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: rgba(21, 22, 26, .94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 16px; letter-spacing: .02em; }
+  header h1 span { color: var(--gold); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); margin-left: auto; }
+  .dot.ok { background: var(--green); }
+  #conn { font-size: 12px; color: var(--sub); }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 14px; }
+  .hidden { display: none !important; }
+
+  /* 지금 화면 */
+  .now { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .thumb { position: relative; aspect-ratio: 16 / 9; background: #0b0c0f; border-radius: 9px; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #4b505c; font-size: 13px; }
+  .thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .badge { position: absolute; left: 6px; top: 6px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(0, 0, 0, .7); color: var(--green); }
+  .badge.pause { color: var(--gold); } .badge.black { color: #fff; background: #000; border: 1px solid #555; } .badge.off { color: var(--red); }
+  .letter { position: absolute; right: 8px; bottom: 4px; font: 800 30px/1 'Segoe UI', sans-serif; color: rgba(243, 199, 75, .9); text-shadow: 0 1px 6px #000; }
+  .meta { font-size: 12.5px; color: var(--sub); min-height: 36px; overflow: hidden; }
+  .meta b { color: var(--text); font-size: 14px; }
+  .meta .nm { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .btns button { padding: 9px 0; font-size: 14px; }
+
+  nav { position: sticky; top: 49px; z-index: 15; display: flex; gap: 6px; margin: 14px -14px 0; padding: 8px 14px; background: var(--bg); border-bottom: 1px solid var(--line); overflow-x: auto; }
+  nav button { flex: 1; background: transparent; border-color: transparent; color: var(--sub); }
+  nav button.on { background: #24262d; border-color: var(--line); color: var(--text); }
+  h2 { font-size: 15px; margin: 20px 0 10px; color: var(--sub); font-weight: 600; }
+
+  /* 보관함 */
+  .upbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+  .upbar .primary { flex: 1 1 220px; padding: 14px; font-size: 16px; }
+  .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+  .seg button { padding: 7px 10px; font-size: 13.5px; }
+  .hint { font-size: 12.5px; color: var(--sub); margin: 8px 0 0; word-break: keep-all; }
+  .ups { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .up { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+  .up .bar { height: 5px; background: #2b2e36; border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  .up .bar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .2s; }
+  .up.err { border-color: #6b2c2c; color: var(--red); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; margin-top: 12px; }
+  .item { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .item .thumb { border-radius: 0; }
+  .item .info { padding: 7px 9px 0; font-size: 12.5px; min-width: 0; }
+  .item .info .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .item .info .sub { color: var(--sub); font-size: 11.5px; }
+  .item .bad { color: var(--red); font-size: 11.5px; word-break: keep-all; }
+  .item .acts { display: grid; grid-template-columns: 1fr 1fr 1.3fr .8fr; gap: 4px; padding: 7px; }
+  .item .acts button { padding: 7px 0; font-size: 12.5px; }
+  .tag { position: absolute; right: 6px; top: 6px; display: flex; gap: 3px; }
+  .tag i { font-style: normal; font-size: 10.5px; font-weight: 800; background: var(--gold); color: #1b1a17; border-radius: 4px; padding: 1px 5px; }
+  .vid { position: absolute; left: 6px; bottom: 6px; font-size: 11px; background: rgba(0, 0, 0, .7); padding: 1px 6px; border-radius: 5px; }
+  .empty { padding: 30px 10px; text-align: center; color: var(--sub); border: 1px dashed var(--line); border-radius: 12px; margin-top: 12px; word-break: keep-all; }
+
+  /* 화면 목록 */
+  .pinbar { display: flex; align-items: center; gap: 10px; background: #3a3220; border: 1px solid var(--gold); color: var(--gold); border-radius: 12px; padding: 10px 12px; margin-top: 14px; }
+  .pinbar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rows { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+  .row { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px; }
+  .row.cur { border-color: var(--green); box-shadow: inset 3px 0 0 var(--green); }
+  .row .thumb { width: 92px; flex: none; border-radius: 7px; cursor: pointer; }
+  .row .t { flex: 1; min-width: 0; font-size: 13px; }
+  .row .t .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .row .t .sub { color: var(--sub); font-size: 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .row .t input { width: 58px; padding: 4px 6px; font-size: 13px; }
+  .row .ctl { display: flex; gap: 4px; }
+  .row .ctl button { padding: 7px 10px; }
+  .now-tag { color: var(--green); font-weight: 700; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .set { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px; margin-top: 14px; }
+  .set .line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .set .line:last-child { border-bottom: 0; }
+  .set .line > span { font-size: 14px; }
+  .set .line > span small { display: block; color: var(--sub); font-size: 12px; }
+  .stepper { display: inline-flex; align-items: center; gap: 6px; }
+  .stepper b { min-width: 52px; text-align: center; }
+  select { max-width: 100%; }
+
+  /* 설정 */
+  .qrbox { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .qrbox img { width: 150px; height: 150px; background: #fff; border-radius: 10px; padding: 6px; }
+  .url { font: 600 17px/1.4 Consolas, monospace; color: var(--blue); word-break: break-all; }
+  .mons { display: flex; flex-direction: column; gap: 6px; }
+  .mon { background: #121317; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 13.5px; }
+
+  #login { max-width: 360px; margin: 18vh auto 0; padding: 20px; text-align: center; }
+  #login input { width: 100%; font-size: 28px; text-align: center; letter-spacing: .4em; margin: 16px 0 10px; }
+  #login button { width: 100%; padding: 14px; font-size: 16px; }
+  #login p { color: var(--sub); word-break: keep-all; }
+  #loginErr { color: var(--red); min-height: 22px; }
+
+  #sheet { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-end; justify-content: center; }
+  #sheet .box { width: min(520px, 100%); background: #1c1e23; border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+  #sheet .box h3 { margin: 0 0 6px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sheet .box button { padding: 13px; text-align: left; }
+  #toast { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #2d3038; border: 1px solid #444955; padding: 10px 16px; border-radius: 12px; z-index: 50; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 90vw; word-break: keep-all; }
+  #toast.on { opacity: 1; }
+  @media (min-width: 800px) { .now .thumb { aspect-ratio: auto; height: 210px; } }
+  @media (max-width: 420px) { .btns button { font-size: 13px; } .grid { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<header><h1><span>ACSCENT</span> 사이니지</h1><span id="conn">연결 중…</span><i class="dot" id="dot"></i></header>
+
+<section id="login" class="hidden">
+  <h2 style="color:var(--text);font-size:20px">사이니지 제어</h2>
+  <p>사이니지 PC 에 들어가는 번호를 넣어 주세요.</p>
+  <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
+  <div id="loginErr"></div>
+  <button class="primary" id="loginBtn">들어가기</button>
+</section>
+
+<div id="app" class="wrap hidden">
+  <div class="now" id="now"></div>
+  <nav id="tabs">
+    <button data-tab="lib" class="on">사진 · 영상</button>
+    <button data-tab="A">A 화면</button>
+    <button data-tab="B">B 화면</button>
+    <button data-tab="set">설정</button>
+  </nav>
+  <section id="tab-lib">
+    <div class="upbar">
+      <button class="primary" id="pick">＋ 사진 · 영상 올리기</button>
+      <input type="file" id="file" multiple accept="image/*,video/*" class="hidden">
+    </div>
+    <div class="hint">올리면 바로 넣을 곳 &nbsp;<span class="seg" id="autoAdd"></span></div>
+    <div class="ups" id="ups"></div>
+    <div id="lib"></div>
+  </section>
+  <section id="tab-A" class="hidden"></section>
+  <section id="tab-B" class="hidden"></section>
+  <section id="tab-set" class="hidden"></section>
+</div>
+<div id="sheet" class="hidden"></div>
+<div id="toast"></div>
+
+<script>
+'use strict'
+const $ = (s, r = document) => r.querySelector(s)
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const S = { state: null, status: { A: null, B: null }, seen: { A: 0, B: 0 }, displays: [], info: { urls: [] }, tab: 'lib' }
+const mediaById = () => new Map((S.state ? S.state.media : []).map((m) => [m.id, m]))
+
+function toast(msg, ms = 2200) {
+  const t = $('#toast')
+  t.textContent = msg
+  t.classList.add('on')
+  clearTimeout(toast.t)
+  toast.t = setTimeout(() => t.classList.remove('on'), ms)
+}
+// ── 오가는 길 — 같은 와이파이면 이 PC 서버(fetch · SSE), 원격 페이지면 실시간 채널(아래 remoteT). 화면 그리기는 둘 다 같다
+const REMOTE = window.SG_REMOTE || null
+const T = REMOTE ? remoteT(REMOTE) : localT()
+async function post(path, body) {
+  try {
+    return await T.call(path, body || {})
+  } catch (e) {
+    if (e.code === 401) { showLogin(); throw e }
+    toast(e.code === 408 ? '사이니지 PC 가 답이 없습니다(꺼졌거나 인터넷이 끊김)' : e.message || '안 됐습니다')
+    throw e
+  }
+}
+const httpErr = (code, msg) => Object.assign(new Error(msg), { code })
+
+function onMessage(msg) {
+  if (msg.type === 'full') { S.state = msg.state; S.displays = msg.displays; S.info = msg.info; setStatus(msg.status); render() }
+  else if (msg.type === 'state') { S.state = msg.state; render() }
+  else if (msg.type === 'status') { setStatus(msg.status); renderNow(); if (S.tab === 'A' || S.tab === 'B') renderTab() }
+  else if (msg.type === 'displays') { S.displays = msg.displays; renderNow(); renderTab() }
+  else if (msg.type === 'info') { S.info = msg.info; if (S.tab === 'set') renderTab() }
+}
+function setConn(ok, text) {
+  $('#dot').classList.toggle('ok', ok)
+  $('#conn').textContent = text
+}
+
+function localT() {
+  let es = null
+  return {
+    remote: false,
+    async call(path, body) {
+      const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw httpErr(r.status, j.error)
+      return j
+    },
+    async login(pin) {
+      const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.error || '안 됐습니다')
+    },
+    async start() {
+      const r = await fetch('/api/state').catch(() => null)
+      if (!r) { setConn(false, '사이니지 앱을 기다리는 중…'); await new Promise((ok) => setTimeout(ok, 2000)); return this.start() }
+      if (r.status === 401) return false
+      if (es) es.close()
+      es = new EventSource('/api/events')
+      es.onopen = () => setConn(true, '연결됨')
+      es.onerror = () => {
+        setConn(false, '다시 연결 중…')
+        // 번호가 바뀌었거나 앱이 꺼졌을 수 있다
+        fetch('/api/state').then((x) => { if (x.status === 401) { es.close(); showLogin() } }).catch(() => {})
+      }
+      es.onmessage = (e) => onMessage(JSON.parse(e.data))
+      return true
+    },
+    thumb: (m) => (m.thumb ? `/thumb/${m.id}.jpg` : m.type === 'image' ? `/media/${m.file}` : ''),
+    upload(f, onProgress) {
+      return new Promise((resolve, reject) => {
+        const x = new XMLHttpRequest()
+        x.open('POST', '/api/upload?name=' + encodeURIComponent(f.name))
+        x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total) }
+        x.onload = () => {
+          let j = {}
+          try { j = JSON.parse(x.responseText) } catch {}
+          if (x.status === 200 && j.media) resolve(j.media)
+          else reject(httpErr(x.status, j.error || '올리지 못했습니다'))
+        }
+        x.onerror = () => reject(new Error('연결이 끊겨 못 올렸습니다(와이파이 확인)'))
+        x.send(f)
+      })
+    },
+  }
+}
+
+// 다른 와이파이에서 — Supabase 실시간 채널(사이니지 PC 의 remote.js 와 짝). 채널 이름은 원격 코드의 sha256
+function remoteT(R) {
+  let client = null, ch = null, room = '', pcHere = false, code = ''
+  const pend = new Map()
+  const thumbs = new Map() // id → data URL
+  const asking = new Set()
+  const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+  const roomOf = async (c) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('acscent-signage:' + c.toUpperCase())))
+  function req(path, body, { timeout = 15000, onProgress } = {}) {
+    if (!ch) return Promise.reject(httpErr(401, 'login'))
+    const id = Math.random().toString(36).slice(2) + Date.now().toString(36)
+    return new Promise((resolve, reject) => {
+      const p = { resolve, reject, onProgress, arm: () => { clearTimeout(p.t); p.t = setTimeout(() => { pend.delete(id); reject(httpErr(408, 'timeout')) }, timeout) } }
+      p.arm()
+      pend.set(id, p)
+      ch.send({ type: 'broadcast', event: 'm', payload: { type: 'req', id, path, body } })
+    })
+  }
+  async function hello() {
+    const r = await req('/api/hello', {}, { timeout: 8000 })
+    onMessage(r.body)
+  }
+  async function open(c) {
+    code = c.toUpperCase()
+    room = await roomOf(code)
+    if (!client) client = window.supabase.createClient(R.url, R.anon, { auth: { persistSession: false } })
+    if (ch) await client.removeChannel(ch)
+    ch = client.channel('sg-' + room, { config: { broadcast: { self: false }, presence: { key: 'r-' + Math.random().toString(36).slice(2, 8) } } })
+    ch.on('broadcast', { event: 'm' }, ({ payload: m }) => {
+      if (!m) return
+      if (m.type === 'res') {
+        const p = pend.get(m.id)
+        if (!p) return
+        pend.delete(m.id)
+        clearTimeout(p.t)
+        if (m.code === 200) p.resolve(m)
+        else p.reject(httpErr(m.code, (m.body && m.body.error) || '안 됐습니다'))
+      } else if (m.type === 'progress') {
+        const p = pend.get(m.id)
+        if (p) { p.arm(); if (p.onProgress) p.onProgress(m.done) }
+      } else onMessage(m)
+    })
+    ch.on('presence', { event: 'sync' }, () => {
+      const was = pcHere
+      pcHere = !!ch.presenceState().pc
+      setConn(pcHere, pcHere ? '원격 연결됨' : '사이니지 PC 가 안 보입니다(꺼졌거나 인터넷 끊김)')
+      if (pcHere && !was && S.state) hello().catch(() => {}) // PC 가 다시 켜지면 처음부터 받기
+    })
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('인터넷 연결을 확인해 주세요')), 10000)
+      ch.subscribe((st) => {
+        if (st === 'SUBSCRIBED') { clearTimeout(t); ch.track({ role: 'remote' }); resolve() }
+        else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') setConn(false, '다시 연결 중…')
+      })
+    })
+  }
+  async function relay(action, body) {
+    const r = await fetch(R.relay, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, room, ...body }) })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(j.error || '올리기 준비 실패')
+    return j
+  }
+  const put = (url, blob, onLoaded) =>
+    new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest()
+      x.open('PUT', url)
+      x.setRequestHeader('x-upsert', 'true')
+      x.setRequestHeader('apikey', R.anon)
+      x.setRequestHeader('Authorization', 'Bearer ' + R.anon)
+      x.setRequestHeader('Content-Type', 'application/octet-stream')
+      x.upload.onprogress = (e) => onLoaded(e.loaded)
+      x.onload = () => (x.status < 300 ? resolve() : reject(new Error('올리기 실패 (' + x.status + ')')))
+      x.onerror = () => reject(new Error('인터넷이 끊겨 못 올렸습니다'))
+      x.send(blob)
+    })
+  let redraw = null
+  return {
+    remote: true,
+    call: (path, body) => req(path, body).then((r) => r.body),
+    async login(c) {
+      c = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+      if (c.length !== 8) throw new Error('코드 8자리를 넣어 주세요')
+      c = c.slice(0, 4) + '-' + c.slice(4)
+      await open(c)
+      try {
+        await hello()
+      } catch {
+        await client.removeChannel(ch)
+        ch = null
+        throw new Error('사이니지를 찾지 못했습니다 — 코드가 맞는지, 사이니지 PC 가 켜져 인터넷에 붙어 있는지 확인해 주세요')
+      }
+      localStorage.setItem('sg.code', c)
+    },
+    async start() {
+      if (ch) return true
+      const saved = (location.hash.slice(1) || localStorage.getItem('sg.code') || '').trim()
+      if (location.hash) history.replaceState(null, '', location.pathname)
+      if (!saved) return false
+      try { await this.login(saved); return true } catch (e) { $('#loginErr').textContent = e.message; $('#pin').value = saved; return false }
+    },
+    logout() { localStorage.removeItem('sg.code'); location.reload() },
+    thumb(m) {
+      if (!m.thumb) return ''
+      if (thumbs.has(m.id)) return thumbs.get(m.id)
+      if (!asking.has(m.id) && asking.size < 6) {
+        asking.add(m.id)
+        req('/api/thumb', { id: m.id }).then((r) => {
+          thumbs.set(m.id, r.body.data)
+          clearTimeout(redraw)
+          redraw = setTimeout(render, 150)
+        }).catch(() => {}).finally(() => asking.delete(m.id))
+      } else if (!asking.has(m.id)) {
+        clearTimeout(redraw)
+        redraw = setTimeout(render, 600) // 줄 서서 차례로
+      }
+      return ''
+    },
+    // 45MB 조각으로(저장소 한 파일 한도 50MB) 올린 뒤 PC 에 「받아 가라」 — PC 가 받아 붙이는 동안 막대 끝 15%
+    async upload(f, onProgress) {
+      const CH = 45 * 1024 * 1024
+      const n = Math.max(1, Math.ceil(f.size / CH))
+      const parts = []
+      let uid = null
+      for (let i = 0; i < n; i++) {
+        const s = await relay('sign-upload', { name: f.name, part: i, uid })
+        uid = s.uid
+        parts.push(s.path)
+        await put(s.url, f.slice(i * CH, Math.min(f.size, (i + 1) * CH)), (l) => onProgress(((i * CH + l) / f.size) * 0.85))
+      }
+      onProgress(0.86)
+      const r = await req('/api/import', { name: f.name, parts, size: f.size }, { timeout: 120000, onProgress: (d) => onProgress(0.85 + (0.15 * d) / f.size) })
+      return r.body.media
+    },
+  }
+}
+const patch = (screen, p) => post('/api/screen', { screen, patch: p })
+const cmd = (screen, c, arg) => post('/api/cmd', { screen, cmd: c, arg })
+const dur = (s) => { s = Math.round(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
+const thumbHtml = (m, extra = '') => {
+  if (!m) return `<div class="thumb">없음${extra}</div>`
+  const src = m.bad ? '' : T.thumb(m)
+  const img = m.bad ? '<span style="color:var(--red)">안 나옴</span>' : src ? `<img src="${esc(src)}" loading="lazy" alt="">` : `<span>${m.thumb ? '' : '읽는 중…'}</span>`
+  return `<div class="thumb">${img}${m.type === 'video' ? `<span class="vid">▶ ${m.dur ? dur(m.dur) : ''}</span>` : ''}${extra}</div>`
+}
+const fmtSize = (b) => (b > 1e9 ? (b / 1e9).toFixed(1) + 'GB' : b > 1e6 ? (b / 1e6).toFixed(0) + 'MB' : Math.max(1, Math.round(b / 1e3)) + 'KB')
+
+// ── 로그인
+function showLogin() {
+  $('#login').classList.remove('hidden')
+  $('#app').classList.add('hidden')
+  setTimeout(() => $('#pin').focus(), 50)
+}
+$('#loginBtn').onclick = async () => {
+  $('#loginErr').textContent = T.remote ? '찾는 중…' : ''
+  try {
+    await T.login($('#pin').value)
+  } catch (e) {
+    $('#loginErr').textContent = e.message
+    if (!T.remote) $('#pin').value = ''
+    return
+  }
+  $('#loginErr').textContent = ''
+  connect()
+}
+$('#pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#loginBtn').click() })
+if (T.remote) {
+  // 원격 페이지 — 번호 대신 원격 코드
+  document.title = 'ACSCENT 사이니지 원격'
+  $('#login h2').textContent = '사이니지 원격 제어'
+  $('#login p').innerHTML = '사이니지 PC 제어판 「설정」 탭의 <b>원격 코드</b> 8자리를 넣어 주세요.<br>다른 와이파이 · LTE 어디서든 됩니다.'
+  const pin = $('#pin')
+  pin.type = 'text'
+  pin.inputMode = 'text'
+  pin.removeAttribute('pattern')
+  pin.maxLength = 9
+  pin.placeholder = 'XXXX-XXXX'
+  pin.autocapitalize = 'characters'
+  pin.style.letterSpacing = '.15em'
+}
+
+async function connect() {
+  if (!(await T.start())) return showLogin()
+  $('#login').classList.add('hidden')
+  $('#app').classList.remove('hidden')
+}
+function setStatus(st) {
+  for (const s of ['A', 'B']) {
+    if (st[s] && (!S.status[s] || st[s].at !== S.status[s].at)) S.seen[s] = Date.now()
+  }
+  S.status = st
+}
+setInterval(() => S.state && renderNow(), 5000)
+
+// ── 그리기 — 글을 쓰는 중이면 끝날 때까지 미룬다
+let pending = false
+function typing() { const a = document.activeElement; return a && a.matches('input[type=number], input[type=text], input[type=password], select') && a.id !== 'pin' }
+document.addEventListener('focusout', () => setTimeout(() => { if (pending && !typing()) { pending = false; render() } }, 0))
+function render() {
+  if (!S.state) return
+  if (typing()) { pending = true; return }
+  renderNow()
+  renderTab()
+}
+function renderTab() {
+  if (!S.state || typing()) { pending = true; return }
+  if (S.tab === 'lib') renderLib()
+  else if (S.tab === 'set') renderSet()
+  else renderScreen(S.tab)
+}
+$('#tabs').onclick = (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  S.tab = b.dataset.tab
+  for (const x of $('#tabs').children) x.classList.toggle('on', x === b)
+  for (const id of ['lib', 'A', 'B', 'set']) $('#tab-' + id).classList.toggle('hidden', id !== S.tab)
+  renderTab()
+}
+function monitorOf(s) {
+  const d = S.displays.find((x) => (x.usedBy || []).includes(s))
+  return d ? `모니터 ${d.index} · ${d.w}×${d.h}` : '연결된 모니터 없음'
+}
+
+function renderNow() {
+  const media = mediaById()
+  $('#now').innerHTML = ['A', 'B'].map((s) => {
+    const cfg = S.state.screens[s]
+    const st = S.status[s]
+    const alive = st && Date.now() - S.seen[s] < 25000
+    const m = cfg.pinned ? media.get(cfg.pinned) : st && media.get(st.mediaId)
+    let badge = '<span class="badge">재생 중</span>'
+    if (!alive) badge = '<span class="badge off">화면 응답 없음</span>'
+    else if (cfg.mode === 'black') badge = '<span class="badge black">검은 화면</span>'
+    else if (cfg.mode === 'pause') badge = '<span class="badge pause">멈춤</span>'
+    else if (cfg.pinned) badge = '<span class="badge pause">고정</span>'
+    else if (!st || !st.count) badge = '<span class="badge pause">비어 있음</span>'
+    const pos = cfg.pinned ? '고정' : st && st.count ? `${st.index + 1} / ${st.count}` : '목록 비어 있음'
+    return `<div class="card">
+      ${thumbHtml(m, badge + `<span class="letter">${s}</span>`)}
+      <div class="meta"><b>${s} 화면</b> · ${esc(monitorOf(s))}<span class="nm">${m ? esc(m.name) + ' · ' : ''}${pos}</span></div>
+      <div class="btns">
+        <button data-now="${s}" data-c="prev" title="이전">◀</button>
+        <button data-now="${s}" data-c="${cfg.mode === 'play' ? 'pause' : 'play'}" title="멈춤 · 재생">${cfg.mode === 'play' ? '❚❚' : '▶'}</button>
+        <button data-now="${s}" data-c="next" title="다음">▶▶</button>
+        <button data-now="${s}" data-c="black" class="${cfg.mode === 'black' ? 'on' : ''}" title="검은 화면">■</button>
+      </div></div>`
+  }).join('')
+}
+$('#now').onclick = (e) => {
+  const b = e.target.closest('button[data-now]')
+  if (!b) return
+  const s = b.dataset.now
+  const c = b.dataset.c
+  if (c === 'prev' || c === 'next') cmd(s, c)
+  else if (c === 'play' || c === 'pause') patch(s, { mode: c })
+  else if (c === 'black') patch(s, { mode: S.state.screens[s].mode === 'black' ? 'play' : 'black' })
+}
+
+// ── 보관함
+const AUTO = [['', '보관함만'], ['A', 'A 목록'], ['B', 'B 목록'], ['both', '둘 다']]
+let autoAdd = localStorage.getItem('sg.autoAdd') ?? ''
+function renderAuto() {
+  $('#autoAdd').innerHTML = AUTO.map(([v, t]) => `<button data-v="${v}" class="${autoAdd === v ? 'on' : ''}">${t}</button>`).join('')
+}
+$('#autoAdd').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; autoAdd = b.dataset.v; localStorage.setItem('sg.autoAdd', autoAdd); renderAuto() }
+renderAuto()
+
+function renderLib() {
+  const list = S.state.media
+  const inA = new Set(S.state.screens.A.list.map((x) => x.mediaId))
+  const inB = new Set(S.state.screens.B.list.map((x) => x.mediaId))
+  const hint = `<p class="hint">PC 에 USB 로 옮길 때는 <b>${esc(S.info.inboxDir || '')}</b> 폴더에 넣으면 몇 초 뒤 여기에 들어옵니다. 영상은 H.264 mp4 가 가장 잘 나옵니다.</p>`
+  if (!list.length) { $('#lib').innerHTML = `<div class="empty">아직 올린 사진 · 영상이 없습니다.<br>위 「＋ 사진 · 영상 올리기」를 누르세요.</div>` + hint; return }
+  $('#lib').innerHTML = `<div class="grid">${list.map((m) => {
+    const tags = (inA.has(m.id) ? '<i>A</i>' : '') + (inB.has(m.id) ? '<i>B</i>' : '')
+    return `<div class="item" data-id="${m.id}">
+      ${thumbHtml(m, tags ? `<span class="tag">${tags}</span>` : '')}
+      <div class="info"><span class="nm">${esc(m.name)}</span><span class="sub">${m.type === 'video' ? '영상' : '사진'}${m.w ? ` · ${m.w}×${m.h}` : ''} · ${fmtSize(m.size)}</span>
+      ${m.bad ? `<div class="bad">${esc(m.bad)}</div>` : ''}</div>
+      <div class="acts"><button data-a="A" ${m.bad ? 'disabled' : ''}>+A</button><button data-a="B" ${m.bad ? 'disabled' : ''}>+B</button><button data-a="both" ${m.bad ? 'disabled' : ''}>+둘 다</button><button data-a="more">⋯</button></div>
+    </div>`
+  }).join('')}</div>` + hint
+}
+$('#lib').onclick = (e) => {
+  const b = e.target.closest('button[data-a]')
+  const item = e.target.closest('.item')
+  if (!item) return
+  const id = item.dataset.id
+  if (!b) return mediaSheet(id)
+  if (b.dataset.a === 'more') return mediaSheet(id)
+  post('/api/screen/add', { screen: b.dataset.a, mediaIds: [id] }).then(() => toast(b.dataset.a === 'both' ? 'A · B 목록 끝에 넣었습니다' : `${b.dataset.a} 목록 끝에 넣었습니다`))
+}
+function sheet(title, actions) {
+  const el = $('#sheet')
+  el.innerHTML = `<div class="box"><h3>${esc(title)}</h3>${actions.map((a, i) => `<button data-i="${i}" class="${a.cls || ''}">${esc(a.label)}</button>`).join('')}<button data-i="-1">닫기</button></div>`
+  el.classList.remove('hidden')
+  el.onclick = (e) => {
+    if (e.target === el) return el.classList.add('hidden')
+    const b = e.target.closest('button')
+    if (!b) return
+    el.classList.add('hidden')
+    const a = actions[Number(b.dataset.i)]
+    if (a) a.run()
+  }
+}
+function mediaSheet(id) {
+  const m = mediaById().get(id)
+  if (!m) return
+  const pin = (s) => () => patch(s, { pinned: id, mode: 'play' }).then(() => toast(`${s === 'both' ? '두 화면' : s + ' 화면'}에 지금 띄웠습니다 — 목록으로 돌아가려면 「고정 풀기」`))
+  const acts = m.bad ? [] : [
+    { label: '지금 A 화면에 띄우기(고정)', run: pin('A') },
+    { label: '지금 B 화면에 띄우기(고정)', run: pin('B') },
+    { label: '지금 두 화면 모두에 띄우기(고정)', run: pin('both') },
+  ]
+  acts.push({ label: '이름 바꾸기', run: () => { const n = prompt('새 이름', m.name); if (n != null) post('/api/media/rename', { id, name: n }) } })
+  acts.push({ label: '지우기(목록에서도 빠짐)', cls: 'danger', run: () => { if (confirm(`「${m.name}」을(를) 지울까요?`)) post('/api/media/delete', { id }).then(() => toast('지웠습니다')) } })
+  sheet(m.name, acts)
+}
+
+// 올리기 — 한 번에 하나씩(와이파이가 느려도 하나라도 먼저 끝나게)
+$('#pick').onclick = () => $('#file').click()
+$('#file').onchange = () => {
+  const files = [...$('#file').files]
+  $('#file').value = ''
+  for (const f of files) uploads.push(f)
+  pump()
+}
+const uploads = []
+let uploading = false
+async function pump() {
+  if (uploading) return
+  uploading = true
+  while (uploads.length) await upload(uploads.shift())
+  uploading = false
+}
+function upload(f) {
+  return new Promise((resolve) => {
+    const row = document.createElement('div')
+    row.className = 'up'
+    row.innerHTML = `<span>${esc(f.name)} · ${fmtSize(f.size)}</span><div class="bar"><i></i></div>`
+    $('#ups').prepend(row)
+    if (/\.(heic|heif)$/i.test(f.name)) {
+      row.classList.add('err')
+      row.firstChild.textContent = `${f.name} — HEIC 사진은 안 됩니다. 아이폰 설정 → 카메라 → 포맷 → 「높은 호환성」으로 찍거나 jpg 로 바꿔 올려 주세요`
+      return resolve()
+    }
+    const bar = row.querySelector('i')
+    const label = row.querySelector('span')
+    T.upload(f, (r) => {
+      bar.style.width = Math.min(100, r * 100) + '%'
+      if (T.remote && r > 0.85) label.textContent = `${f.name} — 사이니지 PC 가 받는 중…`
+    }).then((media) => {
+      label.textContent = `${f.name} — 올렸습니다`
+      bar.style.width = '100%'
+      if (autoAdd) post('/api/screen/add', { screen: autoAdd, mediaIds: [media.id] }).catch(() => {})
+      setTimeout(() => row.remove(), 4000)
+    }, (e) => {
+      if (e.code === 401) showLogin()
+      row.classList.add('err')
+      label.textContent = `${f.name} — ${e.code === 408 ? '사이니지 PC 가 답이 없습니다' : e.message || '올리지 못했습니다'}`
+    }).finally(resolve)
+  })
+}
+
+// ── A · B 화면
+function seg(key, opts, val) {
+  return `<span class="seg" data-key="${key}">${opts.map(([v, t]) => `<button data-v="${esc(JSON.stringify(v))}" class="${JSON.stringify(v) === JSON.stringify(val) ? 'on' : ''}">${t}</button>`).join('')}</span>`
+}
+function renderScreen(s) {
+  const el = $('#tab-' + s)
+  const cfg = S.state.screens[s]
+  const media = mediaById()
+  const st = S.status[s]
+  const other = s === 'A' ? 'B' : 'A'
+  const pinned = cfg.pinned && media.get(cfg.pinned)
+  const rows = cfg.list.map((it, i) => {
+    const m = media.get(it.mediaId)
+    if (!m) return ''
+    const isCur = !cfg.pinned && st && st.key === it.key
+    const sub = m.type === 'video'
+      ? `영상 ${m.dur ? dur(m.dur) : ''} · 끝까지`
+      : `사진 <input type="number" min="1" max="3600" inputmode="numeric" data-sec="${it.key}" value="${it.sec || ''}" placeholder="${cfg.imageSec}">초`
+    return `<div class="row ${isCur ? 'cur' : ''}" data-key="${it.key}">
+      <div data-go="${it.key}" style="display:contents">${thumbHtml(m)}</div>
+      <div class="t"><span class="nm">${isCur ? '<span class="now-tag">지금 ▶ </span>' : ''}${i + 1}. ${esc(m.name)}</span><span class="sub">${sub}${m.bad ? ` · <span style="color:var(--red)">안 나옴</span>` : ''}</span></div>
+      <div class="ctl"><button data-mv="-1" ${i === 0 ? 'disabled' : ''}>↑</button><button data-mv="1" ${i === cfg.list.length - 1 ? 'disabled' : ''}>↓</button><button data-rm class="danger">✕</button></div>
+    </div>`
+  }).join('')
+  const outs = (st && st.outputs) || []
+  const dispVal = cfg.display === null ? 'auto' : cfg.display === 'off' ? 'off' : String(cfg.display.id)
+  el.innerHTML = `
+    ${pinned ? `<div class="pinbar"><span>지금 「${esc(pinned.name)}」만 띄우는 중</span><button data-unpin>고정 풀기</button></div>` : ''}
+    <h2>${s} 화면 목록 · ${cfg.list.length}개 — 사진을 누르면 그것부터</h2>
+    ${cfg.list.length ? `<div class="rows">${rows}</div>` : `<div class="empty">목록이 비어 있습니다. 「사진 · 영상」 탭에서 <b>+${s}</b> 를 누르세요.</div>`}
+    <div class="tools">
+      <button data-tool="lib">＋ 보관함에서 넣기</button>
+      <button data-tool="copy">이 목록을 ${other} 화면에도 똑같이</button>
+      <button data-tool="ident">${s} 화면에 번호 보이기</button>
+      <button data-tool="clear" class="danger" ${cfg.list.length ? '' : 'disabled'}>목록 비우기</button>
+    </div>
+    <div class="set">
+      <div class="line"><span>사진 한 장 시간<small>사진마다 따로 정하려면 목록의 칸에</small></span>
+        <span class="stepper"><button data-sec-step="-1">−</button><b>${cfg.imageSec}초</b><button data-sec-step="1">＋</button></span></div>
+      <div class="line"><span>보이는 방식</span>${seg('fit', [['contain', '다 보이게'], ['cover', '꽉 채우기(가장자리 잘림)']], cfg.fit)}</div>
+      <div class="line"><span>넘길 때</span>${seg('transition', [['fade', '부드럽게'], ['cut', '바로']], cfg.transition)}</div>
+      <div class="line"><span>순서</span>${seg('shuffle', [[false, '차례대로'], [true, '섞어서']], cfg.shuffle)}</div>
+      <div class="line"><span>영상 소리</span>${seg('sound', [[false, '끔'], [true, '켬']], cfg.sound)}</div>
+      ${cfg.sound ? `<div class="line"><span>소리 크기 <b>${cfg.volume}</b></span><input type="range" min="0" max="100" step="5" value="${cfg.volume}" data-vol style="flex:1;max-width:260px"></div>
+      <div class="line"><span>소리 나갈 곳<small>모니터 스피커(HDMI)를 고르면 그 모니터에서</small></span><select data-sink><option value="">윈도우 기본 장치</option>${outs.filter((o) => o.id && o.id !== 'default').map((o) => `<option value="${esc(o.id)}" ${o.id === cfg.sinkId ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></div>` : ''}
+      <div class="line"><span>화면 돌리기<small>모니터를 세로로 세웠는데 윈도우 설정을 못 바꿀 때</small></span>${seg('rotate', [[0, '그대로'], [90, '90°'], [270, '270°'], [180, '180°']], cfg.rotate)}</div>
+      <div class="line"><span>어느 모니터에<small>${esc(monitorOf(s))}</small></span><select data-disp>
+        <option value="auto" ${dispVal === 'auto' ? 'selected' : ''}>알아서(왼쪽부터 A · B)</option>
+        ${S.displays.map((d) => `<option value="${d.id}" ${dispVal === String(d.id) ? 'selected' : ''}>모니터 ${d.index} · ${d.w}×${d.h}${d.primary ? ' · 주 모니터' : ''}${d.label ? ' · ' + esc(d.label) : ''}</option>`).join('')}
+        <option value="off" ${dispVal === 'off' ? 'selected' : ''}>안 씀(끄기)</option></select></div>
+    </div>`
+}
+for (const s of ['A', 'B']) {
+  const el = $('#tab-' + s)
+  el.addEventListener('click', (e) => {
+    const cfg = S.state.screens[s]
+    const t = e.target
+    const row = t.closest('.row')
+    if (t.closest('[data-unpin]')) return patch(s, { pinned: null })
+    const sb = t.closest('.seg button')
+    if (sb) return patch(s, { [sb.parentElement.dataset.key]: JSON.parse(sb.dataset.v) })
+    const step = t.closest('[data-sec-step]')
+    if (step) {
+      const v = cfg.imageSec, d = Number(step.dataset.secStep)
+      const nv = v + d * (v >= 30 ? 10 : v >= 10 ? 5 : 1)
+      return patch(s, { imageSec: Math.max(1, Math.min(3600, nv)) })
+    }
+    const tool = t.closest('[data-tool]')
+    if (tool) {
+      const k = tool.dataset.tool
+      if (k === 'lib') return $('#tabs [data-tab=lib]').click()
+      if (k === 'ident') return cmd(s, 'identify')
+      if (k === 'copy') { const o = s === 'A' ? 'B' : 'A'; if (confirm(`${o} 화면 목록을 지금 ${s} 화면 목록으로 바꿀까요?`)) post('/api/screen/copy', { from: s, to: o }).then(() => toast(`${o} 화면도 같은 목록입니다`)); return }
+      if (k === 'clear') { if (confirm(`${s} 화면 목록을 비울까요? (보관함의 사진 · 영상은 그대로)`)) patch(s, { list: [] }); return }
+    }
+    if (!row) return
+    const key = row.dataset.key
+    const i = cfg.list.findIndex((x) => x.key === key)
+    if (t.closest('[data-mv]')) {
+      const j = i + Number(t.closest('[data-mv]').dataset.mv)
+      const list = cfg.list.slice()
+      ;[list[i], list[j]] = [list[j], list[i]]
+      return patch(s, { list })
+    }
+    if (t.closest('[data-rm]')) return patch(s, { list: cfg.list.filter((x) => x.key !== key) })
+    if (t.closest('.thumb') || t.closest('.nm')) {
+      if (cfg.pinned) return toast('지금은 고정 중입니다 — 위 「고정 풀기」를 먼저')
+      if (cfg.mode !== 'play') patch(s, { mode: 'play' })
+      return cmd(s, 'goto', key).then(() => toast('그것부터 보입니다'))
+    }
+  })
+  el.addEventListener('change', (e) => {
+    const cfg = S.state.screens[s]
+    const t = e.target
+    if (t.dataset.sec !== undefined) {
+      const v = Number(t.value)
+      const list = cfg.list.map((x) => (x.key === t.dataset.sec ? { ...x, sec: v >= 1 ? v : null } : x))
+      return patch(s, { list })
+    }
+    if (t.dataset.vol !== undefined) return patch(s, { volume: Number(t.value) })
+    if (t.dataset.sink !== undefined) return patch(s, { sinkId: t.value })
+    if (t.dataset.disp !== undefined) {
+      const v = t.value
+      const d = S.displays.find((x) => String(x.id) === v)
+      return patch(s, { display: v === 'auto' ? null : v === 'off' ? 'off' : { id: d.id, label: `모니터 ${d.index}` } }).then(() => toast('모니터를 바꿨습니다 — 화면 번호로 확인하세요'))
+    }
+  })
+}
+
+// ── 설정
+function renderSet() {
+  const urls = S.info.urls || []
+  const rm = S.info.remote || {}
+  const link = rm.page ? `${rm.page.replace(/\/$/, '')}/#${rm.code}` : ''
+  const rState = !rm.page ? '이 설치본에는 원격 기능이 없습니다' : !rm.on ? '꺼짐' : rm.connected ? `켜짐 · 인터넷 연결됨${rm.remotes ? ` · 지금 ${rm.remotes}명 원격 접속 중` : ''}` : `켜짐 · ${rm.error || '인터넷 연결 기다리는 중'}`
+  const remoteBox = `
+    <h2>다른 와이파이 · LTE 에서(원격)</h2>
+    <div class="set"><div class="line"><div class="qrbox">${link && !T.remote ? `<img src="/qr.svg?t=${encodeURIComponent(link)}" alt="">` : ''}
+      <div><div class="url">${esc(rm.page || '')}</div>
+      <div style="font:800 28px/1.4 Consolas,monospace;letter-spacing:.08em;color:var(--gold)">${esc(rm.code || '')}</div>
+      <p class="hint">상태: <b>${esc(rState)}</b><br>어느 인터넷에서든 위 주소를 열고 이 <b>원격 코드</b>를 넣습니다(QR 을 찍으면 코드까지 들어갑니다). 코드를 아는 사람은 누구나 다룰 수 있으니 필요한 사람에게만 알려 주세요.</p>
+      ${T.remote ? '<p class="hint">원격 코드 새로 만들기 · 끄기는 사이니지 PC 나 같은 와이파이에서 합니다.</p><div class="tools"><button data-x="logout">다른 코드로 들어가기</button></div>'
+        : rm.page ? `<div class="tools"><button data-x="newCode">코드 새로 만들기(예전 코드는 못 씀)</button><button data-x="remoteOn">${rm.on ? '원격 끄기' : '원격 켜기'}</button></div>` : ''}
+      </div></div></div></div>`
+  $('#tab-set').innerHTML = (T.remote ? remoteBox : '') + `
+    <h2>같은 와이파이에서</h2>
+    <div class="set"><div class="line"><div class="qrbox">${urls[0] && !T.remote ? `<img src="/qr.svg?t=${encodeURIComponent(urls[0])}" alt="">` : ''}
+      <div><div class="url">${urls.map(esc).join('<br>') || '와이파이 · 랜선 연결이 없습니다'}</div>
+      <p class="hint">사이니지 PC 와 <b>같은 와이파이</b>에 붙은 휴대폰에서 이 주소를 엽니다. 들어갈 때 번호가 필요합니다.</p></div></div></div></div>${T.remote ? '' : remoteBox}
+    <h2>모니터</h2>
+    <div class="set"><div class="line" style="display:block">
+      <div class="mons">${S.displays.map((d) => `<div class="mon">모니터 ${d.index} · ${d.w}×${d.h}${d.primary ? ' · 주 모니터' : ''}${d.label ? ' · ' + esc(d.label) : ''} — <b>${(d.usedBy || []).join(' · ') || '안 씀'}</b></div>`).join('') || '<div class="mon">모니터를 못 찾았습니다</div>'}</div>
+      <div class="tools"><button data-x="ident">두 화면에 번호 보이기(10초)</button><button data-x="reload">두 화면 새로 고침</button></div>
+      <p class="hint">A · B 가 바뀌어 보이면 「A 화면」 · 「B 화면」 탭 아래 「어느 모니터에」에서 고릅니다.</p></div></div>
+    <h2>들어가는 번호</h2>
+    <div class="set"><div class="line"><span>새 번호(숫자 4~8자리)<small>바꾸면 다른 휴대폰은 새 번호로 다시 들어옵니다</small></span>
+      <span><input type="password" inputmode="numeric" maxlength="8" id="newPin" style="width:130px"> <button data-x="pin">바꾸기</button></span></div></div>
+    <h2>앱</h2>
+    <div class="set"><div class="line"><span>ACSCENT 사이니지 ${esc(S.info.version)}<small>PC 에서 끄기: 트레이 아이콘 「끄기」 또는 Ctrl+Shift+F12</small></span><button data-x="restart">앱 다시 시작</button></div></div>`
+}
+$('#tab-set').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-x]')
+  if (!b) return
+  const x = b.dataset.x
+  if (x === 'ident') cmd('both', 'identify').then(() => toast('두 화면에 A · B 가 10초 보입니다'))
+  if (x === 'reload') cmd('both', 'reload')
+  if (x === 'pin') {
+    const v = $('#newPin').value
+    if (!/^\d{4,8}$/.test(v)) return toast('숫자 4~8자리로 넣어 주세요')
+    post('/api/pin', { pin: v }).then(() => { $('#newPin').value = ''; toast('번호를 바꿨습니다') })
+  }
+  if (x === 'logout') T.logout()
+  if (x === 'newCode' && confirm('원격 코드를 새로 만들까요? 지금 원격으로 들어와 있는 사람은 새 코드로 다시 들어와야 합니다.')) post('/api/remote', { newCode: true }).then(() => toast('새 코드를 만들었습니다'))
+  if (x === 'remoteOn') post('/api/remote', { on: !(S.info.remote && S.info.remote.on) })
+  if (x === 'restart' && confirm('사이니지 앱을 다시 시작할까요? (10초쯤 화면이 꺼졌다 켜집니다)')) post('/api/restart').then(() => toast('다시 시작합니다…'))
+})
+
+connect()
+</script>
+</body>
+</html>

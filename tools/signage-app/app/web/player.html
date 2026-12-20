@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>ACSCENT 사이니지 화면</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; cursor: none; user-select: none; }
+  #stage { position: absolute; left: 50%; top: 50%; overflow: hidden; background: #000; }
+  .layer { position: absolute; inset: 0; opacity: 0; }
+  .layer.on { opacity: 1; }
+  .layer img, .layer video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
+  #black { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .5s; pointer-events: none; z-index: 5; }
+  #black.on { opacity: 1; }
+  .card { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; gap: 5vmin; color: #e9e6df;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; z-index: 8; }
+  .card.on { display: flex; }
+  #ident { background: rgba(10, 12, 18, .92); }
+  #idle { background: radial-gradient(circle at 50% 40%, #1d2029, #0a0b0e 70%); }
+  .big { font: 800 38vmin/1 'Segoe UI', 'Malgun Gothic', sans-serif; color: #f3c74b; letter-spacing: -.02em; }
+  .txt { display: flex; flex-direction: column; gap: 1.6vmin; font-size: 3vmin; }
+  .txt b { font-size: 5vmin; color: #fff; }
+  .txt .url { font: 600 4vmin/1.2 Consolas, 'Segoe UI', monospace; color: #9fd3ff; }
+  .txt small { color: #8d929e; font-size: 2.3vmin; }
+  .qr { width: 26vmin; height: 26vmin; background: #fff; border-radius: 1.5vmin; padding: 1vmin; box-sizing: border-box; }
+  .qr img { width: 100%; height: 100%; display: block; }
+  #idle .big { font-size: 22vmin; color: #3b4050; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="black"></div>
+<div id="idle" class="card"><div class="big"></div><div class="txt"><b>보낼 사진 · 영상이 아직 없습니다</b><span>휴대폰을 같은 와이파이에 연결하고 아래 주소를 여세요</span><span class="url"></span><small></small></div><div class="qr"><img alt=""></div></div>
+<div id="ident" class="card"><div class="big"></div><div class="txt"><b></b><span>제어 주소</span><span class="url"></span><small></small></div><div class="qr"><img alt=""></div></div>
+<script>
+'use strict'
+// 화면 하나(A 또는 B). 서버가 SSE 로 목록 · 설정 · 명령을 보내면 그대로 따른다.
+// 바꾸는 동안 옛 장면을 지우지 않고 새 장면이 준비되면 겹쳐 바꾼다(깜빡임 · 검은 틈 없게).
+const SCREEN = location.pathname.split('/').pop()
+const $ = (s) => document.querySelector(s)
+const stage = $('#stage')
+let cfg = null
+let media = new Map()
+let info = { urls: [] }
+let items = [] // 지금 도는 것 [{ key, mediaId, sec, m }]
+let order = []
+let pos = -1
+let cur = null // { el, key, m, kind, shownAt, elapsed, lastT, stuck }
+let gen = 0
+let sig = ''
+let failRun = 0
+let retryTimer = null
+
+function layout() {
+  const r = (cfg && cfg.rotate) || 0
+  const W = innerWidth, H = innerHeight
+  const side = r === 90 || r === 270
+  stage.style.width = (side ? H : W) + 'px'
+  stage.style.height = (side ? W : H) + 'px'
+  stage.style.transform = `translate(-50%, -50%) rotate(${r}deg)`
+}
+addEventListener('resize', layout)
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+  return a
+}
+function makeOrder(keepFirstKey) {
+  order = items.map((_, i) => i)
+  if (cfg.shuffle && items.length > 2) {
+    shuffle(order)
+    // 섞어도 방금 본 것이 바로 또 나오지 않게
+    if (keepFirstKey && items[order[0]].key === keepFirstKey) order.push(order.shift())
+  }
+}
+
+function applyState(state) {
+  cfg = state.screens[SCREEN]
+  media = new Map(state.media.map((m) => [m.id, m]))
+  layout()
+  const ok = (id) => media.has(id) && !media.get(id).bad
+  const next = cfg.pinned && ok(cfg.pinned)
+    ? [{ key: 'pin:' + cfg.pinned, mediaId: cfg.pinned, sec: null }]
+    : cfg.list.filter((it) => ok(it.mediaId))
+  const nextSig = JSON.stringify([next.map((it) => it.key), cfg.shuffle])
+  items = next.map((it) => ({ ...it, m: media.get(it.mediaId) }))
+  // 보이는 방식은 바로
+  for (const el of stage.querySelectorAll('img, video')) el.style.objectFit = cfg.fit
+  if (cur && cur.kind === 'video') setSound(cur.el)
+  if (cur && cur.kind === 'video') cur.el.loop = items.length === 1
+  $('#black').classList.toggle('on', cfg.mode === 'black')
+  if (cur && cur.kind === 'video') {
+    if (cfg.mode === 'play') cur.el.play().catch(() => {})
+    else cur.el.pause()
+  }
+  if (nextSig !== sig) {
+    sig = nextSig
+    const keep = cur && items.findIndex((it) => it.key === cur.key)
+    if (cur && keep >= 0) {
+      makeOrder(null)
+      pos = Math.max(0, order.indexOf(keep))
+      cur.item = items[keep]
+    } else {
+      makeOrder(null)
+      pos = -1
+      if (items.length) next1()
+      else clearStage()
+    }
+  }
+  idle()
+  report()
+}
+
+function idle() {
+  const empty = !items.length
+  const el = $('#idle')
+  el.classList.toggle('on', empty && !(cfg && cfg.mode === 'black'))
+  fillCard(el)
+}
+function fillCard(el) {
+  el.querySelector('.big').textContent = SCREEN
+  el.querySelector('.url').textContent = info.urls[0] || '와이파이 · 랜선 연결이 없습니다'
+  el.querySelector('small').textContent = info.urls.length > 1 ? '다른 주소: ' + info.urls.slice(1).join(' · ') : ''
+  const img = el.querySelector('.qr img')
+  const want = '/qr.svg?t=' + encodeURIComponent(info.urls[0] || '')
+  if (img.getAttribute('src') !== want) img.setAttribute('src', want)
+  el.querySelector('.qr').style.visibility = info.urls[0] ? 'visible' : 'hidden'
+}
+let identTimer = null
+function identify() {
+  const el = $('#ident')
+  fillCard(el)
+  el.querySelector('b').textContent = `${SCREEN} 화면 · ${Math.round(innerWidth * devicePixelRatio)}×${Math.round(innerHeight * devicePixelRatio)}`
+  el.classList.add('on')
+  clearTimeout(identTimer)
+  identTimer = setTimeout(() => el.classList.remove('on'), 10000)
+}
+
+function setSound(v) {
+  v.muted = !cfg.sound
+  v.volume = Math.max(0, Math.min(1, (cfg.volume ?? 80) / 100))
+  if (cfg.sinkId && v.setSinkId && v.sinkId !== cfg.sinkId) v.setSinkId(cfg.sinkId).catch(() => {})
+  if (!cfg.sinkId && v.setSinkId && v.sinkId) v.setSinkId('').catch(() => {})
+}
+
+function clearStage() {
+  gen++
+  for (const l of [...stage.children]) dispose(l)
+  cur = null
+}
+function dispose(layer) {
+  const v = layer.querySelector('video')
+  if (v) { v.pause(); v.removeAttribute('src'); v.load() }
+  layer.remove()
+}
+
+function next1() { step(1) }
+function step(d) {
+  if (!items.length) return
+  if (items.length === 1 && cur && cur.key === items[0].key) {
+    // 하나뿐이면 다시 그리지 않는다(영상은 처음부터)
+    if (cur.kind === 'video' && d !== 0) { cur.el.currentTime = 0; if (cfg.mode === 'play') cur.el.play().catch(() => {}) }
+    cur.elapsed = 0
+    return
+  }
+  pos += d
+  if (pos >= order.length) { makeOrder(cur && cur.key); pos = 0 }
+  if (pos < 0) pos = order.length - 1
+  show(items[order[pos]])
+}
+function goto(key) {
+  const i = items.findIndex((it) => it.key === key)
+  if (i < 0) return
+  pos = order.indexOf(i)
+  show(items[i])
+}
+
+function show(item) {
+  const g = ++gen
+  const m = item.m
+  const layer = document.createElement('div')
+  layer.className = 'layer'
+  const fade = cfg.transition === 'fade' ? 0.8 : 0
+  layer.style.transition = `opacity ${fade}s ease`
+  let el
+  const ready = () => {
+    if (g !== gen) return dispose(layer)
+    failRun = 0
+    const old = [...stage.children].filter((l) => l !== layer)
+    layer.classList.add('on')
+    setTimeout(() => old.forEach(dispose), fade * 1000 + 100)
+    cur = { el, key: item.key, item, m, kind: m.type, elapsed: 0, lastT: -1, stuck: 0, at: Date.now() }
+    if (m.type === 'video') {
+      if (cfg.mode === 'play') el.play().catch(() => {})
+      else el.pause()
+    }
+    report()
+  }
+  const fail = () => {
+    if (g !== gen) return dispose(layer)
+    dispose(layer)
+    failRun++
+    // 모두 안 나오면 잠깐 쉬었다 다시(서버로 계속 두드리지 않게)
+    clearTimeout(retryTimer)
+    retryTimer = setTimeout(next1, failRun >= items.length ? 10000 : 400)
+  }
+  if (m.type === 'image') {
+    el = new Image()
+    el.decoding = 'async'
+    el.src = '/media/' + m.file
+    el.decode().then(ready, fail)
+  } else {
+    el = document.createElement('video')
+    el.preload = 'auto'
+    el.playsInline = true
+    el.loop = items.length === 1
+    setSound(el)
+    el.src = '/media/' + m.file
+    let done = false
+    const to = setTimeout(() => { if (!done) { done = true; fail() } }, 20000)
+    el.addEventListener('canplay', () => { if (!done) { done = true; clearTimeout(to); ready() } }, { once: true })
+    el.addEventListener('error', () => {
+      if (!done) { done = true; clearTimeout(to); fail() }
+      else if (cur && cur.el === el) setTimeout(next1, 500)
+    })
+    el.addEventListener('ended', () => { if (cur && cur.el === el && !el.loop) next1() })
+  }
+  el.style.objectFit = cfg.fit
+  layer.appendChild(el)
+  stage.appendChild(layer)
+}
+
+// 사진 시간 · 영상 멈춤 지키기 — 0.25초마다
+setInterval(() => {
+  if (!cur || !cfg || cfg.mode !== 'play') return
+  if (cur.kind === 'image') {
+    cur.elapsed += 250
+    const sec = (cur.item && cur.item.sec) || cfg.imageSec || 10
+    if (items.length > 1 && cur.elapsed >= sec * 1000) next1()
+  } else {
+    const t = cur.el.currentTime
+    if (cur.el.paused && !cur.el.ended) cur.el.play().catch(() => {})
+    cur.stuck = t === cur.lastT ? cur.stuck + 250 : 0
+    cur.lastT = t
+    if (cur.stuck > 12000) { cur.stuck = 0; items.length > 1 ? next1() : (cur.el.currentTime = 0) } // 12초 동안 안 움직이면 넘김
+  }
+}, 250)
+
+let outputs = []
+async function readOutputs() {
+  try {
+    const all = await navigator.mediaDevices.enumerateDevices()
+    outputs = all.filter((d) => d.kind === 'audiooutput').map((d) => ({ id: d.deviceId, label: d.label || '소리 장치' }))
+  } catch { outputs = [] }
+}
+if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', () => readOutputs().then(report))
+
+let reportTimer = null
+function report() {
+  clearTimeout(reportTimer)
+  reportTimer = setTimeout(() => {
+    fetch('/api/status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        screen: SCREEN,
+        key: cur ? cur.key : null,
+        mediaId: cur ? cur.m.id : null,
+        index: cur ? items.findIndex((it) => it.key === cur.key) : -1,
+        count: items.length,
+        w: Math.round(innerWidth * devicePixelRatio), h: Math.round(innerHeight * devicePixelRatio),
+        outputs,
+      }),
+    }).catch(() => {})
+  }, 120)
+}
+setInterval(report, 10000)
+
+function connect() {
+  const es = new EventSource('/api/events')
+  es.onmessage = (e) => {
+    const msg = JSON.parse(e.data)
+    if (msg.type === 'full') { info = msg.info; applyState(msg.state) }
+    else if (msg.type === 'state') applyState(msg.state)
+    else if (msg.type === 'cmd' && msg.screen === SCREEN) {
+      if (msg.cmd === 'next') step(1)
+      else if (msg.cmd === 'prev') step(-1)
+      else if (msg.cmd === 'goto') goto(msg.arg)
+      else if (msg.cmd === 'identify') identify()
+      else if (msg.cmd === 'reload') location.reload()
+    }
+  }
+}
+readOutputs().then(connect)
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>thumb</title></head>
+<body>
+<script>
+// 앱(main.js)이 executeJavaScript 로 부른다 — 사진 · 영상 한 장면을 360px 로 그려 돌려준다. 못 열면 ok:false(이 PC 에서 안 나오는 형식)
+const wait = (el, ok, bad, ms) =>
+  new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('timeout')), ms)
+    el.addEventListener(ok, () => { clearTimeout(t); resolve() }, { once: true })
+    if (bad) el.addEventListener(bad, () => { clearTimeout(t); reject(new Error('error')) }, { once: true })
+  })
+function draw(src, w, h) {
+  const scale = Math.min(1, 360 / Math.max(w, h))
+  const c = document.createElement('canvas')
+  c.width = Math.max(1, Math.round(w * scale))
+  c.height = Math.max(1, Math.round(h * scale))
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height)
+  return c.toDataURL('image/jpeg', 0.78)
+}
+async function makeThumb(url, type) {
+  try {
+    if (type === 'image') {
+      const img = new Image()
+      img.src = url
+      await img.decode()
+      return { ok: true, w: img.naturalWidth, h: img.naturalHeight, dur: 0, data: draw(img, img.naturalWidth, img.naturalHeight) }
+    }
+    const v = document.createElement('video')
+    v.muted = true
+    v.preload = 'auto'
+    v.src = url
+    await wait(v, 'loadeddata', 'error', 30000)
+    const dur = Number.isFinite(v.duration) ? v.duration : 0
+    if (!v.videoWidth) throw new Error('no video')
+    v.currentTime = Math.min(1.5, dur * 0.1)
+    await wait(v, 'seeked', 'error', 15000)
+    const data = draw(v, v.videoWidth, v.videoHeight)
+    const out = { ok: true, w: v.videoWidth, h: v.videoHeight, dur, data }
+    v.removeAttribute('src')
+    v.load()
+    return out
+  } catch (e) {
+    return { ok: false, err: String(e && e.message) }
+  }
+}
+</script>
+</body>
+</html>
