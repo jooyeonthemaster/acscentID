@@ -23,6 +23,8 @@
 @media (prefers-reduced-motion: reduce) { .dadm { animation: none; } }
 /* 뒤 화면이 비치지 않게 — 프로그램마다 창 색이 달라 보이던 까닭 하나 */
 .rt[data-ui='mac'].dadm { --mac-material: #fafafb; --mac-toolbar: #f0f1f4; --rt-title-size: 16px; --rt-title-h: 52px; --rt-body-pad: 24px; }
+/* 제목 줄 왼쪽 빨강 · 노랑 · 초록 점(맥 창 장식)은 관리자 창에서 뺀다 — 누르는 단추처럼 보였다(2026-12-21 사용자 지시) */
+.rt[data-ui='mac'].dadm .rt-win-title::before { content: none; }
 .rt[data-ui='mac'].dadm .rt-win { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .dadm button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
