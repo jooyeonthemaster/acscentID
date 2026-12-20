@@ -5,7 +5,7 @@ PC 한 대 + 모니터(사이니지) 두 대(A · B)에 사진 · 영상을 띄�
 - 같은 와이파이: `http://<PC 주소>:17890` + 번호(기본 2580). 이 PC 안(트레이 · Ctrl+Shift+F11)은 번호 없음.
 - 다른 와이파이 · LTE: https://acscent-signage.vercel.app + 원격 코드 8자리(제어판 「설정」 탭). PC 는 Supabase 실시간 채널에 밖으로만 붙는다.
 - 관리자 창: 사이니지 화면 오른쪽 아래 모서리 2초 → 번호 → 그 모니터 위 제어판(「앱」 탭: 업데이트 · 다시 시작 · 끄기). 3분 손 안 대면 닫힘. 앱 끄기는 PC 안에서만.
-- 업데이트: `/update/latest.json`(원격 페이지와 같은 Vercel 프로젝트). 포토부스 앱과 같은 ed25519 키로 서명 · `app: 'acscent-signage'`. 켤 때 · 새벽 3~5시 자동(config.json `autoUpdate: false` 로 끔), 관리자 「최신 버전으로 업데이트」는 바로.
+- 업데이트: `/update/latest.json`(원격 페이지와 같은 Vercel 프로젝트). 포토부스 앱과 같은 ed25519 키로 서명 · `app: 'acscent-signage'`. 새벽 3~5시만 자동(켤 때는 확인만, config.json `autoUpdate: false` 로 끔), 관리자 「최신 버전으로 업데이트」는 바로.
 
 ## 파일
 - `app/main.js` — Electron: 모니터마다 전체 화면 창, 모니터 빠짐 · 꽂힘 자동 재배치, 트레이, 작은 그림 만들기

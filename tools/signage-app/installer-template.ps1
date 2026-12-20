@@ -36,7 +36,7 @@ New-Item -ItemType Directory -Force -Path $Dst | Out-Null
 $Self = $env:ACS_SELF
 $Here = Split-Path -Parent $Self
 if (Test-Path "$Dst\$ExeName") {
-  Step '런타임 — 예전에 깐 것을 그대로 씁니다'
+  Step '실행 프로그램 — 예전에 깐 것을 그대로 씁니다'
 } else {
   # 이미 깔린 우리 앱의 런타임(같은 Electron)을 복사 — 그 앱의 코드 · 설정 · 기록은 가져오지 않는다
   $donor = @(
@@ -49,7 +49,7 @@ if (Test-Path "$Dst\$ExeName") {
   if ((Test-Path $zipNear) -or -not $donor) {
     $zip = $zipNear
     if (-not (Test-Path $zip)) {
-      Step "런타임 받기 — Electron $ElectronVersion (약 110MB, 인터넷 필요)"
+      Step "실행 프로그램 받기 — 약 110MB, 인터넷 필요(처음 한 번만, 몇 분 걸릴 수 있음)"
       Say "  이 파일 옆에 electron-v$ElectronVersion-win32-x64.zip 이 없고 이 PC 에 우리 앱도 없습니다 → 인터넷으로 받습니다."
       [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
       $zip = Join-Path $env:TEMP "electron-v$ElectronVersion-win32-x64.zip"
@@ -59,20 +59,20 @@ if (Test-Path "$Dst\$ExeName") {
         throw "Electron 을 받지 못했습니다 — 인터넷에 한 번 연결하거나, 이 파일 옆에 electron-v$ElectronVersion-win32-x64.zip 을 두고 다시 실행하세요."
       }
     } else {
-      Step "런타임 — 이 파일 옆의 $(Split-Path -Leaf $zip)"
+      Step "실행 프로그램 — 이 파일 옆의 $(Split-Path -Leaf $zip)"
     }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $tmp = Join-Path $env:TEMP "acscent-electron-$([guid]::NewGuid().ToString('N'))"
     [IO.Compression.ZipFile]::ExtractToDirectory($zip, $tmp)
     robocopy $tmp $Dst /E /NFL /NDL /NJH /NJS /NP | Out-Null
-    if ($LASTEXITCODE -ge 8) { throw "Electron 복사 실패 (robocopy $LASTEXITCODE)" }
+    if ($LASTEXITCODE -ge 8) { throw "실행 프로그램을 C:\ACSCENT-SIGNAGE 에 복사하지 못했습니다 — 디스크 공간을 확인하고 다시 실행해 주세요 (코드 $LASTEXITCODE)" }
     Move-Item -Force "$Dst\electron.exe" "$Dst\$ExeName"
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $tmp
     if ($zip -ne $zipNear) { Remove-Item -Force -ErrorAction SilentlyContinue $zip }
   } else {
-    Step "런타임 복사 — $($donor.Dir)"
+    Step "실행 프로그램 — 이 PC 에 깔린 우리 앱($($donor.Dir))에서 복사"
     robocopy $donor.Dir $Dst /E /XD "$($donor.Dir)\resources\app" "$($donor.Dir)\userdata" "$($donor.Dir)\site" "$($donor.Dir)\gallery" /XF config.json state.json ticket.json receipt-serial.json admin-pin.json '*.log' '*.lnk' 'Uninstall*.exe' /NFL /NDL /NJH /NJS /NP | Out-Null
-    if ($LASTEXITCODE -ge 8) { throw "런타임 복사 실패 (robocopy $LASTEXITCODE)" }
+    if ($LASTEXITCODE -ge 8) { throw "실행 프로그램 복사 실패 — 이 파일 옆에 electron-v$ElectronVersion-win32-x64.zip 을 두고 다시 실행해 주세요 (코드 $LASTEXITCODE)" }
     Move-Item -Force "$Dst\$($donor.Exe)" "$Dst\$ExeName"
   }
   Say '  완료'
@@ -102,7 +102,7 @@ if ($sha -ne '__ZIP_SHA256__') { throw '설치 파일이 잘렸거나 바뀌었�
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::ExtractToDirectory($zipFile, "$work\x")
 robocopy "$work\x\app" "$Dst\resources\app" /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
-if ($LASTEXITCODE -ge 8) { throw "앱 코드 복사 실패 (robocopy $LASTEXITCODE)" }
+if ($LASTEXITCODE -ge 8) { throw "앱을 C:\ACSCENT-SIGNAGE 에 복사하지 못했습니다 — 사이니지 앱이 켜져 있으면 끄고 다시 실행해 주세요 (코드 $LASTEXITCODE)" }
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $work
 Say '  완료 — 올려 둔 사진 · 영상 · 목록은 그대로 둡니다'
 
@@ -178,14 +178,16 @@ Say '  화면 꺼짐 · 절전 · 최대 절전: 안 함'
 
 $ips = @()
 try {
-  $ips = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | ForEach-Object { $_.IPAddress }
+  # 가상 랜(VPN · Hyper-V · VMware 등)은 휴대폰이 못 들어오니 빼고
+  $ips = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.InterfaceAlias -notmatch 'vEthernet|VMware|VirtualBox|Hyper-V|Loopback|ZeroTier|Tailscale|WSL|Bluetooth' } | ForEach-Object { $_.IPAddress }
 } catch {}
 Write-Host ''
 Write-Host "  설치 완료 — $Dst" -ForegroundColor Green
-foreach ($ip in $ips) { Write-Host "  휴대폰(같은 와이파이)에서: http://$($ip):$Port   번호 2580" -ForegroundColor Green }
+foreach ($ip in $ips) { Write-Host "  휴대폰(같은 와이파이)에서: http://$($ip):$Port" -ForegroundColor Green }
+Write-Host '  들어가는 번호: 처음은 2580 (바꿨으면 바꾼 번호 — 다시 깔아도 그대로)' -ForegroundColor Green
 Write-Host '  다른 와이파이 · LTE 에서: https://acscent-signage.vercel.app  + 원격 코드(제어판 「설정」 탭)' -ForegroundColor Green
+Write-Host '  사이니지 화면에서: 오른쪽 아래 모서리를 2초 누르고 번호 → 관리자 창(목록 · 업데이트 · 앱 끄기)'
 Write-Host '  이 PC 에서: 작업 표시줄 오른쪽 트레이 아이콘 → 「제어판 열기」 (또는 Ctrl+Shift+F11)'
-Write-Host '  끄기: 트레이 아이콘 「끄기」 또는 Ctrl+Shift+F12'
 Write-Host ''
 Say '  사이니지 앱을 켭니다…'
 Start-Process -FilePath "$Dst\$ExeName" -WorkingDirectory $Dst

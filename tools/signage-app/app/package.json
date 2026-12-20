@@ -1,7 +1,7 @@
 {
   "name": "acscent-signage",
   "productName": "ACSCENT Signage",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "AC'SCENT 사이니지 — PC 한 대 · 모니터 두 대에 사진 · 영상, 휴대폰으로 원격 제어",
   "main": "main.js",
   "private": true

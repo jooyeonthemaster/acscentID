@@ -46,7 +46,7 @@ function get(url, timeoutMs, redirects = 3) {
       }
       if (res.statusCode !== 200) {
         res.resume()
-        reject(new Error(`업데이트 서버 답 ${res.statusCode}`))
+        reject(new Error(res.statusCode === 404 ? '업데이트 파일을 찾지 못했습니다(잠시 뒤 다시)' : `업데이트 서버가 지금 답을 못 합니다(${res.statusCode})`))
         return
       }
       const chunks = []
@@ -67,7 +67,13 @@ function get(url, timeoutMs, redirects = 3) {
 
 /** 서명된 최신 버전 정보 — { version, bundle, sha256, size, publishedAt } */
 async function latest({ updateUrl = DEFAULT_UPDATE_URL, timeoutMs = 8000 } = {}) {
-  const j = JSON.parse((await get(updateUrl + (updateUrl.includes('?') ? '&' : '?') + 't=' + Date.now(), timeoutMs)).toString('utf8'))
+  let j
+  try {
+    j = JSON.parse((await get(updateUrl + (updateUrl.includes('?') ? '&' : '?') + 't=' + Date.now(), timeoutMs)).toString('utf8'))
+  } catch (e) {
+    if (e instanceof SyntaxError) throw new Error('업데이트 정보를 읽지 못했습니다(인터넷 로그인 화면에 걸렸을 수 있어요)')
+    throw e
+  }
   if (typeof j.payload !== 'string' || typeof j.signature !== 'string') throw new Error('업데이트 정보 형식이 다릅니다')
   const ok = crypto.verify(null, Buffer.from(j.payload, 'utf8'), crypto.createPublicKey(PUBLIC_KEY), Buffer.from(j.signature, 'base64'))
   if (!ok) throw new Error('업데이트 서명이 맞지 않아 받지 않습니다')
@@ -81,7 +87,12 @@ async function download(info, { updateUrl = DEFAULT_UPDATE_URL, timeoutMs = 6000
   const buf = await get(new URL(info.bundle, updateUrl).toString(), timeoutMs)
   const sha = crypto.createHash('sha256').update(buf).digest('hex')
   if (sha !== info.sha256) throw new Error('받은 파일이 깨졌습니다(다시 해 보세요)')
-  const bundle = JSON.parse(buf.toString('utf8'))
+  let bundle
+  try {
+    bundle = JSON.parse(buf.toString('utf8'))
+  } catch {
+    throw new Error('받은 파일을 읽지 못했습니다(다시 해 보세요)')
+  }
   if (bundle.app !== APP_ID || bundle.version !== info.version || !bundle.files || typeof bundle.files !== 'object') throw new Error('묶음 내용이 다릅니다')
   const files = {}
   for (const [name, b64] of Object.entries(bundle.files)) {

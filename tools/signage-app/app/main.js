@@ -4,7 +4,7 @@
 //   · 이 PC 안(트레이 아이콘 · Ctrl+Shift+F11)에서는 번호 없이 제어판이 열린다 — 원격 접속(파섹 · 애니데스크)으로 써도 된다
 //   · 관리자 창: 사이니지 화면 오른쪽 아래를 2초 누르고 번호 → 그 모니터에 제어판(목록 · 업데이트 · 앱 끄기)
 //   · 끄기: 관리자 창 「앱 끄기」 · 트레이 아이콘 「끄기」 · Ctrl+Shift+F12
-//   · 업데이트(updater.js): 켤 때 · 새벽 3~5시에 새 버전이면 스스로 깔고 다시 켠다 · 관리자 창 「최신 버전으로 업데이트」는 바로
+//   · 업데이트(updater.js): 새벽 3~5시에 새 버전이면 스스로 깔고 다시 켠다(켤 때는 확인만) · 「최신 버전으로 업데이트」는 확인 뒤 바로
 // 설치하면 C:\ACSCENT-SIGNAGE (실행 파일 옆 config.json · userdata\ · 사진영상_넣기\).
 'use strict'
 const { app, BrowserWindow, screen, Tray, Menu, globalShortcut, powerSaveBlocker, dialog, session, nativeImage } = require('electron')
@@ -80,23 +80,51 @@ function displayList() {
     usedBy: SCREENS.filter((s) => wins[s] && wins[s].__display === d.id),
   }))
 }
-/** 알아서: 모니터가 셋 이상이면(이 PC 모니터 + 사이니지 둘) 주 모니터가 아닌 것 둘, 둘이면 왼쪽부터 A · B, 하나면 A 만 */
-function autoPick() {
+// 이 PC 에 PC 용 모니터(주 모니터)가 따로 있는지 기억한다 — 모니터가 셋이었던 적이 있으면 그렇다고 본다.
+// 그래야 사이니지 하나가 빠졌을 때 A 가 PC 모니터를 덮지 않는다.
+const MON_FILE = path.join(ROOT, 'userdata', 'monitors.json')
+let monMem = { pcMonitor: false }
+try {
+  monMem = { ...monMem, ...JSON.parse(fs.readFileSync(MON_FILE, 'utf8')) }
+} catch {}
+function rememberMonitors() {
+  if (screen.getAllDisplays().length >= 3 && !monMem.pcMonitor) {
+    monMem.pcMonitor = true
+    try {
+      fs.mkdirSync(path.dirname(MON_FILE), { recursive: true })
+      fs.writeFileSync(MON_FILE, JSON.stringify(monMem))
+    } catch {}
+  }
+}
+/** 알아서 고를 모니터 차례 — PC 모니터가 따로 있으면 그것은 빼고(사이니지만), 아니면 왼쪽부터 */
+function autoPool() {
   const all = sortedDisplays()
   const primary = screen.getPrimaryDisplay().id
   const others = all.filter((d) => d.id !== primary)
-  const pool = all.length >= 3 && others.length >= 2 ? others : all
-  return { A: pool[0] || null, B: pool[1] || null }
+  if (all.length >= 3 || (monMem.pcMonitor && others.length)) return others
+  return all
 }
-function wantedDisplay(id) {
-  const want = srv.st.screens[id].display
-  if (want === 'off') return null
+/** A · B 가 실제로 갈 모니터 — 직접 고른 것 먼저, 나머지는 「알아서」 차례에서 아직 아무도 안 쓰는 것. 한 모니터에 둘이 겹치지 않는다 */
+function resolveDisplays() {
   const all = screen.getAllDisplays()
-  if (want && typeof want === 'object') {
-    const found = all.find((d) => d.id === want.id)
-    if (found) return found
+  const out = { A: null, B: null }
+  const taken = new Set()
+  const auto = []
+  for (const id of SCREENS) {
+    const want = srv.st.screens[id].display
+    if (want === 'off') continue
+    const found = want && typeof want === 'object' ? all.find((d) => d.id === want.id) : null
+    if (found && !taken.has(found.id)) {
+      out[id] = found
+      taken.add(found.id)
+    } else auto.push(id) // 「알아서」 · 고른 모니터가 빠졌거나 다른 화면이 먼저 씀
   }
-  return autoPick()[id] // 고른 모니터가 빠졌으면 알아서
+  const pool = autoPool().filter((d) => !taken.has(d.id))
+  for (const id of auto) {
+    const d = pool.shift()
+    if (d) out[id] = d
+  }
+  return out
 }
 
 async function putOn(w, d) {
@@ -139,10 +167,13 @@ function makeScreenWindow(id) {
 }
 
 let placing = Promise.resolve()
-function placeWindows() {
+/** force = 「화면 다시 맞추기」 — 자리가 같아 보여도 두 창을 다시 전체 화면으로 놓는다 */
+function placeWindows(force) {
   placing = placing.then(async () => {
+    rememberMonitors()
+    const want = WINDOWED ? { A: { id: 0 }, B: { id: 0 } } : resolveDisplays()
     for (const id of SCREENS) {
-      const d = WINDOWED ? { id: 0 } : wantedDisplay(id)
+      const d = want[id]
       if (!d) {
         if (wins[id]) wins[id].hide()
         if (wins[id]) wins[id].__display = null
@@ -150,7 +181,7 @@ function placeWindows() {
       }
       if (!wins[id] || wins[id].isDestroyed()) wins[id] = makeScreenWindow(id)
       const w = wins[id]
-      if (w.__display !== d.id || !w.isVisible()) await putOn(w, d)
+      if (force === true || w.__display !== d.id || !w.isVisible() || (!WINDOWED && !w.isFullScreen())) await putOn(w, d)
       w.__display = d.id
     }
     srv.broadcastDisplays()
@@ -188,10 +219,12 @@ function openControl() {
 
 // ── 관리자 창 — 사이니지 화면 오른쪽 아래 2초 + 번호. 그 모니터 위에 제어판을 크게(테두리 없이 · 「닫기」 단추)
 function displayOf(id) {
-  const w = wins[id]
   const all = screen.getAllDisplays()
+  if (id === 'cursor') return screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  const w = wins[id]
   return (w && !w.isDestroyed() && all.find((d) => d.id === w.__display)) || screen.getPrimaryDisplay()
 }
+/** id = 'A' · 'B'(그 사이니지 위) · 'cursor'(트레이에서 — 마우스가 있는 모니터) */
 function openAdmin(id) {
   if (admin && !admin.isDestroyed()) admin.destroy()
   const b = WINDOWED ? { x: 60, y: 60, width: 1000, height: 720 } : displayOf(id).bounds
@@ -213,7 +246,7 @@ function openAdmin(id) {
   // 큰 화면(4K · 100%)에서도 글자가 읽히게 — 가로 1100 · 세로 760 을 기준으로 키운다
   const zoom = Math.max(1, Math.min(2, Math.min(width / 1100, height / 760)))
   admin.webContents.on('did-finish-load', () => admin && !admin.isDestroyed() && admin.webContents.setZoomFactor(zoom))
-  admin.loadURL(BASE + `/?pc=1&admin=1&tab=app&screen=${id}`)
+  admin.loadURL(BASE + `/?pc=1&admin=1&tab=app`)
   admin.once('ready-to-show', () => {
     admin.show()
     admin.focus()
@@ -225,7 +258,14 @@ function closeAdmin() {
 }
 
 // ── 업데이트 — 상태는 제어판 「앱」 탭에 보인다(info.update)
-let upd = { state: 'idle', current: VERSION, latest: null, checkedAt: 0, error: '', auto: AUTO_UPDATE }
+// 다시 켠 뒤 「1.2.0 → 1.2.1 로 업데이트했습니다」를 하루 동안 보여 준다
+const UPDATED_FILE = path.join(ROOT, 'userdata', 'updated.json')
+let justUpdated = null
+try {
+  const j = JSON.parse(fs.readFileSync(UPDATED_FILE, 'utf8'))
+  if (j.to === VERSION && Date.now() - j.at < 24 * 3600e3) justUpdated = j
+} catch {}
+let upd = { state: 'idle', current: VERSION, latest: null, checkedAt: 0, error: '', auto: AUTO_UPDATE, justUpdated }
 let installing = null
 function setUpd(patch) {
   upd = { ...upd, ...patch }
@@ -255,6 +295,9 @@ function installUpdate(info, reason) {
       setUpd({ state: 'installing' })
       updater.apply(u, __dirname)
       console.log('업데이트 설치', VERSION, '→', u.version, `(${reason})`)
+      try {
+        fs.writeFileSync(UPDATED_FILE, JSON.stringify({ from: VERSION, to: u.version, at: Date.now(), reason }))
+      } catch {}
       setUpd({ state: 'restarting', latest: u.version })
       setTimeout(restart, 1500)
       return u.version
@@ -281,16 +324,13 @@ const updateHooks = {
     return { started: true, version: r.latest }
   },
 }
-// 켤 때(20초 뒤) · 1시간마다 확인. 자동 업데이트를 켠 기기는 켠 직후나 새벽 3~5시에만 깐다(행사 중 화면이 꺼지지 않게)
+// 켤 때(20초 뒤) · 1시간마다 확인만 한다. 스스로 까는 것은 새벽 3~5시에만(행사 중 · 재부팅 뒤에 화면이 꺼지지 않게)
 function autoUpdateLoop() {
-  const startedAt = Date.now()
   const tick = async () => {
     try {
       const r = await checkUpdate()
       const hour = new Date().getHours()
-      if (r.state === 'available' && AUTO_UPDATE && (Date.now() - startedAt < 5 * 60e3 || (hour >= 3 && hour < 5))) {
-        await installUpdate(r.info, Date.now() - startedAt < 5 * 60e3 ? '켤 때' : '새벽')
-      }
+      if (r.state === 'available' && AUTO_UPDATE && hour >= 3 && hour < 5) await installUpdate(r.info, '새벽')
     } catch {}
   }
   setTimeout(tick, 20e3)
@@ -335,7 +375,11 @@ async function runQueue() {
       } catch {}
       srv.updateMedia(m.id, { w: r.w, h: r.h, dur: r.dur || 0, thumb: true, bad: null })
     } else {
-      srv.updateMedia(m.id, { bad: r && r.err === 'timeout' ? '읽는 데 너무 오래 걸립니다' : '이 PC 에서 열리지 않는 형식입니다(영상이면 H.264 mp4 로 바꿔 주세요)' })
+      srv.updateMedia(m.id, {
+        bad: r && r.err === 'timeout' ? '읽는 데 너무 오래 걸립니다'
+          : m.type === 'video' ? '이 PC 에서 안 나오는 영상입니다 — 아이폰이면 설정 → 카메라 → 포맷 → 「높은 호환성」으로 다시 찍거나, mp4(H.264)로 바꿔 주세요'
+          : '이 PC 에서 열리지 않는 사진입니다 — jpg 로 바꿔 주세요',
+      })
     }
   }
   working = false
@@ -361,11 +405,11 @@ function buildTray() {
       { type: 'separator' },
       { label: '제어판 열기', click: openControl },
       { label: '화면 번호 보이기', click: () => srv.identify() },
-      { label: '창 자리 다시 잡기', click: () => placeWindows() },
-      { label: '관리자 창 열기', click: () => openAdmin('A') },
+      { label: '화면 다시 맞추기', click: () => placeWindows(true) },
+      { label: '관리자 창 열기', click: () => openAdmin('cursor') },
       { type: 'separator' },
-      { label: '다시 시작', click: () => restart() },
-      { label: '끄기', click: () => app.exit(0) },
+      { label: '다시 시작', click: () => askThen('사이니지 앱을 다시 시작할까요?', '10초쯤 두 화면이 꺼졌다 켜집니다.', '다시 시작', restart) },
+      { label: '끄기', click: () => askQuit() },
     ])
   tray.setContextMenu(menu())
   tray.on('click', openControl)
@@ -389,6 +433,20 @@ async function devShot(target, opt) {
   await new Promise((r) => setTimeout(r, Number(opt.wait) || 800))
   return (await shotWin.webContents.capturePage()).toPNG()
 }
+
+// 트레이 「끄기 · 다시 시작」 · Ctrl+Shift+F12 — 실수로 손님 화면이 꺼지지 않게 한 번 묻는다
+let asking = false
+async function askThen(message, detail, okLabel, fn) {
+  if (asking) return
+  asking = true
+  try {
+    const r = await dialog.showMessageBox({ type: 'question', title: 'ACSCENT 사이니지', message, detail, buttons: [okLabel, '취소'], defaultId: 1, cancelId: 1, noLink: true })
+    if (r.response === 0) fn()
+  } finally {
+    asking = false
+  }
+}
+const askQuit = () => askThen('사이니지 앱을 끌까요?', '두 모니터 화면이 꺼집니다. 다시 켜려면 바탕화면 「ACSCENT 사이니지」를 누르세요.', '끄기', () => app.exit(0))
 
 function restart() {
   try {
@@ -421,7 +479,7 @@ async function start() {
       updateStatus: () => upd,
       qrSvg,
       devShot, // 시험(SIGNAGE_TEST=1)에서만 서버가 부른다
-      onRemote: () => remote && remote.reconnect(),
+      onRemote: (reason) => remote && remote.reconnect(reason).catch(() => {}),
       remotePage: RCONF ? RCONF.page : '',
     },
   })
@@ -443,7 +501,7 @@ async function start() {
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, placeSoon)
   await placeWindows()
   buildTray()
-  globalShortcut.register('Control+Shift+F12', () => app.exit(0))
+  globalShortcut.register('Control+Shift+F12', askQuit)
   globalShortcut.register('Control+Shift+F11', openControl)
   // 작은 그림이 없는 것(지난번에 끄다 만 것)
   for (const m of srv.st.media) if (!m.thumb && !m.bad) queueThumb(m)

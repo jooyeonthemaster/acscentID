@@ -58,8 +58,13 @@ function startRemote({ srv, conf }) {
     }
   }
 
-  function connect() {
+  // reason: 'off'(원격 끔) · 'code'(코드 새로) — 붙어 있던 원격 화면에 왜 끊기는지 먼저 알린다
+  async function connect(reason) {
     if (ch) {
+      if (reason && remotes) {
+        await send({ type: 'bye', reason })
+        await new Promise((r) => setTimeout(r, 400))
+      }
       client.removeChannel(ch)
       ch = null
     }
@@ -110,12 +115,12 @@ function startRemote({ srv, conf }) {
     if (msg.type === 'state' || msg.type === 'status' || msg.type === 'displays' || msg.type === 'info') send(msg)
   })
 
-  connect()
+  connect().catch(() => {})
   return {
     reconnect: connect,
     stop: () => {
       stopped = true
-      connect()
+      connect().catch(() => {})
     },
   }
 }

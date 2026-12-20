@@ -50,10 +50,19 @@ const TEST = process.env.SIGNAGE_TEST === '1'
 const isLocal = (req) => !(TEST && req.headers['x-test-remote']) && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
 const extOf = (name) => path.extname(String(name || '')).toLowerCase()
 const kindOf = (name) => (IMAGE.has(extOf(name)) ? 'image' : VIDEO.has(extOf(name)) ? 'video' : null)
+/** 못 넣는 파일 — 직원이 할 수 있는 말로 */
+function whyNot(name) {
+  const e = extOf(name)
+  if (e === '.heic' || e === '.heif') return '아이폰 HEIC 사진은 안 됩니다 — 아이폰 설정 → 카메라 → 포맷 → 「높은 호환성」으로 찍거나 jpg 로 바꿔 주세요'
+  if (['.avi', '.wmv', '.flv', '.mpg', '.mpeg', '.3gp', '.ts', '.mts', '.m2ts'].includes(e)) return `${e.slice(1)} 영상은 이 앱에서 안 나옵니다 — mp4(H.264)로 바꿔 주세요`
+  return '사진(jpg · png · webp · gif) · 영상(mp4 · mov · webm) 만 넣을 수 있습니다'
+}
 
 function lanAddresses() {
   const out = []
-  for (const list of Object.values(os.networkInterfaces())) {
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+    // 가상 랜(VPN · Hyper-V · VMware 등)은 휴대폰이 못 들어오니 빼고
+    if (/vEthernet|VMware|VirtualBox|Hyper-V|Loopback|vmnet|vboxnet|docker|WSL|ZeroTier|Tailscale|utun|bridge|awdl|llw/i.test(name)) continue
     for (const a of list || []) if (a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.')) out.push(a.address)
   }
   // 공유기 주소(192.168 · 10. · 172.16~31)를 앞으로
@@ -76,6 +85,8 @@ function createStore(dataDir) {
   if (typeof st.remoteOn !== 'boolean') st.remoteOn = true
   st.screens = st.screens || {}
   for (const id of SCREENS) st.screens[id] = { ...screenDefaults(), ...(st.screens[id] || {}) }
+  // 한 번이라도 목록을 쓴 뒤로는, 목록이 비어도 손님 화면에 주소 · QR 대신 검은 화면
+  st.used = !!st.used || SCREENS.some((id) => st.screens[id].list.length > 0)
   let timer = null
   const saveNow = () => {
     clearTimeout(timer)
@@ -125,8 +136,10 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
     inboxDir,
     remote: { on: st.remoteOn, code: st.remoteCode, page: hooks.remotePage || '', ...remoteStatus },
     update: hooks.updateStatus ? hooks.updateStatus() : null,
+    inboxSkipped: [...inboxSkipped.entries()].map(([name, why]) => ({ name, why })),
   })
-  const publicState = () => ({ media: st.media, screens: st.screens })
+  const inboxSkipped = new Map() // 넣기 폴더에 있는데 못 넣는 파일 — 휴대폰 보관함 위에 알린다
+  const publicState = () => ({ media: st.media, screens: st.screens, used: st.used })
   const send = (res, msg) => res.write(`data: ${JSON.stringify(msg)}\n\n`)
   const listeners = new Set() // 원격 다리(remote.js)가 같은 소식을 받아 넘긴다
   const broadcast = (msg) => {
@@ -142,7 +155,7 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
   // ── 보관함
   function addMediaFile(srcPath, originalName, move) {
     const kind = kindOf(originalName)
-    if (!kind) throw new Error('사진(jpg · png · webp · gif) · 영상(mp4 · mov · webm) 만 넣을 수 있습니다')
+    if (!kind) throw new Error(whyNot(originalName))
     const id = newId()
     const file = id + extOf(originalName)
     const dst = path.join(mediaDir, file)
@@ -193,9 +206,16 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
     } catch {
       return
     }
+    const skipped = new Map()
     for (const name of names) {
       const p = path.join(inboxDir, name)
-      if (!kindOf(name) || name.startsWith('~$') || name.startsWith('.')) continue
+      if (name.startsWith('~$') || name.startsWith('.') || /^(desktop\.ini|thumbs\.db)$/i.test(name) || /\.(tmp|crdownload|part)$/i.test(name)) continue
+      if (!kindOf(name)) {
+        try {
+          if (fs.statSync(p).isFile()) skipped.set(name, whyNot(name))
+        } catch {}
+        continue
+      }
       let s
       try {
         s = fs.statSync(p)
@@ -213,6 +233,11 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
         }
       } else seen.set(p, sig)
     }
+    if (JSON.stringify([...skipped]) !== JSON.stringify([...inboxSkipped])) {
+      inboxSkipped.clear()
+      for (const [k, v] of skipped) inboxSkipped.set(k, v)
+      broadcast({ type: 'info', info: info() })
+    }
   }
   setInterval(scanInbox, 3000).unref()
 
@@ -222,6 +247,7 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
     if (!s) throw new Error('화면은 A 또는 B')
     const ids = mediaIds()
     let displayChanged = false
+    let swapped = null
     for (const [k, v] of Object.entries(patch || {})) {
       if (k === 'list' && Array.isArray(v)) {
         s.list = v
@@ -245,14 +271,29 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
       else if (k === 'display') {
         const next = v === null || v === 'off' ? v : v && Number.isFinite(Number(v.id)) ? { id: Number(v.id), label: String(v.label || '').slice(0, 80) } : undefined
         if (next !== undefined) {
+          // 다른 화면이 지금 그 모니터에 있으면 자리를 맞바꾼다(두 화면이 한 모니터에 겹치지 않게)
+          if (next && typeof next === 'object') {
+            const other = id === 'A' ? 'B' : 'A'
+            const ds = hooks.displays()
+            const mine = ds.find((d) => (d.usedBy || []).includes(id))
+            const theirs = ds.find((d) => (d.usedBy || []).includes(other))
+            const otherWant = st.screens[other].display
+            if ((theirs && theirs.id === next.id) || (otherWant && otherWant.id === next.id)) {
+              st.screens[other].display = mine && mine.id !== next.id ? { id: mine.id, label: `모니터 ${mine.index}` } : null
+              st.screens[other].rev++
+              swapped = other
+            }
+          }
           s.display = next
           displayChanged = true
         }
       }
     }
     s.rev++
+    if (SCREENS.some((x) => st.screens[x].list.length)) st.used = true
     pushState()
     if (displayChanged) hooks.onScreens()
+    return { swapped }
   }
 
   // ── HTTP
@@ -312,21 +353,30 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
     fs.createReadStream(file).pipe(res)
   }
 
-  const failures = { n: 0, until: 0 }
+  // 틀린 번호 — 휴대폰 로그인과 사이니지 번호 칸을 따로 센다(손님이 사이니지에서 틀려도 직원 휴대폰은 안 막히게)
+  const locks = { login: { n: 0, until: 0 }, pad: { n: 0, until: 0 } }
+  function checkPin(kind, pin) {
+    const f = locks[kind]
+    const wait = Math.ceil((f.until - Date.now()) / 1000)
+    if (wait > 0) return { code: 429, error: `여러 번 틀려서 잠겼습니다 — ${wait}초 뒤에 다시 넣어 주세요` }
+    if (String(pin || '') !== st.pin) {
+      f.n++
+      if (f.n >= 5) {
+        f.n = 0
+        f.until = Date.now() + 30e3
+        return { code: 429, error: '5번 틀려서 30초 동안 잠갔습니다' }
+      }
+      return { code: 401, error: `번호가 맞지 않습니다(남은 기회 ${5 - f.n}번)` }
+    }
+    f.n = 0
+    return null
+  }
   async function api(req, res, url) {
     const p = url.pathname
     if (p === '/api/login' && req.method === 'POST') {
-      if (Date.now() < failures.until) return json(res, 429, { error: '잠시 뒤에 다시 넣어 주세요' })
       const body = await readJson(req)
-      if (String(body.pin || '') !== st.pin) {
-        failures.n++
-        if (failures.n >= 5) {
-          failures.n = 0
-          failures.until = Date.now() + 30e3
-        }
-        return json(res, 401, { error: '번호가 맞지 않습니다' })
-      }
-      failures.n = 0
+      const bad = checkPin('login', body.pin)
+      if (bad) return json(res, bad.code, { error: bad.error })
       res.setHeader('Set-Cookie', `sg=${token()}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly`)
       return json(res, 200, { ok: true })
     }
@@ -337,7 +387,7 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
       res.write('retry: 2000\n\n')
       send(res, full())
       clients.add(res)
-      const beat = setInterval(() => res.write(': hi\n\n'), 20e3)
+      const beat = setInterval(() => send(res, { type: 'ping', at: Date.now() }), 15e3) // 제어판이 끊김을 알아채게
       req.on('close', () => {
         clearInterval(beat)
         clients.delete(res)
@@ -349,7 +399,7 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
       const name = url.searchParams.get('name') || ''
       if (!kindOf(name)) {
         req.resume()
-        return json(res, 400, { error: `「${name}」 — 사진(jpg · png · webp · gif) · 영상(mp4 · mov · webm) 만 올릴 수 있습니다` })
+        return json(res, 400, { error: whyNot(name) })
       }
       const tmp = path.join(mediaDir, newId() + '.part')
       const out = fs.createWriteStream(tmp)
@@ -387,16 +437,8 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
     if (p === '/api/admin/open') {
       // 사이니지 화면 오른쪽 아래를 2초 누르고 번호를 넣으면 그 모니터에 관리자 창 — 화면은 이 PC 안에서만 부른다
       if (!isLocal(req)) return json(res, 403, { error: 'screen only' })
-      if (Date.now() < failures.until) return json(res, 429, { error: '잠시 뒤에 다시 넣어 주세요' })
-      if (String(body.pin || '') !== st.pin) {
-        failures.n++
-        if (failures.n >= 5) {
-          failures.n = 0
-          failures.until = Date.now() + 30e3
-        }
-        return json(res, 401, { error: '번호가 맞지 않습니다' })
-      }
-      failures.n = 0
+      const bad = checkPin('pad', body.pin)
+      if (bad) return json(res, bad.code, { error: bad.error })
       hooks.openAdmin(SCREENS.includes(body.screen) ? body.screen : 'A')
       return json(res, 200, { ok: true })
     }
@@ -425,7 +467,23 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
       return { ok: true }
     },
     '/api/screen': (body) => {
-      for (const id of targets(body.screen)) patchScreen(id, body.patch)
+      let swapped = null
+      for (const id of targets(body.screen)) swapped = patchScreen(id, body.patch).swapped || swapped
+      return { ok: true, swapped }
+    },
+    '/api/screen/swap': () => {
+      // A · B 모니터 맞바꾸기 — 지금 실제로 놓인 자리 기준
+      const ds = hooks.displays()
+      const on = (id) => ds.find((d) => (d.usedBy || []).includes(id))
+      const a = on('A')
+      const b = on('B')
+      if (!a || !b) throw bad(400, '두 화면이 모두 모니터에 있어야 바꿀 수 있습니다')
+      st.screens.A.display = { id: b.id, label: `모니터 ${b.index}` }
+      st.screens.B.display = { id: a.id, label: `모니터 ${a.index}` }
+      st.screens.A.rev++
+      st.screens.B.rev++
+      pushState()
+      hooks.onScreens()
       return { ok: true }
     },
     '/api/screen/add': (body) => {
@@ -450,7 +508,13 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
       for (const id of targets(body.screen)) broadcast({ type: 'cmd', screen: id, cmd, arg: body.arg ?? null })
       return { ok: true }
     },
-    '/api/pin': (body) => {
+    '/api/pin/show': (_body, ctx) => {
+      // 사이니지 PC 안 제어판(트레이 · 관리자 창)에서만 — 번호를 잊었을 때
+      if (!ctx.local || ctx.remote) throw bad(403, '지금 번호는 사이니지 PC 에서만 볼 수 있습니다')
+      return { pin: st.pin }
+    },
+    '/api/pin': (body, ctx) => {
+      if (ctx.remote) throw bad(403, '들어가는 번호는 사이니지 PC 나 같은 와이파이에서 바꿉니다(현장 휴대폰이 잠기지 않게)')
       const pin = String(body.pin || '')
       if (!/^\d{4,8}$/.test(pin)) throw bad(400, '숫자 4~8자리')
       st.pin = pin
@@ -469,7 +533,7 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
       if (body.newCode) st.remoteCode = makeRemoteCode()
       if (typeof body.on === 'boolean') st.remoteOn = body.on
       store.saveNow()
-      hooks.onRemote()
+      hooks.onRemote(body.newCode ? 'code' : st.remoteOn ? '' : 'off')
       broadcast({ type: 'info', info: info() })
       return { ok: true }
     },
@@ -481,7 +545,7 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
     '/api/app/check': () => hooks.update.check(), // 새 버전이 있는지만
     '/api/app/update': () => hooks.update.install(), // 있으면 받아 깔고 다시 켬
     '/api/app/place': () => {
-      hooks.onScreens()
+      hooks.onScreens(true) // 「화면 다시 맞추기」 — 두 창을 다시 전체 화면으로
       return { ok: true }
     },
     '/api/app/admin-close': (_body, ctx) => {

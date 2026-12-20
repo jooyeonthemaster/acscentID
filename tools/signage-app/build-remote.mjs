@@ -26,9 +26,10 @@ execFileSync(path.join(repo, 'node_modules/.bin/esbuild'), [
 ], { stdio: 'inherit', cwd: repo, env: { ...process.env, NODE_PATH: path.join(repo, 'node_modules') } })
 fs.rmSync(path.join(dist, '_sb-entry.js'))
 
-const cfg = { url: env.url, anon: env.anon, relay: '/api/relay' }
+// 상대 경로 — jimfflex.vercel.app/signage/ 처럼 앞에 경로가 붙어 프록시돼도 돈다(끝 슬래시 필요)
+const cfg = { url: env.url, anon: env.anon, relay: 'api/relay' }
 let html = fs.readFileSync(path.join(here, 'app/web/control.html'), 'utf8')
-const inject = `<script src="/sb.js"></script>\n<script>window.SG_REMOTE = ${JSON.stringify(cfg)}</script>\n<script>`
+const inject = `<script src="sb.js"></script>\n<script>window.SG_REMOTE = ${JSON.stringify(cfg)}</script>\n<script>`
 if (html.split('<script>').length !== 2) throw new Error('control.html 의 <script> 가 하나가 아닙니다')
 html = html.replace('<script>', inject).replace('<title>ACSCENT 사이니지 제어</title>', '<title>ACSCENT 사이니지 원격</title>')
 fs.writeFileSync(path.join(dist, 'index.html'), html)
@@ -46,7 +47,8 @@ fs.writeFileSync(
   path.join(dist, 'vercel.json'),
   JSON.stringify({
     headers: [
-      { source: '/(.*)', headers: [{ key: 'Cache-Control', value: 'no-cache' }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
+      // 액자(iframe)는 같은 출처와 JIMFFLEX 관리자 페이지(jimfflex.vercel.app/admin, /signage/ 로 프록시)에서만
+      { source: '/(.*)', headers: [{ key: 'Cache-Control', value: 'no-cache' }, { key: 'X-Frame-Options', value: 'SAMEORIGIN' }, { key: 'Content-Security-Policy', value: "frame-ancestors 'self' https://jimfflex.vercel.app" }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
       { source: '/download/(.*)', headers: [{ key: 'Content-Type', value: 'application/octet-stream' }, { key: 'Content-Disposition', value: 'attachment; filename="ACSCENT-Signage-Setup.cmd"' }] },
     ],
   }, null, 2),

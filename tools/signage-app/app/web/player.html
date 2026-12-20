@@ -6,6 +6,10 @@
 <style>
   html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; cursor: none; user-select: none; }
   #stage { position: absolute; left: 50%; top: 50%; overflow: hidden; background: #000; }
+  /* 안내 카드 · 번호 칸 · 관리자 모서리 — 화면 돌리기 때 사진 · 영상과 같이 돈다 */
+  #rot { position: absolute; left: 50%; top: 50%; pointer-events: none; z-index: 10; } /* 검은 화면 위로(번호 칸이 가려지지 않게) */
+  #rot > * { pointer-events: auto; }
+  #rot > .card:not(.on) { pointer-events: none; }
   .layer { position: absolute; inset: 0; opacity: 0; }
   .layer.on { opacity: 1; }
   .layer img, .layer video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
@@ -23,22 +27,24 @@
   .txt small { color: #8d929e; font-size: 2.3vmin; }
   .qr { width: 26vmin; height: 26vmin; background: #fff; border-radius: 1.5vmin; padding: 1vmin; box-sizing: border-box; }
   .qr img { width: 100%; height: 100%; display: block; }
-  #idle .big { font-size: 22vmin; color: #3b4050; }
+  #idle .big { font-size: 22vmin; color: #c9a640; }
   body.mouse { cursor: default; }
 
   /* 관리자 — 오른쪽 아래 모서리를 2초 누르면 번호 칸 */
-  #corner { position: fixed; right: 0; bottom: 0; width: 120px; height: 120px; z-index: 30; touch-action: none; }
+  #corner { position: absolute; right: 0; bottom: 0; width: 120px; height: 120px; z-index: 30; touch-action: none; }
   #corner svg { position: absolute; right: 18px; bottom: 18px; width: 64px; height: 64px; opacity: 0; transition: opacity .2s; transform: rotate(-90deg); }
   #corner.hold svg { opacity: 1; }
   #corner circle { fill: none; stroke-width: 6; }
   #corner .bg { stroke: rgba(255, 255, 255, .18); }
   #corner .fg { stroke: #f3c74b; stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; }
   #corner.hold .fg { transition: stroke-dashoffset 2s linear; stroke-dashoffset: 0; }
-  #pad { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: rgba(6, 7, 10, .82);
+  #pad { position: absolute; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: rgba(6, 7, 10, .82);
     font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; color: #eceae4; cursor: default; }
   #pad.on { display: flex; }
   #pad .box { width: min(420px, 86vw); background: #1c1e23; border: 1px solid #343843; border-radius: 22px; padding: 26px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+  #pad .hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   #pad h3 { margin: 0; font-size: 21px; } #pad p { margin: 6px 0 0; color: #9a9ea8; font-size: 14px; }
+  #pad .x { font-size: 15px; padding: 10px 16px; border-radius: 12px; }
   #pad .dots { display: flex; justify-content: center; gap: 14px; margin: 22px 0 6px; height: 22px; }
   #pad .dots i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #5b6070; }
   #pad .dots i.f { background: #f3c74b; border-color: #f3c74b; }
@@ -55,12 +61,14 @@
 <body>
 <div id="stage"></div>
 <div id="black"></div>
-<div id="idle" class="card"><div class="big"></div><div class="txt"><b>보낼 사진 · 영상이 아직 없습니다</b><span>휴대폰을 같은 와이파이에 연결하고 아래 주소를 여세요</span><span class="url"></span><small></small></div><div class="qr"><img alt=""></div></div>
+<div id="rot">
+<div id="idle" class="card"><div class="big"></div><div class="txt"><b>띄울 사진 · 영상이 없습니다</b><span>휴대폰을 같은 와이파이에 연결하고 아래 주소를 여세요</span><span class="url"></span><small></small></div><div class="qr"><img alt=""></div></div>
 <div id="corner"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="28"/><circle class="fg" cx="32" cy="32" r="28"/></svg></div>
-<div id="pad"><div class="box"><h3>관리자</h3><p>번호를 넣어 주세요 · 이 모니터에 관리자 창이 열립니다</p>
+<div id="pad"><div class="box"><div class="hd"><h3>관리자</h3><button class="x" data-k="close">닫기 ✕</button></div><p>번호를 넣어 주세요 · 이 모니터에 관리자 창이 열립니다</p>
   <div class="dots"></div><div class="err"></div>
   <div class="keys"></div></div></div>
 <div id="ident" class="card"><div class="big"></div><div class="txt"><b></b><span>제어 주소</span><span class="url"></span><small></small></div><div class="qr"><img alt=""></div></div>
+</div>
 <script>
 'use strict'
 // 화면 하나(A 또는 B). 서버가 SSE 로 목록 · 설정 · 명령을 보내면 그대로 따른다.
@@ -68,6 +76,7 @@
 const SCREEN = location.pathname.split('/').pop()
 const $ = (s) => document.querySelector(s)
 const stage = $('#stage')
+const rot = $('#rot')
 let cfg = null
 let media = new Map()
 let info = { urls: [] }
@@ -84,9 +93,15 @@ function layout() {
   const r = (cfg && cfg.rotate) || 0
   const W = innerWidth, H = innerHeight
   const side = r === 90 || r === 270
-  stage.style.width = (side ? H : W) + 'px'
-  stage.style.height = (side ? W : H) + 'px'
-  stage.style.transform = `translate(-50%, -50%) rotate(${r}deg)`
+  for (const el of [stage, rot]) {
+    el.style.width = (side ? H : W) + 'px'
+    el.style.height = (side ? W : H) + 'px'
+    el.style.transform = `translate(-50%, -50%) rotate(${r}deg)`
+  }
+  // 큰 화면(4K · 100%)에서도 번호 칸이 작지 않게
+  const z = Math.max(1, Math.min(2.2, Math.min(side ? H : W, side ? W : H) / 900))
+  $('#pad .box').style.zoom = z
+  $('#corner').style.zoom = z
 }
 addEventListener('resize', layout)
 
@@ -103,8 +118,16 @@ function makeOrder(keepFirstKey) {
   }
 }
 
+let used = false
+let wasPinned = null
+let resumeKey = null // 고정하기 전에 보던 것 — 고정을 풀면 거기서 이어서
 function applyState(state) {
+  const prevCur = cur
   cfg = state.screens[SCREEN]
+  used = !!state.used
+  if (cfg.pinned && !wasPinned) resumeKey = prevCur && !String(prevCur.key).startsWith('pin:') ? prevCur.key : null
+  const unpinned = !cfg.pinned && wasPinned
+  wasPinned = cfg.pinned
   media = new Map(state.media.map((m) => [m.id, m]))
   layout()
   const ok = (id) => media.has(id) && !media.get(id).bad
@@ -132,7 +155,10 @@ function applyState(state) {
     } else {
       makeOrder(null)
       pos = -1
-      if (items.length) next1()
+      const back = unpinned && resumeKey ? items.findIndex((it) => it.key === resumeKey) : -1
+      if (unpinned) resumeKey = null
+      if (back >= 0) { pos = order.indexOf(back); show(items[back]) }
+      else if (items.length) next1()
       else clearStage()
     }
   }
@@ -143,7 +169,8 @@ function applyState(state) {
 function idle() {
   const empty = !items.length
   const el = $('#idle')
-  el.classList.toggle('on', empty && !(cfg && cfg.mode === 'black'))
+  // 주소 · QR 안내는 설치 직후(목록을 한 번도 안 썼을 때)만 — 행사 중 목록이 비면 검은 화면
+  el.classList.toggle('on', empty && !used && !(cfg && cfg.mode === 'black'))
   fillCard(el)
 }
 function fillCard(el) {
@@ -362,7 +389,7 @@ function openPad() {
   padIdle()
 }
 function closePad() { pad.classList.remove('on'); pin = ''; clearTimeout(padTimer) }
-function padIdle() { clearTimeout(padTimer); padTimer = setTimeout(closePad, 30000) } // 30초 동안 아무것도 안 누르면 닫음
+function padIdle() { clearTimeout(padTimer); padTimer = setTimeout(closePad, 15000) } // 15초 동안 아무것도 안 누르면 닫음
 async function submitPin() {
   if (!pin) return
   const r = await fetch('/api/admin/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, screen: SCREEN }) }).catch(() => null)
@@ -377,6 +404,7 @@ async function submitPin() {
 function key(k) {
   padIdle()
   pad.querySelector('.err').textContent = ''
+  if (k === 'close') return closePad()
   if (k === 'del') pin = pin.slice(0, -1)
   else if (k === 'ok') return submitPin()
   else if (/^\d$/.test(k) && pin.length < 8) pin += k

@@ -22,6 +22,10 @@
   header h1 span { color: var(--gold); }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); margin-left: auto; }
   .dot.ok { background: var(--green); }
+  .dot.idle { background: #555b66; }
+  #gone { display: none; background: #3a1f1f; border-bottom: 1px solid #6b2c2c; color: #ffb3b3; padding: 10px 16px; font-size: 14px; word-break: keep-all; }
+  body.pcgone #gone { display: block; }
+  body.pcgone #now button, body.pcgone section button:not([data-x=logout]):not(.keep), body.pcgone #pick { opacity: .35; pointer-events: none; }
   #conn { font-size: 12px; color: var(--sub); }
   .wrap { max-width: 1100px; margin: 0 auto; padding: 14px; }
   .hidden { display: none !important; }
@@ -37,8 +41,11 @@
   .meta { font-size: 12.5px; color: var(--sub); min-height: 36px; overflow: hidden; }
   .meta b { color: var(--text); font-size: 14px; }
   .meta .nm { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .btns button { padding: 9px 0; font-size: 14px; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr 1fr 1.3fr; gap: 6px; }
+  .btns button { padding: 11px 0; font-size: 14px; min-height: 44px; }
+  .btns button.blk { font-size: 13px; }
+  .btns .unpin { grid-column: 1 / -1; }
+  .blackcov { position: absolute; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 17px; letter-spacing: .02em; }
 
   nav { position: sticky; top: 49px; z-index: 15; display: flex; gap: 6px; margin: 14px -14px 0; padding: 8px 14px; background: var(--bg); border-bottom: 1px solid var(--line); overflow-x: auto; }
   nav button { flex: 1; background: transparent; border-color: transparent; color: var(--sub); }
@@ -55,7 +62,14 @@
   .up { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
   .up .bar { height: 5px; background: #2b2e36; border-radius: 3px; margin-top: 6px; overflow: hidden; }
   .up .bar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .2s; }
+  .up { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .up > span { flex: 1; min-width: 0; word-break: keep-all; }
+  .up .bar { flex-basis: 100%; }
+  .up .x { padding: 4px 10px; font-size: 13px; }
   .up.err { border-color: #6b2c2c; color: var(--red); }
+  .up.err .bar { display: none; }
+  .up.wait { border-color: #6b5a20; color: var(--gold); }
+  .warnbox { background: #3a2a14; border: 1px solid #6b5220; color: #ffd38a; border-radius: 10px; padding: 9px 12px; font-size: 13px; margin-top: 12px; word-break: keep-all; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; margin-top: 12px; }
   .item { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
   .item .thumb { border-radius: 0; }
@@ -82,7 +96,11 @@
   .row .t .sub { color: var(--sub); font-size: 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .row .t input { width: 58px; padding: 4px 6px; font-size: 13px; }
   .row .ctl { display: flex; gap: 4px; }
-  .row .ctl button { padding: 7px 10px; }
+  .row .ctl button { min-width: 44px; min-height: 44px; padding: 0 8px; }
+  .row .t input { min-height: 36px; }
+  .row .ctl { gap: 5px; }
+  @media (max-width: 560px) { .row { flex-wrap: wrap; } .row .t { flex: 1 1 140px; } .row .ctl { flex-basis: 100%; justify-content: flex-end; } }
+  .btns .unpin { white-space: normal; }
   .now-tag { color: var(--green); font-weight: 700; }
   .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .set { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px; margin-top: 14px; }
@@ -113,11 +131,15 @@
   #sheet .box button { padding: 13px; text-align: left; }
   #toast { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #2d3038; border: 1px solid #444955; padding: 10px 16px; border-radius: 12px; z-index: 50; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 90vw; word-break: keep-all; }
   #toast.on { opacity: 1; }
+  #toast.act { pointer-events: auto; display: flex; align-items: center; gap: 12px; }
+  #toast button { padding: 6px 12px; font-size: 13.5px; color: var(--gold); border-color: var(--gold); background: transparent; }
+  #rn { width: 100%; font-size: 16px; }
   /* 관리자 창(사이니지 화면 오른쪽 아래 2초) */
   .admin-tag { font-size: 12px; font-weight: 700; color: #1b1a17; background: var(--gold); border-radius: 6px; padding: 2px 8px; }
   #closeAdmin { margin-left: 8px; padding: 8px 16px; font-weight: 700; }
   html.admin, html.admin body { border-radius: 0; }
   html.admin body { border: 2px solid var(--gold); min-height: 100vh; }
+  html.admin .now .thumb { height: 140px; aspect-ratio: auto; }
   .upd { font-size: 14px; }
   .upd b.new { color: var(--gold); } .upd b.ok { color: var(--green); } .upd b.err { color: var(--red); }
   .bigbtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 12px; }
@@ -130,6 +152,7 @@
 </head>
 <body>
 <header><h1><span>ACSCENT</span> 사이니지</h1><span id="adminTag" class="admin-tag hidden">관리자</span><span id="conn">연결 중…</span><i class="dot" id="dot"></i><button id="closeAdmin" class="hidden">닫기 ✕</button></header>
+<div id="gone"></div>
 
 <section id="login" class="hidden">
   <h2 style="color:var(--text);font-size:20px">사이니지 제어</h2>
@@ -151,7 +174,7 @@
   <section id="tab-lib">
     <div class="upbar">
       <button class="primary" id="pick">＋ 사진 · 영상 올리기</button>
-      <input type="file" id="file" multiple accept="image/*,video/*" class="hidden">
+      <input type="file" id="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm,.jpg,.jpeg,.png,.webp,.gif,.mp4,.m4v,.mov,.webm" class="hidden">
     </div>
     <div class="hint">올리면 바로 넣을 곳 &nbsp;<span class="seg" id="autoAdd"></span></div>
     <div class="ups" id="ups"></div>
@@ -179,10 +202,21 @@ const mediaById = () => new Map((S.state ? S.state.media : []).map((m) => [m.id,
 function toast(msg, ms = 2200) {
   const t = $('#toast')
   t.textContent = msg
+  t.classList.remove('act')
   t.classList.add('on')
   clearTimeout(toast.t)
   toast.t = setTimeout(() => t.classList.remove('on'), ms)
 }
+/** 되돌리기 단추가 있는 알림 — 6초 */
+function toastAction(msg, label, fn) {
+  const t = $('#toast')
+  t.innerHTML = `<span>${esc(msg)}</span><button>${esc(label)}</button>`
+  t.classList.add('on', 'act')
+  t.querySelector('button').onclick = () => { t.classList.remove('on', 'act'); fn() }
+  clearTimeout(toast.t)
+  toast.t = setTimeout(() => t.classList.remove('on', 'act'), 6000)
+}
+const isNetErr = (e) => e instanceof TypeError || /Failed to fetch|Load failed|NetworkError|network/i.test(String(e && e.message))
 // ── 오가는 길 — 같은 와이파이면 이 PC 서버(fetch · SSE), 원격 페이지면 실시간 채널(아래 remoteT). 화면 그리기는 둘 다 같다
 const REMOTE = window.SG_REMOTE || null
 const T = REMOTE ? remoteT(REMOTE) : localT()
@@ -191,13 +225,20 @@ async function post(path, body) {
     return await T.call(path, body || {})
   } catch (e) {
     if (e.code === 401) { showLogin(); throw e }
-    toast(e.code === 408 ? '사이니지 PC 가 답이 없습니다(꺼졌거나 인터넷이 끊김)' : e.message || '안 됐습니다')
+    if (isNetErr(e)) {
+      setConn(false, '연결 끊김')
+      toast('와이파이가 끊겼습니다 — 사이니지 PC 와 같은 와이파이인지 확인해 주세요', 4000)
+    } else toast(e.code === 408 ? '사이니지 PC 가 답이 없습니다 — PC 가 꺼졌거나 인터넷이 끊겼을 수 있어요' : e.message || '안 됐습니다', 4000)
     throw e
   }
 }
 const httpErr = (code, msg) => Object.assign(new Error(msg), { code })
 
 function onMessage(msg) {
+  S.lastMsg = Date.now()
+  if (S.stale && !T.remote) { S.stale = false; setConn(true, '연결됨') }
+  if (msg.type === 'ping') return
+  if (msg.type === 'bye') return pcGone(msg.reason)
   if (msg.type === 'full') { S.state = msg.state; S.displays = msg.displays; S.info = msg.info; setStatus(msg.status); render() }
   else if (msg.type === 'state') { S.state = msg.state; render() }
   else if (msg.type === 'status') { setStatus(msg.status); renderNow(); if (S.tab === 'A' || S.tab === 'B') renderTab() }
@@ -205,9 +246,26 @@ function onMessage(msg) {
   else if (msg.type === 'info') { S.info = msg.info; if (S.tab === 'set' || S.tab === 'app') renderTab() }
 }
 function setConn(ok, text) {
-  $('#dot').classList.toggle('ok', ok)
+  $('#dot').className = 'dot' + (ok ? ' ok' : '')
   $('#conn').textContent = text
 }
+// 같은 와이파이: 서버가 15초마다 「살아 있음」을 보낸다 — 35초 넘게 아무 소식이 없으면 끊긴 것
+setInterval(() => {
+  if (T.remote || !S.state || S.stale) return
+  if (Date.now() - (S.lastMsg || 0) > 35000) { S.stale = true; setConn(false, '연결 확인 중…') }
+}, 5000)
+// 원격: PC 가 안 보이면 단추를 흐리게 하고 이유를 알린다
+function pcGone(reason) {
+  if (!T.remote) return
+  const text = reason === 'off' ? '현장에서 원격을 껐습니다 — 사이니지 PC 나 같은 와이파이에서 다시 켜야 원격으로 다룰 수 있습니다.'
+    : reason === 'code' ? '현장에서 원격 코드를 새로 만들었습니다 — 새 코드로 다시 들어와 주세요.'
+    : reason === false ? ''
+    : '사이니지 PC 가 안 보입니다 — PC 꺼짐 · 인터넷 끊김 · 원격 꺼짐 · 코드 바뀜 중 하나입니다. 현장에 확인해 주세요.'
+  document.body.classList.toggle('pcgone', !!text)
+  $('#gone').innerHTML = text ? esc(text) + (reason === 'code' ? ' <button class="keep" data-x="logout" style="margin-left:6px">다른 코드로 들어가기</button>' : '') : ''
+  if (reason === 'code') localStorage.removeItem('sg.code')
+}
+$('#gone').onclick = (e) => { if (e.target.closest('[data-x=logout]')) T.logout() }
 
 function localT() {
   let es = null
@@ -303,7 +361,9 @@ function remoteT(R) {
     ch.on('presence', { event: 'sync' }, () => {
       const was = pcHere
       pcHere = !!ch.presenceState().pc
-      setConn(pcHere, pcHere ? '원격 연결됨' : '사이니지 PC 가 안 보입니다(꺼졌거나 인터넷 끊김)')
+      setConn(pcHere, pcHere ? '원격 연결됨' : '사이니지 PC 안 보임')
+      if (pcHere) pcGone(false)
+      else if (!document.body.classList.contains('pcgone')) pcGone()
       if (pcHere && !was && S.state) hello().catch(() => {}) // PC 가 다시 켜지면 처음부터 받기
     })
     await new Promise((resolve, reject) => {
@@ -388,7 +448,8 @@ function remoteT(R) {
         await put(s.url, f.slice(i * CH, Math.min(f.size, (i + 1) * CH)), (l) => onProgress(((i * CH + l) / f.size) * 0.85))
       }
       onProgress(0.86)
-      const r = await req('/api/import', { name: f.name, parts, size: f.size }, { timeout: 120000, onProgress: (d) => onProgress(0.85 + (0.15 * d) / f.size) })
+      onProgress(0.86, 'pc')
+      const r = await req('/api/import', { name: f.name, parts, size: f.size }, { timeout: 600000, onProgress: (d) => onProgress(0.85 + (0.15 * d) / f.size, 'pc') })
       return r.body.media
     },
   }
@@ -406,12 +467,14 @@ const fmtSize = (b) => (b > 1e9 ? (b / 1e9).toFixed(1) + 'GB' : b > 1e6 ? (b / 1
 
 // ── 로그인
 function showLogin() {
+  $('#dot').className = 'dot idle'
+  $('#conn').textContent = T.remote ? '원격 코드를 넣어 주세요' : '번호를 넣어 주세요'
   $('#login').classList.remove('hidden')
   $('#app').classList.add('hidden')
   setTimeout(() => $('#pin').focus(), 50)
 }
 $('#loginBtn').onclick = async () => {
-  $('#loginErr').textContent = T.remote ? '찾는 중…' : ''
+  $('#loginErr').textContent = T.remote ? '사이니지 PC 를 찾는 중…(최대 10초)' : ''
   try {
     await T.login($('#pin').value)
   } catch (e) {
@@ -513,14 +576,18 @@ function renderNow() {
     else if (cfg.pinned) badge = '<span class="badge pause">고정</span>'
     else if (!st || !st.count) badge = '<span class="badge pause">비어 있음</span>'
     const pos = cfg.pinned ? '고정' : st && st.count ? `${st.index + 1} / ${st.count}` : '목록 비어 있음'
+    const black = cfg.mode === 'black'
+    const empty = !cfg.pinned && !(st && st.count)
+    const noStep = black || !!cfg.pinned || empty || (st && st.count < 2)
     return `<div class="card">
-      ${thumbHtml(m, badge + `<span class="letter">${s}</span>`)}
-      <div class="meta"><b>${s} 화면</b> · ${esc(monitorOf(s))}<span class="nm">${m ? esc(m.name) + ' · ' : ''}${pos}</span></div>
+      ${thumbHtml(m, badge + `<span class="letter">${s}</span>` + (black ? '<div class="blackcov">손님 화면 꺼짐</div>' : ''))}
+      <div class="meta"><b>${s} 화면</b> · ${esc(monitorOf(s))}<span class="nm">${pos}${m ? ' · ' + esc(m.name) : ''}</span></div>
       <div class="btns">
-        <button data-now="${s}" data-c="prev" title="이전">◀</button>
-        <button data-now="${s}" data-c="${cfg.mode === 'play' ? 'pause' : 'play'}" title="멈춤 · 재생">${cfg.mode === 'play' ? '❚❚' : '▶'}</button>
-        <button data-now="${s}" data-c="next" title="다음">▶▶</button>
-        <button data-now="${s}" data-c="black" class="${cfg.mode === 'black' ? 'on' : ''}" title="검은 화면">■</button>
+        <button data-now="${s}" data-c="prev" title="이전" ${noStep ? 'disabled' : ''}>◀</button>
+        <button data-now="${s}" data-c="${cfg.mode === 'play' ? 'pause' : 'play'}" title="멈춤 · 재생" ${black || empty ? 'disabled' : ''}>${cfg.mode === 'play' ? '❚❚' : '▶'}</button>
+        <button data-now="${s}" data-c="next" title="다음" ${noStep ? 'disabled' : ''}>▶▶</button>
+        <button data-now="${s}" data-c="black" class="blk ${black ? 'on' : ''}" title="손님 화면을 잠깐 까맣게">${black ? '다시 켜기' : '검은 화면'}</button>
+        ${cfg.pinned ? `<button data-now="${s}" data-c="unpin" class="unpin primary">고정 풀기(목록으로)</button>` : ''}
       </div></div>`
   }).join('')
 }
@@ -532,6 +599,7 @@ $('#now').onclick = (e) => {
   if (c === 'prev' || c === 'next') cmd(s, c)
   else if (c === 'play' || c === 'pause') patch(s, { mode: c })
   else if (c === 'black') patch(s, { mode: S.state.screens[s].mode === 'black' ? 'play' : 'black' })
+  else if (c === 'unpin') patch(s, { pinned: null }).then(() => toast('목록으로 돌아갑니다 — 고정 전에 보던 것부터'))
 }
 
 // ── 보관함
@@ -547,9 +615,12 @@ function renderLib() {
   const list = S.state.media
   const inA = new Set(S.state.screens.A.list.map((x) => x.mediaId))
   const inB = new Set(S.state.screens.B.list.map((x) => x.mediaId))
+  const skipped = S.info.inboxSkipped || []
+  const warn = (skipped.length ? `<div class="warnbox">넣기 폴더에 못 넣는 파일 ${skipped.length}개 — ${skipped.slice(0, 5).map((x) => `<b>${esc(x.name)}</b>: ${esc(x.why)}`).join('<br>')}</div>` : '')
+    + (T.remote ? '<p class="hint">원격으로 다루는 중입니다. 올리기는 인터넷 속도에 따라 느릴 수 있고, 원격 끄기 · 코드 · 번호 · 앱 끄기는 현장에서만 됩니다.</p>' : '')
   const hint = `<p class="hint">PC 에 USB 로 옮길 때는 <b>${esc(S.info.inboxDir || '')}</b> 폴더에 넣으면 몇 초 뒤 여기에 들어옵니다. 영상은 H.264 mp4 가 가장 잘 나옵니다.</p>`
-  if (!list.length) { $('#lib').innerHTML = `<div class="empty">아직 올린 사진 · 영상이 없습니다.<br>위 「＋ 사진 · 영상 올리기」를 누르세요.</div>` + hint; return }
-  $('#lib').innerHTML = `<div class="grid">${list.map((m) => {
+  if (!list.length) { $('#lib').innerHTML = warn + `<div class="empty">아직 올린 사진 · 영상이 없습니다.<br>위 「＋ 사진 · 영상 올리기」를 누르세요.</div>` + hint; return }
+  $('#lib').innerHTML = warn + `<div class="grid">${list.map((m) => {
     const tags = (inA.has(m.id) ? '<i>A</i>' : '') + (inB.has(m.id) ? '<i>B</i>' : '')
     return `<div class="item" data-id="${m.id}">
       ${thumbHtml(m, tags ? `<span class="tag">${tags}</span>` : '')}
@@ -584,15 +655,36 @@ function sheet(title, actions) {
 function mediaSheet(id) {
   const m = mediaById().get(id)
   if (!m) return
-  const pin = (s) => () => patch(s, { pinned: id, mode: 'play' }).then(() => toast(`${s === 'both' ? '두 화면' : s + ' 화면'}에 지금 띄웠습니다 — 목록으로 돌아가려면 「고정 풀기」`))
+  const pin = (s) => () => patch(s, { pinned: id, mode: 'play' }).then(() => toast(`${s === 'both' ? '두 화면' : s + ' 화면'}에 이것만 띄웠습니다 — 돌아가려면 위 카드의 「고정 풀기」`, 4000))
+  const front = (s) => () => patch(s, { list: [{ mediaId: id }, ...S.state.screens[s].list] }).then(() => toast(`${s} 목록 맨 앞에 넣었습니다 — 지금 것이 끝나면 처음부터 돌 때 나옵니다`, 3500))
   const acts = m.bad ? [] : [
-    { label: '지금 A 화면에 띄우기(고정)', run: pin('A') },
-    { label: '지금 B 화면에 띄우기(고정)', run: pin('B') },
-    { label: '지금 두 화면 모두에 띄우기(고정)', run: pin('both') },
+    { label: '지금 A 화면에 이것만 띄우기(고정)', run: pin('A') },
+    { label: '지금 B 화면에 이것만 띄우기(고정)', run: pin('B') },
+    { label: '지금 두 화면 모두에 이것만 띄우기(고정)', run: pin('both') },
+    { label: 'A 목록 맨 앞에 넣기', run: front('A') },
+    { label: 'B 목록 맨 앞에 넣기', run: front('B') },
   ]
-  acts.push({ label: '이름 바꾸기', run: () => { const n = prompt('새 이름', m.name); if (n != null) post('/api/media/rename', { id, name: n }) } })
+  acts.push({ label: '이름 바꾸기', run: () => renameSheet(m) })
   acts.push({ label: '지우기(목록에서도 빠짐)', cls: 'danger', run: () => { if (confirm(`「${m.name}」을(를) 지울까요?`)) post('/api/media/delete', { id }).then(() => toast('지웠습니다')) } })
   sheet(m.name, acts)
+}
+
+// 이름 바꾸기 — 화면 안 입력 칸(PC 안 창 Electron 은 prompt() 를 못 씀)
+function renameSheet(m) {
+  const el = $('#sheet')
+  el.innerHTML = `<div class="box"><h3>이름 바꾸기</h3><input id="rn" type="text" maxlength="120" value="${esc(m.name)}"><button class="primary" data-ok>저장</button><button data-no>취소</button></div>`
+  el.classList.remove('hidden')
+  const inp = $('#rn')
+  setTimeout(() => { inp.focus(); inp.select() }, 50)
+  const done = (save) => {
+    el.classList.add('hidden')
+    if (save && inp.value.trim() && inp.value.trim() !== m.name) post('/api/media/rename', { id: m.id, name: inp.value }).then(() => toast('이름을 바꿨습니다'))
+  }
+  inp.onkeydown = (e) => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false) }
+  el.onclick = (e) => {
+    if (e.target === el || e.target.closest('[data-no]')) done(false)
+    else if (e.target.closest('[data-ok]')) done(true)
+  }
 }
 
 // 올리기 — 한 번에 하나씩(와이파이가 느려도 하나라도 먼저 끝나게)
@@ -611,31 +703,45 @@ async function pump() {
   while (uploads.length) await upload(uploads.shift())
   uploading = false
 }
+// 못 올리는 파일 — 올리기 전에 먼저 걸러 직원이 기다리지 않게(서버 server.js whyNot 와 같은 말)
+const OK_EXT = /\.(jpe?g|png|webp|gif|avif|bmp|mp4|m4v|mov|webm|mkv)$/i
+function whyNot(name) {
+  if (/\.(heic|heif)$/i.test(name)) return '아이폰 HEIC 사진은 안 됩니다 — 아이폰 설정 → 카메라 → 포맷 → 「높은 호환성」으로 찍거나 jpg 로 바꿔 주세요'
+  const e = (/\.([a-z0-9]+)$/i.exec(name) || [])[1] || ''
+  if (/^(avi|wmv|flv|mpe?g|3gp|ts|mts|m2ts)$/i.test(e)) return `${e} 영상은 이 앱에서 안 나옵니다 — mp4(H.264)로 바꿔 주세요`
+  return OK_EXT.test(name) ? '' : '사진(jpg · png · webp · gif) · 영상(mp4 · mov · webm) 만 넣을 수 있습니다'
+}
 function upload(f) {
   return new Promise((resolve) => {
     const row = document.createElement('div')
     row.className = 'up'
-    row.innerHTML = `<span>${esc(f.name)} · ${fmtSize(f.size)}</span><div class="bar"><i></i></div>`
+    row.innerHTML = `<span></span><button class="x" title="지우기">✕</button><div class="bar"><i></i></div>`
+    row.querySelector('.x').onclick = () => row.remove()
     $('#ups').prepend(row)
-    if (/\.(heic|heif)$/i.test(f.name)) {
-      row.classList.add('err')
-      row.firstChild.textContent = `${f.name} — HEIC 사진은 안 됩니다. 아이폰 설정 → 카메라 → 포맷 → 「높은 호환성」으로 찍거나 jpg 로 바꿔 올려 주세요`
-      return resolve()
-    }
     const bar = row.querySelector('i')
     const label = row.querySelector('span')
-    T.upload(f, (r) => {
+    const fail = (msg) => { row.classList.add('err'); label.textContent = `${f.name} — ${msg}` }
+    label.textContent = `${f.name} · ${fmtSize(f.size)}`
+    const why = whyNot(f.name)
+    if (why) { fail(why); return resolve() }
+    const keepOn = T.remote ? ' · 다 올라갈 때까지 이 화면을 켜 두세요' : ''
+    T.upload(f, (r, phase) => {
       bar.style.width = Math.min(100, r * 100) + '%'
-      if (T.remote && r > 0.85) label.textContent = `${f.name} — 사이니지 PC 가 받는 중…`
+      if (phase === 'pc') label.textContent = `${f.name} — 다 올렸습니다. 사이니지 PC 가 받는 중…(이제 휴대폰을 꺼도 됩니다)`
+      else label.textContent = `${f.name} · ${fmtSize(Math.min(f.size, (T.remote ? r / 0.85 : r) * f.size))} / ${fmtSize(f.size)}${keepOn}`
     }).then((media) => {
       label.textContent = `${f.name} — 올렸습니다`
       bar.style.width = '100%'
       if (autoAdd) post('/api/screen/add', { screen: autoAdd, mediaIds: [media.id] }).catch(() => {})
       setTimeout(() => row.remove(), 4000)
     }, (e) => {
-      if (e.code === 401) showLogin()
-      row.classList.add('err')
-      label.textContent = `${f.name} — ${e.code === 408 ? '사이니지 PC 가 답이 없습니다' : e.message || '올리지 못했습니다'}`
+      if (e.code === 401) return showLogin()
+      if (T.remote && e.code === 408 && /받는 중/.test(label.textContent)) {
+        row.classList.add('wait')
+        label.textContent = `${f.name} — 사이니지 PC 가 아직 받는 중입니다. 다 받으면 보관함에 저절로 들어옵니다`
+        return
+      }
+      fail(e.code === 408 ? '사이니지 PC 가 답이 없습니다(꺼졌거나 인터넷 끊김)' : isNetErr(e) ? '연결이 끊겨 못 올렸습니다(와이파이 확인)' : e.message || '올리지 못했습니다')
     }).finally(resolve)
   })
 }
@@ -661,14 +767,14 @@ function renderScreen(s) {
     return `<div class="row ${isCur ? 'cur' : ''}" data-key="${it.key}">
       <div data-go="${it.key}" style="display:contents">${thumbHtml(m)}</div>
       <div class="t"><span class="nm">${isCur ? '<span class="now-tag">지금 ▶ </span>' : ''}${i + 1}. ${esc(m.name)}</span><span class="sub">${sub}${m.bad ? ` · <span style="color:var(--red)">안 나옴</span>` : ''}</span></div>
-      <div class="ctl"><button data-mv="-1" ${i === 0 ? 'disabled' : ''}>↑</button><button data-mv="1" ${i === cfg.list.length - 1 ? 'disabled' : ''}>↓</button><button data-rm class="danger">✕</button></div>
+      <div class="ctl"><button data-top title="맨 앞으로" ${i === 0 ? 'disabled' : ''}>⤒</button><button data-mv="-1" title="위로" ${i === 0 ? 'disabled' : ''}>↑</button><button data-mv="1" title="아래로" ${i === cfg.list.length - 1 ? 'disabled' : ''}>↓</button><button data-rm class="danger" title="목록에서 빼기">✕</button></div>
     </div>`
   }).join('')
   const outs = (st && st.outputs) || []
   const dispVal = cfg.display === null ? 'auto' : cfg.display === 'off' ? 'off' : String(cfg.display.id)
   el.innerHTML = `
     ${pinned ? `<div class="pinbar"><span>지금 「${esc(pinned.name)}」만 띄우는 중</span><button data-unpin>고정 풀기</button></div>` : ''}
-    <h2>${s} 화면 목록 · ${cfg.list.length}개 — 사진을 누르면 그것부터</h2>
+    <h2>${s} 화면 목록 · ${cfg.list.length}개 — 작은 그림을 누르면 그것부터 나옵니다</h2>
     ${cfg.list.length ? `<div class="rows">${rows}</div>` : `<div class="empty">목록이 비어 있습니다. 「사진 · 영상」 탭에서 <b>+${s}</b> 를 누르세요.</div>`}
     <div class="tools">
       <button data-tool="lib">＋ 보관함에서 넣기</button>
@@ -677,8 +783,8 @@ function renderScreen(s) {
       <button data-tool="clear" class="danger" ${cfg.list.length ? '' : 'disabled'}>목록 비우기</button>
     </div>
     <div class="set">
-      <div class="line"><span>사진 한 장 시간<small>사진마다 따로 정하려면 목록의 칸에</small></span>
-        <span class="stepper"><button data-sec-step="-1">−</button><b>${cfg.imageSec}초</b><button data-sec-step="1">＋</button></span></div>
+      ${!cfg.list.length || cfg.list.some((it) => (media.get(it.mediaId) || {}).type === 'image') ? `<div class="line"><span>사진 한 장 시간<small>사진마다 따로 정하려면 목록의 칸에 · 영상은 끝까지</small></span>
+        <span class="stepper"><button data-sec-step="-1">−</button><b>${cfg.imageSec}초</b><button data-sec-step="1">＋</button></span></div>` : ''}
       <div class="line"><span>보이는 방식</span>${seg('fit', [['contain', '다 보이게'], ['cover', '꽉 채우기(가장자리 잘림)']], cfg.fit)}</div>
       <div class="line"><span>넘길 때</span>${seg('transition', [['fade', '부드럽게'], ['cut', '바로']], cfg.transition)}</div>
       <div class="line"><span>순서</span>${seg('shuffle', [[false, '차례대로'], [true, '섞어서']], cfg.shuffle)}</div>
@@ -687,7 +793,7 @@ function renderScreen(s) {
       <div class="line"><span>소리 나갈 곳<small>모니터 스피커(HDMI)를 고르면 그 모니터에서</small></span><select data-sink><option value="">윈도우 기본 장치</option>${outs.filter((o) => o.id && o.id !== 'default').map((o) => `<option value="${esc(o.id)}" ${o.id === cfg.sinkId ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></div>` : ''}
       <div class="line"><span>화면 돌리기<small>모니터를 세로로 세웠는데 윈도우 설정을 못 바꿀 때</small></span>${seg('rotate', [[0, '그대로'], [90, '90°'], [270, '270°'], [180, '180°']], cfg.rotate)}</div>
       <div class="line"><span>어느 모니터에<small>${esc(monitorOf(s))}</small></span><select data-disp>
-        <option value="auto" ${dispVal === 'auto' ? 'selected' : ''}>알아서(왼쪽부터 A · B)</option>
+        <option value="auto" ${dispVal === 'auto' ? 'selected' : ''}>알아서(사이니지 왼쪽부터 A · B)</option>
         ${S.displays.map((d) => `<option value="${d.id}" ${dispVal === String(d.id) ? 'selected' : ''}>모니터 ${d.index} · ${d.w}×${d.h}${d.primary ? ' · 주 모니터' : ''}${d.label ? ' · ' + esc(d.label) : ''}</option>`).join('')}
         <option value="off" ${dispVal === 'off' ? 'selected' : ''}>안 씀(끄기)</option></select></div>
     </div>`
@@ -724,7 +830,16 @@ for (const s of ['A', 'B']) {
       ;[list[i], list[j]] = [list[j], list[i]]
       return patch(s, { list })
     }
-    if (t.closest('[data-rm]')) return patch(s, { list: cfg.list.filter((x) => x.key !== key) })
+    if (t.closest('[data-top]')) {
+      const list = cfg.list.slice()
+      list.unshift(...list.splice(i, 1))
+      return patch(s, { list }).then(() => toast('맨 앞으로 옮겼습니다'))
+    }
+    if (t.closest('[data-rm]')) {
+      const before = cfg.list.slice()
+      const m = mediaById().get(cfg.list[i].mediaId)
+      return patch(s, { list: cfg.list.filter((x) => x.key !== key) }).then(() => toastAction(`「${m ? m.name : ''}」을(를) ${s} 목록에서 뺐습니다`, '되돌리기', () => patch(s, { list: before })))
+    }
     if (t.closest('.thumb') || t.closest('.nm')) {
       if (cfg.pinned) return toast('지금은 고정 중입니다 — 위 「고정 풀기」를 먼저')
       if (cfg.mode !== 'play') patch(s, { mode: 'play' })
@@ -744,7 +859,10 @@ for (const s of ['A', 'B']) {
     if (t.dataset.disp !== undefined) {
       const v = t.value
       const d = S.displays.find((x) => String(x.id) === v)
-      return patch(s, { display: v === 'auto' ? null : v === 'off' ? 'off' : { id: d.id, label: `모니터 ${d.index}` } }).then(() => toast('모니터를 바꿨습니다 — 화면 번호로 확인하세요'))
+      return patch(s, { display: v === 'auto' ? null : v === 'off' ? 'off' : { id: d.id, label: `모니터 ${d.index}` } }).then((r) => {
+        toast(r && r.swapped ? `${s} · ${r.swapped} 화면 자리를 맞바꿨습니다 — 화면 번호로 확인하세요` : '모니터를 바꿨습니다 — 화면 번호로 확인하세요', 3500)
+        cmd('both', 'identify').catch(() => {})
+      })
     }
   })
 }
@@ -754,16 +872,29 @@ function renderSet() {
   const urls = S.info.urls || []
   const rm = S.info.remote || {}
   const link = rm.page ? `${rm.page.replace(/\/$/, '')}/#${rm.code}` : ''
-  const rState = !rm.page ? '이 설치본에는 원격 기능이 없습니다' : !rm.on ? '꺼짐' : rm.connected ? `켜짐 · 인터넷 연결됨${rm.remotes ? ` · 지금 ${rm.remotes}명 원격 접속 중` : ''}` : `켜짐 · ${rm.error || '인터넷 연결 기다리는 중'}`
+  const others = T.remote ? Math.max(0, (rm.remotes || 0) - 1) : rm.remotes || 0
+  const rState = !rm.page ? '이 설치본에는 원격 기능이 없습니다' : !rm.on ? '꺼짐' : rm.connected ? `켜짐 · 인터넷 연결됨${others ? ` · 지금 ${T.remote ? '나 말고 ' : ''}${others}명 원격 접속 중` : ''}` : `켜짐 · ${rm.error || '인터넷 연결 기다리는 중'}`
+  // 관리자 창은 손님이 보는 사이니지 위에 뜬다 — 원격 코드 · QR 은 「보기」를 눌러야 10초만
+  const showCode = !ADMIN || Date.now() < (S.codeUntil || 0)
+  const codeHtml = showCode
+    ? `<div style="font:800 28px/1.4 Consolas,monospace;letter-spacing:.08em;color:var(--gold)">${esc(rm.code || '')}</div>`
+    : `<div style="font:800 28px/1.4 Consolas,monospace;letter-spacing:.08em;color:#5b6070">••••-••••</div><div class="tools" style="margin-top:4px"><button data-x="showCode">원격 코드 · QR 보기(10초)</button></div>`
   const remoteBox = `
     <h2>다른 와이파이 · LTE 에서(원격)</h2>
-    <div class="set"><div class="line"><div class="qrbox">${link && !T.remote ? `<img src="/qr.svg?t=${encodeURIComponent(link)}" alt="">` : ''}
+    <div class="set"><div class="line"><div class="qrbox">${link && !T.remote && showCode ? `<img src="/qr.svg?t=${encodeURIComponent(link)}" alt="">` : ''}
       <div><div class="url">${esc(rm.page || '')}</div>
-      <div style="font:800 28px/1.4 Consolas,monospace;letter-spacing:.08em;color:var(--gold)">${esc(rm.code || '')}</div>
-      <p class="hint">상태: <b>${esc(rState)}</b><br>어느 인터넷에서든 위 주소를 열고 이 <b>원격 코드</b>를 넣습니다(QR 을 찍으면 코드까지 들어갑니다). 코드를 아는 사람은 누구나 다룰 수 있으니 필요한 사람에게만 알려 주세요.</p>
+      ${codeHtml}
+      <p class="hint">상태: <b>${esc(rState)}</b><br>어느 인터넷에서든 위 주소를 열고 이 <b>원격 코드</b>를 넣습니다${T.remote ? '' : '(QR 을 찍으면 코드까지 들어갑니다)'}. 코드를 아는 사람은 누구나 다룰 수 있으니 필요한 사람에게만 알려 주세요.${ADMIN ? ' 이 창은 손님이 보는 화면 위에 떠 있으니 코드는 손님이 없을 때만 보세요.' : ''}</p>
       ${T.remote ? '<p class="hint">원격 코드 새로 만들기 · 끄기는 사이니지 PC 나 같은 와이파이에서 합니다.</p><div class="tools"><button data-x="logout">다른 코드로 들어가기</button></div>'
         : rm.page ? `<div class="tools"><button data-x="newCode">코드 새로 만들기(예전 코드는 못 씀)</button><button data-x="remoteOn">${rm.on ? '원격 끄기' : '원격 켜기'}</button></div>` : ''}
       </div></div></div></div>`
+  const pinBox = T.remote
+    ? `<div class="set"><div class="line"><span>들어가는 번호는 현장(사이니지 PC · 같은 와이파이)에서 바꿉니다<small>원격에서 바꾸면 현장 휴대폰이 모두 잠길 수 있어 막아 두었습니다</small></span></div></div>`
+    : `<div class="set">
+      ${PC ? `<div class="line"><span>지금 번호<small>사이니지 PC 안에서만 보입니다</small></span><span><b id="curPin" style="font:700 20px Consolas,monospace;letter-spacing:.2em">••••</b> <button data-x="showPin">보기</button></span></div>` : ''}
+      <div class="line"><span>새 번호(숫자 4~8자리)<small>바꾸면 다른 휴대폰은 새 번호로 다시 들어옵니다</small></span>
+        <span style="display:flex;gap:6px;flex-wrap:wrap"><input type="password" inputmode="numeric" maxlength="8" id="newPin" placeholder="새 번호" style="width:120px"><input type="password" inputmode="numeric" maxlength="8" id="newPin2" placeholder="한 번 더" style="width:120px"> <button data-x="pin">바꾸기</button></span></div></div>
+      <p class="hint">번호를 잊으면: 사이니지 PC 에 키보드를 꽂고 <b>Ctrl+Shift+F11</b>(또는 작업 표시줄 트레이 아이콘 → 제어판 열기) → 「설정」 탭 「지금 번호 · 보기」.</p>`
   $('#tab-set').innerHTML = (T.remote ? remoteBox : '') + `
     <h2>같은 와이파이에서</h2>
     <div class="set"><div class="line"><div class="qrbox">${urls[0] && !T.remote ? `<img src="/qr.svg?t=${encodeURIComponent(urls[0])}" alt="">` : ''}
@@ -772,11 +903,10 @@ function renderSet() {
     <h2>모니터</h2>
     <div class="set"><div class="line" style="display:block">
       <div class="mons">${S.displays.map((d) => `<div class="mon">모니터 ${d.index} · ${d.w}×${d.h}${d.primary ? ' · 주 모니터' : ''}${d.label ? ' · ' + esc(d.label) : ''} — <b>${(d.usedBy || []).join(' · ') || '안 씀'}</b></div>`).join('') || '<div class="mon">모니터를 못 찾았습니다</div>'}</div>
-      <div class="tools"><button data-x="ident">두 화면에 번호 보이기(10초)</button><button data-x="reload">두 화면 새로 고침</button></div>
-      <p class="hint">A · B 가 바뀌어 보이면 「A 화면」 · 「B 화면」 탭 아래 「어느 모니터에」에서 고릅니다.</p></div></div>
+      <div class="tools"><button data-x="ident">두 화면에 번호 보이기(10초)</button><button data-x="swap">A · B 자리 바꾸기</button><button data-x="reload">두 화면 새로 고침</button></div>
+      <p class="hint">A · B 가 반대로 나오면 「A · B 자리 바꾸기」를 누릅니다. 모니터를 하나씩 정하려면 「A 화면」 · 「B 화면」 탭 아래 「어느 모니터에」(같은 모니터를 고르면 두 화면 자리를 맞바꿉니다).</p></div></div>
     <h2>들어가는 번호</h2>
-    <div class="set"><div class="line"><span>새 번호(숫자 4~8자리)<small>바꾸면 다른 휴대폰은 새 번호로 다시 들어옵니다</small></span>
-      <span><input type="password" inputmode="numeric" maxlength="8" id="newPin" style="width:130px"> <button data-x="pin">바꾸기</button></span></div></div>
+    ${pinBox}
     <p class="hint">앱 버전 · 업데이트 · 다시 시작 · 끄기는 「앱」 탭에 있습니다.</p>`
 }
 
@@ -789,13 +919,16 @@ const UPD_TEXT = {
   downloading: ['new', '새 버전 받는 중…'],
   installing: ['new', '새 버전 까는 중…'],
   restarting: ['ok', '다 깔았습니다 — 다시 켜는 중(10초쯤 화면이 꺼졌다 켜집니다)'],
-  error: ['err', '업데이트 못 함'],
+  error: ['err', '지금은 업데이트를 못 받았습니다'],
 }
+const hhmm = (t) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
 function renderApp() {
   const u = S.info.update || { state: 'idle' }
   const [cls, text] = UPD_TEXT[u.state] || ['', u.state]
   const busy = ['checking', 'downloading', 'installing', 'restarting'].includes(u.state)
-  const when = u.checkedAt ? new Date(u.checkedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + ' 확인' : ''
+  const avail = u.state === 'available'
+  const when = u.checkedAt ? hhmm(u.checkedAt) + ' 확인' : ''
+  const done = u.justUpdated ? `<small><b class="ok">${esc(u.justUpdated.from)} → ${esc(u.justUpdated.to)} 로 업데이트했습니다(${hhmm(u.justUpdated.at)})</b></small>` : ''
   const counts = ['A', 'B'].map((s) => {
     const sc = S.state.screens[s]
     return `${s} 화면 ${sc.pinned ? '한 개 고정' : sc.list.length + '개'}${sc.mode === 'pause' ? ' · 멈춤' : sc.mode === 'black' ? ' · 검은 화면' : ''}`
@@ -803,15 +936,17 @@ function renderApp() {
   $('#tab-app').innerHTML = `
     <h2>버전 · 업데이트</h2>
     <div class="set"><div class="line"><span class="upd">ACSCENT 사이니지 <b>${esc(S.info.version)}</b>${u.latest && u.latest !== S.info.version ? ` → 최신 <b class="new">${esc(u.latest)}</b>` : ''}
-      <small><b class="${cls}">${esc(text)}</b>${u.state === 'error' && u.error ? ' — ' + esc(u.error) : ''}${when ? ' · ' + when : ''}</small>
-      <small>${u.auto === false ? '자동 업데이트 꺼짐(config.json)' : '자동 업데이트: 앱을 켤 때 · 새벽 3~5시에 새 버전이 있으면 스스로 깝니다'}</small></span>
-      <span class="tools" style="margin:0"><button data-a="check" ${busy ? 'disabled' : ''}>확인만</button><button class="primary" data-a="update" ${busy ? 'disabled' : ''}>최신 버전으로 업데이트</button></span></div></div>
+      ${done}
+      <small><b class="${cls}">${esc(text)}</b>${u.state === 'error' && u.error ? ' — ' + esc(u.error) + ' · 화면은 그대로 돕니다. 인터넷을 확인하고 다시 해 보세요' : ''}${when ? ' · ' + when : ''}</small>
+      <small>${u.auto === false ? '자동 업데이트 꺼짐(config.json)' : '자동 업데이트: 새벽 3~5시에 새 버전이 있으면 스스로 깝니다(행사 시간에는 안 깝니다)'}</small></span>
+      <span class="tools" style="margin:0"><button data-a="check" ${busy ? 'disabled' : ''}>새 버전 있는지 보기</button><button class="${avail ? 'primary' : ''}" data-a="update" ${busy ? 'disabled' : ''}>최신 버전으로 업데이트</button></span></div></div>
     <h2>화면</h2>
     <div class="set"><div class="line"><span>지금 목록<small>${esc(counts)} · 보관함 ${S.state.media.length}개</small></span>
       <span class="tools" style="margin:0"><button data-a="tabA">A 목록</button><button data-a="tabB">B 목록</button><button data-a="tabLib">사진 · 영상</button></span></div></div>
     <div class="bigbtns">
       <button data-a="ident">화면 번호 보이기<small>두 모니터에 A · B 를 10초</small></button>
-      <button data-a="place">창 자리 다시 잡기<small>화면이 엉뚱한 모니터에 있거나 빠졌을 때</small></button>
+      <button data-a="swap">A · B 자리 바꾸기<small>A · B 가 반대로 나올 때</small></button>
+      <button data-a="place">화면 다시 맞추기<small>사이니지가 안 나오거나, 반쯤 보이거나, 엉뚱한 모니터에 있을 때</small></button>
       <button data-a="reload">두 화면 새로 고침<small>목록은 그대로, 처음부터 다시 재생</small></button>
       <button data-a="restart">앱 다시 시작<small>10초쯤 화면이 꺼졌다 켜집니다</small></button>
       ${PC ? '<button data-a="quit" class="danger">앱 끄기<small>다시 켜려면 바탕화면 「ACSCENT 사이니지」</small></button>' : ''}
@@ -819,6 +954,7 @@ function renderApp() {
     ${PC ? '' : '<p class="hint">앱 끄기는 사이니지 PC 에서만 합니다 — 화면 오른쪽 아래를 2초 누르면 관리자 창이 열립니다(번호 필요). 휴대폰 · 원격으로 끄면 다시 켤 수 없어서 막아 두었습니다.</p>'}
     <p class="hint">관리자 창: 사이니지 화면 <b>오른쪽 아래 모서리를 마우스 · 손가락으로 2초</b> 누르고 → 번호. 그 모니터 위에 열리고, 3분 동안 손대지 않으면 저절로 닫힙니다.</p>`
 }
+const swapAB = () => post('/api/screen/swap').then(() => { toast('A · B 자리를 바꿨습니다 — 화면 번호로 확인하세요', 3500); cmd('both', 'identify').catch(() => {}) })
 $('#tab-app').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-a]')
   if (!b) return
@@ -827,13 +963,19 @@ $('#tab-app').addEventListener('click', async (e) => {
   if (a === 'tabB') return selectTab('B')
   if (a === 'tabLib') return selectTab('lib')
   if (a === 'ident') return cmd('both', 'identify').then(() => toast('두 화면에 A · B 가 10초 보입니다'))
+  if (a === 'swap') return swapAB()
   if (a === 'reload') return cmd('both', 'reload')
-  if (a === 'place') return post('/api/app/place').then(() => toast('창 자리를 다시 잡습니다'))
+  if (a === 'place') return post('/api/app/place').then(() => toast('두 화면을 다시 맞춥니다(잠깐 깜빡일 수 있어요)'))
   if (a === 'check') return post('/api/app/check').then((r) => toast(r.state === 'available' ? `새 버전 ${r.latest} 이 있습니다` : '최신 버전입니다')).catch(() => {})
   if (a === 'update') {
+    // 먼저 확인만 — 새 버전이 있을 때만 「화면이 꺼집니다」를 묻고 깐다
+    const c = await post('/api/app/check').catch(() => null)
+    if (!c) return
+    if (c.state !== 'available') return toast(`이미 최신 버전(${S.info.version})입니다`)
+    if (!confirm(`새 버전 ${c.latest} 이 있습니다.\n지금 깔면 두 사이니지 화면이 10초쯤 꺼졌다 켜집니다${ADMIN ? '(이 관리자 창도 닫힙니다)' : ''}.\n손님이 적을 때 하세요. 지금 할까요?`)) return
     const r = await post('/api/app/update').catch(() => null)
     if (!r) return
-    toast(r.upToDate ? `이미 최신 버전(${r.version})입니다` : `새 버전 ${r.version} 을 받아 깝니다 — 끝나면 앱이 다시 켜집니다`, 4000)
+    toast(r.upToDate ? `이미 최신 버전(${r.version})입니다` : `새 버전 ${r.version} 을 받아 깝니다 — 곧 두 화면이 10초쯤 꺼졌다 켜집니다`, 5000)
     return
   }
   if (a === 'restart' && confirm('사이니지 앱을 다시 시작할까요? (10초쯤 화면이 꺼졌다 켜집니다)')) return post('/api/restart').then(() => toast('다시 시작합니다…'))
@@ -844,15 +986,28 @@ $('#tab-set').addEventListener('click', (e) => {
   if (!b) return
   const x = b.dataset.x
   if (x === 'ident') cmd('both', 'identify').then(() => toast('두 화면에 A · B 가 10초 보입니다'))
+  if (x === 'swap') swapAB()
   if (x === 'reload') cmd('both', 'reload')
+  if (x === 'showCode') {
+    S.codeUntil = Date.now() + 10000
+    renderSet()
+    setTimeout(() => { if (S.tab === 'set') renderTab() }, 10100)
+  }
+  if (x === 'showPin') post('/api/pin/show').then((r) => { $('#curPin').textContent = r.pin; setTimeout(() => { const el = $('#curPin'); if (el) el.textContent = '••••' }, 10000) })
   if (x === 'pin') {
     const v = $('#newPin').value
     if (!/^\d{4,8}$/.test(v)) return toast('숫자 4~8자리로 넣어 주세요')
-    post('/api/pin', { pin: v }).then(() => { $('#newPin').value = ''; toast('번호를 바꿨습니다') })
+    if (v !== $('#newPin2').value) return toast('두 번 넣은 번호가 다릅니다 — 다시 넣어 주세요')
+    post('/api/pin', { pin: v }).then(() => { $('#newPin').value = ''; $('#newPin2').value = ''; toast(`번호를 ${v} 로 바꿨습니다 — 잊지 않게 적어 두세요`, 6000) })
   }
   if (x === 'logout') T.logout()
   if (x === 'newCode' && confirm('원격 코드를 새로 만들까요? 지금 원격으로 들어와 있는 사람은 새 코드로 다시 들어와야 합니다.')) post('/api/remote', { newCode: true }).then(() => toast('새 코드를 만들었습니다'))
-  if (x === 'remoteOn') post('/api/remote', { on: !(S.info.remote && S.info.remote.on) })
+  if (x === 'remoteOn') {
+    const on = S.info.remote && S.info.remote.on
+    const n = (S.info.remote && S.info.remote.remotes) || 0
+    if (on && !confirm(`원격을 끌까요?${n ? `\n지금 원격으로 들어와 있는 ${n}명이 끊깁니다.` : ''}\n다시 켜기는 사이니지 PC 나 같은 와이파이에서만 됩니다.`)) return
+    post('/api/remote', { on: !on }).then(() => toast(on ? '원격을 껐습니다' : '원격을 켰습니다'))
+  }
 })
 
 connect()
