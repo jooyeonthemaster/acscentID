@@ -119,9 +119,17 @@ export function JimffTouch({ demo }: { demo: boolean }) {
   useEffect(() => { if (view === 'saju') say('t-saju'); else if (view === 'face') say('t-face') }, [view])
   const readyOpen = Boolean(next) && stage?.phase === 'idle'
   const nextId = next?.id ?? null
+  // 무대가 앞 팀에게 「내려와 주세요」를 말하는 중이면 그 뒤에(두 창 목소리가 겹치지 않게)
+  const quietRef = useRef(0)
+  const quiet = stage?.quiet ?? 0
+  useEffect(() => { quietRef.current = quiet }, [quiet]) // 아래 목소리 효과보다 먼저(같은 커밋에서 선언 순서대로 돈다)
   useEffect(() => {
     if (!nextId) return
-    say(readyOpen ? 't-go' : 't-wait')
+    const line = readyOpen ? 't-go' : 't-wait'
+    const delay = quietRef.current - Date.now()
+    if (delay <= 0) { say(line); return }
+    const t = window.setTimeout(() => say(line), delay + 300)
+    return () => window.clearTimeout(t)
   }, [nextId, readyOpen])
   // 무대가 받았다고 할 때까지 0.5초마다 다시 보낸다(무대 창이 막 새로 열렸을 때)
   useEffect(() => {

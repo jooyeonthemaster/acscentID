@@ -15,11 +15,16 @@ export type JimffVoice =
   | 's-press' | 's-pick-first' | 's-start' | 's-read-saju' | 's-read-face' | 's-next'
   | 'p-v' | 'p-heart' | 'p-cheek' | 'p-free'
   | 's-done' | 's-reading' | 's-again' | 's-result' | 's-result-read'
+  // 2026-12-20 지금 흐름에 맞춘 말 — 다 찍으면 내려가기(인화 받는 곳에 따라 둘) · 부스에서 인화할 때 결과 · 첫 컷 포즈(「다음」이 아니라 「첫」)
+  | 's-leave' | 's-leave-booth' | 's-result-booth' | 's-result-read-booth'
+  | 'p1-v' | 'p1-heart' | 'p1-cheek' | 'p1-free' | 's-first'
 
 const VOICE_DIR = '/assets/booth-programs/jimff/voice/'
 /** 기본 포즈 이름 → 그 포즈를 부르는 목소리. 운영자가 바꾼 포즈는 「다음 포즈로 바꿔 주세요」 */
 const POSE_VOICE: Record<string, JimffVoice> = { 브이: 'p-v', 손하트: 'p-heart', 볼하트: 'p-cheek', '자유 포즈': 'p-free' }
-export const poseVoice = (pose: string): JimffVoice => POSE_VOICE[pose.trim()] ?? 's-next'
+const FIRST_VOICE: Record<string, JimffVoice> = { 브이: 'p1-v', 손하트: 'p1-heart', 볼하트: 'p1-cheek', '자유 포즈': 'p1-free' }
+/** first: 첫 컷 — 「첫 포즈는 브이!」(운영자가 바꾼 포즈면 「첫 포즈를 잡아 주세요!」) */
+export const poseVoice = (pose: string, first = false): JimffVoice => (first ? FIRST_VOICE[pose.trim()] ?? 's-first' : POSE_VOICE[pose.trim()] ?? 's-next')
 
 let player: HTMLAudioElement | null = null
 let speakingUntil = 0

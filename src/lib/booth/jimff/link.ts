@@ -40,6 +40,8 @@ export interface StageBeat {
   /** 다음 팀(예약) */
   next: { id: string; program: JimffProgram } | null
   programs: JimffProgram[]
+  /** 무대가 말하는 중 — 이때(Date.now)까지 터치 화면은 목소리를 미룬다(앞 팀 「내려와 주세요」 · 2026-12-20). 옛 무대 화면은 없음 */
+  quiet?: number
 }
 /** operator: 터치 화면 오른쪽 끝 길게 누르기 → 무대의 운영자 화면을 터치 모니터에(2026-12-18) */
 export type StageCommand = 'idle' | 'reprint' | 'operator'

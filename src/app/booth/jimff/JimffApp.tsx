@@ -35,7 +35,7 @@ import { BoothAdminDialog } from '../BoothAdminDialog'
 import { loadJimffFonts, photoSlot, renderJimffPrint } from './jimff-print'
 import { useStageCamera, type StageCamera } from './use-stage-camera'
 import { FlapBoard, FlapTile, LOGO_ROWS, RedFilm } from './Flap'
-import { faceCloseUp, findFaces, keepFaces, preloadFaceKeep, readShotFaces } from './jimff-face'
+import { bgTurn, faceCloseUp, findFaces, heldMs, holdBackground, keepFaces, pickGuests, preloadFaceKeep, readShotFaces } from './jimff-face'
 import { JimffOperator, type JimffJob } from './JimffOperator'
 import { cropFace, makeFaceReading, makeReadingPortrait, makeSajuReading, readFace, type FaceRead, type PillarCell, type ReadingPortrait, type ReadingResult } from './jimff-reading'
 import type { ChartGeometry } from '../programs/face-chart'
@@ -164,6 +164,8 @@ const RESULT_GUARD_MS = 15_000
 /** 「내려와 주세요」 화면 시간 · 다음 팀 리모컨을 받기 전 멈춤 */
 const LEAVE_MS = 9_000
 const LEAVE_GUARD_MS = 2_500
+/** 「내려와 주세요 · 어디서 받는지」 목소리 길이(7.2~7.4초) + 여유 — 터치 화면이 다음 팀 안내를 이 뒤로 */
+const LEAVE_VOICE_MS = 7_600
 /** 터치 화면에서 연 운영자 화면 — 이만큼 손대지 않으면 닫고 두 창을 제자리로(점검 S-1) */
 const OPERATOR_TOUCH_IDLE_MS = 60_000
 /** 무대 위 키 안내 — 손님 손에는 리모컨뿐이다(키 이름은 운영자 화면에만, 점검 G-3) */
@@ -224,12 +226,18 @@ function missNote(made: number, total: number): string | null {
   return `${total - made}컷은 AI 의상 없이 찍은 사진 그대로 넣었어요`
 }
 
+/** 무대에서 찍느라 멈춘 시간은 빼고 ms 만큼 기다린다(내려보낸 팀의 뒤 작업) */
+async function activeWait(ms: number): Promise<void> {
+  const t0 = performance.now(), h0 = heldMs()
+  while (performance.now() - t0 - (heldMs() - h0) < ms) await wait(200)
+}
+
 async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model: JimffAiModel, demo: boolean): Promise<{ pics: HTMLCanvasElement[]; award: Award; made: number; error: string | null }> {
   const band = SEASONS[season].band
   try {
     // 찍은 얼굴은 AI 를 기다리는 동안 읽어 둔다
     //   한 컷 읽을 때마다 화면에 차례를 넘긴다(한꺼번에 읽으면 그동안 화면이 멈춘다). 빠른 찾기(얼굴 확대 참고 사진용)를 네 컷 먼저, 잘게 찾기(검사용)는 그 뒤
-    const started = performance.now()
+    const started = performance.now(), held0 = heldMs()
     let turn: Promise<unknown> = wait(400)
     const quick = shots.map((shot) => {
       const read = turn.then(() => wait(60)).then(() => findFaces(shot)).catch(() => null)
@@ -242,10 +250,12 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
       return read
     })
     // 얼굴 확대 참고 사진(컷마다) — 빠른 찾기가 끝날 때까지(최대 8초) 기다렸다 같이 보낸다. 늦으면 없이 보낸다
-    const found = await Promise.race([Promise.all(quick), wait(8000).then(() => null)])
-    const closeUps = shots.map((shot, i) => (found?.[i]?.length ? faceCloseUp(shot, found[i]!) : null))
+    const found = await Promise.race([Promise.all(quick), activeWait(8000).then(() => null)])
+    // 손님 무리 얼굴만(뒤로 지나가는 사람까지 넣으면 확대 사진이 넓어지고 남의 얼굴이 들어간다)
+    const closeUps = shots.map((shot, i) => (found?.[i]?.length ? faceCloseUp(shot, pickGuests(found[i]!)) : null))
     console.log(`[jimff-face] 얼굴 참고 ${closeUps.filter(Boolean).length}/${shots.length}컷 ${Math.round(performance.now() - started)}ms`)
     // 얼굴이 하나도 없는 컷은 AI 를 부르지 않는다 — 결과는 어차피 원본이고 비용만 나간다(4차 점검 A-6). 잘게 찾기까지 끝나 0명이 확실할 때만
+    // 이것은 벽시계로 — 다음 팀이 찍는 동안 잘게 찾기가 멈춰도 AI 요청은 바로 나간다
     const settled = await Promise.race([Promise.all(reads), wait(1500).then(() => null)])
     const send = shots.map((_, i) => i).filter((i) => !(settled?.[i] && settled[i]!.faces.length === 0))
     if (!send.length) return { pics: shots, award: { ...fallbackAward(), band, ai: false }, made: 0, error: '찍은 사진에서 얼굴을 찾지 못해 AI 없이 넣었어요.' }
@@ -257,9 +267,10 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
       const again: number[] = []
       for (const [k, i] of order.entries()) {
         const src = images?.[k]
+        await bgTurn()
         const pic = src ? await toCanvas(src).catch(() => null) : null
         if (!pic) continue
-        await wait(30)
+        await bgTurn()
         const kept = await keepFaces(shots[i], pic, reads[i])
         console.log(`[jimff-face] ${i + 1}컷`, kept.ok ? '통과' : kept.why, kept.faces.map((f) => `${f.before.toFixed(2)}→${f.after.toFixed(2)}`).join(' '))
         if (kept.ok) pics[i] = kept.image
@@ -268,7 +279,7 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
       return again
     }
     const again = await take(data.images, send)
-    const left = AI_TOTAL_MS - (performance.now() - started)
+    const left = AI_TOTAL_MS - (performance.now() - started - (heldMs() - held0))
     if (again.length && left >= AI_RETRY_MIN_MS) {
       try { await take((await requestDress(again.map((i) => shots[i]), season, 'mid', demo, again.map((i) => closeUps[i] ?? null), left)).images, again) } catch (cause) { console.warn('[jimff] 다시 만들기 실패:', cause) }
     } else if (again.length) console.warn(`[jimff] 다시 만들 시간이 모자라 원본으로(${Math.round(left / 1000)}초 남음)`)
@@ -364,6 +375,8 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
   /** 「내려와 주세요」를 띄운 때 · 뒤에서 만드는 중인 레드카펫 수(앱이 이때는 업데이트하지 않는다) · 마지막으로 시작한 결과 번호(뒤 작업이 다음 손님 결과를 덮지 않게) */
   const [leaveAt, setLeaveAt] = useState(0)
   const [bgJobs, setBgJobs] = useState(0)
+  /** 무대가 「내려와 주세요」를 말하는 동안(Date.now) — 터치 화면이 다음 팀 안내를 그 뒤로 미룬다(두 창 목소리가 겹치지 않게) */
+  const [quietUntil, setQuietUntil] = useState(0)
   const latestJobRef = useRef(0)
   const [job, setJob] = useState<JimffJob | null>(null)
   /** 데스크 PC 로 보낸 것 · 받은 번호 — 부스 앱 안(own)이나 주소에 desk 가 있을 때만(브라우저 시험) */
@@ -435,6 +448,9 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
   const lastRef = useRef<JimffTicket | null>(null)
   const reviewHoldRef = useRef(0)
   const now = useTicker(phase !== 'idle')
+  // 무대에서 찍는 동안은 내려보낸 팀의 얼굴 검사 · 인화본 그리기를 멈춘다(카메라 화면 · 초읽기 · 셔터가 밀리지 않게) — 끝나면 이어서
+  const onStage = phase === 'shoot' || phase === 'review'
+  useEffect(() => { holdBackground(onStage); return () => holdBackground(false) }, [onStage])
 
   const screenSettings = useScreenBackgrounds('booth')
   const { baseSettings, synced } = screenSettings
@@ -508,11 +524,11 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
   const beat = useCallback(() => {
     if (benchedRef.current) return
     linkRef.current?.send({
-      t: 'stage', from: me.id, since: me.since, phase: stagePhase, programs: settings.programs,
+      t: 'stage', from: me.id, since: me.since, phase: stagePhase, programs: settings.programs, quiet: phase === 'leave' ? quietUntil : 0,
       current: currentId && currentProgram ? { id: currentId, program: currentProgram } : null,
       next: next ? { id: next.id, program: next.program } : null,
     })
-  }, [me, stagePhase, settings.programs, currentId, currentProgram, next])
+  }, [me, stagePhase, settings.programs, currentId, currentProgram, next, phase, quietUntil])
   const beatRef = useRef(beat)
   const reprintRef = useRef<() => void>(() => undefined)
   useEffect(() => { stateRef.current = { next, programs: settings.programs }; beatRef.current = beat; beat() }, [beat, next, settings.programs])
@@ -594,7 +610,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     setShoot({ index: 0, span, endsAt: performance.now() + span, paused: null, capturing: false })
     setPhase('shoot')
     say(ticket?.program === 'face' ? 's-read-face' : ticket?.program === 'saju' ? 's-read-saju' : 's-start')
-    if (!ticket || ticket.program === 'photo') sayAfter(poseVoice(poseAt(run.poses, 0)), performance.now() + span)
+    if (!ticket || ticket.program === 'photo') sayAfter(poseVoice(poseAt(run.poses, 0), true), performance.now() + span)
     if (!demo && !retake) countBoothStat('start')
   }, [camera.state, camera.error, demo, goIdle])
 
@@ -615,7 +631,9 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
       setPhase('result'); setResultAt(performance.now()); setShoot(null); setReview(null)
       setMaking(run.ai ? performance.now() : 0)
     }
-    say('s-done')
+    // 내려보내면 「무대에서 내려와 주세요 · 어디서 받는지」, 무대에서 기다리면 「만들고 있어요 · 잠시만」
+    if (leave) { say(run.printAt === 'desk' ? 's-leave' : 's-leave-booth'); setQuietUntil(Date.now() + LEAVE_VOICE_MS) }
+    else say('s-done')
     setDraft(null)
     setReveal(null)
     /** 이 손님 화면이 아직 떠 있나 — 내려보낸 손님은 늘 아니다 */
@@ -639,12 +657,14 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     // 결과 연출 — 만든 컷들이 갤러리처럼 지나간다(AI 를 껐어도 찍은 컷으로). 결과 화면의 남은 시간은 연출이 끝난 뒤부터
     if (shown()) { setMaking(0); setDraft(null); setReveal(pics.map((p) => shrink(p, REVEAL_W))) }
     await loadJimffFonts()
+    if (leave) await bgTurn() // 인화본 그리기도 무대 촬영이 끝난 뒤에
     const plain = renderJimffPrint({ frame, shots: pics, at, award }).toDataURL('image/jpeg', 0.92)
     const base: JimffJob = { id, label, program: 'photo', copies: run.copies, preview: plain, sheet: null, qr: null, url: null, print: 'preparing', error: aiNote, shotId: null }
     // 내려보낸 손님 것이 뒤에 끝났을 때 — 그새 다음 손님이 시작했으면 운영자 화면의 「마지막 손님」을 덮지 않는다
     if (latestJobRef.current === id) setJob(base)
     let link: Awaited<ReturnType<typeof uploadPhone>> | null = null
     try { link = await withTimeout(uploadPhone(plain, demo), UPLOAD_WAIT_MS) } catch (cause) { console.error('[jimff] 폰 저장 주소 실패 — QR 없이 인화:', cause) }
+    if (leave) await bgTurn()
     const sheet = link ? renderJimffPrint({ frame, shots: pics, at, award }, makeStripQr(link.url)).toDataURL('image/jpeg', 0.93) : plain
     setJob((j) => (j?.id === id ? { ...j, sheet, preview: sheet, qr: link?.qr ?? null, url: link?.url ?? null, shotId: link?.shotId ?? null, print: 'sending', error: link ? aiNote : '폰 저장 주소를 받지 못해 QR 없이 인화해요.' } : j))
     try {
@@ -870,7 +890,8 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     if (!resultReady || saidRef.current === sessionRef.current) return
     saidRef.current = sessionRef.current
     sfx('chime')
-    const t = window.setTimeout(() => say(reading ? 's-result-read' : 's-result'), 500)
+    const desk = runRef.current.printAt === 'desk'
+    const t = window.setTimeout(() => say(reading ? (desk ? 's-result-read' : 's-result-read-booth') : desk ? 's-result' : 's-result-booth'), 500)
     return () => window.clearTimeout(t)
   }, [resultReady, reading])
   // 예약하고 무대가 비었는데 아직 안 눌렀다 — 15초 뒤 · 그 뒤 40초마다(세 번까지) 「리모컨 버튼을 눌러 주세요」

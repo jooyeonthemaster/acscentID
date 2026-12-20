@@ -37,6 +37,25 @@ export interface FaceCheck {
 /** 찍은 사진의 얼굴 · 특징값 — AI 를 기다리는 동안 미리 읽어 둔다 */
 export interface ShotFaces { faces: P[][]; marks: Float32Array[] }
 
+// ───── 뒤 작업 차례(2026-12-20 사용자: 「합성 중에 다음 손님이 올라오면 프로그램이 잘 작동하지 않는다」) ─────
+// 내려보낸 팀의 얼굴 검사가 다음 팀 촬영과 같은 화면 스레드에서 돌아, 부스 PC 속도(CPU 4배 느리게)로 재 보니 다음 팀 촬영 22초 중 19초가 멈춰 있었다.
+// 무대에서 찍는 동안(holdBackground(true))은 검사를 멈추고, 그 밖에는 얼굴 하나 · 조각 하나마다 화면에 차례를 넘긴다
+let held = false, heldSince = 0, heldTotal = 0
+const waiting: (() => void)[] = []
+export function holdBackground(on: boolean): void {
+  if (on === held) return
+  held = on
+  if (on) heldSince = performance.now()
+  else { heldTotal += performance.now() - heldSince; waiting.splice(0).forEach((go) => go()) }
+}
+/** 지금까지 멈춰 있던 시간(ms) — 「다시 만들 시간」에서 뺀다 */
+export const heldMs = (): number => heldTotal + (held ? performance.now() - heldSince : 0)
+/** 화면에 한 번 차례를 넘기고, 무대에서 찍는 중이면 끝날 때까지 기다린다 */
+export async function bgTurn(): Promise<void> {
+  await new Promise<void>((r) => setTimeout(r, 0))
+  while (held) await new Promise<void>((r) => waiting.push(r))
+}
+
 /** 촬영 중에 미리 — 첫 손님이 기다리지 않게 */
 export function preloadFaceKeep(): void { preloadFaceDetect(); void getSface() }
 
@@ -53,6 +72,7 @@ function copy(src: HTMLCanvasElement): HTMLCanvasElement {
  * 확대해서 새로 나타난 얼굴은 쓰지 않는다 — 포토월의 필름 릴 무늬가 얼굴로 잡혔다(2026-12-13 시험)
  */
 export async function findFaces(src: HTMLCanvasElement, expect = 0, fine = false): Promise<P[][]> {
+  await bgTurn()
   let rough = await faceLandmarks(src)
   // 전신 레드카펫 사진은 얼굴이 작아(높이 5~7%) 공용 찾기가 놓친다(2026-12-20 실측: 1명 사진에서 0명) — 모자라면 잘게 나눠 다시 본다.
   // fine: 찍은 사진은 늘 잘게도 본다 — 가족 손님의 아이 얼굴을 놓치면 아이 얼굴은 검사 없이 지나간다(4차 점검 A-3). 뒤에 작게 지나가는 사람은 아래 0.4배 거르기로 빠진다
@@ -70,6 +90,7 @@ export async function findFaces(src: HTMLCanvasElement, expect = 0, fine = false
     const ctx = c.getContext('2d')!
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(src, cx - side / 2, cy - side / 2, side, side, 0, 0, 512, 512)
+    await bgTurn()
     const near = (await faceLandmarks(c))
       .map((m) => m.map((p) => ({ x: cx - side / 2 + p.x * k, y: cy - side / 2 + p.y * k })))
       .filter((m) => Math.hypot(m[1].x - f[1].x, m[1].y - f[1].y) < faceW(f) * (squashed ? 1 : 0.4) && faceW(m) > faceW(f) * 0.6)
@@ -93,6 +114,7 @@ async function fineScan(src: HTMLCanvasElement, have: P[][]): Promise<P[][]> {
   const k = side / 512, found: P[][] = []
   for (let y = 0; y <= src.height * 0.7 - side / 2; y += stepPx) {
     for (let x = 0; x <= src.width - side / 2; x += stepPx) {
+      await bgTurn()
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 512, 512)
       ctx.drawImage(src, x, y, side, side, 0, 0, 512, 512)
       // 캔버스마다 검출 결과를 기억하는 공용 찾기라 조각마다 새 캔버스로 본다
@@ -132,6 +154,23 @@ export function faceCloseUp(shot: HTMLCanvasElement, faces: P[][]): string | nul
   return c.toDataURL('image/jpeg', 0.9)
 }
 
+/**
+ * 무대 위 손님 얼굴만 — 전신 컷은 뒤로 지나가는 사람도 손님과 얼굴 크기가 비슷해, 다 세면 AI 가 행인을 지운 컷이 「얼굴 수가 다름(6 → 2)」으로
+ * 모두 원본이 됐다(2026-12-20 전신 시험, 사용자 「전신으로 했을 때 잘 안 된다」).
+ * 가장 큰 얼굴의 60% 넘는 얼굴 중 가장 큰 얼굴이 든 무리 — 나란히 선 사람 사이(얼굴 중심 간격)가 두 얼굴 폭 평균의 4배를 넘으면 무리를 끊는다
+ */
+export function pickGuests(faces: P[][]): P[][] {
+  if (faces.length <= 1) return faces
+  const big = Math.max(...faces.map(faceW))
+  const near = faces.filter((f) => faceW(f) >= big * 0.6).sort((a, b) => a[1].x - b[1].x)
+  const at = near.findIndex((f) => faceW(f) === big)
+  let lo = at, hi = at
+  const close = (a: P[], b: P[]) => Math.abs(a[1].x - b[1].x) <= ((faceW(a) + faceW(b)) / 2) * 4
+  while (lo > 0 && close(near[lo - 1], near[lo])) lo--
+  while (hi < near.length - 1 && close(near[hi], near[hi + 1])) hi++
+  return near.slice(lo, hi + 1)
+}
+
 /** 닮음 변환으로 다섯 점을 맞춘 뒤 남는 평균 어긋남 ÷ 얼굴 폭 */
 export function misfit(o: P[], g: P[]): number {
   const s = KEY.map((k) => o[k]), d = KEY.map((k) => g[k]), n = KEY.length
@@ -163,9 +202,9 @@ function isEmblem(f: P[], people: P[][], w: number, h: number): boolean {
 export async function readShotFaces(shot: HTMLCanvasElement): Promise<ShotFaces | null> {
   const model = await getSface()
   if (!model) return null
-  const faces = await findFaces(shot, 0, true)
+  const faces = pickGuests(await findFaces(shot, 0, true))
   const marks: Float32Array[] = []
-  for (const f of faces) marks.push(await embed(model.ort, model.session, shot, f))
+  for (const f of faces) { await bgTurn(); marks.push(await embed(model.ort, model.session, shot, f)) }
   return { faces, marks }
 }
 
@@ -178,24 +217,43 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
     const { faces: fo, marks: eo } = orig
     if (!fo.length) return no('찍은 사진에서 얼굴을 못 찾음', false)
     const fg = await findFaces(made, fo.length)
-    if (fg.length < fo.length || fg.length > fo.length + 2) return no(`얼굴 수가 다름(${fo.length} → ${fg.length})`, true)
+    if (!fg.length || fg.length > fo.length + 2) return no(`얼굴 수가 다름(${fo.length} → ${fg.length})`, true)
     const eg: Float32Array[] = []
-    for (const f of fg) eg.push(await embed(model.ort, model.session, made, f))
+    for (const f of fg) { await bgTurn(); eg.push(await embed(model.ort, model.session, made, f)) }
     const sim = eo.map((a) => eg.map((b) => dot(a, b)))
-    const pick = bestPairing(sim)
-    const people = pick.map((j) => fg[j])
-    const extra = fg.filter((_, j) => !pick.includes(j))
-    if (extra.some((f) => !isEmblem(f, people, made.width, made.height))) return no(`얼굴 수가 다름(${fo.length} → ${fg.length})`, true)
+    /** 찍은 얼굴 o ↔ AI 얼굴 g 짝 */
+    let pairs: { o: number; g: number }[]
+    if (fg.length <= fo.length) {
+      // AI 얼굴이 같거나 적다 — AI 얼굴마다 찍은 얼굴 중 누구인지. 남는 찍은 얼굴은 AI 가 지운 사람(뒤로 지나가던 사람이면 맞게 지운 것)
+      const pickT = bestPairing(fg.map((_, g) => fo.map((__, o) => sim[o][g])))
+      pairs = pickT.map((o, g) => ({ o, g }))
+      // 짝이 안 맞는(남인) AI 얼굴이 벽 엠블럼이면 사람에서 뺀다
+      pairs = pairs.filter((p) => sim[p.o][p.g] >= SAME_BEFORE || !isEmblem(fg[p.g], pairs.filter((q) => q !== p).map((q) => fg[q.g]), made.width, made.height))
+    } else {
+      // AI 얼굴이 더 많다 — 찍은 얼굴마다 짝, 남는 AI 얼굴은 벽 엠블럼이어야 한다
+      const pick = bestPairing(sim)
+      pairs = pick.map((g, o) => ({ o, g }))
+      const people = pairs.map((p) => fg[p.g])
+      if (fg.some((f, g) => !pick.includes(g) && !isEmblem(f, people, made.width, made.height))) return no(`얼굴 수가 다름(${fo.length} → ${fg.length})`, true)
+    }
+    if (!pairs.length) return no('AI 사진에 손님 얼굴이 없음', true)
+    // 빠진 사람 — 가장 큰 얼굴의 90% 이상(무대 맨 앞 손님 크기)이 빠졌으면 손님을 지운 것. 그보다 작은 얼굴(뒤로 지나가던 사람)은 지워도 된다
+    //   2026-12-20 전신 시험: 행인 얼굴이 손님의 0.82배 · 바로 옆이라 찍은 사진만으로는 손님과 못 가른다 — AI 가 지운 것을 보고 가른다
+    const bigO = Math.max(...fo.map(faceW))
+    const lost = fo.filter((f, o) => !pairs.some((p) => p.o === o) && faceW(f) >= bigO * 0.9).length
+    if (lost) return no(`손님이 빠짐(${lost}명)`, true)
+    const people = pairs.map((p) => fg[p.g])
     // 배경에 사람이 남았나 — 뒤에 지나가던 사람을 AI 가 정장 하객으로 바꿔 남겼다(4차 점검 A-1, 가로 컷). 손님 얼굴의 8% 넘는 작은 얼굴까지 본다
     const big = Math.max(...people.map(faceW))
     const strays = (await fineScan(made, fg)).filter((f) => faceW(f) >= Math.max(10, big * 0.08) && !isEmblem(f, people, made.width, made.height))
     if (strays.length) return no(`배경에 사람이 남음(${strays.length}명)`, true)
     let image = copy(made)
     const faces: FaceCheck['faces'] = []
-    for (let i = 0; i < fo.length; i++) {
-      const g = people[i], before = sim[i][pick[i]], off = misfit(fo[i], g)
+    for (const { o: i, g: j } of pairs) {
+      const g = fg[j], before = sim[i][j], off = misfit(fo[i], g)
       let after = before, pasted = false
       if (off <= MAX_MISFIT) {
+        await bgTurn()
         const next = copy(image)
         if (pasteFaceDetail(next.getContext('2d', { willReadFrequently: true })!, made, shot, fo[i], g, 1)) {
           const score = dot(eo[i], await embed(model.ort, model.session, next, g))

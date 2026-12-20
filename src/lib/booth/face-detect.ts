@@ -79,7 +79,10 @@ function baseCanvas(src: Source) {
  * 사진 전체를 한 번에 보면 얼굴 검출기가 작은 입력으로 줄여 보기 때문에, 여럿이 멀리 선 컷의 작은 얼굴을 놓친다.
  * 전체 + 겹치는 정사각 조각들을 각각 보고, 같은 얼굴(코끝이 가까운 것)은 더 큰 해상도로 본 쪽을 남긴다.
  */
-function detectAll(marker: FaceLandmarker, canvas: HTMLCanvasElement): Face[] {
+/** 조각 하나 볼 때마다 화면에 차례를 넘긴다 — 한 장을 한꺼번에 보면 느린 부스 PC 에서 화면이 1~3초 멈췄다(2026-12-20 JIMFFLEX) */
+const yieldFrame = () => new Promise<void>((r) => setTimeout(r, 0))
+
+async function detectAll(marker: FaceLandmarker, canvas: HTMLCanvasElement): Promise<Face[]> {
   const { width: w, height: h } = canvas
   const found: { face: Face; res: number }[] = []
   const add = (faces: Face[], res: number) => {
@@ -101,6 +104,7 @@ function detectAll(marker: FaceLandmarker, canvas: HTMLCanvasElement): Face[] {
   const cctx = crop.getContext('2d')!
   for (const y of steps(h)) {
     for (const x of steps(w)) {
+      await yieldFrame()
       cctx.clearRect(0, 0, size, size)
       cctx.drawImage(canvas, x, y, size, size, 0, 0, size, size)
       const faces = marker.detect(crop).faceLandmarks.map((marks) => marks.map((m) => ({ x: x + m.x * size, y: y + m.y * size })))
@@ -117,7 +121,7 @@ function detectShot(src: Source) {
     hit = (async () => {
       const canvas = baseCanvas(src)
       const marker = await getLandmarker('IMAGE')
-      return { canvas, faces: detectAll(marker, canvas) }
+      return { canvas, faces: await detectAll(marker, canvas) }
     })()
     detectCache.set(src, hit)
     hit.catch(() => detectCache.delete(src))
