@@ -1,0 +1,41 @@
+/* 별내 6종 「다음에 누를 단추」 빛내기(2026-12-20 사용자 지시: 단추가 살짝 빛나서 다음에 할 일을 알려 주는 CTA).
+   화면마다 검정 주 단추(다음 · 시작하기 · 이 사진으로 · 인쇄하기 …) 둘레에 그 프로그램 강조색 빛이 천천히 숨 쉬듯 번진다.
+   - 누를 수 없는 단추(disabled)는 빛나지 않는다 — 질문에 답하면 그때 「다음」이 빛난다
+   - 창(인쇄 미리보기 · 체험 마치기 확인)의 단추는 뺀다 — 「체험 마치기」 같은 단추를 부추기지 않게
+   - 인쇄 단추가 아직 남아 있으면 「완료 · 처음으로」는 빛나지 않는다(인쇄를 마치면 그때 빛난다)
+   - 나타나자마자 번쩍이지 않게 1.4초 뒤부터. 움직임 줄이기 설정이면 빛 테두리만 가만히
+   강조색: FgStage(FORTUNE! · NEWS!) · FgPcFrame(COLOR! · NEXT!) 의 --fg-accent, 부스(DREAM! · CHEESE!)의 --pgf-accent.
+   애니메이션 값은 다른 규칙보다 앞서므로 단추마다 box-shadow: none 이 있어도 빛이 보인다. 이 파일은 6종이 모두 싣는 FgAutoShot.tsx 가 싣는다. */
+
+@keyframes fg-cta-glow {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--fg-cta) 0%, transparent), 0 0 0 0 color-mix(in srgb, var(--fg-cta) 0%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--fg-cta) 75%, transparent), 0 0 30px 8px color-mix(in srgb, var(--fg-cta) 50%, transparent); }
+}
+
+:is(
+  /* FORTUNE! · NEWS! (FgStage 에디토리얼) */
+  .fg-stage:not(.fg-stage--overlay) .fge-btn:not(.fge-btn--ghost),
+  /* NEXT! (키오스크 노트북판) */
+  html[data-site='funground'] .kx-root[data-layout='pc'] .kx-btn--primary,
+  /* COLOR! (키오스크 노트북판) */
+  html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-btn-primary,
+  /* DREAM! (부스) — 「완료 · 처음으로」는 아래에서 따로 */
+  .pg[data-site='funground'] .pgf-btn:not(.pgf-btn--ghost),
+  .pg[data-site='funground']:not([data-cheese]) :is(.pg-btn--shoot, .pg-btn--accent:not(.pg-btn--wide)),
+  .pg[data-site='funground']:not([data-cheese]):not(:has(.pg-print .pg-btn:not(:disabled))) .pg-save > .pg-btn--accent.pg-btn--wide,
+  /* CHEESE! (부스) */
+  .pg[data-cheese][data-site='funground'] .ch-go
+):not(:disabled, [aria-disabled='true']):not(:is([role='dialog'], [aria-modal='true'], .fgd, .kx-sheet) *) {
+  --fg-cta: var(--fg-accent, var(--pgf-accent, #2e6bff));
+  animation: fg-cta-glow 2.2s ease-in-out 1.4s infinite;
+}
+
+/* NEXT! 시작 단추(.kx-cta)는 원래 올라오는 움직임(kx-rise)이 있다 — 같이 돌린다 */
+html[data-site='funground'] .kx-root[data-layout='pc'] .kx-cta:not(:disabled) {
+  --fg-cta: var(--fg-accent, #2e6bff);
+  animation: kx-rise 0.55s var(--kx-ease) 0.58s backwards, fg-cta-glow 2.2s ease-in-out 1.4s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.fg-stage, .kx-root, .ksk-root, .pg) :is(.fge-btn, .kx-btn--primary, .kx-cta, .ksk-btn-primary, .pgf-btn, .pg-btn--shoot, .pg-btn--accent, .ch-go) { animation: none !important; }
+}

@@ -201,6 +201,9 @@ async function drawGuideCard(t: CareerText, result: CareerResult, clues: string[
   return canvasBlob(canvas, 'image/jpeg', 0.92)
 }
 
+/** 관상 계산용 사진의 긴 변 — readFace 의 점 좌표가 이 크기 기준이라 FaceScan 도 같은 크기로 그린다 */
+const FACE_EDGE = 960
+
 /** 관상을 읽는 동안 — 사진 위에 얼굴 윤곽과 특징점을 찍어 보인다 */
 function FaceScan({ photo, reading }: { photo: string; reading: FaceReading | null }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -209,8 +212,10 @@ function FaceScan({ photo, reading }: { photo: string; reading: FaceReading | nu
     if (!canvas || !reading) return
     const image = new Image()
     image.onload = () => {
-      canvas.width = image.naturalWidth
-      canvas.height = image.naturalHeight
+      // 점 좌표는 긴 변 FACE_EDGE 로 줄인 사진 기준 — 원본 크기 캔버스에 그리면 DSLR(긴 변 수천 px) 사진에서 선이 왼쪽 위로 작게 몰렸다(2026-12-20 별내 실기)
+      const scale = Math.min(1, FACE_EDGE / Math.max(image.naturalWidth, image.naturalHeight))
+      canvas.width = Math.round(image.naturalWidth * scale)
+      canvas.height = Math.round(image.naturalHeight * scale)
       const ctx = canvas.getContext('2d')
       if (!ctx) return
       const unit = canvas.width / 360
@@ -365,7 +370,7 @@ export default function CareerMode() {
     setShot(photo)
     setReading(null)
     try {
-      const found = await readFace(await photoCanvas(photo, 960))
+      const found = await readFace(await photoCanvas(photo, FACE_EDGE))
       if (!found) { setNoFace(true); setMissShot(photo); setShot(null); return }
       setNoFace(false)
       setMissShot(null)

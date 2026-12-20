@@ -639,7 +639,9 @@ html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='re
 html[data-site='funground'] .ksk-root[data-layout='pc'] .ksk-stage[data-step='result'] .ksk-result > .ksk-actions.fg-take { width: 654.3px; grid-template-columns: 1fr 1fr; }
 
 /* NEXT! 결과 사진 이름표(축 두 개) — 영상판에서는 왼쪽 아래 길잡이 작은 창에 가려 파란 띠만 삐져나왔다 → 위쪽으로(2026-12-08) */
-html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-photo figcaption { top: 0; bottom: auto; }
+html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-photo > figcaption { top: 0; bottom: auto; }
+/* 2×2 칸 이름표는 아래에 — 위 규칙이 칸 이름표까지 위로 올려 얼굴(칸 위쪽)을 가렸다(2026-12-20 별내 실기). 길잡이 작은 창은 아래 띠에 있어 칸을 덮지 않는다 */
+html[data-site='funground'][data-fgv] .kx-root[data-layout='pc'][data-x='career'] .crr-fg-cell figcaption { top: auto; bottom: 0; }
 
 /* NEXT! 결과 「직업 모습」 2×2(2026-12-08 사용자 지시) — 위: 지금의 나 · 01 · 02 · 03 직업을 입은 나. 아래 띠: 길잡이 작은 창(왼쪽 아래 고정 자리) + 안내 한 줄.
    작은 창은 화면 폭의 20%×15%(왼 · 아래 1.25%) — 노트북판 배율과 상관없이 CSS 243px 높이 띠에 들어간다 */

@@ -6,11 +6,12 @@
 // 카메라 칸이 보이기 시작한 뒤 1.2초는 기다린다(손님이 화면을 볼 틈 — 영상판은 길잡이가 도착해 카메라 칸이 드러난 뒤부터). 촬영하기 단추는 그대로 둔다 — 얼굴 모델을 못 불러와도 단추로 찍는다.
 // 관상(face-track.tsx)처럼 타원 · 표정까지 따지지 않는다 — 웃어도 · 여럿이어도 찍힌다.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FaceLandmarker } from '@mediapipe/tasks-vision'
 import { loadVision } from '@/app/kiosk/experience/kx-vision'
 import { poseOf, type Pt } from '@/lib/booth/programs/face-measure'
 import './fg-auto-shot.css'
+import './fg-cta.css'
 
 export type FgAutoState = 'look' | 'ok'
 
@@ -124,11 +125,45 @@ export function useFgAutoShot({ armed, source, onShoot }: {
   return armed ? state : null
 }
 
-/** 카메라 칸 위쪽 가운데 안내 한 줄 — 정면이면 초록 */
+/** 안내 줄과 길잡이 작은 창 사이 틈(px) */
+const LIFT_GAP = 14
+
+/**
+ * 카메라 칸 아래쪽 가운데 안내 한 줄 — 정면이면 초록, 아니면 빨강(2026-12-20 사용자 지시: 아래로 옮기고 색으로 좋은 구도를 알려 주기).
+ * 위쪽에 두면 얼굴 · 머리 자리를 가려서 아래로 옮겼다. 아래 왼쪽에는 길잡이 작은 창(.fgv-win)이 있어, 겹치면 그 창 바로 위까지 올린다(--fg-auto-lift)
+ */
 export function FgAutoHint({ state }: { state: FgAutoState | null }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  const shown = Boolean(state)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!shown || !el) return
+    let lift = 0
+    const fit = () => {
+      const r = el.getBoundingClientRect()
+      // 올리기 전 아래 끝 — 지금 올라가 있는 만큼(움직이는 중이면 그 순간 값)을 transform 에서 읽어 되돌린다. 화면 배율(노트북판)도 맞춘다
+      const ty = new DOMMatrixReadOnly(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform).m42
+      const zoom = el.offsetHeight ? r.height / el.offsetHeight : 1
+      const base = r.bottom - ty * zoom
+      let need = 0
+      for (const win of document.querySelectorAll<HTMLElement>('.fgv:not([data-gone]) .fgv-win')) {
+        const w = win.getBoundingClientRect()
+        if (!w.width || getComputedStyle(win).visibility === 'hidden') continue
+        if (r.left < w.right + LIFT_GAP * zoom && r.right > w.left - LIFT_GAP * zoom && base > w.top - LIFT_GAP && base - r.height < w.bottom) need = Math.max(need, (base - (w.top - LIFT_GAP)) / zoom)
+      }
+      if (Math.abs(need - lift) < 1) return
+      lift = need
+      el.style.setProperty('--fg-auto-lift', `${Math.round(lift)}px`)
+    }
+    fit()
+    // 작은 창은 장면을 옮길 때 움직이고 화면 크기도 바뀐다 — 가볍게 자주 다시 잰다
+    const timer = window.setInterval(fit, 250)
+    window.addEventListener('resize', fit)
+    return () => { window.clearInterval(timer); window.removeEventListener('resize', fit) }
+  }, [shown])
   if (!state) return null
   return (
-    <p className="fg-auto" data-state={state} aria-live="polite">
+    <p ref={ref} className="fg-auto" data-state={state} aria-live="polite">
       <i aria-hidden="true" />
       {state === 'ok' ? '좋아요! 그대로 있으면 찍혀요' : '화면을 똑바로 보면 자동으로 찍혀요'}
     </p>
