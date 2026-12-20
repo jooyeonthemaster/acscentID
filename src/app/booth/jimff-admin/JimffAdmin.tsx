@@ -407,7 +407,7 @@ function Signage() {
           <a className="ja-ghost" href={src} target="_blank" rel="noreferrer">새 창으로</a>
         </form>
       </div>
-      <p className="ja-dim ja-small">원격 코드는 사이니지 PC 화면 오른쪽 아래를 2초 누르면 나오는 관리자 창에 있어요. 한 번 넣으면 이 브라우저가 기억해요.</p>
+      <p className="ja-dim ja-small">원격 코드(8자리)는 사이니지 PC 제어판 「설정」 탭에 있어요. 한 번 넣으면 이 브라우저가 기억해요.</p>
       {/* 사이니지 원격 페이지는 jimfflex.vercel.app 안에서만 끼울 수 있다(사이니지 쪽 frame-ancestors) — 다른 주소로 열었으면 안내만 */}
       {window.location.host === JIMFFLEX_HOST ? <iframe key={src} src={src} title="사이니지 원격" className="ja-frame" allow="fullscreen" /> : (
         <div className="ja-empty"><p>사이니지 원격은 <a href={`https://${JIMFFLEX_HOST}/admin`}>{JIMFFLEX_HOST}/admin</a> 에서 열면 여기 바로 보여요.</p></div>
