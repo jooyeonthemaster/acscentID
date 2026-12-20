@@ -15,7 +15,7 @@ export function stageApp(app) {
     path.join(here, 'app/main.js'), '--bundle', '--platform=node', '--target=node20', '--format=cjs',
     '--external:electron', `--outfile=${path.join(app, 'main.js')}`, '--log-level=warning',
   ], { stdio: 'inherit' })
-  for (const f of ['package.json', 'signage.ico']) fs.copyFileSync(path.join(here, 'app', f), path.join(app, f))
+  for (const f of ['package.json', 'signage.ico', 'jimfflex-signage.ico']) fs.copyFileSync(path.join(here, 'app', f), path.join(app, f))
   fs.cpSync(path.join(here, 'app/web'), path.join(app, 'web'), { recursive: true })
   // 다른 와이파이에서 다루기 — 공개 키(anon)와 원격 페이지 주소만. 서비스 키는 넣지 않는다
   const env = readEnv()

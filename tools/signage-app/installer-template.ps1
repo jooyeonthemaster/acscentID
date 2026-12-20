@@ -150,7 +150,7 @@ function Make-Shortcut($folder, $label) {
     $lnk = $shell.CreateShortcut($tmpLnk)
     $lnk.TargetPath = "$Dst\$ExeName"
     $lnk.WorkingDirectory = $Dst
-    $lnk.IconLocation = "$Dst\resources\app\signage.ico,0"
+    $lnk.IconLocation = "$Dst\resources\app\jimfflex-signage.ico,0"
     $lnk.Description = 'ACSCENT Signage'
     $lnk.Save()
     Move-Item -Force -LiteralPath $tmpLnk -Destination (Join-Path $folder "$ShortcutName.lnk")
@@ -185,7 +185,7 @@ Write-Host ''
 Write-Host "  설치 완료 — $Dst" -ForegroundColor Green
 foreach ($ip in $ips) { Write-Host "  휴대폰(같은 와이파이)에서: http://$($ip):$Port" -ForegroundColor Green }
 Write-Host '  들어가는 번호: 처음은 2580 (바꿨으면 바꾼 번호 — 다시 깔아도 그대로)' -ForegroundColor Green
-Write-Host '  다른 와이파이 · LTE 에서: https://acscent-signage.vercel.app  + 원격 코드(제어판 「설정」 탭)' -ForegroundColor Green
+Write-Host '  다른 와이파이 · LTE 에서: https://jimfflex.vercel.app/signage/  + 원격 코드(제어판 「설정」 탭)' -ForegroundColor Green
 Write-Host '  사이니지 화면에서: 오른쪽 아래 모서리를 2초 누르고 번호 → 관리자 창(목록 · 업데이트 · 앱 끄기)'
 Write-Host '  이 PC 에서: 작업 표시줄 오른쪽 트레이 아이콘 → 「제어판 열기」 (또는 Ctrl+Shift+F11)'
 Write-Host ''

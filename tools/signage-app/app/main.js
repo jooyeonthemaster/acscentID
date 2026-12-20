@@ -7,7 +7,7 @@
 //   · 업데이트(updater.js): 새벽 3~5시에 새 버전이면 스스로 깔고 다시 켠다(켤 때는 확인만) · 「최신 버전으로 업데이트」는 확인 뒤 바로
 // 설치하면 C:\ACSCENT-SIGNAGE (실행 파일 옆 config.json · userdata\ · 사진영상_넣기\).
 'use strict'
-const { app, BrowserWindow, screen, Tray, Menu, globalShortcut, powerSaveBlocker, dialog, session, nativeImage } = require('electron')
+const { app, BrowserWindow, screen, Tray, Menu, globalShortcut, powerSaveBlocker, dialog, session, nativeImage, shell } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const QRCode = require('qrcode/lib/core/qrcode')
@@ -208,6 +208,7 @@ function openControl() {
     x: d.workArea.x + 40,
     y: d.workArea.y + 40,
     title: 'ACSCENT 사이니지 — 제어판',
+    ...(ICON ? { icon: ICON } : {}),
     autoHideMenuBar: true,
     backgroundColor: '#15161a',
     webPreferences: { contextIsolation: true, sandbox: true },
@@ -385,9 +386,33 @@ async function runQueue() {
   working = false
 }
 
+// 앱 아이콘 — 1.2.2 부터 JIMFFLEX 행사 아이콘(금색 · 화면 두 대). 윈도우가 아이콘을 경로로 기억하니 이름을 바꿔 새로 보이게 한다
+const ICON = ['jimfflex-signage.ico', 'signage.ico'].map((f) => path.join(__dirname, f)).find((f) => fs.existsSync(f)) || ''
+
+/** 설치 때 만든 바로 가기(바탕화면 · 시작프로그램)의 아이콘을 지금 아이콘으로 — 업데이트로 아이콘이 바뀌어도 다시 깔지 않게 */
+function refreshShortcuts() {
+  if (process.platform !== 'win32' || !app.isPackaged || !ICON) return
+  const dirs = [app.getPath('desktop'), path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup')]
+  let changed = false
+  for (const d of dirs) {
+    const p = path.join(d, 'ACSCENT 사이니지.lnk')
+    try {
+      if (!fs.existsSync(p)) continue
+      const l = shell.readShortcutLink(p)
+      if (String(l.icon || '').toLowerCase() === ICON.toLowerCase()) continue
+      if (shell.writeShortcutLink(p, 'update', { icon: ICON, iconIndex: 0 })) changed = true
+    } catch {}
+  }
+  if (changed) {
+    try {
+      require('child_process').spawn('ie4uinit.exe', ['-show'], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
+    } catch {}
+  }
+}
+
 function trayIcon() {
-  const ico = path.join(__dirname, 'signage.ico')
-  const img = fs.existsSync(ico) ? nativeImage.createFromPath(ico) : nativeImage.createEmpty()
+  const ico = ICON
+  const img = ico ? nativeImage.createFromPath(ico) : nativeImage.createEmpty()
   return img.isEmpty() ? img : img.resize({ width: 16, height: 16 })
 }
 function buildTray() {
@@ -457,6 +482,7 @@ function restart() {
 }
 
 async function start() {
+  refreshShortcuts()
   // 소리 나갈 곳(HDMI 스피커) 이름을 읽게 · 다른 권한은 쓰지 않는다
   session.defaultSession.setPermissionCheckHandler((_wc, perm) => ['media', 'speaker-selection'].includes(perm))
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(['media', 'speaker-selection'].includes(perm)))

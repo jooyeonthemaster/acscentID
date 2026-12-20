@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const REMOTE_PAGE = 'https://acscent-signage.vercel.app'
+// 12/21 부터 행사 주소(jimfflex.vercel.app/signage/ → acscent-signage 로 프록시). 업데이트 채널은 acscent-signage 그대로
+export const REMOTE_PAGE = 'https://jimfflex.vercel.app/signage/'
 export function readEnv() {
   const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.env.local')
   const env = {}
