@@ -6,7 +6,7 @@
 // 부스 PC 의 결과는 매장망으로 받는다(src/lib/booth/jimff/desk.ts · tools/booth-app/app/gallery-server.js). 인터넷이 없어도 된다.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeftRight, Ban, Check, Expand, Gamepad2, House, Monitor, Power, Printer, ShieldCheck, ShieldOff, Wifi, WifiOff, X } from 'lucide-react'
+import { ArrowLeftRight, Ban, Check, Expand, Eye, Gamepad2, House, Monitor, Power, Printer, ShieldCheck, Wifi, WifiOff, X } from 'lucide-react'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { PROGRAM_INFO, type JimffProgram } from '@/lib/booth/jimff/link'
 import {
@@ -33,6 +33,17 @@ const APPROVE_KEY = 'jimff-desk-approve'
 const DECLINED_KEY = 'jimff-desk-declined'
 /** 데스크 한 번 인화 상한 — 부스 운영자 화면 인화 매수(4장)와 맞춘다(점검 S-4) */
 const DESK_MAX_COPIES = 4
+/** 승인 없이 바로 뽑는 것은 맡긴 지 30분 안의 것만 — 데스크가 꺼져 있던 사이 쌓인 것을 한꺼번에 뽑지 않게. 승인 카드는 3시간 남는다(4차 점검 D-7) */
+const AUTO_MAX_AGE_MS = 30 * 60_000
+/** 승인 카드가 이만큼 기다리면 「오래 기다림」 */
+const OLD_WAIT_MS = 10 * 60_000
+/** 프린터로 보낸 뒤 같은 사진 「인화」를 잠깐 막는다 — 용지 · 리본이 없을 때 여러 번 눌러 나중에 몇 장씩 나오지 않게(4차 점검 D-6) */
+const PRINT_COOL_MS = 20_000
+/** 화면 한 대(solo) — 썸네일은 흐리게, 누른 사진만 잠깐 또렷하게(4차 점검 D-1) */
+const PEEK_MS = 8_000
+/** 다른 날을 고른 채 두면 이만큼 뒤 오늘로(4차 점검 D-9) */
+const OTHER_DAY_MS = 10 * 60_000
+const askOf = (n?: number) => Math.min(DESK_MAX_COPIES, Math.max(1, n ?? 1))
 
 /** 「Failed to fetch」 · 「signal timed out」 같은 영어 오류를 손님 · 직원이 읽을 말로(점검 S-12) */
 function koreanError(e: unknown): string {
@@ -110,6 +121,9 @@ export function JimffDeskStaff() {
   const [approve, setApprove] = useState(true)
   const [declined, setDeclined] = useState<Record<string, number>>({})
   const autoTried = useRef(new Set<string>())
+  /** 방금 프린터로 보낸 사진(잠깐 다시 못 누름) · 화면 한 대에서 잠깐 또렷하게 보이는 사진 */
+  const [cool, setCool] = useState<string | null>(null)
+  const [peek, setPeek] = useState<string | null>(null)
   /** 목록을 받은 때 — 「NEW」(5분 안) 를 가린다 */
   const [now, setNow] = useState(0)
   const channel = useRef<ReturnType<typeof openDeskChannel> | null>(null)
@@ -181,6 +195,12 @@ export function JimffDeskStaff() {
     return pickedDay && !recent.includes(pickedDay) ? [...recent, pickedDay] : recent
   }, [allDays, pickedDay])
   const pickDay = (d: string) => { setPickedDay(d === boothToday ? null : d); setItems([]); setQuery('') }
+  // 다른 날을 고른 채 잊으면 손님 번호가 그날 같은 번호 사진으로 뜬다 — 10분 뒤 오늘로(4차 점검 D-9)
+  useEffect(() => {
+    if (!pickedDay) return
+    const timer = window.setTimeout(() => { setPickedDay(null); setItems([]); setQuery('') }, OTHER_DAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [pickedDay])
   const offline = Boolean(error)
   const dayItems = useMemo(() => items.filter((i) => i.day === day), [items, day])
   const wanted = query.replace(/^0+/, '')
@@ -193,35 +213,52 @@ export function JimffDeskStaff() {
     face: dayItems.filter((i) => i.program === 'face').length,
   }), [dayItems])
 
-  const choose = useCallback((id: string | null) => {
+  /** ask: 부스가 맡긴 장수 — 손님이 바뀌면 인화 장수는 그 장수부터(맡긴 것이 없으면 1장, 점검 S-11 · 4차 D-5) */
+  const choose = useCallback((id: string | null, ask?: number) => {
     setSelected((cur) => {
-      if (cur !== id) setCopies(1) // 손님이 바뀌면 인화 장수는 1장부터(점검 S-11)
+      if (cur !== id) setCopies(askOf(ask))
       return id
     })
   }, [])
+  /** 화면 한 대 — 누른 사진만 잠깐 또렷하게 */
+  const peekAt = useCallback((id: string | null) => { if (solo) setPeek(id) }, [solo])
+  useEffect(() => {
+    if (!peek) return
+    const timer = window.setTimeout(() => setPeek((p) => (p === peek ? null : p)), PEEK_MS)
+    return () => window.clearTimeout(timer)
+  }, [peek])
+  const pickOne = useCallback((item: DeskItem) => { choose(item.id, item.ask); peekAt(item.id) }, [choose, peekAt])
   const show = useCallback(async (item: DeskItem) => {
     if (!booth) return
     if (solo) {
-      choose(item.id); setPad(false)
+      choose(item.id, item.ask); setPad(false)
       setBig({ item, qr: null })
       const qr = item.url ? await makeScreenQr(item.url).catch(() => null) : null
       setBig((cur) => (cur?.item.id === item.id ? { item, qr } : cur))
       return
     }
     const seq = ++showSeq.current
-    choose(item.id); setShown(item.id)
+    choose(item.id, item.ask); setShown(item.id)
     const qr = item.url ? await makeScreenQr(item.url).catch(() => null) : null
     if (seq !== showSeq.current) return
     sendView({ t: 'show', item, src: deskFileUrl(booth, item.id), qr, printing: 0 })
   }, [booth, sendView, choose, solo])
   const clearGuest = useCallback(() => { showSeq.current++; setShown(null); sendView({ t: 'idle' }) }, [sendView])
 
+  /** 크게 보기 닫기(solo) — 번호 칸을 비우고 고른 사진은 다시 흐리게(다음 손님이 앞 손님 사진을 보지 않게, 4차 점검 D-1).
+   *  고른 것은 남겨 직원이 오른쪽에서 「인화」를 누를 수 있고, 1분 손대지 않으면 그것도 비운다 */
+  const closeBig = useCallback(() => { setBig(null); setQuery(''); setPeek(null); setPad(false) }, [])
+  useEffect(() => {
+    if (!solo || big || !selected) return
+    const timer = window.setTimeout(() => choose(null), 60_000)
+    return () => window.clearTimeout(timer)
+  }, [solo, big, selected, print, choose])
   // 크게 보기도 오래 두면 닫는다(solo)
   useEffect(() => {
     if (!big) return
-    const timer = window.setTimeout(() => setBig(null), GUEST_IDLE_MS)
+    const timer = window.setTimeout(closeBig, GUEST_IDLE_MS)
     return () => window.clearTimeout(timer)
-  }, [big, print])
+  }, [big, print, closeBig])
   // 손님 화면에 오래 띄워 두면 대기로
   useEffect(() => {
     if (!shown) return
@@ -229,10 +266,11 @@ export function JimffDeskStaff() {
     return () => window.clearTimeout(timer)
   }, [shown, print, clearGuest])
 
-  // 번호에 맞는 한 장은 직원 화면에서만 골라 둔다 — 손님 화면에는 엔터 · 「손님 화면에 보이기」로
+  // 번호에 맞는 한 장은 직원 화면에서만 골라 둔다 — 손님 화면에는 엔터 · 「손님 화면에 보이기」로.
+  // 화면 한 대(solo)는 그 화면이 곧 손님 쪽이라 미리 고르지 않는다 — 엔터 · 「크게 보기」를 눌러야(4차 점검 D-1)
   const hit = wanted ? dayItems.filter((i) => String(i.no) === wanted) : []
-  const hitId = hit.length === 1 ? hit[0].id : null
-  useEffect(() => { if (hitId) choose(hitId) }, [hitId, choose])
+  const hitOne = hit.length === 1 ? hit[0] : null
+  useEffect(() => { if (hitOne && !solo) choose(hitOne.id, hitOne.ask) }, [hitOne, solo, choose])
 
   const doPrint = useCallback(async (item: DeskItem, n?: number) => {
     if (!booth || print?.state === 'sending') return
@@ -251,6 +289,10 @@ export function JimffDeskStaff() {
         w?.document.write(`<title>인화 미리보기</title><img src="${data}" style="max-width:100%">`)
       }
       setPrint({ id: item.id, copies: count, state })
+      if (state === 'sent') {
+        setCool(item.id)
+        window.setTimeout(() => setCool((c) => (c === item.id ? null : c)), PRINT_COOL_MS)
+      }
       setPrinted((p) => {
         const next = { ...p, [item.id]: (p[item.id] ?? 0) + count }
         try { localStorage.setItem(PRINTED_KEY, JSON.stringify(next)) } catch { /* */ }
@@ -263,10 +305,12 @@ export function JimffDeskStaff() {
     }
   }, [booth, print, shown, copies, shell, sendView])
 
-  // 부스가 맡긴 인화 — 오래된 것부터 하나씩. 이 데스크에서 이미 뽑은 것(printed)은 건너뛴다
-  const waiting = queue.filter((q) => !printed[q.id] && !autoTried.current.has(q.id) && !declined[q.id]).sort((a, b) => a.at - b.at)
-  const nextAuto = autoPrint && !approve && booth && !error && print?.state !== 'sending' ? waiting[0] ?? null : null
-  /** 승인 기다림 — 인화 승인이 켜져 있을 때만 */
+  // 부스가 맡긴 인화 — 오래된 것부터 하나씩. 이 데스크에서 이미 뽑은 것(printed) · 안 뽑기 한 것은 건너뛴다
+  const waiting = queue.filter((q) => !printed[q.id] && !declined[q.id]).sort((a, b) => a.at - b.at)
+  /** 바로 인화 — 한 번 뽑아 본 것(실패해도)은 다시 저절로 뽑지 않고(직원이 「인화」로), 30분 넘은 것은 뽑지 않는다 */
+  const autoWaiting = waiting.filter((q) => !autoTried.current.has(q.id) && now - q.at < AUTO_MAX_AGE_MS)
+  const nextAuto = autoPrint && !approve && booth && !error && print?.state !== 'sending' ? autoWaiting[0] ?? null : null
+  /** 승인 기다림 — 인화 승인이 켜져 있을 때만. 인화에 실패한 카드도 남는다(다시 승인, 4차 점검 D-7) */
   const pending = autoPrint && approve ? waiting : []
   // 새 승인 요청이 오면 「띵」 — 직원이 다른 일을 하다가도 알게
   const pendingCount = useRef(0)
@@ -275,36 +319,39 @@ export function JimffDeskStaff() {
     pendingCount.current = pending.length
   }, [pending.length])
   const approveOne = (item: DeskItem) => {
-    if (print?.state === 'sending') return
+    if (print?.state === 'sending' || cool === item.id) return
     autoTried.current.add(item.id)
-    void doPrint(item, Math.min(DESK_MAX_COPIES, Math.max(1, item.ask ?? 1)))
+    void doPrint(item, askOf(item.ask))
   }
-  const declineOne = (item: DeskItem) => setDeclined((d) => {
-    const next = { ...d, [item.id]: Date.now() }
-    try { localStorage.setItem(DECLINED_KEY, JSON.stringify(next)) } catch { /* */ }
-    return next
-  })
-  const toggleApprove = () => {
-    // 끄면 기다리던 장이 한꺼번에 나간다 — 한 번 묻는다
-    if (approve && pending.length > 0 && !window.confirm(`승인 기다리는 ${pending.length}장이 바로 인화돼요. 인화 승인을 끌까요?`)) return
-    setApprove((on) => {
-      try { localStorage.setItem(APPROVE_KEY, on ? 'off' : 'on') } catch { /* */ }
-      return !on
+  const declineOne = (item: DeskItem) => {
+    // 한 번 묻는다 — 잘못 눌러 손님 사진이 안 나오지 않게(4차 점검 D-10)
+    if (!window.confirm(`${item.no}번을 뽑지 않을까요?\n사진은 목록에 남아서, 나중에 골라 「인화」로 뽑을 수 있어요.`)) return
+    setDeclined((d) => {
+      const next = { ...d, [item.id]: Date.now() }
+      try { localStorage.setItem(DECLINED_KEY, JSON.stringify(next)) } catch { /* */ }
+      return next
     })
+  }
+  /** 부스가 맡긴 인화를 어떻게 — 한 칸 세 갈래(4차 점검 D-8: 예전엔 「부스 인화 받기」 · 「인화 승인」 스위치 두 개) */
+  const mode: 'approve' | 'direct' | 'off' = !autoPrint ? 'off' : approve ? 'approve' : 'direct'
+  const setMode = (m: 'approve' | 'direct' | 'off') => {
+    if (m === mode) return
+    // 바로 인화로 바꾸면 기다리던 장이 한꺼번에 나간다 — 한 번 묻는다
+    if (m === 'direct' && pending.length > 0 && !window.confirm(`승인 기다리는 ${pending.length}장이 바로 인화돼요(30분 안에 맡긴 것). 바로 인화로 바꿀까요?`)) return
+    if (m === 'off' && pending.length > 0 && !window.confirm(`승인 기다리는 ${pending.length}장이 이 화면에서 사라져요(사진은 목록에 남아요). 받지 않음으로 바꿀까요?`)) return
+    const auto = m !== 'off', appr = m === 'off' ? approve : m === 'approve'
+    setAutoPrint(auto); setApprove(appr)
+    try { localStorage.setItem(AUTO_PRINT_KEY, auto ? 'on' : 'off'); localStorage.setItem(APPROVE_KEY, appr ? 'on' : 'off') } catch { /* */ }
   }
   useEffect(() => {
     if (!nextAuto) return
     autoTried.current.add(nextAuto.id)
-    void doPrint(nextAuto, Math.min(DESK_MAX_COPIES, Math.max(1, nextAuto.ask ?? 1)))
+    void doPrint(nextAuto, askOf(nextAuto.ask))
   }, [nextAuto, doPrint])
-  const toggleAuto = () => setAutoPrint((on) => {
-    try { localStorage.setItem(AUTO_PRINT_KEY, on ? 'off' : 'on') } catch { /* */ }
-    return !on
-  })
 
   const today = boothToday
   return (
-    <div className="jc jd jd-staff" style={{ '--jc-scale': scale } as CSSProperties}>
+    <div className="jc jd jd-staff" data-solo={solo || undefined} style={{ '--jc-scale': scale } as CSSProperties}>
       <div className="jd-stage">
         <header className="jd-top">
           <h1>JIMFFLEX <em>DESK</em></h1>
@@ -313,12 +360,16 @@ export function JimffDeskStaff() {
             {!booth ? '부스 연결 안 됨' : error ? (error.kind === 'code' ? '부스 번호가 달라요' : error.kind === 'lock' ? '번호 잠김 · 1분 뒤' : '부스를 다시 찾는 중') : `부스 연결됨 · ${boothName || booth.name || booth.origin.replace('http://', '')}`}
           </button>
           <span className="jd-top-gap" />
-          <button type="button" className="jd-btn" data-on={autoPrint || undefined} onClick={toggleAuto} title="부스 운영자 화면 「인화하는 곳」이 안내데스크일 때 맡긴 인화를 받자마자 뽑아요">
-            <Printer aria-hidden="true" />부스 인화 받기 · {autoPrint ? '켬' : '끔'}{autoPrint && !approve && waiting.length > 0 ? ` (${waiting.length}장 기다림)` : ''}
-          </button>
-          <button type="button" className="jd-btn jd-approve-toggle" data-on={approve || undefined} onClick={toggleApprove} disabled={!autoPrint} title="켜면 부스가 맡긴 인화를 직원이 「승인 · 인화」를 눌러야 뽑아요">
-            {approve ? <ShieldCheck aria-hidden="true" /> : <ShieldOff aria-hidden="true" />}인화 승인 · {approve ? '켬' : '끔'}{pending.length > 0 && <em className="jd-badge">{pending.length}</em>}
-          </button>
+          <div className="jd-mode" role="radiogroup" aria-label="부스가 맡긴 인화">
+            <span className="jd-mode-label"><Printer aria-hidden="true" />부스 인화</span>
+            <button type="button" role="radio" aria-checked={mode === 'approve'} data-on={mode === 'approve' || undefined} onClick={() => setMode('approve')} title="부스가 맡긴 인화를 직원이 「승인 · 인화」를 눌러야 뽑아요">
+              <ShieldCheck aria-hidden="true" />승인 뒤 인화{pending.length > 0 && <em className="jd-badge">{pending.length}</em>}
+            </button>
+            <button type="button" role="radio" aria-checked={mode === 'direct'} data-on={mode === 'direct' || undefined} onClick={() => setMode('direct')} title="부스가 맡긴 인화를 받자마자 뽑아요(30분 안에 맡긴 것)">
+              바로 인화{mode === 'direct' && autoWaiting.length > 0 ? ` (${autoWaiting.length})` : ''}
+            </button>
+            <button type="button" role="radio" aria-checked={mode === 'off'} data-on={mode === 'off' || undefined} onClick={() => setMode('off')} title="이 데스크에 프린터가 없을 때 — 부스가 맡긴 인화를 받지 않아요">받지 않음</button>
+          </div>
           <button type="button" className="jd-btn" onClick={() => setRemote(true)} disabled={!booth}><Gamepad2 aria-hidden="true" />부스 원격</button>
           {!solo && shell?.swapScreens && <button type="button" className="jd-btn" onClick={() => void shell.swapScreens?.()}><ArrowLeftRight aria-hidden="true" />두 화면 바꾸기</button>}
           {!solo && <button type="button" className="jd-btn" onClick={clearGuest} disabled={!shown}><House aria-hidden="true" />손님 화면 대기로</button>}
@@ -343,7 +394,8 @@ export function JimffDeskStaff() {
                 </button>
               ))}
             </div>
-            <form className="jd-search" onSubmit={(e) => { e.preventDefault(); if (hit.length === 1) void show(hit[0]) }}>
+            {pickedDay && <button type="button" className="jd-day-warn" onClick={() => pickDay(boothToday)}>{dayLabel(pickedDay, today)} 사진을 보는 중 · 오늘로 ↩</button>}
+            <form className="jd-search" onSubmit={(e) => { e.preventDefault(); if (hitOne) void show(hitOne) }}>
               <span>번호</span>
               <input inputMode="numeric" value={query} placeholder="—" maxLength={4} readOnly={solo} onPointerDown={() => { if (solo) setPad(true) }} onChange={(e) => setQuery(e.target.value.replace(/\D/g, ''))} aria-label="사진 번호" />
               {query && <button type="button" onClick={() => setQuery('')} aria-label="번호 지우기">×</button>}
@@ -351,7 +403,7 @@ export function JimffDeskStaff() {
               {solo && pad && (
                 <NumPad
                   onKey={(k) => setQuery((q) => (k === 'back' ? q.slice(0, -1) : k === 'clear' ? '' : (q + k).slice(0, 4)))}
-                  onGo={() => { setPad(false); if (hit.length === 1) void show(hit[0]) }}
+                  onGo={() => { setPad(false); if (hitOne) void show(hitOne) }}
                   canGo={hit.length === 1}
                   onClose={() => setPad(false)}
                 />
@@ -360,11 +412,11 @@ export function JimffDeskStaff() {
           </div>
           {pending.length > 0 && (
             <div className="jd-approve" role="region" aria-label="인화 승인 기다림">
-              <p className="jd-approve-head"><ShieldCheck aria-hidden="true" /><b>인화 승인 기다림 {pending.length}</b><small>부스에서 맡긴 인화예요 · 확인하고 「승인 · 인화」를 눌러야 뽑혀요</small></p>
+              <p className="jd-approve-head"><ShieldCheck aria-hidden="true" /><b>인화 승인 기다림 {pending.length}</b><small>손님이 번호를 말하면 확인하고 「승인 · 인화」 · 「안 뽑기」는 이 칸에서만 내려요(목록에서 다시 뽑을 수 있어요)</small></p>
               <ul>
                 {pending.map((q) => (
-                  <li key={q.id} data-sending={(print?.id === q.id && print.state === 'sending') || undefined}>
-                    <button type="button" className="jd-approve-thumb" onClick={() => choose(q.id)} aria-label={`${q.no}번 미리 보기`}>
+                  <li key={q.id} data-sending={(print?.id === q.id && print.state === 'sending') || undefined} data-failed={(print?.id === q.id && print.state === 'failed') || undefined}>
+                    <button type="button" className="jd-approve-thumb" data-peek={peek === q.id || undefined} onClick={() => pickOne(q)} aria-label={`${q.no}번 미리 보기`}>
                       {booth && (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={deskFileUrl(booth, q.id, 'thumb')} alt="" draggable={false} />
@@ -373,10 +425,13 @@ export function JimffDeskStaff() {
                     <div className="jd-approve-info">
                       <b>{q.no}<small>번</small></b>
                       <span>{programName(q.program)} · {hhmm(q.at)}</span>
-                      <span className="jd-approve-ask">{Math.min(DESK_MAX_COPIES, Math.max(1, q.ask ?? 1))}장 요청</span>
+                      <span className="jd-approve-ask">{askOf(q.ask)}장 요청</span>
+                      {print?.id === q.id && print.state === 'failed'
+                        ? <span className="jd-approve-fail">인화 실패 — 용지 · 리본 확인 뒤 다시 승인</span>
+                        : now - q.at > OLD_WAIT_MS && <span className="jd-approve-old">{Math.round((now - q.at) / 60_000)}분째 기다림</span>}
                     </div>
                     <div className="jd-approve-btns">
-                      <button type="button" className="jd-btn jd-btn--gold" onClick={() => approveOne(q)} disabled={print?.state === 'sending' || offline}><Check aria-hidden="true" />{print?.id === q.id && print.state === 'sending' ? '보내는 중…' : '승인 · 인화'}</button>
+                      <button type="button" className="jd-btn jd-btn--gold" onClick={() => approveOne(q)} disabled={print?.state === 'sending' || offline || cool === q.id}><Check aria-hidden="true" />{print?.id === q.id && print.state === 'sending' ? '보내는 중…' : print?.id === q.id && print.state === 'failed' ? '다시 승인 · 인화' : '승인 · 인화'}</button>
                       <button type="button" className="jd-btn jd-btn--quiet" onClick={() => declineOne(q)}><Ban aria-hidden="true" />안 뽑기</button>
                     </div>
                   </li>
@@ -385,7 +440,7 @@ export function JimffDeskStaff() {
             </div>
           )}
           {offline && items.length > 0 && <p className="jd-offline">{error?.message} — 다시 붙으면 저절로 이어져요</p>}
-          {print?.state === 'failed' && autoTried.current.has(print.id) && print.id !== pick?.id && (
+          {print?.state === 'failed' && mode === 'direct' && autoTried.current.has(print.id) && print.id !== pick?.id && (
             <p className="jd-offline">부스가 맡긴 {queue.find((q) => q.id === print.id)?.no ?? ''}번 인화 실패 — {print.error} · 사진을 골라 「인화」를 다시 눌러 주세요</p>
           )}
           {!booth || (error && !items.length)
@@ -396,7 +451,7 @@ export function JimffDeskStaff() {
                 <ul className="jd-grid">
                   {list.map((i) => (
                     <li key={i.id}>
-                      <button type="button" onClick={() => choose(i.id)} onDoubleClick={() => void show(i)} data-on={i.id === selected || undefined} data-shown={i.id === shown || undefined}>
+                      <button type="button" onClick={() => pickOne(i)} onDoubleClick={() => void show(i)} data-on={i.id === selected || undefined} data-shown={i.id === shown || undefined} data-peek={peek === i.id || undefined}>
                         <span className="jd-thumb">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={deskFileUrl(booth, i.id, 'thumb')} alt="" loading="lazy" draggable={false} />
@@ -415,9 +470,10 @@ export function JimffDeskStaff() {
         <aside className="jd-pick">
           {pick && booth ? (
             <>
-              <figure className="jd-preview" data-wide={pick.program === 'saju' || undefined}>
+              <figure className="jd-preview" data-wide={pick.program === 'saju' || undefined} data-peek={peek === pick.id || undefined} onClick={() => peekAt(pick.id)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={deskFileUrl(booth, pick.id)} alt={`${pick.no}번 결과`} />
+                {solo && peek !== pick.id && <figcaption className="jd-peek-hint"><Eye aria-hidden="true" />눌러서 보기</figcaption>}
               </figure>
               <p className="jd-pick-title"><b>{pick.no}</b>번 · {pick.label} <small>{dayLabel(pick.day, today)} {hhmm(pick.at)}</small></p>
               <p className="jd-pick-state">{solo ? (pick.url ? '휴대폰 QR 있음 — 「크게 보기」에서 손님이 찍어요' : 'QR 없음(부스가 인터넷에 못 붙었던 사진)') : `${shown === pick.id ? '● 손님 화면에 보이는 중' : '손님 화면에는 안 보여요'}${pick.url ? ' · 휴대폰 QR 있음' : ' · QR 없음'}`}</p>
@@ -428,13 +484,13 @@ export function JimffDeskStaff() {
                   <span>{copies}장</span>
                   <button type="button" onClick={() => setCopies((c) => Math.min(DESK_MAX_COPIES, c + 1))} aria-label="한 장 더">+</button>
                 </div>
-                <button type="button" className="jd-btn jd-btn--gold" onClick={() => void doPrint(pick)} disabled={print?.state === 'sending' || offline}>
-                  <Printer aria-hidden="true" />{print?.id === pick.id && print.state === 'sending' ? '보내는 중…' : offline ? '연결 끊김' : '인화'}
+                <button type="button" className="jd-btn jd-btn--gold" onClick={() => void doPrint(pick)} disabled={print?.state === 'sending' || offline || cool === pick.id}>
+                  <Printer aria-hidden="true" />{print?.id === pick.id && print.state === 'sending' ? '보내는 중…' : offline ? '연결 끊김' : cool === pick.id ? '보냄 · 잠시 뒤 다시' : '인화'}
                 </button>
               </div>
               {print?.id === pick.id && print.state !== 'sending' && (
                 <p className="jd-print-note" data-state={print.state}>
-                  {print.state === 'sent' ? `프린터로 보냈어요 (${print.copies}장)` : print.state === 'preview' ? '브라우저라 미리보기 창만 열었어요(데스크 앱에서는 바로 인화)' : `인화 실패 — ${print.error}`}
+                  {print.state === 'sent' ? `프린터로 보냈어요 (${print.copies}장) · 1분 안에 안 나오면 용지 · 리본을 확인해 주세요 — 다시 누르면 또 뽑혀요` : print.state === 'preview' ? '브라우저라 미리보기 창만 열었어요(데스크 앱에서는 바로 인화)' : `인화 실패 — ${print.error}`}
                 </p>
               )}
             </>
@@ -447,7 +503,7 @@ export function JimffDeskStaff() {
         </aside>
 
         {big && booth && (
-          <div className="jd-big" role="dialog" aria-label={`${big.item.no}번 크게 보기`} onClick={() => setBig(null)}>
+          <div className="jd-big" role="dialog" aria-label={`${big.item.no}번 크게 보기`} onClick={closeBig}>
             <figure data-wide={big.item.program === 'saju' || undefined} onClick={(e) => e.stopPropagation()}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={deskFileUrl(booth, big.item.id)} alt={`${big.item.no}번 결과`} draggable={false} />
@@ -462,20 +518,9 @@ export function JimffDeskStaff() {
                   <span>휴대폰 카메라로 찍으면<br />사진을 받을 수 있어요</span>
                 </div>
               ) : <p className="jd-big-noqr">{big.item.url ? 'QR 만드는 중…' : '이 사진은 휴대폰 QR 이 없어요'}</p>}
-              <div className="jd-copies">
-                <button type="button" onClick={() => setCopies((c) => Math.max(1, c - 1))} aria-label="한 장 덜">−</button>
-                <span>{copies}장</span>
-                <button type="button" onClick={() => setCopies((c) => Math.min(DESK_MAX_COPIES, c + 1))} aria-label="한 장 더">+</button>
-              </div>
-              <button type="button" className="jd-btn jd-btn--gold jd-big-print" onClick={() => void doPrint(big.item)} disabled={print?.state === 'sending' || offline}>
-                <Printer aria-hidden="true" />{print?.id === big.item.id && print.state === 'sending' ? '보내는 중…' : offline ? '연결 끊김' : '인화'}
-              </button>
-              {print?.id === big.item.id && print.state !== 'sending' && (
-                <p className="jd-print-note" data-state={print.state}>
-                  {print.state === 'sent' ? `프린터로 보냈어요 (${print.copies}장) — 한 번 더 누르면 또 뽑아요` : print.state === 'preview' ? '브라우저라 미리보기 창만 열었어요(데스크 앱에서는 바로 인화)' : `인화 실패 — ${print.error}`}
-                </p>
-              )}
-              <button type="button" className="jd-btn jd-btn--quiet" onClick={() => setBig(null)}><X aria-hidden="true" />닫기</button>
+              {/* 손님 쪽으로 돌린 화면 — 인화 · 장수 단추는 두지 않는다(손님이 직접 뽑지 않게, 4차 점검 D-2). 직원은 닫고 오른쪽에서 「인화」 */}
+              <p className="jd-big-print-note">인화는 직원이 해 드려요</p>
+              <button type="button" className="jd-btn jd-btn--quiet" onClick={closeBig}><X aria-hidden="true" />닫기</button>
             </div>
           </div>
         )}

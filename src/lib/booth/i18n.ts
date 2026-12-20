@@ -26,7 +26,8 @@ type Named = { name: string; desc: string }
 type PassError = { title: string; message: string }
 
 /** 사진 보관 기간 — 하루를 넘는 날 단위면 '며칠', 아니면 시간(펀그라운드 24시간 · 2026-12-07). 168시간은 예전 글자 그대로 */
-const keepFor = (h: number, days: (d: number) => string, hours: (h: number) => string) => (h > 24 && h % 24 === 0 ? days(h / 24) : hours(h))
+// 행사 토큰(짐플렉스 · 행사 끝 날짜까지)은 시간이 날 단위로 떨어지지 않는다 — 「1702시간」 대신 날로(4차 점검 A-8)
+const keepFor = (h: number, days: (d: number) => string, hours: (h: number) => string) => (h > 24 && h % 24 === 0 ? days(h / 24) : h > 72 ? days(Math.ceil(h / 24)) : hours(h))
 
 const ko = {
   // ── 공통 ──

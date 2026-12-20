@@ -16,13 +16,14 @@ import { say } from './jimff-sound'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import {
   cleanPoses, frameNotice, JIMFF_LIMITS, useTodayShots, withCuts, withFrame, writeJimffSettings,
-  type JimffOrientation, type JimffRotation, type JimffSettings, type JimffStageSide,
+  type JimffDeskSide, type JimffOrientation, type JimffRotation, type JimffSettings, type JimffStageSide,
 } from '@/lib/booth/jimff/settings'
 import type { JimffAiModel, JimffSeasonSetting } from '@/lib/booth/jimff/awards'
 import { keyLabel, learnRemoteKey, REMOTE_PRESETS, useRemoteLast, type RemotePreset } from '@/lib/booth/jimff/remote'
 import { JIMFF_PROGRAMS, PROGRAM_INFO, type JimffProgram, type JimffTicket } from '@/lib/booth/jimff/link'
 import { deskHello, KEEP_UNTIL_LABEL } from '@/lib/booth/jimff/desk'
 import type { StageCamera } from './use-stage-camera'
+import { UpdateCard, useJimffUpdate } from './JimffAppAdmin'
 
 export interface JimffJob {
   id: number
@@ -150,6 +151,7 @@ export function JimffOperator({ settings, camera, job, demo, touchOn, next, onTo
     if (id) writeJimffSettings((s) => ({ ...s, remote: { ...s.remote, learned: [...new Set([...s.remote.learned, id])] } }))
   }
 
+  const update = useJimffUpdate()
   return (
     <div className="jc-op" role="dialog" aria-label="운영자 화면">
       <header className="jc-op-top">
@@ -163,6 +165,9 @@ export function JimffOperator({ settings, camera, job, demo, touchOn, next, onTo
           <button type="button" onClick={onClose}><X aria-hidden="true" />닫기 <kbd>Esc</kbd></button>
         </nav>
       </header>
+
+      {/* 앱 업데이트 — 운영자 화면을 열면 맨 위에 바로(2026-12-20 사용자 「관리자창에 들어가면 크게 업데이트 관련 버튼이 바로 보이게」). 설치한 앱에서만 */}
+      {view === 'main' && update.jimff && <div className="jc-op-update"><UpdateCard u={update} /></div>}
 
       {view === 'main' && (
         <section className="jc-op-main">
@@ -285,6 +290,7 @@ function Settings({ settings: s, learnState, onLearn }: { settings: JimffSetting
         <div className="jc-row"><span>라이브뷰 좌우 반전<small>찍힌 사진은 뒤집지 않아요</small></span><Seg value={s.mirror ? 'on' : 'off'} options={[['off', '끔'], ['on', '켬']]} onChange={(v) => set({ mirror: v === 'on' })} /></div>
         <H icon={Sparkles}>AI 시상식</H>
         <div className="jc-row"><span>레드카펫 사진 · 수상<small>끄면 찍은 그대로 인화</small></span><Seg value={s.ai ? 'on' : 'off'} options={[['on', '켬'], ['off', '끔']]} onChange={(v) => set({ ai: v === 'on' })} /></div>
+        <div className="jc-row"><span>다 찍은 뒤<small>내려가서 받기: 합성은 뒤에서, 다음 팀이 바로 찍음 · 무대에서 보기: 1분 남짓 합성 · 결과를 무대에서</small></span><Seg value={s.aiLeave ? 'leave' : 'stage'} options={[['leave', '내려가서 받기'], ['stage', '무대에서 보기']]} onChange={(v) => set({ aiLeave: v === 'leave' })} /></div>
         <div className="jc-row"><span>AI 화질<small>{AI_MODEL_NOTE[s.aiModel]}</small></span><Seg<JimffAiModel> value={s.aiModel} options={[['best', '고급'], ['mid', '중간'], ['fast', '빠름']]} onChange={(v) => set({ aiModel: v })} /></div>
         <div className="jc-row"><span>시즌<small>자동: 1월 1일부터 신년</small></span><Seg<JimffSeasonSetting> value={s.season} options={[['auto', '자동'], ['xmas', '겨울'], ['newyear', '신년']]} onChange={(v) => set({ season: v })} /></div>
       </div>
@@ -311,6 +317,8 @@ function Settings({ settings: s, learnState, onLearn }: { settings: JimffSetting
         <div className="jc-row"><span>목소리 · 삑 소리<small>무대 TV 와 터치 화면이 같이 따라요</small></span><Seg value={s.sound ? 'on' : 'off'} options={[['on', <><Volume2 aria-hidden="true" />켬</>], ['off', <><VolumeX aria-hidden="true" />끔</>]]} onChange={(v) => set({ sound: v === 'on' })} /></div>
         <div className="jc-row"><span>크기</span><span className="jc-paper"><Stepper value={s.soundVol} step={10} min={JIMFF_LIMITS.soundVol[0]} max={JIMFF_LIMITS.soundVol[1]} unit="" onChange={(v) => set({ soundVol: v })} /><button type="button" className="jc-icon-btn" onClick={() => say('s-press')} aria-label="들어 보기"><Play aria-hidden="true" /></button></span></div>
         <div className="jc-row"><span>무대 방향<small>터치 화면 「무대로 올라가세요」 화살표</small></span><Seg<JimffStageSide> value={s.stageSide} options={[['left', '← 왼쪽'], ['right', '오른쪽 →']]} onChange={(v) => set({ stageSide: v })} /></div>
+        <div className="jc-row"><span>터치 화면 쪽<small>무대에 서서 TV 를 볼 때 — TV 「터치스크린에서 골라 주세요」 화살표</small></span><Seg<JimffStageSide> value={s.touchSide} options={[['left', '← 왼쪽'], ['right', '오른쪽 →']]} onChange={(v) => set({ touchSide: v })} /></div>
+        <div className="jc-row"><span>TICKET BOX 쪽<small>무대에 서서 TV 를 볼 때 안내데스크가 있는 쪽 — 결과 · 「내려와 주세요」 화살표</small></span><Seg<JimffDeskSide> value={s.deskSide} options={[['left', '← 왼쪽'], ['none', '화살표 없음'], ['right', '오른쪽 →']]} onChange={(v) => set({ deskSide: v })} /></div>
         <H icon={KeyRound}>운영자 번호</H>
         <PinRow pin={s.operatorPin} onSave={(operatorPin) => set({ operatorPin })} />
       </div>

@@ -285,9 +285,10 @@ export async function remoteStatus(booth: DeskBooth): Promise<BoothRemoteStatus>
 export const remoteShotUrl = (booth: DeskBooth, which: 'stage' | 'touch', bust: number) =>
   `${booth.origin}/remote/shot/${which}?code=${encodeURIComponent(booth.code)}&t=${bust}`
 /** 명령 — 본문은 글(text/plain)로 보내 다른 PC 로 가는 요청에 사전 확인이 붙지 않게 */
-export async function remoteCommand(booth: DeskBooth, cmd: RemoteCommand, arg?: unknown): Promise<{ ok: boolean; error?: string; info?: JimffAppInfo; started?: boolean }> {
+/** deferred: 손님 일(why)이 있어 다시 켜기를 손님이 끝난 뒤로 미뤘다(4차 점검 U-1) */
+export async function remoteCommand(booth: DeskBooth, cmd: RemoteCommand, arg?: unknown): Promise<{ ok: boolean; error?: string; info?: JimffAppInfo; started?: boolean; deferred?: boolean; why?: string }> {
   const res = await remoteFetch(booth, '/remote/cmd', { method: 'POST', body: JSON.stringify({ cmd, arg: arg ?? null }) })
-  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; info?: JimffAppInfo; started?: boolean }
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; info?: JimffAppInfo; started?: boolean; deferred?: boolean; why?: string }
   if (!res.ok) return { ok: false, error: data.error ?? `부스 PC 가 답하지 않아요(${res.status}).` }
-  return { ok: Boolean(data.ok), error: data.error, info: data.info, started: data.started }
+  return { ok: Boolean(data.ok), error: data.error, info: data.info, started: data.started, deferred: data.deferred, why: data.why }
 }

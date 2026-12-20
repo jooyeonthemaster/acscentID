@@ -14,14 +14,22 @@ export interface JimffAppInfo {
   newer: boolean
   checkedAt: number
   checkError: string
-  progress: { phase: 'check' | 'download' | 'install' | 'done' | 'failed'; done: number; total: number; fetched: number; bytes: number; error: string; startedAt: number } | null
+  /** auto: 저절로(밤) 시작한 업데이트 · waiting: 다 받아 두고 손님이 끝나 다시 켜기를 기다리는 중 */
+  progress: { phase: 'check' | 'download' | 'install' | 'done' | 'failed'; done: number; total: number; fetched: number; bytes: number; error: string; startedAt: number; auto?: boolean; waiting?: boolean } | null
+  /** 받아 둔 새 판 — 다시 켤 때 바뀐다(2026-12-20 4차 점검). auto: 밤에 저절로 받은 것 */
+  staged?: { build: string; auto: boolean } | null
+  /** 지금 손님 일이 있으면 그 까닭(촬영 중 · AI 만드는 중 · 예약 · 인화 중 …), 없으면 '' */
+  guest?: string
+  /** 저절로 업데이트(2026-12-20) — on · 손님이 없어야 하는 시간(분) · 저절로 하는 시간대('22-8') · 지금 그 시간대인가 · 새 버전이 있어 기다리는 중 · 멈춘 까닭 */
+  auto?: { on: boolean; idleMin: number; hours?: string; inHours?: boolean; pending: boolean; stopped?: string }
   error?: string
 }
 export interface JimffShell {
   app: 'booth' | 'desk'
   info(): Promise<JimffAppInfo>
   check(): Promise<JimffAppInfo>
-  update(): Promise<{ ok: boolean; error?: string; already?: boolean }>
+  /** 새 판을 받아 둔다(staged) — 다시 켜기는 손님이 끝난 뒤. 지금 바로 켜려면 restart() */
+  update(): Promise<{ ok: boolean; error?: string; already?: boolean; staged?: boolean }>
   restart(): Promise<{ ok: boolean }>
   reload(): Promise<{ ok: boolean }>
   /** 무대 화면 → 앱: 지금 상태(데스크 원격 조종이 본다) */

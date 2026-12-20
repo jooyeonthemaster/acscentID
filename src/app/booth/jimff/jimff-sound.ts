@@ -52,6 +52,17 @@ export function say(id: JimffVoice) {
   } catch { /* 소리 없음 */ }
 }
 
+/** 지금 말이 끝나면 이어서 — 단 deadline(performance.now 기준) 전에 끝날 만할 때만(첫 컷 포즈 이름이 시작 안내에 묻히던 것, 4차 점검 G-7) */
+export function sayAfter(id: JimffVoice, deadline: number) {
+  const mine = player
+  const tryNow = () => {
+    if (player !== mine && player !== null) return // 그 사이 다른 말이 나왔다
+    if (performance.now() < speakingUntil) { window.setTimeout(tryNow, Math.max(50, speakingUntil - performance.now() + 80)); return }
+    if (performance.now() + 900 < deadline) say(id)
+  }
+  window.setTimeout(tryNow, 300)
+}
+
 export function hush() {
   player?.pause()
   player = null

@@ -31,7 +31,7 @@ export const SEASONS: Record<JimffSeason, { label: string; band: string; outfit:
   xmas: {
     label: '겨울 시상식',
     band: 'JIMFF 겨울 영화제',
-    outfit: 'glamorous winter awards-ceremony red-carpet attire: women in floor-length velvet or satin evening gowns in deep jewel tones (burgundy, navy, emerald or black), men in classic black or midnight-blue tuxedos with bow ties — no holiday or Christmas motifs',
+    outfit: 'glamorous winter awards-ceremony red-carpet attire: women in floor-length velvet or satin evening gowns in deep jewel tones (burgundy, navy, emerald or black), men in classic black or midnight-blue tuxedos with bow ties, in a calm winter-gala style',
   },
   newyear: {
     label: '신년 시상식',
@@ -59,9 +59,32 @@ export const PHOTO_ZONE_PATH = '/assets/booth-programs/jimff/photo-zone-jimfflex
 export const BODY_REF_PATH = '/assets/booth-programs/jimff/body-ref.jpg'
 
 /** mid(FLUX.3)에만 더하는 말 — 얼굴이 크게(몸이 왜소하게) 나오는 것을 막는다 */
+/**
+ * 「옷만 입히고 배경만 바꾸기」(2026-12-20 사용자: 「얼굴을 포함한 몸은 그대로 두고, 몸 위에 옷만 새로 입히고, 배경을 생성하는 방식」).
+ * 예전 scenePrompt 는 사람을 새로 그려(전신 · 8등신 · 낮은 앵글) 얼굴이 작아지고 다른 얼굴이 되어, 기기 얼굴 검사에서 거의 다 떨어져 원본이 나갔다
+ * (운영 12/18~12/20: 레드카펫 요청마다 3~4컷 다시 만들기, 같은 사람 점수 0.55~0.68 · 얼굴 못 찾음).
+ * 이제 사진 1의 사람 · 자리 · 크기 · 자세 · 체형 · 얼굴 · 머리 · 손은 그대로 두고 옷과 배경만 바꾼다 → 얼굴이 원본 자리 · 크기라 되덮기 · 검사가 맞는다.
+ * 사진 1 = 손님, 사진 2 = 포토존 판(사람 없는 백월), 사진 3 = 얼굴 확대(있을 때)
+ */
+export function editPrompt(season: JimffSeason, faceRef: boolean): string {
+  // 2026-12-20 4차 점검 반영: 배경에 지나가던 사람을 하객으로 바꿔 남기던 것(A-1) · 발을 그리려 구도를 넓히던 것(A-2) ·
+  // 차단 · 미화 위험 말(체형 · 피부 · 날씬 · flattering · 크리스마스 부정문, A-5)을 고침
+  return [
+    'Edit image 1, a photo of guests at a film-festival photo booth. This is a careful photo EDIT, not a new picture.',
+    'The guests are the people standing in front, closest to the camera. KEEP EXACTLY AS IN IMAGE 1: the camera framing, crop and zoom, and every guest — same number of guests, same position and size in the frame, same pose, proportions, head angle, face, expression, hair, glasses, hands and hand gestures. Do not move, resize, reshape or re-pose anyone, do not zoom out to show more of the body, and do not redraw or retouch any face. Objects in front of the guests or in their hands stay as they are.',
+    `CHANGE ONLY TWO THINGS. 1) Clothes: dress each guest in ${SEASONS[season].outfit}, following each person's pose, with realistic folds and shadows. Gowns have elegant high or boat necklines with sleeves or covered shoulders. Children, if any, wear age-appropriate formal outfits. Replace coats, padding, scarves, bags and hats.`,
+    '2) Background: replace everything behind the guests with the red-carpet photo wall of image 2 (the official JIMFFLEX photo zone of the Jecheon International Music & Film Festival) — the red backdrop with the scalloped string-light valance, the big cream 3D "JIMFFLEX" lettering and the festival lines in identical spelling and the gold fireworks — seen from this same camera position, at a natural scale behind them; show the red carpet only where the floor is already visible in image 1. People may cover parts of the wall; keep the lettering readable where it shows.',
+    'REMOVE EVERY OTHER PERSON: anyone behind or beside the guests in image 1 — passers-by, people waiting in line, staff, people in the distance — is deleted completely and replaced by the photo wall. Do not turn them into other guests. The only people in the result are the guests.',
+    'Lighting: blend the guests into the new set with soft frontal light and warm spotlights, matching colour and shadows, without changing their faces. Photorealistic, sharp, high-end red-carpet photo. No extra text, watermark or logos.',
+    ...(faceRef ? ["Image 3 is a reference only: a sharp close-up of the same guests' faces cut from image 1 (same left-to-right order). Do not paste image 3 into the picture or add it as an extra face — use it only so that every face in the result stays faithful to it: same face shape, eyes, eyebrows, nose, lips, skin tone, age and hairstyle."] : []),
+  ].join(' ')
+}
+/** FLUX.3 를 다시 주력으로 쓸 때만 켠다 */
+const MID_FRAMING_ON = false
 const MID_FRAMING = 'FRAMING (most important): the camera stands far back — full figures from hair to shoes are completely visible with carpet below the shoes, the heads are small: each adult face is only about 5% of the image height, smaller than feels natural, and the bodies are long and tall exactly like image 3.'
 
 /**
+ * (2026-12-20부터 안 씀 — editPrompt 로 바꿈. 사람을 새로 그리는 예전 방식, 비교 · 되돌리기용으로 남김)
  * AI 레드카펫 사진 지시문(운영계획(안) 07 · 예상도/AI의상_견본) — 어디서 어떻게 찍었든(사무실 · 거실 · 상반신 · 흐린 조명)
  * 포토존 레드카펫 위에서 시상식 의상으로 정식 촬영한 전신 사진처럼 다시 만든다. 얼굴 · 사람 수 · 손동작은 지킨다.
  * 사진 1 = 손님, 사진 2 = 포토존 판
@@ -81,7 +104,9 @@ export function scenePrompt(season: JimffSeason, model: JimffAiModel = 'best'): 
     'Placement: people stand centred on the stage carpet in front of the wall and are tall in the frame — shoes near the bottom edge, tops of the heads just below the "JECHEON INTERNATIONAL MUSIC & FILM FESTIVAL" line; the "NOW SHOWING" line and the Korean calligraphy logo may be partly hidden behind their heads and bodies. The "JIMFFLEX" lettering and the festival line must stay fully visible; heads and raised hands never cover any letter of them.',
     'Lighting: soft, flattering frontal studio key light on faces and outfits, warm spotlights on the wall, natural shadows on the carpet. Photorealistic, sharp, high-end editorial red-carpet photo.',
     'No other text, no watermark, no logos besides those on the set.',
-    ...(model === 'mid' ? [MID_FRAMING] : []),
+    // MID_FRAMING 은 FLUX.3 가 주력일 때(12/13)만 — 2026-12-20 Nano Banana 3 가 주력이 된 뒤로는 붙이면 얼굴이 너무 작아(높이 5% 아래)
+    //   기기 얼굴 검사가 얼굴을 못 찾거나(1 → 0) 같은 사람 점수가 모자라 거의 모든 컷이 원본으로 나갔다
+    ...(model === 'mid' && MID_FRAMING_ON ? [MID_FRAMING] : []),
   ].join(' ')
 }
 

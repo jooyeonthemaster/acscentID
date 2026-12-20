@@ -52,8 +52,12 @@ function copy(src: HTMLCanvasElement): HTMLCanvasElement {
  * 얼굴 찾기(왼쪽부터) — 공용 얼굴 찾기(조각으로 나눠 본다)로 찾고, 얼굴마다 둘레를 확대해 특징점을 다시 잡는다(전신 사진은 얼굴이 작아 가끔 눌려 잡힌다).
  * 확대해서 새로 나타난 얼굴은 쓰지 않는다 — 포토월의 필름 릴 무늬가 얼굴로 잡혔다(2026-12-13 시험)
  */
-export async function findFaces(src: HTMLCanvasElement): Promise<P[][]> {
-  const rough = await faceLandmarks(src)
+export async function findFaces(src: HTMLCanvasElement, expect = 0, fine = false): Promise<P[][]> {
+  let rough = await faceLandmarks(src)
+  // 전신 레드카펫 사진은 얼굴이 작아(높이 5~7%) 공용 찾기가 놓친다(2026-12-20 실측: 1명 사진에서 0명) — 모자라면 잘게 나눠 다시 본다.
+  // fine: 찍은 사진은 늘 잘게도 본다 — 가족 손님의 아이 얼굴을 놓치면 아이 얼굴은 검사 없이 지나간다(4차 점검 A-3). 뒤에 작게 지나가는 사람은 아래 0.4배 거르기로 빠진다
+  if (fine) rough = [...rough, ...(await fineScan(src, rough))]
+  else if (rough.length < expect) rough = [...rough, ...(await fineScan(src, rough)).slice(0, expect - rough.length)]
   const big = Math.max(0, ...rough.map(faceW))
   const out: P[][] = []
   for (const f of rough.filter((r) => faceW(r) >= big * 0.4)) {
@@ -75,6 +79,57 @@ export async function findFaces(src: HTMLCanvasElement): Promise<P[][]> {
     if (!out.some((o) => Math.hypot(o[1].x - face[1].x, o[1].y - face[1].y) < faceW(o) * 0.4)) out.push(face)
   }
   return out.sort((a, b) => a[1].x - b[1].x)
+}
+
+/**
+ * 작은 얼굴 찾기 — 사진 위쪽 70%를 높이 20% 정사각 조각(반씩 겹침)으로 나눠 512px 로 키워 본다. 이미 찾은 얼굴과 겹치면 뺀다.
+ * 큰 얼굴부터 돌려준다(포토월 무늬 같은 작은 헛것은 뒤로)
+ */
+async function fineScan(src: HTMLCanvasElement, have: P[][]): Promise<P[][]> {
+  const side = Math.round(src.height * 0.2), stepPx = Math.round(side / 2)
+  const c = document.createElement('canvas'); c.width = c.height = 512
+  const ctx = c.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  const k = side / 512, found: P[][] = []
+  for (let y = 0; y <= src.height * 0.7 - side / 2; y += stepPx) {
+    for (let x = 0; x <= src.width - side / 2; x += stepPx) {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 512, 512)
+      ctx.drawImage(src, x, y, side, side, 0, 0, 512, 512)
+      // 캔버스마다 검출 결과를 기억하는 공용 찾기라 조각마다 새 캔버스로 본다
+      const tile = document.createElement('canvas'); tile.width = tile.height = 512
+      tile.getContext('2d')!.drawImage(c, 0, 0)
+      for (const m of await faceLandmarks(tile)) {
+        if (!m.every((p) => p.x > 3 && p.x < 509 && p.y > 3 && p.y < 509)) continue
+        const f = m.map((p) => ({ x: x + p.x * k, y: y + p.y * k }))
+        if ([...have, ...found].some((o) => Math.hypot(o[1].x - f[1].x, o[1].y - f[1].y) < faceW(o) * 0.5)) continue
+        found.push(f)
+      }
+    }
+  }
+  return found.sort((a, b) => faceW(b) - faceW(a))
+}
+
+/**
+ * 얼굴 확대 참고 사진 — 찍은 사진(원본 해상도)에서 모든 얼굴이 들어가게 머리부터 턱 아래까지 잘라 긴 변 768px 로.
+ * AI 에 보내는 사진은 폭 1024px 로 줄여서 3m 거리 전신 컷이면 얼굴이 몇십 px 뿐이다 — 이것을 함께 보내 얼굴을 지키게 한다(2026-12-20)
+ */
+export function faceCloseUp(shot: HTMLCanvasElement, faces: P[][]): string | null {
+  if (!faces.length) return null
+  const fw = Math.max(...faces.map(faceW))
+  const xs = faces.flat().map((p) => p.x), ys = faces.flat().map((p) => p.y)
+  let x0 = Math.min(...xs) - fw * 0.6, x1 = Math.max(...xs) + fw * 0.6
+  let y0 = Math.min(...ys) - fw * 0.8, y1 = Math.max(...ys) + fw * 0.45
+  // 너무 길쭉하지 않게(한 사람이면 거의 정사각)
+  if (x1 - x0 < (y1 - y0) * 0.8) { const cx = (x0 + x1) / 2, h = (y1 - y0) * 0.4; x0 = cx - h; x1 = cx + h }
+  x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(shot.width, x1); y1 = Math.min(shot.height, y1)
+  const w = x1 - x0, h = y1 - y0
+  if (w < 16 || h < 16) return null
+  const k = 768 / Math.max(w, h)
+  const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k)
+  const ctx = c.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(shot, x0, y0, w, h, 0, 0, c.width, c.height)
+  return c.toDataURL('image/jpeg', 0.9)
 }
 
 /** 닮음 변환으로 다섯 점을 맞춘 뒤 남는 평균 어긋남 ÷ 얼굴 폭 */
@@ -108,7 +163,7 @@ function isEmblem(f: P[], people: P[][], w: number, h: number): boolean {
 export async function readShotFaces(shot: HTMLCanvasElement): Promise<ShotFaces | null> {
   const model = await getSface()
   if (!model) return null
-  const faces = await findFaces(shot)
+  const faces = await findFaces(shot, 0, true)
   const marks: Float32Array[] = []
   for (const f of faces) marks.push(await embed(model.ort, model.session, shot, f))
   return { faces, marks }
@@ -122,7 +177,7 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
     if (!model || !orig) return no('얼굴 확인 모델을 불러오지 못함', false)
     const { faces: fo, marks: eo } = orig
     if (!fo.length) return no('찍은 사진에서 얼굴을 못 찾음', false)
-    const fg = await findFaces(made)
+    const fg = await findFaces(made, fo.length)
     if (fg.length < fo.length || fg.length > fo.length + 2) return no(`얼굴 수가 다름(${fo.length} → ${fg.length})`, true)
     const eg: Float32Array[] = []
     for (const f of fg) eg.push(await embed(model.ort, model.session, made, f))
@@ -131,6 +186,10 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
     const people = pick.map((j) => fg[j])
     const extra = fg.filter((_, j) => !pick.includes(j))
     if (extra.some((f) => !isEmblem(f, people, made.width, made.height))) return no(`얼굴 수가 다름(${fo.length} → ${fg.length})`, true)
+    // 배경에 사람이 남았나 — 뒤에 지나가던 사람을 AI 가 정장 하객으로 바꿔 남겼다(4차 점검 A-1, 가로 컷). 손님 얼굴의 8% 넘는 작은 얼굴까지 본다
+    const big = Math.max(...people.map(faceW))
+    const strays = (await fineScan(made, fg)).filter((f) => faceW(f) >= Math.max(10, big * 0.08) && !isEmblem(f, people, made.width, made.height))
+    if (strays.length) return no(`배경에 사람이 남음(${strays.length}명)`, true)
     let image = copy(made)
     const faces: FaceCheck['faces'] = []
     for (let i = 0; i < fo.length; i++) {

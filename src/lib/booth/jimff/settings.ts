@@ -16,6 +16,8 @@ export type JimffRotation = 0 | 90 | 270
 export type JimffOrientation = 'portrait' | 'landscape'
 /** 무대가 터치 화면의 어느 쪽인가 — 「무대로 올라가세요」 화살표 방향 */
 export type JimffStageSide = 'right' | 'left'
+/** 무대에 서서 TV 를 볼 때 TICKET BOX(안내데스크)가 있는 쪽 — none 이면 화살표 없이 글만 */
+export type JimffDeskSide = JimffStageSide | 'none'
 
 export interface JimffRemoteSettings {
   /** 컴퓨터 스페이스바 */
@@ -82,6 +84,11 @@ export interface JimffSettings {
   /** 인화하는 곳 — booth: 부스 PC 프린터(기본) · desk: 안내데스크 PC 가 받자마자 뽑는다(부스에서 약 10m, 2026-12-18 사용자).
    *  desk 인데 데스크 갤러리에 못 넣으면 부스 프린터로 */
   printAt: 'booth' | 'desk'
+  /** AI 레드카펫 — 다 찍으면 무대에서 내려보내고(합성은 뒤에서) 다음 팀이 바로 찍는다(2026-12-20 사용자, 4차 점검 G-1). 끄면 예전처럼 무대에서 합성 · 결과를 본다 */
+  aiLeave: boolean
+  /** 무대에 서서 TV 를 볼 때 터치 화면이 있는 쪽 — TV 「○○ 터치스크린에서 골라 주세요」 화살표(4차 점검 M-2) */
+  touchSide: JimffStageSide
+  deskSide: JimffDeskSide
 }
 
 export const JIMFF_LIMITS = {
@@ -111,7 +118,8 @@ export const DEFAULT_JIMFF_SETTINGS: JimffSettings = {
   cuts: 4,
   firstSec: 5,
   gapSec: 3,
-  resultSec: 20,
+  // 20 → 30초(4차 점검 G-5): 휴대폰을 꺼내 QR 을 찍기에 20초는 짧았다
+  resultSec: 30,
   // 다 찍으면 바로 만들기로(확인 · 다시 찍기 단계 없음 — 다시 찍기는 운영자 화면에서). 0 이 아니면 예전처럼 확인 화면
   reviewSec: 0,
   poses: ['브이', '손하트', '볼하트', '자유 포즈'],
@@ -140,6 +148,10 @@ export const DEFAULT_JIMFF_SETTINGS: JimffSettings = {
   paperLeft: 0,
   operatorPin: '2580',
   printAt: 'desk',
+  aiLeave: true,
+  touchSide: 'left',
+  // 현장 배치를 보고 운영자 화면에서 고른다 — 틀린 화살표보다 없는 것이 낫다
+  deskSide: 'none',
 }
 
 const int = (v: unknown, [min, max]: readonly [number, number], fallback: number) =>
@@ -204,6 +216,9 @@ export function normalizeJimffSettings(raw: unknown): JimffSettings {
     paperLeft: int(r.paperLeft, JIMFF_LIMITS.paperLeft, d.paperLeft),
     operatorPin: typeof r.operatorPin === 'string' && /^\d{4}$/.test(r.operatorPin) ? r.operatorPin : d.operatorPin,
     printAt: r.printAt === 'desk' || r.printAt === 'booth' ? r.printAt : d.printAt,
+    aiLeave: typeof r.aiLeave === 'boolean' ? r.aiLeave : d.aiLeave,
+    touchSide: r.touchSide === 'left' || r.touchSide === 'right' ? r.touchSide : d.touchSide,
+    deskSide: r.deskSide === 'left' || r.deskSide === 'right' || r.deskSide === 'none' ? r.deskSide : d.deskSide,
   }
 }
 

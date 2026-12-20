@@ -73,7 +73,7 @@ export function JimffTouch({ demo }: { demo: boolean }) {
 
   useEffect(() => { document.title = 'JIMFFLEX 고르기' }, [])
   useEffect(() => wakeJimffSound(), [])
-  const { stageSide } = useJimffSettings()
+  const { stageSide, printAt } = useJimffSettings()
   useEffect(() => {
     const link = openJimffLink(demo, (message) => {
       if (message.t === 'stage-bye') {
@@ -159,7 +159,7 @@ export function JimffTouch({ demo }: { demo: boolean }) {
   if (!stage) {
     body = <Message board={['WAIT']} title="잠시 준비하고 있어요" sub="무대 화면이 켜지면 바로 시작돼요" />
   } else if (next) {
-    body = <Ready program={next.program} open={stage.phase === 'idle'} side={stageSide} onCancel={() => linkRef.current?.send({ t: 'cancel', id: next.id })} />
+    body = <Ready program={next.program} open={stage.phase === 'idle'} side={stageSide} atDesk={printAt === 'desk'} onCancel={() => linkRef.current?.send({ t: 'cancel', id: next.id })} />
   } else if (view === 'saju') {
     body = <Birth busy={Boolean(sending)} onBack={() => setView('home')} onDone={(birth) => reserve({ program: 'saju', birth })} />
   } else if (view === 'face') {
@@ -189,7 +189,7 @@ export function JimffTouch({ demo }: { demo: boolean }) {
           ))}
         </ul>
         <footer className="jt-foot">
-          <p className="jt-fine">사진은 휴대폰으로 받을 수 있게 행사가 끝나고 30일(2027년 3월 1일)까지만 보관해요 · 생년월일은 저장하지 않아요</p>
+          <p className="jt-fine">사진은 휴대폰으로 받을 수 있게 2027년 3월 1일까지만 보관해요 · 생년월일은 저장하지 않아요</p>
           <HostMark />
         </footer>
       </>
@@ -221,7 +221,7 @@ function Message({ board, title, sub }: { board: string[]; title: string; sub: s
 }
 
 /** 골랐다 — 무대가 비었으면 올라가라고, 앞 팀이 있으면 기다리라고 */
-function Ready({ program, open, side, onCancel }: { program: JimffProgram; open: boolean; side: JimffStageSide; onCancel: () => void }) {
+function Ready({ program, open, side, atDesk, onCancel }: { program: JimffProgram; open: boolean; side: JimffStageSide; atDesk: boolean; onCancel: () => void }) {
   const info = PROGRAM_INFO[program]
   /** 「다시 고르기」는 한 번 묻는다 — 뒤에 온 사람이 앞 팀 예약을 지우지 않게(점검 G-4) */
   const [asking, setAsking] = useState(false)
@@ -241,6 +241,10 @@ function Ready({ program, open, side, onCancel }: { program: JimffProgram; open:
             <RemoteCue size={190} />
             <p>무대에서 <b>리모컨 단추</b>를<br />한 번 누르면 <b>{info.name}</b> 시작</p>
           </div>
+          {/* 사진을 어디서 받는지 처음부터(4차 점검 M-8) */}
+          {atDesk && <p className="jt-pickup">사진은 끝나고 <b>TICKET BOX</b>(안내데스크)에서 받아요</p>}
+          {/* 동의 안내 — 무대 TV 에서 옮겨 옴(2026-12-20 사용자 「TV 는 꼭 필요한 안내만」). 촬영을 시작하면 동의한 것으로(2026-12-13) */}
+          <p className="jt-consent">리모컨을 눌러 촬영을 시작하면 AI 사진 제작(해외 AI 서비스로 보냄)과 사진 보관(2027년 3월 1일까지)에 동의한 것으로 봐요 · 14세 미만은 보호자와 함께해 주세요</p>
         </>
       ) : (
         <>

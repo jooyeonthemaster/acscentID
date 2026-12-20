@@ -8,7 +8,7 @@
 import { askBoothVision, IdolError } from '../idol-generate'
 import { FALLBACK_IMAGE_MODEL, generateWithModels, type ImageModelKey } from '../image-models'
 import { extractJsonObject } from '@/lib/kiosk/program-core'
-import { awardPrompt, BODY_REF_PATH, fallbackAward, parseAward, PHOTO_ZONE_PATH, scenePrompt, type JimffAiModel, type JimffAward, type JimffSeason } from './awards'
+import { awardPrompt, BODY_REF_PATH, editPrompt, fallbackAward, parseAward, PHOTO_ZONE_PATH, type JimffAiModel, type JimffAward, type JimffSeason } from './awards'
 
 const key = () => process.env.OPENROUTER_JIMFF_API_KEY || ''
 export const jimffConfigured = () => Boolean(key())
@@ -33,22 +33,26 @@ function ownAsset(path: string, origin: string): Promise<string> {
 export const sceneRefs = (origin: string) => Promise.all([ownAsset(PHOTO_ZONE_PATH, origin), ownAsset(BODY_REF_PATH, origin)])
 
 /** 한 컷 — 손님 사진 + 포토존 판 + 몸 비율 견본으로 레드카펫 시상식 사진. 실패하면 null(그 칸은 원본) */
-/** 모델 순서 · 시간 — best 는 GPT 가 늦거나 실패하면 Seedream(빠름)으로, mid 는 FLUX.3 → 값이 같은 Nano Banana 3. 합이 라우트 maxDuration(180초) 안 */
+/**
+ * 모델 순서 · 시간 — best 는 GPT 가 늦거나 실패하면 Seedream(빠름)으로, mid 는 Nano Banana 3 → FLUX.3. 합이 라우트 maxDuration(180초) 안.
+ * 2026-12-20: 운영 로그 12/18~12/20 레드카펫 요청 12건의 FLUX.3 컷이 모두 「Black Forest Labs blocked this request through content moderation」(HTTP 400).
+ *   같은 요청을 다시 보내도 막혔다 풀렸다 한다(손님 사진 + 몸 비율 지시 조합). 그동안 실제 그림은 늘 예비 Nano Banana 3 가 만들었다 → 그것을 먼저 부른다
+ */
 const ATTEMPTS: Record<JimffAiModel, [ImageModelKey, number][]> = {
   best: [['gpt-image-2.6-sunburst', 115_000], ['seedream-5-flash', 45_000]],
-  mid: [['flux-3', 90_000], ['nano-banana-3', 70_000]],
+  mid: [['nano-banana-3', 75_000], ['flux-3', 80_000]],
   fast: [['seedream-5-flash', 55_000], [FALLBACK_IMAGE_MODEL, 45_000]],
 }
 
-/** 가로 카메라(부스 설정 orientation 'landscape', 2026-12-18)로 찍은 컷 — 가로 그림으로 받고, 무대를 옆으로 넓혀 그리게 한 줄 더 */
-const WIDE_NOTE = 'Format: this is a WIDE landscape photo (4:3). Extend the red backdrop, the valance and the carpet naturally to the left and right so the wall fills the whole width; keep the people centred and just as tall in the frame.'
 
-export async function dressOne(photo: string, refs: string[], season: JimffSeason, model: JimffAiModel, label: string, wide = false): Promise<string | null> {
+export async function dressOne(photo: string, refs: string[], season: JimffSeason, model: JimffAiModel, label: string, wide = false, face: string | null = null): Promise<string | null> {
   try {
     const made = await generateWithModels({
       key: { value: key(), title: "AC'SCENT photobooth jimff" }, log: 'jimff-outfit',
       attempts: ATTEMPTS[model],
-      prompt: wide ? `${scenePrompt(season, model)}\n${WIDE_NOTE}` : scenePrompt(season, model), photos: [photo, ...refs], label, aspect: wide ? '4:3' : '3:4',
+      // 옷 · 배경만 바꾸기(editPrompt) — 사진 1 · 포토존 판 · 얼굴 확대. 몸 비율 견본(refs[1])은 사람을 새로 그리던 때 것이라 안 보낸다.
+      //   비율은 찍은 컷과 같게(세로 2:3 · 가로 3:2) — 사람 자리가 그대로여야 기기에서 원본 얼굴을 제자리에 덮는다
+      prompt: editPrompt(season, Boolean(face)), photos: face ? [photo, refs[0], face] : [photo, refs[0]], label: face ? `${label} 옷·배경 얼굴참고` : `${label} 옷·배경`, aspect: wide ? '3:2' : '2:3',
     })
     return made.image
   } catch (error) {
@@ -68,12 +72,12 @@ export async function writeAward(photo: string, season: JimffSeason): Promise<{ 
   return { award: fallbackAward(), ai: false }
 }
 
-export async function makeJimffAwards(photos: string[], season: JimffSeason, model: JimffAiModel, origin: string, wide = false) {
+export async function makeJimffAwards(photos: string[], season: JimffSeason, model: JimffAiModel, origin: string, wide = false, faces: (string | null)[] = []) {
   if (!jimffConfigured()) throw new IdolError('이 부스의 AI 키가 아직 설정되지 않았어요. 평상복 사진으로 인화해요.', 503)
   const started = Date.now()
   const refs = await sceneRefs(origin)
   const [images, award] = await Promise.all([
-    Promise.all(photos.map((p, i) => dressOne(p, refs, season, model, `${season} ${i + 1}/${photos.length}${wide ? ' 가로' : ''}`, wide))),
+    Promise.all(photos.map((p, i) => dressOne(p, refs, season, model, `${season} ${i + 1}/${photos.length}${wide ? ' 가로' : ''}`, wide, faces[i] ?? null))),
     writeAward(photos[0], season),
   ])
   console.log('[jimff] 완료', season, `${images.filter(Boolean).length}/${photos.length}장`, `수상 ${award.ai ? 'AI' : '기본'}`, `${Math.round((Date.now() - started) / 1000)}s`)

@@ -220,3 +220,37 @@
 .jd-approve-btns { flex: none; display: flex; flex-direction: column; gap: 8px; }
 .jd-approve-btns .jd-btn { height: 58px; padding: 0 20px; font-size: 22px; }
 .jd-approve-btns .jd-btn--gold { height: 70px; font-size: 26px; font-weight: 800; }
+
+/* ── 4차 점검(2026-12-20) 데스크 */
+/* D-8 부스가 맡긴 인화 — 한 칸 세 갈래 */
+.jd-mode { display: flex; align-items: center; height: 56px; padding: 4px; border-radius: 14px; border: 2px solid var(--jc-goldline, rgba(239, 193, 99, 0.6)); background: rgba(0, 0, 0, 0.25); }
+.jd-mode-label { display: flex; align-items: center; gap: 8px; padding: 0 14px 0 10px; font-size: 21px; color: var(--jc-mute); white-space: nowrap; }
+.jd-mode-label svg { width: 24px; height: 24px; }
+.jd .jd-mode button { position: relative; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 18px; border-radius: 10px; font-size: 22px; font-weight: 600; white-space: nowrap; color: var(--jc-mute); }
+.jd .jd-mode button svg { width: 22px; height: 22px; }
+.jd .jd-mode button[data-on] { background: var(--jc-gold); color: #3a0610; }
+/* D-9 다른 날을 보는 중 */
+.jd .jd-day-warn { height: 52px; padding: 0 22px; border-radius: 26px; background: #ffb347; color: #3a0610; font-size: 23px; font-weight: 800; animation: jd-blink-soft 1.6s ease-in-out infinite; }
+@keyframes jd-blink-soft { 50% { opacity: 0.7; } }
+/* D-7 오래 기다림 · 실패 카드 */
+.jd-approve-old { color: #ffb347; font-weight: 700; }
+.jd-approve-fail { color: #ff8a7a; font-weight: 700; }
+.jd-approve li[data-failed] { box-shadow: inset 0 0 0 2px #ff8a7a; }
+/* D-2 크게 보기 — 손님에게 돌린 화면, 인화 단추 없음 */
+.jd-big-print-note { margin: 0; font-size: 26px; color: var(--jc-mute); }
+/* D-1 화면 한 대(solo) — 다른 손님 사진은 흐리게, 직원이 누른 것만 잠깐 또렷하게 */
+.jd-staff[data-solo] .jd-thumb img,
+.jd-staff[data-solo] .jd-approve-thumb img,
+.jd-staff[data-solo] .jd-preview img { filter: blur(18px) brightness(0.75); transition: filter 0.25s; }
+.jd-staff[data-solo] [data-peek] .jd-thumb img,
+.jd-staff[data-solo] .jd-approve-thumb[data-peek] img,
+.jd-staff[data-solo] .jd-preview[data-peek] img { filter: none; }
+.jd-staff[data-solo] .jd-thumb, .jd-staff[data-solo] .jd-approve-thumb { position: relative; }
+.jd-staff[data-solo] .jd-preview { position: relative; cursor: pointer; }
+.jd-peek-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; padding: 12px 24px; border-radius: 30px; background: rgba(20, 0, 4, 0.75); font-size: 26px; font-weight: 700; color: var(--jc-ink); white-space: nowrap; pointer-events: none; }
+.jd-peek-hint svg { width: 28px; height: 28px; }
+/* D-3 부스 원격 — 화면 사진은 누를 때만 */
+.jd .jr-peek { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 40px; border-radius: 14px; border: 2px solid var(--jc-goldline, rgba(239, 193, 99, 0.6)); font-size: 28px; font-weight: 700; color: var(--jc-ink); }
+.jd .jr-peek svg { width: 40px; height: 40px; color: var(--jc-gold); }
+.jd .jr-peek small { font-size: 19px; font-weight: 500; color: var(--jc-mute); }
+.jd .jd-mode .jd-badge { position: static; transform: none; margin-left: 4px; }

@@ -13,7 +13,7 @@ const isPhoto = (v: unknown): v is string => typeof v === 'string' && /^data:ima
 
 /**
  * 「JIMFFLEX」 AI 시상식(제천국제음악영화제 겨울 홍보부스) — 부스 전용, 비로그인
- * POST /api/photobooth/jimff  { ticket, season: 'xmas' | 'newyear', model?: 'best' | 'mid' | 'fast', photos: ['data:image/jpeg;base64,…' (1~4장, 세로 2:3)], wide?: true(가로 3:2 컷) }
+ * POST /api/photobooth/jimff  { ticket, season: 'xmas' | 'newyear', model?: 'best' | 'mid' | 'fast', photos: ['data:image/jpeg;base64,…' (1~4장, 세로 2:3)], faces?: [얼굴 확대 | null], wide?: true(가로 3:2 컷) }
  * → { images: (string | null)[], award: { title, review }, awardAi }  — 못 만든 컷은 null(부스가 그 칸에 평상복 원본)
  *
  * 표는 부스 프로그램과 같은 생성 표(이용권 없는 모드 · 영업용 데모) — 손님 한 팀에 한 번(네 컷을 한 요청으로).
@@ -29,7 +29,9 @@ export async function POST(request: NextRequest) {
     if (!jimffConfigured()) return NextResponse.json({ error: '이 부스의 AI 키가 아직 설정되지 않았어요. 평상복 사진으로 인화해요.' }, { status: 503 })
     const owner = spendIdolTicket(body?.ticket)
     if (owner === DEMO_TICKET_OWNER) await takeDemoGeneration(JIMFF_MODE)
-    const made = await makeJimffAwards(photos, body.season, isAiModel(body?.model) ? body.model : 'mid', request.nextUrl.origin, body?.wide === true)
+    // 컷마다 얼굴 확대 참고 사진(없으면 null) — 2026-12-20
+    const faces: (string | null)[] = photos.map((_: unknown, i: number) => (Array.isArray(body?.faces) && isPhoto(body.faces[i]) ? body.faces[i] : null))
+    const made = await makeJimffAwards(photos, body.season, isAiModel(body?.model) ? body.model : 'mid', request.nextUrl.origin, body?.wide === true, faces)
     return NextResponse.json(made, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     if (error instanceof IdolError) return NextResponse.json({ error: error.message }, { status: error.status })

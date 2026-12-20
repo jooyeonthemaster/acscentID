@@ -110,6 +110,22 @@ export interface JimffPrintInput {
 /** AI 시상식 띠가 있을 때 사진이 끝나는 곳 — 띠가 네 줄이라 사진을 조금 줄인다 */
 const awardPhotoBottom = () => fromBottom(310)
 
+/**
+ * 인화본에서 index 번째 컷이 들어가는 칸의 가로 ÷ 세로 · 세로 자르기 자리(cover 의 focusY) — 무대 TV 의 카메라 칸이 인화될 모양 그대로 보이게(2026-12-20 사용자).
+ * drawPhotos 와 같은 셈: award 는 AI 시상식 띠(사진이 조금 짧아진다), wide 는 가로 카메라(종이를 눕힌 6×4)
+ */
+export function photoSlot(frame: JimffFrame, cuts: number, award: boolean, wide: boolean, index = 0): { aspect: number; focusY: number } {
+  const pw = wide ? PRINT_H : PRINT_W, ph = wide ? PRINT_W : PRINT_H
+  const photoH = ph - (award ? 310 : 222) - TOP
+  const photoW = pw - SIDE * 2
+  const n = frame === 'B' ? Math.max(1, Math.min(4, cuts)) : 1
+  if (n === 1) return { aspect: photoW / photoH, focusY: 0.4 }
+  const colW = (photoW - GAP) / 2, rowH = (photoH - GAP) / 2
+  if (n === 2) return { aspect: colW / photoH, focusY: 0.4 }
+  if (n === 3 && index === 2) return { aspect: photoW / rowH, focusY: WIDE_FOCUS_Y }
+  return { aspect: colW / rowH, focusY: 0.4 }
+}
+
 /** 사진 칸 — B 는 2×2(2컷 나란히 · 3컷 위 둘 + 아래 하나), A · C 는 한 장 */
 function drawPhotos(ctx: Ctx, frame: JimffFrame, shots: HTMLCanvasElement[], bottomY: number) {
   const photoH = bottomY - TOP
