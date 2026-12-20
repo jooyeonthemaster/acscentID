@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createPressGate, keyIdOf, keyLabel, matchesRemote, primaryKeyLabel } from '../remote'
-import { acceptTicket, type JimffProgram } from '../link'
+import { acceptTicket, ticketPeople, type JimffProgram } from '../link'
 import { AWARD_REVIEW_MAX, FALLBACK_AWARDS, SEASONS, editPrompt, fallbackAward, parseAward, seasonOn } from '../awards'
 import { AI_REV, DEFAULT_JIMFF_SETTINGS, FLOW_REV, effectiveFrame, frameNotice, normalizeJimffSettings, poseAt, withCuts, withFrame } from '../settings'
 
@@ -209,4 +209,16 @@ test('AI 레드카펫은 옷 · 배경만 바꾼다 — 사람 · 얼굴 · 체�
   // 얼굴 확대를 보낼 때만 image 3 설명이 붙는다
   assert.match(editPrompt('xmas', true), /Image 3 is a reference only/)
   assert.match(editPrompt('xmas', true), /Do not paste image 3/)
+})
+
+test('레드카펫 + 사주 · 관상 — 표의 사람 수(1~4), 없으면 null', () => {
+  assert.equal(ticketPeople(null), null)
+  assert.equal(ticketPeople({}), null)
+  assert.equal(ticketPeople({ people: 1 }), 1)
+  assert.equal(ticketPeople({ people: 3 }), 3)
+  assert.equal(ticketPeople({ people: 9 }), 4)
+  assert.equal(ticketPeople({ people: 0 }), null)
+  // 생년월일을 같이 들고 온 레드카펫 표도 받는다
+  const t = { id: 'a', program: 'photo' as JimffProgram, people: 2, births: [null, null] }
+  assert.equal(acceptTicket(t, { next: null, seen: new Set(), programs: ['photo'] }), t)
 })

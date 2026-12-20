@@ -16,6 +16,7 @@ import {
 import { makeScreenQr } from '../programs/save'
 import { FlapBoard, HostMark, RedFilm, type Burst } from './Flap'
 import { JimffAppAdmin } from './JimffAppAdmin'
+import { useOps } from './use-ops'
 import { sfx } from './jimff-sound'
 import { JimffRemote } from './JimffRemote'
 import './jimff.css'
@@ -120,6 +121,8 @@ export function JimffDeskStaff() {
   const [autoPrint, setAutoPrint] = useState(true)
   const [approve, setApprove] = useState(true)
   const [declined, setDeclined] = useState<Record<string, number>>({})
+  // 통합 관리자(jimfflex.vercel.app/admin) — 오늘 결과 · 인화 기다리는 수 · 부스와 이어졌나
+  useOps('desk', true, () => ({ items: items.length, waiting: queue.length, linked: Boolean(booth) }), () => ({ ok: false, note: '데스크가 모르는 명령' }))
   const autoTried = useRef(new Set<string>())
   /** 방금 프린터로 보낸 사진(잠깐 다시 못 누름) · 화면 한 대에서 잠깐 또렷하게 보이는 사진 */
   const [cool, setCool] = useState<string | null>(null)

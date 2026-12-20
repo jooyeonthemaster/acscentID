@@ -87,12 +87,29 @@ export function resultPhotoPath(token: string): string {
   return `${isEventToken(token) ? RESULT_PHOTO_EVENT_DIR : RESULT_PHOTO_DIR}/${token}.jpg`
 }
 
+/**
+ * 한 팀의 덧붙은 그림(2026-12-20 JIMFFLEX 사주 · 관상) — 인화본 사진(token.jpg) 옆에 token-s1.jpg(사주 1번째 분) · token-f2.jpg(관상 2번째 분)처럼.
+ * QR 은 짧게 사진 주소 하나 + ?v=s · ?v=f — 사람마다 주소를 넣으면 QR 칸이 작아져 4×6 에서 폰이 읽기 어렵다.
+ * 보관 기간은 사진 토큰을 따른다(같은 파일 이름 앞부분).
+ */
+export const RESULT_PART_PATTERN = /^[sf][1-4]$/
+export const isResultPart = (value: unknown): value is string => typeof value === 'string' && RESULT_PART_PATTERN.test(value)
+export function resultPartPath(token: string, part: string): string {
+  return resultPhotoPath(token).replace(/\.jpg$/, `-${part}.jpg`)
+}
+/** 저장소 파일 이름 → 토큰 · 덧붙은 이름(없으면 null) */
+export function resultFileOf(name: string): { token: string; part: string | null } | null {
+  const m = /^([0-9A-Za-z]{28,29})(?:-([a-z0-9]{1,4}))?\.jpg$/.exec(name)
+  return m && isResultToken(m[1]) ? { token: m[1], part: m[2] ?? null } : null
+}
+
 /** 폰에서 여는 페이지 경로 (QR 에 들어간다) */
 export function resultPhotoPagePath(token: string): string {
   return `/booth/photo/${token}`
 }
 
 /** 사진 파일 (우리 도메인 경유 — 다른 도메인 파일이면 폰 브라우저가 저장 대신 열기만 한다) */
-export function resultPhotoImagePath(token: string, download = false): string {
-  return `/api/photobooth/result/${token}${download ? '?download=1' : ''}`
+export function resultPhotoImagePath(token: string, download = false, part: string | null = null): string {
+  const q = [part ? `part=${part}` : '', download ? 'download=1' : ''].filter(Boolean).join('&')
+  return `/api/photobooth/result/${token}${q ? `?${q}` : ''}`
 }

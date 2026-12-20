@@ -11,7 +11,7 @@ export type JimffProgram = (typeof JIMFF_PROGRAMS)[number]
 
 /** 화면에 보이는 이름 — flap 은 전광판 네 글자 */
 export const PROGRAM_INFO: Record<JimffProgram, { name: string; flap: string; desc: string; note: string }> = {
-  photo: { name: '레드카펫 사진', flap: 'STAR', desc: '네 컷을 찍으면 레드카펫 의상을 입혀 상장과 함께 뽑아 드려요', note: '여럿이 함께 · 약 2분' },
+  photo: { name: '레드카펫 사진', flap: 'STAR', desc: '네 컷을 찍으면 레드카펫 의상을 입혀 뽑아 드리고, 찍은 얼굴로 관상 · 생년월일로 사주를 풀어 QR 로 보내 드려요', note: '1~4명 · 약 2분' },
   saju: { name: '사주', flap: 'SAJU', desc: '생년월일로 2027 정미년을 풀어 접는 카드로 뽑아 드려요', note: '한 분 · 약 1분' },
   face: { name: '관상', flap: 'FACE', desc: '얼굴을 재어 옛 관상서대로 풀고 감정서로 뽑아 드려요', note: '한 분 · 약 1분' },
 }
@@ -24,7 +24,16 @@ export interface JimffTicket {
   birth?: FgBirth
   /** 관상 — 먼저 볼 궁 */
   topic?: PalaceId
+  /**
+   * 레드카펫 + 사주 · 관상(2026-12-20 사용자 「무대 · 사주 · 관상을 하나로」) — 몇 명이 찍나(1~4) · 사람마다 생년월일(건너뛰면 null).
+   * 무대가 찍은 얼굴로 관상을 사람 수만큼, 생년월일로 사주를 풀어 인화본 아래 왼쪽(사주) · 오른쪽(관상) QR 로 보낸다(jimff-guests.ts). 없으면 예전 레드카펫
+   */
+  people?: number
+  births?: (FgBirth | null)[]
 }
+
+/** 표의 사람 수(1~4) — 예전 표 · 운영자가 바로 시작한 것은 null(얼굴은 찍힌 손님 무리 모두, 사주 없음) */
+export const ticketPeople = (t: Pick<JimffTicket, 'people'> | null | undefined): number | null => (t?.people && t.people >= 1 ? Math.min(4, Math.round(t.people)) : null)
 
 /** 무대의 지금 — idle: 비어 있음 · shoot: 찍는 중 · making: 만드는 중 · result: 결과 보는 중 */
 export type StagePhase = 'idle' | 'shoot' | 'making' | 'result'

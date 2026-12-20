@@ -8,7 +8,10 @@ import {
   RESULT_PHOTO_EVENT_DIR,
   createResultToken,
   isResultExpired,
+  isResultPart,
   isResultToken,
+  resultFileOf,
+  resultPartPath,
   resultPhotoPagePath,
   resultPhotoPath,
   resultRetentionForSite,
@@ -31,6 +34,16 @@ function takeDemoUpload(now = Date.now()) {
   if (now - demoWindowStart > 60_000) { demoWindowStart = now; demoWindowCount = 0 }
   return ++demoWindowCount <= DEMO_UPLOADS_PER_MINUTE
 }
+/** JIMFFLEX 는 한 팀에 사진 + 사주 · 관상 결과지(사람마다)까지 아홉 장까지 올린다 — 다른 부스와 따로 센다(2026-12-20) */
+const JIMFF_UPLOADS_PER_MINUTE = 60
+let jimffWindowStart = 0
+let jimffWindowCount = 0
+function takeJimffUpload(now = Date.now()) {
+  if (now - jimffWindowStart > 60_000) { jimffWindowStart = now; jimffWindowCount = 0 }
+  return ++jimffWindowCount <= JIMFF_UPLOADS_PER_MINUTE
+}
+/** 덧붙은 그림은 사진을 올리고 이만큼 안에만 */
+const PART_MAX_AGE_MS = 10 * 60 * 1000
 
 function validTicket(ticket: unknown) {
   try { readIdolTicket(ticket); return true } catch { return false }
@@ -43,6 +56,7 @@ function validTicket(ticket: unknown) {
  * 포토부스 프로그램 14종은 생성 표로: { ticket, imageBase64 }.
  * site: 'funground' — 펀그라운드 별내 화면(주소 site=funground)에서 올린 결과는 24시간만 보관(토큰에 표시가 들어간다).
  * site: 'jimff' — JIMFFLEX 부스 결과는 행사 끝나고 30일(2027-03-01)까지 · 따로 폴더(result-photo.ts).
+ *   { group: 사진 토큰, part: 's1'~'s4' · 'f1'~'f4' } — 그 사진에 덧붙은 사주 · 관상 결과지(사람마다). 새 토큰 없이 사진 토큰-part 로 둔다.
  *
  * 손님이 [폰으로 받기]를 누른 사진과 인화물 QR(행사 모드)용 사진을 7일(펀그라운드 24시간) 보관한다 (src/lib/photobooth/result-photo.ts).
  */
@@ -54,7 +68,8 @@ export async function POST(request: NextRequest) {
     // 포토부스 프로그램(src/app/booth/programs)은 이번 손님의 생성 표로 — 촬영 기록 없이(통계는 따로 남긴다)
     const programTicket = !isDemoTicket(body?.demoTicket) && validTicket(body?.ticket)
     const demo = isDemoTicket(body?.demoTicket) || programTicket
-    if (demo && !takeDemoUpload()) {
+    const jimff = body?.site === 'jimff'
+    if (demo && !(jimff ? takeJimffUpload() : takeDemoUpload())) {
       return NextResponse.json({ error: '잠시 후 다시 시도해 주세요' }, { status: 429 })
     }
 
@@ -92,10 +107,18 @@ export async function POST(request: NextRequest) {
       shot = data
     }
 
-    const token = createResultToken(Date.now(), resultRetentionForSite(body?.site))
+    // 덧붙은 그림 — 방금 올린 JIMFFLEX 사진에만(행사 토큰 · 10분 안), 덮어쓰지 않는다
+    const group = typeof body?.group === 'string' ? body.group : null
+    const part = group !== null ? body?.part : null
+    if (group !== null) {
+      if (!demo || !jimff || !isResultToken(group) || !isResultPart(part) || group[8] !== 'j' || Date.now() - resultTokenCreatedAt(group) > PART_MAX_AGE_MS) {
+        return NextResponse.json({ error: '잘못된 요청입니다' }, { status: 400 })
+      }
+    }
+    const token = group ?? createResultToken(Date.now(), resultRetentionForSite(body?.site))
     const { error: uploadError } = await serviceClient.storage
       .from(RESULT_PHOTO_BUCKET)
-      .upload(resultPhotoPath(token), buffer, {
+      .upload(group && isResultPart(part) ? resultPartPath(group, part) : resultPhotoPath(token), buffer, {
         contentType: 'image/jpeg',
         cacheControl: '3600',
         upsert: false,
@@ -116,7 +139,7 @@ export async function POST(request: NextRequest) {
 
     await removeExpired(serviceClient)
 
-    return NextResponse.json({ success: true, token, path: resultPhotoPagePath(token) })
+    return NextResponse.json({ success: true, token, path: resultPhotoPagePath(token), ...(group ? { part } : {}) })
   } catch (error) {
     console.error('Photobooth result POST error:', error)
     return NextResponse.json({ error: '서버 오류가 발생했습니다' }, { status: 500 })
@@ -152,10 +175,11 @@ async function removeExpired(serviceClient: ReturnType<typeof createServiceRoleC
     // 행사 폴더(JIMFFLEX) — 만료 시각이 올린 순서를 따르므로 오래된 것부터 보다 안 지난 것에 닿으면 멈춘다
     const { data: eventFiles } = await bucket.list(RESULT_PHOTO_EVENT_DIR, { limit: CLEANUP_PAGE, sortBy: { column: 'created_at', order: 'asc' } })
     for (const file of eventFiles ?? []) {
-      const token = file.name.replace(/\.jpg$/, '')
-      if (!isResultToken(token)) continue
-      if (!isResultExpired(token)) break
-      expired.push(resultPhotoPath(token))
+      // 사진(token.jpg)과 덧붙은 결과지(token-s1.jpg) 모두 — 기간은 토큰을 따른다
+      const named = resultFileOf(file.name)
+      if (!named) continue
+      if (!isResultExpired(named.token)) break
+      expired.push(named.part ? resultPartPath(named.token, named.part) : resultPhotoPath(named.token))
     }
     if (expired.length === 0) return
     const { error: removeError } = await bucket.remove(expired)

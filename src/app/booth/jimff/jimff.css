@@ -625,3 +625,44 @@
 .jc-hint { font-size: 44px; color: var(--jc-ink); }
 /* AI 실패 띠는 인화본 미리보기 아래로 — 수상 문구 · 날짜를 가리지 않게(A-9) */
 .jc-ai-miss { top: calc(100% + 46px); bottom: auto; right: auto; width: max-content; padding: 8px 22px; white-space: nowrap; border: 2px solid var(--jc-gold); border-radius: 10px; font-size: 30px; }
+
+/* ═════ 2026-12-20 밤 사용자 「검정 여백 없이 카메라 화면으로 가득 — 왼쪽을 줄여서라도」 ═════
+   카메라 칸 폭은 JS 가 정한다(--jc-cam, 인화 칸 비율로 화면 높이를 꽉). 칸은 위아래 · 오른쪽 끝까지 붙고, 왼쪽 안내 · 결과는 남은 폭(1920 - --jc-cam) 가운데 */
+.jc { --jc-cam: 640px; --jc-left-k: 0.64; }
+.jc-full .jc-live, .jc-full .jc-live[data-phase], .jc-full[data-shape='landscape'] .jc-live, .jc-full[data-shape='landscape'] .jc-live[data-phase], .jc-mirror {
+  border: 0; border-left: 4px solid var(--jc-ink); outline: 0; box-shadow: -2px 0 0 var(--jc-goldline), -30px 0 80px rgba(20, 0, 4, 0.7); }
+.jc-camcol { left: calc(1920px - var(--jc-cam)); width: var(--jc-cam); }
+.jc-col, .jc-pick { width: calc(1920px - var(--jc-cam)); padding-left: 50px; padding-right: 50px; }
+.jc-full::before, .jc-full[data-shape='landscape']::before { background: linear-gradient(90deg, rgba(58, 4, 12, 0.86), rgba(58, 4, 12, 0.66) calc(1920px - var(--jc-cam)), transparent calc(1920px - var(--jc-cam))); }
+.jc[data-mirror] .jc-body { transform: translate(20px, calc((1080px - 1080px * var(--jc-left-k)) / 2 - 20px)) scale(var(--jc-left-k)); }
+.jc-pick h2 { text-wrap: balance; font-size: 86px; }
+
+/* 아직 시작 전(대기 · 예약 없음) — 카메라 칸에 벨벳 커튼을 닫아 두고, 고르면 1.4초에 걸쳐 양옆으로 걷는다(2026-12-20 사용자) */
+.jc-full .jc-live { overflow: hidden; }
+.jc-curtain {
+  position: absolute; top: 0; bottom: 0; width: 53%; z-index: 3; pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, rgba(30, 0, 6, 0.5) 0, rgba(30, 0, 6, 0) 26px, rgba(255, 190, 170, 0.07) 46px, rgba(30, 0, 6, 0) 66px, rgba(30, 0, 6, 0.5) 92px),
+    linear-gradient(180deg, rgba(20, 0, 4, 0.35), rgba(20, 0, 4, 0) 30%, rgba(20, 0, 4, 0) 70%, rgba(20, 0, 4, 0.55)),
+    url('/assets/booth-programs/jimff/redfilm/curtain-l.webp') center / 100% 100% no-repeat,
+    #7a0a18;
+  background-blend-mode: normal, normal, multiply, normal;
+  transition: transform 1.4s cubic-bezier(0.65, 0, 0.25, 1);
+}
+.jc-curtain[data-side='l'] { left: 0; transform: translateX(-104%); box-shadow: 18px 0 30px rgba(20, 0, 4, 0.55); }
+.jc-curtain[data-side='r'] { right: 0; transform: translateX(104%); box-shadow: -18px 0 30px rgba(20, 0, 4, 0.55); background-image: repeating-linear-gradient(90deg, rgba(30, 0, 6, 0.5) 0, rgba(30, 0, 6, 0) 26px, rgba(255, 190, 170, 0.07) 46px, rgba(30, 0, 6, 0) 66px, rgba(30, 0, 6, 0.5) 92px), linear-gradient(180deg, rgba(20, 0, 4, 0.35), rgba(20, 0, 4, 0) 30%, rgba(20, 0, 4, 0) 70%, rgba(20, 0, 4, 0.55)), url('/assets/booth-programs/jimff/redfilm/curtain-r.webp'); }
+.jc-live[data-closed] .jc-curtain { transform: translateX(0); transition-duration: 1s; }
+.jc-curtain-top {
+  position: absolute; left: 0; right: 0; top: 0; height: 96px; z-index: 4; pointer-events: none;
+  background: url('/assets/booth-programs/jimff/redfilm/valance.webp') center top / auto 100% repeat-x;
+  filter: drop-shadow(0 8px 12px rgba(38, 0, 6, 0.5));
+  transform: translateY(-110%); transition: transform 0.9s ease 0.5s;
+}
+.jc-live[data-closed] .jc-curtain-top { transform: none; transition-delay: 0s; }
+.jc-curtain-tag {
+  position: absolute; left: 50%; bottom: 120px; z-index: 4; transform: translateX(-50%); pointer-events: none;
+  padding: 12px 30px; border: 1.5px solid var(--jc-goldline); background: rgba(40, 0, 8, 0.55);
+  font-family: var(--jc-latin); font-weight: 600; font-size: 26px; letter-spacing: 0.3em; color: var(--jc-gold); white-space: nowrap;
+  opacity: 0; transition: opacity 0.4s ease;
+}
+.jc-live[data-closed] .jc-curtain-tag { opacity: 1; transition-delay: 0.8s; }

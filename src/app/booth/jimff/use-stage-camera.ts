@@ -79,6 +79,8 @@ export interface StageCamera {
   retry: () => void
   /** 지금 장면 한 컷(세로 1200×1800 · 가로 1800×1200, 거울 아님) */
   still: () => Promise<HTMLCanvasElement>
+  /** still 과 같은 한 컷 + 같은 자리를 두 배 크기로(DSLR 일 때만, 웹캠은 null) — 첫 컷의 얼굴로 관상을 잰다(무대는 멀어 얼굴이 작다, 2026-12-20) */
+  stillHi: () => Promise<{ shot: HTMLCanvasElement; hi: HTMLCanvasElement | null }>
   /** 지금 장면 전체(세로 2:3 · 가로 3:2, 원본 화소 그대로 — 큰 변 WIDE_EDGE 까지, 거울 아님). 사주 · 관상이 여기서 얼굴 둘레만 잘라 쓴다 */
   wide: () => Promise<HTMLCanvasElement>
   /** 지금 라이브뷰가 보는 자리(거울 반영 뒤) */
@@ -256,6 +258,27 @@ export function useStageCamera({ rotation, mirror, orientation = 'portrait', tra
     return out
   }, [source])
 
+  const stillHi = useCallback(async () => {
+    if (source !== 'dslr') return { shot: await still(), hi: null }
+    const { rotation: rot, orientation: shape } = viewRef.current
+    const [SW, SH] = DIMS[shape].shot
+    let bitmap: ImageBitmap
+    try { bitmap = await captureDslrStill(WIDE_EDGE) } catch (cause) {
+      console.error('[jimff] DSLR 원본(크게) 실패 — 한 컷만:', cause)
+      return { shot: await still(), hi: null }
+    }
+    const turn: JimffRotation = bitmap.width > bitmap.height ? rot : 0
+    const make = (k: number) => {
+      const out = document.createElement('canvas')
+      out.width = SW * k; out.height = SH * k
+      drawRotatedCover(out.getContext('2d')!, bitmap, bitmap.width, bitmap.height, out.width, out.height, turn)
+      return out
+    }
+    const shot = make(1), hi = make(2)
+    bitmap.close()
+    return { shot, hi }
+  }, [source, still])
+
   const wide = useCallback(async () => {
     const { rotation: rot, orientation: shape } = viewRef.current
     const draw = (src: CanvasImageSource, sw: number, sh: number, turn: JimffRotation) => {
@@ -282,5 +305,5 @@ export function useStageCamera({ rotation, mirror, orientation = 'portrait', tra
     return draw(video, video.videoWidth, video.videoHeight, rot)
   }, [source])
 
-  return { state, source, name, error, liveRef, retry, still, wide, view }
+  return { state, source, name, error, liveRef, retry, still, stillHi, wide, view }
 }

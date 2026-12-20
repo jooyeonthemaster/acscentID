@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import {
   isResultExpired,
@@ -7,14 +8,34 @@ import {
   resultTokenTtlHours,
 } from '@/lib/photobooth/result-photo'
 import PhotoSaver from './PhotoSaver'
+import ReportList from './ReportList'
+import { createServiceRoleClient } from '@/lib/supabase/service'
+import { RESULT_PHOTO_BUCKET, RESULT_PHOTO_EVENT_DIR, resultFileOf } from '@/lib/photobooth/result-photo'
 import PolicyLinks from './PolicyLinks'
 import { findPolicy, readPolicyIds } from '@/lib/booth/programs/housing-policy'
 import { BOOTH_LANGS, boothText, parseBoothLang } from '@/lib/booth/i18n'
 
 // 부스 [이미지 저장] QR 을 폰으로 찍으면 열리는 페이지 — 손님이 자기 사진을 갤러리에 저장한다
-export const metadata = {
-  title: "내 사진",
-  robots: { index: false, follow: false },
+const PLAIN_META: Metadata = { title: '내 사진', robots: { index: false, follow: false } }
+
+/** JIMFFLEX 결과(토큰 9번째 글자 'j') — 카톡 등에 주소를 나누면 짐플렉스 그림 · 제목이 뜨게(2026-12-21 사용자). 주소는 jimfflex.vercel.app */
+const JIMFF_ORIGIN = 'https://jimfflex.vercel.app'
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ v?: string | string[] }> }): Promise<Metadata> {
+  const { token } = await params
+  if (!(isResultToken(token) && token.length === 29 && token[8] === 'j')) return PLAIN_META
+  const v = (await searchParams).v
+  const title = v === 's' ? 'JIMFFLEX AWARDS · 나의 2027 사주' : v === 'f' ? 'JIMFFLEX AWARDS · 나의 관상' : 'JIMFFLEX AWARDS · 나의 레드카펫 네 컷'
+  const description = '제천국제음악영화제 겨울 홍보부스 — AI 레드카펫 사진과 사주 · 관상 결과를 받아 가세요.'
+  const image = { url: `${JIMFF_ORIGIN}/assets/booth-programs/jimff/og.jpg`, width: 1200, height: 630, alt: 'JIMFFLEX AWARDS' }
+  const url = `${JIMFF_ORIGIN}/booth/photo/${token}${v === 's' || v === 'f' ? `?v=${v}` : ''}`
+  return {
+    title: { absolute: title },
+    description,
+    robots: { index: false, follow: false },
+    icons: { icon: '/assets/booth-programs/jimff/admin-icon.png' },
+    openGraph: { type: 'website', siteName: 'JIMFFLEX', locale: 'ko_KR', title, description, url, images: [image] },
+    twitter: { card: 'summary_large_image', title, description, images: [image.url] },
+  }
 }
 
 export const dynamic = 'force-dynamic'
@@ -25,7 +46,7 @@ export default async function BoothPhotoPage({
 }: {
   params: Promise<{ token: string }>
   /** ?lang= — 부스 화면 언어(부스가 [이미지 저장] QR 주소에 붙인다, 없으면 한국어) */
-  searchParams: Promise<{ lang?: string | string[]; plain?: string | string[]; hp?: string | string[] }>
+  searchParams: Promise<{ lang?: string | string[]; plain?: string | string[]; hp?: string | string[]; v?: string | string[] }>
 }) {
   const { token } = await params
   if (!isResultToken(token)) notFound()
@@ -58,6 +79,23 @@ export default async function BoothPhotoPage({
 
   const expiresAt = resultTokenExpiresAt(token)
 
+  // JIMFFLEX 사주(?v=s) · 관상(?v=f) 결과지 — 이 사진에 덧붙은 사람별 그림을 차례로, 맨 아래 네 컷 사진(2026-12-20)
+  const view = query.v === 's' || query.v === 'f' ? query.v : null
+  if (view && token[8] === 'j') {
+    const parts = await listParts(token, view)
+    const stamp = token.slice(-6)
+    const until = new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(expiresAt))
+    const kind = view === 's' ? '사주 풀이' : '관상 감정서'
+    return (
+      <ReportList
+        title={view === 's' ? '사주 풀이 · 2027 정미년' : '관상 감정서'}
+        items={parts.map((part, i) => ({ src: resultPhotoImagePath(token, false, part), download: resultPhotoImagePath(token, true, part), fileName: `jimfflex-${stamp}-${part}.jpg`, label: parts.length > 1 ? `${i + 1}번째 분 · ${kind}` : '' }))}
+        photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `jimfflex-${stamp}.jpg`, label: '네 컷 사진' }}
+        until={until}
+      />
+    )
+  }
+
   return (
     <PhotoSaver
       imageUrl={resultPhotoImagePath(token)}
@@ -71,4 +109,19 @@ export default async function BoothPhotoPage({
       {policyLinks}
     </PhotoSaver>
   )
+}
+
+/** 이 사진에 덧붙은 사주(s) · 관상(f) 결과지 — 이름 차례(s1 · s2 …). 못 읽으면 빈 목록(사진만 보인다) */
+async function listParts(token: string, view: 's' | 'f'): Promise<string[]> {
+  try {
+    const { data } = await createServiceRoleClient().storage.from(RESULT_PHOTO_BUCKET).list(RESULT_PHOTO_EVENT_DIR, { search: token, limit: 20 })
+    return (data ?? [])
+      .map((file) => resultFileOf(file.name))
+      .filter((f): f is { token: string; part: string } => Boolean(f && f.token === token && f.part?.startsWith(view)))
+      .map((f) => f.part)
+      .sort()
+  } catch (error) {
+    console.error('[booth/photo] 결과지 목록', error)
+    return []
+  }
 }

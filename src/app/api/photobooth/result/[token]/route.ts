@@ -3,7 +3,9 @@ import { createServiceRoleClient } from '@/lib/supabase/service'
 import {
   RESULT_PHOTO_BUCKET,
   isResultExpired,
+  isResultPart,
   isResultToken,
+  resultPartPath,
   resultPhotoPath,
   resultTokenCreatedAt,
 } from '@/lib/photobooth/result-photo'
@@ -15,6 +17,7 @@ export const dynamic = 'force-dynamic'
  * 폰으로 받는 부스 사진 파일
  * GET /api/photobooth/result/[token]            화면 표시용 (inline)
  * GET /api/photobooth/result/[token]?download=1  저장용 (attachment — 안드로이드는 바로 갤러리 다운로드 폴더로)
+ * GET /api/photobooth/result/[token]?part=s1     같은 팀의 덧붙은 그림(JIMFFLEX 사주 · 관상 결과지, result-photo.ts resultPartPath)
  *
  * 우리 도메인으로 한 번 거쳐 준다 — 다른 도메인 파일은 폰 브라우저가 download 속성을 무시하고 열기만 한다.
  */
@@ -27,10 +30,14 @@ export async function GET(
     return NextResponse.json({ error: '사진을 찾을 수 없습니다' }, { status: 404 })
   }
 
+  const part = request.nextUrl.searchParams.get('part')
+  if (part !== null && !isResultPart(part)) {
+    return NextResponse.json({ error: '사진을 찾을 수 없습니다' }, { status: 404 })
+  }
   const serviceClient = createServiceRoleClient()
   const { data, error } = await serviceClient.storage
     .from(RESULT_PHOTO_BUCKET)
-    .download(resultPhotoPath(token))
+    .download(part ? resultPartPath(token, part) : resultPhotoPath(token))
   if (error || !data) {
     return NextResponse.json({ error: '사진을 찾을 수 없습니다' }, { status: 404 })
   }
@@ -40,7 +47,7 @@ export async function GET(
     .toISOString()
     .slice(0, 10)
     .replace(/-/g, '')
-  const filename = `acscent-wow-${stamp}-${token.slice(-4)}.jpg`
+  const filename = `acscent-wow-${stamp}-${token.slice(-4)}${part ? `-${part}` : ''}.jpg`
   const download = request.nextUrl.searchParams.get('download') === '1'
 
   return new NextResponse(await data.arrayBuffer(), {

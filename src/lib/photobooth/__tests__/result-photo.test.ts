@@ -9,6 +9,10 @@ import {
   formatResultKeep,
   isResultExpired,
   isResultToken,
+  isResultPart,
+  resultFileOf,
+  resultPartPath,
+  resultPhotoImagePath,
   resultRetentionForSite,
   resultTokenCreatedAt,
   resultTokenExpiresAt,
@@ -98,4 +102,19 @@ test('폰 페이지 안내 — 7일 글자는 예전 그대로, 24시간은 시�
   assert.equal(ko.photoExpiredDesc(24)[1], '촬영 후 24시간이 지나면 자동으로 삭제돼요.')
   assert.equal(boothText('en').photoPrivacy(168), 'For your privacy, it is automatically deleted after 7 days.')
   assert.equal(boothText('en').photoPrivacy(24), 'For your privacy, it is automatically deleted after 24 hours.')
+})
+
+test('JIMFFLEX 덧붙은 결과지 — 사진 토큰-s1 · f4, 파일 이름에서 되읽기', () => {
+  const ev = createResultToken(NOW, 'event')
+  assert.equal(resultPartPath(ev, 's1'), `photobooth/results-event/${ev}-s1.jpg`)
+  assert.deepEqual(resultFileOf(`${ev}-f4.jpg`), { token: ev, part: 'f4' })
+  assert.deepEqual(resultFileOf(`${ev}.jpg`), { token: ev, part: null })
+  assert.equal(resultFileOf('nope-s1.jpg'), null)
+  assert.equal(isResultPart('s1'), true)
+  assert.equal(isResultPart('f4'), true)
+  assert.equal(isResultPart('f5'), false)
+  assert.equal(isResultPart('x1'), false)
+  assert.equal(isResultPart('s1/../x'), false)
+  assert.equal(resultPhotoImagePath(ev, true, 's2'), `/api/photobooth/result/${ev}?part=s2&download=1`)
+  assert.equal(resultPhotoImagePath(ev), `/api/photobooth/result/${ev}`)
 })

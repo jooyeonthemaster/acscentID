@@ -147,6 +147,9 @@ const LUCKY: Record<Element, { color: string; item: string; line: string }> = {
   수: { color: '남색', item: '텀블러', line: '좋아하는 텀블러에 물을 자주 채워 마시고, 하루를 조용히 돌아보는 시간을 가져 보세요.' },
 }
 
+/** 힘이 되는 오행의 행운 색 · 물건 · 한 줄(짐플렉스 폰 결과지 「힘이 되는 기운」) */
+export const sajuLuckyOf = (el: Element) => LUCKY[el]
+
 /** 인화물 · 화면에 쓰는 원국 요약(사진과 함께 찍힌다) */
 export interface SajuView {
   pillars: { label: string; hanja: string | null }[]

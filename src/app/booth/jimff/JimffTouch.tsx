@@ -6,6 +6,9 @@
 // 리모컨 신호가 이 창으로 들어오면(이 창을 마지막에 만졌을 때) 무대로 넘긴다. 가로 · 세로 모니터 모두 — 짧은 변에 맞춰 키운다.
 // 2026-12-18 저녁(사용자 현장 시험 뒤): 고른 뒤 「무대로 올라가세요」에 무대 쪽으로 밀려 나가는 화살표(설정 stageSide) · 리모컨 누르는 몸짓(Cues.tsx) ·
 //   안내 목소리(jimff-sound.ts — 고르기 · 무대로 올라가기는 이 화면이, 리모컨을 누른 뒤부터는 무대 TV 가 말한다).
+// 2026-12-20 사용자 「무대 · 사주 · 관상을 하나의 체험으로」: 레드카펫이 켜져 있으면 첫 화면은 「혼자 찍을래요 · 여러 명이 찍을래요」 둘 —
+//   여러 명이면 1~4명을 고르고, 사람마다 생년월일(건너뛰기 가능)을 받은 뒤 예약한다. 무대는 네 컷을 찍고 그 얼굴로 관상 · 생년월일로 사주를 풀어
+//   인화본 아래 QR(왼쪽 사주 · 오른쪽 관상)로 보낸다(jimff-guests.ts). 레드카펫을 꺼 두면 예전처럼 사주 · 관상 카드.
 // 오른쪽 위 모서리를 2초 누르고 운영자 번호 네 자리를 넣으면 무대의 운영자 화면(F2 와 같은 것) — 앱이면 연 동안 그 화면이 이 터치 모니터로 온다(2026-12-18).
 //   예전엔 오른쪽 끝 세로 띠 전체 2초만으로 열려 손님 · 아이도 열 수 있었다(1차 점검 S-1 · G-6).
 
@@ -14,15 +17,16 @@ import { PALACES, type PalaceId } from '@/lib/booth/programs/face-reading'
 import { sajuViewOf } from '@/lib/booth/programs/reading'
 import { FG_HOURS, type FgBirth } from '@/lib/funground/saju-reading'
 import { readJimffSettings, useJimffSettings, type JimffStageSide } from '@/lib/booth/jimff/settings'
-import { RemoteCue, StageRunway } from './Cues'
+import { StageRunway } from './Cues'
 import { say, sfx, wakeJimffSound } from './jimff-sound'
 import { JimffAppAdmin } from './JimffAppAdmin'
+import { useOps } from './use-ops'
 import { BEAT_MS, LOST_MS, newerStage, newTicketId, openJimffLink, PROGRAM_INFO, type JimffLink, type JimffProgram, type JimffTicket, type StageBeat, type StageId } from '@/lib/booth/jimff/link'
 import { FlapBoard, HostMark, RedFilm, type Burst } from './Flap'
 import './jimff.css'
 import './jimff-touch.css'
 
-type View = 'home' | 'saju' | 'face'
+type View = 'home' | 'saju' | 'face' | 'count' | 'births'
 /** 레드필름 불꽃 — 백월처럼 로고 양옆에 큰 것 둘, 아래 모서리에 작은 것 */
 const WIDE_BURSTS: Burst[] = [['a', 470, 250, 230, 0], ['b', 1450, 250, 200, 1.6], ['d', 250, 1000, 90, 2.4], ['c', 1680, 990, 100, 3.2]]
 /** 첫 화면 제목 — 「AI PHOTOBOOTH」 만 금색(글자 차례 번호, 줄을 넘어 이어 셈) */
@@ -34,6 +38,8 @@ const THUMBS: Record<JimffProgram, string> = {
   face: '/assets/booth-programs/jimff/thumbs/face.webp?v=2',
   saju: '/assets/booth-programs/jimff/thumbs/saju.webp?v=2',
 }
+/** 혼자 · 여러 명 카드 썸네일 — 혼자는 한 사람, 여럿은 네 사람이 찍힌 지금 인화본(가상 인물, 2026-12-21 사용자) */
+const PEOPLE_THUMBS = { solo: '/assets/booth-programs/jimff/thumbs/solo.webp?v=1', group: '/assets/booth-programs/jimff/thumbs/group.webp?v=1' } as const
 const TALL_BURSTS: Burst[] = [['b', 190, 545, 110, 0], ['c', 890, 545, 110, 1.6], ['d', 100, 1880, 80, 2.4], ['c', 985, 1875, 84, 3.2]]
 /** 고르다 말고 가면 처음으로 */
 const LEAVE_MS = 45_000
@@ -73,7 +79,7 @@ export function JimffTouch({ demo }: { demo: boolean }) {
 
   useEffect(() => { document.title = 'JIMFFLEX 고르기' }, [])
   useEffect(() => wakeJimffSound(), [])
-  const { stageSide, printAt } = useJimffSettings()
+  const { stageSide } = useJimffSettings()
   useEffect(() => {
     const link = openJimffLink(demo, (message) => {
       if (message.t === 'stage-bye') {
@@ -116,7 +122,7 @@ export function JimffTouch({ demo }: { demo: boolean }) {
 
   const next = stage?.next ?? null
   // 안내 목소리 — 사주 · 관상 입력 화면에 들어올 때, 예약이 받아졌을 때(무대가 비었으면 「무대로」, 앞 팀이 있으면 「기다려」), 기다리다 무대가 비었을 때
-  useEffect(() => { if (view === 'saju') say('t-saju'); else if (view === 'face') say('t-face') }, [view])
+  useEffect(() => { if (view === 'saju') say('t-saju'); else if (view === 'face') say('t-face'); else if (view === 'count') say('t-count'); else if (view === 'births') say('t-birth') }, [view])
   const readyOpen = Boolean(next) && stage?.phase === 'idle'
   const nextId = next?.id ?? null
   // 무대가 앞 팀에게 「내려와 주세요」를 말하는 중이면 그 뒤에(두 창 목소리가 겹치지 않게)
@@ -151,6 +157,16 @@ export function JimffTouch({ demo }: { demo: boolean }) {
   }, [refused])
 
   const reserve = useCallback((ticket: Omit<JimffTicket, 'id'>) => setSending({ ...ticket, id: newTicketId() }), [])
+  /** 레드카펫 + 사주 · 관상 — 몇 명 · 지금 몇 번째 분 생년월일 · 받은 생년월일 */
+  const [people, setPeople] = useState(1)
+  const [births, setBirths] = useState<(FgBirth | null)[]>([])
+  const startPeople = (n: number) => { sfx('tap'); setPeople(n); setBirths([]); setView('births') }
+  const takeBirth = (birth: FgBirth | null) => {
+    const got = [...births, birth]
+    if (got.length >= people) { reserve({ program: 'photo', people, births: got }); return }
+    setBirths(got)
+    say('t-birth-next')
+  }
 
   // 고르다 말고 가면 처음으로
   const [touched, setTouched] = useState(0)
@@ -160,16 +176,38 @@ export function JimffTouch({ demo }: { demo: boolean }) {
     return () => window.clearTimeout(timer)
   }, [view, touched])
 
+  /** 앞 팀이 무대에 있으면 터치 화면은 「대기 중」만 — 미리 고르기(예약)는 없다. 무대가 비어야 다음 팀이 고른다
+   *  (2026-12-21 사용자 「예약 기능 싹 다 필요 없어. 그냥 무조건 다음 사람은 기다리게 해. 터치스크린 앞에서」) */
+  const stageBusy = Boolean(stage && stage.phase !== 'idle')
   const programs = stage?.programs ?? []
   const pick = (p: JimffProgram) => { sfx('tap'); if (p === 'photo') reserve({ program: 'photo' }); else setView(p) }
+  /** 레드카펫이 켜져 있으면 사주 · 관상은 그 안에서 같이 — 첫 화면은 인원 고르기 */
+  const merged = programs.includes('photo')
+  // 통합 관리자(jimfflex.vercel.app/admin) — 지금 화면을 알리고, 「처음 화면으로」를 받는다
+  useOps('touch', !demo, () => ({ view: !stage ? 'wait-stage' : stageBusy ? 'wait' : next ? 'ready' : view, linked: Boolean(stage) }),
+    (c) => (c.cmd === 'idle' ? (setView('home'), { ok: true }) : { ok: false, note: '터치 화면이 모르는 명령' }))
 
   let body: ReactNode
   if (!stage) {
     body = <Message board={['WAIT']} title="잠시 준비하고 있어요" sub="무대 화면이 켜지면 바로 시작돼요" />
+  } else if (stageBusy) {
+    body = <Waiting shooting={stage.phase === 'shoot'} />
   } else if (next) {
-    body = <Ready program={next.program} open={stage.phase === 'idle'} side={stageSide} atDesk={printAt === 'desk'} onCancel={() => linkRef.current?.send({ t: 'cancel', id: next.id })} />
+    body = <Ready program={next.program} side={stageSide} />
+  } else if (view === 'count') {
+    body = <Count busy={Boolean(sending)} onBack={() => setView('home')} onPick={startPeople} />
+  } else if (view === 'births') {
+    const at = births.length
+    body = (
+      <Birth
+        key={at} busy={Boolean(sending)} onBack={() => setView('home')} onDone={takeBirth} onSkip={() => takeBirth(null)}
+        title={people > 1 ? `${at + 1}번째 분의 생년월일` : '생년월일을 눌러 주세요'}
+        sub={`사주를 풀어 휴대폰으로 보내 드려요 · 안 보려면 [건너뛰기]${people > 1 ? ` · ${at + 1} / ${people}` : ''}`}
+        goLabel={at + 1 < people ? '다음 분' : '이걸로 볼게요'}
+      />
+    )
   } else if (view === 'saju') {
-    body = <Birth busy={Boolean(sending)} onBack={() => setView('home')} onDone={(birth) => reserve({ program: 'saju', birth })} />
+    body = <Birth busy={Boolean(sending)} onBack={() => setView('home')} onDone={(birth) => { if (birth) reserve({ program: 'saju', birth }) }} />
   } else if (view === 'face') {
     body = <Topic busy={Boolean(sending)} onBack={() => setView('home')} onPick={(topic) => reserve({ program: 'face', topic })} />
   } else {
@@ -178,9 +216,25 @@ export function JimffTouch({ demo }: { demo: boolean }) {
         <header className="jt-head">
           <FlapBoard rows={tall ? ['JIMFFLEX', 'AI PHOTOBOOTH'] : ['JIMFFLEX AI PHOTOBOOTH']} tile={tall ? 118 : 92} spin={5} red={tall ? TITLE_GOLD_TALL : TITLE_GOLD} label="JIMFFLEX AI PHOTOBOOTH" />
           <p className="rf-latin">Jecheon International Music &amp; Film Festival</p>
-          <h1>무엇을 해 볼까요?</h1>
-          <p data-refused={refused || undefined}>{refused ? '지금은 그 프로그램을 할 수 없어요 · 다시 골라 주세요' : stage.phase === 'idle' ? '하나를 고르고 무대로 올라가세요' : '앞 팀이 무대에 있어요 · 먼저 골라 두면 바로 이어서 할 수 있어요'}</p>
+          <h1>{merged ? '몇 명이 찍을까요?' : '무엇을 해 볼까요?'}</h1>
+          <p data-refused={refused || undefined}>{refused ? '지금은 그 프로그램을 할 수 없어요 · 다시 골라 주세요' : merged ? '레드카펫 네 컷 + 얼굴로 보는 관상 · 생년월일로 보는 사주' : '하나를 고르고 무대로 올라가세요'}</p>
         </header>
+        {merged ? (
+          <ul className="jt-cards" data-count={2}>
+            {([['solo', '혼자 찍을래요', '1명'], ['group', '여러 명이 찍을래요', '2~4명']] as const).map(([id, name, note]) => (
+              <li key={id}>
+                <button type="button" onClick={() => { if (id === 'solo') startPeople(1); else { sfx('tap'); setView('count') } }} disabled={Boolean(sending)} data-program="photo">
+                  <span className="jt-thumb">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={PEOPLE_THUMBS[id]} alt="" draggable={false} />
+                  </span>
+                  <b>{name}</b>
+                  <small>{note}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
         <ul className="jt-cards" data-count={programs.length}>
           {programs.map((p) => (
             <li key={p}>
@@ -196,8 +250,11 @@ export function JimffTouch({ demo }: { demo: boolean }) {
             </li>
           ))}
         </ul>
+        )}
         <footer className="jt-foot">
-          <p className="jt-fine">사진은 휴대폰으로 받을 수 있게 2027년 3월 1일까지만 보관해요 · 생년월일은 저장하지 않아요</p>
+          <p className="jt-fine">사진 · 풀이는 휴대폰으로 받을 수 있게 2027년 3월 1일까지만 보관해요 · 생년월일은 따로 저장하지 않아요</p>
+          {/* 동의 안내 — 예약 뒤 화면에서 옮겨 옴(2026-12-21). 촬영을 시작하면 동의한 것으로(2026-12-13) */}
+          <p className="jt-fine">무대에서 촬영을 시작하면 AI 사진 제작(해외 AI 서비스로 보냄)과 보관에 동의한 것으로 봐요 · 14세 미만은 보호자와 함께해 주세요</p>
           <HostMark />
         </footer>
       </>
@@ -228,46 +285,26 @@ function Message({ board, title, sub }: { board: string[]; title: string; sub: s
   )
 }
 
-/** 골랐다 — 무대가 비었으면 올라가라고, 앞 팀이 있으면 기다리라고 */
-function Ready({ program, open, side, atDesk, onCancel }: { program: JimffProgram; open: boolean; side: JimffStageSide; atDesk: boolean; onCancel: () => void }) {
-  const info = PROGRAM_INFO[program]
-  /** 「다시 고르기」는 한 번 묻는다 — 뒤에 온 사람이 앞 팀 예약을 지우지 않게(점검 G-4) */
-  const [asking, setAsking] = useState(false)
-  useEffect(() => {
-    if (!asking) return
-    const t = window.setTimeout(() => setAsking(false), 8000)
-    return () => window.clearTimeout(t)
-  }, [asking])
+/** 앞 팀이 무대에 있다 — 크게 「대기 중」. 기다리는 동안 미리 골라 둘 수 있다(예약은 한 팀만) */
+function Waiting({ shooting }: { shooting: boolean }) {
   return (
-    <section className="jt-center jt-ready" aria-live="polite" data-open={open || undefined}>
-      <FlapBoard rows={[info.flap, open ? ' GO ' : 'NEXT']} tile={open ? 120 : 200} red={open ? [4, 5, 6, 7] : []} label={info.name} />
-      {open ? (
-        <>
-          {/* 화면을 가로지르는 화살표 띠 — 무대 쪽으로 흐르고 끝에 「무대」 문(2026-12-18 사용자 「동선 유도」 · 밤 「화살표 어딨어?」 → 크게) */}
-          <StageRunway side={side}><h1>무대로 올라가세요</h1></StageRunway>
-          <div className="jt-press">
-            <RemoteCue size={190} />
-            <p>무대에서 <b>리모컨 단추</b>를<br />한 번 누르면 <b>{info.name}</b> 시작</p>
-          </div>
-          {/* 사진을 어디서 받는지 처음부터(4차 점검 M-8) */}
-          {atDesk && <p className="jt-pickup">사진은 끝나고 <b>TICKET BOX</b>(안내데스크)에서 받아요</p>}
-          {/* 동의 안내 — 무대 TV 에서 옮겨 옴(2026-12-20 사용자 「TV 는 꼭 필요한 안내만」). 촬영을 시작하면 동의한 것으로(2026-12-13) */}
-          <p className="jt-consent">리모컨을 눌러 촬영을 시작하면 AI 사진 제작(해외 AI 서비스로 보냄)과 사진 보관(2027년 3월 1일까지)에 동의한 것으로 봐요 · 14세 미만은 보호자와 함께해 주세요</p>
-        </>
-      ) : (
-        <>
-          <h1>앞 팀이 끝나면 올라가세요</h1>
-          <p><b>{info.name}</b> 예약 중 · 이 화면이 바뀌면 올라가세요</p>
-        </>
-      )}
-      <p className="jt-ready-own">다음 손님은 이 팀이 무대에 오른 뒤 고를 수 있어요</p>
-      {asking ? (
-        <div className="jt-ask" role="alertdialog" aria-label="예약 취소">
-          <p><b>{info.name}</b> 예약을 취소할까요? <small>예약한 분만 눌러 주세요</small></p>
-          <button type="button" className="jt-btn jt-btn--red" onClick={() => { setAsking(false); onCancel() }}>예약 취소</button>
-          <button type="button" className="jt-btn" onClick={() => setAsking(false)}>그대로 둘게요</button>
-        </div>
-      ) : <button type="button" className="jt-btn" onClick={() => setAsking(true)}>예약한 분 · 다시 고르기</button>}
+    <section className="jt-center jt-waiting" aria-live="polite">
+      <FlapBoard rows={['WAIT']} tile={260} red={[]} label="대기 중" />
+      <h1>{shooting ? '앞 팀이 촬영 중이에요' : '앞 팀이 무대에 있어요'}</h1>
+      <p>터치스크린 앞에서 잠시만 기다려 주세요 · 끝나면 바로 고를 수 있어요</p>
+    </section>
+  )
+}
+
+/** 골랐다 — 무대로 올라가라고(무대가 빈 때만 고를 수 있다 — 예약 없음, 2026-12-21).
+ *  리모컨 카드 · 받는 곳 · 동의 · 다음 손님 안내 · 다시 고르기는 뺐다(2026-12-21 사용자 「여기 화면에 보이는 기능은 싹 다 필요 없을 것 같아」) — 동의 안내는 첫 화면 아래로 */
+function Ready({ program, side }: { program: JimffProgram; side: JimffStageSide }) {
+  const info = PROGRAM_INFO[program]
+  return (
+    <section className="jt-center jt-ready" aria-live="polite" data-open>
+      <FlapBoard rows={[info.flap, ' GO ']} tile={120} red={[4, 5, 6, 7]} label={info.name} />
+      {/* 화면을 가로지르는 화살표 띠 — 무대 쪽으로 흐르고 끝에 「무대」 문(2026-12-18 사용자 「동선 유도」 · 밤 「화살표 어딨어?」 → 크게) */}
+      <StageRunway side={side}><h1>무대로 올라가세요</h1></StageRunway>
     </section>
   )
 }
@@ -296,10 +333,23 @@ function Topic({ busy, onBack, onPick }: { busy: boolean; onBack: () => void; on
   )
 }
 
+/** 여러 명 — 1~4명(2026-12-20 사용자 「1-4명의 버튼 중 고르고」) */
+function Count({ busy, onBack, onPick }: { busy: boolean; onBack: () => void; onPick: (n: number) => void }) {
+  return (
+    <Step title="몇 명이 함께 찍으세요?" sub="한 분 한 분 사주 · 관상을 모두 풀어 드려요" onBack={onBack}>
+      <ul className="jt-topics jt-count">
+        {(['혼자', '둘이', '셋이', '넷이'] as const).map((word, i) => (
+          <li key={word}><button type="button" disabled={busy} onClick={() => onPick(i + 1)}><b>{i + 1}명</b><span>{word} 찍어요</span></button></li>
+        ))}
+      </ul>
+    </Step>
+  )
+}
+
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'] as const
 
 /** 생년월일 여덟 자리 + 양력 · 음력(윤달) + 태어난 시간(모르면 그대로) */
-function Birth({ busy, onBack, onDone }: { busy: boolean; onBack: () => void; onDone: (birth: FgBirth) => void }) {
+function Birth({ busy, onBack, onDone, onSkip, title = '생년월일을 눌러 주세요', sub = '예) 1990년 3월 5일 → 19900305', goLabel = '이걸로 볼게요' }: { busy: boolean; onBack: () => void; onDone: (birth: FgBirth) => void; onSkip?: () => void; title?: string; sub?: string; goLabel?: string }) {
   const [digits, setDigits] = useState('')
   const [calendar, setCalendar] = useState<'solar' | 'lunar'>('solar')
   const [leap, setLeap] = useState(false)
@@ -324,7 +374,7 @@ function Birth({ busy, onBack, onDone }: { busy: boolean; onBack: () => void; on
   }
 
   return (
-    <Step title="생년월일을 눌러 주세요" sub="예) 1990년 3월 5일 → 19900305" onBack={onBack}>
+    <Step title={title} sub={sub} onBack={onBack}>
       <div className="jt-birth">
         <div className="jt-birth-left">
           <p className="jt-birth-date" aria-live="polite">{part(0, 4, '년')}{part(4, 6, '월')}{part(6, 8, '일')}</p>
@@ -334,7 +384,10 @@ function Birth({ busy, onBack, onDone }: { busy: boolean; onBack: () => void; on
             {calendar === 'lunar' && <button type="button" data-on={leap || undefined} onClick={() => setLeap((v) => !v)}>윤달</button>}
           </div>
           <button type="button" className="jt-hour" onClick={() => setHourOpen(true)}><span>태어난 시간</span><b>{hour === null ? '모름' : `${FG_HOURS[hour].label} ${FG_HOURS[hour].range}`}</b></button>
-          <button type="button" className="jt-btn jt-btn--red jt-go" disabled={busy || !checked || 'error' in checked} onClick={() => { if (checked && 'birth' in checked) onDone(checked.birth) }}>이걸로 볼게요</button>
+          <div className="jt-birth-acts">
+            <button type="button" className="jt-btn jt-btn--red jt-go" disabled={busy || !checked || 'error' in checked} onClick={() => { if (checked && 'birth' in checked) { sfx('tap'); onDone(checked.birth) } }}>{goLabel}</button>
+            {onSkip && <button type="button" className="jt-btn jt-skip" disabled={busy} onClick={() => { sfx('tap'); onSkip() }}>건너뛰기</button>}
+          </div>
         </div>
         <div className="jt-keys">
           {KEYS.map((k) => <button key={k} type="button" data-key={k} onClick={() => press(k)} aria-label={k === 'back' ? '한 글자 지우기' : k === 'clear' ? '모두 지우기' : k}>{k === 'back' ? '←' : k === 'clear' ? '지움' : k}</button>)}

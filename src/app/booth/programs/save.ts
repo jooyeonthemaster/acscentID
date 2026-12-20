@@ -47,6 +47,15 @@ export async function savePhoto(ticket: string, jpeg: string, site?: 'jimff'): P
   return { url, qr: await makeScreenQr(url), token: String(data.token), kind: 'photo' }
 }
 
+/** JIMFFLEX — 방금 올린 사진(group 토큰)에 덧붙는 사주 · 관상 결과지 한 장(part 's1'~'s4' · 'f1'~'f4', 2026-12-20) */
+export async function savePart(ticket: string, jpeg: string, group: string, part: string): Promise<void> {
+  const res = await fetch('/api/photobooth/result', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ticket, imageBase64: jpeg, site: 'jimff', group, part }),
+  })
+  if (!res.ok) throw await readError(res, '결과지를 올리지 못했어요.')
+}
+
 /** 영상 올리기 — 업로드 주소를 받고 저장소로 바로(진행률은 실제 보낸 바이트) */
 export async function saveVideo(ticket: string, blob: Blob, onProgress: (ratio: number) => void, signal?: AbortSignal): Promise<SavedLink> {
   const res = await fetch('/api/photobooth/media', {

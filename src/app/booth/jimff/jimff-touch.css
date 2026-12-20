@@ -78,6 +78,13 @@
 .jt-hour span { color: var(--jc-mute); }
 .jt-hour b { font-weight: 400; }
 .jt-go { margin-top: auto; height: 130px; font-size: 52px; }
+/* 생년월일 — 「이걸로 볼게요(다음 분)」 + 「건너뛰기」(사주를 안 볼 때, 2026-12-20) */
+.jt-birth-acts { margin-top: auto; display: flex; gap: 18px; }
+.jt-birth-acts .jt-go { flex: 2; margin-top: 0; }
+.jt-skip { flex: 1; height: 130px; font-size: 40px; }
+/* 인원 1~4명 — 네 칸 한 줄 */
+.jt-count { grid-template-columns: repeat(4, 1fr) !important; }
+.jt-count button > b { font-size: 120px !important; }
 .jt-keys { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 18px; }
 .jt-keys button { border: 2px solid var(--jc-goldline); border-radius: 14px; background: var(--jt-plate); box-shadow: 0 5px 0 var(--jc-deep); font-family: 'JIMFF Wanted', sans-serif; font-weight: 600; font-size: 72px; }
 .jt-keys button:active { background: var(--jc-ink); color: var(--jc-bg); }
@@ -208,3 +215,14 @@
 .jt-ready[data-open] .jt-consent { margin: 16px 0 0 !important; font-size: 28px; line-height: 1.35; color: var(--jc-mute) !important; word-break: keep-all; }
 .jt-ready[data-open] .jt-pickup { margin: 22px 0 0 !important; font-size: 36px; color: var(--jc-ink) !important; }
 .jt-ready[data-open] .jt-pickup b { color: var(--jc-gold) !important; }
+.jt[data-tall] .jt-count { grid-template-columns: 1fr 1fr !important; }
+
+/* 설명 없는 카드(혼자 · 여러 명) — 그림 · 이름 · 인원을 한 덩어리로 가운데에, 가운데 빈 곳 없이(2026-12-21 사용자) */
+.jt-cards button:not(:has(.jt-desc)) { justify-content: center; padding-top: 44px; }
+.jt-cards button:not(:has(.jt-desc)) .jt-thumb { height: 280px; }
+.jt-cards button:not(:has(.jt-desc)) > b { margin-top: 30px; font-size: 58px; }
+.jt-cards button:not(:has(.jt-desc)) > small { margin-top: 14px; font-size: 32px; }
+.jt[data-tall] .jt-cards button:not(:has(.jt-desc)) { grid-template-rows: 1fr auto auto 1fr; padding-top: 28px; }
+.jt[data-tall] .jt-cards button:not(:has(.jt-desc)) .jt-thumb { grid-row: 1 / 5; height: 300px; }
+.jt[data-tall] .jt-cards button:not(:has(.jt-desc)) > b { grid-row: 2; margin-top: 0; }
+.jt[data-tall] .jt-cards button:not(:has(.jt-desc)) > small { grid-row: 3; align-self: start; }

@@ -21,18 +21,21 @@ import { useBoothAdminRequest } from '@/lib/booth/admin-bus'
 import { requestDemoTicket } from '@/lib/booth/demo'
 import { requestFreeIdolTicket } from '@/lib/booth/pass-policy'
 import { fallbackAward, seasonOn, SEASONS, type JimffAiModel, type JimffAward, type JimffSeason } from '@/lib/booth/jimff/awards'
+import { useOps } from './use-ops'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { deskAdd } from '@/lib/booth/jimff/desk'
 import { countBoothStat, setStatsMode } from '@/lib/booth/stats'
 import { useScreenBackgrounds } from '@/lib/screen-backgrounds/use-screen-backgrounds'
 import { addTodayShot, effectiveFrame, FRAME_LABELS, JIMFF_MODE, poseAt, readJimffSettings, useJimffSettings, useTodayShots, writeJimffSettings, type JimffSettings } from '@/lib/booth/jimff/settings'
 import { useRemoteInput } from '@/lib/booth/jimff/remote'
-import { acceptTicket, BEAT_MS, LOST_MS, newerStage, newTicketId, openJimffLink, PROGRAM_INFO, RESERVE_IDLE_MS, type JimffLink, type JimffProgram, type JimffTicket, type StageId, type StagePhase } from '@/lib/booth/jimff/link'
+import { acceptTicket, BEAT_MS, LOST_MS, newerStage, newTicketId, openJimffLink, PROGRAM_INFO, RESERVE_IDLE_MS, ticketPeople, type JimffLink, type JimffProgram, type JimffTicket, type StageId, type StagePhase } from '@/lib/booth/jimff/link'
 import { preloadFaceScan } from '../programs/face-scan'
-import { logProgramShot, makeScreenQr, markProgramShot, savePhoto } from '../programs/save'
+import { logProgramShot, makeScreenQr, markProgramShot, savePart, savePhoto } from '../programs/save'
 import { makeStripQr } from '../programs/strip-print'
 import { BoothAdminDialog } from '../BoothAdminDialog'
-import { loadJimffFonts, photoSlot, renderJimffPrint } from './jimff-print'
+import { loadJimffFonts, photoSlot, renderJimffPrint, type JimffQrPair } from './jimff-print'
+import { readGuestFaces, readGuestSaju } from './jimff-guests'
+import { renderFacePhone, renderSajuPhone } from './jimff-phone'
 import { useStageCamera, type StageCamera } from './use-stage-camera'
 import { FlapBoard, FlapTile, LOGO_ROWS, RedFilm } from './Flap'
 import { bgTurn, faceCloseUp, findFaces, heldMs, holdBackground, keepFaces, pickGuests, preloadFaceKeep, readShotFaces } from './jimff-face'
@@ -182,9 +185,10 @@ function makingProgress(elapsed: number, expect: number): number {
 const readingRun = (s: JimffSettings): JimffSettings => ({ ...s, cuts: 1, ai: false, copies: s.readingCopies, resultSec: s.readingSec })
 const READING_POSE: Record<'saju' | 'face', string> = { saju: '정면', face: '무표정' }
 
-/** 폰에서 열 주소의 앞부분 — 전용 앱은 화면을 이 컴퓨터(127.0.0.1)에서 열어 그 주소로는 폰이 못 들어온다 */
-const PUBLIC_ORIGIN = 'https://www.acscent.co.kr'
-const phoneOrigin = () => (window.location.hostname === '127.0.0.1' ? PUBLIC_ORIGIN : window.location.origin)
+/** 폰에서 열 주소의 앞부분 — 행사 전용 주소(2026-12-21 사용자 「QR 찍으면 acscent 주소로 연결되는데 jimfflex.vercel.app 으로」).
+ *  그 주소는 ~/Developer/jimfflex 의 Vercel 프로젝트가 우리 사이트로 넘긴다. 전용 앱은 화면을 이 컴퓨터(127.0.0.1)에서 열기도 해 늘 이 주소로. 개발(localhost)만 그대로 */
+const PUBLIC_ORIGIN = 'https://jimfflex.vercel.app'
+const phoneOrigin = () => (window.location.hostname === 'localhost' ? window.location.origin : PUBLIC_ORIGIN)
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
@@ -295,11 +299,61 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
  * 폰 저장본을 올려 주소 · 화면 QR 을 받는다 — 다른 프로그램처럼 생성 표로 올린다.
  * 촬영 기록(통계)은 따로 남기고 실패해도 QR 은 나온다 — 운영 DB 가 mode 'program' 기록을 거절해(20261015 SQL 미적용) QR 까지 빠지던 것(2026-12-18)
  */
-async function uploadPhone(jpeg: string, demo: boolean): Promise<{ url: string; qr: string; shotId: string | null }> {
+async function uploadPhone(jpeg: string, demo: boolean): Promise<{ url: string; qr: string; shotId: string | null; ticket: string; token: string }> {
   const [ticket, shotId] = await Promise.all([demo ? requestDemoTicket() : requestFreeIdolTicket(), demo ? null : logProgramShot(JIMFF_MODE)])
   if (!ticket) throw new Error('올리기 표를 받지 못했어요.')
-  const url = `${phoneOrigin()}${new URL((await savePhoto(ticket, jpeg, 'jimff')).url).pathname}?plain=1`
-  return { url, qr: await makeScreenQr(url), shotId }
+  const saved = await savePhoto(ticket, jpeg, 'jimff')
+  const url = `${phoneOrigin()}${new URL(saved.url).pathname}?plain=1`
+  return { url, qr: await makeScreenQr(url), shotId, ticket, token: saved.token }
+}
+
+/** 사주 · 관상 결과지(사람마다 JPEG) — 레드카펫 네 컷과 같이(2026-12-20 사용자 「무대 · 사주 · 관상을 하나로」) */
+interface GuestSheets { saju: string[]; face: string[] }
+/** 결과지 올리기를 이만큼 기다린다 — 늦으면 그쪽 QR 은 빼고 인화(사진 QR 로) */
+const PARTS_WAIT_MS = 25_000
+/** 찍은 얼굴로 관상 · 생년월일로 사주 — 결과지를 그린다. 앞 팀 AI 요청이 먼저 나가게 잠깐 뒤에, 무대에서 찍는 동안은 멈추며 */
+async function makeGuestSheets(shots: HTMLCanvasElement[], hi: HTMLCanvasElement | null, ticket: JimffTicket | null, at: number): Promise<GuestSheets> {
+  try {
+    await activeWait(2500)
+    const faces = await readGuestFaces(shots, hi, ticketPeople(ticket))
+    const saju = readGuestSaju(ticket?.births)
+    await loadJimffFonts()
+    const jpeg = async (draw: () => HTMLCanvasElement) => {
+      await bgTurn()
+      const c = draw()
+      const out = c.toDataURL('image/jpeg', 0.86)
+      c.width = c.height = 0
+      return out
+    }
+    const out: GuestSheets = { saju: [], face: [] }
+    for (const s of saju) out.saju.push(await jpeg(() => renderSajuPhone(s, at)))
+    for (const f of faces) { out.face.push(await jpeg(() => renderFacePhone(f, at))); f.photo.width = f.photo.height = 0 }
+    console.log(`[jimff-guests] 사주 ${out.saju.length} · 관상 ${out.face.length}${ticketPeople(ticket) ? ` / ${ticketPeople(ticket)}명` : ''}`)
+    return out
+  } catch (cause) {
+    console.error('[jimff-guests] 결과지 실패:', cause)
+    return { saju: [], face: [] }
+  } finally {
+    if (hi) hi.width = hi.height = 0
+  }
+}
+
+/** 결과지를 사진(group 토큰)에 덧붙여 올리고, 다 올라간 쪽만 QR 을 단다 */
+async function uploadSheets(sheets: GuestSheets, link: { ticket: string; token: string; url: string }): Promise<JimffQrPair> {
+  const side = async (list: string[], kind: 's' | 'f') => {
+    if (!list.length) return false
+    const sent = await Promise.allSettled(list.map((jpeg, i) => withTimeout(savePart(link.ticket, jpeg, link.token, `${kind}${i + 1}`), PARTS_WAIT_MS)))
+    const fails = sent.filter((r) => r.status === 'rejected')
+    if (fails.length) console.warn(`[jimff-guests] ${kind} 결과지 ${fails.length}/${list.length}장 못 올림`, (fails[0] as PromiseRejectedResult).reason)
+    return fails.length < list.length
+  }
+  const [saju, face] = await Promise.all([side(sheets.saju, 's'), side(sheets.face, 'f')])
+  return {
+    pair: true,
+    left: saju ? { qr: makeStripQr(`${link.url}&v=s`), label: '사주 풀이' } : null,
+    // 관상이 없으면(얼굴을 못 잼) 그 자리는 사진 받기
+    right: face ? { qr: makeStripQr(`${link.url}&v=f`), label: '관상 풀이' } : { qr: makeStripQr(link.url), label: '사진 받기' },
+  }
 }
 
 /**
@@ -440,6 +494,8 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
   /** 결과 연출 중인 컷들(data URL) — 끝나면 null 이 되고 인화본 · QR 화면, 결과 시간은 그때부터 센다 */
   const [reveal, setReveal] = useState<string[] | null>(null)
   const shotsRef = useRef<HTMLCanvasElement[]>([])
+  /** 첫 컷의 두 배 원본(DSLR) — 관상을 잰다(jimff-guests.ts) */
+  const hiRef = useRef<HTMLCanvasElement | null>(null)
   /** 이번 촬영의 설정(촬영 중 설정을 바꿔도 이번 손님은 그대로) — 콜백은 ref, 화면은 state */
   const runRef = useRef<JimffSettings>(settings)
   const [runShown, setRunShown] = useState<JimffSettings>(settings)
@@ -461,7 +517,8 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
   useEffect(() => { if (settings.ai) preloadFaceKeep() }, [settings.ai])
   // 관상 · 사주의 얼굴 찾기 모델도
   const wantsFace = settings.programs.some((p) => p !== 'photo')
-  useEffect(() => (wantsFace ? preloadFaceScan() : undefined), [wantsFace])
+  // 레드카펫도 찍은 얼굴로 관상을 본다(2026-12-20) — 늘 미리 받아 둔다
+  useEffect(() => (wantsFace || settings.programs.includes('photo') ? preloadFaceScan() : undefined), [wantsFace, settings.programs])
   // 이 부스 통계(관리자 창 「통계」) — 데모는 세지 않는다
   useEffect(() => { setStatsMode(demo ? null : JIMFF_MODE); return () => setStatsMode(null) }, [demo])
   // 관리자 창에서 운영 모드를 바꾸면 손님이 없을 때 새로고침 — BoothScreen 이 다시 고른다
@@ -478,6 +535,21 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     setPhase('idle'); setShoot(null); setReview(null); setMaking(0); setDraft(null); setReveal(null); shotsRef.current = []
     setCurrent(null); setChart(null); setTold(null); setAiMiss(null); readingRef.current = null; portraitRef.current = null
   }, [])
+
+  /** 데스크 「부스 원격」 · 통합 관리자 명령 — 처음 화면 · 운영자 화면 · 설정 바꾸기. 모르는 명령이면 false */
+  const applyRemote = useCallback((cmd: string, arg: unknown): boolean => {
+    if (cmd === 'idle') { setOperator(false); goIdle(); return true }
+    if (cmd === 'operator') { setOperator(true); return true }
+    if (cmd === 'set' && arg && typeof arg === 'object') {
+      const a = arg as Record<string, unknown>
+      const pick: Record<string, unknown> = Object.fromEntries(REMOTE_SET_KEYS.filter((k) => k in a).map((k) => [k, a[k]]))
+      // 가로로 바꾸면 회전은 그대로 둘 수 없다(운영자 화면과 같게)
+      if (pick.orientation === 'landscape') pick.rotation = 0
+      writeJimffSettings((prev) => ({ ...prev, ...pick }) as JimffSettings)
+      return true
+    }
+    return false
+  }, [goIdle])
 
   // ───── 데스크 원격 조종(2026-12-18 사용자 「관리자용 프로그램에서 포토부스를 원격으로 조정」) ─────
   // 3초마다 앱(main.js)에 지금 상태를 알리고(데스크 「부스 원격」 창이 본다), 데스크가 보낸 명령을 받는다. 앱 밖(브라우저 · 데모)에서는 하지 않는다.
@@ -497,20 +569,18 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     }
     send()
     const timer = window.setInterval(send, 3000)
-    const off = j.onRemote((m) => {
-      if (m.cmd === 'idle') { setOperator(false); goIdle() }
-      else if (m.cmd === 'operator') setOperator(true)
-      else if (m.cmd === 'set' && m.arg && typeof m.arg === 'object') {
-        const a = m.arg as Record<string, unknown>
-        const pick: Record<string, unknown> = Object.fromEntries(REMOTE_SET_KEYS.filter((k) => k in a).map((k) => [k, a[k]]))
-        // 가로로 바꾸면 회전은 그대로 둘 수 없다(운영자 화면과 같게)
-        if (pick.orientation === 'landscape') pick.rotation = 0
-        writeJimffSettings((prev) => ({ ...prev, ...pick }) as JimffSettings)
-      }
-      window.setTimeout(send, 300)
-    })
+    const off = j.onRemote((m) => { applyRemote(m.cmd, m.arg); window.setTimeout(send, 300) })
     return () => { window.clearInterval(timer); off() }
-  }, [demo, goIdle])
+  }, [demo, applyRemote])
+
+  // ───── 통합 관리자(jimfflex.vercel.app/admin, 2026-12-21) — 같은 명령을 인터넷으로도. 앱 밖 브라우저에서 연 무대도 보인다(데모 제외) ─────
+  useOps('stage', !demo, () => {
+    const r = remoteRef.current, st = r.settings
+    return {
+      phase: r.phase, program: r.program, todayShots: r.todayShots, making: r.making, operator: r.operator, camera: r.camera,
+      settings: { printAt: st.printAt, ai: st.ai, aiModel: st.aiModel, readingAi: st.readingAi, season: st.season, programs: st.programs, copies: st.copies, readingCopies: st.readingCopies, paperLeft: st.paperLeft, orientation: st.orientation, sound: st.sound, soundVol: st.soundVol },
+    }
+  }, (c) => (applyRemote(c.cmd, c.arg) ? { ok: true } : { ok: false, note: '무대가 모르는 명령' }))
 
   // ───── 터치 화면과 잇기 ─────
   /** 받은 표(다시 보내온 것을 거른다) · 지금 값(채널 콜백이 읽는다) */
@@ -605,6 +675,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     setRunShown(run)
     sessionRef.current += 1
     shotsRef.current = []
+    if (hiRef.current) { hiRef.current.width = hiRef.current.height = 0; hiRef.current = null }
     setNotice(null); setReview(null)
     const span = run.firstSec * 1000
     setShoot({ index: 0, span, endsAt: performance.now() + span, paused: null, capturing: false })
@@ -638,6 +709,10 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     setReveal(null)
     /** 이 손님 화면이 아직 떠 있나 — 내려보낸 손님은 늘 아니다 */
     const shown = () => !leave && session === sessionRef.current
+    // 사주 · 관상 결과지는 AI 의상과 같이 뒤에서 그린다
+    const hi = hiRef.current
+    hiRef.current = null
+    const sheets = makeGuestSheets(shots, hi, lastRef.current, at)
     try {
     addTodayShot()
     if (!demo) countBoothStat('done')
@@ -648,7 +723,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     if (run.ai) {
       const season = seasonOn(at, run.season)
       await loadJimffFonts()
-      if (shown()) setDraft({ src: renderJimffPrint({ frame, shots, at }).toDataURL('image/jpeg', 0.8), season })
+      if (shown()) setDraft({ src: renderJimffPrint({ frame, shots, at, pair: true }).toDataURL('image/jpeg', 0.8), season })
       const dressed = await dressShots(shots, season, run.aiModel, demo)
       pics = dressed.pics; award = dressed.award; aiNote = dressed.error
       if (aiNote) console.warn('[jimff] AI 시상식:', aiNote)
@@ -658,14 +733,16 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     if (shown()) { setMaking(0); setDraft(null); setReveal(pics.map((p) => shrink(p, REVEAL_W))) }
     await loadJimffFonts()
     if (leave) await bgTurn() // 인화본 그리기도 무대 촬영이 끝난 뒤에
-    const plain = renderJimffPrint({ frame, shots: pics, at, award }).toDataURL('image/jpeg', 0.92)
+    const plain = renderJimffPrint({ frame, shots: pics, at, award, pair: true }).toDataURL('image/jpeg', 0.92)
     const base: JimffJob = { id, label, program: 'photo', copies: run.copies, preview: plain, sheet: null, qr: null, url: null, print: 'preparing', error: aiNote, shotId: null }
     // 내려보낸 손님 것이 뒤에 끝났을 때 — 그새 다음 손님이 시작했으면 운영자 화면의 「마지막 손님」을 덮지 않는다
     if (latestJobRef.current === id) setJob(base)
     let link: Awaited<ReturnType<typeof uploadPhone>> | null = null
     try { link = await withTimeout(uploadPhone(plain, demo), UPLOAD_WAIT_MS) } catch (cause) { console.error('[jimff] 폰 저장 주소 실패 — QR 없이 인화:', cause) }
+    // 사주 · 관상 결과지를 사진에 덧붙여 올리고 QR 둘(왼쪽 사주 · 오른쪽 관상) — 결과지가 없거나 못 올린 쪽은 비운다
+    const qrs = link ? await uploadSheets(await sheets, link) : null
     if (leave) await bgTurn()
-    const sheet = link ? renderJimffPrint({ frame, shots: pics, at, award }, makeStripQr(link.url)).toDataURL('image/jpeg', 0.93) : plain
+    const sheet = link && qrs ? renderJimffPrint({ frame, shots: pics, at, award }, qrs).toDataURL('image/jpeg', 0.93) : plain
     setJob((j) => (j?.id === id ? { ...j, sheet, preview: sheet, qr: link?.qr ?? null, url: link?.url ?? null, shotId: link?.shotId ?? null, print: 'sending', error: link ? aiNote : '폰 저장 주소를 받지 못해 QR 없이 인화해요.' } : j))
     try {
       const done = await deliver({ id, program: 'photo', label, image: sheet, url: link?.url ?? null }, run.copies, run, (no) => setDeskNo({ id, no }))
@@ -793,7 +870,8 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     let shot: HTMLCanvasElement
     try {
       if (current && current.program !== 'photo') { await fireReading(current, run); return }
-      shot = await camera.still()
+      if (index === 0) { const got = await camera.stillHi(); shot = got.shot; hiRef.current = got.hi }
+      else shot = await camera.still()
     } catch (cause) {
       if (session !== sessionRef.current) return
       console.error('[jimff] 촬영 실패:', cause)
@@ -811,7 +889,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
       // 찍은 그대로 인화 틀에 넣어 보여 준다
       const shots = shotsRef.current
       await loadJimffFonts()
-      const src = renderJimffPrint({ frame: effectiveFrame(run), shots, at: Date.now() }).toDataURL('image/jpeg', 0.85)
+      const src = renderJimffPrint({ frame: effectiveFrame(run), shots, at: Date.now(), pair: true }).toDataURL('image/jpeg', 0.85)
       if (session !== sessionRef.current) return
       const at = performance.now(), span = run.reviewSec * 1000
       setShoot(null)
@@ -1006,16 +1084,17 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
   const boxRun = ahead ? settings : run
   const boxWide = boxRun.orientation === 'landscape'
   const slot = boxProgram === 'photo'
-    ? photoSlot(effectiveFrame(boxRun), boxRun.cuts, boxRun.ai, boxWide, phase === 'shoot' && shoot ? shoot.index : 0)
+    ? photoSlot(effectiveFrame(boxRun), boxRun.cuts, true, boxWide, phase === 'shoot' && shoot ? shoot.index : 0)
     : { aspect: boxWide ? 4 / 3 : 3 / 4, focusY: 0.4 }
-  const camBox = liveBoxStyle(slot.aspect, slot.focusY)
+  const camW = camColumnW(slot.aspect)
+  const camBox = liveBoxStyle(camW, slot.focusY)
   /** 오른쪽 거울 칸 — 카메라가 화면을 채우지 않는 동안 늘 */
   const mirrorOn = !liveOn && !benched
   /** 레드카펫을 가로 카메라로 찍었다 — 인화본 · 갤러리가 가로 */
   const wideShot = !reading && run.orientation === 'landscape'
 
   return (
-    <div className="jc" data-phase={phase} data-shape={settings.orientation} data-mirror={mirrorOn || undefined}>
+    <div className="jc" data-phase={phase} data-shape={settings.orientation} data-mirror={mirrorOn || undefined} style={{ '--jc-cam': `${camW}px`, '--jc-left-k': leftScale(camW) } as CSSProperties}>
       <div className="jc-stage" style={{ '--jc-scale': scale } as CSSProperties}>
         {/* 레드필름 통일세트(2026-12-18 사용자 지시 — 행사 디자인물 v3 반영). 커튼 · 장식 띠 · 불꽃은 틀(RedFilm), 내용은 그 안쪽(.jc-body)에 줄여 앉힌다.
             대기 · 촬영 화면은 틀 없이 카메라가 화면 높이를 꽉 채운다(2026-12-18 저녁 사용자 「거의 전체화면」) */}
@@ -1025,7 +1104,8 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
         {liveOn && (
           <div className="jc-full" data-shape={settings.orientation}>
             <LiveBackdrop liveRef={camera.liveRef} />
-            <LiveFrame liveRef={camera.liveRef} state={camera.state} error={camera.error} phase={phase} guide={guide} box={camBox} />
+            {/* 아직 아무도 시작하지 않았으면(대기 · 예약 없음) 카메라 칸에 벨벳 커튼을 닫아 두고, 터치 화면에서 고르면 양옆으로 연다(2026-12-20 사용자) */}
+            <LiveFrame liveRef={camera.liveRef} state={camera.state} error={camera.error} phase={phase} guide={guide} box={camBox} closed={phase === 'idle' && !next} />
             <BrandFlap />
 
             {/* 왼쪽 2/3 은 가운데 한 줄 — 꼭 필요한 안내만(2026-12-20 사용자 「쓸데없는 작은 글씨는 없애고」). 동의 안내는 터치 화면 「무대로 올라가세요」로 옮김 */}
@@ -1058,7 +1138,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
                       : <>사진은 약 1분 뒤<br /><b>이 부스 프린터</b>에서 나와요</>}</p>
                     {settings.deskSide === 'right' && <Arrows side="right" />}
                   </div>
-                  <p className="jc-leave-qr">인화본의 QR 로 휴대폰에도 저장돼요</p>
+                  <p className="jc-leave-qr">인화본 아래 QR 로 <b>사주</b> · <b>관상</b> 풀이를 휴대폰에서 봐요</p>
                 </section>
                 <Bar ratio={Math.max(0, 1 - (now - leaveAt) / LEAVE_MS)} />
               </>
@@ -1276,21 +1356,35 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
 }
 
 /** 가운데 세로 라이브뷰(얇은 흰 선) — 대기 · 촬영 화면에서 자리만 다르다 */
-/** 오른쪽 1/3 칸(1280~1920 × 1080) 안에 인화 칸 비율로 가장 크게, 가운데 — 라이브뷰는 인화와 같은 자리(focusY)로 자른다 */
-function liveBoxStyle(aspect: number, focusY: number): CSSProperties {
-  // 칸 둘레 금줄까지 화면 안에 들도록 오른쪽 640×1080 에서 사방 40px 남긴다
-  const w = Math.min(560, 1000 * aspect), h = w / aspect
-  return { left: 1280 + (640 - w) / 2, top: (1080 - h) / 2, width: w, height: h, '--jc-focus': `${Math.round(focusY * 100)}%` } as CSSProperties
+/**
+ * 오른쪽 카메라 칸 폭 — 화면 높이(1080)를 꽉 채우는 인화 칸 비율 폭(2×2 칸이면 약 820px). 2026-12-20 사용자 「검정 여백 없이 카메라 화면으로 가득,
+ * 왼쪽을 줄여서라도」 → 예전 오른쪽 1/3(640) 안 가운데 작은 칸(위아래 · 양옆 빈 곳)을 없앰. 너무 넓은 칸(가로 카메라 · 3컷 아래 칸)은 960 까지만 — 그때는 칸을 채우게 자른다
+ */
+const CAM_MIN = 560
+const CAM_MAX = 960
+function camColumnW(aspect: number): number {
+  return Math.round(Math.max(CAM_MIN, Math.min(CAM_MAX, 1080 * aspect)))
+}
+/** 확인 · 합성 · 결과 화면(.jc-body 1920 폭)을 왼쪽 남은 폭에 맞추는 배율 */
+const leftScale = (camW: number) => Math.min(0.64, (1920 - camW - 40) / 1920).toFixed(3)
+/** 오른쪽 카메라 칸 — 위아래 끝까지, 라이브뷰는 인화와 같은 자리(focusY)로 자른다 */
+function liveBoxStyle(camW: number, focusY: number): CSSProperties {
+  return { left: 1920 - camW, top: 0, width: camW, height: 1080, '--jc-focus': `${Math.round(focusY * 100)}%` } as CSSProperties
 }
 
-function LiveFrame({ liveRef, state, error, phase, guide, box }: { liveRef: StageCamera['liveRef']; state: StageCamera['state']; error: string | null; phase: Phase; guide: boolean; box: CSSProperties }) {
+function LiveFrame({ liveRef, state, error, phase, guide, box, closed = false }: { liveRef: StageCamera['liveRef']; state: StageCamera['state']; error: string | null; phase: Phase; guide: boolean; box: CSSProperties; closed?: boolean }) {
   return (
-    <div className="jc-live" data-phase={phase} style={box}>
+    <div className="jc-live" data-phase={phase} data-closed={closed || undefined} style={box}>
       <canvas ref={liveRef} width={720} height={1080} aria-label="라이브뷰" />
       {guide && state === 'ready' && <i className="jc-live-guide" aria-hidden="true" />}
       {state !== 'ready' && (
         <p className="jc-live-msg">{state === 'starting' ? '카메라 준비 중' : (error ?? '카메라를 켜지 못했어요')}</p>
       )}
+      {/* 벨벳 커튼 — 닫혀 있으면 내 모습을 가리고, 고르면 양옆으로 걷힌다 */}
+      <i className="jc-curtain" data-side="l" aria-hidden="true" />
+      <i className="jc-curtain" data-side="r" aria-hidden="true" />
+      <i className="jc-curtain-top" aria-hidden="true" />
+      <span className="jc-curtain-tag" aria-hidden="true">STAND BY</span>
     </div>
   )
 }

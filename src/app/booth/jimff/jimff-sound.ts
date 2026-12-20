@@ -18,6 +18,8 @@ export type JimffVoice =
   // 2026-12-20 지금 흐름에 맞춘 말 — 다 찍으면 내려가기(인화 받는 곳에 따라 둘) · 부스에서 인화할 때 결과 · 첫 컷 포즈(「다음」이 아니라 「첫」)
   | 's-leave' | 's-leave-booth' | 's-result-booth' | 's-result-read-booth'
   | 'p1-v' | 'p1-heart' | 'p1-cheek' | 'p1-free' | 's-first'
+  // 2026-12-20 레드카펫 + 사주 · 관상 — 인원 고르기 · 생년월일(사람마다)
+  | 't-count' | 't-birth' | 't-birth-next'
 
 const VOICE_DIR = '/assets/booth-programs/jimff/voice/'
 /** 기본 포즈 이름 → 그 포즈를 부르는 목소리. 운영자가 바꾼 포즈는 「다음 포즈로 바꿔 주세요」 */

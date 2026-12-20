@@ -199,10 +199,53 @@ function isEmblem(f: P[], people: P[][], w: number, h: number): boolean {
   return x > 0.45 && x < 0.6 && y > 0.3 && y < 0.43 && people.every((p) => f[1].y < p[1].y)
 }
 
+/**
+ * 잘게 찾기로 더 나온 얼굴이 정말 사람인가 — 전신 컷은 손님 얼굴이 작아(폭 100px 안팎) 512px 로 키워 보면 헛것이 잡힌다(2026-12-21 실패 원본 재시험):
+ * 백월의 금빛 불꽃 무늬(손님 얼굴의 1.5배) · 손님이 든 엄지 · 손. 그래서 ① 크기가 손님 얼굴의 0.25~1.3배 ② 손님 몸 자리(턱 아래 · 어깨 폭 안)가 아님
+ * ③ 눈 · 코 · 입 자리 색이 살색(YCbCr)인 칸이 35% 넘음 — 셋 다일 때만 「배경에 남은 사람」으로 본다
+ */
+function strayPerson(made: HTMLCanvasElement, f: P[], people: P[][], big: number): boolean {
+  const w = faceW(f)
+  if (w < big * 0.25 || w > big * 1.3) return false
+  for (const p of people) {
+    const pw = faceW(p)
+    if (Math.abs(f[1].x - p[1].x) < pw * 2.6 && f[1].y - p[1].y > pw * 0.8) return false
+  }
+  return skinShare(made, f) >= 0.35
+}
+
+/**
+ * 헛것 얼굴 빼기 — 전신 컷을 잘게 보면 비계 파이프 · 검은 패딩 주름 · 무릎이 손님 얼굴만 한 크기로 잡힌다(2026-12-21 실패 원본 B · D 재시험:
+ * 살색 0%, 폭 손님의 0.9~1.1배). 그것이 「손님이 빠짐」 · 「원본과 다른 얼굴」로 세어져 멀쩡한 AI 컷이 원본으로 돌아갔다.
+ * 눈 · 코 · 입 자리 살색이 35% 안 되는 얼굴을 뺀다(몸 자리 규칙은 쓰지 않는다 — 어른 앞에 선 아이 얼굴이 빠진다).
+ * 조명 때문에 살색이 하나도 안 잡히면(남는 얼굴 0) 빼지 않고 그대로 — 얼굴을 못 찾아 검사 없이 지나가는 일은 없게
+ */
+function realFaces(src: HTMLCanvasElement, faces: P[][]): P[][] {
+  const skin = faces.filter((f) => skinShare(src, f) >= 0.35)
+  return skin.length ? skin : faces
+}
+
+/** 눈꼬리 · 코 · 입꼬리로 두른 상자 안 살색 칸 비율(YCbCr 살색 범위, 따뜻한 조명까지 Cr 180) */
+function skinShare(made: HTMLCanvasElement, f: P[]): number {
+  const pts = KEY.map((i) => f[i])
+  const x0 = Math.max(0, Math.floor(Math.min(...pts.map((p) => p.x)))), x1 = Math.min(made.width, Math.ceil(Math.max(...pts.map((p) => p.x))))
+  const y0 = Math.max(0, Math.floor(Math.min(...pts.map((p) => p.y)))), y1 = Math.min(made.height, Math.ceil(Math.max(...pts.map((p) => p.y))))
+  if (x1 - x0 < 3 || y1 - y0 < 3) return 0
+  const d = made.getContext('2d', { willReadFrequently: true })!.getImageData(x0, y0, x1 - x0, y1 - y0).data
+  let skin = 0, all = 0
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2]
+    const cb = 128 - 0.1687 * r - 0.3313 * g + 0.5 * b, cr = 128 + 0.5 * r - 0.4187 * g - 0.0813 * b
+    all++
+    if (cb >= 77 && cb <= 127 && cr >= 133 && cr <= 180) skin++
+  }
+  return all ? skin / all : 0
+}
+
 export async function readShotFaces(shot: HTMLCanvasElement): Promise<ShotFaces | null> {
   const model = await getSface()
   if (!model) return null
-  const faces = pickGuests(await findFaces(shot, 0, true))
+  const faces = pickGuests(realFaces(shot, await findFaces(shot, 0, true)))
   const marks: Float32Array[] = []
   for (const f of faces) { await bgTurn(); marks.push(await embed(model.ort, model.session, shot, f)) }
   return { faces, marks }
@@ -216,7 +259,7 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
     if (!model || !orig) return no('얼굴 확인 모델을 불러오지 못함', false)
     const { faces: fo, marks: eo } = orig
     if (!fo.length) return no('찍은 사진에서 얼굴을 못 찾음', false)
-    const fg = await findFaces(made, fo.length)
+    const fg = realFaces(made, await findFaces(made, fo.length))
     if (!fg.length || fg.length > fo.length + 2) return no(`얼굴 수가 다름(${fo.length} → ${fg.length})`, true)
     const eg: Float32Array[] = []
     for (const f of fg) { await bgTurn(); eg.push(await embed(model.ort, model.session, made, f)) }
@@ -234,7 +277,9 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
       const pick = bestPairing(sim)
       pairs = pick.map((g, o) => ({ o, g }))
       const people = pairs.map((p) => fg[p.g])
-      if (fg.some((f, g) => !pick.includes(g) && !isEmblem(f, people, made.width, made.height))) return no(`얼굴 수가 다름(${fo.length} → ${fg.length})`, true)
+      // 남는 얼굴 중 손님이 든 손 · 리모컨(2026-12-21 D0: 살색 손이 얼굴로 잡힘)은 「배경에 남은 사람」과 같은 기준(크기 · 몸 자리 · 살색)으로 거른다
+      const bigP = Math.max(...people.map(faceW))
+      if (fg.some((f, g) => !pick.includes(g) && !isEmblem(f, people, made.width, made.height) && strayPerson(made, f, people, bigP))) return no(`얼굴 수가 다름(${fo.length} → ${fg.length})`, true)
     }
     if (!pairs.length) return no('AI 사진에 손님 얼굴이 없음', true)
     // 빠진 사람 — 가장 큰 얼굴의 90% 이상(무대 맨 앞 손님 크기)이 빠졌으면 손님을 지운 것. 그보다 작은 얼굴(뒤로 지나가던 사람)은 지워도 된다
@@ -245,7 +290,7 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
     const people = pairs.map((p) => fg[p.g])
     // 배경에 사람이 남았나 — 뒤에 지나가던 사람을 AI 가 정장 하객으로 바꿔 남겼다(4차 점검 A-1, 가로 컷). 손님 얼굴의 8% 넘는 작은 얼굴까지 본다
     const big = Math.max(...people.map(faceW))
-    const strays = (await fineScan(made, fg)).filter((f) => faceW(f) >= Math.max(10, big * 0.08) && !isEmblem(f, people, made.width, made.height))
+    const strays = (await fineScan(made, fg)).filter((f) => faceW(f) >= Math.max(10, big * 0.08) && !isEmblem(f, people, made.width, made.height) && strayPerson(made, f, people, big))
     if (strays.length) return no(`배경에 사람이 남음(${strays.length}명)`, true)
     let image = copy(made)
     const faces: FaceCheck['faces'] = []

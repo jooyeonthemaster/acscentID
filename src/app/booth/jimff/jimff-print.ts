@@ -6,6 +6,9 @@
 //   C 와인 — 짙은 와인 카드에 큰 사진 한 장
 // 그림(종이 질감 · 불꽃)과 글꼴(JIMFF Display · JIMFF Cinzel — jimff.css)은 loadJimffFonts 가 먼저 받아 둔다. 못 받으면 단색 · 기본 글꼴로 그린다.
 // 인화본에만 오른쪽 아래 작은 폰 저장 QR(qr) — 폰에 저장되는 사진은 qr 없이 그린다.
+// 2026-12-20 사용자 「무대 · 사주 · 관상을 하나로」: QR 이 둘(pair) — 왼쪽 아래 사주 풀이 · 오른쪽 아래 관상 풀이(폰용 세로 결과지, jimff-phone.ts).
+//   그때 아래 띠는 늘 넓은 띠(사진이 310px 위에서 끝남) · 글자는 가운데, QR 위에 무엇의 QR 인지 한 줄.
+//   종이 질감(grain.png)은 화면에서처럼 보이게 3배로 키워 깐다 — 1배(300dpi 에서 0.08mm 점)는 인쇄하면 보이지 않았다(같은 날 사용자 「그레인 같은 텍스처」).
 // 아래 글자 · QR 은 종이 끝에서 6mm(약 72px) 안쪽 — 중고 포토부스 프린터가 테두리 없이 뽑으며 3~4% 키워도 잘리지 않게(strip-print.ts 실측).
 // 가로 카메라(설정 orientation 'landscape', 2026-12-18)로 찍은 컷(가로가 긴 사진)이면 종이를 눕힌 6×4(1800×1200)로 같은 틀을 그린다 —
 //   자리는 모두 종이 크기(PW · PH)에서 잰다. 프린터는 가로 원판을 돌려 찍는다(사주 접는 카드와 같음).
@@ -17,11 +20,11 @@ export const PRINT_W = 1200
 export const PRINT_H = 1800
 export const JIMFF_FONT = 'JIMFF Pretendard'
 
-const CREAM = '#f8efdd'
-const DEEP = '#6a0a14'
-const GOLD = '#efc163'
-const DISPLAY = `'JIMFF Display', '${JIMFF_FONT}', Pretendard, sans-serif`
-const LATIN = `'JIMFF Cinzel', '${JIMFF_FONT}', serif`
+export const CREAM = '#f8efdd'
+export const DEEP = '#6a0a14'
+export const GOLD = '#efc163'
+export const DISPLAY = `'JIMFF Display', '${JIMFF_FONT}', Pretendard, sans-serif`
+export const LATIN = `'JIMFF Cinzel', '${JIMFF_FONT}', serif`
 const RF = '/assets/booth-programs/jimff/redfilm/'
 /** 받아 둔 그림 — 종이 질감 · 금빛 불꽃 */
 const art: { grain?: HTMLImageElement; burst?: HTMLImageElement } = {}
@@ -31,6 +34,8 @@ const TOP = 48
 /** 지금 그리는 종이 — renderJimffPrint 가 컷 모양을 보고 정한다(세로 1200×1800 · 가로 1800×1200) */
 let PW = PRINT_W
 let PH = PRINT_H
+/** 지금 그리는 종이 크기를 바꾼다(폰 결과지 jimff-phone.ts 가 같은 붓을 쓴다) */
+export function setPaper(w: number, h: number) { PW = w; PH = h }
 /** 아래 글자 띠의 줄 높이는 종이 아래 끝에서 잰다(세로 종이 기준 숫자 = PH - n) */
 const fromBottom = (n: number) => PH - n
 /** 사진이 끝나는 곳 — 그 아래가 글자 띠 */
@@ -75,7 +80,7 @@ function cover(ctx: Ctx, pic: CanvasImageSource & { width: number; height: numbe
   ctx.restore()
 }
 
-function label(ctx: Ctx, value: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign, spacing = 0, weight = 500, family = `'${JIMFF_FONT}', Pretendard, sans-serif`) {
+export function label(ctx: Ctx, value: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign, spacing = 0, weight = 500, family = `'${JIMFF_FONT}', Pretendard, sans-serif`) {
   ctx.save()
   ctx.font = `${weight} ${size}px ${family}`
   ctx.fillStyle = color
@@ -98,6 +103,10 @@ function placeQr(ctx: Ctx, qr: StripQr | null): number {
   return block.x - 28
 }
 
+/** 아래 두 QR — 왼쪽 사주 풀이 · 오른쪽 관상 풀이(없는 쪽은 비운다) */
+export interface JimffQrPair { pair: true; left: { qr: StripQr; label: string } | null; right: { qr: StripQr; label: string } | null }
+export const isQrPair = (q: StripQr | JimffQrPair | null): q is JimffQrPair => Boolean(q && 'pair' in q)
+
 export interface JimffPrintInput {
   frame: JimffFrame
   shots: HTMLCanvasElement[]
@@ -105,6 +114,8 @@ export interface JimffPrintInput {
   at: number
   /** AI 시상식(운영계획(안) 07) — 있으면 아래 띠가 「JIMFFLEX AWARDS」 · 날짜 · 시즌 · 수상 부문 · 심사평 */
   award?: { title: string; review: string; band: string; ai: boolean } | null
+  /** 아래 QR 둘(사주 · 관상) 자리를 비운 넓은 띠로 — 폰 저장본(QR 없이)도 인화본과 같은 모양이 되게 */
+  pair?: boolean
 }
 
 /** AI 시상식 띠가 있을 때 사진이 끝나는 곳 — 띠가 네 줄이라 사진을 조금 줄인다 */
@@ -115,6 +126,7 @@ const awardPhotoBottom = () => fromBottom(310)
  * drawPhotos 와 같은 셈: award 는 AI 시상식 띠(사진이 조금 짧아진다), wide 는 가로 카메라(종이를 눕힌 6×4)
  */
 export function photoSlot(frame: JimffFrame, cuts: number, award: boolean, wide: boolean, index = 0): { aspect: number; focusY: number } {
+  // award: AI 시상식 띠 또는 QR 둘(사주 · 관상) — 둘 다 넓은 띠
   const pw = wide ? PRINT_H : PRINT_W, ph = wide ? PRINT_W : PRINT_H
   const photoH = ph - (award ? 310 : 222) - TOP
   const photoW = pw - SIDE * 2
@@ -164,7 +176,7 @@ function fitLabel(ctx: Ctx, value: string, x: number, y: number, size: number, m
 }
 
 /** 크림 입체 글자(무대 화면 큰 글자와 같은 모양) — 가는 크림 줄 · 짙은 빨강 일곱 겹 · 크림 면. 돌려주는 값은 글자 폭 */
-function emboss(ctx: Ctx, value: string, x: number, y: number, size: number, align: CanvasTextAlign = 'left', spacing = 0) {
+export function emboss(ctx: Ctx, value: string, x: number, y: number, size: number, align: CanvasTextAlign = 'left', spacing = 0) {
   ctx.save()
   ctx.font = `800 ${size}px ${DISPLAY}`
   ctx.textAlign = align
@@ -183,16 +195,36 @@ function emboss(ctx: Ctx, value: string, x: number, y: number, size: number, ali
   return width
 }
 
-/** 붉은 벨벳 바탕 + 종이 질감 + 아래 모서리 불꽃 — C 는 짙은 와인 */
-function velvet(ctx: Ctx, wine: boolean) {
-  const g = ctx.createRadialGradient(PW / 2, PH * 0.44, 0, PW / 2, PH * 0.44, Math.max(PW, PH) * 0.72)
+/**
+ * 종이 질감 — grain.png(흰 · 검은 점)를 scale 배로 키워 깐다. 두 크기를 겹쳐 고르지 않은 필름 입자처럼.
+ * 화면(1920px TV)에서 1배로 보이는 입자가 4×6(300dpi)에서는 3배쯤이어야 같은 크기로 보인다
+ */
+export function grainOver(ctx: Ctx, x: number, y: number, w: number, h: number, alpha = 0.75, scale = 3) {
+  if (!art.grain) return
+  ctx.save()
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip()
+  for (const [k, a, shift] of [[scale, 0.9, 0], [scale * 1.7, 0.55, 97]] as const) {
+    const pattern = ctx.createPattern(art.grain, 'repeat')
+    if (!pattern) continue
+    pattern.setTransform(new DOMMatrix().translate(shift, shift * 0.6).scale(k))
+    ctx.globalAlpha = alpha * a
+    ctx.fillStyle = pattern
+    ctx.fillRect(x, y, w, h)
+  }
+  ctx.restore()
+}
+
+/** 붉은 벨벳 바탕 + 종이 질감 — C 는 짙은 와인 */
+export function velvet(ctx: Ctx, wine: boolean, h = PH) {
+  const g = ctx.createRadialGradient(PW / 2, Math.min(h, PH) * 0.44, 0, PW / 2, Math.min(h, PH) * 0.44, Math.max(PW, Math.min(h, PH)) * 0.72)
   const stops = wine ? ['#7c0d18', '#640a14', '#4a0710', '#32040a'] : ['#c61c2a', '#ad1522', '#860d18', '#5b0811']
   ;[0, 0.38, 0.7, 1].forEach((at, i) => g.addColorStop(at, stops[i]))
-  ctx.fillStyle = g; ctx.fillRect(0, 0, PW, PH)
-  if (art.grain) {
-    const pattern = ctx.createPattern(art.grain, 'repeat')
-    if (pattern) { ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = pattern; ctx.fillRect(0, 0, PW, PH); ctx.restore() }
-  }
+  ctx.fillStyle = g; ctx.fillRect(0, 0, PW, h)
+  // 가장자리를 조금 더 어둡게(필름 비네트) — 벨벳이 평평한 빨강으로 보이지 않게
+  const v = ctx.createRadialGradient(PW / 2, h / 2, Math.min(PW, h) * 0.35, PW / 2, h / 2, Math.hypot(PW, h) * 0.62)
+  v.addColorStop(0, 'rgba(20, 0, 4, 0)'); v.addColorStop(1, 'rgba(20, 0, 4, 0.32)')
+  ctx.fillStyle = v; ctx.fillRect(0, 0, PW, h)
+  grainOver(ctx, 0, 0, PW, h)
 }
 
 function sparkle(ctx: Ctx, img: HTMLImageElement | undefined, cx: number, cy: number, w: number) {
@@ -235,8 +267,53 @@ function drawAwardBand(ctx: Ctx, award: NonNullable<JimffPrintInput['award']>, d
   fitLabel(ctx, `${award.ai ? 'AI 심사위원' : '심사평'} · ${award.review}`, x, fromBottom(104), 26, maxW, CREAM, 400)
 }
 
-/** 인화본 한 장 — qr 이 있으면 오른쪽 아래에(인쇄본), 없으면 폰 저장본 */
-export function renderJimffPrint({ frame, shots, at, award = null }: JimffPrintInput, qr: StripQr | null = null): HTMLCanvasElement {
+/** QR 둘 — 아래 양 끝에, 그 위에 이름 한 줄. 돌려주는 값은 가운데 글자가 쓸 수 있는 왼쪽 · 오른쪽 끝 */
+function placeQrPair(ctx: Ctx, qrs: JimffQrPair | null): { x0: number; x1: number } {
+  const edge = SIDE + 6
+  // QR 이 하나도 없어도(폰 저장본) 같은 자리를 비운다 — 인화본과 폰 저장본의 글자 자리가 같게
+  const span = 124
+  for (const side of ['left', 'right'] as const) {
+    const it = qrs?.[side]
+    if (!it) continue
+    const right = side === 'left' ? edge + (it.qr.size * Math.max(2, Math.floor(112 / it.qr.size))) : PW - edge
+    const block = qrBlock(ctx, it.qr, right, qrBottom())
+    label(ctx, it.label, block.x + block.size / 2, block.y - 24, 24, CREAM, 'center', 0, 700)
+  }
+  return { x0: edge + span + 26, x1: PW - edge - span - 26 }
+}
+
+/** 가운데 맞춤 한 줄 — 넘치면 글자를 줄인다 */
+function fitCenter(ctx: Ctx, value: string, cx: number, y: number, size: number, maxW: number, color: string, weight = 500, family = `'${JIMFF_FONT}', Pretendard, sans-serif`, spacing = 0) {
+  let px = size
+  ctx.save()
+  ;(ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${spacing}px`
+  for (; px > 14; px -= 1) {
+    ctx.font = `${weight} ${px}px ${family}`
+    if (ctx.measureText(value).width <= maxW) break
+  }
+  ctx.restore()
+  return label(ctx, value, cx, y, px, color, 'center', spacing, weight, family)
+}
+
+/** QR 둘 띠 — AI 시상식이면 「JIMFFLEX AWARDS」 · 날짜 · 수상 부문 · 심사평, 아니면 JIMFFLEX · 영화제 이름 · 날짜. 모두 가운데 */
+function drawPairBand(ctx: Ctx, award: JimffPrintInput['award'], date: string, qrs: JimffQrPair | null, wideNote: string) {
+  const { x0, x1 } = placeQrPair(ctx, qrs)
+  const cx = PW / 2, maxW = x1 - x0
+  if (award) {
+    emboss(ctx, 'JIMFFLEX AWARDS', cx, fromBottom(262), 40, 'center', 2)
+    fitCenter(ctx, `${date} · ${award.band}`, cx, fromBottom(210), 22, maxW, GOLD, 500)
+    const titleW = fitCenter(ctx, award.title, cx + 16, fromBottom(160), 36, maxW - 40, CREAM, 700)
+    ctx.save(); ctx.fillStyle = GOLD; ctx.translate(cx + 16 - titleW / 2 - 24, fromBottom(160)); ctx.rotate(Math.PI / 4); ctx.fillRect(-7, -7, 14, 14); ctx.restore()
+    fitCenter(ctx, `${award.ai ? 'AI 심사위원' : '심사평'} · ${award.review}`, cx, fromBottom(110), 25, maxW, CREAM, 400)
+    return
+  }
+  emboss(ctx, 'JIMFFLEX', cx, fromBottom(212), 66, 'center', 3)
+  fitCenter(ctx, 'JECHEON INTERNATIONAL MUSIC & FILM FESTIVAL', cx, fromBottom(150), 15, maxW, GOLD, 600, LATIN, 2)
+  fitCenter(ctx, `${date} · ${wideNote}`, cx, fromBottom(108), 24, maxW, CREAM, 600, LATIN, 3)
+}
+
+/** 인화본 한 장 — qr 이 있으면 오른쪽 아래에(인쇄본), 없으면 폰 저장본. QR 둘(사주 · 관상)이면 양 끝 */
+export function renderJimffPrint({ frame, shots, at, award = null, pair = false }: JimffPrintInput, qr: StripQr | JimffQrPair | null = null): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   // 가로 카메라 컷이면 눕힌 종이
   const wide = Boolean(shots[0] && shots[0].width > shots[0].height)
@@ -244,14 +321,17 @@ export function renderJimffPrint({ frame, shots, at, award = null }: JimffPrintI
   canvas.width = PW; canvas.height = PH
   const ctx = canvas.getContext('2d')!
   const date = printDate(at)
-  const bottomY = award ? awardPhotoBottom() : photoBottom()
+  const paired = pair || isQrPair(qr)
+  const bottomY = award || paired ? awardPhotoBottom() : photoBottom()
 
   velvet(ctx, frame === 'C')
   drawPhotos(ctx, frame, shots, bottomY)
   frameLines(ctx, frame, shots.length, bottomY)
-  if (award) { drawAwardBand(ctx, award, date, qr); return canvas }
+  if (paired) { drawPairBand(ctx, award, date, isQrPair(qr) ? qr : null, frame === 'B' ? 'JIMFF 2026 WINTER' : 'NOW SHOWING'); return canvas }
+  const single = isQrPair(qr) ? null : qr
+  if (award) { drawAwardBand(ctx, award, date, single); return canvas }
 
-  const end = placeQr(ctx, qr)
+  const end = placeQr(ctx, single)
   const x = SIDE + 8
   const titleW = emboss(ctx, 'JIMFFLEX', x, fromBottom(148), 62, 'left', 2)
   label(ctx, 'JECHEON INTERNATIONAL MUSIC & FILM FESTIVAL', x, fromBottom(88), 16, GOLD, 'left', 3, 600, LATIN)
