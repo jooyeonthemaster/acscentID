@@ -6,9 +6,10 @@
 // 흐름 · 생성 · 저장 동작은 PhotoFlow 그대로 — 여기는 그 화면의 모양(위 막대 · 첫 화면 · 직업 사진 카드 · 결과)만.
 
 import { Check, RotateCcw, Sparkles } from 'lucide-react'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import type { ProgramDef, ProgramId } from '@/lib/booth/programs/catalog'
 import { isFungroundSite } from '@/lib/funground/demo'
+import { noteFgStep } from '@/lib/funground/stats'
 import { FG_LOGO_SRC } from '@/components/funground/FgStage'
 
 const ART = '/assets/booth-programs/funground-editorial'
@@ -80,6 +81,8 @@ export function FgeArrow() {
 
 /** 위 막대 — FUN GROUND · 01 02 03(지금 단계 굵게 + 강조색 밑줄) · 작은 검정 「처음으로」(FgStage 의 FgTopBar 와 같은 모양, 1280 기준) */
 export function FgeTopBar({ step, onHome }: { step: 1 | 2 | 3; onHome: () => void }) {
+  // 별내 체험기 통계 — 03(결과)이 되면 완성 한 번(lib/funground/stats)
+  useEffect(() => noteFgStep(step), [step])
   return (
     <header className="pgf-top">
       {/* eslint-disable-next-line @next/next/no-img-element */}

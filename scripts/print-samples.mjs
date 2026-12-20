@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 샘플 인쇄 올리기 — 올리면 포토부스(4×6) · 키오스크(영수증) 관리자 창 「샘플 인쇄」에 바로 나타난다. 설명 docs/print-samples.md
 //   node scripts/print-samples.mjs add "충주 연수원" --card a.jpg b.jpg --receipt c.png d.png
+//   node scripts/print-samples.mjs add "별내 6종" --device funground-byeollae --card …   (그 설치 기기에만 보인다 — 다른 기기에는 안 보임)
 //   node scripts/print-samples.mjs list
 //   node scripts/print-samples.mjs rm "충주 연수원"        (이름이나 id)
 // 같은 이름으로 다시 올리면 예전 것을 대신한다(새것을 다 올린 뒤 예전 것을 지운다). 제목은 파일 이름(밑줄은 빈칸).
@@ -76,7 +77,10 @@ function parse(argv) {
   if (!name || name.startsWith('--')) die('묶음 이름을 적어 주세요: add "이름" --card … --receipt …')
   const files = []
   let kind = null
-  for (const arg of rest) {
+  let device = null
+  for (let i = 0; i < rest.length; i++) {
+    const arg = rest[i]
+    if (arg === '--device') { device = rest[++i]; if (!/^[a-z0-9-]{2,24}$/.test(device ?? '')) die('--device 뒤에 기기 이름(영문 소문자 · 숫자 · -)'); continue }
     if (arg === '--card' || arg === '--receipt') kind = arg.slice(2)
     else if (arg.startsWith('--')) die(`모르는 옵션 ${arg}`)
     else if (!kind) die(`--card 나 --receipt 뒤에 파일을 적어 주세요: ${arg}`)
@@ -84,16 +88,16 @@ function parse(argv) {
     else files.push({ kind, file: arg })
   }
   if (!files.length) die('올릴 파일이 없습니다')
-  return { name: name.trim().slice(0, 60), files }
+  return { name: name.trim().slice(0, 60), files, device }
 }
 
 async function add(argv) {
-  const { name, files } = parse(argv)
+  const { name, files, device } = parse(argv)
   // 그림을 모두 만들어 본 뒤에 올린다 — 하나라도 틀리면 아무것도 올리지 않는다
   const made = []
   for (const { kind, file } of files) made.push({ kind, title: path.parse(file).name.normalize('NFC').replace(/_/g, ' ').slice(0, 60), ...(await (kind === 'card' ? card : receipt)(file)) })
   if (!(await storage.getBucket(BUCKET)).data) must(await storage.createBucket(BUCKET, { public: false, fileSizeLimit: 20 * 1024 * 1024 }), '버킷 만들기')
-  const old = (await sets()).filter((set) => set.name === name)
+  const old = (await sets()).filter((set) => set.name === name && (set.device ?? null) === device)
   const id = `s-${Date.now()}`
   const put = async (file, body, contentType) => must(await bucket.upload(`${id}/${file}`, body, { contentType, cacheControl: '3600' }), file)
   const items = []
@@ -104,14 +108,14 @@ async function add(argv) {
       await put(`${n}-t.jpg`, m.thumb, 'image/jpeg')
       items.push({ title: m.title, kind: m.kind, file: `${n}.${m.ext}`, thumb: `${n}-t.jpg` })
     }
-    await put('manifest.json', Buffer.from(JSON.stringify({ name, items })), 'application/json')
+    await put('manifest.json', Buffer.from(JSON.stringify({ name, items, ...(device ? { device } : {}) })), 'application/json')
   } catch (error) {
     await remove(id).catch(() => {})
     throw error
   }
   for (const set of old) await remove(set.id)
   const count = (kind) => items.filter((i) => i.kind === kind).length
-  console.log(`✓ 「${name}」 올림 — 포토부스 4×6 ${count('card')}장 · 키오스크 영수증 ${count('receipt')}장${old.length ? ' (예전 것을 대신함)' : ''}`)
+  console.log(`✓ 「${name}」 올림${device ? `(${device} 전용)` : ''} — 포토부스 4×6 ${count('card')}장 · 키오스크 영수증 ${count('receipt')}장${old.length ? ' (예전 것을 대신함)' : ''}`)
 }
 
 const [command, ...argv] = process.argv.slice(2)
@@ -120,10 +124,10 @@ try {
   else if (command === 'list') {
     const all = await sets()
     if (!all.length) console.log('올린 샘플이 없습니다')
-    for (const s of all) console.log(`${s.id}  ${new Date(Number(s.id.slice(2))).toLocaleString('ko-KR')}  ${s.name ?? '(올리다 만 것)'}  ${(s.items ?? []).map((i) => i.title).join(' · ')}`)
+    for (const s of all) console.log(`${s.id}  ${new Date(Number(s.id.slice(2))).toLocaleString('ko-KR')}  ${s.name ?? '(올리다 만 것)'}${s.device ? ` [${s.device} 전용]` : ''}  ${(s.items ?? []).map((i) => i.title).join(' · ')}`)
   } else if (command === 'rm' && argv[0]) {
     const hit = (await sets()).filter((s) => s.id === argv[0] || s.name === argv[0])
     if (!hit.length) die('그런 샘플이 없습니다')
     for (const s of hit) { await remove(s.id); console.log(`✓ 지움: ${s.name ?? s.id}`) }
-  } else die('쓰는 법: add "이름" --card a.jpg … --receipt b.png … | list | rm "이름"')
+  } else die('쓰는 법: add "이름" [--device 기기이름] --card a.jpg … --receipt b.png … | list | rm "이름"')
 } catch (error) { die(error.message) }

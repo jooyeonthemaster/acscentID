@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type CSSPropert
 import { BoothWatermark } from '@/components/photobooth/BoothWatermark'
 import { anton } from '@/app/booth/programs/fonts'
 import { FgVideo, type FgVideoProgram } from './FgVideo'
+import { noteFgStep } from '@/lib/funground/stats'
 import { FG_IDLE_CAPTURE_MS, FG_IDLE_RESULT_MS, FG_IDLE_SILENT_MS, FgConfirmHome, FgIdleDialog, useFgIdle } from './FgDialogs'
 import './funground.css'
 import './editorial.css'
@@ -96,6 +97,8 @@ export const FG_LOGO_SRC = '/assets/booth-demo/funground/logo.png'
 
 /** 에디토리얼 위 막대 — 왼쪽 FUN GROUND 압축 글자 · 가운데 01 02 03(지금 단계 굵게 + 강조색 밑줄) · 오른쪽 작은 검정 「처음으로」 */
 export function FgTopBar({ step, onHome, homeLabel = '처음으로' }: { step?: FgStep; onHome?: () => void; homeLabel?: string }) {
+  // 별내 체험기 통계 — 03(결과)이 되면 완성 한 번(lib/funground/stats)
+  useEffect(() => noteFgStep(step), [step])
   return (
     <header className="fge-top">
       {/* 펀그라운드 별내 로고(2026-12-08 받은 그림 — 원본 ~/Downloads/펀그라운드별내로고.png, 여백만 잘라 240px 높이) */}

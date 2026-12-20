@@ -3,11 +3,13 @@
 // 펀그라운드 별내 체험기 관리자 창(2026-12-18 사용자 지시 — 「별내 전용 앱: 우리 앱의 관리자 기능은 그대로, 별내 프로그램만」).
 // 시작 화면이 앱(별내 설치본 · ACSCENT-Funground-Setup.cmd) 안에서 열렸을 때만 깐다. 여는 길 · 창 틀 · 비밀번호 · 끊김 처리는 포토부스와 같다:
 //   오른쪽 아래 1.5초 길게 누르기(BoothAdminLayer) → 비밀번호 6자리(AdminPin) → 홈.
-// 홈: 프로그램 켜고 끄기(별내 6종만) · 운영 안내 화면 · 이 기기 설정(별내에 맞는 줄만) · 샘플 인쇄 · 가상 손님 시험(12/20) · 최신 버전으로 업데이트 · 앱 종료.
-// 포토부스의 「프로그램 바꾸기 · 내 묶음 · 프로그램 설정 · 통계」는 /booth 운영 모드용이라 넣지 않는다.
+// 홈: 프로그램 켜고 끄기(별내 6종만) · 운영 안내 화면 · 이 기기 설정(별내에 맞는 줄 + 이 기기 전용 관리자 비밀번호) · 이 기기 통계 · 샘플 인쇄(이 기기 몫만) ·
+//   가상 손님 시험(12/20) · 최신 버전으로 업데이트 · 앱 종료.
+// 2026-12-21 사용자 지시 「이 별내 기기에서 설정하는 건 항상 이 기기에만 고유」 — 비밀번호 · 샘플은 설치 기기 키(deviceKey)로 서버에서 이 기기 몫을, 통계는 이 기기 localStorage 에
+//   (포토부스 「이 부스 통계」와 따로). 포토부스의 「프로그램 바꾸기 · 내 묶음 · 프로그램 설정」은 /booth 운영 모드용이라 넣지 않는다.
 
-import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, Check, FlaskConical, LayoutGrid, Megaphone, Power, Printer, Settings2, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ArrowLeft, BarChart3, Check, FlaskConical, LayoutGrid, Megaphone, Power, Printer, Settings2, X } from 'lucide-react'
 import { AdminFrame, AdminTile, OfflineBanner } from '@/components/device-admin/AdminFrame'
 import { AdminPin } from '@/components/device-admin/AdminPin'
 import { useQuitConfirm } from '@/components/screen/QuitConfirm'
@@ -24,19 +26,23 @@ import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { setFgProgramShown, useFgHiddenPrograms } from '@/lib/funground/device-programs'
 import type { FungroundProgram } from '@/lib/funground/demo'
 import { FAKE_GUEST_MINUTES, setFakeGuest, useFakeGuestLeft } from '@/lib/funground/fake-guest'
+import { rangeDays, summarizeFg, useFgStats } from '@/lib/funground/stats'
+import { FgPinChange, FgStatsView } from './FgAdminExtras'
 import '@/app/booth/booth.css'
 import '@/app/booth/admin/admin.css'
 import './fg-admin.css'
 
-type View = 'home' | 'programs' | 'notice' | 'settings' | 'samples'
-const TITLES: Record<View, string> = { home: '관리자 홈', programs: '프로그램 켜고 끄기', notice: '운영 안내 화면', settings: '이 기기 설정', samples: '샘플 인쇄' }
+type View = 'home' | 'programs' | 'notice' | 'settings' | 'samples' | 'stats'
+const TITLES: Record<View, string> = { home: '관리자 홈', programs: '프로그램 켜고 끄기', notice: '운영 안내 화면', settings: '이 기기 설정', samples: '샘플 인쇄', stats: '이 기기 통계' }
 /** 별내 기기에 맞는 「이 기기 설정」 줄 — 카메라(캐논 DSLR 이 먼저) · 멈춤 · 대기화면 시간은 별내 프로그램이 따로 정해 뺐다 */
 const ROWS: readonly DeviceRow[] = ['name', 'volume', 'zoom', 'diag', 'update', 'reload']
 const TILE = (p: FungroundProgram) => `/assets/funground-video/tiles/${p.key.split('-')[1]}.webp`
 
 /** 시작 화면 맨 바깥 — 길게 누르기 칸 · 운영 안내 화면 · 관리자 창 */
-export function FgDeviceAdmin({ programs, onOpen }: {
+export function FgDeviceAdmin({ programs, deviceKey, onOpen }: {
   programs: readonly FungroundProgram[]
+  /** 설치 기기 키(dv-…) — 이 기기 전용 비밀번호 · 샘플을 서버에서 고르는 데 쓴다 */
+  deviceKey?: string
   /** 관리자 창을 열 때 — 시작 화면이 띄운 프로그램을 닫는다(손님 진행을 남기지 않게) */
   onOpen: () => void
 }) {
@@ -47,7 +53,7 @@ export function FgDeviceAdmin({ programs, onOpen }: {
     <>
       <BoothAdminLayer />
       <FakeGuestBadge />
-      {open && <FgAdminDialog programs={programs} onClose={() => setOpen(false)} />}
+      {open && <FgAdminDialog programs={programs} deviceKey={deviceKey} onClose={() => setOpen(false)} />}
     </>
   )
 }
@@ -56,10 +62,11 @@ const isApp = () => Boolean(getBoothShell())
 const quitApp = () => getBoothShell()?.quit()
 const checkPinOnDevice = async (pin: string) => (await getBoothShell()?.checkPin?.(pin)) ?? null
 
-/** 포토부스 관리자와 같은 비밀번호 확인(서버) — 맞으면 앱이 해시를 남겨 인터넷이 끊겨도 앱을 끌 수 있다 */
-async function unlock(pin: string): Promise<boolean> {
+/** 비밀번호 확인(서버) — 이 기기 전용 비밀번호를 정했으면 그것으로만(설치 기기 키를 같이 보낸다), 아니면 포토부스와 같은 공통 비밀번호.
+ *  맞으면 앱이 해시를 남겨 인터넷이 끊겨도 앱을 끌 수 있다 */
+async function unlock(pin: string, deviceKey: string | undefined): Promise<boolean> {
   const response = await fetch('/api/screen-backgrounds/unlock', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }), signal: AbortSignal.timeout(12000),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(deviceKey ? { pin, device: deviceKey } : { pin }), signal: AbortSignal.timeout(12000),
   })
   if (response.status === 401) return false
   if (!response.ok) {
@@ -71,13 +78,14 @@ async function unlock(pin: string): Promise<boolean> {
   return true
 }
 
-function FgAdminDialog({ programs, onClose }: { programs: readonly FungroundProgram[]; onClose: () => void }) {
+function FgAdminDialog({ programs, deviceKey, onClose }: { programs: readonly FungroundProgram[]; deviceKey: string | undefined; onClose: () => void }) {
   const name = useDevicePrefs().name
   const [auth, setAuth] = useState<'pin' | 'ok' | 'offline'>('pin')
   const [view, setView] = useState<View>('home')
   const [zoom, setZoom] = useState<number | null>(null)
   const [version, setVersion] = useState<string | null>(null)
   useMarkBoothAdminOpen(true)
+  const unlockHere = useCallback((pin: string) => unlock(pin, deviceKey), [deviceKey])
   const [askQuit, quitNode] = useQuitConfirm({ inApp: isApp, onQuit: quitApp })
   const onPin = useCallback((outcome: 'ok' | 'offline' | 'unknown') => { if (outcome === 'unknown') askQuit(); else setAuth(outcome) }, [askQuit])
   useEffect(() => {
@@ -95,7 +103,7 @@ function FgAdminDialog({ programs, onClose }: { programs: readonly FungroundProg
   return (
     <AdminFrame device="booth" title="펀그라운드 체험기 관리자" name={name} label="펀그라운드 체험기 관리자" size={auth === 'pin' ? 'pin' : 'full'} focusKey={`${auth}-${view}`} onClose={onClose} overlay={quitNode}>
       {auth === 'pin' ? (
-        <AdminPin unlock={unlock} checkOnDevice={checkPinOnDevice} onDone={onPin} onClose={onClose} />
+        <AdminPin unlock={unlockHere} checkOnDevice={checkPinOnDevice} onDone={onPin} onClose={onClose} />
       ) : (
         <div className="bad-view">
           <div className="bad-nav">
@@ -115,8 +123,13 @@ function FgAdminDialog({ programs, onClose }: { programs: readonly FungroundProg
           {view === 'home' && <Home programs={programs} offline={offline} go={setView} />}
           {view === 'programs' && <ProgramToggles programs={programs} />}
           {view === 'notice' && <NoticeView onShown={onClose} />}
-          {view === 'settings' && <DeviceCommon rows={ROWS} diagBack={`${window.location.pathname}${window.location.search}`} screenZoom={zoom} onZoom={(f) => void selectZoom(f)} appVersion={version} offline={offline} />}
-          {view === 'samples' && <BoothSamplePrint />}
+          {view === 'settings' && (
+            <DeviceCommon rows={ROWS} diagBack={`${window.location.pathname}${window.location.search}`} screenZoom={zoom} onZoom={(f) => void selectZoom(f)} appVersion={version} offline={offline}>
+              <FgPinChange deviceKey={deviceKey} offline={offline} />
+            </DeviceCommon>
+          )}
+          {view === 'samples' && <BoothSamplePrint deviceKey={deviceKey} />}
+          {view === 'stats' && <FgStatsView programs={programs} />}
         </div>
       )}
     </AdminFrame>
@@ -128,6 +141,9 @@ function Home({ programs, offline, go }: { programs: readonly FungroundProgram[]
   const notice = useBoothNotice()
   const shown = programs.filter((p) => !hidden.includes(p.key))
   const fakeLeft = useFakeGuestLeft()
+  const stats = useFgStats()
+  const [now] = useState(() => Date.now())
+  const today = useMemo(() => summarizeFg(stats, rangeDays('today', now)).total, [stats, now])
   return (
     <div className="bad-home">
       <section className="bad-now" aria-label="지금 이 기기">
@@ -143,8 +159,9 @@ function Home({ programs, offline, go }: { programs: readonly FungroundProgram[]
       <div className="bad-tiles">
         <AdminTile primary icon={<LayoutGrid aria-hidden="true" />} title="프로그램 켜고 끄기" sub={`${programs.length}가지 중 ${shown.length}가지 켜짐 · 고장 · 점검 때 잠깐 내리기`} onClick={() => go('programs')} />
         <AdminTile on={notice.active} icon={<Megaphone aria-hidden="true" />} title="운영 안내 화면" sub={notice.active ? `띄우는 중 · ${notice.title}` : '휴식 · 점검 · 식사 · 운영 종료 · 재개 타이머'} onClick={() => go('notice')} />
-        <AdminTile icon={<Settings2 aria-hidden="true" />} title="이 기기 설정" sub="기기 이름 · 소리 · 화면 크기 · 기기 점검 · 업데이트" onClick={() => go('settings')} />
-        <AdminTile blocked={offline} icon={<Printer aria-hidden="true" />} title="샘플 인쇄" sub="새로 만든 4×6 카드 샘플을 이 기기 프린터로 바로 뽑아요" onClick={() => go('samples')} />
+        <AdminTile icon={<Settings2 aria-hidden="true" />} title="이 기기 설정" sub="기기 이름 · 소리 · 화면 크기 · 관리자 비밀번호 · 기기 점검 · 업데이트" onClick={() => go('settings')} />
+        <AdminTile icon={<BarChart3 aria-hidden="true" />} title="이 기기 통계" sub={`오늘 손님 ${today.start}명 · 완성 ${today.done}명 · 인화 ${today.print}장 · QR ${today.qr}번`} onClick={() => go('stats')} />
+        <AdminTile blocked={offline} icon={<Printer aria-hidden="true" />} title="샘플 인쇄" sub="별내 6종 결과물 샘플을 이 기기 프린터로 바로 뽑아요" onClick={() => go('samples')} />
         <AdminTile
           on={fakeLeft > 0}
           icon={<FlaskConical aria-hidden="true" />}

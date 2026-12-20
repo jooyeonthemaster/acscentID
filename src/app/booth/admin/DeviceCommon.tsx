@@ -4,7 +4,7 @@
 //   부스 이름 · 카메라 · 소리 크기 · 돌아가는 시간 · 대기화면 시간 · 화면 크기 · 기기 점검 · 부스 앱 · 다시 불러오기.
 //   값은 이 기기 localStorage(src/lib/booth/device-prefs.ts). 화면 크기만 부스 앱(config.json)에 저장된다.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Camera, RefreshCw, Stethoscope, Volume2 } from 'lucide-react'
 import {
   BOOTH_NAME_MAX, IDLE_CHOICES, STANDBY_CHOICES, VOLUME_CHOICES, useDevicePrefs, writeDevicePrefs,
@@ -118,7 +118,7 @@ function NameRow() {
 /** 「이 기기 설정」의 줄 — 펀그라운드 별내 체험기처럼 일부만 쓰는 기기가 고른다(2026-12-18) */
 export type DeviceRow = 'name' | 'volume' | 'camera' | 'idle' | 'standby' | 'zoom' | 'diag' | 'update' | 'reload'
 
-export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, rows, diagBack }: {
+export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, rows, diagBack, children }: {
   screenZoom: number | null
   onZoom: (factor: number) => void
   appVersion: string | null
@@ -128,6 +128,8 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, 
   rows?: readonly DeviceRow[]
   /** 기기 점검 화면의 「돌아가기」 주소(없으면 /booth) */
   diagBack?: string
+  /** 맨 아래에 더 붙일 줄(별내 체험기 「관리자 비밀번호」 등) */
+  children?: ReactNode
 }) {
   const prefs = useDevicePrefs()
   const set = (patch: Parameters<typeof writeDevicePrefs>[0]) => { try { writeDevicePrefs(patch) } catch { /* 저장 공간 없음 */ } }
@@ -197,6 +199,7 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, 
         <button type="button" className="rt-btn" disabled={offline} onClick={() => window.location.reload()}>지금 다시 불러오기</button>
         <span className="bad-note">화면이 멈추거나 이상할 때. 고른 프로그램 · 설정은 그대로예요.</span>
       </section>}
+      {children}
     </div>
   )
 }

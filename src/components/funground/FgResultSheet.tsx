@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom'
 import { uploadShare, type KxShare } from '@/app/kiosk/experience/kx-share'
 import { anton } from '@/app/booth/programs/fonts'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
+import { countFgStat } from '@/lib/funground/stats'
 import { FG_H, FG_W, fgAccentVars, useFgScale, type FgProgramKey } from './FgStage'
 
 export interface FgPrintable {
@@ -98,15 +99,24 @@ export function fgSendToPrinter(printable: FgPrintable): Promise<boolean> {
     job = Promise.race([
       fgPrintImage(printable).then((made) => made.image, () => printable.image),
       new Promise<string>((resolve) => setTimeout(() => resolve(printable.image), PRINT_QR_WAIT_MS)),
-    ]).then((image) => shell.print(image)).then((res) => res.ok, (cause) => { console.warn('[funground] 인쇄를 보내지 못했어요:', cause); return false })
+    ]).then((image) => shell.print(image)).then((res) => { if (res.ok) countFgStat('print'); return res.ok }, (cause) => { console.warn('[funground] 인쇄를 보내지 못했어요:', cause); return false })
     sentPrints.set(printable.image, job)
     void job.then((ok) => { if (!ok) sentPrints.delete(printable.image) })
   }
   return job
 }
 
+/** 「QR로 받기」를 연 결과 — 같은 결과는 한 번만 센다 */
+const countedQr = new Set<string>()
+
 export function FgResultSheet({ printable, mode = 'print', onClose }: { printable: FgPrintable; mode?: FgSheetMode; onClose: () => void }) {
   const [installed] = useState(onInstalledDevice)
+  // 별내 체험기 통계 — QR 창을 연 수(lib/funground/stats)
+  useEffect(() => {
+    if (mode !== 'qr' || countedQr.has(printable.image)) return
+    countedQr.add(printable.image)
+    countFgStat('qr')
+  }, [mode, printable.image])
   /** 설치 기기의 「인쇄하기」 — 창이 열리면 바로 프린터로 */
   const [direct] = useState(() => mode === 'print' && printable.printer === 'photo' && getBoothShell() !== null)
   const [sending, setSending] = useState<'sending' | 'sent' | 'failed'>('sending')

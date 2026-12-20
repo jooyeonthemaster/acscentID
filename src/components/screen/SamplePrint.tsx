@@ -33,8 +33,10 @@ const answerInTime = <T,>(job: Promise<T>) => {
 }
 const when = (at: number) => new Intl.DateTimeFormat('ko', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(at))
 
-function SamplePrint({ kind, blocked, send, onAuthExpired }: {
+function SamplePrint({ kind, blocked, send, onAuthExpired, deviceKey }: {
   kind: SampleKind
+  /** 설치 기기 키 — 있으면 그 기기 몫 샘플만(별내 체험기, 2026-12-21) */
+  deviceKey?: string
   /** 이 기기에서 못 뽑는 까닭 — 있으면 목록만 보인다 */
   blocked: string | null
   send: (dataUrl: string, copies: number) => Promise<PrintResult>
@@ -52,7 +54,7 @@ function SamplePrint({ kind, blocked, send, onAuthExpired }: {
 
   const load = useCallback(async () => {
     try {
-      const result = await adminCall<{ sets: SampleSetView[] }>('/api/screen-backgrounds/samples')
+      const result = await adminCall<{ sets: SampleSetView[] }>(`/api/screen-backgrounds/samples${deviceKey ? `?device=${encodeURIComponent(deviceKey)}` : ''}`)
       if (!alive.current) return
       setSets((previous) => keepSampleUrls(previous ?? [], result.sets))
       setLoadError('')
@@ -63,7 +65,7 @@ function SamplePrint({ kind, blocked, send, onAuthExpired }: {
         expired.current?.()
       } else setLoadError(errorText(error, '샘플 목록을 불러오지 못했어요.'))
     }
-  }, [])
+  }, [deviceKey])
   useEffect(() => {
     const first = window.setTimeout(() => void load(), 0)
     // 뽑는 동안 인증이 끝났다는 화면으로 넘어가 남은 장이 끊기지 않게 쉬어 간다
@@ -139,7 +141,7 @@ function SamplePrint({ kind, blocked, send, onAuthExpired }: {
 }
 
 /** 포토부스 — 4×6 카드 */
-export function BoothSamplePrint() {
+export function BoothSamplePrint({ deviceKey }: { /** 설치 기기 키 — 그 기기 몫만 */ deviceKey?: string } = {}) {
   // 프린터로 바로 보내지 못하면 앱이 화면 인쇄로 물러난다(booth:print 의 viaPage) — 그때 관리자 창이 아니라 이 그림이 찍히게 깔아 둔다
   const [sheet, setSheet] = useState<string | null>(null)
   const send = useCallback(async (image: string, copies: number): Promise<PrintResult> => {
@@ -152,7 +154,7 @@ export function BoothSamplePrint() {
   return (
     <>
       <div className="smp-scroll rt-scroll">
-        <SamplePrint kind="card" send={send} blocked={getBoothShell() ? null : '지금은 브라우저에서 보고 있어요. 부스 앱에서 열면 인쇄할 수 있어요.'} />
+        <SamplePrint kind="card" deviceKey={deviceKey} send={send} blocked={getBoothShell() ? null : '지금은 브라우저에서 보고 있어요. 부스 앱에서 열면 인쇄할 수 있어요.'} />
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {sheet && createPortal(<div className="smp-sheet" aria-hidden="true"><img src={sheet} alt="" /></div>, document.body)}

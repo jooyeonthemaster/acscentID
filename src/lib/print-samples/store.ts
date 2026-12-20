@@ -7,7 +7,8 @@ const URL_SECONDS = 3600
 /** 묶음은 한 번 올리면 바뀌지 않는다(고치면 새 id) — 기기가 몇 초마다 물어도 manifest 를 다시 받지 않게 */
 const seen = new Map<string, SampleSet>()
 
-export async function readSampleSets(): Promise<SampleSetView[]> {
+/** device = 설치 기기 이름이면 그 기기 몫만, null 이면 공용 몫만(설치 기기 몫은 다른 기기에 보이지 않는다) */
+export async function readSampleSets(device: string | null = null): Promise<SampleSetView[]> {
   const bucket = createServiceRoleClient().storage.from(SAMPLE_BUCKET)
   const { data: dirs, error } = await bucket.list('', { limit: 200, sortBy: { column: 'name', order: 'desc' } })
   // 아직 한 번도 올리지 않아 버킷이 없으면 빈 목록
@@ -25,7 +26,7 @@ export async function readSampleSets(): Promise<SampleSetView[]> {
     const set = cleanSampleSet(id, await data.text().then(JSON.parse).catch(() => null))
     if (set) seen.set(id, set)
     return set
-  }))).filter((set): set is SampleSet => !!set)
+  }))).filter((set): set is SampleSet => !!set && (set.device ?? null) === device)
   const paths = sets.flatMap((set) => set.items.flatMap((item) => [`${set.id}/${item.file}`, `${set.id}/${item.thumb}`]))
   if (!paths.length) return []
   const { data: signed, error: signError } = await bucket.createSignedUrls(paths, URL_SECONDS)

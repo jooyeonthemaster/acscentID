@@ -23,3 +23,15 @@
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
 }
 
+
+/* 이 기기 설정 맨 아래 「관리자 비밀번호」(FgPinChange, 12/21) — 숫자판은 비밀번호 창(device-admin.css .dpin-*)과 같은 모양 */
+.fga-pin-pad { width: min(380px, 100%); }
+.fga-pin-step { margin: 2px 0 0; font-size: 18px; font-weight: 800; color: var(--rt-ink); }
+.fga-pin-pad .dpin-dots { justify-content: flex-start; margin: 12px 0 14px; }
+.rt .fga-pin-pad .dpin-pad .rt-btn { min-height: 58px; font-size: 24px; }
+.rt .fga-pin-pad .dpin-pad .rt-btn[data-word] { font-size: 17px; }
+.fga-pin-msg { margin: 4px 0 0; font-size: 16px; font-weight: 700; color: #1b6b35; }
+.fga-pin-msg[data-tone='bad'] { color: #b3261e; }
+
+/* 이 기기 통계(FgStatsView, 12/21) — 표의 체험 그림 */
+.fga-stat-thumb { flex: none; width: 72px; height: 40px; object-fit: cover; border-radius: 6px; background: #ddd; }

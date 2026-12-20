@@ -17,9 +17,9 @@ const RANGES: { id: StatRange; label: string }[] = [
   { id: '30d', label: '최근 30일' },
 ]
 
-interface Bar { key: string; label: string; tip: string; value: number; tick: boolean }
+export interface Bar { key: string; label: string; tip: string; value: number; tick: boolean }
 
-function BarChart({ bars, unit }: { bars: Bar[]; unit: string }) {
+export function BarChart({ bars, unit }: { bars: Bar[]; unit: string }) {
   const max = Math.max(1, ...bars.map((b) => b.value))
   const peak = bars.reduce((best, b) => (b.value > (best?.value ?? 0) ? b : best), null as Bar | null)
   const [picked, setPicked] = useState<string | null>(null)

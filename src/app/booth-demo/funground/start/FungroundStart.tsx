@@ -13,6 +13,7 @@ import {
   type FungroundPlan, type FungroundProgram, type FungroundTarget,
 } from '@/lib/funground/demo'
 import { useFgHiddenPrograms, visibleFgPrograms } from '@/lib/funground/device-programs'
+import { countFgStat } from '@/lib/funground/stats'
 import { FgDeviceAdmin } from './FgDeviceAdmin'
 import './start.css'
 
@@ -77,6 +78,8 @@ export function FungroundStart() {
   const programs = useMemo(() => (state?.device ? visibleFgPrograms(allPrograms, hidden) : allPrograms), [state, allPrograms, hidden])
   if (!state) return null
   const open = (program: FungroundProgram, target: FungroundTarget) => {
+    // 별내 체험기 통계 — 시작(설치 기기에서만 센다, lib/funground/stats)
+    countFgStat('start', program.key.split('-')[1])
     const src = fungroundTargetHref(target, state.cleanKey)
     // 모든 프로그램에 시작 화면에서 열렸음을 알린다(처음으로 · 무입력 → 시작 화면) — 전용 화면(FgStage) · 노트북판(FgPcFrame) · 부스(ProgramApp) 모두(2026-12-07)
     setOpened({ program, target, src: `${src}&from=start${state.dslr ? '&camera=dslr' : ''}` })
@@ -129,7 +132,7 @@ export function FungroundStart() {
           {/* 「프로그램 고르기」 겹침 단추는 뺐다(2026-12-07 — 영상 칸 · 대사판 · 작은 창을 가렸다). 6종 모두 제 「처음으로」 · 무입력이 이 화면으로 돌아온다(fg:home) */}
         </div>
       )}
-      {state.device && <FgDeviceAdmin programs={allPrograms} onOpen={close} />}
+      {state.device && <FgDeviceAdmin programs={allPrograms} deviceKey={state.cleanKey?.startsWith('dv-') ? state.cleanKey : undefined} onOpen={close} />}
     </>
   )
 }
