@@ -8,6 +8,9 @@
  * 브리지가 없으면(웹 미리보기·다른 기기) 부스는 기존처럼 웹캠(getUserMedia)을 쓴다.
  */
 
+// 「가상 손님 시험」이 켜져 있으면(별내 관리자 창 · 30분) 카메라 대신 가상 인물 사진을 준다 — src/lib/funground/fake-guest.ts
+import { fakeGuestFrame, fakeGuestOn, fakeGuestStill } from '@/lib/funground/fake-guest'
+
 // localhost 가 아니라 127.0.0.1 — 브리지는 IPv4 에만 뜨는데, localhost 는 IPv6(::1)부터 시도해
 // 요청마다 수백 ms 가 새어 라이브뷰가 반토막 난다 (부스 앱에서 실측 14fps → 8fps)
 export const DSLR_BRIDGE_URL = 'http://127.0.0.1:9120'
@@ -23,6 +26,7 @@ export interface BridgeHealth {
 
 /** 브리지가 떠 있고 카메라가 붙어 있는지 — 짧게 물어보고 없으면 바로 포기한다 */
 export async function probeDslrBridge(timeoutMs = 900): Promise<BridgeHealth> {
+  if (fakeGuestOn()) return { reachable: true, connected: true, model: '가상 손님 시험' }
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
@@ -45,6 +49,7 @@ export async function probeDslrBridge(timeoutMs = 900): Promise<BridgeHealth> {
  * 라이브뷰가 막 켜지는 중이면 null, 브리지나 카메라가 사라졌으면 throw.
  */
 export async function fetchDslrFrame(): Promise<ImageBitmap | null> {
+  if (fakeGuestOn()) return fakeGuestFrame()
   const res = await fetch(`${DSLR_BRIDGE_URL}/frame.jpg`, { cache: 'no-store' })
   if (res.status === 204) return null
   if (!res.ok) throw new Error(`라이브뷰 실패 (${res.status})`)
@@ -56,6 +61,7 @@ export async function fetchDslrFrame(): Promise<ImageBitmap | null> {
  * 인화는 1200x1800 이면 충분하므로 긴 변 maxEdge 로 줄여 메모리·합성 속도를 아낀다.
  */
 export async function captureDslrStill(maxEdge = 2400): Promise<ImageBitmap> {
+  if (fakeGuestOn()) return fakeGuestStill(maxEdge)
   const res = await fetch(`${DSLR_BRIDGE_URL}/capture`, { method: 'POST', cache: 'no-store' })
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
@@ -76,6 +82,7 @@ export async function captureDslrStill(maxEdge = 2400): Promise<ImageBitmap> {
  * 이용권 QR 처럼 가까이 댄 것은 손님 거리에 맞춘 초점으로는 흐려서 읽히지 않는다.
  */
 export async function autofocusDslr(): Promise<boolean> {
+  if (fakeGuestOn()) return true
   try {
     const res = await fetch(`${DSLR_BRIDGE_URL}/af`, { method: 'POST', cache: 'no-store' })
     if (!res.ok) return false

@@ -14,3 +14,12 @@
 .fga-program i { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; font-style: normal; font-size: 16px; font-weight: 800; color: var(--rt-ink-soft); border: 2px solid var(--rt-edge); background: #eee; }
 .fga-program i[data-on] { color: #fff; background: #2a52bd; border-color: #172f7a; }
 .fga-program[aria-pressed='false'] img { filter: grayscale(1); opacity: 0.55; }
+
+/* 가상 손님 시험 중 띠(12/20) — 프로그램 창(iframe)보다 위, 누름은 통과 */
+.fga-fake {
+  position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 2147483000;
+  margin: 0; padding: 8px 18px; border-radius: 999px; background: #d92d20; color: #fff;
+  font: 700 18px/1.2 var(--font-wanted), sans-serif; white-space: nowrap; pointer-events: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+

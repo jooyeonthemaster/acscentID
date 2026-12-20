@@ -3,11 +3,11 @@
 // 펀그라운드 별내 체험기 관리자 창(2026-12-18 사용자 지시 — 「별내 전용 앱: 우리 앱의 관리자 기능은 그대로, 별내 프로그램만」).
 // 시작 화면이 앱(별내 설치본 · ACSCENT-Funground-Setup.cmd) 안에서 열렸을 때만 깐다. 여는 길 · 창 틀 · 비밀번호 · 끊김 처리는 포토부스와 같다:
 //   오른쪽 아래 1.5초 길게 누르기(BoothAdminLayer) → 비밀번호 6자리(AdminPin) → 홈.
-// 홈: 프로그램 켜고 끄기(별내 6종만) · 운영 안내 화면 · 이 기기 설정(별내에 맞는 줄만) · 샘플 인쇄 · 최신 버전으로 업데이트 · 앱 종료.
+// 홈: 프로그램 켜고 끄기(별내 6종만) · 운영 안내 화면 · 이 기기 설정(별내에 맞는 줄만) · 샘플 인쇄 · 가상 손님 시험(12/20) · 최신 버전으로 업데이트 · 앱 종료.
 // 포토부스의 「프로그램 바꾸기 · 내 묶음 · 프로그램 설정 · 통계」는 /booth 운영 모드용이라 넣지 않는다.
 
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, Check, LayoutGrid, Megaphone, Power, Printer, Settings2, X } from 'lucide-react'
+import { ArrowLeft, Check, FlaskConical, LayoutGrid, Megaphone, Power, Printer, Settings2, X } from 'lucide-react'
 import { AdminFrame, AdminTile, OfflineBanner } from '@/components/device-admin/AdminFrame'
 import { AdminPin } from '@/components/device-admin/AdminPin'
 import { useQuitConfirm } from '@/components/screen/QuitConfirm'
@@ -23,6 +23,7 @@ import { useBoothNotice } from '@/lib/booth/notice'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { setFgProgramShown, useFgHiddenPrograms } from '@/lib/funground/device-programs'
 import type { FungroundProgram } from '@/lib/funground/demo'
+import { FAKE_GUEST_MINUTES, setFakeGuest, useFakeGuestLeft } from '@/lib/funground/fake-guest'
 import '@/app/booth/booth.css'
 import '@/app/booth/admin/admin.css'
 import './fg-admin.css'
@@ -45,6 +46,7 @@ export function FgDeviceAdmin({ programs, onOpen }: {
   return (
     <>
       <BoothAdminLayer />
+      <FakeGuestBadge />
       {open && <FgAdminDialog programs={programs} onClose={() => setOpen(false)} />}
     </>
   )
@@ -125,6 +127,7 @@ function Home({ programs, offline, go }: { programs: readonly FungroundProgram[]
   const hidden = useFgHiddenPrograms()
   const notice = useBoothNotice()
   const shown = programs.filter((p) => !hidden.includes(p.key))
+  const fakeLeft = useFakeGuestLeft()
   return (
     <div className="bad-home">
       <section className="bad-now" aria-label="지금 이 기기">
@@ -142,6 +145,13 @@ function Home({ programs, offline, go }: { programs: readonly FungroundProgram[]
         <AdminTile on={notice.active} icon={<Megaphone aria-hidden="true" />} title="운영 안내 화면" sub={notice.active ? `띄우는 중 · ${notice.title}` : '휴식 · 점검 · 식사 · 운영 종료 · 재개 타이머'} onClick={() => go('notice')} />
         <AdminTile icon={<Settings2 aria-hidden="true" />} title="이 기기 설정" sub="기기 이름 · 소리 · 화면 크기 · 기기 점검 · 업데이트" onClick={() => go('settings')} />
         <AdminTile blocked={offline} icon={<Printer aria-hidden="true" />} title="샘플 인쇄" sub="새로 만든 4×6 카드 샘플을 이 기기 프린터로 바로 뽑아요" onClick={() => go('samples')} />
+        <AdminTile
+          on={fakeLeft > 0}
+          icon={<FlaskConical aria-hidden="true" />}
+          title={fakeLeft > 0 ? '가상 손님 시험 — 켜짐' : '가상 손님 시험'}
+          sub={fakeLeft > 0 ? `카메라 대신 가상 인물 사진 · ${fakeLeft}분 뒤 저절로 꺼져요 · 누르면 바로 꺼요` : `카메라 대신 가상 인물 사진으로 처음부터 끝까지 시험해요 · ${FAKE_GUEST_MINUTES}분 뒤 저절로 꺼져요`}
+          onClick={() => setFakeGuest(fakeLeft > 0 ? 0 : FAKE_GUEST_MINUTES)}
+        />
       </div>
     </div>
   )
@@ -182,4 +192,11 @@ function ProgramToggles({ programs }: { programs: readonly FungroundProgram[] })
 function NoticeView({ onShown }: { onShown: () => void }) {
   const notice = useBoothNotice()
   return <NoticeEditor ctx={{ notice } as AdminCtx} onShown={onShown} />
+}
+
+/** 가상 손님 시험이 켜져 있는 동안 손님 화면에 늘 뜨는 띠 — 끄는 것을 잊은 채 손님을 받지 않게 */
+function FakeGuestBadge() {
+  const left = useFakeGuestLeft()
+  if (!left) return null
+  return <p className="fga-fake" role="status">가상 손님 시험 중 · 카메라 대신 가상 인물 · {left}분 뒤 꺼짐</p>
 }
