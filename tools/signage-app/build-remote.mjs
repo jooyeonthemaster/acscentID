@@ -36,10 +36,20 @@ fs.copyFileSync(path.join(here, 'remote-web/api/relay.js'), path.join(dist, 'api
 // 앱 업데이트 묶음(publish.mjs 가 만든 것) — 기기가 /update/latest.json 을 본다
 if (fs.existsSync(path.join(here, 'remote-web/update/latest.json'))) fs.cpSync(path.join(here, 'remote-web/update'), path.join(dist, 'update'), { recursive: true })
 else console.log('주의: remote-web/update 가 없습니다 — 기기 업데이트가 「서버 답 404」가 됩니다(publish.mjs 먼저)')
+// 설치 파일 내려받기 — /download/ACSCENT-Signage-Setup.cmd (build.mjs · publish.mjs 가 만든 것. Electron 런타임은 설치 때 인터넷으로)
+if (fs.existsSync(path.join(here, 'release/ACSCENT-Signage-Setup.cmd'))) {
+  fs.mkdirSync(path.join(dist, 'download'), { recursive: true })
+  fs.copyFileSync(path.join(here, 'release/ACSCENT-Signage-Setup.cmd'), path.join(dist, 'download/ACSCENT-Signage-Setup.cmd'))
+}
 fs.writeFileSync(path.join(dist, 'package.json'), JSON.stringify({ name: 'acscent-signage', private: true }, null, 2))
 fs.writeFileSync(
   path.join(dist, 'vercel.json'),
-  JSON.stringify({ headers: [{ source: '/(.*)', headers: [{ key: 'Cache-Control', value: 'no-cache' }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Referrer-Policy', value: 'no-referrer' }] }] }, null, 2),
+  JSON.stringify({
+    headers: [
+      { source: '/(.*)', headers: [{ key: 'Cache-Control', value: 'no-cache' }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Referrer-Policy', value: 'no-referrer' }] },
+      { source: '/download/(.*)', headers: [{ key: 'Content-Type', value: 'application/octet-stream' }, { key: 'Content-Disposition', value: 'attachment; filename="ACSCENT-Signage-Setup.cmd"' }] },
+    ],
+  }, null, 2),
 )
 console.log('원격 페이지 →', dist)
 
