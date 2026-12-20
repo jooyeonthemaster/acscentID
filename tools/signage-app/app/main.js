@@ -2,7 +2,9 @@
 //   · 모니터마다 전체 화면 창 하나(/screen/A · /screen/B). 모니터가 빠지거나 다시 꽂히면 저절로 자리를 다시 잡는다.
 //   · 같은 와이파이의 휴대폰 · 노트북에서 http://<이 PC 주소>:17890 → 번호(기본 2580) → 올리기 · 목록 · 다음 · 멈춤 · 검은 화면
 //   · 이 PC 안(트레이 아이콘 · Ctrl+Shift+F11)에서는 번호 없이 제어판이 열린다 — 원격 접속(파섹 · 애니데스크)으로 써도 된다
-//   · 끄기: 트레이 아이콘 「끄기」 또는 Ctrl+Shift+F12
+//   · 관리자 창: 사이니지 화면 오른쪽 아래를 2초 누르고 번호 → 그 모니터에 제어판(목록 · 업데이트 · 앱 끄기)
+//   · 끄기: 관리자 창 「앱 끄기」 · 트레이 아이콘 「끄기」 · Ctrl+Shift+F12
+//   · 업데이트(updater.js): 켤 때 · 새벽 3~5시에 새 버전이면 스스로 깔고 다시 켠다 · 관리자 창 「최신 버전으로 업데이트」는 바로
 // 설치하면 C:\ACSCENT-SIGNAGE (실행 파일 옆 config.json · userdata\ · 사진영상_넣기\).
 'use strict'
 const { app, BrowserWindow, screen, Tray, Menu, globalShortcut, powerSaveBlocker, dialog, session, nativeImage } = require('electron')
@@ -12,6 +14,7 @@ const QRCode = require('qrcode/lib/core/qrcode')
 const svgTag = require('qrcode/lib/renderer/svg-tag')
 const { createServer, SCREENS } = require('./server')
 const { startRemote } = require('./remote')
+const updater = require('./updater')
 
 // 다른 와이파이에서 다루기(원격) — 설치 파일을 만들 때 remote-config.json(공개 키 · 원격 페이지 주소)을 넣는다. 시험은 환경 변수로
 function remoteConf() {
@@ -36,6 +39,8 @@ try {
   config = { ...config, ...JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8').replace(/^\uFEFF/, '')) }
 } catch {}
 const PORT = Number(config.port) || 17890
+const UPDATE_URL = config.updateUrl || process.env.SIGNAGE_UPDATE_URL || updater.DEFAULT_UPDATE_URL
+const AUTO_UPDATE = config.autoUpdate !== false
 const BASE = `http://127.0.0.1:${PORT}`
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
@@ -50,6 +55,7 @@ app.on('window-all-closed', () => {}) // 창이 다 닫혀도 트레이로 계�
 
 const wins = { A: null, B: null }
 let control = null
+let admin = null
 let tray = null
 let srv = null
 let remote = null
@@ -176,8 +182,119 @@ function openControl() {
     webPreferences: { contextIsolation: true, sandbox: true },
   })
   if (!WINDOWED) control.setAlwaysOnTop(true, 'screen-saver', 1) // 사이니지 전체 화면 위로
-  control.loadURL(BASE + '/')
+  control.loadURL(BASE + '/?pc=1')
   control.on('closed', () => (control = null))
+}
+
+// ── 관리자 창 — 사이니지 화면 오른쪽 아래 2초 + 번호. 그 모니터 위에 제어판을 크게(테두리 없이 · 「닫기」 단추)
+function displayOf(id) {
+  const w = wins[id]
+  const all = screen.getAllDisplays()
+  return (w && !w.isDestroyed() && all.find((d) => d.id === w.__display)) || screen.getPrimaryDisplay()
+}
+function openAdmin(id) {
+  if (admin && !admin.isDestroyed()) admin.destroy()
+  const b = WINDOWED ? { x: 60, y: 60, width: 1000, height: 720 } : displayOf(id).bounds
+  const width = WINDOWED ? b.width : Math.min(b.width - 24, Math.max(400, Math.round(b.width * 0.92)))
+  const height = WINDOWED ? b.height : Math.min(b.height - 24, Math.max(400, Math.round(b.height * 0.92)))
+  admin = new BrowserWindow({
+    x: Math.round(b.x + (b.width - width) / 2),
+    y: Math.round(b.y + (b.height - height) / 2),
+    width,
+    height,
+    frame: false,
+    show: false,
+    skipTaskbar: true,
+    backgroundColor: '#15161a',
+    title: 'ACSCENT 사이니지 — 관리자',
+    webPreferences: { contextIsolation: true, sandbox: true },
+  })
+  admin.setAlwaysOnTop(true, 'screen-saver', 2) // 사이니지 전체 화면 위로
+  // 큰 화면(4K · 100%)에서도 글자가 읽히게 — 가로 1100 · 세로 760 을 기준으로 키운다
+  const zoom = Math.max(1, Math.min(2, Math.min(width / 1100, height / 760)))
+  admin.webContents.on('did-finish-load', () => admin && !admin.isDestroyed() && admin.webContents.setZoomFactor(zoom))
+  admin.loadURL(BASE + `/?pc=1&admin=1&tab=app&screen=${id}`)
+  admin.once('ready-to-show', () => {
+    admin.show()
+    admin.focus()
+  })
+  admin.on('closed', () => (admin = null))
+}
+function closeAdmin() {
+  if (admin && !admin.isDestroyed()) admin.close()
+}
+
+// ── 업데이트 — 상태는 제어판 「앱」 탭에 보인다(info.update)
+let upd = { state: 'idle', current: VERSION, latest: null, checkedAt: 0, error: '', auto: AUTO_UPDATE }
+let installing = null
+function setUpd(patch) {
+  upd = { ...upd, ...patch }
+  if (srv) srv.pushInfo()
+}
+const httpError = (code, msg) => Object.assign(new Error(msg), { code })
+async function checkUpdate() {
+  if (installing) return { ...upd }
+  setUpd({ state: 'checking', error: '' })
+  try {
+    const info = await updater.latest({ updateUrl: UPDATE_URL })
+    const newer = updater.compareVersion(info.version, VERSION) > 0
+    setUpd({ state: newer ? 'available' : 'latest', latest: info.version, checkedAt: Date.now() })
+    return { ...upd, info }
+  } catch (e) {
+    setUpd({ state: 'error', error: e.message, checkedAt: Date.now() })
+    throw httpError(502, e.message)
+  }
+}
+function installUpdate(info, reason) {
+  if (installing) return installing
+  installing = (async () => {
+    try {
+      if (!app.isPackaged && process.env.SIGNAGE_ALLOW_UPDATE !== '1') throw new Error('개발 실행에서는 깔지 않습니다')
+      setUpd({ state: 'downloading', error: '' })
+      const u = await updater.download(info, { updateUrl: UPDATE_URL })
+      setUpd({ state: 'installing' })
+      updater.apply(u, __dirname)
+      console.log('업데이트 설치', VERSION, '→', u.version, `(${reason})`)
+      setUpd({ state: 'restarting', latest: u.version })
+      setTimeout(restart, 1500)
+      return u.version
+    } catch (e) {
+      installing = null
+      setUpd({ state: 'error', error: e.message })
+      throw e
+    }
+  })()
+  return installing
+}
+const updateHooks = {
+  check: async () => {
+    const r = await checkUpdate()
+    delete r.info
+    return r
+  },
+  // 확인은 기다리고(새 버전이 없으면 바로 「최신」), 받기 · 깔기는 뒤에서 — 진행은 info.update 로 보인다
+  install: async () => {
+    const r = await checkUpdate()
+    if (r.state === 'restarting' || r.state === 'downloading' || r.state === 'installing') return { started: true, version: r.latest }
+    if (r.state !== 'available') return { upToDate: true, version: VERSION }
+    installUpdate(r.info, '관리자').catch(() => {})
+    return { started: true, version: r.latest }
+  },
+}
+// 켤 때(20초 뒤) · 1시간마다 확인. 자동 업데이트를 켠 기기는 켠 직후나 새벽 3~5시에만 깐다(행사 중 화면이 꺼지지 않게)
+function autoUpdateLoop() {
+  const startedAt = Date.now()
+  const tick = async () => {
+    try {
+      const r = await checkUpdate()
+      const hour = new Date().getHours()
+      if (r.state === 'available' && AUTO_UPDATE && (Date.now() - startedAt < 5 * 60e3 || (hour >= 3 && hour < 5))) {
+        await installUpdate(r.info, Date.now() - startedAt < 5 * 60e3 ? '켤 때' : '새벽')
+      }
+    } catch {}
+  }
+  setTimeout(tick, 20e3)
+  setInterval(tick, 60 * 60e3).unref()
 }
 
 // ── 작은 그림 · 길이 · 크기 — 숨은 창이 영상 한 장면을 그려 준다. 못 그리면 이 PC 에서 안 나오는 형식으로 표시
@@ -245,6 +362,7 @@ function buildTray() {
       { label: '제어판 열기', click: openControl },
       { label: '화면 번호 보이기', click: () => srv.identify() },
       { label: '창 자리 다시 잡기', click: () => placeWindows() },
+      { label: '관리자 창 열기', click: () => openAdmin('A') },
       { type: 'separator' },
       { label: '다시 시작', click: () => restart() },
       { label: '끄기', click: () => app.exit(0) },
@@ -256,7 +374,13 @@ function buildTray() {
 // 시험용 — 화면 · 제어판 창을 그대로 찍는다(맥 화면 캡처 권한 없이). target: A · B · control(휴대폰 크기)
 let shotWin = null
 async function devShot(target, opt) {
-  if (target === 'A' || target === 'B') return (await wins[target].webContents.capturePage()).toPNG()
+  if (target === 'A' || target === 'B' || target === 'admin') {
+    const w = target === 'admin' ? admin : wins[target]
+    if (!w || w.isDestroyed()) throw new Error(target + ' 창 없음')
+    if (opt.js) await w.webContents.executeJavaScript(String(opt.js))
+    if (opt.js || opt.wait) await new Promise((r) => setTimeout(r, Number(opt.wait) || 600))
+    return (await w.webContents.capturePage()).toPNG()
+  }
   if (!shotWin || shotWin.isDestroyed()) shotWin = new BrowserWindow({ show: false, width: 390, height: 844, webPreferences: { contextIsolation: true, sandbox: true } })
   shotWin.setContentSize(Number(opt.w) || 390, Number(opt.h) || 844)
   await shotWin.loadURL(BASE + '/' + (opt.hash ? '#' + opt.hash : ''))
@@ -290,6 +414,11 @@ async function start() {
       onScreens: placeWindows,
       onMedia: queueThumb,
       restart,
+      quit: () => app.exit(0),
+      openAdmin,
+      closeAdmin,
+      update: updateHooks,
+      updateStatus: () => upd,
       qrSvg,
       devShot, // 시험(SIGNAGE_TEST=1)에서만 서버가 부른다
       onRemote: () => remote && remote.reconnect(),
@@ -318,6 +447,7 @@ async function start() {
   globalShortcut.register('Control+Shift+F11', openControl)
   // 작은 그림이 없는 것(지난번에 끄다 만 것)
   for (const m of srv.st.media) if (!m.thumb && !m.bad) queueThumb(m)
+  if (app.isPackaged || process.env.SIGNAGE_ALLOW_UPDATE === '1') autoUpdateLoop()
   console.log(`ACSCENT 사이니지 ${VERSION} — ${srv.info().urls.join(' · ') || BASE}`)
   if (process.env.SIGNAGE_OPEN_CONTROL === '1') openControl()
 }

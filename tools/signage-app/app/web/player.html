@@ -24,12 +24,42 @@
   .qr { width: 26vmin; height: 26vmin; background: #fff; border-radius: 1.5vmin; padding: 1vmin; box-sizing: border-box; }
   .qr img { width: 100%; height: 100%; display: block; }
   #idle .big { font-size: 22vmin; color: #3b4050; }
+  body.mouse { cursor: default; }
+
+  /* 관리자 — 오른쪽 아래 모서리를 2초 누르면 번호 칸 */
+  #corner { position: fixed; right: 0; bottom: 0; width: 120px; height: 120px; z-index: 30; touch-action: none; }
+  #corner svg { position: absolute; right: 18px; bottom: 18px; width: 64px; height: 64px; opacity: 0; transition: opacity .2s; transform: rotate(-90deg); }
+  #corner.hold svg { opacity: 1; }
+  #corner circle { fill: none; stroke-width: 6; }
+  #corner .bg { stroke: rgba(255, 255, 255, .18); }
+  #corner .fg { stroke: #f3c74b; stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; }
+  #corner.hold .fg { transition: stroke-dashoffset 2s linear; stroke-dashoffset: 0; }
+  #pad { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: rgba(6, 7, 10, .82);
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; color: #eceae4; cursor: default; }
+  #pad.on { display: flex; }
+  #pad .box { width: min(420px, 86vw); background: #1c1e23; border: 1px solid #343843; border-radius: 22px; padding: 26px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+  #pad h3 { margin: 0; font-size: 21px; } #pad p { margin: 6px 0 0; color: #9a9ea8; font-size: 14px; }
+  #pad .dots { display: flex; justify-content: center; gap: 14px; margin: 22px 0 6px; height: 22px; }
+  #pad .dots i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #5b6070; }
+  #pad .dots i.f { background: #f3c74b; border-color: #f3c74b; }
+  #pad .err { text-align: center; color: #ff6b6b; min-height: 22px; font-size: 14px; }
+  #pad .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }
+  #pad button { font: 600 24px/1 'Segoe UI', 'Malgun Gothic', sans-serif; color: #eceae4; background: #2a2d35; border: 1px solid #3a3e48; border-radius: 14px; padding: 18px 0; cursor: pointer; }
+  #pad button:active { background: #353944; }
+  #pad button.sm { font-size: 16px; }
+  #pad button.ok { background: #f3c74b; border-color: #f3c74b; color: #1b1a17; }
+  #pad .shake { animation: shake .35s; }
+  @keyframes shake { 25% { transform: translateX(-8px) } 75% { transform: translateX(8px) } }
 </style>
 </head>
 <body>
 <div id="stage"></div>
 <div id="black"></div>
 <div id="idle" class="card"><div class="big"></div><div class="txt"><b>보낼 사진 · 영상이 아직 없습니다</b><span>휴대폰을 같은 와이파이에 연결하고 아래 주소를 여세요</span><span class="url"></span><small></small></div><div class="qr"><img alt=""></div></div>
+<div id="corner"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="28"/><circle class="fg" cx="32" cy="32" r="28"/></svg></div>
+<div id="pad"><div class="box"><h3>관리자</h3><p>번호를 넣어 주세요 · 이 모니터에 관리자 창이 열립니다</p>
+  <div class="dots"></div><div class="err"></div>
+  <div class="keys"></div></div></div>
 <div id="ident" class="card"><div class="big"></div><div class="txt"><b></b><span>제어 주소</span><span class="url"></span><small></small></div><div class="qr"><img alt=""></div></div>
 <script>
 'use strict'
@@ -291,6 +321,79 @@ function connect() {
   }
 }
 readOutputs().then(connect)
+
+// ── 관리자 — 마우스 · 터치로 오른쪽 아래 모서리를 2초 누르고 있으면 번호 칸. 맞으면 앱이 이 모니터에 관리자 창을 연다
+let mouseTimer = null
+addEventListener('pointermove', () => {
+  // 마우스를 움직이면 3초 동안만 화살표가 보인다(평소에는 숨김)
+  document.body.classList.add('mouse')
+  clearTimeout(mouseTimer)
+  mouseTimer = setTimeout(() => document.body.classList.remove('mouse'), 3000)
+})
+const corner = $('#corner')
+let holdTimer = null
+const holdEnd = () => { clearTimeout(holdTimer); corner.classList.remove('hold') }
+corner.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  try { corner.setPointerCapture(e.pointerId) } catch {}
+  corner.classList.remove('hold')
+  void corner.offsetWidth
+  corner.classList.add('hold')
+  clearTimeout(holdTimer)
+  holdTimer = setTimeout(() => { holdEnd(); openPad() }, 2000)
+})
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) corner.addEventListener(ev, holdEnd)
+corner.addEventListener('contextmenu', (e) => e.preventDefault())
+
+const pad = $('#pad')
+let pin = ''
+let padTimer = null
+pad.querySelector('.keys').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok']
+  .map((k) => `<button data-k="${k}" class="${k === 'del' ? 'sm' : k === 'ok' ? 'ok sm' : ''}">${k === 'del' ? '지움' : k === 'ok' ? '확인' : k}</button>`).join('')
+function drawPin() {
+  const n = Math.max(4, pin.length)
+  pad.querySelector('.dots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < pin.length ? 'f' : ''}"></i>`).join('')
+}
+function openPad() {
+  pin = ''
+  drawPin()
+  pad.querySelector('.err').textContent = ''
+  pad.classList.add('on')
+  padIdle()
+}
+function closePad() { pad.classList.remove('on'); pin = ''; clearTimeout(padTimer) }
+function padIdle() { clearTimeout(padTimer); padTimer = setTimeout(closePad, 30000) } // 30초 동안 아무것도 안 누르면 닫음
+async function submitPin() {
+  if (!pin) return
+  const r = await fetch('/api/admin/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, screen: SCREEN }) }).catch(() => null)
+  const j = r ? await r.json().catch(() => ({})) : {}
+  if (r && r.ok) return closePad()
+  pin = ''
+  drawPin()
+  pad.querySelector('.err').textContent = (r && j.error) || '앱과 연결이 안 됩니다'
+  const box = pad.querySelector('.box')
+  box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake')
+}
+function key(k) {
+  padIdle()
+  pad.querySelector('.err').textContent = ''
+  if (k === 'del') pin = pin.slice(0, -1)
+  else if (k === 'ok') return submitPin()
+  else if (/^\d$/.test(k) && pin.length < 8) pin += k
+  drawPin()
+}
+pad.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-k]')
+  if (b) key(b.dataset.k)
+  else if (e.target === pad) closePad() // 바깥을 누르면 닫음
+})
+addEventListener('keydown', (e) => {
+  if (!pad.classList.contains('on')) return
+  if (/^\d$/.test(e.key)) key(e.key)
+  else if (e.key === 'Backspace') key('del')
+  else if (e.key === 'Enter') key('ok')
+  else if (e.key === 'Escape') closePad()
+})
 </script>
 </body>
 </html>

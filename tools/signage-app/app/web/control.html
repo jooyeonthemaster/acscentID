@@ -113,12 +113,23 @@
   #sheet .box button { padding: 13px; text-align: left; }
   #toast { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #2d3038; border: 1px solid #444955; padding: 10px 16px; border-radius: 12px; z-index: 50; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 90vw; word-break: keep-all; }
   #toast.on { opacity: 1; }
+  /* 관리자 창(사이니지 화면 오른쪽 아래 2초) */
+  .admin-tag { font-size: 12px; font-weight: 700; color: #1b1a17; background: var(--gold); border-radius: 6px; padding: 2px 8px; }
+  #closeAdmin { margin-left: 8px; padding: 8px 16px; font-weight: 700; }
+  html.admin, html.admin body { border-radius: 0; }
+  html.admin body { border: 2px solid var(--gold); min-height: 100vh; }
+  .upd { font-size: 14px; }
+  .upd b.new { color: var(--gold); } .upd b.ok { color: var(--green); } .upd b.err { color: var(--red); }
+  .bigbtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 12px; }
+  .bigbtns button { padding: 16px 12px; font-size: 15.5px; text-align: left; white-space: normal; }
+  .bigbtns button small { display: block; color: var(--sub); font-size: 12.5px; font-weight: 400; margin-top: 3px; }
+  .bigbtns button.primary small { color: #4a3f17; }
   @media (min-width: 800px) { .now .thumb { aspect-ratio: auto; height: 210px; } }
   @media (max-width: 420px) { .btns button { font-size: 13px; } .grid { grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
 <body>
-<header><h1><span>ACSCENT</span> 사이니지</h1><span id="conn">연결 중…</span><i class="dot" id="dot"></i></header>
+<header><h1><span>ACSCENT</span> 사이니지</h1><span id="adminTag" class="admin-tag hidden">관리자</span><span id="conn">연결 중…</span><i class="dot" id="dot"></i><button id="closeAdmin" class="hidden">닫기 ✕</button></header>
 
 <section id="login" class="hidden">
   <h2 style="color:var(--text);font-size:20px">사이니지 제어</h2>
@@ -135,6 +146,7 @@
     <button data-tab="A">A 화면</button>
     <button data-tab="B">B 화면</button>
     <button data-tab="set">설정</button>
+    <button data-tab="app">앱</button>
   </nav>
   <section id="tab-lib">
     <div class="upbar">
@@ -148,6 +160,7 @@
   <section id="tab-A" class="hidden"></section>
   <section id="tab-B" class="hidden"></section>
   <section id="tab-set" class="hidden"></section>
+  <section id="tab-app" class="hidden"></section>
 </div>
 <div id="sheet" class="hidden"></div>
 <div id="toast"></div>
@@ -157,6 +170,10 @@
 const $ = (s, r = document) => r.querySelector(s)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 const S = { state: null, status: { A: null, B: null }, seen: { A: 0, B: 0 }, displays: [], info: { urls: [] }, tab: 'lib' }
+// 사이니지 PC 안에서 연 창 — pc=1(트레이 제어판) · admin=1(화면 오른쪽 아래 2초로 연 관리자 창, 「닫기」 · 3분 손 안 대면 닫힘)
+const Q = new URLSearchParams(location.search)
+const PC = !window.SG_REMOTE && Q.get('pc') === '1'
+const ADMIN = PC && Q.get('admin') === '1'
 const mediaById = () => new Map((S.state ? S.state.media : []).map((m) => [m.id, m]))
 
 function toast(msg, ms = 2200) {
@@ -185,7 +202,7 @@ function onMessage(msg) {
   else if (msg.type === 'state') { S.state = msg.state; render() }
   else if (msg.type === 'status') { setStatus(msg.status); renderNow(); if (S.tab === 'A' || S.tab === 'B') renderTab() }
   else if (msg.type === 'displays') { S.displays = msg.displays; renderNow(); renderTab() }
-  else if (msg.type === 'info') { S.info = msg.info; if (S.tab === 'set') renderTab() }
+  else if (msg.type === 'info') { S.info = msg.info; if (S.tab === 'set' || S.tab === 'app') renderTab() }
 }
 function setConn(ok, text) {
   $('#dot').classList.toggle('ok', ok)
@@ -448,15 +465,34 @@ function renderTab() {
   if (!S.state || typing()) { pending = true; return }
   if (S.tab === 'lib') renderLib()
   else if (S.tab === 'set') renderSet()
+  else if (S.tab === 'app') renderApp()
   else renderScreen(S.tab)
+}
+function selectTab(tab) {
+  const b = $(`#tabs [data-tab="${tab}"]`)
+  if (!b) return
+  S.tab = tab
+  for (const x of $('#tabs').children) x.classList.toggle('on', x === b)
+  for (const id of ['lib', 'A', 'B', 'set', 'app']) $('#tab-' + id).classList.toggle('hidden', id !== S.tab)
+  renderTab()
 }
 $('#tabs').onclick = (e) => {
   const b = e.target.closest('button')
-  if (!b) return
-  S.tab = b.dataset.tab
-  for (const x of $('#tabs').children) x.classList.toggle('on', x === b)
-  for (const id of ['lib', 'A', 'B', 'set']) $('#tab-' + id).classList.toggle('hidden', id !== S.tab)
-  renderTab()
+  if (b) selectTab(b.dataset.tab)
+}
+if (Q.get('tab')) selectTab(Q.get('tab'))
+if (ADMIN) {
+  document.documentElement.classList.add('admin')
+  $('#adminTag').classList.remove('hidden')
+  $('#closeAdmin').classList.remove('hidden')
+  const close = () => post('/api/app/admin-close').catch(() => window.close())
+  $('#closeAdmin').onclick = close
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#sheet').classList.contains('hidden')) close() })
+  // 손님이 지나가다 만지지 않게 — 3분 동안 아무것도 안 하면 닫는다
+  let idle = null
+  const bump = () => { clearTimeout(idle); idle = setTimeout(close, 3 * 60e3) }
+  for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, bump, { passive: true })
+  bump()
 }
 function monitorOf(s) {
   const d = S.displays.find((x) => (x.usedBy || []).includes(s))
@@ -741,9 +777,68 @@ function renderSet() {
     <h2>들어가는 번호</h2>
     <div class="set"><div class="line"><span>새 번호(숫자 4~8자리)<small>바꾸면 다른 휴대폰은 새 번호로 다시 들어옵니다</small></span>
       <span><input type="password" inputmode="numeric" maxlength="8" id="newPin" style="width:130px"> <button data-x="pin">바꾸기</button></span></div></div>
-    <h2>앱</h2>
-    <div class="set"><div class="line"><span>ACSCENT 사이니지 ${esc(S.info.version)}<small>PC 에서 끄기: 트레이 아이콘 「끄기」 또는 Ctrl+Shift+F12</small></span><button data-x="restart">앱 다시 시작</button></div></div>`
+    <p class="hint">앱 버전 · 업데이트 · 다시 시작 · 끄기는 「앱」 탭에 있습니다.</p>`
 }
+
+// ── 앱 — 버전 · 업데이트 · 다시 시작 · 끄기
+const UPD_TEXT = {
+  idle: ['', '아직 확인 안 함'],
+  checking: ['', '확인하는 중…'],
+  latest: ['ok', '최신 버전입니다'],
+  available: ['new', '새 버전이 있습니다'],
+  downloading: ['new', '새 버전 받는 중…'],
+  installing: ['new', '새 버전 까는 중…'],
+  restarting: ['ok', '다 깔았습니다 — 다시 켜는 중(10초쯤 화면이 꺼졌다 켜집니다)'],
+  error: ['err', '업데이트 못 함'],
+}
+function renderApp() {
+  const u = S.info.update || { state: 'idle' }
+  const [cls, text] = UPD_TEXT[u.state] || ['', u.state]
+  const busy = ['checking', 'downloading', 'installing', 'restarting'].includes(u.state)
+  const when = u.checkedAt ? new Date(u.checkedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + ' 확인' : ''
+  const counts = ['A', 'B'].map((s) => {
+    const sc = S.state.screens[s]
+    return `${s} 화면 ${sc.pinned ? '한 개 고정' : sc.list.length + '개'}${sc.mode === 'pause' ? ' · 멈춤' : sc.mode === 'black' ? ' · 검은 화면' : ''}`
+  }).join(' · ')
+  $('#tab-app').innerHTML = `
+    <h2>버전 · 업데이트</h2>
+    <div class="set"><div class="line"><span class="upd">ACSCENT 사이니지 <b>${esc(S.info.version)}</b>${u.latest && u.latest !== S.info.version ? ` → 최신 <b class="new">${esc(u.latest)}</b>` : ''}
+      <small><b class="${cls}">${esc(text)}</b>${u.state === 'error' && u.error ? ' — ' + esc(u.error) : ''}${when ? ' · ' + when : ''}</small>
+      <small>${u.auto === false ? '자동 업데이트 꺼짐(config.json)' : '자동 업데이트: 앱을 켤 때 · 새벽 3~5시에 새 버전이 있으면 스스로 깝니다'}</small></span>
+      <span class="tools" style="margin:0"><button data-a="check" ${busy ? 'disabled' : ''}>확인만</button><button class="primary" data-a="update" ${busy ? 'disabled' : ''}>최신 버전으로 업데이트</button></span></div></div>
+    <h2>화면</h2>
+    <div class="set"><div class="line"><span>지금 목록<small>${esc(counts)} · 보관함 ${S.state.media.length}개</small></span>
+      <span class="tools" style="margin:0"><button data-a="tabA">A 목록</button><button data-a="tabB">B 목록</button><button data-a="tabLib">사진 · 영상</button></span></div></div>
+    <div class="bigbtns">
+      <button data-a="ident">화면 번호 보이기<small>두 모니터에 A · B 를 10초</small></button>
+      <button data-a="place">창 자리 다시 잡기<small>화면이 엉뚱한 모니터에 있거나 빠졌을 때</small></button>
+      <button data-a="reload">두 화면 새로 고침<small>목록은 그대로, 처음부터 다시 재생</small></button>
+      <button data-a="restart">앱 다시 시작<small>10초쯤 화면이 꺼졌다 켜집니다</small></button>
+      ${PC ? '<button data-a="quit" class="danger">앱 끄기<small>다시 켜려면 바탕화면 「ACSCENT 사이니지」</small></button>' : ''}
+    </div>
+    ${PC ? '' : '<p class="hint">앱 끄기는 사이니지 PC 에서만 합니다 — 화면 오른쪽 아래를 2초 누르면 관리자 창이 열립니다(번호 필요). 휴대폰 · 원격으로 끄면 다시 켤 수 없어서 막아 두었습니다.</p>'}
+    <p class="hint">관리자 창: 사이니지 화면 <b>오른쪽 아래 모서리를 마우스 · 손가락으로 2초</b> 누르고 → 번호. 그 모니터 위에 열리고, 3분 동안 손대지 않으면 저절로 닫힙니다.</p>`
+}
+$('#tab-app').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-a]')
+  if (!b) return
+  const a = b.dataset.a
+  if (a === 'tabA') return selectTab('A')
+  if (a === 'tabB') return selectTab('B')
+  if (a === 'tabLib') return selectTab('lib')
+  if (a === 'ident') return cmd('both', 'identify').then(() => toast('두 화면에 A · B 가 10초 보입니다'))
+  if (a === 'reload') return cmd('both', 'reload')
+  if (a === 'place') return post('/api/app/place').then(() => toast('창 자리를 다시 잡습니다'))
+  if (a === 'check') return post('/api/app/check').then((r) => toast(r.state === 'available' ? `새 버전 ${r.latest} 이 있습니다` : '최신 버전입니다')).catch(() => {})
+  if (a === 'update') {
+    const r = await post('/api/app/update').catch(() => null)
+    if (!r) return
+    toast(r.upToDate ? `이미 최신 버전(${r.version})입니다` : `새 버전 ${r.version} 을 받아 깝니다 — 끝나면 앱이 다시 켜집니다`, 4000)
+    return
+  }
+  if (a === 'restart' && confirm('사이니지 앱을 다시 시작할까요? (10초쯤 화면이 꺼졌다 켜집니다)')) return post('/api/restart').then(() => toast('다시 시작합니다…'))
+  if (a === 'quit' && confirm('사이니지 앱을 끌까요?\n두 모니터 화면이 꺼집니다. 다시 켜려면 바탕화면 「ACSCENT 사이니지」를 누르세요.')) return post('/api/app/quit').then(() => toast('앱을 끕니다…'))
+})
 $('#tab-set').addEventListener('click', (e) => {
   const b = e.target.closest('[data-x]')
   if (!b) return
@@ -758,7 +853,6 @@ $('#tab-set').addEventListener('click', (e) => {
   if (x === 'logout') T.logout()
   if (x === 'newCode' && confirm('원격 코드를 새로 만들까요? 지금 원격으로 들어와 있는 사람은 새 코드로 다시 들어와야 합니다.')) post('/api/remote', { newCode: true }).then(() => toast('새 코드를 만들었습니다'))
   if (x === 'remoteOn') post('/api/remote', { on: !(S.info.remote && S.info.remote.on) })
-  if (x === 'restart' && confirm('사이니지 앱을 다시 시작할까요? (10초쯤 화면이 꺼졌다 켜집니다)')) post('/api/restart').then(() => toast('다시 시작합니다…'))
 })
 
 connect()

@@ -124,6 +124,7 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
     urls: lanAddresses().map((ip) => `http://${ip}:${port}`),
     inboxDir,
     remote: { on: st.remoteOn, code: st.remoteCode, page: hooks.remotePage || '', ...remoteStatus },
+    update: hooks.updateStatus ? hooks.updateStatus() : null,
   })
   const publicState = () => ({ media: st.media, screens: st.screens })
   const send = (res, msg) => res.write(`data: ${JSON.stringify(msg)}\n\n`)
@@ -383,6 +384,22 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
       broadcast({ type: 'status', status })
       return json(res, 200, { ok: true })
     }
+    if (p === '/api/admin/open') {
+      // 사이니지 화면 오른쪽 아래를 2초 누르고 번호를 넣으면 그 모니터에 관리자 창 — 화면은 이 PC 안에서만 부른다
+      if (!isLocal(req)) return json(res, 403, { error: 'screen only' })
+      if (Date.now() < failures.until) return json(res, 429, { error: '잠시 뒤에 다시 넣어 주세요' })
+      if (String(body.pin || '') !== st.pin) {
+        failures.n++
+        if (failures.n >= 5) {
+          failures.n = 0
+          failures.until = Date.now() + 30e3
+        }
+        return json(res, 401, { error: '번호가 맞지 않습니다' })
+      }
+      failures.n = 0
+      hooks.openAdmin(SCREENS.includes(body.screen) ? body.screen : 'A')
+      return json(res, 200, { ok: true })
+    }
     if (p === '/api/dev/shot' && TEST && isLocal(req)) {
       const png = await hooks.devShot(String(body.target || 'A'), body)
       res.writeHead(200, { 'Content-Type': 'image/png' })
@@ -458,6 +475,23 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
     },
     '/api/restart': () => {
       setTimeout(() => hooks.restart(), 500)
+      return { ok: true }
+    },
+    // ── 앱(관리자 창 · 제어판 「앱」 탭)
+    '/api/app/check': () => hooks.update.check(), // 새 버전이 있는지만
+    '/api/app/update': () => hooks.update.install(), // 있으면 받아 깔고 다시 켬
+    '/api/app/place': () => {
+      hooks.onScreens()
+      return { ok: true }
+    },
+    '/api/app/admin-close': (_body, ctx) => {
+      if (ctx.local && !ctx.remote) hooks.closeAdmin()
+      return { ok: true }
+    },
+    '/api/app/quit': (_body, ctx) => {
+      // 끄면 휴대폰 · 원격으로는 다시 켤 수 없다 → 사이니지 PC 안에서만
+      if (!ctx.local || ctx.remote) throw bad(403, '앱 끄기는 사이니지 PC 에서만 합니다(화면 오른쪽 아래 2초 → 관리자 창)')
+      setTimeout(() => hooks.quit(), 400)
       return { ok: true }
     },
   }
@@ -536,6 +570,7 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
       for (const id of SCREENS) broadcast({ type: 'cmd', screen: id, cmd: 'identify', arg: null })
     },
     saveNow: store.saveNow,
+    pushInfo: () => broadcast({ type: 'info', info: info() }),
   }
 }
 

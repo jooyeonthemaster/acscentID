@@ -2,7 +2,7 @@
 //   node tools/signage-app/build.mjs   →  tools/signage-app/release/ACSCENT-Signage-Setup.cmd
 //   --out <폴더>                        →  그 폴더에도 복사(예: B2B 공유 폴더)
 //
-// 사이트 빌드는 필요 없다 — 앱 코드(main.js · server.js · web/)만 묶는다. main.js 는 esbuild 로 한 파일로(qrcode 포함).
+// 사이트 빌드는 필요 없다 — 앱 코드(main.js · server.js · web/)만 묶는다(stage-app.mjs). 업데이트 묶음은 publish.mjs.
 // .cmd 앞부분이 PowerShell 부분(installer-template.ps1)만 읽어 돌리고, 뒤의 묶음(zip, base64)은 스크립트가 바이트 자리로 직접 읽는다.
 // Electron 런타임은 묶지 않는다 — 설치 파일 옆 electron-v35.7.5-win32-x64.zip, 이미 깔린 우리 앱, 인터넷 순으로 찾는다.
 import crypto from 'node:crypto'
@@ -11,36 +11,16 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { readEnv, REMOTE_PAGE } from './env.mjs'
+import { stageApp } from './stage-app.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const repo = path.resolve(here, '../..')
 const release = path.join(here, 'release')
 const ELECTRON_VERSION = '35.7.5'
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined }
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: 'inherit', ...opts })
 
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'acscent-signage-'))
-const app = path.join(stage, 'app')
-fs.mkdirSync(app)
-// 한 파일로 — electron 만 밖
-run(path.join(repo, 'node_modules/.bin/esbuild'), [
-  path.join(here, 'app/main.js'), '--bundle', '--platform=node', '--target=node20', '--format=cjs',
-  '--external:electron', `--outfile=${path.join(app, 'main.js')}`, '--log-level=warning',
-])
-for (const f of ['package.json', 'signage.ico']) fs.copyFileSync(path.join(here, 'app', f), path.join(app, f))
-fs.cpSync(path.join(here, 'app/web'), path.join(app, 'web'), { recursive: true })
-// 다른 와이파이에서 다루기 — 공개 키(anon)와 원격 페이지 주소만. 서비스 키는 넣지 않는다
-{
-  const env = readEnv()
-  fs.writeFileSync(path.join(app, 'remote-config.json'), JSON.stringify({ url: env.url, anon: env.anon, page: REMOTE_PAGE }, null, 1))
-}
-const version = JSON.parse(fs.readFileSync(path.join(app, 'package.json'), 'utf8')).version
-for (const must of ['main.js', 'web/control.html', 'web/player.html', 'web/thumb.html']) {
-  if (!fs.existsSync(path.join(app, must))) throw new Error('묶음에 빠졌습니다: ' + must)
-}
-const bundled = fs.readFileSync(path.join(app, 'main.js'), 'utf8')
-if (/require\(["']\.\/server["']\)|require\(["']qrcode/.test(bundled)) throw new Error('main.js 가 한 파일로 묶이지 않았습니다')
+const version = stageApp(path.join(stage, 'app'))
 
 const zip = path.join(stage, 'signage.zip')
 run('zip', ['-r', '-q', '-X', zip, 'app'], { cwd: stage })

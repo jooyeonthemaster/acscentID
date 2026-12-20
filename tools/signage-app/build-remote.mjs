@@ -1,6 +1,7 @@
 // 사이니지 원격 페이지 만들기 · 올리기 (2026-12-20)
 //   node tools/signage-app/build-remote.mjs            →  tools/signage-app/remote-web/dist (정적 페이지 + /api/relay 함수)
 //   node tools/signage-app/build-remote.mjs --deploy   →  위 폴더를 Vercel 프로젝트 acscent-signage 로 운영 배포
+//   remote-web/update(publish.mjs 가 만든 앱 업데이트 묶음)도 /update 로 같이 올라간다
 //
 // 화면은 사이니지 앱의 제어판(app/web/control.html)을 그대로 쓰고, window.SG_REMOTE 만 넣어 실시간 채널로 오가게 한다.
 // 공개 키(anon)만 페이지에 들어간다. 서비스 키는 Vercel 환경 변수 SUPABASE_SERVICE_ROLE_KEY(relay 함수)에만.
@@ -32,6 +33,9 @@ if (html.split('<script>').length !== 2) throw new Error('control.html 의 <scri
 html = html.replace('<script>', inject).replace('<title>ACSCENT 사이니지 제어</title>', '<title>ACSCENT 사이니지 원격</title>')
 fs.writeFileSync(path.join(dist, 'index.html'), html)
 fs.copyFileSync(path.join(here, 'remote-web/api/relay.js'), path.join(dist, 'api/relay.js'))
+// 앱 업데이트 묶음(publish.mjs 가 만든 것) — 기기가 /update/latest.json 을 본다
+if (fs.existsSync(path.join(here, 'remote-web/update/latest.json'))) fs.cpSync(path.join(here, 'remote-web/update'), path.join(dist, 'update'), { recursive: true })
+else console.log('주의: remote-web/update 가 없습니다 — 기기 업데이트가 「서버 답 404」가 됩니다(publish.mjs 먼저)')
 fs.writeFileSync(path.join(dist, 'package.json'), JSON.stringify({ name: 'acscent-signage', private: true }, null, 2))
 fs.writeFileSync(
   path.join(dist, 'vercel.json'),
