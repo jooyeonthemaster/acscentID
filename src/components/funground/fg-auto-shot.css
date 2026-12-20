@@ -7,8 +7,8 @@
   font: 800 28px/1.1 'FG Pretendard', 'Pretendard', system-ui, sans-serif; white-space: nowrap; width: max-content;
   pointer-events: none; transition: background-color .25s ease, transform .3s ease;
 }
-/* FORTUNE! · NEWS!(FgStage)는 .fg-stage p { padding: 0 } 이 이겨서 알약이 납작했다 */
-.fg-stage .fg-auto { padding: .55em 1.05em; }
+/* FORTUNE! · NEWS!(.fg-stage p) · NEXT!(.kx-root p) 의 padding: 0 이 이겨서 알약이 납작했다 */
+:is(.fg-stage, .kx-root, .ksk-root, .pg) .fg-auto { padding: .55em 1.05em; }
 .fg-auto > i { width: .62em; height: .62em; border-radius: 50%; background: #ffffff; opacity: .8; flex: none; }
 .fg-auto[data-state='ok'] { background: rgba(22, 150, 84, .94); }
 .fg-auto[data-state='ok'] > i { opacity: 1; animation: fg-auto-pulse .6s ease-in-out infinite alternate; }

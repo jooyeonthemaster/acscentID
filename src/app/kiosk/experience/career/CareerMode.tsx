@@ -29,6 +29,7 @@ import { FG_MIN_LOADING_MS } from '@/lib/funground/demo'
 import { loadVision, photoCanvas, preloadVision } from '../kx-vision'
 import { CAREERS, CAREER_INTERESTS, CAREER_QUESTIONS, CAREER_TOTAL, MBTI_TYPES, exploreCareers, mbtiLetters, type CareerAxis, type CareerInterest, type CareerResult, type FaceTrait, type MbtiType } from './data'
 import { readFace, type FaceReading } from './face'
+import { FgBackdrop } from '@/components/funground/FgBackdrop'
 import { FgCareerGrid, useFgCareerLooks, useFgLookModel } from './FgCareerLooks'
 import { CAREER_TEXT, type CareerText } from './text'
 import './career.css'
@@ -200,6 +201,9 @@ async function drawGuideCard(t: CareerText, result: CareerResult, clues: string[
   ctx.fillText(t.resultFoot, pad, H - 90)
   return canvasBlob(canvas, 'image/jpeg', 0.92)
 }
+
+/** 관상 촬영 화면의 실시간 카메라(흐린 배경용) */
+const faceVideo = () => document.querySelector<HTMLVideoElement>('[data-page="career-face"] .kx-cam video')
 
 /** 관상 계산용 사진의 긴 변 — readFace 의 점 좌표가 이 크기 기준이라 FaceScan 도 같은 크기로 그린다 */
 const FACE_EDGE = 960
@@ -491,6 +495,8 @@ export default function CareerMode() {
         <h1 className="kx-title crr-face-title">{t.faceTitle.map((line, i) => <span key={i}>{line}</span>)}</h1>
         <p className="kx-desc">{t.faceSub}</p>
         <div className="kx-cam-slot">
+          {/* 펀그라운드 노트북판 — 3:4 칸 둘레 검정 띠 대신 같은 장면을 흐리게(2026-12-20) */}
+          {fgTheme && pc && <FgBackdrop src={shot} live={faceVideo} />}
           {shot
             ? <FaceScan photo={shot} reading={reading} />
             : (

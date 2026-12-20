@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { isFungroundSite } from '@/lib/funground/demo'
+import { FgBackdrop } from '@/components/funground/FgBackdrop'
 import { programUiText } from '@/lib/kiosk/program-ui-i18n'
 import {
   ArrowRight, Camera, CameraOff, Check, CircleAlert, Glasses, Lock, Pencil, RefreshCw, RotateCcw,
@@ -204,7 +205,8 @@ export function ColorCaptureStep({
   t, ui, titles, photo, photoSource, videoRef, frameRef, frameSize, onPhotoLoad, countdown, camError, inShell, onFile, noFacePhoto, qrState, qrDataUrl, qrCode, qrUnreachable, onRetake, onStart, onUseCamera, onUseQr, onRegenQr, onBackFromQr, onPrev, onShoot, autoHint,
 }: ColorCaptureProps) {
   // 펀그라운드(한국어) — 6종 같은 단추 이름 · 해요체 · 터치 체험기라 파일 고르기 없음(2026-12-08 UX 점검 #7 · #11 · #22)
-  const fgKo = useSyncExternalStore(noSubscribe, isFungroundSite, () => false) && ui.color.confirmCheck === programUiText('ko').color.confirmCheck
+  const fgSite = useSyncExternalStore(noSubscribe, isFungroundSite, () => false)
+  const fgKo = fgSite && ui.color.confirmCheck === programUiText('ko').color.confirmCheck
   const c = fgKo ? { ...ui.color, retake: '다시 찍기', start: '이 사진으로', camOff: '카메라를 찾지 못했어요.', camChecking: '연결을 확인하고 있어요.' } : ui.color
   // 진단용 얼굴 사진을 만드는 엔진을 사진 찍는 동안 깨워 둔다(파일을 받아 둔 기기에서만 — 망을 쓰지 않는다)
   useEffect(() => warmGarmentEngine(), [])
@@ -258,6 +260,8 @@ export function ColorCaptureStep({
         <h1 className="pg-title">{titles.confirm}</h1>
         <p className="pg-desc">{c.confirmDesc}</p>
         <div className="ksk-cam-slot pg-cam-slot" ref={frameRef}>
+          {/* 펀그라운드 — 3:4 칸 둘레 검정 띠 대신 같은 사진을 흐리게(2026-12-20) */}
+          {fgSite && <FgBackdrop src={photo} />}
           <div className="ksk-cam pg-cam" style={frameSize ?? undefined} data-fit={photoSource !== 'camera' ? 'contain' : undefined}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={photo} alt={t.selectedPhotoAlt} onLoad={onPhotoLoad} />
@@ -280,6 +284,7 @@ export function ColorCaptureStep({
       <h1 className="pg-title">{titles.capture}</h1>
       <p className="pg-desc">{c.captureDesc}</p>
       <div className="ksk-cam-slot pg-cam-slot" ref={frameRef}>
+        {fgSite && !camError && <FgBackdrop live={() => videoRef.current} />}
         <div className="ksk-cam pg-cam" style={frameSize ?? undefined} data-error={camError || undefined}>
           {/* 카메라는 늘 붙여 둔다 — 얼굴 못 찾음 사진을 덮어 보여 주는 동안에도 다음 촬영이 바로 되게 */}
           <video ref={videoRef} playsInline muted />

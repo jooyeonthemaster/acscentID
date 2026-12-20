@@ -22,6 +22,8 @@
   /* DREAM! (부스) — 「완료 · 처음으로」는 아래에서 따로 */
   .pg[data-site='funground'] .pgf-btn:not(.pgf-btn--ghost),
   .pg[data-site='funground']:not([data-cheese]) :is(.pg-btn--shoot, .pg-btn--accent:not(.pg-btn--wide)),
+  /* DREAM! 「다시 만들기」(생성 실패) · 「다시 연결하기」(카메라 끊김) — 세로로 쌓인 단추 중 주 단추 */
+  .pg[data-site='funground']:not([data-cheese]) .pg-stack > .pg-btn--accent,
   .pg[data-site='funground']:not([data-cheese]):not(:has(.pg-print .pg-btn:not(:disabled))) .pg-save > .pg-btn--accent.pg-btn--wide,
   /* CHEESE! (부스) */
   .pg[data-cheese][data-site='funground'] .ch-go

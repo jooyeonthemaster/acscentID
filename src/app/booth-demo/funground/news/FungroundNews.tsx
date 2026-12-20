@@ -26,6 +26,7 @@ import { useFgVideoOn } from '@/components/funground/FgVideo'
 import { FgStage, useFgHome, type FgStep } from '@/components/funground/FgStage'
 import { useCamera } from '@/app/booth/programs/use-camera'
 import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { FgBackdrop } from '@/components/funground/FgBackdrop'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { cutoutWebcamPerson, warmupWebcamCutout } from '@/lib/funground/cutout'
 import { loadArtImage } from '@/lib/funground/theme-photo'
@@ -482,8 +483,10 @@ export function FungroundNews() {
   }
 
   /** 촬영 · 확인 · 만드는 중 — 왼쪽 16:9 뷰파인더(찍히는 만큼만 보인다) */
-  const viewfinder = (inner: ReactNode, tag: string | null) => (
+  const viewfinder = (inner: ReactNode, tag: string | null, backdrop?: ReactNode) => (
     <div className="fge-cam fnw-cam">
+      {/* 16:9 칸 위아래 검정 띠 대신 같은 장면을 흐리게(2026-12-20) */}
+      {backdrop}
       <div className="fnw-frame">{tag && <span className="fge-camtag">{tag}</span>}{inner}</div>
     </div>
   )
@@ -528,6 +531,7 @@ export function FungroundNews() {
               {flash && <div className="fnw-flash" />}
             </>,
             '밝은 곳에서 정면으로',
+            camState !== 'error' && <FgBackdrop live={() => (camSource === 'dslr' ? liveRef.current : videoRef.current)} />,
           )}
           <div className="fge-panel fnw-panel">
             <span className="fge-steplabel">02 / 촬영</span>
@@ -550,7 +554,7 @@ export function FungroundNews() {
 
       {step === 'review' && shot && (
         <section className="fnw-shotgrid">
-          {viewfinder(<img src={shot.url} alt="방금 찍은 사진" className="fnw-feed" />, null)}
+          {viewfinder(<img src={shot.url} alt="방금 찍은 사진" className="fnw-feed" />, null, <FgBackdrop src={shot.url} />)}
           <div className="fge-panel fnw-panel">
             <span className="fge-steplabel">02 / 확인</span>
             <h2 className="fge-head">이 사진을 <u>1면에</u><br />실을까요?</h2>
@@ -578,7 +582,7 @@ export function FungroundNews() {
 
       {step === 'making' && (
         <section className="fnw-shotgrid" aria-live="polite">
-          {viewfinder(<>{shot && <img src={shot.url} alt="" className="fnw-feed fnw-feed--dim" />}</>, null)}
+          {viewfinder(<>{shot && <img src={shot.url} alt="" className="fnw-feed fnw-feed--dim" />}</>, null, shot && <FgBackdrop src={shot.url} />)}
           <div className="fge-panel fnw-panel fnw-making">
             <span className="fge-steplabel">02 / 신문 만들기</span>
             <h2 className="fge-head">{year}년 신문을<br /><u>찍는 중</u></h2>

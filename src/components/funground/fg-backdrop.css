@@ -1,0 +1,28 @@
+/* 별내 카메라 칸 뒤 흐린 배경(FgBackdrop.tsx) — 검정 띠 대신 같은 장면을 흐리게. 겉 틀이 잘라 흐림이 옆 칸으로 번지지 않게 한다 */
+.fg-backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: #d9d9d9; }
+.fg-backdrop > :is(img, canvas) {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover;
+  filter: blur(26px) saturate(1.15) brightness(1.04); transform: scale(1.18);
+}
+/* 흐린 쪽은 찍히지 않는 곳 — 살짝 밝게 덮어 카메라 칸과 구분 */
+.fg-backdrop::after { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, .22); }
+
+/* NEXT! 관상 촬영 · COLOR! 촬영/확인(노트북판) — 카메라 칸 틀(slot)이 static 이라 화면 왼쪽 칸(--fgpc-left) 전체에 깐다.
+   틀에 isolation 을 주고 z -1 로 깔아 틀 배경 위 · 카메라 칸 아래에 온다 */
+html[data-site='funground'] .kx-root[data-layout='pc'] [data-page='career-face'] > .kx-cam-slot,
+html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-capture > .pg-cam-slot { isolation: isolate; }
+html[data-site='funground'] .kx-root[data-layout='pc'] [data-page='career-face'] > .kx-cam-slot > .fg-backdrop,
+html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-capture > .pg-cam-slot > .fg-backdrop { inset: 0 auto 0 0; width: var(--fgpc-left); z-index: -1; }
+/* 카메라 · 사진 칸의 검정 바탕을 걷는다(칸 밖이 흐린 배경으로 보이게) — 칸 안은 그림이 꽉 찬다 */
+html[data-site='funground'] .kx-root[data-layout='pc'] [data-page='career-face'] > .kx-cam-slot:has(> .fg-backdrop),
+html[data-site='funground'] .kx-root[data-layout='pc'] [data-page='career-face'] > .kx-cam-slot:has(> .fg-backdrop) .kx-cam,
+html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-capture > .pg-cam-slot:has(> .fg-backdrop),
+html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-capture > .pg-cam-slot:has(> .fg-backdrop) .pg-cam { background: transparent; }
+/* 칸 경계를 또렷하게 */
+html[data-site='funground'] .kx-root[data-layout='pc'] [data-page='career-face'] > .kx-cam-slot:has(> .fg-backdrop) :is(.kx-cam, .crr-scan),
+html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-capture > .pg-cam-slot:has(> .fg-backdrop) .pg-cam { box-shadow: 0 0 0 2px rgba(255, 255, 255, .9), 0 10px 40px rgba(0, 0, 0, .25); }
+
+/* NEWS! — 16:9 칸 위아래(.fnw-cam, relative · overflow hidden) */
+.fnw-cam > .fg-backdrop { z-index: 0; }
+.fnw-cam:has(> .fg-backdrop) { background: #d9d9d9; }
+.fnw-cam:has(> .fg-backdrop) > .fnw-frame { z-index: 1; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9), 0 10px 40px rgba(0, 0, 0, .25); }
