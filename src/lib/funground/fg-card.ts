@@ -243,20 +243,21 @@ export class FgCard {
     const { ctx, f } = this
     const logo = fgCardLogo()
     if (logo) {
-      // 로고 그림 — 높이 88(가로 약 400), 아래 굵은 선(136) 위에 위아래 여백을 맞춘다
-      const lh = 88
-      ctx.drawImage(logo, M, 24, Math.round((lh * logo.naturalWidth) / logo.naturalHeight), lh)
+      // 로고 그림 — 위 56(약 4.7mm): 테두리 없는 인쇄가 위를 1.5~2mm 잘라 24 에선 로고가 종이 끝에 붙었다(2026-12-21 별내 실물 — 사용자 지시 「로고 위로 3mm」).
+      // 높이 76(가로 약 345), 아래 굵은 선(146)
+      const lh = 76
+      ctx.drawImage(logo, M, 56, Math.round((lh * logo.naturalWidth) / logo.naturalHeight), lh)
     } else {
       this.font(400, 56, f.display)
       this.fill(FG_INK)
-      ctx.fillText('FUN GROUND', M, 52)
+      ctx.fillText('FUN GROUND', M, 66)
     }
     this.font(700, 28)
     this.fill(FG_SOFT)
     ctx.textAlign = 'right'
-    ctx.fillText(`별내 · ${fgCardDate(date)}`, W - M, 70)
+    ctx.fillText(`별내 · ${fgCardDate(date)}`, W - M, 80)
     ctx.textAlign = 'left'
-    this.rule(M, 136, W - M * 2, 2)
+    this.rule(M, 146, W - M * 2, 2)
 
     const bandW = this.label(label, M, 168, 34)
     this.rule(M + bandW + 24, 168 + 27, W - M * 2 - bandW - 24)
