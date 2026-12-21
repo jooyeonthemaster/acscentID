@@ -55,7 +55,10 @@ export function BoothScreen() {
   // 영업용 데모(?demo=1)는 주소의 모드로 — 기기 설정(화면 디자인·운영 모드)을 따르지 않는다.
   // 프로그램 모드면 프로그램 화면, 아니면 매장과 같은 맥 화면
   const query = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
-  if (query?.get('app') === 'jimff-desk') return query.get('screen') === 'staff' ? <JimffDeskStaff /> : <JimffDeskGuest />
+  if (query?.get('app') === 'jimff-desk') {
+    const demo = query.has(BOOTH_DEMO_PARAM)
+    return query.get('screen') === 'staff' ? <JimffDeskStaff demo={demo} /> : <JimffDeskGuest demo={demo} />
+  }
   if (query?.get('screen') === 'touch') return <JimffTouch demo={query.has(BOOTH_DEMO_PARAM)} />
   // 짐플렉스 전용 앱(tools/booth-app/build-jimff.mjs) — 운영 모드와 상관없이 늘 짐플렉스 무대 화면
   if (query?.get('app') === 'jimff') return <><Jimff demo={false} own /><JimffAppAdmin pin={() => readJimffSettings().operatorPin} label="포토부스 · 무대 화면" /></>

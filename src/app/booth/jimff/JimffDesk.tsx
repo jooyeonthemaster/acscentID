@@ -10,7 +10,7 @@ import { ArrowLeftRight, Ban, Check, Expand, Eye, Gamepad2, House, Monitor, Powe
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { PROGRAM_INFO, type JimffProgram } from '@/lib/booth/jimff/link'
 import {
-  DESK_PIN, DeskError, deskFileData, deskFileUrl, deskList, findBoothByCode, openDeskChannel, readDeskBooth, writeDeskBooth,
+  DEMO_BOOTH, DESK_PIN, DeskError, deskFileData, deskFileUrl, deskList, findBoothByCode, openDeskChannel, readDeskBooth, writeDeskBooth,
   type DeskBooth, type DeskItem, type DeskListing, type DeskMessage, type GuestView,
 } from '@/lib/booth/jimff/desk'
 import { makeScreenQr } from '../programs/save'
@@ -90,7 +90,7 @@ function readPrinted(): Record<string, number> {
 
 type PrintState = { id: string; copies: number; state: 'sending' | 'sent' | 'preview' | 'failed'; error?: string } | null
 
-export function JimffDeskStaff() {
+export function JimffDeskStaff({ demo = false }: { demo?: boolean }) {
   const scale = useFit()
   /** 터치 모니터 한 대로 쓰는 데스크(2026-12-18 사용자) — 손님 화면 없이, 번호를 넣으면 이 화면에 크게(앱은 solo=1 을 붙여 연다) */
   const [solo] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('solo'))
@@ -122,7 +122,7 @@ export function JimffDeskStaff() {
   const [approve, setApprove] = useState(true)
   const [declined, setDeclined] = useState<Record<string, number>>({})
   // 통합 관리자(jimfflex.vercel.app/admin) — 오늘 결과 · 인화 기다리는 수 · 부스와 이어졌나
-  useOps('desk', true, () => ({ items: items.length, waiting: queue.length, linked: Boolean(booth) }), () => ({ ok: false, note: '데스크가 모르는 명령' }))
+  useOps('desk', !demo, () => ({ items: items.length, waiting: queue.length, linked: Boolean(booth) }), () => ({ ok: false, note: '데스크가 모르는 명령' }))
   const autoTried = useRef(new Set<string>())
   /** 방금 프린터로 보낸 사진(잠깐 다시 못 누름) · 화면 한 대에서 잠깐 또렷하게 보이는 사진 */
   const [cool, setCool] = useState<string | null>(null)
@@ -138,13 +138,15 @@ export function JimffDeskStaff() {
   const day = pickedDay ?? boothToday
 
   useEffect(() => {
-    const saved = readDeskBooth()
+    // 데모는 저장한 부스 · 인화 기록을 쓰지 않는다(이 브라우저가 실제 데스크여도 섞이지 않게)
+    const saved = demo ? DEMO_BOOTH : readDeskBooth()
     setBooth(saved)
     setSetup(!saved)
+    if (demo) return
     setPrinted(readPrinted())
     try { setAutoPrint(localStorage.getItem(AUTO_PRINT_KEY) !== 'off'); setApprove(localStorage.getItem(APPROVE_KEY) !== 'off') } catch { /* */ }
     setDeclined(readDeclined())
-  }, [])
+  }, [demo])
 
   // 손님 창에 지금 보일 것. 대기 화면에는 다른 손님 사진을 돌리지 않는다(점검 「결정 3」 — 동의 문구에 공개 이야기가 없다)
   const sendView = useCallback((view: GuestView) => {
@@ -344,7 +346,7 @@ export function JimffDeskStaff() {
     if (m === 'off' && pending.length > 0 && !window.confirm(`승인 기다리는 ${pending.length}장이 이 화면에서 사라져요(사진은 목록에 남아요). 받지 않음으로 바꿀까요?`)) return
     const auto = m !== 'off', appr = m === 'off' ? approve : m === 'approve'
     setAutoPrint(auto); setApprove(appr)
-    try { localStorage.setItem(AUTO_PRINT_KEY, auto ? 'on' : 'off'); localStorage.setItem(APPROVE_KEY, appr ? 'on' : 'off') } catch { /* */ }
+    if (!demo) try { localStorage.setItem(AUTO_PRINT_KEY, auto ? 'on' : 'off'); localStorage.setItem(APPROVE_KEY, appr ? 'on' : 'off') } catch { /* */ }
   }
   useEffect(() => {
     if (!nextAuto) return
@@ -357,8 +359,8 @@ export function JimffDeskStaff() {
     <div className="jc jd jd-staff" data-solo={solo || undefined} style={{ '--jc-scale': scale } as CSSProperties}>
       <div className="jd-stage">
         <header className="jd-top">
-          <h1>JIMFFLEX <em>DESK</em></h1>
-          <button type="button" className="jd-link" data-state={error ? 'bad' : booth ? 'ok' : 'none'} onClick={() => setSetup(true)}>
+          <h1>JIMFFLEX <em>DESK</em>{demo && <small className="jd-demo-tag">DEMO</small>}</h1>
+          <button type="button" className="jd-link" data-state={error ? 'bad' : booth ? 'ok' : 'none'} onClick={() => { if (!demo) setSetup(true) }}>
             {booth && !error ? <Wifi aria-hidden="true" /> : <WifiOff aria-hidden="true" />}
             {!booth ? '부스 연결 안 됨' : error ? (error.kind === 'code' ? '부스 번호가 달라요' : error.kind === 'lock' ? '번호 잠김 · 1분 뒤' : '부스를 다시 찾는 중') : `부스 연결됨 · ${boothName || booth.name || booth.origin.replace('http://', '')}`}
           </button>
@@ -373,7 +375,7 @@ export function JimffDeskStaff() {
             </button>
             <button type="button" role="radio" aria-checked={mode === 'off'} data-on={mode === 'off' || undefined} onClick={() => setMode('off')} title="이 데스크에 프린터가 없을 때 — 부스가 맡긴 인화를 받지 않아요">받지 않음</button>
           </div>
-          <button type="button" className="jd-btn" onClick={() => setRemote(true)} disabled={!booth}><Gamepad2 aria-hidden="true" />부스 원격</button>
+          {!demo && <button type="button" className="jd-btn" onClick={() => setRemote(true)} disabled={!booth}><Gamepad2 aria-hidden="true" />부스 원격</button>}
           {!solo && shell?.swapScreens && <button type="button" className="jd-btn" onClick={() => void shell.swapScreens?.()}><ArrowLeftRight aria-hidden="true" />두 화면 바꾸기</button>}
           {!solo && <button type="button" className="jd-btn" onClick={clearGuest} disabled={!shown}><House aria-hidden="true" />손님 화면 대기로</button>}
           {shell && <button type="button" className="jd-btn jd-btn--quiet" onClick={() => { if (window.confirm('데스크 앱을 끌까요?')) void shell.quit() }}><Power aria-hidden="true" />끄기</button>}
@@ -528,7 +530,7 @@ export function JimffDeskStaff() {
           </div>
         )}
         {remote && booth && <JimffRemote booth={booth} onClose={() => setRemote(false)} />}
-        <JimffAppAdmin pin={() => DESK_PIN} label="데스크" />
+        {!demo && <JimffAppAdmin pin={() => DESK_PIN} label="데스크" />}
         {setup && <BoothSetup current={booth} note={setupNote} onClose={booth && !setupNote ? () => setSetup(false) : undefined} onDone={(b) => { writeDeskBooth(b); setBooth(b); setItems([]); setError(null); setSetupNote(null); setSetup(false) }} />}
       </div>
     </div>
@@ -602,7 +604,7 @@ function BoothSetup({ current, note, onClose, onDone }: { current: DeskBooth | n
 
 const GUEST_BURSTS: Burst[] = [['a', 300, 230, 220, 0], ['b', 1640, 240, 190, 1.6], ['d', 230, 980, 90, 2.4], ['c', 1700, 970, 100, 3.2]]
 
-export function JimffDeskGuest() {
+export function JimffDeskGuest({ demo = false }: { demo?: boolean }) {
   const scale = useFit()
   const [view, setView] = useState<GuestView>({ t: 'idle' })
   const [recent, setRecent] = useState<string[]>([])
@@ -671,7 +673,7 @@ export function JimffDeskGuest() {
         )}
         </div>
       </div>
-      <JimffAppAdmin pin={() => DESK_PIN} label="데스크 · 손님 화면" />
+      {!demo && <JimffAppAdmin pin={() => DESK_PIN} label="데스크 · 손님 화면" />}
     </div>
   )
 }

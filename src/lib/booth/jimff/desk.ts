@@ -110,6 +110,7 @@ export interface DeskListing {
 
 /** 데스크 — 그날 목록(새것부터). day 를 안 주면 부스 PC 의 오늘 */
 export async function deskList(booth: DeskBooth, day?: string): Promise<DeskListing> {
+  if (isDemoBooth(booth)) return demoListing(day)
   let res: Response
   try {
     res = await fetch(`${booth.origin}/gallery/list?code=${encodeURIComponent(booth.code)}${day ? `&day=${day}` : ''}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
@@ -167,7 +168,38 @@ export async function findBoothByCode(code: string): Promise<DeskBooth & { name:
       : new DeskError('부스를 찾지 못했어요. 부스 앱이 켜져 있는지, 두 PC 가 같은 와이파이에 있는지(무선 격리가 꺼져 있는지) 확인해 주세요.', 'net')
 }
 
-export const deskFileUrl = (booth: DeskBooth, id: string, kind: 'file' | 'thumb' = 'file') => `${booth.origin}/gallery/${kind}/${encodeURIComponent(id)}?code=${encodeURIComponent(booth.code)}`
+// ── 미리보기 데모(2026-12-21 사용자 「미리보기 용도로 데스크 링크」) — /booth?app=jimff-desk&demo=1 (직원 화면은 &screen=staff 더).
+// 부스 PC 없이 예시 결과(가상 인물 썸네일)로 목록 · 크게 보기 · 인화 승인을 눌러 본다. 인화는 브라우저라 미리보기 창만.
+export const DEMO_BOOTH: DeskBooth = { origin: 'demo:', code: '0000', name: '데모 부스' }
+export const isDemoBooth = (b: DeskBooth | null | undefined) => b?.origin === DEMO_BOOTH.origin
+const DEMO_ART = '/assets/booth-programs/jimff/thumbs/'
+const DEMO_NAME: Record<JimffProgram, string> = { photo: '레드카펫 사진', saju: '사주', face: '관상' }
+/** [그림, 프로그램, 몇 분 전] — 새것부터. 맨 앞 둘은 부스가 맡긴 인화(승인 기다림) */
+const DEMO_TODAY: [string, JimffProgram, number][] = [
+  ['group', 'photo', 1], ['solo', 'photo', 12], ['star', 'photo', 19], ['saju', 'saju', 27], ['group', 'photo', 34],
+  ['face', 'face', 41], ['solo', 'photo', 55], ['star', 'photo', 68], ['group', 'photo', 83],
+]
+const DEMO_YESTERDAY: [string, JimffProgram, number][] = [['solo', 'photo', 0], ['group', 'photo', 30], ['saju', 'saju', 60], ['face', 'face', 90]]
+const demoArtOf = (id: string) => id.split('-').pop() ?? 'solo'
+function demoListing(day?: string): DeskListing {
+  const now = Date.now()
+  const today = new Date(now).toLocaleDateString('sv-SE')
+  const yesterday = new Date(now - 86_400_000).toLocaleDateString('sv-SE')
+  const abs = (art: string) => (typeof window === 'undefined' ? '' : window.location.origin) + DEMO_ART + art + '.webp'
+  const make = (d: string, set: [string, JimffProgram, number][], base: number): DeskItem[] =>
+    set.map(([art, program, ago], i) => ({
+      id: `demo-${d}-${set.length - i}-${art}`, no: set.length - i, day: d, program, label: DEMO_NAME[program],
+      at: base - ago * 60_000, url: abs(art),
+    }))
+  const todayItems = make(today, DEMO_TODAY, now)
+  const yItems = make(yesterday, DEMO_YESTERDAY, now - 86_400_000)
+  const want = day ?? today
+  const queue = todayItems.slice(0, 2).map((q, i) => ({ ...q, ask: i === 0 ? 2 : 1 }))
+  const items = want === yesterday ? yItems : want === today ? todayItems : []
+  return { items, total: items.length, name: DEMO_BOOTH.name ?? '', now, today, day: want, days: [{ day: today, count: todayItems.length }, { day: yesterday, count: yItems.length }], queue }
+}
+
+export const deskFileUrl = (booth: DeskBooth, id: string, kind: 'file' | 'thumb' = 'file') => isDemoBooth(booth) ? `${DEMO_ART}${demoArtOf(id)}.webp` : `${booth.origin}/gallery/${kind}/${encodeURIComponent(id)}?code=${encodeURIComponent(booth.code)}`
 
 /** 목록용 작은 그림 — 긴 변 size px. 원판(1800px)을 수십 장 띄우면 데스크 화면이 무거워진다 */
 function shrinkJpeg(src: string, size: number): Promise<string> {

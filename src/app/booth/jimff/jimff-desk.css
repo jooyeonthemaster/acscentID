@@ -11,6 +11,7 @@
 .jd-top { position: absolute; left: 40px; right: 40px; top: 24px; height: 76px; display: flex; align-items: center; gap: 16px; }
 .jd-top h1 { margin-right: 20px; font-family: var(--jc-display); font-size: 40px; letter-spacing: 0.02em; }
 .jd-top h1 em { font-style: normal; color: var(--jc-gold); }
+.jd-top h1 .jd-demo-tag { margin-left: 12px; padding: 3px 10px; border: 1px solid var(--jc-gold); border-radius: 6px; font-family: inherit; font-size: 16px; letter-spacing: 0.12em; color: var(--jc-gold); vertical-align: middle; }
 .jd-top-gap { flex: 1; }
 .jd-link { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 22px; border-radius: 28px; background: rgba(0, 0, 0, 0.28); font-size: 24px; }
 .jd-link i { width: 14px; height: 14px; border-radius: 50%; background: #8a8a8a; }
