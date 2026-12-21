@@ -72,7 +72,7 @@ export function AdminPin({ title, pin, onClose, onOk }: { title: string; pin: ()
   const [digits, setDigits] = useState('')
   const [wrong, setWrong] = useState(0)
   const [touched, setTouched] = useState(0)
-  const lockLeft = usePinLock()
+  const [lockLeft, lockRefresh] = usePinLock()
   // onClose 는 부모가 그릴 때마다 새로 온다 — ref 로(30초가 처음부터 다시 세지 않게)
   const closeRef = useRef(onClose)
   useEffect(() => { closeRef.current = onClose }, [onClose])
@@ -90,7 +90,7 @@ export function AdminPin({ title, pin, onClose, onOk }: { title: string; pin: ()
     if (next.length < 4) return
     if (next === pin()) { pinRight(); onOk(); return }
     // 세 번 틀리면 1분 막는다(5차 점검 O-2 — 예전엔 창만 닫혀 바로 다시 넣을 수 있었다)
-    pinWrong()
+    if (pinWrong()) lockRefresh()
     setWrong((n) => n + 1)
     window.setTimeout(() => setDigits(''), 350)
   }
@@ -109,14 +109,14 @@ export function AdminPin({ title, pin, onClose, onOk }: { title: string; pin: ()
   )
 }
 
-/** 직원 번호 잠금 남은 시간 — 막혀 있는 동안 1초마다 다시 그린다 */
-export function usePinLock(): number {
+/** 직원 번호 잠금 남은 시간 — 1초마다 다시 그린다. refresh: 방금 잠갔을 때 바로 다시 읽기(「번호가 달라요」가 1초 남지 않게) */
+export function usePinLock(): [number, () => void] {
   const [left, setLeft] = useState(() => (typeof window === 'undefined' ? 0 : pinLockLeft()))
   useEffect(() => {
     const timer = window.setInterval(() => setLeft(pinLockLeft()), 1000)
     return () => window.clearInterval(timer)
   }, [])
-  return left
+  return [left, () => setLeft(pinLockLeft())]
 }
 
 /** 업데이트 상태 · 동작 — 앱 관리 창과 운영자 화면이 같이 쓴다. 설치한 앱이 아니면 jimff 가 null */

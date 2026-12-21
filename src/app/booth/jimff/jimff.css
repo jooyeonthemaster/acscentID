@@ -615,7 +615,6 @@
 .jc-leave-where .jc-pick-arrows svg { width: 130px; height: 130px; }
 .jc-leave-where p { margin: 0; font-size: 56px; line-height: 1.3; color: var(--jc-ink); word-break: keep-all; }
 .jc-leave-where b { font-family: var(--jc-sign); font-weight: 400; color: var(--jc-gold); }
-.jc-leave-qr { margin-top: 40px; font-size: 40px; color: var(--jc-ink); opacity: 0.85; }
 
 /* 결과 — TICKET BOX 가 어디인지(G-4), 사진 번호 · 안내를 크게(G-5). 결과 화면은 0.64 배로 줄어 보이니 글자를 키운다 */
 .jc-take-where { margin: 6px 0 0; display: flex; align-items: center; justify-content: center; gap: 10px; font-family: var(--jc-sign); font-size: 64px; color: var(--jc-gold); text-shadow: var(--jc-3d); }
@@ -672,4 +671,3 @@
 .jc-leave .jc-leave-no > span { font-size: 52px; color: var(--jc-gold); }
 .jc-leave .jc-leave-no > small { font-size: 40px; line-height: 1.3; color: var(--jc-ink); }
 .jc-leave:has(.jc-leave-no) .jc-leave-where { margin-top: 36px; }
-.jc-leave:has(.jc-leave-no) .jc-leave-qr { margin-top: 26px; }

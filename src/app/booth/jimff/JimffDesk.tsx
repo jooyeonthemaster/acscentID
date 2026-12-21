@@ -429,7 +429,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
           </div>
           {pending.length > 0 && (
             <div className="jd-approve" role="region" aria-label="인화 승인 기다림">
-              <p className="jd-approve-head"><ShieldCheck aria-hidden="true" /><b>인화 승인 기다림 {pending.length}</b><small>손님이 번호를 말하면 확인하고 「승인 · 인화」 · 「안 뽑기」는 이 칸에서만 내려요(목록에서 다시 뽑을 수 있어요)</small></p>
+              <p className="jd-approve-head"><ShieldCheck aria-hidden="true" /><b>인화 승인 기다림 {pending.length}</b><small>손님 번호를 확인하고 승인해 주세요</small></p>
               <ul>
                 {pending.map((q) => (
                   <li key={q.id} data-sending={(print?.id === q.id && print.state === 'sending') || undefined} data-failed={(print?.id === q.id && print.state === 'failed') || undefined}>

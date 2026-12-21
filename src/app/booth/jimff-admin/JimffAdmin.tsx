@@ -88,6 +88,9 @@ function readSeen(): Record<string, OpsStatus> {
     return {}
   }
 }
+function forgetSeen(dev: string) {
+  try { const all = readSeen(); delete all[dev]; localStorage.setItem(SEEN_KEY, JSON.stringify(all)) } catch { /* */ }
+}
 function writeSeen(s: OpsStatus) {
   if (!s.app) return
   try { localStorage.setItem(SEEN_KEY, JSON.stringify({ ...readSeen(), [s.dev]: s })) } catch { /* */ }
@@ -159,7 +162,7 @@ function Console({ onOut }: { onOut: () => void }) {
       )}
 
       <main className="ja-main">
-        {tab === 'devices' && <Devices list={list} online={online} send={send} ping={() => opsRef.current?.send('ping', {})} />}
+        {tab === 'devices' && <Devices list={list} online={online} send={send} ping={() => opsRef.current?.send('ping', {})} forget={(dev) => { forgetSeen(dev); setDevices((d) => Object.fromEntries(Object.entries(d).filter(([k]) => k !== dev))) }} />}
         {tab === 'stats' && <StatsView onOut={onOut} />}
         {tab === 'results' && <Results onOut={onOut} />}
         {tab === 'signage' && <Signage />}
@@ -170,7 +173,7 @@ function Console({ onOut }: { onOut: () => void }) {
 
 type Send = (dev: string, cmd: OpsCmd, arg: unknown, label: string) => Promise<void>
 
-function Devices({ list, online, send, ping }: { list: OpsStatus[]; online: (s: OpsStatus) => boolean; send: Send; ping: () => void }) {
+function Devices({ list, online, send, ping, forget }: { list: OpsStatus[]; online: (s: OpsStatus) => boolean; send: Send; ping: () => void; forget: (dev: string) => void }) {
   const [showOff, setShowOff] = useState(false)
   // 현장 앱 기기(앱 판이 있는 것)는 꺼져도 늘 보인다 — 맨 위 빨간 카드로. 꺼진 브라우저 · 시험 화면만 「꺼진 기기도 보기」 뒤에(5차 점검 K-8)
   const gone = list.filter((s) => !online(s) && s.app)
@@ -193,13 +196,13 @@ function Devices({ list, online, send, ping }: { list: OpsStatus[]; online: (s: 
         </div>
       )}
       <div className="ja-devs">
-        {shown.map((s) => <Device key={s.dev} s={s} on={online(s)} send={send} />)}
+        {shown.map((s) => <Device key={s.dev} s={s} on={online(s)} send={send} forget={forget} />)}
       </div>
     </section>
   )
 }
 
-function Device({ s, on, send }: { s: OpsStatus; on: boolean; send: Send }) {
+function Device({ s, on, send, forget }: { s: OpsStatus; on: boolean; send: Send; forget: (dev: string) => void }) {
   const name = `${OPS_ROLE_LABEL[s.role as OpsRole] ?? s.role} · ${s.dev.split('-').pop()}`
   const ask = (cmd: OpsCmd, label: string, confirmText?: string, arg?: unknown) => {
     if (confirmText && !window.confirm(confirmText)) return
@@ -247,7 +250,9 @@ function Device({ s, on, send }: { s: OpsStatus; on: boolean; send: Send }) {
         {s.role === 'touch' && <button type="button" disabled={!on} onClick={() => ask('idle', '첫 화면으로')}>첫 화면으로</button>}
         <button type="button" disabled={!on} onClick={() => ask('reload', '새로고침', busy ? `지금 ${busy}이에요. 그래도 화면을 새로 열까요?` : '화면을 새로 열까요?')}>새로고침</button>
         {s.app && <button type="button" disabled={!on} onClick={() => ask('update', '앱 업데이트 받기')}>업데이트 받기</button>}
-        {s.app && <button type="button" disabled={!on} className="ja-warn" onClick={() => ask('restart', '앱 다시 켜기', `${busy ? `지금 ${busy}이에요. ` : ''}앱을 다시 켤까요? 받아 둔 새 판이 있으면 그것으로 켜져요.`)}>앱 다시 켜기</button>}
+        {s.app && <button type="button" disabled={!on} className="ja-warn" onClick={() => ask('restart', '앱 다시 켜기', `${busy ? `지금 ${busy}이에요. 손님이 끝나면 ` : ''}앱을 다시 켤까요? 받아 둔 새 판이 있으면 그것으로 켜져요.`)}>앱 다시 켜기</button>}
+        {/* 다시 설치 · 시험 PC 로 기기 id 가 바뀌면 옛 카드가 남는다 — 꺼진 것만 목록에서 뺄 수 있다 */}
+        {!on && <button type="button" onClick={() => { if (window.confirm('이 기기를 목록에서 뺄까요? 다시 켜지면 다시 나타나요.')) forget(s.dev) }}>목록에서 빼기</button>}
       </div>
       {s.role === 'stage' && s.settings && <StageSettings s={s} on={on} ask={ask} />}
     </article>
@@ -427,7 +432,7 @@ function Signage() {
           <a className="ja-ghost" href={src} target="_blank" rel="noreferrer">새 창으로</a>
         </form>
       </div>
-      <p className="ja-dim ja-small">원격 코드(8자리, 하이픈은 빼도 돼요)는 사이니지 PC 제어판 「설정」 탭에 있어요. 키보드가 없으면 사이니지 화면 오른쪽 아래를 2초 누르고 번호를 넣어 관리자 창을 연 뒤 「설정」 탭 「원격 코드 · QR 보기(10초)」로 봐요. 한 번 넣으면 이 브라우저가 기억해요.</p>
+      <p className="ja-dim ja-small">원격 코드(8자리)는 사이니지 화면 오른쪽 아래 2초 · 번호 2580 → 「설정」 탭에 있어요.</p>
       {/* 사이니지 원격 페이지는 jimfflex.vercel.app 안에서만 끼울 수 있다(사이니지 쪽 frame-ancestors) — 다른 주소로 열었으면 안내만 */}
       {window.location.host === JIMFFLEX_HOST ? <iframe key={src} src={src} title="사이니지 원격" className="ja-frame" allow="fullscreen" /> : (
         <div className="ja-empty"><p>사이니지 원격은 <a href={`https://${JIMFFLEX_HOST}/admin`}>{JIMFFLEX_HOST}/admin</a> 에서 열면 여기 바로 보여요.</p></div>

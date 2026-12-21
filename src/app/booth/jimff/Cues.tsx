@@ -11,7 +11,7 @@ import { ChevronRight, Pointer } from 'lucide-react'
 
 export function RemoteCue({ size = 220, label }: { size?: number; label?: string }) {
   return (
-    <span className="jq-remote" style={{ '--q': `${size}px` } as React.CSSProperties} role="img" aria-label={label ?? '리모컨 단추를 누르세요'}>
+    <span className="jq-remote" style={{ '--q': `${size}px` } as React.CSSProperties} role="img" aria-label={label ?? '리모컨 버튼을 누르세요'}>
       <span className="jq-remote-body">
         <i className="jq-remote-led" />
         <span className="jq-remote-btn"><i className="jq-ripple" /><i className="jq-ripple jq-ripple--late" /></span>

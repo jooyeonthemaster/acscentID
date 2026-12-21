@@ -712,7 +712,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     // 내려보내면 사진 번호를 지금 정해 둔다 — 합성이 끝나 데스크에 넣을 때 같은 번호가 붙는다(5차 점검 G-9)
     setLeaveNo(null)
     if (leave && deskOn()) void deskReserve(String(id)).then((no) => { if (no !== null && latestJobRef.current === id) setLeaveNo({ id, no }) })
-    else say('s-done')
+    if (!leave) say('s-done')
     setDraft(null)
     setReveal(null)
     /** 이 손님 화면이 아직 떠 있나 — 내려보낸 손님은 늘 아니다 */
@@ -760,13 +760,16 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
       const done = await deliver({ id, program: 'photo', label, image: sheet, url: link?.url ?? null }, run.copies, run, (no) => setDeskNo({ id, no }))
       if (link?.shotId && done !== 'preview') markProgramShot(link.shotId, { printed: true })
       setJob((j) => (j?.id === id ? { ...j, print: done } : j))
+      // 이 부스에서 뽑았어도 데스크 갤러리에는 꼭 넣는다 — 다음 팀이 먼저 끝나 이 job 이 화면에서 밀려나면 넣는 effect 가 안 돌아,
+      // 「촬영 끝」에 띄운 번호가 데스크에 없었다(5차 다시 점검)
+      if (done !== 'desk' && deskOn()) void sendDesk({ id, program: 'photo', label, image: sheet, url: link?.url ?? null })
     } catch (cause) {
       setJob((j) => (j?.id === id ? { ...j, print: 'failed', error: cause instanceof Error ? cause.message : '인화하지 못했어요.' } : j))
     }
     } finally {
       if (leave) setBgJobs((n) => Math.max(0, n - 1))
     }
-  }, [demo, deliver, deskOn])
+  }, [demo, deliver, deskOn, sendDesk])
 
   /** 사주 · 관상을 풀고 인화한다 — AI 를 부르지 않는다. 폰 저장 주소가 늦어도 인화는 바로 보낸다(인화본에 QR 이 없다) */
   const finishReading = useCallback(async (ticket: JimffTicket, run: JimffSettings) => {
@@ -1124,14 +1127,14 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
               <section className="jc-col jc-pick" aria-live="polite">
                 {/* 화살표 · 문구는 터치 화면이 있는 쪽(운영자 설정 touchSide, 4차 점검 M-2) */}
                 <Arrows side={settings.touchSide} />
-                <h2>{settings.touchSide === 'left' ? '왼쪽' : '오른쪽'} 터치스크린에서<br />체험할 프로그램을 골라 주세요</h2>
+                <h2>{settings.touchSide === 'left' ? '왼쪽' : '오른쪽'} 터치스크린에서<br />먼저 골라 주세요</h2>
                 {notice && <p>{notice}</p>}
               </section>
             )}
             {phase === 'idle' && !(touchOn && !next) && (
               <section className="jc-col jc-ready" aria-live="polite">
                 <RemoteCue size={260} />
-                <h2>리모컨 단추를 눌러 주세요</h2>
+                <h2>리모컨 버튼을 눌러 주세요</h2>
                 <p>{notice ?? <><b>{PROGRAM_INFO[next?.program ?? 'photo'].name}</b> 시작</>}</p>
               </section>
             )}
@@ -1150,7 +1153,6 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
                       : <>사진은 약 2분 뒤<br /><b>이 부스 프린터</b>에서 나와요</>}</p>
                     {settings.deskSide === 'right' && <Arrows side="right" />}
                   </div>
-                  <p className="jc-leave-qr">인화본 아래 QR 로 <b>사주</b> · <b>관상</b> 풀이를 휴대폰에서 봐요</p>
                 </section>
                 <Bar ratio={Math.max(0, 1 - (now - leaveAt) / LEAVE_MS)} />
               </>
@@ -1517,7 +1519,7 @@ function DeskNo({ no, compact = false, atDesk = false, leave = false }: { no: nu
       <div className="jc-desk-no jc-leave-no">
         <span>사진 번호</span>
         <FlapBoard className="jc-desk-no-board" rows={[String(no)]} tile={132} spin={2} red={[...String(no)].map((_, i) => i)} label={`사진 번호 ${no}`} />
-        <small>{atDesk ? <>이 번호를 말하고<br />받아 가세요</> : <>더 뽑을 때<br />이 번호를 말해 주세요</>}</small>
+        <small>{atDesk ? <>받을 때<br />이 번호를 말해 주세요</> : <>더 뽑을 때<br />이 번호를 말해 주세요</>}</small>
       </div>
     )
   }

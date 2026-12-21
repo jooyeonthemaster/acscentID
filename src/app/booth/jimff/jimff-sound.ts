@@ -35,10 +35,42 @@ let ctx: AudioContext | null = null
 const on = () => typeof window !== 'undefined' && readJimffSettings().sound
 const level = () => readJimffSettings().soundVol / 100
 
+/** 우리가 멈추는 목소리(끊김 되살리기에서 뺀다) */
+const stopping = new WeakSet<HTMLAudioElement>()
+/** 앞 말을 끊을 때 0.15초 동안 소리를 줄이고 멈춘다 — 문장 한가운데서 뚝 끊기지 않게(2026-12-22 점검) */
+function fadeStop(a: HTMLAudioElement | null, ms = 150) {
+  if (!a || a.paused || a.ended) return
+  stopping.add(a)
+  const from = a.volume, t0 = performance.now()
+  const step = () => {
+    const k = (performance.now() - t0) / ms
+    if (k >= 1) { a.pause(); return }
+    a.volume = Math.max(0, from * (1 - k))
+    window.setTimeout(step, 16)
+  }
+  step()
+}
+
+/** 소리 장치를 깨워 둔다 — HDMI TV · 모니터 스피커는 조용하면 잠들어 다음 말의 첫 음절(0.1~0.3초)을 먹는다.
+ *  들리지 않는 아주 작은 소리(약 -80dB)를 계속 흘린다(2026-12-22 점검: 목소리 대부분이 0초에 바로 말을 시작) */
+let keepAlive = false
+function keepAwake() {
+  const c = audio()
+  if (!c || keepAlive) return
+  try {
+    const osc = c.createOscillator(), g = c.createGain()
+    osc.frequency.value = 40; g.gain.value = 0.0001
+    osc.connect(g).connect(c.destination); osc.start()
+    keepAlive = true
+  } catch { /* */ }
+}
+
 /** 첫 누름에 소리 장치를 깨운다(브라우저 자동 재생 제한) — 화면이 한 번 부른다 */
 export function wakeJimffSound() {
   if (typeof window === 'undefined') return () => undefined
-  const wake = () => { if (ctx?.state === 'suspended') void ctx.resume() }
+  // 자동 재생이 되는 앱이면 바로, 아니면 첫 누름에
+  keepAwake()
+  const wake = () => { keepAwake(); if (ctx?.state === 'suspended') void ctx.resume() }
   window.addEventListener('pointerdown', wake, true)
   window.addEventListener('keydown', wake, true)
   return () => { window.removeEventListener('pointerdown', wake, true); window.removeEventListener('keydown', wake, true) }
@@ -48,13 +80,20 @@ export function wakeJimffSound() {
 export function say(id: JimffVoice) {
   if (!on()) return
   try {
-    player?.pause()
+    fadeStop(player)
     const audio = new Audio(`${VOICE_DIR}${id}.mp3`)
     audio.volume = level()
     player = audio
     speakingUntil = performance.now() + 4000
     audio.addEventListener('loadedmetadata', () => { if (player === audio && Number.isFinite(audio.duration)) speakingUntil = performance.now() + audio.duration * 1000 })
     audio.addEventListener('ended', () => { if (player === audio) speakingUntil = 0 })
+    // 우리가 멈추지 않았는데 멈췄다(브라우저 · 소리 장치 사정) — 그 자리부터 다시, 세 번까지(2026-12-22 점검: 「내려와 주세요」가 중간에 멈춤)
+    let again = 0
+    audio.addEventListener('pause', () => {
+      if (player !== audio || audio.ended || stopping.has(audio) || again >= 3) return
+      again += 1
+      void audio.play().catch(() => undefined)
+    })
     void audio.play().catch(() => { if (player === audio) speakingUntil = 0 })
   } catch { /* 소리 없음 */ }
 }
@@ -65,13 +104,14 @@ export function sayAfter(id: JimffVoice, deadline: number) {
   const tryNow = () => {
     if (player !== mine && player !== null) return // 그 사이 다른 말이 나왔다
     if (performance.now() < speakingUntil) { window.setTimeout(tryNow, Math.max(50, speakingUntil - performance.now() + 80)); return }
-    if (performance.now() + 900 < deadline) say(id)
+    // 포즈 이름(약 1.6초)이 다음 말에 잘리지 않을 만큼 남았을 때만 — 아니면 건너뛴다(화면에 포즈가 나온다, 2026-12-22 점검)
+    if (performance.now() + 1_800 < deadline) say(id)
   }
   window.setTimeout(tryNow, 300)
 }
 
 export function hush() {
-  player?.pause()
+  fadeStop(player)
   player = null
   speakingUntil = 0
 }

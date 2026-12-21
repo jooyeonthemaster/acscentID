@@ -433,7 +433,7 @@ function PinPad({ onClose, onOk }: { onClose: () => void; onOk: () => void }) {
     const t = window.setTimeout(onClose, PIN_IDLE_MS)
     return () => window.clearTimeout(t)
   }, [touched, onClose])
-  const lockLeft = usePinLock()
+  const [lockLeft, lockRefresh] = usePinLock()
   const press = (key: (typeof KEYS)[number]) => {
     setTouched((n) => n + 1)
     if (pinLockLeft()) return
@@ -444,7 +444,7 @@ function PinPad({ onClose, onOk }: { onClose: () => void; onOk: () => void }) {
     if (next.length < 4) return
     if (next === readJimffSettings().operatorPin) { pinRight(); onOk(); return }
     // 세 번 틀리면 1분 막는다(5차 점검 O-2 — 예전엔 창만 닫혀 바로 다시 넣을 수 있었다)
-    pinWrong()
+    if (pinWrong()) lockRefresh()
     setWrong((n) => n + 1)
     window.setTimeout(() => setDigits(''), 350)
   }
