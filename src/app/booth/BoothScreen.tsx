@@ -57,7 +57,9 @@ export function BoothScreen() {
   const query = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
   if (query?.get('app') === 'jimff-desk') {
     const demo = query.has(BOOTH_DEMO_PARAM)
-    return query.get('screen') === 'staff' ? <JimffDeskStaff demo={demo} /> : <JimffDeskGuest demo={demo} />
+    // 데스크는 늘 모니터 한 대(2026-12-21 사용자) — 데모는 주소 하나(직원 화면 · 크게 보기)로
+    if (demo) return <JimffDeskStaff demo solo />
+    return query.get('screen') === 'staff' ? <JimffDeskStaff /> : <JimffDeskGuest />
   }
   if (query?.get('screen') === 'touch') return <JimffTouch demo={query.has(BOOTH_DEMO_PARAM)} />
   // 짐플렉스 전용 앱(tools/booth-app/build-jimff.mjs) — 운영 모드와 상관없이 늘 짐플렉스 무대 화면

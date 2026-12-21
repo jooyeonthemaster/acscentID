@@ -90,10 +90,10 @@ function readPrinted(): Record<string, number> {
 
 type PrintState = { id: string; copies: number; state: 'sending' | 'sent' | 'preview' | 'failed'; error?: string } | null
 
-export function JimffDeskStaff({ demo = false }: { demo?: boolean }) {
+export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?: boolean; solo?: boolean }) {
   const scale = useFit()
   /** 터치 모니터 한 대로 쓰는 데스크(2026-12-18 사용자) — 손님 화면 없이, 번호를 넣으면 이 화면에 크게(앱은 solo=1 을 붙여 연다) */
-  const [solo] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('solo'))
+  const [solo] = useState(() => soloProp || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('solo')))
   /** 크게 보기(solo) — 손님에게 이 화면을 돌려 보여 준다 · QR */
   const [big, setBig] = useState<{ item: DeskItem; qr: string | null } | null>(null)
   const [pad, setPad] = useState(false)
@@ -604,7 +604,7 @@ function BoothSetup({ current, note, onClose, onDone }: { current: DeskBooth | n
 
 const GUEST_BURSTS: Burst[] = [['a', 300, 230, 220, 0], ['b', 1640, 240, 190, 1.6], ['d', 230, 980, 90, 2.4], ['c', 1700, 970, 100, 3.2]]
 
-export function JimffDeskGuest({ demo = false }: { demo?: boolean }) {
+export function JimffDeskGuest() {
   const scale = useFit()
   const [view, setView] = useState<GuestView>({ t: 'idle' })
   const [recent, setRecent] = useState<string[]>([])
@@ -673,7 +673,7 @@ export function JimffDeskGuest({ demo = false }: { demo?: boolean }) {
         )}
         </div>
       </div>
-      {!demo && <JimffAppAdmin pin={() => DESK_PIN} label="데스크 · 손님 화면" />}
+      <JimffAppAdmin pin={() => DESK_PIN} label="데스크 · 손님 화면" />
     </div>
   )
 }
