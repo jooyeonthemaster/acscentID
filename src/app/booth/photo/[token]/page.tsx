@@ -85,14 +85,12 @@ export default async function BoothPhotoPage({
   if (view && token[8] === 'j') {
     const parts = await listParts(token, view)
     const stamp = token.slice(-6)
-    const until = new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(expiresAt))
     const kind = view === 's' ? '사주 풀이' : '관상 감정서'
     return (
       <ReportList
         title={view === 's' ? '사주 풀이 · 2027 정미년' : '관상 감정서'}
         items={parts.map((part, i) => ({ src: resultPhotoImagePath(token, false, part), download: resultPhotoImagePath(token, true, part), fileName: `jimfflex-${stamp}-${part}.jpg`, label: parts.length > 1 ? `${kind} · ${i + 1} / ${parts.length}` : '' }))}
         photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `jimfflex-${stamp}.jpg`, label: '레드카펫 사진' }}
-        until={until}
       />
     )
   }
@@ -103,6 +101,7 @@ export default async function BoothPhotoPage({
       downloadUrl={resultPhotoImagePath(token, true)}
       fileName={plain ? `photobooth-${token.slice(-6)}.jpg` : `acscent-wow-${token.slice(-6)}.jpg`}
       plain={plain}
+      noNotice={token[8] === 'j'}
       expiresAt={expiresAt}
       ttlHours={ttlHours}
       lang={lang}

@@ -16,6 +16,8 @@ interface Props {
   lang: BoothLang
   /** 포토부스 프로그램 사진 — 매장 브랜드 표기 없이 */
   plain?: boolean
+  /** 보관 · 삭제 안내 줄을 숨긴다 — JIMFFLEX(2026-12-22 사용자 「휴대폰도 없애」) */
+  noNotice?: boolean
   /** 사진 아래 덧붙임(HOME FIT! 주거 처방전의 정책 안내) — 사진을 못 찾아도 보인다 */
   children?: ReactNode
 }
@@ -41,7 +43,7 @@ function formatExpiry(ts: number, htmlLang: string) {
   }).format(new Date(ts))
 }
 
-export default function PhotoSaver({ imageUrl, downloadUrl, fileName, expiresAt, ttlHours = RESULT_PHOTO_TTL_HOURS, lang, plain = false, children }: Props) {
+export default function PhotoSaver({ imageUrl, downloadUrl, fileName, expiresAt, ttlHours = RESULT_PHOTO_TTL_HOURS, lang, plain = false, noNotice = false, children }: Props) {
   const t = boothText(lang)
   const htmlLang = BOOTH_LANGS.find((l) => l.id === lang)?.htmlLang ?? 'ko'
   const [loaded, setLoaded] = useState(false)
@@ -145,11 +147,13 @@ export default function PhotoSaver({ imageUrl, downloadUrl, fileName, expiresAt,
               : t.photoSaveHint}
           </p>
 
-          <p className="mt-6 text-sm text-white/70 leading-relaxed break-keep">
-            {t.photoPrivacy(ttlHours)}
-            <br />
-            {t.photoUntil(formatExpiry(expiresAt, htmlLang))}
-          </p>
+          {!noNotice && (
+            <p className="mt-6 text-sm text-white/70 leading-relaxed break-keep">
+              {t.photoPrivacy(ttlHours)}
+              <br />
+              {t.photoUntil(formatExpiry(expiresAt, htmlLang))}
+            </p>
+          )}
         </>
       )}
       {children}

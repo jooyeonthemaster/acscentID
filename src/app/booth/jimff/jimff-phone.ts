@@ -238,8 +238,7 @@ export function renderFacePhone(g: GuestFace, at: number): HTMLCanvasElement {
     f.gap(30)
     f.para(r.closing.text, { size: 30, weight: 600, color: DEEP, align: 'center', lead: 1.5 })
     f.para(r.closing.reading, { size: 28, color: SOFT, align: 'center', lead: 1.6 })
-    f.gap(24)
-    f.para('재미로 보는 풀이예요 · 사진은 2027년 3월 1일까지만 보관해요', { size: 22, color: SOFT, align: 'center', lead: 1.5 })
+    // 보관 안내 줄은 없앰(2026-12-22 사용자 「휴대폰도 없애」)
   }, '관상 감정서', whoOf(g.no, g.total, 'face'), at)
 }
 
@@ -302,7 +301,6 @@ export function renderSajuPhone(s: GuestSaju, at: number): HTMLCanvasElement {
     f.gap(34)
     f.para(s.extra.wish, { size: 30, weight: 600, color: DEEP, align: 'center', lead: 1.5 })
     if (v.isThreePillar) f.para('태어난 시간을 몰라 여섯 글자로 봤어요', { size: 22, color: SOFT, align: 'center', lead: 1.5 })
-    f.gap(18)
-    f.para('재미로 보는 풀이예요 · 생년월일은 따로 저장하지 않아요', { size: 22, color: SOFT, align: 'center', lead: 1.5 })
+    // 「재미로 보는 풀이 · 생년월일 저장 안 함」 줄은 없앰(2026-12-22 사용자 「휴대폰도 없애」)
   }, '사주 풀이', whoOf(s.no, s.total, 'saju'), at)
 }

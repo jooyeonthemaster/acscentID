@@ -61,7 +61,7 @@ function Saveable({ item, tall }: { item: Item; tall: boolean }) {
   )
 }
 
-export default function ReportList({ title, items, photo, until }: { title: string; items: Item[]; photo: Item; until: string }) {
+export default function ReportList({ title, items, photo }: { title: string; items: Item[]; photo: Item }) {
   return (
     <div lang="ko" className="min-h-svh bg-[#3a0509] text-white flex flex-col items-center gap-10 px-5 pt-8 pb-12 text-center"
       style={{ backgroundImage: "url('/assets/booth-programs/jimff/redfilm/grain.png'), radial-gradient(circle at 50% 30%, #a3141f 0%, #6a0a14 55%, #3a0509 100%)" }}>
@@ -74,7 +74,7 @@ export default function ReportList({ title, items, photo, until }: { title: stri
         <p className="max-w-sm text-white/80 break-keep">풀이를 아직 올리는 중이에요. 잠시 뒤 이 페이지를 새로고침해 주세요.</p>
       )}
       <Saveable item={photo} tall={false} />
-      <p className="max-w-sm text-sm text-white/70 leading-relaxed break-keep">재미로 보는 풀이예요 · 링크를 가진 분만 볼 수 있고 {until}까지 보관해요</p>
+      {/* 보관 안내 줄은 없앰(2026-12-22 사용자 「휴대폰도 없애」) */}
     </div>
   )
 }
