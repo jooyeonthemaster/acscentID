@@ -79,6 +79,13 @@ export interface CareerResult {
   careers: CareerId[]
 }
 
+/** 손님마다 한 번 섞는 순서 — 펀그라운드 별내 NEXT! 의 보기 · 활동 칸 차례와 동점 축 순서(2026-12-22) */
+export function shuffled<T>(list: readonly T[], random: () => number = Math.random): T[] {
+  const out = [...list]
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]] }
+  return out
+}
+
 const careerFor = (primary: CareerAxis, secondary: CareerAxis | null) =>
   CAREER_IDS.find((id) => CAREERS[id].primary === primary && CAREERS[id].secondary === secondary)!
 
@@ -87,10 +94,11 @@ const careerFor = (primary: CareerAxis, secondary: CareerAxis | null) =>
  * extra: 이 다섯 질문 밖에서 더 물은 상황 질문의 답(고른 보기의 축) — 펀그라운드 별내판(관상 대신 질문 하나 더, src/lib/funground/career.ts)만 넘긴다.
  *   키오스크 studio-career 는 넘기지 않으므로 결과가 그대로다.
  * 활동마다 2점, 상황 질문은 고른 보기의 축에 2점(extra 도 같다), MBTI 는 글자마다 0.5~1점, 관상 특징은 1점씩.
- * 점수가 같으면 첫 질문에서 먼저 고른 쪽이 앞선다.
+ * 점수가 같으면 첫 질문에서 먼저 고른 쪽이 앞선다. 활동을 안 고른 축끼리는 tieOrder 순서(기본 만들기→문제 풀기→사람 돕기→이야기하기 —
+ *   펀그라운드 별내는 손님마다 섞은 순서를 넘긴다. 늘 만들기가 앞서 「제품 디자이너 · 개발자 · 공간 디자이너」가 자주 나왔다, 2026-12-22).
  * 제안: ① 1위×2위 ② 2위×1위 ③ 1위 한 축(둘이 같은 축이면 1위×3위)
  */
-export function exploreCareers(interests: CareerInterest[], answers: number[], mbti: MbtiType | null = null, traits: FaceTrait[] = [], extra: CareerAxis[] = []): CareerResult {
+export function exploreCareers(interests: CareerInterest[], answers: number[], mbti: MbtiType | null = null, traits: FaceTrait[] = [], extra: CareerAxis[] = [], tieOrder: readonly CareerAxis[] = CAREER_AXES): CareerResult {
   const score: Record<CareerAxis, number> = { make: 0, solve: 0, help: 0, talk: 0 }
   const picks = interests.map(interestAxis)
   picks.forEach((axis) => { score[axis] += 2 })
@@ -98,7 +106,7 @@ export function exploreCareers(interests: CareerInterest[], answers: number[], m
   if (mbti) for (const letter of mbtiLetters(mbti)) for (const [axis, value] of Object.entries(MBTI_WEIGHT[letter])) score[axis as CareerAxis] += value
   traits.forEach((trait) => { score[FACE_TRAITS[trait]] += 1 })
   extra.forEach((axis) => { score[axis] += 2 })
-  const order = (axis: CareerAxis) => { const at = picks.indexOf(axis); return at < 0 ? 10 + CAREER_AXES.indexOf(axis) : at }
+  const order = (axis: CareerAxis) => { const at = picks.indexOf(axis); return at < 0 ? 10 + tieOrder.indexOf(axis) : at }
   const axes = [...CAREER_AXES].sort((a, b) => score[b] - score[a] || order(a) - order(b))
   const [first, second, third] = axes
   const careers = [careerFor(first, second), careerFor(second, first), careerFor(first, null)]

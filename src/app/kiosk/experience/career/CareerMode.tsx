@@ -29,7 +29,7 @@ import { pickCareerCombo } from '@/lib/funground/career-combos'
 import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
 import { FG_MIN_LOADING_MS } from '@/lib/funground/demo'
 import { loadVision, photoCanvas, preloadVision } from '../kx-vision'
-import { CAREERS, CAREER_INTERESTS, CAREER_QUESTIONS, CAREER_TOTAL, MBTI_TYPES, exploreCareers, mbtiLetters, type CareerAxis, type CareerInterest, type CareerResult, type FaceTrait, type MbtiType } from './data'
+import { CAREERS, CAREER_AXES, CAREER_INTERESTS, CAREER_QUESTIONS, CAREER_TOTAL, MBTI_TYPES, exploreCareers, mbtiLetters, shuffled, type CareerAxis, type CareerInterest, type CareerResult, type FaceTrait, type MbtiType } from './data'
 import { readFace, type FaceReading } from './face'
 import { FgBackdrop } from '@/components/funground/FgBackdrop'
 import { FgCareerGrid, useFgCareerLooks, useFgLookModel } from './FgCareerLooks'
@@ -273,6 +273,14 @@ export default function CareerMode() {
   /** 관상에 쓴 사진 — 노트북 화면에서 결과 그림에 넣는다 */
   const [facePhoto, setFacePhoto] = useState<string | null>(null)
   const [traits, setTraits] = useState<FaceTrait[]>([])
+  // 펀그라운드 별내 — 손님마다 활동 칸 · 보기 차례와 동점 축 순서를 섞는다(2026-12-22: 첫 칸 · 첫 보기만 눌러도, 점수가 비겨도 늘 「만들기」가 앞서
+  // 운영 로그 여섯 번이 모두 제품 디자이너 · 개발자 · 공간 디자이너였다). 키오스크 studio-career 는 그대로(같은 답 = 같은 결과)
+  const [mix] = useState(() => ({
+    tiles: shuffled(CAREER_INTERESTS.map((_, i) => i)),
+    options: CAREER_QUESTIONS.map((q) => shuffled(q.options.map((_, i) => i))),
+    tie: shuffled(CAREER_AXES),
+  }))
+  const tieOrder = fgTheme ? mix.tie : CAREER_AXES
   const [noFace, setNoFace] = useState(false)
   /** 얼굴을 못 찾은 사진 — 펀그라운드는 [관상 없이 계속]을 누르면 이 사진을 결과 카드 사진으로 쓴다(다시 찍으면 버린다) */
   const [missShot, setMissShot] = useState<string | null>(null)
@@ -302,7 +310,7 @@ export default function CareerMode() {
   }, [step])
   useEffect(() => { if (step === 'face') void loadVision('face').catch(() => {}) }, [step])
 
-  const result = useMemo(() => (step === 'result' ? exploreCareers(picks, answers.map((a) => a ?? 0), mbti, traits) : null), [step, picks, answers, mbti, traits])
+  const result = useMemo(() => (step === 'result' ? exploreCareers(picks, answers.map((a) => a ?? 0), mbti, traits, [], tieOrder) : null), [step, picks, answers, mbti, traits, tieOrder])
   const clueTags = useMemo(() => [...(mbti ? [mbti] : []), ...(traits[0] ? [t.traits[traits[0]][0]] : [])], [mbti, traits, t])
   // 펀그라운드 A안 — 카드 앞 AI 캐릭터 스티커(src/lib/funground/fg-sticker.ts → /api/funground/avatar)는 사진이 확정된 뒤에만 만들기 시작한다:
   // 관상 읽기가 끝나 AI 풀이로 넘어갔거나 [관상 없이 계속]을 눌렀을 때(step 'ai' · 'result'). 얼굴을 못 찾아 다시 찍은 사진은 보내지 않는다
@@ -345,7 +353,7 @@ export default function CareerMode() {
     const started = Date.now()
     setAnalysis(null)
     setStep('ai')
-    const r = exploreCareers(picks, answers.map((a) => a ?? 0), mbti, faceTraits)
+    const r = exploreCareers(picks, answers.map((a) => a ?? 0), mbti, faceTraits, [], tieOrder)
     if (fgTheme && photo) startFgLooks(photo, r.careers)
     try {
       // 펀그라운드 — 사진은 AI 풀이에 보내지 않고(사진 속 외모 · 옷 · 표정을 말하지 않게), 관상은 기기가 읽은 인상의 풀이 문장만 「재미로 보는 인상」으로 보낸다
@@ -370,7 +378,7 @@ export default function CareerMode() {
     const hold = fgTheme ? FG_MIN_LOADING_MS - (Date.now() - started) : 0
     if (hold > 0) await new Promise((resolve) => window.setTimeout(resolve, hold))
     if (run === aiRun.current) setStep('result')
-  }, [picks, answers, mbti, lang, t, fgTheme, startFgLooks])
+  }, [picks, answers, mbti, lang, t, fgTheme, startFgLooks, tieOrder])
 
   /** 관상 — 찍은 사진에서 인상을 읽는다. 읽는 동안 특징점이 찍히는 것을 잠깐 보여 준 뒤 AI 분석으로 */
   const read = useCallback(async (photo: string) => {
@@ -447,7 +455,8 @@ export default function CareerMode() {
           <p className="kx-desc">{kind === 'interests' ? t.q1Sub : kind === 'mbti' ? t.mbtiSub : t.qSub}</p>
           {kind === 'interests' && (
             <div className="crr-tiles" role="group" aria-label={t.q1Title}>
-              {CAREER_INTERESTS.map(({ id, icon }, i) => {
+              {(fgTheme ? mix.tiles : CAREER_INTERESTS.map((_, n) => n)).map((n, i) => {
+                const { id, icon } = CAREER_INTERESTS[n]
                 const Icon = ICONS[icon]
                 const on = picks.includes(id)
                 return (
@@ -471,7 +480,7 @@ export default function CareerMode() {
           {kind === 'mbti' && <p className="crr-mbti-note" key={mbti ?? 'none'}>{mbti ? mbtiLetters(mbti).slice(0, 2).map((letter) => t.mbtiLetters[letter]).join(' · ') : t.mbtiSkip}</p>}
           {kind === 'question' && (
             <div className="crr-options" role="radiogroup" aria-label={text!.title.join(' ')}>
-              {question!.options.map((_, i) => {
+              {(fgTheme ? mix.options[at] : question!.options.map((_, n) => n)).map((i) => {
                 const Icon = ICONS[question!.icons[i]]
                 const on = answers[at] === i
                 return (

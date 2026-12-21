@@ -5,9 +5,9 @@ import assert from 'node:assert/strict'
 
 import {
   NEWS_DREAMS, NEWS_LIKES, NEWS_WISHES, allNewsAnswers, buildNewsStory, checkNewsStory, newsDateline, newsForbiddenWord,
-  newsMemoRows, parseNewsAnswers, type NewsAnswers, type NewsStory,
+  newsMemoRows, parseNewsAnswers, NEWS_SIDEBAR_EXTRA, type NewsAnswers, type NewsStory,
 } from '../news-template'
-import { buildFgNewsPrompt, normalizeArticle, parseFgNews, requestFgNews } from '../news-ai'
+import { buildFgNewsPrompt, fitSideText, normalizeArticle, parseFgNews, requestFgNews } from '../news-ai'
 import { NextRequest } from 'next/server'
 import { POST } from '@/app/api/funground/news/route'
 
@@ -39,10 +39,12 @@ test('288가지 조합 모두 — 지면 길이 · 문단 2~3 · 금지어 · �
 })
 
 test('같은 대답이면 같은 기사 · 대답이 하나만 달라도 기사가 달라진다', () => {
-  assert.deepEqual(buildNewsStory(ANSWERS), buildNewsStory({ ...ANSWERS }))
-  const base = JSON.stringify(buildNewsStory(ANSWERS))
+  // 작은 상자만 손님마다 섞는다(2026-12-22) — 같은 무작위 값이면 같은 기사
+  const R = () => 0
+  assert.deepEqual(buildNewsStory(ANSWERS, R), buildNewsStory({ ...ANSWERS }, R))
+  const base = JSON.stringify(buildNewsStory(ANSWERS, R))
   for (const change of [{ dream: 'space' }, { like: 'books' }, { wish: 'town' }] as Partial<NewsAnswers>[]) {
-    assert.notEqual(JSON.stringify(buildNewsStory({ ...ANSWERS, ...change })), base, JSON.stringify(change))
+    assert.notEqual(JSON.stringify(buildNewsStory({ ...ANSWERS, ...change }, R)), base, JSON.stringify(change))
   }
 })
 
@@ -54,7 +56,7 @@ test('1면 제목 48개(꿈 × 해 보고 싶은 일)가 모두 다르고, 대�
   assert.equal(vet.kicker, '별내 출신 수의사')
   assert.match(vet.article[0], /별내 출신 수의사가 /)
   assert.equal(buildNewsStory({ dream: 'healer', like: 'stars', wish: 'help' }).kicker, '별내 출신 의사')
-  assert.match(buildNewsStory({ ...ANSWERS, like: 'stars' }).sidebar.text, /별똥별/)
+  assert.match(buildNewsStory({ ...ANSWERS, like: 'stars' }, () => 0).sidebar.text, /별똥별/)
 })
 
 test('금지어 — 외모 · 돈 · 연애 · 순위 · 실존 상표 · 나이(「세계」는 괜찮다)', () => {
@@ -210,7 +212,11 @@ test('news API — 펀그라운드 키가 없으면 AI 를 부르지 않고 바�
     assert.equal(data.engine, 'ai')
     assert.equal(data.fallback, true)
     assert.equal(data.reason, 'no-key')
-    assert.deepEqual(data.story, buildNewsStory(ANSWERS))
+    // 작은 상자만 손님마다 다르다(2026-12-22) — 나머지는 같은 대답의 미리 쓴 기사 그대로
+    const expected = buildNewsStory(ANSWERS)
+    const story = data.story as NewsStory
+    assert.deepEqual({ ...story, sidebar: expected.sidebar }, expected)
+    assert.ok(story.sidebar.title && story.sidebar.text)
     assert.equal(called, false)
     const bad = await POST(new NextRequest('http://localhost/api/funground/news', { method: 'POST', body: JSON.stringify({ answers: { dream: 'x' } }) }))
     assert.equal(bad.status, 400)
@@ -236,4 +242,14 @@ test('AI 응답 — 끝이 잘린 JSON 도 닫아서 읽는다(운영 2026-11-14
   const cutKey = full.slice(0, full.indexOf('"text"') + 6)
   const story2 = parseFgNews(cutKey, base)
   assert.equal(story2.headline, good.headline)
+})
+
+test('작은 상자 — 손님마다 여러 가지(예비 글 8가지 넘게) · 모두 길이 안 · 긴 AI 글은 문장 단위로 줄여 살린다(2026-12-22)', () => {
+  const seen = new Set<string>()
+  for (let i = 0; i < 400; i++) { const b = buildNewsStory(ANSWERS).sidebar; seen.add(`${b.title}|${b.text}`) }
+  assert.ok(seen.size >= 8, String(seen.size))
+  for (const b of NEWS_SIDEBAR_EXTRA) { assert.ok(b.title.length <= 14, b.title); assert.ok(b.text.length <= 40, b.text) }
+  const story = parseFgNews(JSON.stringify({ ...goodAnswer(), sidebar: { title: '별내 동네 소식', text: '광장에 하늘 정원이 문을 열었어요. 주말마다 구름 음악회가 열리고 누구나 들을 수 있어요.' } }), local(), [])
+  assert.equal(story.sidebar.text, '광장에 하늘 정원이 문을 열었어요.')
+  assert.equal(fitSideText('짧은 글', 40), '짧은 글')
 })

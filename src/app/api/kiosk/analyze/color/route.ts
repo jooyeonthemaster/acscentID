@@ -5,7 +5,7 @@ import { isKioskLang, type KioskLang } from '@/lib/kiosk/i18n';
 import { buildColorDemo, buildColorPrompt, diagnoseFromMeasure, parseColorResponse, readColorMeasure } from '@/lib/kiosk/color-analysis';
 import { generateParsed, promptLine } from '@/lib/kiosk/program-core';
 import { takeKioskUsage } from '@/lib/kiosk/usage-cap';
-import { basisLine, contrastNote, judgeTone, readReference } from '@/lib/booth/programs/tone-judge';
+import { basisLine, contrastNote, judgeTone, judgeToneMixed, readRecent, readReference } from '@/lib/booth/programs/tone-judge';
 
 // 키오스크 AI 퍼스널 컬러 진단 — 사진 한 장으로 8유형 중 하나를 진단한다(향 추천 없음 — 진단서만).
 // 다른 키오스크 분석 라우트와 같은 게이트(kioskEnabled)·같은 원칙: 실패해도 가짜 결과로 넘어가지 않는다.
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json()) as { name?: unknown; gender?: unknown; imageBase64?: unknown; focusImage?: unknown; measure?: unknown; reference?: unknown; lang?: unknown; mock?: unknown };
+    const body = (await request.json()) as { name?: unknown; gender?: unknown; imageBase64?: unknown; focusImage?: unknown; measure?: unknown; reference?: unknown; recent?: unknown; lang?: unknown; mock?: unknown };
     const lang: KioskLang = isKioskLang(body.lang) ? body.lang : 'ko';
     const image = typeof body.imageBase64 === 'string' ? body.imageBase64 : '';
     if (!image || image.length > MAX_IMAGE_BASE64_CHARS) {
@@ -59,7 +59,10 @@ export async function POST(request: NextRequest) {
     const measure = readColorMeasure(body.measure);
     // 측정값으로 유형을 정한다(같은 사람은 같은 결과) — AI 는 그 유형의 설명을 쓴다. 다르게 답하면 다시 받는다
     // reference 를 보낸 화면(펀그라운드 별내, 2026-12-17)은 수원 행사판과 같은 판정 기준으로(tone-judge.ts, 근거 docs/color-diagnosis-basis.md) — 잰 색이 치우쳐 못 쓰면 예전 규칙
-    const judged = body.reference && typeof body.reference === 'object' ? judgeTone(measure, readReference(body.reference)) : null;
+    // recent 를 같이 보낸 화면(펀그라운드 별내, 2026-12-22)은 그 기기 최근 결과와 섞는다 — 기기가 먼저 정한 유형(화보를 먼저 만든다)과 같은 답이 나온다
+    const judged = body.reference && typeof body.reference === 'object'
+      ? (Array.isArray(body.recent) ? judgeToneMixed(measure, readReference(body.reference), readRecent(body.recent)) : judgeTone(measure, readReference(body.reference)))
+      : null;
     const measured = judged ?? diagnoseFromMeasure(measure);
     const prompt = buildColorPrompt({
       name: promptLine(body.name, 20) || 'Guest',
@@ -77,7 +80,8 @@ export async function POST(request: NextRequest) {
     // 진단은 같은 사진이면 같은 답이 나와야 한다 — 온도 0.3 에서는 같은 사진이 웜·쿨로 갈렸다(5번 중 2번),
     // 0 에서는 8번 모두 같은 유형이었다(2026-10-08 실측)
     const parsed = await generateParsed({
-      requestId, prompt, image: focusImage ?? image, temperature: 0, lang,
+      // 유형을 측정으로 이미 정한 화면(펀그라운드 별내 — judged)은 AI 가 글만 쓴다. 0 이면 같은 유형 손님의 별명 · 문장이 거의 같아져(2026-12-22) 0.7 로
+      requestId, prompt, image: focusImage ?? image, temperature: judged ? 0.7 : 0, lang,
       parse: (text) => parseColorResponse(text, measured),
     });
     if (!parsed) {

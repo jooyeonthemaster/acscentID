@@ -262,7 +262,26 @@ function memoryParagraph(role: string, like: NewsLike, turn: number): string {
 }
 
 /** B안 기사 — 같은 대답이면 늘 같은 기사 */
-export function buildNewsStory(answers: NewsAnswers): NewsStory {
+/**
+ * 작은 상자 예비 글(2026-12-22) — 예전엔 늘 「오늘의 별내 날씨」 하나라, AI 상자가 길이에 걸리면 손님마다 같은 상자가 나왔다(운영 로그 넷 중 둘).
+ * 절반은 그 손님이 좋아하는 것에 맞춘 날씨, 절반은 아래 동네 소식 · 발명 · 한마디 중 하나. 제목 14자 · 글 40자 안(NEWS_LIMITS)
+ */
+export const NEWS_SIDEBAR_EXTRA: { title: string; text: string }[] = [
+  { title: '별내 한 줄 소식', text: '별내천에 하늘 자전거 길이 새로 열렸어요' },
+  { title: '2046 오늘의 발명', text: '숙제를 응원해 주는 말하는 연필이 나왔어요' },
+  { title: '독자 한마디', text: '“꿈은 오늘 해 본 작은 일에서 자라요”' },
+  { title: '별내 동네 소식', text: '광장에 구름처럼 푹신한 벤치가 생겼어요' },
+  { title: '오늘의 추천 놀이', text: '친구와 2046년의 나에게 편지 쓰기' },
+  { title: '미래 생활 꿀팁', text: '로봇 강아지 산책은 하루 두 번이면 충분해요' },
+]
+const WEATHER_TITLES = ['오늘의 별내 날씨', '2046 별내 하늘']
+
+export function newsSidebarFor(like: { weather: string }, random: () => number = Math.random): { title: string; text: string } {
+  if (random() < 0.5) return { title: WEATHER_TITLES[Math.floor(random() * WEATHER_TITLES.length)], text: like.weather }
+  return NEWS_SIDEBAR_EXTRA[Math.floor(random() * NEWS_SIDEBAR_EXTRA.length)]
+}
+
+export function buildNewsStory(answers: NewsAnswers, random: () => number = Math.random): NewsStory {
   const dream = NEWS_DREAM_BY_ID[answers.dream]
   const like = NEWS_LIKE_BY_ID[answers.like]
   const wish = NEWS_WISH_BY_ID[answers.wish]
@@ -279,7 +298,7 @@ export function buildNewsStory(answers: NewsAnswers): NewsStory {
       wish.close,
     ],
     caption: `▲ ${dream.place}에 선 별내 출신 ${role}`,
-    sidebar: { title: '오늘의 별내 날씨', text: like.weather },
+    sidebar: newsSidebarFor(like, random),
   }
 }
 

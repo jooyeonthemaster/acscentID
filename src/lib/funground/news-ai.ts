@@ -36,11 +36,11 @@ export function buildFgNewsPrompt(answers: NewsAnswers, local: NewsStory): strin
 - 펀그라운드 · 별내 · 2046년은 써도 됩니다.
 
 # 길이(꼭 지킴 — 4×6 사진 한 장에 들어갑니다)
-- headline: 1면 큰 제목, 띄어쓰기 포함 ${L.headline - 6}자 이내, 호칭 없이 해낸 일만. 예: 「${local.headline}」
+- headline: 1면 큰 제목, 띄어쓰기 포함 ${L.headline - 6}자 이내, 호칭 없이 해낸 일만. 이 손님만의 장면으로 새로 지으세요 — 아래 예는 길이 · 말투만 참고하고 그대로 쓰지 않습니다. 예: 「${local.headline}」
 - subhead: 부제 한 줄, ${L.subhead - 10}자 이내.
 - article: 문단 3개 배열. 문단마다 한두 문장, 띄어쓰기 포함 70자 안팎(아무리 길어도 ${L.paragraph - 30}자), 셋 합쳐 200자 이내. 첫 문단은 「(별내=미래 신문) ${local.kicker}가 …」로 시작. 예시 기사 길이: ${local.article.reduce((n, p) => n + p.length, 0)}자.
 - caption: 사진 설명, 「▲ 」로 시작, ${L.caption - 8}자 이내. 사진 속 사람의 모습 · 표정은 묘사하지 말고 장소만 씁니다(예: 「${local.caption}」).
-- sidebar: 작은 상자 { "title": "${L.sidebarTitle}자 이내(예: 오늘의 별내 날씨)", "text": "${L.sidebarText - 8}자 이내 재미있는 한 줄" }
+- sidebar: 작은 상자 { "title": "${L.sidebarTitle - 2}자 이내", "text": "${L.sidebarText - 8}자 이내 재미있는 한 줄" } — 기사와 어울리는 2046년 별내의 작은 소식으로 그때그때 다르게(날씨 · 동네 소식 · 새 발명 · 독자 한마디 · 추천 놀이 등). 「오늘의 별내 날씨」만 반복하지 않습니다.
 
 # 출력 — JSON 하나만(설명 · 코드 블록 없이)
 { "headline": "...", "subhead": "...", "article": ["...", "...", "..."], "caption": "▲ ...", "sidebar": { "title": "...", "text": "..." } }`
@@ -121,6 +121,21 @@ export function fitArticle(parts: string[]): string[] {
   return out
 }
 
+/** 작은 상자 글이 길면 앞 문장(또는 「·」 앞)까지만 — 그래도 길면 그대로 둬서 검사에 걸리게 */
+export function fitSideText(value: string, max: number): string {
+  if (value.length <= max) return value
+  for (const [parts, glue] of [[sentences(value), ' '], [value.split(/\s*·\s*/), ' · ']] as const) {
+    let out = ''
+    for (const part of parts) {
+      const next = out ? `${out}${glue}${part}` : part
+      if (next.length > max) break
+      out = next
+    }
+    if (out.length >= 8) return out
+  }
+  return value
+}
+
 /** 곁들이 칸(부제 · 사진 설명 · 작은 상자)의 길이 · 금지어 검사 — 문제가 없으면 null */
 function sideProblem(value: string, max: number): string | null {
   if (!value) return '비었음'
@@ -171,7 +186,8 @@ export function parseFgNews(raw: string, local: NewsStory, patched: string[] = [
     article: fitArticle(normalizeArticle(data.article)),
     caption: side('caption', caption, !sideProblem(caption, L.caption), local.caption),
     // 작은 상자는 제목 · 한 줄을 함께 바꾼다(제목과 내용이 어긋나지 않게)
-    sidebar: side('sidebar', box, !sideProblem(box.title, L.sidebarTitle) && !sideProblem(box.text, L.sidebarText), local.sidebar),
+    // 글이 길기만 하면 문장 · 「·」 단위로 줄여 쓴다(2026-12-22 — 통째로 바꾸면 손님마다 같은 상자가 됐다)
+    sidebar: side('sidebar', { title: box.title, text: fitSideText(box.text, L.sidebarText) }, !sideProblem(box.title, L.sidebarTitle) && !sideProblem(fitSideText(box.text, L.sidebarText), L.sidebarText), local.sidebar),
   }
   const problem = checkNewsStory(story)
   if (problem) throw new Error(problem)

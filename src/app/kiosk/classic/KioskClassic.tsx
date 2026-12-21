@@ -73,7 +73,7 @@ import { fgWithPrintQr } from '@/lib/funground/fg-card'
 import { fgDslrStill, isFgDslrStream, openFgDslrStream } from '@/lib/funground/dslr-feed'
 import { forgetFgHero } from '@/lib/funground/color-looks'
 import { fgPortraitFor, releaseFgPortrait, startFgPortrait } from '@/lib/funground/color-portrait'
-import { boothReference, judgeTone, rememberMeasure, seenMeasures } from '@/lib/booth/programs/tone-judge'
+import { boothReference, FAST_REFERENCE, judgeToneMixed, recentTypes, rememberMeasure, rememberType, seenMeasures } from '@/lib/booth/programs/tone-judge'
 import { FgPrintOverlayLazy, fgBlobToDataUrl, type FgSheetMode } from '@/components/funground/FgResultSheet'
 import { fgSticker, fgStickerWithin } from '@/lib/funground/fg-sticker'
 import { FG_MIN_LOADING_MS, isFungroundSite } from '@/lib/funground/demo'
@@ -878,10 +878,14 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
       const colorFocus = program === 'color' && photo ? await colorFocusFor(photo) : null
       // 펀그라운드 COLOR!(2026-12-17) — 수원 행사판 판정 기준(tone-judge.ts)과 이 기기에서 찍은 사람들의 「보통」. 유형을 알면 글을 기다리지 않고 퍼스널 컬러 화보부터 만들기 시작한다
       const fgColor = program === 'color' && isFungroundSite()
-      const reference = fgColor ? boothReference(seenMeasures()) : null
+      // 2026-12-22 — 한 유형에 몰리지 않게(운영 로그: 가을 딥 · 가을 뮤트가 열에 일곱) 수원판처럼 빠르게 이 기기 「보통」으로 맞추고(FAST_REFERENCE),
+      // 이 기기 최근 6명과 섞는다(가까운 4유형 안에서 같은 유형은 2명까지 — judgeToneMixed). 서버도 같은 recent 로 같은 답을 낸다
+      const reference = fgColor ? boothReference(seenMeasures(), FAST_REFERENCE) : null
+      const recent = fgColor ? recentTypes() : []
       const portraitFrom = Date.now()
-      const judged = reference && colorFocus ? judgeTone(colorFocus.measure, reference) : null
+      const judged = reference && colorFocus ? judgeToneMixed(colorFocus.measure, reference, recent) : null
       if (judged && colorFocus) rememberMeasure(colorFocus.measure)
+      if (judged?.typeId) rememberType(judged.typeId)
       if (judged?.typeId && photo && isCurrent()) void startFgPortrait(photo, judged.typeId, colorFocus?.head)
       const body = isSaju
         ? {
@@ -906,7 +910,7 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
           mock: isMockRequested(),
         }
         : program === 'color'
-        ? { name: name.trim() || t.guest, gender, imageBase64: photo, ...(colorFocus ? { focusImage: colorFocus.image, measure: colorFocus.measure } : {}), ...(reference ? { reference } : {}), lang, mock: isMockRequested() }
+        ? { name: name.trim() || t.guest, gender, imageBase64: photo, ...(colorFocus ? { focusImage: colorFocus.image, measure: colorFocus.measure } : {}), ...(reference ? { reference, recent } : {}), lang, mock: isMockRequested() }
         : program === 'tarot'
         ? {
           name: name.trim() || t.guest,
