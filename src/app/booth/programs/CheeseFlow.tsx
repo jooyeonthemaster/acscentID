@@ -231,7 +231,8 @@ function ShootStep({ ctx, shots, onShots, onNext }: { ctx: FlowCtx; shots: HTMLC
               <span className="ch-corners" aria-hidden="true" />
               <FgAutoHint state={autoShot} />
               {camera.state === 'starting' && <p className="ch-cam-note">카메라를 켜는 중…</p>}
-              {run && !hold && <b key={`${run.cut}-${run.left}`} className="ch-count" aria-live="assertive">{run.left}</b>}
+              {/* 펀그라운드는 숫자를 카메라 밖 오른쪽에(아래 ch-count-side) — 가운데 숫자가 얼굴을 가렸다(2026-12-21 별내 현장) */}
+              {run && !hold && !fgSite && <b key={`${run.cut}-${run.left}`} className="ch-count" aria-live="assertive">{run.left}</b>}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {hold && <img className="ch-hold" src={hold} alt="방금 찍은 컷" />}
             </>
@@ -240,6 +241,7 @@ function ShootStep({ ctx, shots, onShots, onNext }: { ctx: FlowCtx; shots: HTMLC
         </div>
         <div className="ch-shoot-side">
           {slots}
+          {fgSite && run && !hold && <b key={`${run.cut}-${run.left}`} className="ch-count-side" aria-live="assertive">{run.left}</b>}
           {error && <p className="ch-warn" role="alert">{error}</p>}
           {!done && !run && consent}
         </div>
