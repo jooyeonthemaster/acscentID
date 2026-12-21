@@ -221,6 +221,9 @@ html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-capture[data-view='c
 html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-capture > .pg-qr { align-self: stretch; justify-self: stretch; width: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 0; border-right: 1px solid #111111; border-radius: 0; background: #f4f4f4; }
 html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-capture .pg-qr-img { width: 260px; height: 260px; border: 1px solid #111111; background: #ffffff; }
 html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-capture .pg-qr :is(.pg-qr-caption, .pg-qr-steps, .pg-qr-msg) { color: #111111; font-size: 18px; }
+/* 영상판 — 길잡이 작은 창(화면 왼쪽 아래 1.25vw + 20vw = 이 칸 폭의 약 47%)이 1 · 2 · 3 설명 줄을 덮었다(2026-12-21 현장). 설명 줄을 칸 오른쪽 반에 붙여 작은 창 옆으로.
+   이 화면은 통째로 줄여 그려 vw 가 칸 폭과 안 맞는다 — 칸 폭 비율로 */
+html[data-site='funground'][data-fgv] .ksk-root[data-layout='pc'] .pg-capture .pg-qr-steps { align-self: flex-end; width: max-content; max-width: 48%; margin-right: 3%; font-size: 17px; line-height: 1.35; }
 html[data-site='funground'] .ksk-root[data-layout='pc'] .pg-note { color: #6b6b6b; font-size: 17px; }
 
 /* ── 기다림(목업 없음) — 큰 사진 + 오른쪽 머리말 · 01 02 03 확인 줄 · 가는 진행 막대 ── */

@@ -64,7 +64,8 @@ export const FG_CHEESE_FRAMES: CheeseFrame[] = [
   { id: 'fg-white', name: '펀그라운드 화이트', paper: '#ffffff', ink: '#111111', sub: '#6b6b6b', line: '#111111', dot: '#ffffff', brand: 'funground', accent: '#FFC21A' },
   { id: 'fg-black', name: '펀그라운드 블랙', paper: '#111111', ink: '#ffffff', sub: '#a3a3a3', line: '#ffffff', dot: '#111111', brand: 'funground', accent: '#FFC21A' },
   { id: 'fg-yellow', name: '펀그라운드 옐로', paper: '#FFC21A', ink: '#111111', sub: '#5c4708', line: '#111111', dot: '#FFC21A', brand: 'funground', accent: '#111111' },
-  { id: 'fg-grey', name: '펀그라운드 그레이', paper: '#ececec', ink: '#111111', sub: '#6b6b6b', line: '#111111', dot: '#ececec', brand: 'funground', accent: '#FFC21A' },
+  // 그레이를 빼고 블루(2026-12-21 사용자 지시) — NEXT! 강조색과 같은 펀그라운드 파랑, 흰 글자 · 노란 강조선. 어두운 바탕이라 로고는 흰색으로 뒤집힌다(isDark)
+  { id: 'fg-blue', name: '펀그라운드 블루', paper: '#2E6BFF', ink: '#ffffff', sub: '#d3e0ff', line: '#ffffff', dot: '#2E6BFF', brand: 'funground', accent: '#FFC21A' },
 ]
 
 /** 사이트에 맞는 프레임 목록 */
