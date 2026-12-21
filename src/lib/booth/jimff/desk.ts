@@ -36,6 +36,26 @@ export interface DeskBooth {
 }
 
 /**
+ * 부스 PC — 사진 번호를 미리 받는다(다 찍은 순간 「촬영 끝」 화면에 띄우려고, 5차 점검 G-9). 나중에 같은 id 로 deskAdd 하면 이 번호가 붙는다.
+ * 갤러리가 없거나(브라우저 · 예전 앱) 실패하면 null — 그때는 번호 없이 안내한다
+ */
+export async function deskReserve(id: string): Promise<number | null> {
+  try {
+    const res = await fetch(`${LOCAL}/gallery/reserve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+      signal: AbortSignal.timeout(3000),
+    })
+    if (!res.ok) return null
+    const data = (await res.json()) as { no?: number }
+    return typeof data.no === 'number' ? data.no : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * 부스 PC — 결과를 이 PC 갤러리에 넣는다. 같은 id 로 다시 부르면 폰 주소만 고친다(원판도 같이 보내 두면 첫 넣기가 실패했어도 그때 들어간다).
  * 결과: { no } · 'none' = 갤러리가 없음(브라우저 · 예전 앱 — 다시 보낼 것 없음) · 'failed' = 갤러리는 있는데 못 넣음(다시 보낸다)
  */

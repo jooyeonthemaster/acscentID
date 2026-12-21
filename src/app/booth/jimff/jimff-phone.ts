@@ -22,6 +22,8 @@ const HEAD_H = 330
 const INK = '#3a1a16'
 const SOFT = '#7a5a4c'
 const BODY = `'${JIMFF_FONT}', Pretendard, sans-serif`
+/** 글자 키우기 — 1080 폭 그림이 휴대폰에서 약 350px 로 줄어 본문이 10px 남짓이었다(5차 점검 P-3). 문단 · 소제목 · 이름표 글자에 곱한다 */
+const T = 1.4
 const EL_COLOR: Record<Element, string> = { 목: '#3d7a4b', 화: '#b8262f', 토: '#a87526', 금: '#7d7f86', 수: '#22385e' }
 
 /** 글을 그리거나(draw) 길이만 잰다 — 같은 순서로 두 번 돌려 종이 길이를 먼저 안다 */
@@ -55,7 +57,8 @@ class Flow {
   }
 
   /** 문단 — 줄 높이 size × lead */
-  para(text: string, { size = 31, weight = 400, color = INK, lead = 1.62, x = M + PAD, maxW = INNER, align = 'left' as CanvasTextAlign } = {}) {
+  para(text: string, { size: base = 31, weight = 400, color = INK, lead = 1.62, x = M + PAD, maxW = INNER, align = 'left' as CanvasTextAlign } = {}) {
+    const size = Math.round(base * T)
     const lh = Math.round(size * lead)
     for (const line of this.lines(text, size, weight, maxW)) {
       if (this.draw) label(this.ctx, line, align === 'center' ? x + maxW / 2 : x, this.y + lh / 2, size, color, align, 0, weight, BODY)
@@ -65,22 +68,28 @@ class Flow {
 
   /** 소제목 — 금빛 마름모 + 짙은 빨강 굵은 글 + 가는 줄 */
   heading(text: string, sub?: string) {
-    this.gap(34)
-    const y = this.y + 22
+    const hs = Math.round(34 * T), ss = Math.round(24 * T), sl = Math.round(ss * 1.4)
+    this.gap(40)
+    const y = this.y + Math.round(hs * 0.65)
+    const ctx = this.ctx
+    ctx.save(); ctx.font = `700 ${hs}px ${BODY}`; const tw = ctx.measureText(text).width; ctx.font = `500 ${ss}px ${BODY}`; const sw = sub ? ctx.measureText(sub).width : 0; ctx.restore()
+    // 제목 옆에 다 안 들어가면 곁말은 아랫줄(들)로
+    const below = sub && 30 + tw + 14 + sw > INNER ? this.lines(sub, ss, 500, INNER - 30) : []
+    const line = y + Math.round(hs * 0.95) + below.length * sl
     if (this.draw) {
-      const ctx = this.ctx
-      ctx.save(); ctx.fillStyle = '#c99a3e'; ctx.translate(M + PAD + 9, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-7, -7, 14, 14); ctx.restore()
-      const w = label(ctx, text, M + PAD + 30, y, 34, DEEP, 'left', 0, 700, BODY)
-      if (sub) label(ctx, sub, M + PAD + 30 + w + 14, y + 2, 24, SOFT, 'left', 0, 500, BODY)
+      ctx.save(); ctx.fillStyle = '#c99a3e'; ctx.translate(M + PAD + 10, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-8, -8, 16, 16); ctx.restore()
+      label(ctx, text, M + PAD + 30, y, hs, DEEP, 'left', 0, 700, BODY)
+      if (below.length) below.forEach((l, i) => label(ctx, l, M + PAD + 30, y + Math.round(hs * 0.75) + sl * i + sl / 2, ss, SOFT, 'left', 0, 500, BODY))
+      else if (sub) label(ctx, sub, M + PAD + 30 + tw + 14, y + 2, ss, SOFT, 'left', 0, 500, BODY)
       ctx.save(); ctx.strokeStyle = 'rgba(106, 10, 20, 0.18)'; ctx.lineWidth = 2
-      ctx.beginPath(); ctx.moveTo(M + PAD, y + 34); ctx.lineTo(W - M - PAD, y + 34); ctx.stroke(); ctx.restore()
+      ctx.beginPath(); ctx.moveTo(M + PAD, line); ctx.lineTo(W - M - PAD, line); ctx.stroke(); ctx.restore()
     }
-    this.y += 62
+    this.y = line + 26
   }
 
   /** 작은 이름표 줄 — 「잘 맞는 일 · …」 */
   note(head: string, text: string) {
-    const size = 27, lh = Math.round(size * 1.55)
+    const size = Math.round(27 * T), lh = Math.round(size * 1.55)
     const ctx = this.ctx
     ctx.save(); ctx.font = `700 ${size}px ${BODY}`; const hw = ctx.measureText(head).width + 16; ctx.restore()
     const lines = this.lines(text, size, 400, INNER - hw)
@@ -121,7 +130,8 @@ function frame(ctx: Ctx, h: number, title: string, who: string, at: number, card
   label(ctx, 'JECHEON INTERNATIONAL MUSIC & FILM FESTIVAL', W / 2, h - 46, 18, GOLD, 'center', 3, 600, LATIN)
 }
 
-const whoOf = (no: number, total: number) => (total > 1 ? `${no}번째 분 · ${total}명 중` : '')
+/** 누구 결과지인지 — 사주는 터치에 넣은 차례, 관상은 사진 왼쪽부터라 기준을 다르게 적는다(5차 점검 P-1: 같은 「1번째 분」이 다른 사람일 수 있었다) */
+const whoOf = (no: number, total: number, kind: 'saju' | 'face') => (total > 1 ? `${kind === 'saju' ? `생년월일 ${no}번째로 넣은 분` : `사진 왼쪽부터 ${no}번째 분`} · ${total}명 중` : '')
 
 /** 그리기 두 번(길이 재기 → 그리기) */
 function twice(content: (f: Flow) => void, title: string, who: string, at: number): HTMLCanvasElement {
@@ -230,7 +240,7 @@ export function renderFacePhone(g: GuestFace, at: number): HTMLCanvasElement {
     f.para(r.closing.reading, { size: 28, color: SOFT, align: 'center', lead: 1.6 })
     f.gap(24)
     f.para('재미로 보는 풀이예요 · 사진은 2027년 3월 1일까지만 보관해요', { size: 22, color: SOFT, align: 'center', lead: 1.5 })
-  }, '관상 감정서', whoOf(g.no, g.total), at)
+  }, '관상 감정서', whoOf(g.no, g.total, 'face'), at)
 }
 
 const glyph = (hanja: string | null, at: 0 | 1) => {
@@ -294,5 +304,5 @@ export function renderSajuPhone(s: GuestSaju, at: number): HTMLCanvasElement {
     if (v.isThreePillar) f.para('태어난 시간을 몰라 여섯 글자로 봤어요', { size: 22, color: SOFT, align: 'center', lead: 1.5 })
     f.gap(18)
     f.para('재미로 보는 풀이예요 · 생년월일은 따로 저장하지 않아요', { size: 22, color: SOFT, align: 'center', lead: 1.5 })
-  }, '사주 풀이', whoOf(s.no, s.total), at)
+  }, '사주 풀이', whoOf(s.no, s.total, 'saju'), at)
 }

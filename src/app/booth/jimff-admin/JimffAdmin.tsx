@@ -77,9 +77,26 @@ function Login({ unset, onIn }: { unset: boolean; onIn: () => void }) {
 
 interface Note { id: string; text: string; ok: boolean | null; at: number }
 
+/** 앱으로 켜진 현장 기기를 이 브라우저에 적어 둔다 — 관리자 창을 새로 열어도 꺼진 기기가 「꺼짐」으로 남게(5차 점검 K-8). 사흘 지난 것은 버린다 */
+const SEEN_KEY = 'jimff-admin-seen'
+const SEEN_KEEP_MS = 3 * 24 * 3600_000
+function readSeen(): Record<string, OpsStatus> {
+  try {
+    const all = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as Record<string, OpsStatus>
+    return Object.fromEntries(Object.entries(all).filter(([, s]) => s?.dev && s.app && Date.now() - s.at < SEEN_KEEP_MS))
+  } catch {
+    return {}
+  }
+}
+function writeSeen(s: OpsStatus) {
+  if (!s.app) return
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify({ ...readSeen(), [s.dev]: s })) } catch { /* */ }
+}
+
 function Console({ onOut }: { onOut: () => void }) {
   const [tab, setTab] = useState<Tab>('devices')
-  const [devices, setDevices] = useState<Record<string, OpsStatus>>({})
+  // 전에 본 현장 앱 기기 — 아직 신호가 없으면 「꺼짐」으로 보인다(로그인 뒤에만 그려져 서버 그림과 어긋나지 않는다)
+  const [devices, setDevices] = useState<Record<string, OpsStatus>>(() => (typeof window === 'undefined' ? {} : readSeen()))
   const [up, setUp] = useState(false)
   const [notes, setNotes] = useState<Note[]>([])
   const [now, setNow] = useState(() => Date.now())
@@ -89,7 +106,7 @@ function Console({ onOut }: { onOut: () => void }) {
   useEffect(() => {
     const ops = openOps({
       up: (v) => { setUp(v); if (v) ops.send('ping', {}) },
-      st: (s) => { if (s?.dev) setDevices((d) => ({ ...d, [s.dev]: s })) },
+      st: (s) => { if (s?.dev) { setDevices((d) => ({ ...d, [s.dev]: s })); writeSeen(s) } },
       ack: (a: OpsAck) => {
         const label = labelRef.current.get(a.id)
         if (!label) return
@@ -155,8 +172,10 @@ type Send = (dev: string, cmd: OpsCmd, arg: unknown, label: string) => Promise<v
 
 function Devices({ list, online, send, ping }: { list: OpsStatus[]; online: (s: OpsStatus) => boolean; send: Send; ping: () => void }) {
   const [showOff, setShowOff] = useState(false)
-  const shown = list.filter((s) => showOff || online(s))
-  const off = list.length - list.filter(online).length
+  // 현장 앱 기기(앱 판이 있는 것)는 꺼져도 늘 보인다 — 맨 위 빨간 카드로. 꺼진 브라우저 · 시험 화면만 「꺼진 기기도 보기」 뒤에(5차 점검 K-8)
+  const gone = list.filter((s) => !online(s) && s.app)
+  const shown = [...gone, ...list.filter((s) => online(s) || (showOff && !s.app))]
+  const off = list.filter((s) => !online(s) && !s.app).length
   return (
     <section>
       <div className="ja-row-head">
@@ -166,6 +185,7 @@ function Devices({ list, online, send, ping }: { list: OpsStatus[]; online: (s: 
           <button type="button" className="ja-ghost" onClick={ping}>지금 상태 다시 받기</button>
         </div>
       </div>
+      {gone.length > 0 && <p className="ja-gone">꺼진 현장 기기 {gone.length}대 — 전원 · 인터넷을 확인해 주세요({gone.map((s) => `${OPS_ROLE_LABEL[s.role as OpsRole] ?? s.role}(마지막 신호 ${ago(s.at)})`).join(' · ')})</p>}
       {!shown.length && (
         <div className="ja-empty">
           <p>켜진 기기가 없어요.</p>
@@ -187,7 +207,7 @@ function Device({ s, on, send }: { s: OpsStatus; on: boolean; send: Send }) {
   }
   const busy = s.app?.guest || (s.making ? 'AI 만드는 중' : s.phase && s.phase !== 'idle' ? PHASE[s.phase] : '')
   return (
-    <article className="ja-dev" data-on={on || undefined}>
+    <article className="ja-dev" data-on={on || undefined} data-gone={(!on && Boolean(s.app)) || undefined}>
       <header>
         <span className="ja-dot" />
         <h3>{name}</h3>

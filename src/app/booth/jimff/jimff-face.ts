@@ -252,7 +252,8 @@ export async function readShotFaces(shot: HTMLCanvasElement): Promise<ShotFaces 
 }
 
 /** 찍은 사진(shot)의 얼굴을 AI 사진(made)에 지킨다. 검사를 못 하면(모델을 못 받음 · 오류) ok=false — 확인 못 한 얼굴은 내보내지 않는다 */
-export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement, read: Promise<ShotFaces | null> = readShotFaces(shot)): Promise<FaceCheck> {
+/** want: 터치에서 고른 인원(0 = 모름) — AI 사진의 손님 얼굴이 이보다 적으면(찍은 사진에서 찾은 수까지만 따진다) 손님을 지운 것으로 본다(5차 점검 A-10) */
+export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement, read: Promise<ShotFaces | null> = readShotFaces(shot), want = 0): Promise<FaceCheck> {
   const no = (why: string, again: boolean): FaceCheck => ({ ok: false, image: made, why, again, faces: [] })
   try {
     const [model, orig] = await Promise.all([getSface(), read])
@@ -287,6 +288,9 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
     const bigO = Math.max(...fo.map(faceW))
     const lost = fo.filter((f, o) => !pairs.some((p) => p.o === o) && faceW(f) >= bigO * 0.9).length
     if (lost) return no(`손님이 빠짐(${lost}명)`, true)
+    // 고른 인원보다 적다 — 아이 · 한 발 뒤 일행처럼 작은 얼굴을 지운 것(90% 규칙은 행인을 놓아주느라 이들도 놓아준다)
+    const need = Math.min(want, fo.length)
+    if (need && pairs.length < need) return no(`손님이 빠짐(고른 ${want}명 · 찍은 ${fo.length} → AI ${pairs.length})`, true)
     const people = pairs.map((p) => fg[p.g])
     // 배경에 사람이 남았나 — 뒤에 지나가던 사람을 AI 가 정장 하객으로 바꿔 남겼다(4차 점검 A-1, 가로 컷). 손님 얼굴의 8% 넘는 작은 얼굴까지 본다
     const big = Math.max(...people.map(faceW))

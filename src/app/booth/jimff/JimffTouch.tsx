@@ -19,7 +19,8 @@ import { FG_HOURS, type FgBirth } from '@/lib/funground/saju-reading'
 import { readJimffSettings, useJimffSettings, type JimffStageSide } from '@/lib/booth/jimff/settings'
 import { StageRunway } from './Cues'
 import { say, sfx, wakeJimffSound } from './jimff-sound'
-import { JimffAppAdmin } from './JimffAppAdmin'
+import { JimffAppAdmin, usePinLock } from './JimffAppAdmin'
+import { pinLockLeft, pinRight, pinWrong } from './pin-lock'
 import { useOps } from './use-ops'
 import { BEAT_MS, LOST_MS, newerStage, newTicketId, openJimffLink, PROGRAM_INFO, type JimffLink, type JimffProgram, type JimffTicket, type StageBeat, type StageId } from '@/lib/booth/jimff/link'
 import { FlapBoard, HostMark, RedFilm, type Burst } from './Flap'
@@ -331,13 +332,13 @@ function Topic({ busy, onBack, onPick }: { busy: boolean; onBack: () => void; on
   )
 }
 
-/** 여러 명 — 1~4명(2026-12-20 사용자 「1-4명의 버튼 중 고르고」) */
+/** 여러 명 — 2~4명(2026-12-20 사용자 「1-4명의 버튼 중 고르고」 · 「여러 명」을 고른 뒤라 1명은 뺌, 5차 점검 G-16) */
 function Count({ busy, onBack, onPick }: { busy: boolean; onBack: () => void; onPick: (n: number) => void }) {
   return (
     <Step title="몇 명이 함께 찍으세요?" sub="한 분 한 분 사주 · 관상을 모두 풀어 드려요" onBack={onBack}>
       <ul className="jt-topics jt-count">
-        {(['혼자', '둘이', '셋이', '넷이'] as const).map((word, i) => (
-          <li key={word}><button type="button" disabled={busy} onClick={() => onPick(i + 1)}><b>{i + 1}명</b><span>{word} 찍어요</span></button></li>
+        {(['둘이', '셋이', '넷이'] as const).map((word, i) => (
+          <li key={word}><button type="button" disabled={busy} onClick={() => onPick(i + 2)}><b>{i + 2}명</b><span>{word} 찍어요</span></button></li>
         ))}
       </ul>
     </Step>
@@ -432,16 +433,18 @@ function PinPad({ onClose, onOk }: { onClose: () => void; onOk: () => void }) {
     const t = window.setTimeout(onClose, PIN_IDLE_MS)
     return () => window.clearTimeout(t)
   }, [touched, onClose])
+  const lockLeft = usePinLock()
   const press = (key: (typeof KEYS)[number]) => {
     setTouched((n) => n + 1)
+    if (pinLockLeft()) return
     if (key === 'clear') return setDigits('')
     if (key === 'back') return setDigits((d) => d.slice(0, -1))
     const next = (digits + key).slice(0, 4)
     setDigits(next)
     if (next.length < 4) return
-    if (next === readJimffSettings().operatorPin) { onOk(); return }
-    // 세 번 틀리면 닫는다
-    if (wrong + 1 >= 3) { onClose(); return }
+    if (next === readJimffSettings().operatorPin) { pinRight(); onOk(); return }
+    // 세 번 틀리면 1분 막는다(5차 점검 O-2 — 예전엔 창만 닫혀 바로 다시 넣을 수 있었다)
+    pinWrong()
     setWrong((n) => n + 1)
     window.setTimeout(() => setDigits(''), 350)
   }
@@ -450,7 +453,7 @@ function PinPad({ onClose, onOk }: { onClose: () => void; onOk: () => void }) {
       <div className="jt-pin-box" onClick={(e) => e.stopPropagation()} data-wrong={wrong || undefined}>
         <h2>운영자 번호</h2>
         <p className="jt-pin-dots" aria-live="polite">{[0, 1, 2, 3].map((i) => <i key={i} data-on={i < digits.length || undefined} />)}</p>
-        <p className="jt-pin-note">{wrong ? '번호가 달라요' : '직원만 눌러 주세요'}</p>
+        <p className="jt-pin-note">{lockLeft ? `여러 번 틀려 막았어요 · ${Math.ceil(lockLeft / 1000)}초 뒤 다시` : wrong ? '번호가 달라요' : '직원만 눌러 주세요'}</p>
         <div className="jt-keys jt-pin-keys">
           {KEYS.map((k) => <button key={k} type="button" data-key={k} onClick={() => press(k)} aria-label={k === 'back' ? '한 글자 지우기' : k === 'clear' ? '모두 지우기' : k}>{k === 'back' ? '←' : k === 'clear' ? '지움' : k}</button>)}
         </div>

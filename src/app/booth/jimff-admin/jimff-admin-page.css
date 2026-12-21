@@ -104,3 +104,8 @@
 .ja-code{width:190px;letter-spacing:.08em;text-transform:uppercase}
 .ja-frame{width:100%;height:calc(100dvh - 210px);min-height:560px;border:1px solid var(--line);border-radius:16px;background:#111}
 .ja-empty a{color:var(--gold)}
+/* 꺼진 현장 기기 — 맨 위 빨간 띠 · 카드(5차 점검 K-8) */
+.ja-gone{margin:0 0 14px;padding:12px 16px;border-radius:12px;background:#b3261e;color:#fff;font-weight:700;font-size:15px;line-height:1.45}
+.ja-dev[data-gone]{opacity:1;border:2px solid #ff6b5e;background:rgba(179,38,30,.28)}
+.ja-dev[data-gone] .ja-dot{background:#ff6b5e;box-shadow:0 0 8px #ff6b5e}
+.ja-dev[data-gone] h3+small{color:#ffd2cc;font-weight:700}

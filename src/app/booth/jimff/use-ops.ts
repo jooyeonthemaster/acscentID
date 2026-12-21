@@ -39,8 +39,9 @@ export async function opsAppCommand(c: OpsCommand): Promise<{ ok: boolean; note?
   }
   if (c.cmd === 'restart') {
     if (!j) { window.setTimeout(() => window.location.reload(), 400); return { ok: true, note: '브라우저 새로고침' } }
-    window.setTimeout(() => void j.restart(), 400)
-    return { ok: true, note: '다시 켜는 중' }
+    // 손님이 있으면 끝난 뒤에(5차 점검 U-8 — 촬영 · 합성 중에도 바로 꺼졌다). 예전 앱은 인자를 몰라 바로 켠다
+    const r = await j.restart({ whenFree: true }).catch(() => ({ ok: false as const, deferred: false, why: '' }))
+    return { ok: r.ok, note: r.deferred ? `손님이 끝나면 다시 켜요(${r.why})` : '다시 켜는 중' }
   }
   return null
 }

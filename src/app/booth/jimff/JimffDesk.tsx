@@ -15,7 +15,7 @@ import {
 } from '@/lib/booth/jimff/desk'
 import { makeScreenQr } from '../programs/save'
 import { FlapBoard, HostMark, RedFilm, type Burst } from './Flap'
-import { JimffAppAdmin } from './JimffAppAdmin'
+import { AdminPin, JimffAppAdmin } from './JimffAppAdmin'
 import { useOps } from './use-ops'
 import { sfx } from './jimff-sound'
 import { JimffRemote } from './JimffRemote'
@@ -42,6 +42,12 @@ const OLD_WAIT_MS = 10 * 60_000
 const PRINT_COOL_MS = 20_000
 /** 화면 한 대(solo) — 썸네일은 흐리게, 누른 사진만 잠깐 또렷하게(4차 점검 D-1) */
 const PEEK_MS = 8_000
+/** 크게 보기(화면 한 대) — 이만큼 손대지 않으면 닫는다(5차 점검 D-17: 4분은 길었다) */
+const BIG_IDLE_MS = 2 * 60_000
+/** 크게 보기 「닫기」는 이만큼 눌러야 — 손님이 닫아 직원 화면(인화 · 승인)을 만지지 않게(5차 점검 D-2) */
+const HOLD_CLOSE_MS = 2_000
+/** 번호 칸에 친 번호 — 이만큼 그대로면 비운다(5차 점검 D-12) */
+const QUERY_IDLE_MS = 60_000
 /** 다른 날을 고른 채 두면 이만큼 뒤 오늘로(4차 점검 D-9) */
 const OTHER_DAY_MS = 10 * 60_000
 const askOf = (n?: number) => Math.min(DESK_MAX_COPIES, Math.max(1, n ?? 1))
@@ -97,7 +103,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   /** 크게 보기(solo) — 손님에게 이 화면을 돌려 보여 준다 · QR */
   const [big, setBig] = useState<{ item: DeskItem; qr: string | null } | null>(null)
   const [pad, setPad] = useState(false)
-  const [remote, setRemote] = useState(false)
+  const [remote, setRemote] = useState<'none' | 'pin' | 'open'>('none')
   const [booth, setBooth] = useState<DeskBooth | null>(null)
   const [setup, setSetup] = useState(false)
   const [items, setItems] = useState<DeskItem[]>([])
@@ -121,8 +127,6 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   const [autoPrint, setAutoPrint] = useState(true)
   const [approve, setApprove] = useState(true)
   const [declined, setDeclined] = useState<Record<string, number>>({})
-  // 통합 관리자(jimfflex.vercel.app/admin) — 오늘 결과 · 인화 기다리는 수 · 부스와 이어졌나
-  useOps('desk', !demo, () => ({ items: items.length, waiting: queue.length, linked: Boolean(booth) }), () => ({ ok: false, note: '데스크가 모르는 명령' }))
   const autoTried = useRef(new Set<string>())
   /** 방금 프린터로 보낸 사진(잠깐 다시 못 누름) · 화면 한 대에서 잠깐 또렷하게 보이는 사진 */
   const [cool, setCool] = useState<string | null>(null)
@@ -261,9 +265,15 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   // 크게 보기도 오래 두면 닫는다(solo)
   useEffect(() => {
     if (!big) return
-    const timer = window.setTimeout(closeBig, GUEST_IDLE_MS)
+    const timer = window.setTimeout(closeBig, BIG_IDLE_MS)
     return () => window.clearTimeout(timer)
   }, [big, print, closeBig])
+  // 번호만 쳐 두고 떠나면 비운다(5차 점검 D-12)
+  useEffect(() => {
+    if (!query || big) return
+    const timer = window.setTimeout(() => { setQuery(''); setPad(false) }, QUERY_IDLE_MS)
+    return () => window.clearTimeout(timer)
+  }, [query, big])
   // 손님 화면에 오래 띄워 두면 대기로
   useEffect(() => {
     if (!shown) return
@@ -317,6 +327,8 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   const nextAuto = autoPrint && !approve && booth && !error && print?.state !== 'sending' ? autoWaiting[0] ?? null : null
   /** 승인 기다림 — 인화 승인이 켜져 있을 때만. 인화에 실패한 카드도 남는다(다시 승인, 4차 점검 D-7) */
   const pending = autoPrint && approve ? waiting : []
+  // 통합 관리자(jimfflex.vercel.app/admin) — 오늘 결과 · 인화 기다리는 수(이미 뽑은 · 안 뽑기 한 것은 빼고, 5차 점검 K-10) · 부스와 이어졌나
+  useOps('desk', !demo, () => ({ items: items.length, waiting: waiting.length, linked: Boolean(booth) }), () => ({ ok: false, note: '데스크가 모르는 명령' }))
   // 새 승인 요청이 오면 「띵」 — 직원이 다른 일을 하다가도 알게
   const pendingCount = useRef(0)
   useEffect(() => {
@@ -375,7 +387,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
             </button>
             <button type="button" role="radio" aria-checked={mode === 'off'} data-on={mode === 'off' || undefined} onClick={() => setMode('off')} title="이 데스크에 프린터가 없을 때 — 부스가 맡긴 인화를 받지 않아요">받지 않음</button>
           </div>
-          {!demo && <button type="button" className="jd-btn" onClick={() => setRemote(true)} disabled={!booth}><Gamepad2 aria-hidden="true" />부스 원격</button>}
+          {!demo && <button type="button" className="jd-btn" onClick={() => setRemote('pin')} disabled={!booth}><Gamepad2 aria-hidden="true" />부스 원격</button>}
           {!solo && shell?.swapScreens && <button type="button" className="jd-btn" onClick={() => void shell.swapScreens?.()}><ArrowLeftRight aria-hidden="true" />두 화면 바꾸기</button>}
           {!solo && <button type="button" className="jd-btn" onClick={clearGuest} disabled={!shown}><House aria-hidden="true" />손님 화면 대기로</button>}
           {shell && <button type="button" className="jd-btn jd-btn--quiet" onClick={() => { if (window.confirm('데스크 앱을 끌까요?')) void shell.quit() }}><Power aria-hidden="true" />끄기</button>}
@@ -508,7 +520,8 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
         </aside>
 
         {big && booth && (
-          <div className="jd-big" role="dialog" aria-label={`${big.item.no}번 크게 보기`} onClick={closeBig}>
+          // 바깥을 눌러도 닫히지 않는다 — 닫기는 2초 누르기(5차 점검 D-2)
+          <div className="jd-big" role="dialog" aria-label={`${big.item.no}번 크게 보기`}>
             <figure data-wide={big.item.program === 'saju' || undefined} onClick={(e) => e.stopPropagation()}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={deskFileUrl(booth, big.item.id)} alt={`${big.item.no}번 결과`} draggable={false} />
@@ -525,15 +538,38 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
               ) : <p className="jd-big-noqr">{big.item.url ? 'QR 만드는 중…' : '이 사진은 휴대폰 QR 이 없어요'}</p>}
               {/* 손님 쪽으로 돌린 화면 — 인화 · 장수 단추는 두지 않는다(손님이 직접 뽑지 않게, 4차 점검 D-2). 직원은 닫고 오른쪽에서 「인화」 */}
               <p className="jd-big-print-note">인화는 직원이 해 드려요</p>
-              <button type="button" className="jd-btn jd-btn--quiet" onClick={closeBig}><X aria-hidden="true" />닫기</button>
+              <HoldClose onDone={closeBig} />
             </div>
           </div>
         )}
-        {remote && booth && <JimffRemote booth={booth} onClose={() => setRemote(false)} />}
+        {/* 부스 원격은 번호를 넣어야 연다 — AI 끄기 · 앱 다시 시작 · 무대 화면 보기를 손님이 못 누르게(5차 점검 D-11) */}
+        {remote === 'pin' && booth && <AdminPin title="부스 원격 번호" pin={() => DESK_PIN} onClose={() => setRemote('none')} onOk={() => setRemote('open')} />}
+        {remote === 'open' && booth && <JimffRemote booth={booth} onClose={() => setRemote('none')} />}
         {!demo && <JimffAppAdmin pin={() => DESK_PIN} label="데스크" />}
         {setup && <BoothSetup current={booth} note={setupNote} onClose={booth && !setupNote ? () => setSetup(false) : undefined} onDone={(b) => { writeDeskBooth(b); setBooth(b); setItems([]); setError(null); setSetupNote(null); setSetup(false) }} />}
       </div>
     </div>
+  )
+}
+
+/** 길게 눌러야 닫힌다 — 누르는 동안 금색 띠가 찬다(5차 점검 D-2) */
+function HoldClose({ onDone }: { onDone: () => void }) {
+  const [holding, setHolding] = useState(false)
+  useEffect(() => {
+    if (!holding) return
+    const timer = window.setTimeout(() => { setHolding(false); onDone() }, HOLD_CLOSE_MS)
+    return () => window.clearTimeout(timer)
+  }, [holding, onDone])
+  const stop = () => setHolding(false)
+  return (
+    <button
+      type="button" className="jd-btn jd-btn--quiet jd-hold" data-holding={holding || undefined}
+      style={{ '--hold-ms': `${HOLD_CLOSE_MS}ms` } as CSSProperties}
+      onPointerDown={() => setHolding(true)} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <i aria-hidden="true" /><X aria-hidden="true" />직원 · 2초 눌러 닫기
+    </button>
   )
 }
 

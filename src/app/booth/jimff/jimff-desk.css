@@ -255,3 +255,9 @@
 .jd .jr-peek svg { width: 40px; height: 40px; color: var(--jc-gold); }
 .jd .jr-peek small { font-size: 19px; font-weight: 500; color: var(--jc-mute); }
 .jd .jd-mode .jd-badge { position: static; transform: none; margin-left: 4px; }
+
+/* 크게 보기 「닫기」 — 2초 누르기, 누르는 동안 금색이 찬다(5차 점검 D-2) */
+.jd-hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.jd-hold > i { position: absolute; inset: 0; background: rgba(212, 175, 95, 0.35); transform: scaleX(0); transform-origin: left; transition: transform 0.15s; pointer-events: none; }
+.jd-hold[data-holding] > i { transform: scaleX(1); transition: transform var(--hold-ms, 2s) linear; }
+.jd-hold > svg { position: relative; }

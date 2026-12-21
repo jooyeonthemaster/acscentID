@@ -70,8 +70,8 @@ export const BEAT_MS = 1000
 // 2026-12-18 5초 → 12초: 분석 중 무대 창이 바쁘거나 가려져 신호가 늦으면 터치 화면이 「준비 중」과 고르기 화면을 오가며 깜빡였다.
 // 창을 닫으면 「bye」를 바로 보내므로 이 시간은 앱이 멈췄을 때만 걸린다
 export const LOST_MS = 12_000
-/** 예약하고 무대가 비었는데 이만큼 시작하지 않으면 예약을 지운다 — 3분 → 90초(4차 점검 G-2: 고르고 떠난 손님 때문에 줄이 밀렸다) */
-export const RESERVE_IDLE_MS = 90_000
+/** 예약하고 무대가 비었는데 이만큼 시작하지 않으면 예약을 지운다 — 3분 → 90초(4차 점검 G-2) → 45초(5차 점검 G-8: 고르고 떠난 팀의 표 · 생년월일로 다음 팀이 찍혔다) */
+export const RESERVE_IDLE_MS = 45_000
 
 export interface JimffLink { send: (message: LinkMessage) => void; close: () => void }
 

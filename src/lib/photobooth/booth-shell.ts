@@ -30,7 +30,8 @@ export interface JimffShell {
   check(): Promise<JimffAppInfo>
   /** 새 판을 받아 둔다(staged) — 다시 켜기는 손님이 끝난 뒤. 지금 바로 켜려면 restart() */
   update(): Promise<{ ok: boolean; error?: string; already?: boolean; staged?: boolean }>
-  restart(): Promise<{ ok: boolean }>
+  /** whenFree: 손님이 있으면 끝난 뒤로 미룬다(deferred) */
+  restart(o?: { whenFree?: boolean }): Promise<{ ok: boolean; deferred?: boolean; why?: string }>
   reload(): Promise<{ ok: boolean }>
   /** 무대 화면 → 앱: 지금 상태(데스크 원격 조종이 본다) */
   status(s: Record<string, unknown>): void

@@ -5,9 +5,10 @@
 //   업데이트는 짐플렉스 전용 채널(tools/booth-app/app/jimff-update.js) — 다른 부스 · 키오스크에는 가지 않는다. 받아 두면 손님이 끝난 뒤 앱이 저절로 다시 켜진다(밤에는 누르지 않아도).
 //   부스의 운영자 화면(오른쪽 위 2초)과 다른 것 — 이 창은 앱 자체를 다룬다.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CircleCheck, Clock, Download, KeyRound, MonitorCog, Power, RefreshCw, RotateCcw, Search, TriangleAlert, X } from 'lucide-react'
 import { getBoothShell, type JimffAppInfo } from '@/lib/photobooth/booth-shell'
+import { pinLockLeft, pinRight, pinWrong } from './pin-lock'
 import './jimff-admin.css'
 
 const HOLD_MS = 2000
@@ -71,19 +72,25 @@ export function AdminPin({ title, pin, onClose, onOk }: { title: string; pin: ()
   const [digits, setDigits] = useState('')
   const [wrong, setWrong] = useState(0)
   const [touched, setTouched] = useState(0)
+  const lockLeft = usePinLock()
+  // onClose 는 부모가 그릴 때마다 새로 온다 — ref 로(30초가 처음부터 다시 세지 않게)
+  const closeRef = useRef(onClose)
+  useEffect(() => { closeRef.current = onClose }, [onClose])
   useEffect(() => {
-    const t = window.setTimeout(onClose, 30_000)
+    const t = window.setTimeout(() => closeRef.current(), 30_000)
     return () => window.clearTimeout(t)
-  }, [touched, onClose])
+  }, [touched])
   const press = (key: (typeof KEYS)[number]) => {
     setTouched((n) => n + 1)
+    if (pinLockLeft()) return
     if (key === 'clear') return setDigits('')
     if (key === 'back') return setDigits((d) => d.slice(0, -1))
     const next = (digits + key).slice(0, 4)
     setDigits(next)
     if (next.length < 4) return
-    if (next === pin()) { onOk(); return }
-    if (wrong + 1 >= 3) { onClose(); return }
+    if (next === pin()) { pinRight(); onOk(); return }
+    // 세 번 틀리면 1분 막는다(5차 점검 O-2 — 예전엔 창만 닫혀 바로 다시 넣을 수 있었다)
+    pinWrong()
     setWrong((n) => n + 1)
     window.setTimeout(() => setDigits(''), 350)
   }
@@ -92,7 +99,7 @@ export function AdminPin({ title, pin, onClose, onOk }: { title: string; pin: ()
       <div className="ja-pin" onClick={(e) => e.stopPropagation()} data-wrong={wrong || undefined}>
         <h2><KeyRound aria-hidden="true" />{title}</h2>
         <p className="ja-dots" aria-live="polite">{[0, 1, 2, 3].map((i) => <i key={i} data-on={i < digits.length || undefined} />)}</p>
-        <p className="ja-note">{wrong ? '번호가 달라요' : '직원만 눌러 주세요'}</p>
+        <p className="ja-note">{lockLeft ? `여러 번 틀려 막았어요 · ${Math.ceil(lockLeft / 1000)}초 뒤 다시` : wrong ? '번호가 달라요' : '직원만 눌러 주세요'}</p>
         <div className="ja-keys">
           {KEYS.map((k) => <button key={k} type="button" data-key={k} onClick={() => press(k)} aria-label={k === 'back' ? '한 글자 지우기' : k === 'clear' ? '모두 지우기' : k}>{k === 'back' ? '←' : k === 'clear' ? '지움' : k}</button>)}
         </div>
@@ -100,6 +107,16 @@ export function AdminPin({ title, pin, onClose, onOk }: { title: string; pin: ()
       </div>
     </div>
   )
+}
+
+/** 직원 번호 잠금 남은 시간 — 막혀 있는 동안 1초마다 다시 그린다 */
+export function usePinLock(): number {
+  const [left, setLeft] = useState(() => (typeof window === 'undefined' ? 0 : pinLockLeft()))
+  useEffect(() => {
+    const timer = window.setInterval(() => setLeft(pinLockLeft()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return left
 }
 
 /** 업데이트 상태 · 동작 — 앱 관리 창과 운영자 화면이 같이 쓴다. 설치한 앱이 아니면 jimff 가 null */

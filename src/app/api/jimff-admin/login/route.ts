@@ -42,11 +42,12 @@ export async function POST(request: NextRequest) {
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'
   const now = Date.now(), list = (tries.get(ip) ?? []).filter((t) => now - t < IP_WINDOW)
   if (list.length >= IP_MAX) return NextResponse.json({ error: '여러 번 틀렸어요. 10분 뒤에 다시 해 주세요.' }, { status: 429 })
+  // 기다리기 전에 먼저 한 번으로 센다 — 한꺼번에 보낸 요청이 모두 「아직 0번」으로 통과하지 않게(5차 점검 K-2). 맞으면 지운다
+  tries.set(ip, [...list, now])
   const all = await readFails()
   if (all.length >= ALL_MAX) return NextResponse.json({ error: '틀린 시도가 너무 많아 잠시 막았어요. 1시간 안에 풀려요.' }, { status: 429 })
   const body = await request.json().catch(() => null)
   if (!isJimffAdminPassword(body?.password)) {
-    tries.set(ip, [...list, now])
     await addFail(all)
     // 한 번 틀릴 때마다 조금 늦게 답한다(빨리 여러 번 맞혀 보지 못하게)
     await new Promise((r) => setTimeout(r, 800))

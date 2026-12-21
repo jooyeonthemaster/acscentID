@@ -24,10 +24,11 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   const { token } = await params
   if (!(isResultToken(token) && token.length === 29 && token[8] === 'j')) return PLAIN_META
   const v = (await searchParams).v
-  const title = v === 's' ? 'JIMFFLEX AWARDS · 나의 2027 사주' : v === 'f' ? 'JIMFFLEX AWARDS · 나의 관상' : 'JIMFFLEX AWARDS · 나의 레드카펫 네 컷'
+  const title = v === 's' ? 'JIMFFLEX AWARDS · 나의 2027 사주' : v === 'f' ? 'JIMFFLEX AWARDS · 나의 관상' : 'JIMFFLEX AWARDS · 나의 레드카펫 사진'
   const description = '제천국제음악영화제 겨울 홍보부스 — AI 레드카펫 사진과 사주 · 관상 결과를 받아 가세요.'
   const image = { url: `${JIMFF_ORIGIN}/assets/booth-programs/jimff/og.jpg`, width: 1200, height: 630, alt: 'JIMFFLEX AWARDS' }
-  const url = `${JIMFF_ORIGIN}/booth/photo/${token}${v === 's' || v === 'f' ? `?v=${v}` : ''}`
+  // QR 주소와 같게 plain=1 — 카톡이 이 주소로 열어도 같은 화면(5차 점검 P-8)
+  const url = `${JIMFF_ORIGIN}/booth/photo/${token}?plain=1${v === 's' || v === 'f' ? `&v=${v}` : ''}`
   return {
     title: { absolute: title },
     description,
@@ -89,8 +90,8 @@ export default async function BoothPhotoPage({
     return (
       <ReportList
         title={view === 's' ? '사주 풀이 · 2027 정미년' : '관상 감정서'}
-        items={parts.map((part, i) => ({ src: resultPhotoImagePath(token, false, part), download: resultPhotoImagePath(token, true, part), fileName: `jimfflex-${stamp}-${part}.jpg`, label: parts.length > 1 ? `${i + 1}번째 분 · ${kind}` : '' }))}
-        photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `jimfflex-${stamp}.jpg`, label: '네 컷 사진' }}
+        items={parts.map((part, i) => ({ src: resultPhotoImagePath(token, false, part), download: resultPhotoImagePath(token, true, part), fileName: `jimfflex-${stamp}-${part}.jpg`, label: parts.length > 1 ? `${kind} · ${i + 1} / ${parts.length}` : '' }))}
+        photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `jimfflex-${stamp}.jpg`, label: '레드카펫 사진' }}
         until={until}
       />
     )
