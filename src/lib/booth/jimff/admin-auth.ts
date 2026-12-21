@@ -7,7 +7,8 @@ export const JIMFF_ADMIN_COOKIE = 'jimff_admin'
 const TTL_S = 12 * 60 * 60
 
 const password = () => process.env.JIMFF_ADMIN_PASSWORD || ''
-export const jimffAdminConfigured = () => password().length >= 6
+/** 2026-12-21 사용자 「관리자 비번 2580 으로 단순하게」 — 네 자리부터 받는다. 짧은 대신 틀린 횟수를 모든 접속을 합쳐 막는다(login route) */
+export const jimffAdminConfigured = () => password().length >= 4
 
 function secret() {
   return createHash('sha256').update(`jimff-admin:${password()}:${process.env.SUPABASE_SERVICE_ROLE_KEY || ''}`).digest()

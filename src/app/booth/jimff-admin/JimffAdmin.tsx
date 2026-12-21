@@ -65,7 +65,7 @@ function Login({ unset, onIn }: { unset: boolean; onIn: () => void }) {
         <p className="ja-dim">포토부스 · 사이니지 원격 제어와 통계</p>
         {unset ? <p className="ja-error">서버에 관리자 비밀번호가 아직 설정되지 않았어요.</p> : (
           <>
-            <input type="password" autoFocus autoComplete="current-password" placeholder="비밀번호" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <input type="password" inputMode="numeric" autoFocus autoComplete="current-password" placeholder="비밀번호" value={pw} onChange={(e) => setPw(e.target.value)} />
             <button type="submit" disabled={busy || !pw}>{busy ? '확인 중…' : '들어가기'}</button>
             {error && <p className="ja-error">{error}</p>}
           </>
