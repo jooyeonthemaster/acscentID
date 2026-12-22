@@ -26,6 +26,11 @@ export const DIMS: Record<JimffOrientation, { shot: [number, number]; live: [num
 }
 /** DSLR 라이브뷰가 이만큼 잇달아 안 오면 끊긴 것으로 */
 const DSLR_FAIL_LIMIT = 40
+/** 새 그림이 이만큼 안 오면 멈춘 것으로 · 안 됨이면 이만큼마다 저절로 다시 연결 */
+const STALL_MS = 8000
+const AUTO_RETRY_MS = 10_000
+/** 막 연결했을 때는 라이브뷰가 켜지는 동안 더 기다린다 */
+const START_GRACE_MS = 12_000
 
 /** 확대해 보기(사주 · 관상) — k 배, x · y 는 화면 가운데에 올 자리(확대 전 화면 비율 0~1, 라이브뷰는 거울 반영 뒤) */
 export interface StageZoom { k: number; x: number; y: number }
@@ -108,6 +113,14 @@ export function useStageCamera({ rotation, mirror, orientation = 'portrait', tra
   const nowRef = useRef<StageZoom>(WIDE_VIEW)
   const goalRef = useRef<StageZoom>(WIDE_VIEW)
   const paintedRef = useRef(0)
+  /** 카메라에서 새 그림이 마지막으로 온 때 — 멈춤(같은 그림만 계속) 알아채기 */
+  const freshRef = useRef(0)
+  /** 셔터 중(약 4초, 그동안 라이브뷰가 안 올 수 있다) — 멈춤으로 보지 않는다 */
+  const shootingRef = useRef(0)
+  const shoot = useCallback(async (edge: number) => {
+    shootingRef.current += 1
+    try { return await captureDslrStill(edge) } finally { shootingRef.current -= 1; freshRef.current = performance.now() }
+  }, [])
   const rawRef = useRef<{ canvas: HTMLCanvasElement | null; want: boolean; ready: boolean }>({ canvas: null, want: false, ready: false })
   const [state, setState] = useState<StageCameraState>('starting')
   const [source, setSource] = useState<'dslr' | 'webcam' | null>(null)
@@ -147,13 +160,13 @@ export function useStageCamera({ rotation, mirror, orientation = 'portrait', tra
       const health = await probeDslrBridge()
       if (!alive) return
       if (health.connected) {
-        setSource('dslr'); setName(health.model ?? 'Canon DSLR'); setState('ready')
+        setSource('dslr'); setName(health.model ?? 'Canon DSLR'); freshRef.current = performance.now() + START_GRACE_MS; setState('ready')
         let fails = 0
         const loop = async () => {
           if (!alive) return
           try {
             const frame = await fetchDslrFrame()
-            if (frame && alive) { paint(frame, frame.width, frame.height); fails = 0 }
+            if (frame && alive) { paint(frame, frame.width, frame.height); fails = 0; freshRef.current = performance.now() }
             frame?.close()
           } catch {
             fails += 1
@@ -173,10 +186,12 @@ export function useStageCamera({ rotation, mirror, orientation = 'portrait', tra
         videoRef.current = video
         const track = media.getVideoTracks()[0]
         track?.addEventListener('ended', () => { if (alive) { setError('카메라 연결이 끊겼어요.'); setState('error') } })
-        setSource('webcam'); setName(track?.label || '웹캠'); setState('ready')
+        setSource('webcam'); setName(track?.label || '웹캠'); freshRef.current = performance.now() + START_GRACE_MS; setState('ready')
+        let shown = -1
         const loop = () => {
           if (!alive) return
           if (video.videoWidth) paint(video, video.videoWidth, video.videoHeight)
+          if (video.currentTime !== shown) { shown = video.currentTime; freshRef.current = performance.now() }
           raf = window.requestAnimationFrame(loop)
         }
         loop()
@@ -194,6 +209,21 @@ export function useStageCamera({ rotation, mirror, orientation = 'portrait', tra
       videoRef.current = null
     }
   }, [attempt])
+
+  // 멈춤 · 끊김 — 운영 중 카메라가 가끔 끊겼다(2026-12-22 사용자). 새 그림이 8초 넘게 안 오면 「안 됨」으로 바꾸고,
+  //   안 됨이면 10초마다 저절로 다시 연결한다(운영자 화면의 「카메라 다시 연결」은 바로)
+  useEffect(() => {
+    if (state !== 'ready') return
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && !shootingRef.current && performance.now() - freshRef.current > STALL_MS) { setError(`카메라 화면이 ${STALL_MS / 1000}초 넘게 멈췄어요.`); setState('error') }
+    }, 2000)
+    return () => window.clearInterval(id)
+  }, [state])
+  useEffect(() => {
+    if (state !== 'error') return
+    const id = window.setTimeout(() => setAttempt((n) => n + 1), AUTO_RETRY_MS)
+    return () => window.clearTimeout(id)
+  }, [state, attempt])
 
   // 얼굴 따라가기 — 가장 큰 얼굴이 안내 타원 자리 · 크기로 오게. 조금 움직인 것으로는 목표를 바꾸지 않는다(화면이 떨리지 않게)
   useEffect(() => {
@@ -237,7 +267,7 @@ export function useStageCamera({ rotation, mirror, orientation = 'portrait', tra
     const ctx = out.getContext('2d')!
     if (source === 'dslr') {
       try {
-        const bitmap = await captureDslrStill(2400)
+        const bitmap = await shoot(2400)
         // 이미 세로로 왔으면(EXIF 방향) 그대로, 가로로 왔으면 설정 각도만큼
         const turn: JimffRotation = bitmap.width > bitmap.height ? rot : 0
         drawRotatedCover(ctx, bitmap, bitmap.width, bitmap.height, SW, SH, turn)
@@ -256,14 +286,14 @@ export function useStageCamera({ rotation, mirror, orientation = 'portrait', tra
     if (!video || !video.videoWidth) throw new Error('카메라 화면이 아직 준비되지 않았어요.')
     drawRotatedCover(ctx, video, video.videoWidth, video.videoHeight, SW, SH, rot)
     return out
-  }, [source])
+  }, [source, shoot])
 
   const stillHi = useCallback(async () => {
     if (source !== 'dslr') return { shot: await still(), hi: null }
     const { rotation: rot, orientation: shape } = viewRef.current
     const [SW, SH] = DIMS[shape].shot
     let bitmap: ImageBitmap
-    try { bitmap = await captureDslrStill(WIDE_EDGE) } catch (cause) {
+    try { bitmap = await shoot(WIDE_EDGE) } catch (cause) {
       console.error('[jimff] DSLR 원본(크게) 실패 — 한 컷만:', cause)
       return { shot: await still(), hi: null }
     }
@@ -277,7 +307,7 @@ export function useStageCamera({ rotation, mirror, orientation = 'portrait', tra
     const shot = make(1), hi = make(2)
     bitmap.close()
     return { shot, hi }
-  }, [source, still])
+  }, [source, still, shoot])
 
   const wide = useCallback(async () => {
     const { rotation: rot, orientation: shape } = viewRef.current
@@ -295,7 +325,7 @@ export function useStageCamera({ rotation, mirror, orientation = 'portrait', tra
       return out
     }
     if (source === 'dslr') {
-      const bitmap = await captureDslrStill(WIDE_EDGE)
+      const bitmap = await shoot(WIDE_EDGE)
       const out = draw(bitmap, bitmap.width, bitmap.height, bitmap.width > bitmap.height ? rot : 0)
       bitmap.close()
       return out
@@ -303,7 +333,7 @@ export function useStageCamera({ rotation, mirror, orientation = 'portrait', tra
     const video = videoRef.current
     if (!video || !video.videoWidth) throw new Error('카메라 화면이 아직 준비되지 않았어요.')
     return draw(video, video.videoWidth, video.videoHeight, rot)
-  }, [source])
+  }, [source, shoot])
 
   return { state, source, name, error, liveRef, retry, still, stillHi, wide, view }
 }

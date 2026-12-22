@@ -144,6 +144,22 @@ function shrink(shot: HTMLCanvasElement, width: number): string {
   return c.toDataURL('image/jpeg', 0.88)
 }
 
+/**
+ * 받은 AI 그림이 찍은 컷보다 작으면 찍은 컷 크기로 키운다 — 서버는 여러 컷이면 긴 변 1200 으로 보내(응답 0.9MB, generate.ts sendEdge)
+ * 얼굴 확인 기준(크기 · 배율)은 찍은 컷 크기(1200×1800)에서 맞춘 것이라 같은 크기에서 본다. 얼굴은 원본에서 덮어 선명하다
+ */
+function fitShot(pic: HTMLCanvasElement, shot: HTMLCanvasElement): HTMLCanvasElement {
+  if (pic.width >= shot.width) return pic
+  const k = shot.width / pic.width
+  const c = document.createElement('canvas')
+  c.width = shot.width; c.height = Math.round(pic.height * k)
+  const ctx = c.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(pic, 0, 0, c.width, c.height)
+  pic.width = pic.height = 0
+  return c
+}
+
 function toCanvas(src: string): Promise<HTMLCanvasElement> {
   return new Promise((resolve, reject) => {
     const img = new Image()
@@ -290,7 +306,7 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
       for (const [k, i] of order.entries()) {
         const src = images?.[k]
         await bgTurn()
-        const pic = src ? await toCanvas(src).catch(() => null) : null
+        const pic = src ? await toCanvas(src).then((c) => fitShot(c, shots[i])).catch(() => null) : null
         if (!pic) continue
         await bgTurn()
         const kept = await keepFaces(shots[i], pic, reads[i], want)

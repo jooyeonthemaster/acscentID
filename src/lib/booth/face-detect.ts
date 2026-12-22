@@ -130,6 +130,20 @@ function detectShot(src: Source) {
 }
 
 /**
+ * 한 번만 보기(조각 나누기 없이) — 이미 잘라 키운 조각을 볼 때. faceLandmarks 는 512px 조각 하나도 다시 열 조각으로 나눠 봐서
+ * JIMFFLEX 전신 컷 「배경에 남은 사람」 찾기가 한 컷에 420번 검출했다(부스 PC 에서 컷마다 30~45초, 2026-12-22). 모델을 못 쓰면 빈 배열
+ */
+export async function faceLandmarksOnce(canvas: HTMLCanvasElement): Promise<{ x: number; y: number }[][]> {
+  try {
+    const marker = await getLandmarker('IMAGE')
+    const { width: w, height: h } = canvas
+    return marker.detect(canvas).faceLandmarks.map((m) => toPixels(m, w, h))
+  } catch {
+    return []
+  }
+}
+
+/**
  * 사진 속 얼굴마다 478 특징점(원본 사진 픽셀 좌표) — FAMILY! 원본 얼굴 섞기(family-faceblend.ts)가 쓴다. 모델을 못 쓰면 빈 배열
  */
 export async function faceLandmarks(src: Source): Promise<{ x: number; y: number }[][]> {

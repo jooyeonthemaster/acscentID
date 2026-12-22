@@ -7,7 +7,7 @@
 //      고개 각도가 너무 다르면 눈이 겹쳐 보이므로 그 얼굴은 덮지 않고 검사만 한다. 덮어서 오히려 덜 닮으면 되돌린다
 //   4. 한 사람이라도 같은 사람 점수가 모자라거나 얼굴 수가 다르면 ok=false — 부르는 쪽이 다시 만들고, 그래도 안 되면 찍은 사진 그대로 쓴다
 
-import { faceLandmarks, preloadFaceDetect } from '@/lib/booth/face-detect'
+import { faceLandmarks, faceLandmarksOnce, preloadFaceDetect } from '@/lib/booth/face-detect'
 import { bestPairing, dot, embed, getSface, pasteFaceDetail } from '../programs/family-faceblend'
 
 type P = { x: number; y: number }
@@ -127,24 +127,23 @@ async function everyScale(src: HTMLCanvasElement, f: P[]): Promise<boolean> {
 }
 
 /**
- * 작은 얼굴 찾기 — 사진 위쪽 70%를 높이 20% 정사각 조각(반씩 겹침)으로 나눠 512px 로 키워 본다. 이미 찾은 얼굴과 겹치면 뺀다.
+ * 작은 얼굴 찾기 — 사진 위쪽 80%를 높이 12.4% 정사각 조각(반씩 겹침)으로 나눠 512px 로 키워 한 번씩 본다. 이미 찾은 얼굴과 겹치면 뺀다.
  * 큰 얼굴부터 돌려준다(포토월 무늬 같은 작은 헛것은 뒤로)
+ * 2026-12-22: 예전엔 높이 20% 조각을 공용 찾기(faceLandmarks)로 봐서 조각마다 열 번(전체 + 62% 조각 아홉)씩, 한 장에 420번 검출했다 —
+ *   그 안쪽 조각(20% × 62% = 12.4%)과 같은 배율로 한 번씩만 본다(110번쯤). 부스 PC 에서 AI 그림을 받은 뒤 확인이 2분 넘던 원인
  */
 async function fineScan(src: HTMLCanvasElement, have: P[][]): Promise<P[][]> {
-  const side = Math.round(src.height * 0.2), stepPx = Math.round(side / 2)
+  const side = Math.round(src.height * 0.124), stepPx = Math.round(side / 2)
   const c = document.createElement('canvas'); c.width = c.height = 512
-  const ctx = c.getContext('2d')!
+  const ctx = c.getContext('2d', { willReadFrequently: false })!
   ctx.imageSmoothingQuality = 'high'
   const k = side / 512, found: P[][] = []
-  for (let y = 0; y <= src.height * 0.7 - side / 2; y += stepPx) {
+  for (let y = 0; y <= src.height * 0.8 - side; y += stepPx) {
     for (let x = 0; x <= src.width - side / 2; x += stepPx) {
       await bgTurn()
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 512, 512)
       ctx.drawImage(src, x, y, side, side, 0, 0, 512, 512)
-      // 캔버스마다 검출 결과를 기억하는 공용 찾기라 조각마다 새 캔버스로 본다
-      const tile = document.createElement('canvas'); tile.width = tile.height = 512
-      tile.getContext('2d')!.drawImage(c, 0, 0)
-      for (const m of await faceLandmarks(tile)) {
+      for (const m of await faceLandmarksOnce(c)) {
         if (!m.every((p) => p.x > 3 && p.x < 509 && p.y > 3 && p.y < 509)) continue
         const f = m.map((p) => ({ x: x + p.x * k, y: y + p.y * k }))
         if ([...have, ...found].some((o) => Math.hypot(o[1].x - f[1].x, o[1].y - f[1].y) < faceW(o) * 0.5)) continue
@@ -226,7 +225,7 @@ function isEmblem(f: P[], people: P[][], w: number, h: number): boolean {
 /**
  * 잘게 찾기로 더 나온 얼굴이 정말 사람인가 — 전신 컷은 손님 얼굴이 작아(폭 100px 안팎) 512px 로 키워 보면 헛것이 잡힌다(2026-12-21 실패 원본 재시험):
  * 백월의 금빛 불꽃 무늬(손님 얼굴의 1.5배) · 손님이 든 엄지 · 손. 그래서 ① 크기가 손님 얼굴의 0.25~1.3배 ② 손님 몸 자리(턱 아래 · 어깨 폭 안)가 아님
- * (머리 위로 든 주먹도 몸 자리로 본다) ③ 눈 · 코 · 입 자리 색이 살색(YCbCr)인 칸이 35% 넘음 — 셋 다일 때만 「배경에 남은 사람」으로 본다
+ * (머리 위로 든 주먹도 몸 자리로 본다) ③ 눈 · 코 · 입 자리 색이 살색(YCbCr)인 칸이 35% 넘음 ④ 눈이 볼보다 어둡다(0.9배 아래) — 넷 다일 때만 「배경에 남은 사람」으로 본다
  */
 function strayPerson(made: HTMLCanvasElement, f: P[], people: P[][], big: number): boolean {
   const w = faceW(f)
@@ -236,7 +235,7 @@ function strayPerson(made: HTMLCanvasElement, f: P[], people: P[][], big: number
     // 손님 팔이 닿는 폭 안에서 얼굴 높이가 아닌 것 — 아래는 몸 · 든 손, 위는 머리 위로 든 주먹(2026-12-22 점프 컷)
     if (Math.abs(f[1].x - p[1].x) < pw * 2.6 && Math.abs(f[1].y - p[1].y) > pw * 0.8) return false
   }
-  return skinShare(made, f) >= 0.35
+  return skinShare(made, f) >= 0.35 && eyeDark(made, f) < 0.9
 }
 
 /**
@@ -248,6 +247,22 @@ function strayPerson(made: HTMLCanvasElement, f: P[], people: P[][], big: number
 function realFaces(src: HTMLCanvasElement, faces: P[][]): P[][] {
   const skin = faces.filter((f) => skinShare(src, f) >= 0.35)
   return skin.length ? skin : faces
+}
+
+/**
+ * 눈(홍채 468 · 473) 밝기 ÷ 볼(50 · 280) 밝기 — 사람 눈은 볼보다 어둡다(2026-12-22 실측: 진짜 행인 0.48~0.70, 백월 「&」 글자 1.03).
+ * 「배경에 남은 사람」을 셀 때만 쓴다. 특징점이 468 개뿐이면 눈꼬리(33 · 263)로
+ */
+function eyeDark(made: HTMLCanvasElement, f: P[]): number {
+  const ctx = made.getContext('2d', { willReadFrequently: true })!
+  const lum = (p: P) => {
+    const d = ctx.getImageData(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3).data
+    let t = 0
+    for (let i = 0; i < d.length; i += 4) t += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]
+    return t / (d.length / 4)
+  }
+  const eye = (lum(f[468] ?? f[33]) + lum(f[473] ?? f[263])) / 2, cheek = (lum(f[50]) + lum(f[280])) / 2
+  return eye / Math.max(1, cheek)
 }
 
 /** 눈꼬리 · 코 · 입꼬리로 두른 상자 안 살색 칸 비율(YCbCr 살색 범위, 따뜻한 조명까지 Cr 180) */

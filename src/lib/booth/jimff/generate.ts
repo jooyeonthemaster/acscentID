@@ -47,19 +47,24 @@ const ATTEMPTS: Record<JimffAiModel, [ImageModelKey, number][]> = {
 
 
 /**
- * 부스로 돌려보내는 그림은 JPEG(긴 변 1800 · 품질 90) — 모델이 준 PNG 네 장을 그대로 보내면 응답이 10MB 를 넘어
- * 함수 응답 한도(4.5MB) · 현장 와이파이에서 잘렸다(2026-12-22 15:44 서버는 4/4 완료 · 부스는 받지 못해 원본 인화). idol-generate 와 같은 방법
+ * 부스로 돌려보내는 그림은 JPEG — 모델이 준 PNG 네 장을 그대로 보내면 응답이 10MB 를 넘어
+ * 함수 응답 한도(4.5MB) · 현장 와이파이에서 잘렸다(2026-12-22 15:44 서버는 4/4 완료 · 부스는 받지 못해 원본 인화). idol-generate 와 같은 방법.
+ * 긴 변 · 품질은 컷 수로 — 한 컷은 인화지 한 면(1800 · 90), 여러 컷은 인화지 4분의 1 칸이라 1200 · 85(네 컷 2.2MB → 0.9MB).
+ * 2026-12-22 저녁 운영: 2.2MB 응답이 와이파이에서 두 번 끊겨 다시 요청(+30~40초). 부스는 받은 그림을 찍은 컷 크기로 키워 확인한다(JimffApp fitShot)
  */
-async function toJpeg(url: string): Promise<string> {
+export const sendEdge = (cuts: number): { edge: number; quality: number } => (cuts >= 2 ? { edge: 1200, quality: 85 } : { edge: 1800, quality: 90 })
+
+async function toJpeg(url: string, cuts: number): Promise<string> {
   if (!url.startsWith('data:')) return url
+  const { edge, quality } = sendEdge(cuts)
   const jpeg = await sharp(Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'))
-    .resize({ width: 1800, height: 1800, fit: 'inside', withoutEnlargement: true })
-    .jpeg({ quality: 90 })
+    .resize({ width: edge, height: edge, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality })
     .toBuffer()
   return `data:image/jpeg;base64,${jpeg.toString('base64')}`
 }
 
-export async function dressOne(photo: string, refs: string[], season: JimffSeason, model: JimffAiModel, label: string, wide = false, face: string | null = null): Promise<string | null> {
+export async function dressOne(photo: string, refs: string[], season: JimffSeason, model: JimffAiModel, label: string, wide = false, face: string | null = null, cuts = 1): Promise<string | null> {
   try {
     const made = await generateWithModels({
       key: { value: key(), title: "AC'SCENT photobooth jimff" }, log: 'jimff-outfit',
@@ -68,7 +73,7 @@ export async function dressOne(photo: string, refs: string[], season: JimffSeaso
       //   비율은 찍은 컷과 같게(세로 2:3 · 가로 3:2) — 사람 자리가 그대로여야 기기에서 원본 얼굴을 제자리에 덮는다
       prompt: editPrompt(season, Boolean(face)), photos: face ? [photo, refs[0], face] : [photo, refs[0]], label: face ? `${label} 옷·배경 얼굴참고` : `${label} 옷·배경`, aspect: wide ? '3:2' : '2:3',
     })
-    return await toJpeg(made.image)
+    return await toJpeg(made.image, cuts)
   } catch (error) {
     console.error('[jimff-outfit] 실패', label, error instanceof Error ? error.message : error)
     return null
@@ -91,7 +96,7 @@ export async function makeJimffAwards(photos: string[], season: JimffSeason, mod
   const started = Date.now()
   const refs = await sceneRefs(origin)
   const [images, award] = await Promise.all([
-    Promise.all(photos.map((p, i) => dressOne(p, refs, season, model, `${season} ${i + 1}/${photos.length}${wide ? ' 가로' : ''}`, wide, faces[i] ?? null))),
+    Promise.all(photos.map((p, i) => dressOne(p, refs, season, model, `${season} ${i + 1}/${photos.length}${wide ? ' 가로' : ''}`, wide, faces[i] ?? null, photos.length))),
     writeAward(photos[0], season),
   ])
   console.log('[jimff] 완료', season, `${images.filter(Boolean).length}/${photos.length}장`, `수상 ${award.ai ? 'AI' : '기본'}`, `${Math.round((Date.now() - started) / 1000)}s`, `응답 ${Math.round(images.reduce((n, i) => n + (i?.length ?? 0), 0) / 1024)}KB`)

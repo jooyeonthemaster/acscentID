@@ -347,7 +347,9 @@
 .jc-op-num span { margin-top: 20px; font-size: 46px; font-weight: 500; }
 .jc-op-num[data-low] b { color: var(--jc-gold); }
 
-.jc-op-actions { position: absolute; left: 140px; right: 140px; top: 716px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 90px; }
+.jc-op-actions { position: absolute; left: 140px; right: 140px; top: 716px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 48px; }
+/* 카메라가 안 될 때 「카메라 다시 연결」을 금색으로 */
+.jc-op-actions .jc-tile[data-warn] { border-color: var(--jc-gold); color: var(--jc-gold); }
 .jc-btn {
   height: 124px;
   border: 1px solid var(--jc-ink);

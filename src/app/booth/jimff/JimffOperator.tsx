@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Camera, Gamepad2, House, Image as ImageIcon, KeyRound, LayoutGrid, MonitorSmartphone, Play, Printer, RectangleHorizontal, RectangleVertical,
-  RotateCcw, Settings2, Sparkles, TabletSmartphone, Timer, Volume2, VolumeX, Wrench, X, type LucideIcon,
+  RefreshCw, RotateCcw, Settings2, Sparkles, TabletSmartphone, Timer, Volume2, VolumeX, Wrench, X, type LucideIcon,
 } from 'lucide-react'
 import { say } from './jimff-sound'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
@@ -131,7 +131,7 @@ export function JimffOperator({ settings, camera, job, demo, touchOn, next, onTo
 
   const cam: [Dot, string, string] = camera.state === 'ready'
     ? ['ok', '연결됨', camera.source === 'dslr' ? `DSLR · ${camera.name ?? ''}` : `웹캠 미리보기 · ${camera.name ?? ''}`]
-    : camera.state === 'starting' ? ['wait', '확인 중', 'DSLR 브리지 → 웹캠 순서로 찾는 중'] : ['bad', '안 됨', camera.error ?? '']
+    : camera.state === 'starting' ? ['wait', '확인 중', 'DSLR 브리지 → 웹캠 순서로 찾는 중'] : ['bad', '안 됨', `${camera.error ?? ''} 10초마다 저절로 다시 연결해요`]
   // 인화하는 곳 = 안내데스크면 이 부스엔 프린터가 없는 게 정상 — 빨간 「없음」 대신 어디서 뽑는지
   const prn: [Dot, string, string] = settings.printAt === 'desk' ? ['ok', '안내데스크', '데스크 PC 가 받아서 뽑아요 · 데스크 연결은 「두 화면 · 사주 · 관상」 탭'] : !printer.checked ? ['wait', '확인 중', '']
     : printer.shell ? (printer.name ? ['ok', '연결됨', printer.name] : ['bad', '없음', '부스 앱에 프린터가 잡히지 않아요'])
@@ -191,12 +191,13 @@ export function JimffOperator({ settings, camera, job, demo, touchOn, next, onTo
             <button type="button" className="jc-btn jc-tile" onClick={onRetake}><RotateCcw aria-hidden="true" /><span>{retakeLabel} 다시 찍기</span></button>
             <button type="button" className="jc-btn jc-btn--red jc-tile" onClick={onReprint} disabled={!job?.sheet || job.print === 'sending'}><Printer aria-hidden="true" /><span>{settings.printAt === 'desk' ? '1장 더 — 데스크에서' : '마지막 손님 1장 더'}</span></button>
             <button type="button" className="jc-btn jc-tile" onClick={onIdle}><House aria-hidden="true" /><span>대기 화면</span></button>
+            {/* 카메라 다시 연결 — 늘 보인다(화면이 멈춰도 「연결됨」으로 남던 때가 있어 맨 아래 작은 글씨로만 나오던 것, 2026-12-22 사용자 「카메라가 끊기면 리셋」) */}
+            <button type="button" className="jc-btn jc-tile" data-warn={camera.state !== 'ready' || undefined} onClick={camera.retry}><RefreshCw aria-hidden="true" /><span>카메라 다시 연결</span></button>
           </div>
           {onTouch && <p className="jc-op-touchnote">터치 화면에서 연 운영자 화면이에요 · 1분 동안 손대지 않으면 저절로 닫혀요</p>}
           {deskFails > 0 && <p className="jc-op-warn">데스크 PC 로 보내지 못한 결과가 {deskFails}장 있어요 — 「두 화면 · 사주 · 관상」 탭의 데스크 칸을 확인해 주세요</p>}
           <p className="jc-op-foot">
             {job ? <>마지막 손님 · {job.label} · {job.copies}장 · {PRINT_TEXT[job.print]}{job.error ? ` — ${job.error}` : ''}</> : '아직 찍은 손님이 없어요'}
-            {camera.state !== 'ready' && <button type="button" className="jc-link" onClick={camera.retry}>카메라 다시 연결</button>}
             {demo && <span className="jc-op-demo">데모 주소 — 통계 · 관리자 창 없음</span>}
           </p>
         </section>
