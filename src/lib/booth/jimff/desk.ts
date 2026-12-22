@@ -5,6 +5,7 @@
 
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import type { JimffProgram } from './link'
+import { kstToday } from './settings'
 import type { JimffAppInfo } from '@/lib/photobooth/booth-shell'
 
 export const GALLERY_PORT = 17880
@@ -155,7 +156,7 @@ export async function deskList(booth: DeskBooth, day?: string): Promise<DeskList
   if (!res.ok) throw new DeskError(`부스 PC 가 답하지 않아요(${res.status}).`, 'net')
   const data = (await res.json()) as Partial<DeskListing>
   const now = data.now ?? Date.now()
-  const today = data.today ?? new Date(now).toLocaleDateString('sv-SE')
+  const today = data.today ?? kstToday(now)
   return { items: data.items ?? [], total: data.total ?? 0, name: data.name ?? '', now, today, day: data.day ?? today, days: data.days ?? [], queue: data.queue ?? [], making: data.making ?? [] }
 }
 
@@ -218,8 +219,8 @@ const DEMO_MAKING_MS = 120_000
 const demoArtOf = (id: string) => id.split('-').pop() ?? 'solo'
 function demoListing(day?: string): DeskListing {
   const now = Date.now()
-  const today = new Date(now).toLocaleDateString('sv-SE')
-  const yesterday = new Date(now - 86_400_000).toLocaleDateString('sv-SE')
+  const today = kstToday(now)
+  const yesterday = kstToday(now - 86_400_000)
   const abs = (art: string) => (typeof window === 'undefined' ? '' : window.location.origin) + DEMO_ART + art + '.webp'
   const make = (d: string, set: [string, JimffProgram, number][], base: number): DeskItem[] =>
     set.map(([art, program, ago], i) => ({

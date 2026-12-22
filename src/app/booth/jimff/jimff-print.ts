@@ -64,10 +64,9 @@ export async function loadJimffFonts() {
   ])
 }
 
-/** 찍은 날 — 2026.12.23 */
+/** 찍은 날 — 2026.12.23. 늘 한국 시간(2026-12-22: 부스 PC 시간대가 한국이 아니라 오후 3시 사진이 전날 날짜로 찍혔다) */
 export function printDate(ts = Date.now()): string {
-  const d = new Date(ts)
-  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`
+  return new Date(ts + 9 * 3600_000).toISOString().slice(0, 10).replaceAll('-', '.')
 }
 
 function cover(ctx: Ctx, pic: CanvasImageSource & { width: number; height: number }, x: number, y: number, w: number, h: number, focusY = 0.4) {

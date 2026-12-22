@@ -5,6 +5,7 @@
 // 키: 이 행사 전용 OPENROUTER_JIMFF_API_KEY 만 쓴다(~/.claude/CLAUDE.md 키 규칙 — 다른 프로젝트 키를 빌리지 않는다). 없으면 503 → 부스는 평상복 원본으로 인화.
 // 손님 사진은 생성에만 쓰고 저장 · 기록하지 않는다 — 로그에는 모델 · 걸린 시간 · 비용만.
 
+import sharp from 'sharp'
 import { askBoothVision, IdolError } from '../idol-generate'
 import { FALLBACK_IMAGE_MODEL, generateWithModels, type ImageModelKey } from '../image-models'
 import { extractJsonObject } from '@/lib/kiosk/program-core'
@@ -45,6 +46,19 @@ const ATTEMPTS: Record<JimffAiModel, [ImageModelKey, number][]> = {
 }
 
 
+/**
+ * 부스로 돌려보내는 그림은 JPEG(긴 변 1800 · 품질 90) — 모델이 준 PNG 네 장을 그대로 보내면 응답이 10MB 를 넘어
+ * 함수 응답 한도(4.5MB) · 현장 와이파이에서 잘렸다(2026-12-22 15:44 서버는 4/4 완료 · 부스는 받지 못해 원본 인화). idol-generate 와 같은 방법
+ */
+async function toJpeg(url: string): Promise<string> {
+  if (!url.startsWith('data:')) return url
+  const jpeg = await sharp(Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'))
+    .resize({ width: 1800, height: 1800, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 90 })
+    .toBuffer()
+  return `data:image/jpeg;base64,${jpeg.toString('base64')}`
+}
+
 export async function dressOne(photo: string, refs: string[], season: JimffSeason, model: JimffAiModel, label: string, wide = false, face: string | null = null): Promise<string | null> {
   try {
     const made = await generateWithModels({
@@ -54,7 +68,7 @@ export async function dressOne(photo: string, refs: string[], season: JimffSeaso
       //   비율은 찍은 컷과 같게(세로 2:3 · 가로 3:2) — 사람 자리가 그대로여야 기기에서 원본 얼굴을 제자리에 덮는다
       prompt: editPrompt(season, Boolean(face)), photos: face ? [photo, refs[0], face] : [photo, refs[0]], label: face ? `${label} 옷·배경 얼굴참고` : `${label} 옷·배경`, aspect: wide ? '3:2' : '2:3',
     })
-    return made.image
+    return await toJpeg(made.image)
   } catch (error) {
     console.error('[jimff-outfit] 실패', label, error instanceof Error ? error.message : error)
     return null
@@ -80,6 +94,6 @@ export async function makeJimffAwards(photos: string[], season: JimffSeason, mod
     Promise.all(photos.map((p, i) => dressOne(p, refs, season, model, `${season} ${i + 1}/${photos.length}${wide ? ' 가로' : ''}`, wide, faces[i] ?? null))),
     writeAward(photos[0], season),
   ])
-  console.log('[jimff] 완료', season, `${images.filter(Boolean).length}/${photos.length}장`, `수상 ${award.ai ? 'AI' : '기본'}`, `${Math.round((Date.now() - started) / 1000)}s`)
+  console.log('[jimff] 완료', season, `${images.filter(Boolean).length}/${photos.length}장`, `수상 ${award.ai ? 'AI' : '기본'}`, `${Math.round((Date.now() - started) / 1000)}s`, `응답 ${Math.round(images.reduce((n, i) => n + (i?.length ?? 0), 0) / 1024)}KB`)
   return { images, award: award.award, awardAi: award.ai }
 }

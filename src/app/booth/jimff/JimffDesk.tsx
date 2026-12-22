@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { ArrowLeftRight, Ban, Check, Expand, Eye, Gamepad2, House, Monitor, Power, Printer, ShieldCheck, Wifi, WifiOff, X } from 'lucide-react'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { PROGRAM_INFO, type JimffProgram } from '@/lib/booth/jimff/link'
+import { kstToday } from '@/lib/booth/jimff/settings'
 import {
   DEMO_BOOTH, DESK_PIN, DeskError, deskFileData, deskFileUrl, deskList, findBoothByCode, openDeskChannel, readDeskBooth, writeDeskBooth,
   type DeskBooth, type DeskItem, type DeskListing, type DeskMaking, type DeskMessage, type GuestView,
@@ -74,13 +75,14 @@ function useFit() {
   return scale
 }
 
-const hhmm = (t: number) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })
+// 시각 · 날짜는 늘 한국 시간 — PC 시간대 설정과 상관없이(2026-12-22 부스 PC 시간대가 한국이 아니었다)
+const hhmm = (t: number) => new Date(t + 9 * 3600_000).toISOString().slice(11, 16)
 const dayLabel = (day: string, today: string) => {
   if (day === today) return '오늘'
   const [, m, d] = day.split('-').map(Number)
   return `${m}/${d}`
 }
-const todayOf = () => new Date().toLocaleDateString('sv-SE')
+const todayOf = () => kstToday()
 const programName = (p: DeskItem['program']) => (p ? PROGRAM_INFO[p as JimffProgram]?.name ?? p : '사진')
 
 function readDeclined(): Record<string, number> {

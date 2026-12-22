@@ -211,7 +211,7 @@ async function requestDress(shots: HTMLCanvasElement[], season: JimffSeason, mod
       body: JSON.stringify({ ticket, season, model, wide, photos: shots.map((s) => shrink(s, wide ? Math.round(AI_SEND_W * 1.5) : AI_SEND_W)), faces }),
     })
     const data = (await res.json().catch(() => null)) as Dressed | null
-    if (!res.ok || !data) throw new Error(data?.error ?? `AI 서버 응답 ${res.status}`)
+    if (!res.ok || !data) throw new Error(data?.error ?? (res.ok ? 'AI 응답을 끝까지 받지 못했어요(연결 끊김 · 응답이 큼)' : `AI 서버 응답 ${res.status}`))
     return data
   } catch (cause) {
     throw ctrl.signal.aborted ? new Error(`AI 가 ${Math.round(limit / 1000)}초 안에 끝나지 않았어요.`) : cause
@@ -237,6 +237,11 @@ function missNote(made: number, total: number): string | null {
 async function activeWait(ms: number): Promise<void> {
   const t0 = performance.now(), h0 = heldMs()
   while (performance.now() - t0 - (heldMs() - h0) < ms) await wait(200)
+}
+
+/** AI 가 원본으로 넘어간 이유를 서버 기록에 남긴다(사진 · 개인 정보 없이 이유 글만) — 실패해도 손님 흐름과 상관없다 */
+function reportAi(note: string, made: number, cuts: number) {
+  void fetch('/api/photobooth/jimff/note', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note, made, cuts }) }).catch(() => undefined)
 }
 
 async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model: JimffAiModel, demo: boolean, want = 0): Promise<{ pics: HTMLCanvasElement[]; award: Award; made: number; error: string | null }> {
@@ -266,7 +271,17 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
     const settled = await Promise.race([Promise.all(reads), wait(1500).then(() => null)])
     const send = shots.map((_, i) => i).filter((i) => !(settled?.[i] && settled[i]!.faces.length === 0))
     if (!send.length) return { pics: shots, award: { ...fallbackAward(), band, ai: false }, made: 0, error: '찍은 사진에서 얼굴을 찾지 못해 AI 없이 넣었어요.' }
-    const data = await requestDress(send.map((i) => shots[i]), season, model, demo, send.map((i) => closeUps[i]))
+    let data: Dressed
+    try {
+      data = await requestDress(send.map((i) => shots[i]), season, model, demo, send.map((i) => closeUps[i]))
+    } catch (cause) {
+      // 받다가 끊김 · 서버 오류 — 시간이 남으면 한 번 더(2026-12-22 15:44: 서버는 다 만들었는데 부스가 응답을 못 받아 원본 인화). 시간 초과 · 표 없음은 다시 해도 같다
+      const why = cause instanceof Error ? cause.message : String(cause)
+      const left = AI_TOTAL_MS - (performance.now() - started - (heldMs() - held0))
+      if (demo || left < AI_RETRY_MIN_MS || /초 안에 끝나지|표를 받지/.test(why)) throw cause
+      reportAi(`첫 요청 실패 → 한 번 더: ${why}`, 0, shots.length)
+      data = await requestDress(send.map((i) => shots[i]), season, model, demo, send.map((i) => closeUps[i]), left)
+    }
     const pics = [...shots]
     const notes: string[] = []
     /** 받은 그림을 확인해 채우고, 다시 만들 컷 번호를 돌려준다 */
@@ -733,7 +748,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
       if (shown()) setDraft({ src: renderJimffPrint({ frame, shots, at, pair: true }).toDataURL('image/jpeg', 0.8), season })
       const dressed = await dressShots(shots, season, run.aiModel, demo, want)
       pics = dressed.pics; award = dressed.award; aiNote = dressed.error
-      if (aiNote) console.warn('[jimff] AI 시상식:', aiNote)
+      if (aiNote) { console.warn('[jimff] AI 시상식:', aiNote); if (!demo) reportAi(aiNote, dressed.made, shots.length) }
       if (shown()) setAiMiss(missNote(dressed.made, shots.length))
     }
     // 결과 연출 — 만든 컷들이 갤러리처럼 지나간다(AI 를 껐어도 찍은 컷으로). 결과 화면의 남은 시간은 연출이 끝난 뒤부터
