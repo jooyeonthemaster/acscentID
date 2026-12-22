@@ -69,9 +69,9 @@ export async function dressOne(photo: string, refs: string[], season: JimffSeaso
     const made = await generateWithModels({
       key: { value: key(), title: "AC'SCENT photobooth jimff" }, log: 'jimff-outfit',
       attempts: ATTEMPTS[model],
-      // 옷 · 배경만 바꾸기(editPrompt) — 사진 1 · 포토존 판 · 얼굴 확대. 몸 비율 견본(refs[1])은 사람을 새로 그리던 때 것이라 안 보낸다.
+      // 옷만 바꾸기(editPrompt, 2026-12-23) — 사진 1 · 얼굴 확대. 배경은 사진 1 그대로라 포토존 판(refs)은 보내지 않는다.
       //   비율은 찍은 컷과 같게(세로 2:3 · 가로 3:2) — 사람 자리가 그대로여야 기기에서 원본 얼굴을 제자리에 덮는다
-      prompt: editPrompt(season, Boolean(face)), photos: face ? [photo, refs[0], face] : [photo, refs[0]], label: face ? `${label} 옷·배경 얼굴참고` : `${label} 옷·배경`, aspect: wide ? '3:2' : '2:3',
+      prompt: editPrompt(season, Boolean(face)), photos: face ? [photo, face] : [photo], label: face ? `${label} 옷 얼굴참고` : `${label} 옷`, aspect: wide ? '3:2' : '2:3',
     })
     return await toJpeg(made.image, cuts)
   } catch (error) {
@@ -94,7 +94,7 @@ export async function writeAward(photo: string, season: JimffSeason): Promise<{ 
 export async function makeJimffAwards(photos: string[], season: JimffSeason, model: JimffAiModel, origin: string, wide = false, faces: (string | null)[] = []) {
   if (!jimffConfigured()) throw new IdolError('이 부스의 AI 키가 아직 설정되지 않았어요. 평상복 사진으로 인화해요.', 503)
   const started = Date.now()
-  const refs = await sceneRefs(origin)
+  const refs: string[] = [] // 옷만 바꾸기(2026-12-23) — 포토존 판을 받지 않는다
   const [images, award] = await Promise.all([
     Promise.all(photos.map((p, i) => dressOne(p, refs, season, model, `${season} ${i + 1}/${photos.length}${wide ? ' 가로' : ''}`, wide, faces[i] ?? null, photos.length))),
     writeAward(photos[0], season),

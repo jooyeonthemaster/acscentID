@@ -67,17 +67,18 @@ export const BODY_REF_PATH = '/assets/booth-programs/jimff/body-ref.jpg'
  * 사진 1 = 손님, 사진 2 = 포토존 판(사람 없는 백월), 사진 3 = 얼굴 확대(있을 때)
  */
 // 모자는 그대로 — 벗기면 AI 가 이마 · 머리를 새로 그려 다른 얼굴이 된다(2026-12-21 전신 실패 원본으로 확인: 모자 쓴 손님 0/4, 같은 사람 0.53~0.57)
+// 2026-12-23 사용자 「합성본의 배경이 다 제각각인데, 딱 옷만 합성해주면 안 돼?」 — 손님은 실제 포토존(JIMFFLEX 백월) 앞에서 찍으니
+//   배경은 사진 1 그대로 두고 옷만 바꾼다. 포토존 판(예전 사진 2)은 더 보내지 않는다(그것을 보고 백월을 새로 그려 컷마다 달라졌다).
+//   뒤로 지나가는 사람만은 계속 지운다 — 남으면 기기 검사(낯선 사람)에서 떨어져 원본이 나간다. 사진 2 = 얼굴 확대(있을 때)
 export function editPrompt(season: JimffSeason, faceRef: boolean): string {
-  // 2026-12-20 4차 점검 반영: 배경에 지나가던 사람을 하객으로 바꿔 남기던 것(A-1) · 발을 그리려 구도를 넓히던 것(A-2) ·
-  // 차단 · 미화 위험 말(체형 · 피부 · 날씬 · flattering · 크리스마스 부정문, A-5)을 고침
   return [
-    'Edit image 1, a photo of guests at a film-festival photo booth. This is a careful photo EDIT, not a new picture.',
+    'Edit image 1, a photo of guests at a film-festival photo booth. This is a careful photo EDIT that changes ONLY THE CLOTHES — not a new picture.',
     'The guests are the people standing in front, closest to the camera. KEEP EXACTLY AS IN IMAGE 1: the camera framing, crop and zoom, and every guest — same number of guests, same position and size in the frame, same pose, proportions, head angle, face, expression, hair, hats and caps, glasses, hands and hand gestures. Do not move, resize, reshape or re-pose anyone, do not zoom out to show more of the body, and do not redraw or retouch any face. Objects in front of the guests or in their hands stay as they are.',
-    `CHANGE ONLY TWO THINGS. 1) Clothes: dress each guest in ${SEASONS[season].outfit}, following each person's pose, with realistic folds and shadows. Gowns have elegant high or boat necklines with sleeves or covered shoulders. Children, if any, wear age-appropriate formal outfits. Replace coats, padding, scarves and bags. Keep every hat, cap, beanie and hair accessory EXACTLY as in image 1 — same shape, colour and position on the head; never take headwear off and never reveal hair or forehead hidden under it.`,
-    '2) Background: replace everything behind the guests with the red-carpet photo wall of image 2 (the official JIMFFLEX photo zone of the Jecheon International Music & Film Festival) — the red backdrop with the scalloped string-light valance, the big cream 3D "JIMFFLEX" lettering and the festival lines in identical spelling and the gold fireworks — seen from this same camera position, at a natural scale behind them; show the red carpet only where the floor is already visible in image 1. People may cover parts of the wall; keep the lettering readable where it shows.',
-    'REMOVE EVERY OTHER PERSON: anyone behind or beside the guests in image 1 — passers-by, people waiting in line, staff, people in the distance — is deleted completely and replaced by the photo wall. Do not turn them into other guests. The only people in the result are the guests.',
-    'Lighting: blend the guests into the new set with soft frontal light and warm spotlights, matching colour and shadows, without changing their faces. Photorealistic, sharp, high-end red-carpet photo. No extra text, watermark or logos.',
-    ...(faceRef ? ["Image 3 is a reference only: a sharp close-up of the same guests' faces cut from image 1 (same left-to-right order). Do not paste image 3 into the picture or add it as an extra face — use it only so that every face in the result stays faithful to it: same face shape, eyes, eyebrows, nose, lips, skin tone, age and hairstyle."] : []),
+    'KEEP THE BACKGROUND EXACTLY AS IN IMAGE 1: the photo wall, its lettering and logos, lights, floor, carpet and everything else behind and around the guests stay pixel-for-pixel the same — same colours, brightness, position and scale. Do not redraw, restyle, relight, blur or extend the background, and do not add anything to it.',
+    `CHANGE ONLY THE CLOTHES: dress each guest in ${SEASONS[season].outfit}, following each person's pose, with realistic folds and shadows. Gowns have elegant high or boat necklines with sleeves or covered shoulders. Children, if any, wear age-appropriate formal outfits. Replace coats, padding, scarves and bags. Keep every hat, cap, beanie and hair accessory EXACTLY as in image 1 — same shape, colour and position on the head; never take headwear off and never reveal hair or forehead hidden under it.`,
+    'The only other change: anyone behind or beside the guests in image 1 — passers-by, people waiting in line, staff, people in the distance — is removed completely, and the spot is filled with the same background that continues around them. Do not turn them into other guests. The only people in the result are the guests.',
+    'Light the new clothes with the light already in image 1 so they blend in naturally. Photorealistic, sharp. No extra text, watermark or logos.',
+    ...(faceRef ? ["Image 2 is a reference only: a sharp close-up of the same guests' faces cut from image 1 (same left-to-right order). Do not paste image 2 into the picture or add it as an extra face — use it only so that every face in the result stays faithful to it: same face shape, eyes, eyebrows, nose, lips, skin tone, age and hairstyle."] : []),
   ].join(' ')
 }
 /** FLUX.3 를 다시 주력으로 쓸 때만 켠다 */
