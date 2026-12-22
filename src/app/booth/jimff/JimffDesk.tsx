@@ -525,7 +525,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
                   <button type="button" onClick={() => setCopies((c) => Math.min(DESK_MAX_COPIES, c + 1))} aria-label="한 장 더">+</button>
                 </div>
                 <button type="button" className="jd-btn jd-btn--gold" onClick={() => void doPrint(pick)} disabled={print?.state === 'sending' || offline || cool === pick.id}>
-                  <Printer aria-hidden="true" />{print?.id === pick.id && print.state === 'sending' ? '보내는 중…' : offline ? '연결 끊김' : cool === pick.id ? '보냄 · 잠시 뒤 다시' : '인화'}
+                  <Printer aria-hidden="true" />{print?.id === pick.id && print.state === 'sending' ? '보내는 중…' : offline ? '연결 끊김' : cool === pick.id ? '보냈어요' : '인화'}
                 </button>
               </div>
               {print?.id === pick.id && print.state !== 'sending' && (

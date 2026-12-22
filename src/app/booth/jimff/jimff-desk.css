@@ -58,7 +58,10 @@
 .jd-pick-title small { margin-left: 10px; font-size: 22px; font-weight: 400; color: var(--jc-mute); }
 .jd-pick-state { margin-top: 6px; font-size: 22px; color: var(--jc-mute); }
 .jd-actions { display: flex; align-items: center; gap: 14px; margin-top: 20px; }
-.jd-actions .jd-btn--gold { flex: 1; height: 84px; font-size: 34px; }
+.jd-actions .jd-btn--gold { flex: 1; min-width: 0; height: 84px; padding: 0 16px; font-size: 31px; }
+/* 글자가 바뀌어도(보내는 중 · 보냈어요 · 연결 끊김) 칸 밖으로 밀려나지 않게 — 2026-12-22 사용자 「인화 누른 뒤 단추가 오른쪽 밖으로」 */
+.jd-actions > * { flex-shrink: 1; min-width: 0; }
+.jd-actions .jd-copies { flex-shrink: 0; }
 .jd-actions > .jd-btn:not(.jd-btn--gold) { height: 84px; }
 .jd-copies { display: flex; align-items: center; height: 84px; border-radius: 12px; background: rgba(0, 0, 0, 0.3); }
 .jd-copies button { width: 64px; height: 100%; font-size: 38px; }
