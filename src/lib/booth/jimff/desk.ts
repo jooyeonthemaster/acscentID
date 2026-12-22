@@ -28,6 +28,17 @@ export interface DeskItem {
   ask?: number
 }
 
+/** 다 찍고 합성하는 중 — 번호만 받고 사진은 아직(부스 갤러리 /gallery/reserve). 데스크 목록에 「만드는 중」 카드로 */
+export interface DeskMaking {
+  id: string
+  no: number
+  day: string
+  /** 다 찍은 때(부스 PC 시각) */
+  at: number
+  program: JimffProgram | ''
+  label: string
+}
+
 export interface DeskBooth {
   /** http://192.168.0.12:17880 */
   origin: string
@@ -39,12 +50,12 @@ export interface DeskBooth {
  * 부스 PC — 사진 번호를 미리 받는다(다 찍은 순간 「촬영 끝」 화면에 띄우려고, 5차 점검 G-9). 나중에 같은 id 로 deskAdd 하면 이 번호가 붙는다.
  * 갤러리가 없거나(브라우저 · 예전 앱) 실패하면 null — 그때는 번호 없이 안내한다
  */
-export async function deskReserve(id: string): Promise<number | null> {
+export async function deskReserve(id: string, info?: { program?: JimffProgram; label?: string }): Promise<number | null> {
   try {
     const res = await fetch(`${LOCAL}/gallery/reserve`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
+      body: JSON.stringify({ id, ...info }),
       signal: AbortSignal.timeout(3000),
     })
     if (!res.ok) return null
@@ -126,6 +137,8 @@ export interface DeskListing {
   days: { day: string; count: number }[]
   /** 부스가 인화를 맡긴 것(최근 30분, 날짜와 상관없이) — 데스크가 받자마자 뽑는다 */
   queue: DeskItem[]
+  /** 합성하는 중(그날 것, 번호 큰 것부터) — 예전 부스 앱은 보내지 않는다 */
+  making: DeskMaking[]
 }
 
 /** 데스크 — 그날 목록(새것부터). day 를 안 주면 부스 PC 의 오늘 */
@@ -143,7 +156,7 @@ export async function deskList(booth: DeskBooth, day?: string): Promise<DeskList
   const data = (await res.json()) as Partial<DeskListing>
   const now = data.now ?? Date.now()
   const today = data.today ?? new Date(now).toLocaleDateString('sv-SE')
-  return { items: data.items ?? [], total: data.total ?? 0, name: data.name ?? '', now, today, day: data.day ?? today, days: data.days ?? [], queue: data.queue ?? [] }
+  return { items: data.items ?? [], total: data.total ?? 0, name: data.name ?? '', now, today, day: data.day ?? today, days: data.days ?? [], queue: data.queue ?? [], making: data.making ?? [] }
 }
 
 /**
@@ -200,6 +213,8 @@ const DEMO_TODAY: [string, JimffProgram, number][] = [
   ['face', 'face', 41], ['solo', 'photo', 55], ['star', 'photo', 68], ['group', 'photo', 83],
 ]
 const DEMO_YESTERDAY: [string, JimffProgram, number][] = [['solo', 'photo', 0], ['group', 'photo', 30], ['saju', 'saju', 60], ['face', 'face', 90]]
+let demoMakingFrom = 0
+const DEMO_MAKING_MS = 120_000
 const demoArtOf = (id: string) => id.split('-').pop() ?? 'solo'
 function demoListing(day?: string): DeskListing {
   const now = Date.now()
@@ -216,7 +231,10 @@ function demoListing(day?: string): DeskListing {
   const want = day ?? today
   const queue = todayItems.slice(0, 2).map((q, i) => ({ ...q, ask: i === 0 ? 2 : 1 }))
   const items = want === yesterday ? yItems : want === today ? todayItems : []
-  return { items, total: items.length, name: DEMO_BOOTH.name ?? '', now, today, day: want, days: [{ day: today, count: todayItems.length }, { day: yesterday, count: yItems.length }], queue }
+  // 데모 — 「만드는 중」 한 장이 2분마다 처음부터 다시(그림이 완성되지는 않는다)
+  demoMakingFrom ||= now - 35_000
+  const making: DeskMaking[] = want === today ? [{ id: 'demo-making', no: todayItems.length + 1, day: today, at: demoMakingFrom + Math.floor((now - demoMakingFrom) / DEMO_MAKING_MS) * DEMO_MAKING_MS, program: 'photo', label: DEMO_NAME.photo }] : []
+  return { items, total: items.length, name: DEMO_BOOTH.name ?? '', now, today, day: want, days: [{ day: today, count: todayItems.length }, { day: yesterday, count: yItems.length }], queue, making }
 }
 
 export const deskFileUrl = (booth: DeskBooth, id: string, kind: 'file' | 'thumb' = 'file') => isDemoBooth(booth) ? `${DEMO_ART}${demoArtOf(id)}.webp` : `${booth.origin}/gallery/${kind}/${encodeURIComponent(id)}?code=${encodeURIComponent(booth.code)}`

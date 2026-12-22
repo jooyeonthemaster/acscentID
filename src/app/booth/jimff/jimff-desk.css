@@ -261,3 +261,14 @@
 .jd-hold > i { position: absolute; inset: 0; background: rgba(212, 175, 95, 0.35); transform: scaleX(0); transform-origin: left; transition: transform 0.15s; pointer-events: none; }
 .jd-hold[data-holding] > i { transform: scaleX(1); transition: transform var(--hold-ms, 2s) linear; }
 .jd-hold > svg { position: relative; }
+
+/* 만드는 중(부스가 합성하는 동안) — 사진 카드와 같은 틀, 그림 대신 도는 고리 · 지난 시간 · 막대(2026-12-22 사용자 「데스크에 로딩중」) */
+.jd-making { position: relative; width: 100%; padding: 10px 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, 0.22); border: 2px dashed rgba(239, 193, 99, 0.45); display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 10px; text-align: left; }
+.jd-making .jd-thumb { position: relative; flex-direction: column; gap: 14px; }
+.jd-spin { width: 64px; height: 64px; border-radius: 50%; border: 6px solid rgba(239, 193, 99, 0.2); border-top-color: var(--jc-gold); animation: jd-spin 1s linear infinite; }
+@keyframes jd-spin { to { transform: rotate(360deg); } }
+.jd-making-text { font-size: 22px; font-weight: 700; color: var(--jc-ink); }
+.jd-making-time { font-family: var(--jc-display); font-size: 26px; color: var(--jc-gold); font-variant-numeric: tabular-nums; }
+.jd-making-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(239, 193, 99, 0.15); }
+.jd-making-bar::after { content: ''; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--p, 0)); background: var(--jc-gold); transition: transform 3s linear; }
+@media (prefers-reduced-motion: reduce) { .jd-spin { animation-duration: 3s; } }

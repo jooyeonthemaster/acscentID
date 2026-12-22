@@ -1,12 +1,12 @@
 'use client'
 
-// JIMFFLEX 사주 · 관상 결과지(2026-12-20) — 인화본 아래 QR(?v=s 사주 · ?v=f 관상)로 열면 사람마다 한 장씩 차례로(「각인의 결과가 쭈르륵」), 맨 아래 네 컷 사진.
+// JIMFFLEX 사주 · 관상 결과지(2026-12-20) — 인화본 아래 QR(?v=a 사주 + 관상 한 페이지, 2026-12-22 사용자 「QR 하나로」 · 예전 인화본 ?v=s · ?v=f)로 열면 사람마다 한 장씩 차례로(「각인의 결과가 쭈르륵」), 맨 아래 네 컷 사진.
 // 그림마다 [저장] — 아이폰은 공유 시트(이미지 저장), 그 밖은 바로 내려받기(PhotoSaver 와 같은 방법).
 
 import { useEffect, useRef, useState } from 'react'
 import { Check, Download, Loader2 } from 'lucide-react'
 
-interface Item { src: string; download: string; fileName: string; label: string }
+interface Item { src: string; download: string; fileName: string; label: string; anchor?: string }
 
 function isIOS() {
   const ua = navigator.userAgent
@@ -40,7 +40,7 @@ function Saveable({ item, tall }: { item: Item; tall: boolean }) {
   }
   if (missing) return null
   return (
-    <section className="w-full max-w-md">
+    <section id={item.anchor} className="w-full max-w-md scroll-mt-6">
       {item.label && <h2 className="mb-3 text-left text-base font-bold text-[#efc163] break-keep">{item.label}</h2>}
       <div className="relative w-full">
         {!loaded && <div className={`${tall ? 'aspect-[1/3]' : 'aspect-[2/3]'} w-full rounded-2xl bg-white/5 flex items-center justify-center`}><Loader2 className="w-8 h-8 animate-spin text-white/40" /></div>}
@@ -61,14 +61,20 @@ function Saveable({ item, tall }: { item: Item; tall: boolean }) {
   )
 }
 
-export default function ReportList({ title, items, photo }: { title: string; items: Item[]; photo: Item }) {
+/** sub: 제목 아래 한 줄(없으면 「n명의 풀이가 차례로」) · jumps: 바로가기(사주 · 관상 · 사진 — 결과지가 길어서) */
+export default function ReportList({ title, items, photo, sub, jumps }: { title: string; items: Item[]; photo: Item; sub?: string; jumps?: { id: string; label: string }[] }) {
   return (
     <div lang="ko" className="min-h-svh bg-[#3a0509] text-white flex flex-col items-center gap-10 px-5 pt-8 pb-12 text-center"
       style={{ backgroundImage: "url('/assets/booth-programs/jimff/redfilm/grain.png'), radial-gradient(circle at 50% 30%, #a3141f 0%, #6a0a14 55%, #3a0509 100%)" }}>
       <header>
         <p className="text-xs font-semibold tracking-[0.35em] text-[#efc163]">JIMFFLEX AI PHOTOBOOTH</p>
         <h1 className="mt-2 text-3xl font-black text-[#f8efdd] break-keep">{title}</h1>
-        <p className="mt-2 text-sm text-white/75 break-keep">{items.length > 1 ? `${items.length}명의 풀이가 차례로 있어요 · 아래로 내려 보세요` : '아래로 내려 보세요'}</p>
+        <p className="mt-2 text-sm text-white/75 break-keep">{sub ?? (items.length > 1 ? `${items.length}명의 풀이가 차례로 있어요 · 아래로 내려 보세요` : '아래로 내려 보세요')}</p>
+        {jumps && jumps.length > 1 && (
+          <nav className="mt-5 flex justify-center gap-2" aria-label="바로 가기">
+            {jumps.map((j) => <a key={j.id} href={`#${j.id}`} className="rounded-full border border-[#efc163]/60 px-4 py-2 text-sm font-bold text-[#efc163]">{j.label}</a>)}
+          </nav>
+        )}
       </header>
       {items.length ? items.map((item) => <Saveable key={item.src} item={item} tall />) : (
         <p className="max-w-sm text-white/80 break-keep">풀이를 아직 올리는 중이에요. 잠시 뒤 이 페이지를 새로고침해 주세요.</p>

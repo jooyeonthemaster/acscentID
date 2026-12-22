@@ -11,7 +11,7 @@ import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { PROGRAM_INFO, type JimffProgram } from '@/lib/booth/jimff/link'
 import {
   DEMO_BOOTH, DESK_PIN, DeskError, deskFileData, deskFileUrl, deskList, findBoothByCode, openDeskChannel, readDeskBooth, writeDeskBooth,
-  type DeskBooth, type DeskItem, type DeskListing, type DeskMessage, type GuestView,
+  type DeskBooth, type DeskItem, type DeskListing, type DeskMaking, type DeskMessage, type GuestView,
 } from '@/lib/booth/jimff/desk'
 import { makeScreenQr } from '../programs/save'
 import { FlapBoard, HostMark, RedFilm, type Burst } from './Flap'
@@ -23,6 +23,9 @@ import './jimff.css'
 import './jimff-desk.css'
 
 const POLL_MS = 3000
+/** 합성에 드는 어림 시간 — 「만드는 중」 막대가 이만큼에 거의 찬다(퇴장 화면 「약 2분 뒤」와 같게) */
+const MAKING_EST_MS = 120_000
+const mmss = (ms: number) => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` }
 /** 손님 화면에 한 장을 띄워 두고 아무것도 안 하면 대기로 */
 const GUEST_IDLE_MS = 4 * 60_000
 const PRINTED_KEY = 'jimff-desk-printed'
@@ -124,6 +127,8 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   const [printed, setPrinted] = useState<Record<string, number>>({})
   /** 부스가 맡긴 인화(최근 30분) · 받자마자 뽑기 켬 · 이미 뽑아 본 것(실패해도 다시 저절로 뽑지 않는다 — 직원이 「인화」로) */
   const [queue, setQueue] = useState<DeskItem[]>([])
+  /** 부스가 합성하는 중인 번호 — 목록 맨 앞에 「만드는 중」 카드로(2026-12-22 사용자) */
+  const [making, setMaking] = useState<DeskMaking[]>([])
   const [autoPrint, setAutoPrint] = useState(true)
   const [approve, setApprove] = useState(true)
   const [declined, setDeclined] = useState<Record<string, number>>({})
@@ -172,7 +177,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
         const got = await deskList(booth, pickedDay ?? undefined)
         if (!alive) return
         setItems(got.items); setBoothName(got.name); setError(null)
-        setBoothToday(got.today); setDays(got.days); setQueue(got.queue)
+        setBoothToday(got.today); setDays(got.days); setQueue(got.queue); setMaking(got.making)
         setNow(got.now)
       } catch (e) {
         if (!alive) return
@@ -214,6 +219,8 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   const dayItems = useMemo(() => items.filter((i) => i.day === day), [items, day])
   const wanted = query.replace(/^0+/, '')
   const list = useMemo(() => dayItems.filter((i) => (filter === 'all' || i.program === filter) && (!wanted || String(i.no) === wanted)), [dayItems, filter, wanted])
+  /** 만드는 중 — 고른 날 · 갈래 · 번호에 맞는 것만, 이미 들어온 것은 빼고 */
+  const makingList = useMemo(() => making.filter((m) => m.day === day && (filter === 'all' || !m.program || m.program === filter) && (!wanted || String(m.no) === wanted) && !items.some((i) => i.id === m.id)), [making, day, filter, wanted, items])
   const pick = items.find((i) => i.id === selected) ?? null
   const counts = useMemo(() => ({
     all: dayItems.length,
@@ -462,10 +469,24 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
           )}
           {!booth || (error && !items.length)
             ? <p className="jd-empty">{error?.message ?? '위 「부스 연결 안 됨」을 누르고 부스 번호 네 자리를 넣어 주세요.'}</p>
-            : list.length === 0
+            : list.length === 0 && makingList.length === 0
               ? <p className="jd-empty">{query ? `${dayLabel(day, today)} ${query}번 사진이 없어요` : `${dayLabel(day, today)} 찍은 사진이 아직 없어요`}</p>
               : (
                 <ul className="jd-grid">
+                  {makingList.map((m) => (
+                    <li key={m.id}>
+                      <div className="jd-making" role="status" aria-label={`${m.no}번 사진 만드는 중`}>
+                        <span className="jd-thumb">
+                          <i className="jd-spin" aria-hidden="true" />
+                          <span className="jd-making-text">AI 합성 중</span>
+                          <span className="jd-making-time">{mmss(now - m.at)}</span>
+                          <i className="jd-making-bar" aria-hidden="true" style={{ '--p': Math.min(0.95, Math.max(0.04, (now - m.at) / MAKING_EST_MS)) } as CSSProperties} />
+                        </span>
+                        <b>{m.no}</b>
+                        <span className="jd-meta">만드는 중 · {hhmm(m.at)}</span>
+                      </div>
+                    </li>
+                  ))}
                   {list.map((i) => (
                     <li key={i.id}>
                       <button type="button" onClick={() => pickOne(i)} onDoubleClick={() => void show(i)} data-on={i.id === selected || undefined} data-shown={i.id === shown || undefined} data-peek={peek === i.id || undefined}>

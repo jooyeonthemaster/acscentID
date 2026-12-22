@@ -351,12 +351,9 @@ async function uploadSheets(sheets: GuestSheets, link: { ticket: string; token: 
     return fails.length < list.length
   }
   const [saju, face] = await Promise.all([side(sheets.saju, 's'), side(sheets.face, 'f')])
-  return {
-    pair: true,
-    left: saju ? { qr: makeStripQr(`${link.url}&v=s`), label: '사주 풀이' } : null,
-    // 관상이 없으면(얼굴을 못 잼) 그 자리는 사진 받기
-    right: face ? { qr: makeStripQr(`${link.url}&v=f`), label: '관상 풀이' } : { qr: makeStripQr(link.url), label: '사진 받기' },
-  }
+  // QR 하나(오른쪽 아래) — 사주 · 관상 · 레드카펫 사진이 한 페이지에(2026-12-22 사용자 「사주 풀이랑 관상 풀이가 한 개의 QR 로」). 풀이가 하나도 없으면 사진 받기
+  const what = saju && face ? '사주 · 관상 풀이' : saju ? '사주 풀이' : face ? '관상 풀이' : null
+  return { pair: true, left: null, right: what ? { qr: makeStripQr(`${link.url}&v=a`), label: what } : { qr: makeStripQr(link.url), label: '사진 받기' } }
 }
 
 /**
@@ -711,7 +708,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     if (leave) { say(run.printAt === 'desk' ? 's-leave' : 's-leave-booth'); setQuietUntil(Date.now() + LEAVE_VOICE_MS) }
     // 내려보내면 사진 번호를 지금 정해 둔다 — 합성이 끝나 데스크에 넣을 때 같은 번호가 붙는다(5차 점검 G-9)
     setLeaveNo(null)
-    if (leave && deskOn()) void deskReserve(String(id)).then((no) => { if (no !== null && latestJobRef.current === id) setLeaveNo({ id, no }) })
+    if (leave && deskOn()) void deskReserve(String(id), { program: 'photo', label: `${PROGRAM_INFO.photo.name} · ${FRAME_LABELS[effectiveFrame(run)]}` }).then((no) => { if (no !== null && latestJobRef.current === id) setLeaveNo({ id, no }) })
     if (!leave) say('s-done')
     setDraft(null)
     setReveal(null)
@@ -751,7 +748,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     for (let attempt = 0; attempt < 2 && !link; attempt++) {
       try { link = await withTimeout(uploadPhone(plain, demo), UPLOAD_WAIT_MS) } catch (cause) { console.error(`[jimff] 폰 저장 주소 실패(${attempt + 1}/2)${attempt ? ' — QR 없이 인화' : ' — 한 번 더'}:`, cause) }
     }
-    // 사주 · 관상 결과지를 사진에 덧붙여 올리고 QR 둘(왼쪽 사주 · 오른쪽 관상) — 결과지가 없거나 못 올린 쪽은 비운다
+    // 사주 · 관상 결과지를 사진에 덧붙여 올리고 QR 하나(사주 · 관상 · 사진 한 페이지) — 결과지를 못 올리면 사진 받기
     const qrs = link ? await uploadSheets(await sheets, link) : null
     if (leave) await bgTurn()
     const sheet = link && qrs ? renderJimffPrint({ frame, shots: pics, at, award }, qrs).toDataURL('image/jpeg', 0.93) : plain

@@ -24,11 +24,11 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   const { token } = await params
   if (!(isResultToken(token) && token.length === 29 && token[8] === 'j')) return PLAIN_META
   const v = (await searchParams).v
-  const title = v === 's' ? 'JIMFFLEX AWARDS · 나의 2027 사주' : v === 'f' ? 'JIMFFLEX AWARDS · 나의 관상' : 'JIMFFLEX AWARDS · 나의 레드카펫 사진'
+  const title = v === 'a' ? 'JIMFFLEX AWARDS · 나의 사주 · 관상' : v === 's' ? 'JIMFFLEX AWARDS · 나의 2027 사주' : v === 'f' ? 'JIMFFLEX AWARDS · 나의 관상' : 'JIMFFLEX AWARDS · 나의 레드카펫 사진'
   const description = '제천국제음악영화제 겨울 홍보부스 — AI 레드카펫 사진과 사주 · 관상 결과를 받아 가세요.'
   const image = { url: `${JIMFF_ORIGIN}/assets/booth-programs/jimff/og.jpg`, width: 1200, height: 630, alt: 'JIMFFLEX AWARDS' }
   // QR 주소와 같게 plain=1 — 카톡이 이 주소로 열어도 같은 화면(5차 점검 P-8)
-  const url = `${JIMFF_ORIGIN}/booth/photo/${token}?plain=1${v === 's' || v === 'f' ? `&v=${v}` : ''}`
+  const url = `${JIMFF_ORIGIN}/booth/photo/${token}?plain=1${v === 's' || v === 'f' || v === 'a' ? `&v=${v}` : ''}`
   return {
     title: { absolute: title },
     description,
@@ -80,7 +80,28 @@ export default async function BoothPhotoPage({
 
   const expiresAt = resultTokenExpiresAt(token)
 
-  // JIMFFLEX 사주(?v=s) · 관상(?v=f) 결과지 — 이 사진에 덧붙은 사람별 그림을 차례로, 맨 아래 네 컷 사진(2026-12-20)
+  // JIMFFLEX 사주 · 관상 결과지 한 페이지(?v=a — 인화본 QR 하나, 2026-12-22 사용자 「사주 · 관상을 QR 하나로」) — 사주 다 → 관상 다 → 레드카펫 사진
+  if (query.v === 'a' && token[8] === 'j') {
+    const parts = await listParts(token, 'a')
+    const stamp = token.slice(-6)
+    const saju = parts.filter((p) => p.startsWith('s')), face = parts.filter((p) => p.startsWith('f'))
+    const item = (part: string, i: number, all: string[], kind: string) => ({
+      src: resultPhotoImagePath(token, false, part), download: resultPhotoImagePath(token, true, part), fileName: `jimfflex-${stamp}-${part}.jpg`,
+      label: all.length > 1 ? `${kind} · ${i + 1} / ${all.length}` : '', anchor: i === 0 ? (kind === '사주 풀이' ? 'saju' : 'face') : undefined,
+    })
+    const items = [...saju.map((p, i) => item(p, i, saju, '사주 풀이')), ...face.map((p, i) => item(p, i, face, '관상 감정서'))]
+    const count = [saju.length && `사주 ${saju.length}장`, face.length && `관상 ${face.length}장`].filter(Boolean).join(' · ')
+    return (
+      <ReportList
+        title={saju.length && face.length ? '사주 · 관상 풀이' : saju.length ? '사주 풀이 · 2027 정미년' : '관상 감정서'}
+        sub={count ? `${count} · 아래로 내려 보세요` : undefined}
+        jumps={[...(saju.length ? [{ id: 'saju', label: '사주' }] : []), ...(face.length ? [{ id: 'face', label: '관상' }] : []), { id: 'photo', label: '사진' }]}
+        items={items}
+        photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `jimfflex-${stamp}.jpg`, label: '레드카펫 사진', anchor: 'photo' }}
+      />
+    )
+  }
+  // 예전 인화본(QR 둘) — 사주(?v=s) · 관상(?v=f) 따로(2026-12-20)
   const view = query.v === 's' || query.v === 'f' ? query.v : null
   if (view && token[8] === 'j') {
     const parts = await listParts(token, view)
@@ -111,15 +132,16 @@ export default async function BoothPhotoPage({
   )
 }
 
-/** 이 사진에 덧붙은 사주(s) · 관상(f) 결과지 — 이름 차례(s1 · s2 …). 못 읽으면 빈 목록(사진만 보인다) */
-async function listParts(token: string, view: 's' | 'f'): Promise<string[]> {
+/** 이 사진에 덧붙은 사주(s) · 관상(f) 결과지 — 이름 차례(s1 · s2 …), a 는 둘 다. 못 읽으면 빈 목록(사진만 보인다) */
+async function listParts(token: string, view: 's' | 'f' | 'a'): Promise<string[]> {
   try {
     const { data } = await createServiceRoleClient().storage.from(RESULT_PHOTO_BUCKET).list(RESULT_PHOTO_EVENT_DIR, { search: token, limit: 20 })
     return (data ?? [])
       .map((file) => resultFileOf(file.name))
-      .filter((f): f is { token: string; part: string } => Boolean(f && f.token === token && f.part?.startsWith(view)))
+      .filter((f): f is { token: string; part: string } => Boolean(f && f.token === token && (view === 'a' ? /^[sf]\d/.test(f.part ?? '') : f.part?.startsWith(view))))
       .map((f) => f.part)
-      .sort()
+      // s1 · s2 … s10 — 글자 다음 번호 차례
+      .sort((a, b) => a[0].localeCompare(b[0]) || Number(a.slice(1)) - Number(b.slice(1)))
   } catch (error) {
     console.error('[booth/photo] 결과지 목록', error)
     return []
