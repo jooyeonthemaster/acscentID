@@ -41,7 +41,7 @@ function Saveable({ item, tall }: { item: Item; tall: boolean }) {
   if (missing) return null
   return (
     <section id={item.anchor} className="w-full max-w-md scroll-mt-6">
-      {item.label && <h2 className="mb-3 text-left text-base font-bold text-[#efc163] break-keep">{item.label}</h2>}
+      {item.label && <h2 className="mb-3 text-left text-lg font-bold text-[#efc163] break-keep">{item.label}</h2>}
       <div className="relative w-full">
         {!loaded && <div className={`${tall ? 'aspect-[1/3]' : 'aspect-[2/3]'} w-full rounded-2xl bg-white/5 flex items-center justify-center`}><Loader2 className="w-8 h-8 animate-spin text-white/40" /></div>}
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -53,7 +53,7 @@ function Saveable({ item, tall }: { item: Item; tall: boolean }) {
         />
       </div>
       <button type="button" onClick={save} disabled={!loaded || state === 'saving'}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3 text-base font-bold text-neutral-950 disabled:opacity-50">
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-4 text-lg font-bold text-neutral-950 disabled:opacity-50">
         {state === 'saving' ? <Loader2 className="w-5 h-5 animate-spin" /> : state === 'saved' ? <Check className="w-5 h-5" /> : <Download className="w-5 h-5" />}
         {state === 'saved' ? '저장했어요' : state === 'failed' ? '다시 눌러 저장' : '이 장 저장하기'}
       </button>
@@ -61,9 +61,9 @@ function Saveable({ item, tall }: { item: Item; tall: boolean }) {
   )
 }
 
-/** 관상 감정서(1080px 폭) 맨 위 얼굴 사진 자리 — jimff-phone.ts renderFacePhone(가운데 400×534, 머리 330 + 56) */
-const FACE_BOX = { sheetW: 1080, x: 340, y: 386, w: 400, h: 534 }
-const THUMB_W = 76
+/** 관상 감정서(1080px 폭) 맨 위 얼굴 사진 자리 — jimff-phone.ts renderFacePhone(가운데 440×587, 머리 330 + 56 · 2026-12-22 큰 글씨판) */
+const FACE_BOX = { sheetW: 1080, x: 320, y: 386, w: 440, h: 587 }
+const THUMB_W = 88
 
 /** 얼굴 바로가기 하나 — 결과지 그림에서 얼굴 자리만 보인다(따로 올린 그림 없이) */
 function FaceJump({ src, anchor, no }: { src: string; anchor: string; no: number }) {
@@ -72,7 +72,7 @@ function FaceJump({ src, anchor, no }: { src: string; anchor: string; no: number
     <a href={`#${anchor}`} className="flex flex-col items-center gap-1" aria-label={`관상 ${no}번째 분`}>
       <span className="block rounded-xl border-2 border-[#efc163] bg-white/10 bg-no-repeat shadow-lg"
         style={{ width: THUMB_W, height: Math.round(FACE_BOX.h * k), backgroundImage: `url('${src}')`, backgroundSize: `${FACE_BOX.sheetW * k}px auto`, backgroundPosition: `${-FACE_BOX.x * k}px ${-FACE_BOX.y * k}px` }} />
-      <span className="text-xs font-bold text-[#efc163]">{no}</span>
+      <span className="text-sm font-bold text-[#efc163]">{no}</span>
     </a>
   )
 }
@@ -80,15 +80,15 @@ function FaceJump({ src, anchor, no }: { src: string; anchor: string; no: number
 /** sub: 제목 아래 한 줄(없으면 「n명의 풀이가 차례로」) · jumps: 바로가기(사주 · 관상 · 사진 — 결과지가 길어서) */
 export default function ReportList({ title, items, photo, sub, jumps, faces }: { title: string; items: Item[]; photo: Item; sub?: string; jumps?: { id: string; label: string }[]; faces?: { src: string; anchor: string }[] }) {
   return (
-    <div lang="ko" className="min-h-svh bg-[#3a0509] text-white flex flex-col items-center gap-10 px-5 pt-8 pb-12 text-center"
+    <div lang="ko" className="min-h-svh bg-[#3a0509] text-white flex flex-col items-center gap-10 px-3 pt-8 pb-12 text-center"
       style={{ backgroundImage: "url('/assets/booth-programs/jimff/redfilm/grain.png'), radial-gradient(circle at 50% 30%, #a3141f 0%, #6a0a14 55%, #3a0509 100%)" }}>
       <header>
         <p className="text-xs font-semibold tracking-[0.35em] text-[#efc163]">JIMFFLEX AI PHOTOBOOTH</p>
         <h1 className="mt-2 text-3xl font-black text-[#f8efdd] break-keep">{title}</h1>
-        <p className="mt-2 text-sm text-white/75 break-keep">{sub ?? (items.length > 1 ? `${items.length}명의 풀이가 차례로 있어요 · 아래로 내려 보세요` : '아래로 내려 보세요')}</p>
+        <p className="mt-2 text-base text-white/80 break-keep">{sub ?? (items.length > 1 ? `${items.length}명의 풀이가 차례로 있어요 · 아래로 내려 보세요` : '아래로 내려 보세요')}</p>
         {jumps && jumps.length > 1 && (
           <nav className="mt-5 flex justify-center gap-2" aria-label="바로 가기">
-            {jumps.map((j) => <a key={j.id} href={`#${j.id}`} className="rounded-full border border-[#efc163]/60 px-4 py-2 text-sm font-bold text-[#efc163]">{j.label}</a>)}
+            {jumps.map((j) => <a key={j.id} href={`#${j.id}`} className="rounded-full border border-[#efc163]/60 px-5 py-2.5 text-base font-bold text-[#efc163]">{j.label}</a>)}
           </nav>
         )}
         {faces && (
