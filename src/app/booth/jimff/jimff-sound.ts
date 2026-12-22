@@ -77,11 +77,28 @@ export function wakeJimffSound() {
 }
 
 /** 목소리 — 앞 말은 끊는다 */
-export function say(id: JimffVoice) {
+export function say(id: JimffVoice) { play(`${VOICE_DIR}${id}.mp3`) }
+
+/** 사진 번호를 읽어 준다 — 「사진 번호는 이십삼 번, 이십삼 번이에요」(voice/no/1~300.mp3, 같은 목소리 · 받아쓰기로 확인).
+ *  지금 하던 말(「촬영 끝 · 내려와 주세요」)이 끝나면 이어서. 그 사이 다른 말이 나오면(다음 팀 시작) 읽지 않는다.
+ *  2026-12-22 사용자 「무대 티비 쪽은 본인의 번호를 음성으로 말해 주었으면」 */
+export const NUMBER_VOICE_MAX = 300
+export function sayNumber(no: number) {
+  if (!Number.isInteger(no) || no < 1 || no > NUMBER_VOICE_MAX) return
+  const mine = player
+  const tryNow = () => {
+    if (player !== mine) return
+    if (performance.now() < speakingUntil) { window.setTimeout(tryNow, Math.max(50, speakingUntil - performance.now() + 250)); return }
+    play(`${VOICE_DIR}no/${no}.mp3`)
+  }
+  window.setTimeout(tryNow, 300)
+}
+
+function play(src: string) {
   if (!on()) return
   try {
     fadeStop(player)
-    const audio = new Audio(`${VOICE_DIR}${id}.mp3`)
+    const audio = new Audio(src)
     audio.volume = level()
     player = audio
     speakingUntil = performance.now() + 4000

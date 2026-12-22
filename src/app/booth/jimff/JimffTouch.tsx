@@ -19,7 +19,7 @@ import { FG_HOURS, type FgBirth } from '@/lib/funground/saju-reading'
 import { readJimffSettings, useJimffSettings, type JimffStageSide } from '@/lib/booth/jimff/settings'
 import { StageRunway } from './Cues'
 import { say, sfx, wakeJimffSound } from './jimff-sound'
-import { JimffAppAdmin, usePinLock } from './JimffAppAdmin'
+import { HoldRing, JimffAppAdmin, usePinLock } from './JimffAppAdmin'
 import { pinLockLeft, pinRight, pinWrong } from './pin-lock'
 import { useOps } from './use-ops'
 import { BEAT_MS, LOST_MS, newerStage, newTicketId, openJimffLink, PROGRAM_INFO, type JimffLink, type JimffProgram, type JimffTicket, type StageBeat, type StageId } from '@/lib/booth/jimff/link'
@@ -411,15 +411,23 @@ function Birth({ busy, onBack, onDone, onSkip, title = '생년월일을 눌러 �
 function StaffHold({ onOpen }: { onOpen: () => void }) {
   const timer = useRef<number | undefined>(undefined)
   const [pin, setPin] = useState(false)
-  const stop = () => window.clearTimeout(timer.current)
-  useEffect(() => stop, [])
+  const [hold, setHold] = useState<{ x: number; y: number; n: number } | null>(null)
+  const holdNo = useRef(0)
+  const stop = () => { window.clearTimeout(timer.current); setHold(null) }
+  useEffect(() => () => window.clearTimeout(timer.current), [])
   return (
     <>
       <button
         type="button" className="jt-hold" aria-label="운영자 화면(오른쪽 위 모서리 2초 누르기)" tabIndex={-1}
-        onPointerDown={() => { stop(); timer.current = window.setTimeout(() => setPin(true), STAFF_HOLD_MS) }}
+        onPointerDown={(e) => {
+          stop()
+          setHold({ x: e.clientX, y: e.clientY, n: ++holdNo.current })
+          timer.current = window.setTimeout(() => { setHold(null); setPin(true) }, STAFF_HOLD_MS)
+        }}
         onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop}
+        onContextMenu={(e) => e.preventDefault()}
       />
+      {hold && !pin && <HoldRing key={hold.n} x={hold.x} y={hold.y} ms={STAFF_HOLD_MS} />}
       {pin && <PinPad onClose={() => setPin(false)} onOk={() => { setPin(false); onOpen() }} />}
     </>
   )

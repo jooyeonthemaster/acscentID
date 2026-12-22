@@ -108,3 +108,13 @@
 .jc-op-update .ja-update[data-state='staged'] > .ja-line:not([data-bad]) { position: absolute; left: 26px; top: calc(100% + 8px); max-width: none; font-size: 19px; color: rgba(248, 239, 221, 0.85); }
 .jc-op-update .ja-big.ja-big--now { font-size: 28px; padding: 0 30px; }
 .jc-op-update .ja-big, .jc-op-update .ja-actions { order: 2; }
+/* 모서리 길게 누르기 — 손가락 둘레에 금색 원이 차오른다(화면 밖으로 잘리지 않게 가장자리에서 안쪽으로 당긴다) */
+.ja-hold-ring { --r: 9vmin; position: fixed; z-index: 9200; width: calc(var(--r) * 2); height: calc(var(--r) * 2); pointer-events: none;
+  left: clamp(calc(var(--r) + 1vmin), var(--x), calc(100vw - var(--r) - 1vmin)); top: clamp(calc(var(--r) + 1vmin), var(--y), calc(100vh - var(--r) - 1vmin));
+  transform: translate(-50%, -50%); opacity: 0; animation: ja-hold-in 0.15s 0.2s ease-out forwards; }
+.ja-hold-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.ja-hold-ring circle { fill: rgba(16, 2, 5, 0.5); stroke: rgba(239, 193, 99, 0.28); stroke-width: 7; }
+.ja-hold-ring circle + circle { fill: none; stroke: #efc163; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; filter: drop-shadow(0 0 6px rgba(239, 193, 99, 0.6));
+  animation: ja-hold-fill var(--hold-ms, 2000ms) linear forwards; }
+@keyframes ja-hold-in { to { opacity: 1; } }
+@keyframes ja-hold-fill { to { stroke-dashoffset: 0; } }

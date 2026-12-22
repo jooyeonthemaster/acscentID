@@ -5,7 +5,7 @@
 //   업데이트는 짐플렉스 전용 채널(tools/booth-app/app/jimff-update.js) — 다른 부스 · 키오스크에는 가지 않는다. 받아 두면 손님이 끝난 뒤 앱이 저절로 다시 켜진다(밤에는 누르지 않아도).
 //   부스의 운영자 화면(오른쪽 위 2초)과 다른 것 — 이 창은 앱 자체를 다룬다.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { CircleCheck, Clock, Download, KeyRound, MonitorCog, Power, RefreshCw, RotateCcw, Search, TriangleAlert, X } from 'lucide-react'
 import { getBoothShell, type JimffAppInfo } from '@/lib/photobooth/booth-shell'
 import { pinLockLeft, pinRight, pinWrong } from './pin-lock'
@@ -25,18 +25,22 @@ export function buildLabel(build: string): string {
 
 export function JimffAppAdmin({ pin, label }: { pin: () => string; label: string }) {
   const [step, setStep] = useState<'none' | 'pin' | 'open'>('none')
+  // 누르는 동안 손가락 둘레에 원이 차오른다(2026-12-22 사용자 「별내 포토부스처럼 원에 로딩이 차듯이」)
+  const [hold, setHold] = useState<{ x: number; y: number; n: number } | null>(null)
   // 덮개 단추 없이 창 전체에서 오른쪽 아래 모서리 길게 누르기만 알아챈다 — 그 자리의 「인화」 같은 단추를 짧게 누르는 것은 그대로 된다.
   useEffect(() => {
     let timer: number | undefined
     let id = -1
     let fired = false
     const corner = (e: PointerEvent) => e.clientX >= window.innerWidth - CORNER && e.clientY >= window.innerHeight - CORNER
-    const stop = () => { window.clearTimeout(timer); timer = undefined; id = -1 }
+    let n = 0
+    const stop = () => { window.clearTimeout(timer); timer = undefined; id = -1; setHold(null) }
     const down = (e: PointerEvent) => {
       stop(); fired = false
       if (!corner(e)) return
       id = e.pointerId
-      timer = window.setTimeout(() => { fired = true; timer = undefined; setStep((s) => (s === 'none' ? 'pin' : s)) }, HOLD_MS)
+      setHold({ x: e.clientX, y: e.clientY, n: ++n })
+      timer = window.setTimeout(() => { fired = true; timer = undefined; setHold(null); setStep((s) => (s === 'none' ? 'pin' : s)) }, HOLD_MS)
     }
     const move = (e: PointerEvent) => { if (e.pointerId === id && !corner(e)) stop() }
     const up = (e: PointerEvent) => { if (e.pointerId === id || fired) stop() }
@@ -61,9 +65,19 @@ export function JimffAppAdmin({ pin, label }: { pin: () => string; label: string
   }, [])
   return (
     <>
+      {hold && step === 'none' && <HoldRing key={hold.n} x={hold.x} y={hold.y} ms={HOLD_MS} />}
       {step === 'pin' && <AdminPin title="앱 관리 번호" pin={pin} onClose={() => setStep('none')} onOk={() => setStep('open')} />}
       {step === 'open' && <AppPanel label={label} onClose={() => setStep('none')} />}
     </>
+  )
+}
+
+/** 길게 누르는 동안 손가락 둘레에 금색 원이 ms 동안 차오른다. 짧게 누르는 단추에서 깜빡이지 않게 0.2초 뒤에 나타난다 */
+export function HoldRing({ x, y, ms }: { x: number; y: number; ms: number }) {
+  return (
+    <span className="ja-hold-ring" style={{ '--x': `${x}px`, '--y': `${y}px`, '--hold-ms': `${ms}ms` } as CSSProperties} aria-hidden="true">
+      <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" /><circle cx="50" cy="50" r="44" pathLength={100} /></svg>
+    </span>
   )
 }
 
