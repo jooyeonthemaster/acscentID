@@ -76,30 +76,54 @@ export async function findFaces(src: HTMLCanvasElement, expect = 0, fine = false
   let rough = await faceLandmarks(src)
   // 전신 레드카펫 사진은 얼굴이 작아(높이 5~7%) 공용 찾기가 놓친다(2026-12-20 실측: 1명 사진에서 0명) — 모자라면 잘게 나눠 다시 본다.
   // fine: 찍은 사진은 늘 잘게도 본다 — 가족 손님의 아이 얼굴을 놓치면 아이 얼굴은 검사 없이 지나간다(4차 점검 A-3). 뒤에 작게 지나가는 사람은 아래 0.4배 거르기로 빠진다
-  if (fine) rough = [...rough, ...(await fineScan(src, rough))]
-  else if (rough.length < expect) rough = [...rough, ...(await fineScan(src, rough)).slice(0, expect - rough.length)]
-  const big = Math.max(0, ...rough.map(faceW))
+  const fromScan = new Set<P[]>()
+  if (fine) { const more = await fineScan(src, rough); more.forEach((f) => fromScan.add(f)); rough = [...rough, ...more] }
+  else if (rough.length < expect) { const more = (await fineScan(src, rough)).slice(0, expect - rough.length); more.forEach((f) => fromScan.add(f)); rough = [...rough, ...more] }
+  // 잘게 찾기로만 나온 얼굴은 크게 다시 봐서 또 잡혀야 얼굴 — 백월의 「제천국제음악영화제」 붓글씨 · 바닥 종이 상자 · 손이 손님 얼굴만 하게(더 크게) 잡혀
+  //   「손님이 빠짐」으로 멀쩡한 AI 컷이 원본이 됐다(2026-12-22 전신 시험 14건 중 5건). 공용 찾기로 나온 얼굴은 다시 못 잡아도 그대로 둔다
+  const seen: P[][] = []
+  for (const f of rough) {
+    const near = await lookAgain(src, f)
+    if (fromScan.has(f)) {
+      if (!near) continue
+      // 큰데(폭의 6.5% 넘게) 공용 찾기가 못 본 것은 여러 배율에서 다 또 잡혀야 — 공용 찾기는 이만한 얼굴을 늘 잡는다(2026-12-22 실측 84~142px 모두).
+      //   백월 글씨(162px) · 종이 상자(105px)는 2.6배에서 다시 잡혀도 어느 배율에선 빠졌고, 멀리 선 진짜 얼굴(43px)은 다섯 배율 모두 잡혔다
+      if (faceW(f) > src.width * 0.065 && !(await everyScale(src, f))) continue
+    }
+    seen.push(near ?? f)
+  }
+  const big = Math.max(0, ...seen.map(faceW))
   const out: P[][] = []
-  for (const f of rough.filter((r) => faceW(r) >= big * 0.4)) {
-    const xs = f.map((p) => p.x), ys = f.map((p) => p.y)
-    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2
-    // 눌려 잡힌 얼굴(높이가 폭보다 많이 작다)은 실제보다 작게 나온다 — 더 넓게 본다
-    const squashed = Math.max(...ys) - Math.min(...ys) < (Math.max(...xs) - Math.min(...xs)) * 0.85
-    const side = faceW(f) * (squashed ? 4.5 : 2.6), k = side / 512
-    const c = document.createElement('canvas'); c.width = c.height = 512
-    const ctx = c.getContext('2d')!
-    ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(src, cx - side / 2, cy - side / 2, side, side, 0, 0, 512, 512)
-    await bgTurn()
-    const near = (await faceLandmarks(c))
-      .map((m) => m.map((p) => ({ x: cx - side / 2 + p.x * k, y: cy - side / 2 + p.y * k })))
-      .filter((m) => Math.hypot(m[1].x - f[1].x, m[1].y - f[1].y) < faceW(f) * (squashed ? 1 : 0.4) && faceW(m) > faceW(f) * 0.6)
-      .sort((a, b) => Math.hypot(a[1].x - f[1].x, a[1].y - f[1].y) - Math.hypot(b[1].x - f[1].x, b[1].y - f[1].y))[0]
-    const face = near ?? f
+  for (const face of seen.filter((r) => faceW(r) >= big * 0.4)) {
     // 같은 얼굴이 두 번 잡혀 있었으면 하나만
     if (!out.some((o) => Math.hypot(o[1].x - face[1].x, o[1].y - face[1].y) < faceW(o) * 0.4)) out.push(face)
   }
   return out.sort((a, b) => a[1].x - b[1].x)
+}
+
+/** 얼굴 둘레를 크게 잘라(얼굴 폭의 2.6배, 눌려 잡혔으면 4.5배) 다시 찾는다 — 같은 자리 · 비슷한 크기로 또 잡히면 그 얼굴(더 정확한 점), 아니면 null */
+async function lookAgain(src: HTMLCanvasElement, f: P[], scale = 2.6): Promise<P[] | null> {
+  const xs = f.map((p) => p.x), ys = f.map((p) => p.y)
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2
+  // 눌려 잡힌 얼굴(높이가 폭보다 많이 작다)은 실제보다 작게 나온다 — 더 넓게 본다
+  const squashed = Math.max(...ys) - Math.min(...ys) < (Math.max(...xs) - Math.min(...xs)) * 0.85
+  const side = faceW(f) * (squashed ? Math.max(4.5, scale) : scale), k = side / 512
+  const c = document.createElement('canvas'); c.width = c.height = 512
+  const ctx = c.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 512, 512)
+  ctx.drawImage(src, cx - side / 2, cy - side / 2, side, side, 0, 0, 512, 512)
+  await bgTurn()
+  return (await faceLandmarks(c))
+    .map((m) => m.map((p) => ({ x: cx - side / 2 + p.x * k, y: cy - side / 2 + p.y * k })))
+    .filter((m) => Math.hypot(m[1].x - f[1].x, m[1].y - f[1].y) < faceW(f) * (squashed ? 1 : 0.4) && faceW(m) > faceW(f) * 0.6)
+    .sort((a, b) => Math.hypot(a[1].x - f[1].x, a[1].y - f[1].y) - Math.hypot(b[1].x - f[1].x, b[1].y - f[1].y))[0] ?? null
+}
+
+/** 여러 배율(얼굴 폭의 1.6 ~ 6배로 잘라)에서 모두 다시 잡히나 */
+async function everyScale(src: HTMLCanvasElement, f: P[]): Promise<boolean> {
+  for (const z of [1.6, 2, 3.4, 4.5, 6]) if (!(await lookAgain(src, f, z))) return false
+  return true
 }
 
 /**
@@ -202,14 +226,15 @@ function isEmblem(f: P[], people: P[][], w: number, h: number): boolean {
 /**
  * 잘게 찾기로 더 나온 얼굴이 정말 사람인가 — 전신 컷은 손님 얼굴이 작아(폭 100px 안팎) 512px 로 키워 보면 헛것이 잡힌다(2026-12-21 실패 원본 재시험):
  * 백월의 금빛 불꽃 무늬(손님 얼굴의 1.5배) · 손님이 든 엄지 · 손. 그래서 ① 크기가 손님 얼굴의 0.25~1.3배 ② 손님 몸 자리(턱 아래 · 어깨 폭 안)가 아님
- * ③ 눈 · 코 · 입 자리 색이 살색(YCbCr)인 칸이 35% 넘음 — 셋 다일 때만 「배경에 남은 사람」으로 본다
+ * (머리 위로 든 주먹도 몸 자리로 본다) ③ 눈 · 코 · 입 자리 색이 살색(YCbCr)인 칸이 35% 넘음 — 셋 다일 때만 「배경에 남은 사람」으로 본다
  */
 function strayPerson(made: HTMLCanvasElement, f: P[], people: P[][], big: number): boolean {
   const w = faceW(f)
   if (w < big * 0.25 || w > big * 1.3) return false
   for (const p of people) {
     const pw = faceW(p)
-    if (Math.abs(f[1].x - p[1].x) < pw * 2.6 && f[1].y - p[1].y > pw * 0.8) return false
+    // 손님 팔이 닿는 폭 안에서 얼굴 높이가 아닌 것 — 아래는 몸 · 든 손, 위는 머리 위로 든 주먹(2026-12-22 점프 컷)
+    if (Math.abs(f[1].x - p[1].x) < pw * 2.6 && Math.abs(f[1].y - p[1].y) > pw * 0.8) return false
   }
   return skinShare(made, f) >= 0.35
 }
@@ -280,7 +305,9 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
       const people = pairs.map((p) => fg[p.g])
       // 남는 얼굴 중 손님이 든 손 · 리모컨(2026-12-21 D0: 살색 손이 얼굴로 잡힘)은 「배경에 남은 사람」과 같은 기준(크기 · 몸 자리 · 살색)으로 거른다
       const bigP = Math.max(...people.map(faceW))
-      if (fg.some((f, g) => !pick.includes(g) && !isEmblem(f, people, made.width, made.height) && strayPerson(made, f, people, bigP))) return no(`얼굴 수가 다름(${fo.length} → ${fg.length})`, true)
+      //   고른 인원까지는 봐준다 — 찍은 사진 가장자리에 얼굴이 잘려 못 찾은 일행을 AI 가 화면 안으로 들인다(2026-12-22 전신 시험: 4명 고름 · 찍은 3 → AI 4)
+      const more = fg.filter((f, g) => !pick.includes(g) && !isEmblem(f, people, made.width, made.height) && strayPerson(made, f, people, bigP)).length
+      if (more > Math.max(0, want - fo.length)) return no(`얼굴 수가 다름(${fo.length} → ${fg.length})`, true)
     }
     if (!pairs.length) return no('AI 사진에 손님 얼굴이 없음', true)
     // 빠진 사람 — 가장 큰 얼굴의 90% 이상(무대 맨 앞 손님 크기)이 빠졌으면 손님을 지운 것. 그보다 작은 얼굴(뒤로 지나가던 사람)은 지워도 된다
@@ -294,8 +321,12 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
     const people = pairs.map((p) => fg[p.g])
     // 배경에 사람이 남았나 — 뒤에 지나가던 사람을 AI 가 정장 하객으로 바꿔 남겼다(4차 점검 A-1, 가로 컷). 손님 얼굴의 8% 넘는 작은 얼굴까지 본다
     const big = Math.max(...people.map(faceW))
-    const strays = (await fineScan(made, fg)).filter((f) => faceW(f) >= Math.max(10, big * 0.08) && !isEmblem(f, people, made.width, made.height) && strayPerson(made, f, people, big))
-    if (strays.length) return no(`배경에 사람이 남음(${strays.length}명)`, true)
+    //   잘게 찾아 나온 것은 여러 배율에서 다 또 잡혀야 사람 — 새 배경의 금빛 장식 · 백월의 「&」 글자가 걸렸다(2026-12-22 전신 시험)
+    const strays: P[][] = []
+    for (const f of await fineScan(made, fg)) {
+      if (faceW(f) >= Math.max(10, big * 0.08) && !isEmblem(f, people, made.width, made.height) && strayPerson(made, f, people, big) && (await everyScale(made, f))) strays.push(f)
+    }
+    if (strays.length > Math.max(0, want - Math.max(fo.length, fg.length))) return no(`배경에 사람이 남음(${strays.length}명)`, true)
     let image = copy(made)
     const faces: FaceCheck['faces'] = []
     for (const { o: i, g: j } of pairs) {

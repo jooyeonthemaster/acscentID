@@ -87,7 +87,7 @@ export default async function BoothPhotoPage({
     const saju = parts.filter((p) => p.startsWith('s')), face = parts.filter((p) => p.startsWith('f'))
     const item = (part: string, i: number, all: string[], kind: string) => ({
       src: resultPhotoImagePath(token, false, part), download: resultPhotoImagePath(token, true, part), fileName: `jimfflex-${stamp}-${part}.jpg`,
-      label: all.length > 1 ? `${kind} · ${i + 1} / ${all.length}` : '', anchor: i === 0 ? (kind === '사주 풀이' ? 'saju' : 'face') : undefined,
+      label: all.length > 1 ? `${kind} · ${i + 1} / ${all.length}` : '', anchor: kind === '사주 풀이' ? (i === 0 ? 'saju' : undefined) : `face-${i + 1}`,
     })
     const items = [...saju.map((p, i) => item(p, i, saju, '사주 풀이')), ...face.map((p, i) => item(p, i, face, '관상 감정서'))]
     const count = [saju.length && `사주 ${saju.length}장`, face.length && `관상 ${face.length}장`].filter(Boolean).join(' · ')
@@ -95,7 +95,9 @@ export default async function BoothPhotoPage({
       <ReportList
         title={saju.length && face.length ? '사주 · 관상 풀이' : saju.length ? '사주 풀이 · 2027 정미년' : '관상 감정서'}
         sub={count ? `${count} · 아래로 내려 보세요` : undefined}
-        jumps={[...(saju.length ? [{ id: 'saju', label: '사주' }] : []), ...(face.length ? [{ id: 'face', label: '관상' }] : []), { id: 'photo', label: '사진' }]}
+        jumps={[...(saju.length ? [{ id: 'saju', label: '사주' }] : []), ...(face.length ? [{ id: 'face-1', label: '관상' }] : []), { id: 'photo', label: '사진' }]}
+        // 여럿이면 얼굴로 자기 관상 찾기 — 관상 감정서 맨 위 얼굴 사진을 잘라 보인다(2026-12-22 사용자 「얼굴로 구분」)
+        faces={face.length > 1 ? face.map((p, i) => ({ src: resultPhotoImagePath(token, false, p), anchor: `face-${i + 1}` })) : undefined}
         items={items}
         photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `jimfflex-${stamp}.jpg`, label: '레드카펫 사진', anchor: 'photo' }}
       />

@@ -131,7 +131,7 @@ function frame(ctx: Ctx, h: number, title: string, who: string, at: number, card
 }
 
 /** 누구 결과지인지 — 사주는 터치에 넣은 차례, 관상은 사진 왼쪽부터라 기준을 다르게 적는다(5차 점검 P-1: 같은 「1번째 분」이 다른 사람일 수 있었다) */
-const whoOf = (no: number, total: number, kind: 'saju' | 'face') => (total > 1 ? `${kind === 'saju' ? `생년월일 ${no}번째로 넣은 분` : `사진 왼쪽부터 ${no}번째 분`} · ${total}명 중` : '')
+const whoOf = (no: number, total: number) => (total > 1 ? `사진 왼쪽부터 ${no}번째 분 · ${total}명 중` : '')
 
 /** 그리기 두 번(길이 재기 → 그리기) */
 function twice(content: (f: Flow) => void, title: string, who: string, at: number): HTMLCanvasElement {
@@ -239,7 +239,7 @@ export function renderFacePhone(g: GuestFace, at: number): HTMLCanvasElement {
     f.para(r.closing.text, { size: 30, weight: 600, color: DEEP, align: 'center', lead: 1.5 })
     f.para(r.closing.reading, { size: 28, color: SOFT, align: 'center', lead: 1.6 })
     // 보관 안내 줄은 없앰(2026-12-22 사용자 「휴대폰도 없애」)
-  }, '관상 감정서', whoOf(g.no, g.total, 'face'), at)
+  }, '관상 감정서', whoOf(g.no, g.total), at)
 }
 
 const glyph = (hanja: string | null, at: 0 | 1) => {
@@ -248,18 +248,19 @@ const glyph = (hanja: string | null, at: 0 | 1) => {
   return i < 0 ? null : { hanja: hanja[at], element: (at === 0 ? GAN_ELEMENT : JI_ELEMENT)[i] }
 }
 
-/** 결과지에는 태어난 해 · 시만 — 저장되는 그림에 생년월일을 다 적지 않는다(여덟 글자로 충분하다) */
+/** 누구 사주인지 — 여럿이 찍으면 휴대폰 한 페이지에 사주가 차례로 나와, 맨 위 생년월일로 자기 것을 찾는다(2026-12-22 사용자 「사주는 생년월일로 구분」). 예전엔 태어난 해만 적었다 */
 const birthLabel = (s: GuestSaju) => {
   const b = s.birth
-  return `${b.year}년생${b.hourIndex == null ? '' : ` · ${FG_HOURS[b.hourIndex].label}`}`
+  return `${b.year}년 ${b.month}월 ${b.day}일생${b.calendar === 'lunar' ? `(음력${b.isLeapMonth ? ' 윤달' : ''})` : ''}`
 }
 
 /** 사주 한 사람 */
 export function renderSajuPhone(s: GuestSaju, at: number): HTMLCanvasElement {
   const v = s.view, luck = sajuLuckyOf(v.yongsin)
   return twice((f) => {
-    f.para(birthLabel(s), { size: 30, weight: 600, color: SOFT, align: 'center', lead: 1.5 })
-    f.para(`${v.zodiac}띠 · ${v.dayMaster.gan}(${v.dayMaster.hanja}) 일간`, { size: 30, weight: 700, color: DEEP, align: 'center', lead: 1.5 })
+    // 생년월일 · 띠 — 맨 위 크게(여럿이 찍은 팀이 자기 사주를 찾는 자리)
+    f.para(birthLabel(s), { size: 50, weight: 800, color: DEEP, align: 'center', lead: 1.3 })
+    f.para(`${v.zodiac}띠${s.birth.hourIndex == null ? '' : ` · ${FG_HOURS[s.birth.hourIndex].label}`} · ${v.dayMaster.gan}(${v.dayMaster.hanja}) 일간`, { size: 32, weight: 700, color: SOFT, align: 'center', lead: 1.5 })
     f.gap(26)
     // 여덟 글자 — 시 · 일 · 월 · 년, 오행 색 칸
     const cw = 176, gap = 20, x0 = (W - (cw * 4 + gap * 3)) / 2
@@ -302,5 +303,5 @@ export function renderSajuPhone(s: GuestSaju, at: number): HTMLCanvasElement {
     f.para(s.extra.wish, { size: 30, weight: 600, color: DEEP, align: 'center', lead: 1.5 })
     if (v.isThreePillar) f.para('태어난 시간을 몰라 여섯 글자로 봤어요', { size: 22, color: SOFT, align: 'center', lead: 1.5 })
     // 「재미로 보는 풀이 · 생년월일 저장 안 함」 줄은 없앰(2026-12-22 사용자 「휴대폰도 없애」)
-  }, '사주 풀이', whoOf(s.no, s.total, 'saju'), at)
+  }, '사주 풀이', '', at) // 누구 것인지는 카드 맨 위 생년월일로(「생년월일 n번째로 넣은 분」 줄은 없앰, 2026-12-22)
 }

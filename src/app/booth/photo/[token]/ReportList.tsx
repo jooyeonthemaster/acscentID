@@ -61,8 +61,24 @@ function Saveable({ item, tall }: { item: Item; tall: boolean }) {
   )
 }
 
+/** 관상 감정서(1080px 폭) 맨 위 얼굴 사진 자리 — jimff-phone.ts renderFacePhone(가운데 400×534, 머리 330 + 56) */
+const FACE_BOX = { sheetW: 1080, x: 340, y: 386, w: 400, h: 534 }
+const THUMB_W = 76
+
+/** 얼굴 바로가기 하나 — 결과지 그림에서 얼굴 자리만 보인다(따로 올린 그림 없이) */
+function FaceJump({ src, anchor, no }: { src: string; anchor: string; no: number }) {
+  const k = THUMB_W / FACE_BOX.w
+  return (
+    <a href={`#${anchor}`} className="flex flex-col items-center gap-1" aria-label={`관상 ${no}번째 분`}>
+      <span className="block rounded-xl border-2 border-[#efc163] bg-white/10 bg-no-repeat shadow-lg"
+        style={{ width: THUMB_W, height: Math.round(FACE_BOX.h * k), backgroundImage: `url('${src}')`, backgroundSize: `${FACE_BOX.sheetW * k}px auto`, backgroundPosition: `${-FACE_BOX.x * k}px ${-FACE_BOX.y * k}px` }} />
+      <span className="text-xs font-bold text-[#efc163]">{no}</span>
+    </a>
+  )
+}
+
 /** sub: 제목 아래 한 줄(없으면 「n명의 풀이가 차례로」) · jumps: 바로가기(사주 · 관상 · 사진 — 결과지가 길어서) */
-export default function ReportList({ title, items, photo, sub, jumps }: { title: string; items: Item[]; photo: Item; sub?: string; jumps?: { id: string; label: string }[] }) {
+export default function ReportList({ title, items, photo, sub, jumps, faces }: { title: string; items: Item[]; photo: Item; sub?: string; jumps?: { id: string; label: string }[]; faces?: { src: string; anchor: string }[] }) {
   return (
     <div lang="ko" className="min-h-svh bg-[#3a0509] text-white flex flex-col items-center gap-10 px-5 pt-8 pb-12 text-center"
       style={{ backgroundImage: "url('/assets/booth-programs/jimff/redfilm/grain.png'), radial-gradient(circle at 50% 30%, #a3141f 0%, #6a0a14 55%, #3a0509 100%)" }}>
@@ -73,6 +89,11 @@ export default function ReportList({ title, items, photo, sub, jumps }: { title:
         {jumps && jumps.length > 1 && (
           <nav className="mt-5 flex justify-center gap-2" aria-label="바로 가기">
             {jumps.map((j) => <a key={j.id} href={`#${j.id}`} className="rounded-full border border-[#efc163]/60 px-4 py-2 text-sm font-bold text-[#efc163]">{j.label}</a>)}
+          </nav>
+        )}
+        {faces && (
+          <nav className="mt-5 flex flex-wrap justify-center gap-3" aria-label="내 관상 찾기">
+            {faces.map((f, i) => <FaceJump key={f.anchor} src={f.src} anchor={f.anchor} no={i + 1} />)}
           </nav>
         )}
       </header>
