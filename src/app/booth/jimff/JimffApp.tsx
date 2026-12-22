@@ -43,7 +43,7 @@ import { JimffOperator, type JimffJob } from './JimffOperator'
 import { cropFace, makeFaceReading, makeReadingPortrait, makeSajuReading, readFace, type FaceRead, type PillarCell, type ReadingPortrait, type ReadingResult } from './jimff-reading'
 import type { ChartGeometry } from '../programs/face-chart'
 import { RemoteCue } from './Cues'
-import { hush, NUMBER_VOICE_MAX, poseVoice, say, sayAfter, sayNumber, sfx, speaking, wakeJimffSound } from './jimff-sound'
+import { hush, poseVoice, say, sayAfter, sayLeaveNumber, sfx, speaking, wakeJimffSound } from './jimff-sound'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import './jimff.css'
 import './jimff-touch.css'
@@ -183,13 +183,13 @@ const PORTRAIT_WAIT_MS = 45_000
 const RESULT_GUARD_MS = 15_000
 /** 「내려와 주세요」 화면 시간 · 다음 팀 리모컨을 받기 전 멈춤 */
 /** 「촬영 끝 · 내려와 주세요」 — 사진 번호를 외울 만큼(5차 점검 G-9) */
-const LEAVE_MS = 13_000
+const LEAVE_MS = 12_000
 /** 내려가기 화면에서 이만큼은 다음 팀 리모컨도 받지 않는다(앞 팀이 안내를 끝까지 듣게, 5차 점검 G-10) */
 const LEAVE_GUARD_MS = 4_500
 /** 「내려와 주세요 · 어디서 받는지」 목소리 길이(7.2~7.4초) + 여유 — 터치 화면이 다음 팀 안내를 이 뒤로 */
 const LEAVE_VOICE_MS = 7_600
-/** 「내려와 주세요」(7.1초) + 「사진 번호는 ○ 번, ○ 번이에요」(최대 3.1초) + 여유 */
-const LEAVE_NUMBER_VOICE_MS = 11_200
+/** 「촬영 끝! 티켓 박스로 가서 ○ 번으로 사진을 찾아가 주세요」(최대 약 4.3초) + 번호 기다림 + 여유 */
+const LEAVE_NUMBER_VOICE_MS = 6_000
 /** 터치 화면에서 연 운영자 화면 — 이만큼 손대지 않으면 닫고 두 창을 제자리로(점검 S-1) */
 const OPERATOR_TOUCH_IDLE_MS = 60_000
 /** 무대 위 키 안내 — 손님 손에는 리모컨뿐이다(키 이름은 운영자 화면에만, 점검 G-3) */
@@ -738,14 +738,21 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
       setMaking(run.ai ? performance.now() : 0)
     }
     // 내려보내면 「무대에서 내려와 주세요 · 어디서 받는지」, 무대에서 기다리면 「만들고 있어요 · 잠시만」
-    if (leave) { say(run.printAt === 'desk' ? 's-leave' : 's-leave-booth'); setQuietUntil(Date.now() + LEAVE_VOICE_MS) }
+    // 데스크에서 받는다 · 번호가 나온다 → 「촬영 끝! 티켓 박스로 가서 ○ 번으로 사진을 찾아가 주세요」 한 문장(2026-12-22 사용자).
+    //   번호는 이 PC 에서 바로 오지만, 1.5초 안에 안 오면 번호 없는 같은 말. 부스에서 인화하거나 데스크가 없으면 예전 말
+    const numbered = leave && run.printAt === 'desk' && deskOn()
+    if (leave && !numbered) { say(run.printAt === 'desk' ? 's-leave' : 's-leave-booth'); setQuietUntil(Date.now() + LEAVE_VOICE_MS) }
+    if (numbered) setQuietUntil(Date.now() + LEAVE_NUMBER_VOICE_MS)
+    let spoke = false
+    const fallback = numbered ? window.setTimeout(() => { if (!spoke && latestJobRef.current === id) { spoke = true; say('s-leave-ticket') } }, 1_500) : 0
     // 내려보내면 사진 번호를 지금 정해 둔다 — 합성이 끝나 데스크에 넣을 때 같은 번호가 붙는다(5차 점검 G-9)
     setLeaveNo(null)
-    // 번호가 오면 「내려와 주세요」 뒤에 목소리로도 읽어 준다 — 터치 화면은 그만큼 더 조용히(2026-12-22 사용자)
     if (leave && deskOn()) void deskReserve(String(id), { program: 'photo', label: `${PROGRAM_INFO.photo.name} · ${FRAME_LABELS[effectiveFrame(run)]}` }).then((no) => {
-      if (no === null || latestJobRef.current !== id) return
-      setLeaveNo({ id, no })
-      if (no <= NUMBER_VOICE_MAX) { sayNumber(no); setQuietUntil((q) => Math.max(q, at + LEAVE_NUMBER_VOICE_MS)) }
+      if (latestJobRef.current !== id) return
+      if (no !== null) setLeaveNo({ id, no })
+      if (!numbered || spoke) return
+      spoke = true; window.clearTimeout(fallback)
+      if (no === null || !sayLeaveNumber(no)) say('s-leave-ticket')
     })
     if (!leave) say('s-done')
     setDraft(null)
@@ -1022,14 +1029,6 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     const t = window.setTimeout(() => say(reading ? (desk ? 's-result-read' : 's-result-read-booth') : desk ? 's-result' : 's-result-booth'), 500)
     return () => window.clearTimeout(t)
   }, [resultReady, reading])
-  // 결과 화면에 사진 번호가 뜨면 「받아 가세요」 뒤에 번호도 읽어 준다 — 손님 한 팀에 한 번(2026-12-22 사용자)
-  const saidNoRef = useRef(-1)
-  useEffect(() => {
-    if (!resultReady || shownNo === null || saidNoRef.current === sessionRef.current) return
-    const session = sessionRef.current
-    const t = window.setTimeout(() => { saidNoRef.current = session; sayNumber(shownNo) }, 900)
-    return () => window.clearTimeout(t)
-  }, [resultReady, shownNo])
   // 예약하고 무대가 비었는데 아직 안 눌렀다 — 15초 · 30초에 「리모컨 버튼을 눌러 주세요」(표는 45초에 지운다, 5차 점검 G-8)
   useEffect(() => {
     if (phase !== 'idle' || !next || operator || admin) return

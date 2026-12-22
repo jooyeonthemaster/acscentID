@@ -20,6 +20,8 @@ export type JimffVoice =
   | 'p1-v' | 'p1-heart' | 'p1-cheek' | 'p1-free' | 's-first'
   // 2026-12-20 레드카펫 + 사주 · 관상 — 인원 고르기 · 생년월일(사람마다)
   | 't-count' | 't-birth' | 't-birth-next'
+  // 2026-12-22 번호를 못 받았을 때 「촬영 끝! 티켓 박스로 가서 사진을 찾아가 주세요」
+  | 's-leave-ticket'
 
 const VOICE_DIR = '/assets/booth-programs/jimff/voice/'
 /** 기본 포즈 이름 → 그 포즈를 부르는 목소리. 운영자가 바꾼 포즈는 「다음 포즈로 바꿔 주세요」 */
@@ -79,19 +81,13 @@ export function wakeJimffSound() {
 /** 목소리 — 앞 말은 끊는다 */
 export function say(id: JimffVoice) { play(`${VOICE_DIR}${id}.mp3`) }
 
-/** 사진 번호를 읽어 준다 — 「사진 번호는 이십삼 번, 이십삼 번이에요」(voice/no/1~300.mp3, 같은 목소리 · 받아쓰기로 확인).
- *  지금 하던 말(「촬영 끝 · 내려와 주세요」)이 끝나면 이어서. 그 사이 다른 말이 나오면(다음 팀 시작) 읽지 않는다.
- *  2026-12-22 사용자 「무대 티비 쪽은 본인의 번호를 음성으로 말해 주었으면」 */
-export const NUMBER_VOICE_MAX = 300
-export function sayNumber(no: number) {
-  if (!Number.isInteger(no) || no < 1 || no > NUMBER_VOICE_MAX) return
-  const mine = player
-  const tryNow = () => {
-    if (player !== mine) return
-    if (performance.now() < speakingUntil) { window.setTimeout(tryNow, Math.max(50, speakingUntil - performance.now() + 250)); return }
-    play(`${VOICE_DIR}no/${no}.mp3`)
-  }
-  window.setTimeout(tryNow, 300)
+/** 「촬영 끝! 티켓 박스로 가서 ○ 번으로 사진을 찾아가 주세요」 — 번호마다 한 문장(voice/leave/1~300.mp3, 같은 목소리 · 받아쓰기로 확인, 약 3.7초).
+ *  2026-12-22 사용자 「무대 티비 쪽은 본인의 번호를 음성으로」 → 「촬영 끝나고 멘트가 너무 길다」(예전 7초 + 번호 2.5초) → 이 한 문장으로 */
+export const LEAVE_NUMBER_MAX = 300
+export function sayLeaveNumber(no: number): boolean {
+  if (!Number.isInteger(no) || no < 1 || no > LEAVE_NUMBER_MAX) return false
+  play(`${VOICE_DIR}leave/${no}.mp3`)
+  return true
 }
 
 function play(src: string) {
