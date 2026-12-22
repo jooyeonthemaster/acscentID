@@ -192,23 +192,26 @@ test('시즌 이름 — 크리스마스로 특정하지 않는다(2026-12-18 사
   }
 })
 
-test('AI 레드카펫은 옷 · 배경만 바꾼다 — 사람 · 얼굴 · 체형 · 자리는 그대로(2026-12-20 사용자)', () => {
+test('AI 레드카펫은 옷만 바꾼다 — 사람 · 얼굴 · 자리 · 배경은 찍은 사진 그대로(2026-12-20 · 12-23 사용자)', () => {
   for (const season of ['xmas', 'newyear'] as const) {
     const p = editPrompt(season, false)
     assert.match(p, /KEEP EXACTLY AS IN IMAGE 1/)
-    assert.match(p, /CHANGE ONLY TWO THINGS/)
+    // 배경은 사진 1 그대로 · 옷만(2026-12-23 「배경이 다 제각각 — 딱 옷만」)
+    assert.match(p, /KEEP THE BACKGROUND EXACTLY AS IN IMAGE 1/)
+    assert.match(p, /CHANGE ONLY THE CLOTHES/)
+    assert.doesNotMatch(p, /photo wall of image 2|image 2 \(the official/i)
     // 배경 사람은 지운다 · 구도를 넓히지 않는다(4차 점검 A-1 · A-2)
-    assert.match(p, /REMOVE EVERY OTHER PERSON/)
+    assert.match(p, /removed completely/)
     assert.match(p, /do not zoom out/)
     // 차단 · 미화 위험 말을 쓰지 않는다(A-5)
     assert.doesNotMatch(p, /body shape|slim|flattering|\bskin\b,|Kids get/i)
-    assert.doesNotMatch(p, /image 3/i)
+    assert.doesNotMatch(p, /image 2/i)
     // 예전 방식(사람을 새로 그리는 전신 · 낮은 앵글 지시)이 섞이지 않는다
     assert.doesNotMatch(p, /8\.5-heads|crouching low/)
   }
-  // 얼굴 확대를 보낼 때만 image 3 설명이 붙는다
-  assert.match(editPrompt('xmas', true), /Image 3 is a reference only/)
-  assert.match(editPrompt('xmas', true), /Do not paste image 3/)
+  // 얼굴 확대를 보낼 때만 image 2(얼굴 참고) 설명이 붙는다 — 포토존 판을 안 보내 두 번째 그림이다
+  assert.match(editPrompt('xmas', true), /Image 2 is a reference only/)
+  assert.match(editPrompt('xmas', true), /Do not paste image 2/)
 })
 
 test('레드카펫 + 사주 · 관상 — 표의 사람 수(1~4), 없으면 null', () => {
