@@ -301,10 +301,11 @@ function Thumbs({ def, view, now, onZoom }: { def: TargetDef; view: TargetView |
   }
   return (
     <div className={`om-thumbs om-thumbs--${list.length > 1 ? 'two' : 'one'}`}>
-      {list.map((t) => {
+      {list.map((t, i) => {
+        // 화면 A · B 가 같은 파일을 틀면 file 이 같다 — file 만 key 로 쓰면 React 가 옛 그림을 못 지워 썸네일이 쌓인다(2026-12-23)
         const old = t.kind === 'screen' && now - t.at > THUMB_STALE_MS
         return (
-          <button key={t.file} type="button" className={`om-thumb${old ? ' om-thumb--old' : ''}`} onClick={() => onZoom(t)} aria-label={`${t.caption} 크게 보기`}>
+          <button key={`${i}:${t.file}`} type="button" className={`om-thumb${old ? ' om-thumb--old' : ''}`} onClick={() => onZoom(t)} aria-label={`${t.caption} 크게 보기`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- 로그인 쿠키로 받는 그림 */}
             <img src={thumbSrc(t)} alt="" loading="lazy" decoding="async" />
             <span className="om-thumb-cap">{t.caption}{t.kind === 'screen' ? ` · ${old ? `${ago(t.at, now)} 화면` : ago(t.at, now)}` : ''}</span>
