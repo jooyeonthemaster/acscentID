@@ -7,6 +7,7 @@ import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { OPS_BEAT_MS, openOps, opsDevId, type OpsApp, type OpsCommand, type OpsRole, type OpsStatus } from '@/lib/booth/jimff/ops'
 import { actsAfter, noteAct, setActSource, watchFetchActs } from '@/lib/ops-monitor/acts-client'
 import { statusActs } from '@/lib/ops-monitor/shared'
+import { startScreenThumb, thumbSender } from '@/lib/ops-monitor/screen-thumb'
 
 /** 상태에 붙여 보내는 최근 일(상황판 크론은 1분마다 받아 간다 — 몇 번 놓쳐도 남게) */
 const ACTS_WINDOW_MS = 10 * 60_000
@@ -99,6 +100,8 @@ export function useOps(role: OpsRole, on: boolean, status: () => Partial<OpsStat
       },
     })
     const timer = window.setInterval(() => void beat(), OPS_BEAT_MS)
-    return () => { window.clearInterval(timer); ops.close(); setActSource(null) }
+    // 사무실 상황판 썸네일 — 앱 안에서만 1분마다 이 창 화면을 작게(2026-12-23)
+    const stopThumb = getBoothShell()?.jimff ? startScreenThumb(thumbSender({ role, dev })) : () => {}
+    return () => { window.clearInterval(timer); ops.close(); setActSource(null); stopThumb() }
   }, [role, on])
 }
