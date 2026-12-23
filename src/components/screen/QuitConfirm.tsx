@@ -33,7 +33,7 @@ export function useQuitConfirm({ inApp, onQuit }: { inApp: () => boolean; onQuit
       ) : (
         <>
           <p className="qcf-title">앱을 종료할까요?</p>
-          <p className="qcf-desc">종료하면 손님이 이용할 수 없어요. 다시 켜려면 바탕화면의 바로가기를 눌러 주세요.</p>
+          <p className="qcf-desc">종료하면 손님이 이용할 수 없어요. 다시 시작하려면 바탕화면의 바로가기를 눌러 주세요.</p>
           <div className="qcf-actions">
             <button type="button" className="qcf-btn" data-autofocus disabled={step === 'quitting'} onClick={close}>취소</button>
             <button type="button" className="qcf-btn qcf-btn--danger" disabled={step === 'quitting'} onClick={() => void quit()}>{step === 'quitting' ? '종료하는 중…' : '앱 종료'}</button>

@@ -138,7 +138,7 @@ function AdminBody({ screen, onClose, onQuit, settingsNode, extra, offline, onRe
       window.setTimeout(() => window.location.reload(), 60)
     } catch (cause) {
       const status = (cause as { status?: number }).status
-      setSwitchError(status === 403 ? '관리자 시간이 지났어요(10분). 창을 닫고 오른쪽 아래를 다시 길게 눌러 주세요.' : cause instanceof Error ? cause.message : '바꾸지 못했어요.')
+      setSwitchError(status === 403 ? '관리자 인증 10분이 지났어요. 창을 닫고 오른쪽 아래를 다시 길게 눌러 주세요.' : cause instanceof Error ? cause.message : '프로그램을 바꾸지 못했어요.')
       setSwitching(null)
     }
   }, [switching, onClose])

@@ -55,7 +55,7 @@ export function ProgramSettings({ mode, screen }: { mode: string; screen: Screen
     <div className="bth-admin-split">
       <div className="bth-admin-main">
         <div className="bth-admin-settings rt-scroll">
-          <p className="bad-note bad-note--box">이 프로그램 화면에만, <b>이 부스에만</b> 적용돼요. 디자인을 바꾸면 이 프로그램이 돌 때 화면이 새로 열려요.</p>
+          <p className="bad-note bad-note--box"><b>이 부스</b>의 이 프로그램 화면에만 적용돼요. 디자인을 바꾸면 이 프로그램이 실행 중일 때 화면을 새로고침해요.</p>
           <DeviceDesignControls settings={settings} onSave={save} sample="어떤 사진을 찍을까요? ACSCENT PHOTO" compact eventFont={null} />
           <DeviceFrames mode={mode} />
         </div>

@@ -40,7 +40,7 @@ export function useBoothFolders() {
 
   /** 목록 통째로 저장 — 다른 부스가 먼저 고쳤으면 새로 받고 false */
   const save = useCallback(async (next: BoothFolder[]): Promise<boolean> => {
-    if (version.current === null) { setError('묶음 목록을 아직 못 받았어요. 새로고침을 눌러 주세요.'); return false }
+    if (version.current === null) { setError('묶음 목록을 아직 불러오지 못했어요. 새로고침을 눌러 주세요.'); return false }
     setSaving(true)
     try {
       const response = await fetch('/api/screen-backgrounds/folders', {

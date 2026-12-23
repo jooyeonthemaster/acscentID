@@ -42,7 +42,7 @@ function CameraRow() {
 
   const load = useCallback(() => {
     setError(null)
-    listCameras().then(setCams).catch(() => { setCams([]); setError('카메라 목록을 읽지 못했어요.') })
+    listCameras().then(setCams).catch(() => { setCams([]); setError('카메라 목록을 불러오지 못했어요.') })
   }, [])
   useEffect(() => { const t = window.setTimeout(load, 0); return () => window.clearTimeout(t) }, [load])
 
@@ -57,7 +57,7 @@ function CameraRow() {
         stream = s
         if (videoRef.current) { videoRef.current.srcObject = s; void videoRef.current.play().catch(() => undefined) }
       })
-      .catch(() => setError('이 카메라를 열지 못했어요. 다른 화면이 쓰고 있거나 빠져 있어요.'))
+      .catch(() => setError('이 카메라를 열지 못했어요. 다른 프로그램이 쓰고 있지 않은지, 케이블이 빠지지 않았는지 확인해 주세요.'))
     return () => { alive = false; stream?.getTracks().forEach((t) => t.stop()) }
   }, [preview, prefs.cameraId])
 
@@ -74,7 +74,7 @@ function CameraRow() {
         {(cams ?? []).map((cam) => (
           <button key={cam.id} type="button" className="rt-choice" aria-pressed={prefs.cameraId === cam.id} onClick={() => choose(cam)}>{cam.label}</button>
         ))}
-        {missing && <button type="button" className="rt-choice" aria-pressed="true" disabled>{prefs.cameraLabel || '고른 카메라'} (빠져 있음)</button>}
+        {missing && <button type="button" className="rt-choice" aria-pressed="true" disabled>{prefs.cameraLabel || '고른 카메라'} (연결 끊김)</button>}
       </div>
       <div className="bad-common-tools">
         <button type="button" className="rt-btn" onClick={load}><RefreshCw size={18} aria-hidden="true" /> 목록 새로고침</button>
@@ -82,8 +82,8 @@ function CameraRow() {
       </div>
       {preview && <video ref={videoRef} className="bad-cam-preview" muted playsInline />}
       <span className="bad-note">
-        {cams === null ? '카메라를 찾는 중…' : `${cams.length}대 연결됨 · 다음 촬영부터 적용돼요. 캐논 DSLR(라이브뷰 연결)이 켜져 있으면 DSLR 이 먼저예요.`}
-        {missing ? ' 고른 카메라가 지금 빠져 있어 다른 카메라로 찍어요.' : ''}
+        {cams === null ? '카메라를 찾는 중…' : `카메라 ${cams.length}대가 연결돼 있어요. 다음 촬영부터 적용되고, 캐논 DSLR 이 연결돼 있으면 DSLR 을 먼저 써요.`}
+        {missing ? ' 고른 카메라가 연결돼 있지 않아 다른 카메라로 찍어요.' : ''}
       </span>
       {error && <span className="bad-note bad-note--err" role="alert">{error}</span>}
     </section>
@@ -111,7 +111,7 @@ function NameRow() {
         {draft !== null && draft !== prefs.name && <button type="button" className="rt-btn rt-btn--primary" onClick={save}>저장</button>}
         {saved && <span className="bad-note">저장했어요</span>}
       </div>
-      <span className="bad-note">관리자 창 위와 통계에 보여요. 이 부스에만 저장돼요.</span>
+      <span className="bad-note">관리자 창 제목과 통계에 보여요. 이 부스에만 저장돼요.</span>
     </section>
   )
 }
@@ -149,20 +149,20 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, 
           ))}
           <button type="button" className="rt-btn" onClick={playTestTone}>소리 시험</button>
         </div>
-        <span className="bad-note">길잡이 대사 · 배경음악 · 효과음 모두. 바로 적용돼요.</span>
+        <span className="bad-note">길잡이 목소리 · 배경음악 · 효과음에 모두 바로 적용돼요.</span>
       </section>}
       {show('camera') && <CameraRow />}
       {/* 자동 촬영 — 별내 체험기와 같은 값(acscent-fg-device-settings-v1). TONE! · SKIN! · IDOL! · CHEESE! 등이 따른다(2026-12-23 사용자 결정 D4) */}
       {show('auto') && <section className="bad-common-row">
         <b><Camera size={20} aria-hidden="true" /> 자동 촬영</b>
         <div className="bad-common-opts">
-          <button type="button" className="rt-choice" aria-pressed={fg.autoShot} onClick={() => saveFgSettings({ autoShot: true })}>켜기</button>
-          <button type="button" className="rt-choice" aria-pressed={!fg.autoShot} onClick={() => saveFgSettings({ autoShot: false })}>끄기</button>
+          <button type="button" className="rt-choice" aria-pressed={fg.autoShot} onClick={() => saveFgSettings({ autoShot: true })}>켬</button>
+          <button type="button" className="rt-choice" aria-pressed={!fg.autoShot} onClick={() => saveFgSettings({ autoShot: false })}>끔</button>
         </div>
-        <span className="bad-note">켜면 손님이 화면을 똑바로 보면 저절로 셋을 세고 찍어요(TONE! · SKIN! 은 두 사람이 서면 안 찍어요). 끄면 「촬영하기」 단추로만 찍어요. 바로 적용돼요.</span>
+        <span className="bad-note">켜면 손님이 화면을 똑바로 볼 때 셋을 세고 자동으로 찍어요(TONE! · SKIN! 은 혼자 섰을 때만). 끄면 「촬영하기」 단추로만 찍고, 바꾸면 바로 적용돼요.</span>
       </section>}
       {show('idle') && <section className="bad-common-row">
-        <b>손님이 멈추면 안내까지</b>
+        <b>자동 복귀 시간</b>
         <div className="bad-common-opts">
           {IDLE_CHOICES.map((s) => (
             <button key={s} type="button" className="rt-choice" aria-pressed={prefs.idleSec === s} onClick={() => set({ idleSec: s })}>
@@ -170,10 +170,10 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, 
             </button>
           ))}
         </div>
-        <span className="bad-note">손이 이만큼 멈추면 「계속할까요?」가 뜨고, 그래도 없으면 처음으로 돌아가요. 기본은 프로그램 45초 · 매장 화면 30초(편집 · QR 화면은 더 길게).</span>
+        <span className="bad-note">손님이 이 시간 동안 화면을 누르지 않으면 「계속할까요?」가 뜨고, 그래도 응답이 없으면 시작 화면으로 돌아가요. 기본은 프로그램 45초, 매장 화면 30초예요(편집 · QR 화면은 더 길게).</span>
       </section>}
       {show('standby') && <section className="bad-common-row">
-        <b>대기화면까지</b>
+        <b>대기화면 전환 시간</b>
         <div className="bad-common-opts">
           {STANDBY_CHOICES.map((s) => (
             <button key={s} type="button" className="rt-choice" aria-pressed={prefs.standbySec === s} onClick={() => set({ standbySec: s })}>
@@ -181,7 +181,7 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, 
             </button>
           ))}
         </div>
-        <span className="bad-note">첫 화면에 손님이 없으면 대기화면(한복 로봇 등)으로. 대기화면이 있는 프로그램만.</span>
+        <span className="bad-note">시작 화면에 손님이 없으면 이 시간 뒤 대기화면(한복 로봇 등)으로 바뀌어요. 대기화면이 있는 프로그램에만 적용돼요.</span>
       </section>}
       {show('zoom') && <section className="bad-common-row">
         <b>화면 크기</b>
@@ -193,22 +193,22 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, 
               </button>
             ))}
           </div>
-        ) : <span className="bad-note">부스 앱에서만 바꿀 수 있어요(지금은 브라우저).</span>}
+        ) : <span className="bad-note">부스 앱에서만 바꿀 수 있어요. 지금은 브라우저에서 보고 있어요.</span>}
       </section>}
       {show('diag') && <section className="bad-common-row">
         <b><Stethoscope size={20} aria-hidden="true" /> 기기 점검</b>
         <button type="button" className="rt-btn" disabled={offline} onClick={() => window.location.assign(diagBack ? `/booth/diag?back=${encodeURIComponent(diagBack)}` : '/booth/diag')}>카메라 · 프린터 · 인터넷 점검 열기</button>
-        <span className="bad-note">점검 화면 위 「{diagBack ? '돌아가기' : '부스 화면으로'}」를 누르면 돌아와요.</span>
+        <span className="bad-note">점검 화면 맨 위 「{diagBack ? '돌아가기' : '부스 화면으로'}」를 누르면 돌아와요.</span>
       </section>}
       {show('update') && <section className="bad-common-row">
         <b>앱 버전 · 업데이트</b>
         {offline ? <button type="button" className="rt-btn" disabled>인터넷이 연결되면 쓸 수 있어요</button> : <UpdateCheckButton />}
-        <span className="bad-note">{appVersion && needsReinstall(appVersion) ? `버전 ${appVersion} · 자동 업데이트가 없는 옛 버전이에요. 위 단추를 누르면 다시 설치하는 법이 나와요.` : appVersion ? `버전 ${appVersion} · 켤 때와 손님이 없을 때 저절로 업데이트돼요. 바로 하려면 위 단추를 누르세요.` : '브라우저에서 보는 중'}</span>
+        <span className="bad-note">{appVersion && needsReinstall(appVersion) ? `앱 버전 ${appVersion} 은 자동 업데이트가 없는 예전 버전이에요. 위 단추를 누르면 다시 설치하는 방법이 나와요.` : appVersion ? `지금 앱 버전은 ${appVersion} 이에요. 실행할 때와 손님이 없을 때 자동으로 업데이트되고, 바로 하려면 위 단추를 눌러 주세요.` : '브라우저에서 보는 중'}</span>
       </section>}
       {show('reload') && <section className="bad-common-row">
-        <b>화면 다시 불러오기</b>
-        <button type="button" className="rt-btn" disabled={offline} onClick={() => window.location.reload()}>지금 다시 불러오기</button>
-        <span className="bad-note">화면이 멈추거나 이상할 때. 고른 프로그램 · 설정은 그대로예요.</span>
+        <b>화면 새로고침</b>
+        <button type="button" className="rt-btn" disabled={offline} onClick={() => window.location.reload()}>새로고침</button>
+        <span className="bad-note">화면이 멈추거나 이상할 때 눌러 주세요. 고른 프로그램과 설정은 그대로예요.</span>
       </section>}
       {children}
     </div>

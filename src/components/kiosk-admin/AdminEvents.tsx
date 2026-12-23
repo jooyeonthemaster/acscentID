@@ -47,7 +47,7 @@ function Zoom({ src, label, onClose }: { src: string; label: string; onClose: ()
       </header>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt={label} />
-      <p><Info size={18} strokeWidth={1.8} aria-hidden="true" />닫으면 행사 상세로 돌아갑니다.</p>
+      <p><Info size={18} strokeWidth={1.8} aria-hidden="true" />닫으면 행사 상세로 돌아가요.</p>
     </div>
   )
 }
@@ -140,7 +140,7 @@ export function AdminEvents({ modeName, storeEvents, detailId, onDetail, onAppli
     return (
       <div className="kadm-pane">
         {loadError
-          ? <Notice tone="warn" title="행사 목록을 불러오지 못했어요." action={<button type="button" className="kadm-btn kadm-btn--small" disabled={loading} onClick={() => void load()}>다시 불러오기</button>}>{loadError}</Notice>
+          ? <Notice tone="warn" title="행사 목록을 불러오지 못했어요." action={<button type="button" className="kadm-btn kadm-btn--small" disabled={loading} onClick={() => void load()}>새로고침</button>}>{loadError}</Notice>
           : <div className="kadm-empty"><Spinner size={34} /><b>행사 목록을 불러오는 중이에요.</b></div>}
       </div>
     )
@@ -370,11 +370,11 @@ export function AdminEvents({ modeName, storeEvents, detailId, onDetail, onAppli
         <div>
           <p className="kadm-sub">현재 운영 모드: {modeName}</p>
         </div>
-        <button type="button" className="kadm-btn kadm-btn--small" disabled={loading} onClick={() => void load()}>{loading ? '불러오는 중…' : '새로고침'}</button>
+        <button type="button" className="kadm-btn kadm-btn--small" disabled={loading} onClick={() => void load()}>{loading ? '새로고침 중…' : '새로고침'}</button>
       </div>
       <Notice compact>행사 설정은 키오스크와 포토부스에 함께 반영돼요.</Notice>
       {!storeEvents && <Notice tone="warn" compact>지금 운영 모드({modeName})에서는 매장 행사 배경을 화면에 쓰지 않아요. 여기서 바꾼 설정은 저장되고 매장 기본 모드에서 보여요.</Notice>}
-      {loadError && <Notice tone="warn" title="새로 불러오지 못했어요." action={<button type="button" className="kadm-btn kadm-btn--small" disabled={loading} onClick={() => void load()}>다시 불러오기</button>}>마지막으로 받은 목록이에요.</Notice>}
+      {loadError && <Notice tone="warn" title="새로고침하지 못했어요." action={<button type="button" className="kadm-btn kadm-btn--small" disabled={loading} onClick={() => void load()}>다시 시도</button>}>마지막으로 받은 목록이에요.</Notice>}
       {live.length > 0 && <><h3 className="kadm-h2">진행 중</h3><ul className="kadm-events">{live.map(card)}</ul></>}
       {upcoming.length > 0 && <><h3 className="kadm-h2">다가오는 행사</h3><ul className="kadm-events">{upcoming.map(card)}</ul></>}
       <div className="kadm-legend">
@@ -393,7 +393,7 @@ function GenerateFacts() {
     <dl className="kadm-facts">
       <div><dt><Coins size={20} strokeWidth={1.7} aria-hidden="true" />예상 비용</dt><dd>{GENERATE_COST}</dd></div>
       <div><dt><Clock3 size={20} strokeWidth={1.7} aria-hidden="true" />소요 시간</dt><dd>{GENERATE_TIME}</dd></div>
-      <div><dt><ImageIcon size={20} strokeWidth={1.7} aria-hidden="true" />생성 개수</dt><dd>키오스크 · 포토부스 배경 2장을 만듭니다.</dd></div>
+      <div><dt><ImageIcon size={20} strokeWidth={1.7} aria-hidden="true" />생성 개수</dt><dd>키오스크 · 포토부스 배경 2장을 만들어요.</dd></div>
     </dl>
   )
 }

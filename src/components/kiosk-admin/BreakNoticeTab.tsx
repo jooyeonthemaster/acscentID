@@ -34,7 +34,7 @@ export function BreakNoticeTab({ notice, onClose, canSave }: { notice: KioskBrea
   const save = (active: boolean) => {
     if (canSave && !canSave()) return
     if (!saveBreakNotice({ ...draft, active })) {
-      setError('이 기기에 공지를 저장하지 못했어요. 다시 눌러 주세요.')
+      setError('이 기기에 안내를 저장하지 못했어요. 다시 눌러 주세요.')
       return
     }
     onClose()
@@ -43,25 +43,25 @@ export function BreakNoticeTab({ notice, onClose, canSave }: { notice: KioskBrea
   return (
     <div className="kbreak-editor">
       <div className="kbreak-editor-head">
-        <h2 className="kadm-h1">휴식·운영 종료 공지</h2>
-        <span className="kadm-pill" data-tone={notice.active ? 'plan' : 'off'}>{notice.active ? notice.kind === 'closed' ? '운영 종료' : '휴식 안내 중' : '정상 운영 중'}</span>
+        <h2 className="kadm-h1">휴식 · 운영 종료 안내</h2>
+        <span className="kadm-pill" data-tone={notice.active ? 'plan' : 'off'}>{notice.active ? notice.kind === 'closed' ? '운영 종료 안내 표시 중' : '휴식 안내 표시 중' : '정상 운영 중'}</span>
       </div>
-      <Notice compact>이 기기에만 적용돼요. 공지를 띄우면 손님 화면을 가리고 체험 이용을 중지해요.</Notice>
+      <Notice compact>이 기기에만 적용돼요. 안내를 표시하면 손님 화면을 가리고 체험을 멈춰요.</Notice>
 
       {error && <Notice tone="error" compact>{error}</Notice>}
       <div className="kbreak-editor-actions">
         {notice.active && (
           <button type="button" className="kadm-btn kadm-btn--wide" onClick={() => save(false)}>
-            <Play size={20} strokeWidth={1.8} aria-hidden="true" />운영 재개
+            <Play size={20} strokeWidth={1.8} aria-hidden="true" />안내 끄고 운영 다시 시작
           </button>
         )}
         <button type="button" className="kadm-btn kadm-btn--primary kadm-btn--wide" onClick={() => save(true)}>
-          <Clock3 size={21} strokeWidth={1.8} aria-hidden="true" />{notice.active ? '공지 내용 적용' : '공지 띄우기'}
+          <Clock3 size={21} strokeWidth={1.8} aria-hidden="true" />{notice.active ? '고친 내용으로 다시 표시' : '손님 화면에 안내 표시'}
         </button>
       </div>
 
-      <section className="kbreak-editor-section" aria-label="공지 문구 설정">
-        <h3 className="kadm-h2">어떤 안내를 띄울까요?</h3>
+      <section className="kbreak-editor-section" aria-label="안내 문구 설정">
+        <h3 className="kadm-h2">안내 종류</h3>
         <div className="kbreak-presets" role="group" aria-label="기본 안내 문구">
           {PRESETS.map(({ label, Icon, kind: presetKind, title: presetTitle, message: presetMessage }) => (
             <button
@@ -96,7 +96,7 @@ export function BreakNoticeTab({ notice, onClose, canSave }: { notice: KioskBrea
           ))}
           <button type="button" className="kadm-btn kadm-btn--small" aria-pressed={!resumeTime} onClick={() => { setResumeTime(''); setError('') }}>표시 안 함</button>
         </div>
-        <p id={`${id}-time-hint`} className="kadm-sub">예정 시간은 안내용이에요. ‘운영 재개’를 눌러 공지를 내려 주세요.</p>
+        <p id={`${id}-time-hint`} className="kadm-sub">재개 예정 시간은 손님 화면에 보이기만 하고, 시간이 돼도 안내가 꺼지지 않아요. 운영을 다시 시작할 때 「안내 끄고 운영 다시 시작」을 눌러 주세요.</p>
       </section>}
 
       <section className="kbreak-editor-section" aria-label="손님 화면 미리보기">

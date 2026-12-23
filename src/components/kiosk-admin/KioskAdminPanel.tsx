@@ -354,7 +354,7 @@ function ProgramSettingsView({ screen, modeId, onAuthExpired }: { screen: KioskA
           {target.programs.includes('saju') && (
             <section className="kadm-block">
               <h2 className="kadm-h1">사주 표시 설정</h2>
-              <Notice compact>사주 프로그램에서만 표시됩니다. 이 매장의 모든 키오스크에 공유돼요.</Notice>
+              <Notice compact>사주 프로그램에서만 보여요. 이 매장의 모든 키오스크에 함께 적용돼요.</Notice>
               {sajuNotice && <Notice tone={sajuNotice.tone} compact>{sajuNotice.text}</Notice>}
               <h3 className="kadm-h2">한자 글꼴</h3>
               <p className="kadm-sub">화면과 영수증의 명식 한자에 적용돼요.</p>
@@ -472,7 +472,7 @@ function LookTab({ screen, onAuthExpired, go }: { screen: KioskAdminScreen; onAu
             <Palette size={46} strokeWidth={1.5} aria-hidden="true" />
             <div><b>전용 디자인 사용 중</b><span>퍼스널 컬러·타로와 체험 모드는 각 서비스의 전용 디자인을 사용해요.</span></div>
           </div>
-          <Notice compact>지금 화면에는 {theme} 전용 디자인이 보여요. 아래 화면 디자인·글꼴과 평소 배경은 저장되지만 매장·사주 모드에서만 보입니다.</Notice>
+          <Notice compact>지금 화면에는 {theme} 전용 디자인이 보여요. 아래 화면 디자인·글꼴과 평소 배경은 저장되지만 매장·사주 모드에서만 보여요.</Notice>
         </>
       )}
       {eventFont && (
@@ -522,7 +522,7 @@ function LookTab({ screen, onAuthExpired, go }: { screen: KioskAdminScreen; onAu
 
       <h3 className="kadm-h2">글꼴</h3>
       {fontSave?.phase === 'saving' && <Notice tone="busy" compact>글꼴을 저장하고 있어요…</Notice>}
-      {fontSave?.phase === 'saved' && <Notice tone="ok" compact>{eventFont ? '글꼴을 저장했어요. 지금은 행사 글꼴이 보이고, 행사가 끝나면 이 글꼴이 보여요.' : theme ? '글꼴을 저장했어요. 매장·사주 모드에서 보여요.' : modeFont ? '글꼴을 저장했어요. 매장 기본에서 보여요.' : '글꼴을 저장했어요. 화면에 바로 적용됩니다.'}</Notice>}
+      {fontSave?.phase === 'saved' && <Notice tone="ok" compact>{eventFont ? '글꼴을 저장했어요. 지금은 행사 글꼴이 보이고, 행사가 끝나면 이 글꼴이 보여요.' : theme ? '글꼴을 저장했어요. 매장·사주 모드에서 보여요.' : modeFont ? '글꼴을 저장했어요. 매장 기본에서 보여요.' : '글꼴을 저장했어요. 화면에 바로 적용돼요.'}</Notice>}
       {fontSave?.phase === 'failed' && <Notice tone="error" title="글꼴을 바꾸지 못했어요.">이전 글꼴을 그대로 유지했어요. {fontSave.message}</Notice>}
       <section className="kadm-fontcard">
         <div className="kadm-fontcard-head">
@@ -535,7 +535,7 @@ function LookTab({ screen, onAuthExpired, go }: { screen: KioskAdminScreen; onAu
           <em>가나다 ABC 123</em>
         </div>
       </section>
-      <Notice tone="ok" title="선택하면 바로 저장돼요.">별도의 저장 버튼은 필요 없어요. 같은 종류의 키오스크에 모두 적용됩니다.</Notice>
+      <Notice tone="ok" title="선택하면 바로 저장돼요.">따로 저장 단추를 누르지 않아도 돼요. 같은 종류의 키오스크에 모두 적용돼요.</Notice>
 
       {picker && (
         <AdminFontPicker value={settings.font} defaultLabel={defaultFontLabel(settings.ui)} defaultNote="화면 디자인의 기본 글꼴" defaultFont={settings.ui === 'retro' ? DEFAULT_RETRO_FONT : null}
@@ -603,7 +603,7 @@ function BackgroundsTab({ screen, onAuthExpired }: { screen: KioskAdminScreen; o
       <ScreenFontFace ids={screen.backgrounds.map((item) => item.font ?? null)} />
       <div className="kadm-pane-head">
         <div>
-          <p className="kadm-sub">행사가 없을 때 보여줄 배경이에요. · {screen.backgrounds.length}개</p>
+          <p className="kadm-sub">행사가 없을 때 보여 줄 배경이에요. 모두 {screen.backgrounds.length}개예요.</p>
         </div>
         <button type="button" className="kadm-btn kadm-btn--small" disabled={refreshing || saving || screen.loading} onClick={() => void refresh()}>
           새로고침 <RefreshCw className={refreshing ? 'kadm-rotating' : undefined} size={20} strokeWidth={2} aria-hidden="true" />
@@ -632,15 +632,15 @@ function BackgroundsTab({ screen, onAuthExpired }: { screen: KioskAdminScreen; o
         </div>
       )}
       {!save && screen.error && (
-        <Notice tone="warn" title="배경 목록을 불러오지 못했어요." action={<button type="button" className="kadm-btn kadm-btn--small" disabled={refreshing} onClick={() => void refresh()}>다시 불러오기</button>}>
-          마지막으로 받은 목록이에요. 연결을 확인한 뒤 다시 눌러 주세요.
+        <Notice tone="warn" title="배경 목록을 불러오지 못했어요." action={<button type="button" className="kadm-btn kadm-btn--small" disabled={refreshing} onClick={() => void refresh()}>새로고침</button>}>
+          마지막으로 받은 목록이에요. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.
         </Notice>
       )}
-      {!save && !screen.error && <Notice title="배경을 고르면 바로 저장돼요.">배경에 추천 글꼴이 있으면 화면 글꼴도 함께 바뀝니다.</Notice>}
+      {!save && !screen.error && <Notice title="배경을 고르면 바로 저장돼요.">배경에 추천 글꼴이 있으면 화면 글꼴도 함께 바뀌어요.</Notice>}
       {showing && <Notice tone="warn" compact>{showing}</Notice>}
 
       {refreshing || (screen.loading && !screen.backgrounds.length) ? (
-        <div className="kadm-empty"><Spinner size={34} /><b>배경 목록을 새로 불러오는 중이에요.</b><span>현재 적용된 배경은 유지돼요.</span></div>
+        <div className="kadm-empty"><Spinner size={34} /><b>배경 목록을 새로고침하는 중이에요.</b><span>현재 적용된 배경은 유지돼요.</span></div>
       ) : !screen.backgrounds.length ? (
         <div className="kadm-empty"><ImageIcon size={40} strokeWidth={1.4} aria-hidden="true" /><b>고를 수 있는 배경이 없어요.</b><span>배경은 관리자 웹에서 등록해 주세요.</span></div>
       ) : (

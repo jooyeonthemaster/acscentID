@@ -29,7 +29,7 @@ const toDataUrl = (blob: Blob) => new Promise<string>((ok, fail) => {
 })
 const answerInTime = <T,>(job: Promise<T>) => {
   let timer = 0
-  return Promise.race([job, new Promise<never>((_, fail) => { timer = window.setTimeout(() => fail(new Error('앱이 대답하지 않아요.')), ANSWER_MS) })]).finally(() => window.clearTimeout(timer))
+  return Promise.race([job, new Promise<never>((_, fail) => { timer = window.setTimeout(() => fail(new Error('앱이 응답하지 않아요.')), ANSWER_MS) })]).finally(() => window.clearTimeout(timer))
 }
 const when = (at: number) => new Intl.DateTimeFormat('ko', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(at))
 

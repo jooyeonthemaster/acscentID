@@ -164,7 +164,7 @@ function begin(s: MediaStream) {
       writing = writing.then(() => patchRec(row.id, { ended: true, endedAt: Date.now() })).catch(() => {})
       void writing.then(pump)
     }
-    r.onerror = () => { if (recorder === r) { set({ error: '녹화가 멈췄어요 — 다시 켜 주세요.' }); void stopRec() } }
+    r.onerror = () => { if (recorder === r) { set({ error: '녹화가 멈췄어요. 녹화를 다시 시작해 주세요.' }); void stopRec() } }
     const old = recorder
     recorder = r
     current = row

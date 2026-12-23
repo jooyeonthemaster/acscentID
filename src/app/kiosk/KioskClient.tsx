@@ -1971,9 +1971,9 @@ export function KioskClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
                     <p className="ksk-qr-code ksk-mono">{qrCode}</p>
                     {qrUnreachable && (
                       <p className="ksk-qr-warn">
-                        설정 오류: QR이 이 기기의 로컬 주소를 가리켜 폰에서 열리지 않습니다.
+                        설정 오류: QR 이 이 기기의 로컬 주소라서 휴대폰에서 열리지 않아요.
                         <br />
-                        NEXT_PUBLIC_SITE_URL을 설정해 주세요. (직원 확인 필요)
+                        직원이 NEXT_PUBLIC_SITE_URL 을 설정해 주세요.
                       </p>
                     )}
                     <ol className="ksk-qr-steps">

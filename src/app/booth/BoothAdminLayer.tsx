@@ -60,7 +60,7 @@ function HoldZone() {
       <button
         type="button"
         className="bad-hold"
-        aria-label="관리자 화면 열기(길게 누르기)"
+        aria-label="관리자 창 열기(길게 누르기)"
         onPointerDown={(event) => {
           event.stopPropagation()
           // 손가락이 조금 움직여도 취소되지 않게 붙잡는다

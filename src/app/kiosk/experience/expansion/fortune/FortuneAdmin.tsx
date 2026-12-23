@@ -38,7 +38,7 @@ export default function FortuneAdmin() {
     </div>
 
     <h3 className="kadm-h2">등급 비율</h3>
-    <p className="kadm-sub">손님에게 각 등급이 나오는 몫이에요. 번호마다 운세는 그대로이고, 어느 등급의 막대가 잘 나오는지만 바뀌어요.</p>
+    <p className="kadm-sub">각 등급이 나오는 비율이에요. 번호마다 운세는 그대로이고, 어느 등급 막대가 잘 나오는지만 바뀌어요.</p>
     <div className="ftadm-presets">{WEIGHT_PRESETS.map((p) => <button key={p.id} type="button" className="kadm-btn kadm-btn--small" data-on={FORTUNE_GRADE_IDS.every((g) => p.weights[g] === s.weights[g]) || undefined} onClick={() => save({ weights: p.weights })}>{p.label}</button>)}</div>
     <ul className="ftadm-weights">
       {FORTUNE_GRADE_IDS.map((g) => {
@@ -53,17 +53,17 @@ export default function FortuneAdmin() {
         </li>
       })}
     </ul>
-    <div className="ftadm-row"><div><b>흉도 나오게</b><span>끄면 흉 막대는 뽑히지 않아요(브랜드 행사 권장: 켜되 2% 안팎)</span></div><Switch on={s.hyung} label="흉도 나오게" onChange={(on) => save({ hyung: on })} /></div>
+    <div className="ftadm-row"><div><b>흉도 나오게</b><span>끄면 흉 막대는 나오지 않아요. 브랜드 행사에서는 켜 두고 2% 안팎을 권해요.</span></div><Switch on={s.hyung} label="흉도 나오게" onChange={(on) => save({ hyung: on })} /></div>
 
     <h3 className="kadm-h2">체험</h3>
-    <div className="ftadm-row"><div><b>올해 가장 궁금한 것 고르기</b><span>첫 화면에서 연애 · 일 · 돈 · 건강 · 관계 · 그냥 뽑기 중 하나 — 덕담이 그쪽으로</span></div><Switch on={s.askTopic} label="궁금한 것 고르기" onChange={(on) => save({ askTopic: on })} /></div>
-    <div className="ftadm-row"><div><b>AI 덕담 한 줄</b><span>운세 끝에 AI 가 덕담 한 줄. 3초 안에 안 오면 미리 쓴 덕담으로 바로 넘어가요</span></div><Switch on={s.aiLine} label="AI 덕담 한 줄" onChange={(on) => save({ aiLine: on })} /></div>
-    <div className="ftadm-row"><div><b>막대 잡기 게임</b><span>흔든 뒤 통에서 오르내리는 막대를 톡 잡아요(레버로도 돼요). 금빛 막대면 별 도장 · 덤 행운 한 줄 — 운세 등급과 경품은 바뀌지 않아요. 끄면 바로 막대가 나와요</span></div><Switch on={s.game} label="막대 잡기 게임" onChange={(on) => save({ game: on })} /></div>
-    <div className="ftadm-row"><div><b>흉 액막이</b><span>흉이 나오면 운세지에 먹구름이 끼고, 문지르거나 톡톡(레버) 걷어 내면 「액땜 완료」 도장이 찍혀요. 등급은 그대로예요</span></div><Switch on={s.charm} label="흉 액막이" onChange={(on) => save({ charm: on })} /></div>
-    <div className="ftadm-row"><div><b>웹캠 손 흔들기</b><span>카메라 앞에서 손을 좌우로 흔들어도 통이 흔들려요. 첫 화면에서 카메라가 계속 켜져 있어요(영상은 기기 안에서만 보고 저장하지 않아요)</span></div><Switch on={s.wave} label="웹캠 손 흔들기" onChange={(on) => save({ wave: on })} /></div>
+    <div className="ftadm-row"><div><b>올해 가장 궁금한 것 고르기</b><span>시작 화면에서 연애 · 일 · 돈 · 건강 · 관계 · 그냥 뽑기 중 하나를 골라요. 덕담이 고른 쪽으로 나와요.</span></div><Switch on={s.askTopic} label="궁금한 것 고르기" onChange={(on) => save({ askTopic: on })} /></div>
+    <div className="ftadm-row"><div><b>AI 덕담 한 줄</b><span>운세 끝에 AI 가 덕담 한 줄을 써요. 3초 안에 응답이 없으면 미리 쓴 덕담을 보여 줘요.</span></div><Switch on={s.aiLine} label="AI 덕담 한 줄" onChange={(on) => save({ aiLine: on })} /></div>
+    <div className="ftadm-row"><div><b>막대 잡기 게임</b><span>흔든 뒤 통에서 오르내리는 막대를 화면이나 레버로 잡아요. 금빛 막대면 별 도장과 행운 한 줄이 더해지고, 운세 등급과 경품은 그대로예요. 끄면 바로 막대가 나와요.</span></div><Switch on={s.game} label="막대 잡기 게임" onChange={(on) => save({ game: on })} /></div>
+    <div className="ftadm-row"><div><b>흉 액막이</b><span>흉이 나오면 운세지에 먹구름이 끼고, 화면을 문지르거나 레버를 눌러 걷어 내면 「액땜 완료」 도장이 찍혀요. 등급은 그대로예요.</span></div><Switch on={s.charm} label="흉 액막이" onChange={(on) => save({ charm: on })} /></div>
+    <div className="ftadm-row"><div><b>웹캠 손 흔들기</b><span>카메라 앞에서 손을 좌우로 흔들어도 통이 흔들려요. 시작 화면에서는 카메라가 계속 켜져 있고, 영상은 저장하지 않아요.</span></div><Switch on={s.wave} label="웹캠 손 흔들기" onChange={(on) => save({ wave: on })} /></div>
 
     <h3 className="kadm-h2">경품 모드</h3>
-    <div className="ftadm-row"><div><b>경품 모드</b><span>당첨 등급이 나오면 운세지에 「경품 당첨 — 직원에게 보여 주세요」와 확인 코드를 찍어요</span></div><Switch on={prize.on} label="경품 모드" onChange={(on) => setPrize({ on })} /></div>
+    <div className="ftadm-row"><div><b>경품 모드</b><span>당첨 등급이 나오면 운세지에 「경품 당첨 — 직원에게 보여 주세요」와 확인 코드를 찍어요.</span></div><Switch on={prize.on} label="경품 모드" onChange={(on) => setPrize({ on })} /></div>
     {prize.on && <>
       <p className="kadm-sub">당첨 등급(여러 개 고를 수 있어요)</p>
       <div className="ftadm-presets">{FORTUNE_GRADE_IDS.map((g) => {
@@ -71,7 +71,7 @@ export default function FortuneAdmin() {
         return <button key={g} type="button" className="kadm-btn kadm-btn--small" aria-pressed={on} data-on={on || undefined} onClick={() => setPrize({ grades: on ? (prize.grades.length > 1 ? prize.grades.filter((x) => x !== g) : prize.grades) : [...prize.grades, g] })}>{FORTUNE_GRADES[g].label}</button>
       })}</div>
       <div className="ftadm-row">
-        <div><b>경품 수량</b><span>{prize.stock === null ? '수량 제한 없음' : `준비 ${prize.stock}개 · 나간 ${prize.given}개 · 남은 ${left}개${left === 0 ? ' — 더는 당첨이 나오지 않아요' : ''}`}</span></div>
+        <div><b>경품 수량</b><span>{prize.stock === null ? '수량 제한 없음' : `준비 ${prize.stock}개 · 나간 ${prize.given}개 · 남은 ${left}개${left === 0 ? ' · 더 이상 당첨 안 됨' : ''}`}</span></div>
         <div className="ftadm-stock">
           <button type="button" className="kadm-btn kadm-btn--small" disabled={prize.stock === null || prize.stock <= 0} onClick={() => setPrize({ stock: Math.max(0, (prize.stock ?? 0) - (prize.stock! > 10 ? 10 : 1)) })}>−</button>
           <output>{prize.stock ?? '∞'}</output>
@@ -79,7 +79,7 @@ export default function FortuneAdmin() {
           <button type="button" className="kadm-btn kadm-btn--small" onClick={() => setPrize({ stock: prize.stock === null ? 10 : null })}>{prize.stock === null ? '수량 정하기' : '제한 없음'}</button>
         </div>
       </div>
-      <div className="ftadm-row"><div><b>나간 수 다시 세기</b><span>새 행사 · 새 날을 시작할 때 눌러 주세요(지금 {prize.given}개)</span></div><button type="button" className="kadm-btn kadm-btn--small" onClick={() => setPrize({ given: 0 })}>0으로</button></div>
+      <div className="ftadm-row"><div><b>나간 수 초기화</b><span>새 행사나 새 날을 시작할 때 눌러 주세요. 지금 {prize.given}개 나갔어요.</span></div><button type="button" className="kadm-btn kadm-btn--small" onClick={() => setPrize({ given: 0 })}>초기화</button></div>
     </>}
   </section>
 }

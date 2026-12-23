@@ -64,14 +64,14 @@ export function UpdateCheckButton({ className = 'rt-btn' }: { className?: string
     markUpdating(found)
     const shell = getBoothShell()
     if (!shell?.update) { window.location.reload(); return }
-    const timer = window.setTimeout(() => fail('시간이 너무 오래 걸려요. 앱을 종료했다가 다시 켜 주세요.'), UPDATE_TIMEOUT_MS)
+    const timer = window.setTimeout(() => fail('시간이 너무 오래 걸려요. 앱을 종료했다가 다시 시작해 주세요.'), UPDATE_TIMEOUT_MS)
     try {
       // 되면 앱이 다시 켜지거나 화면이 새로 열려 여기로 돌아오지 않는다
       const result = await shell.update()
       if (!result.ok) { window.clearTimeout(timer); fail(`${result.error || '알 수 없는 문제'} · 지금 버전은 그대로 쓸 수 있어요.`) }
     } catch {
       window.clearTimeout(timer)
-      fail('앱이 대답하지 않아요. 앱을 종료했다가 다시 켜 주세요.')
+      fail('앱이 응답하지 않아요. 앱을 종료했다가 다시 시작해 주세요.')
     }
   }, [])
 
@@ -96,7 +96,7 @@ export function UpdateCheckButton({ className = 'rt-btn' }: { className?: string
   return (
     <>
       <button type="button" className={className} aria-disabled={checking} aria-busy={checking} onClick={() => { if (!checking) void check() }}>
-        <RefreshCw size={18} aria-hidden="true" className={checking ? 'upd-spin' : undefined} /> {checking ? '확인하는 중…' : '최신 버전으로 업데이트'}
+        <RefreshCw size={18} aria-hidden="true" className={checking ? 'upd-spin' : undefined} /> {checking ? '확인하는 중…' : '업데이트 확인'}
       </button>
       {(state.step === 'result' || state.step === 'updating' || state.step === 'error') && (
         <UpdatePopup state={state} onClose={close} onApply={(found) => void apply(found)} onCheck={() => void check()} />
@@ -120,7 +120,7 @@ function UpdatePopup({ state, onClose, onApply, onCheck }: {
         <>
           <RefreshCw className="upd-icon upd-spin" size={44} strokeWidth={2} aria-hidden="true" />
           <p className="qcf-title">업데이트하는 중이에요</p>
-          <p className="qcf-desc" role="status">{app ? '앱이 저절로 꺼졌다가 다시 켜져요. 전원을 끄지 말고 잠시 기다려 주세요.' : '화면이 새로 열려요. 잠시만 기다려 주세요.'}</p>
+          <p className="qcf-desc" role="status">{app ? '앱이 자동으로 다시 시작해요. 전원을 끄지 말고 잠시 기다려 주세요.' : '화면이 새로 열려요. 잠시만 기다려 주세요.'}</p>
         </>
       )
     }
@@ -159,8 +159,8 @@ function UpdatePopup({ state, onClose, onApply, onCheck }: {
         </ul>
         <p className="qcf-desc">
           {reinstall
-            ? <>이 앱은 자동 업데이트가 없는 옛 버전이라 다시 켜도 그대로예요. 앱을 종료하고 이 PC의 인터넷 창에서 아래 파일을 받아 한 번만 실행해 주세요. 프린터 · 화면 설정은 그대로 남아요.<b className="upd-url">{window.location.host}{BOOTH_SETUP_PATH}</b></>
-            : '앱은 이번 한 번만 종료했다가 다시 켜면 업데이트돼요. 다음부터는 여기서 바로 할 수 있어요.'}
+            ? <>이 앱은 자동 업데이트가 없는 옛 버전이라 다시 시작해도 그대로예요. 앱을 종료하고 이 PC의 인터넷 창에서 아래 파일을 받아 한 번만 실행해 주세요. 프린터 · 화면 설정은 그대로 남아요.<b className="upd-url">{window.location.host}{BOOTH_SETUP_PATH}</b></>
+            : '앱은 이번 한 번만 다시 시작하면 업데이트돼요. 다음부터는 여기서 바로 할 수 있어요.'}
           {ready && ' 아래 단추는 화면만 새로 열어요.'}
         </p>
         {ready ? (
@@ -209,7 +209,7 @@ export function UpdateDoneNotice() {
 /** 지금 앱 버전 글자 — 포토부스 관리자 홈 제목 옆. 앱이 아니면 안 보인다 */
 export function AppVersion({ className }: { className?: string }) {
   const version = useAppVersion()
-  return version ? <span className={className}>앱 {version}{needsReinstall(version) ? ' · 옛 버전, 다시 설치 필요' : ''}</span> : null
+  return version ? <span className={className}>앱 버전 {version}{needsReinstall(version) ? ' · 옛 버전, 다시 설치 필요' : ''}</span> : null
 }
 
 /** 키오스크 관리자 홈 맨 아래 줄 — 지금 버전과 「최신 버전으로 업데이트」 */
@@ -218,8 +218,8 @@ export function UpdateRow({ fallbackVersion }: { /** 윈도우 앱이 아닐 때
   return (
     <section className="upd-row" aria-label="버전과 업데이트">
       <div>
-        <b>{version ? `앱 버전 ${version}` : fallbackVersion || '브라우저에서 보는 중'}</b>
-        <span>누르면 최신 버전을 바로 받아요. 그냥 둬도 손님이 없을 때 저절로 바뀌어요.</span>
+        <b>{version ? `앱 버전 ${version}` : fallbackVersion || '브라우저'}</b>
+        <span>누르면 바로 업데이트해요. 손님이 없을 때는 자동으로 업데이트돼요.</span>
       </div>
       <UpdateCheckButton className="rt-btn rt-btn--primary" />
     </section>

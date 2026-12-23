@@ -91,12 +91,12 @@ export function StatsView({ boothName }: { boothName: string }) {
         <div className="bad-stats-empty">
           <BarChart3 size={40} aria-hidden="true" />
           <b>이 기간에는 기록이 없어요</b>
-          <span>손님이 시작을 누르면 이 부스에 쌓여요(최근 90일).</span>
+          <span>손님이 시작을 누르면 이 부스에 기록돼요. 최근 90일까지 남아요.</span>
         </div>
       ) : (
         <div className="bad-stats-body rt-scroll">
           <div className="bad-stats-tiles">
-            <div className="bad-stat"><span>손님</span><b>{t.start}<small>명</small></b><em>첫 화면에서 시작</em></div>
+            <div className="bad-stat"><span>손님</span><b>{t.start}<small>명</small></b><em>시작을 누른 손님</em></div>
             <div className="bad-stat"><span>결과 완성</span><b>{t.done}<small>명</small></b><em>{rate === null ? '—' : `시작한 손님의 ${rate}%`}</em></div>
             <div className="bad-stat"><span>인화</span><b>{t.print}<small>장</small></b><em>인화지 장수</em></div>
             <div className="bad-stat">
@@ -138,7 +138,7 @@ export function StatsView({ boothName }: { boothName: string }) {
             {confirmClear ? (
               <>
                 <span className="bad-note">이 부스의 통계를 모두 지울까요? 되돌릴 수 없어요.</span>
-                <button type="button" className="rt-btn" onClick={() => setConfirmClear(false)}>그대로 두기</button>
+                <button type="button" className="rt-btn" onClick={() => setConfirmClear(false)}>취소</button>
                 <button type="button" className="rt-btn bad-danger" onClick={() => { clearStats(); setConfirmClear(false) }}>모두 지우기</button>
               </>
             ) : (

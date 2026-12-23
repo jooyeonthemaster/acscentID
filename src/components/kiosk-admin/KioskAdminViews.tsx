@@ -80,7 +80,7 @@ export function KioskAdminHome({ ctx }: { ctx: KioskAdminCtx }) {
           <span className="bad-kicker">지금 이 키오스크</span>
           <h3 className="bad-now-name"><em>{info.wordmark}</em> {info.name} {info.video && <VideoBadge />}</h3>
           <p className="bad-now-sub">
-            {ctx.deviceMode ? '이 키오스크만 따로 고른 프로그램 · 앱을 다시 켜도 이 프로그램으로 시작해요' : '매장 기본 — 모든 키오스크가 함께 써요'}
+            {ctx.deviceMode ? '이 키오스크만 따로 고른 프로그램이에요. 앱을 다시 시작해도 이 프로그램이 열려요.' : '매장 기본 프로그램이에요. 모든 키오스크가 함께 써요.'}
           </p>
           {hasKioskProgramSettings(current) && (
             <button type="button" className="rt-btn bad-now-settings" disabled={ctx.offline} onClick={() => ctx.openSettings(current)}>
@@ -90,24 +90,24 @@ export function KioskAdminHome({ ctx }: { ctx: KioskAdminCtx }) {
         </div>
         {n.active && (
           <button type="button" className="bad-now-notice kad-now-notice" onClick={() => ctx.go('break')}>
-            <Megaphone size={18} aria-hidden="true" /> 손님 화면에 「{n.title}」 안내를 띄우는 중
+            <Megaphone size={18} aria-hidden="true" /> 손님 화면에 「{n.title}」 안내 표시 중
           </button>
         )}
       </section>
       <div className="bad-tiles kad-tiles">
         <AdminTile primary wide blocked={ctx.offline} icon={<LayoutGrid aria-hidden="true" />} title="프로그램 바꾸기" sub={`${KIOSK_MODE_INFOS.length}종 · 누르면 이 키오스크에서 바로 시작`} onClick={() => ctx.go('programs')} />
-        <AdminTile on={n.active} icon={<Megaphone aria-hidden="true" />} title="운영 안내 화면" sub={n.active ? `띄우는 중 · ${n.title}` : '휴식 · 운영 종료 · 재개 시각'} onClick={() => ctx.go('break')} />
+        <AdminTile on={n.active} icon={<Megaphone aria-hidden="true" />} title="운영 안내 화면" sub={n.active ? `표시 중 · ${n.title}` : '휴식 · 운영 종료 · 재개 시각'} onClick={() => ctx.go('break')} />
         <AdminTile blocked={ctx.offline} icon={<Type aria-hidden="true" />} title="화면 · 글꼴" sub={`기본 디자인과 글씨 · 모든 키오스크 공통${storeOnly}`} onClick={() => ctx.go('look')} />
         <AdminTile blocked={ctx.offline} icon={<ImageIcon aria-hidden="true" />} title="평소 배경" sub="행사가 없을 때의 배경 · 모든 키오스크 공통" onClick={() => ctx.go('backgrounds')} />
         <AdminTile blocked={ctx.offline} icon={<CalendarDays aria-hidden="true" />} title="행사 배경" sub={ctx.liveEvent ? `적용 중 · ${ctx.liveEvent}` : '지금 적용 · 기간 예약'} onClick={() => ctx.go('events')} />
         {/* 안드로이드 앱은 프린터가 없는 기기다 */}
         {!ctx.kiosk?.version.startsWith('android-') && (
-          <AdminTile wide blocked={ctx.offline} icon={<Printer aria-hidden="true" />} title="샘플 인쇄" sub="새로 만든 영수증 샘플을 이 키오스크 프린터로 바로 뽑아요" onClick={() => ctx.go('samples')} />
+          <AdminTile wide blocked={ctx.offline} icon={<Printer aria-hidden="true" />} title="샘플 인쇄" sub="새로 만든 영수증 샘플을 이 키오스크 프린터로 바로 인쇄해요" onClick={() => ctx.go('samples')} />
         )}
       </div>
       {recent.length > 0 && (
-        <section className="bad-recent" aria-label="최근에 돌린 프로그램">
-          <span className="bad-kicker">최근에 돌린 프로그램 — 누르면 바로 바꿔요</span>
+        <section className="bad-recent" aria-label="최근에 쓴 프로그램">
+          <span className="bad-kicker">최근에 쓴 프로그램 · 누르면 바로 바뀌어요</span>
           <div className="bad-recent-row">
             {recent.map((id) => {
               const r = kioskModeInfo(id)
@@ -170,7 +170,7 @@ export function KioskProgramPicker({ ctx, legacyNote }: { ctx: KioskAdminCtx; le
               onDoubleClick={() => { if (m.id !== ctx.current) void ctx.switchTo(m.id) }}
             >
               <KioskThumb info={m} fallback={ctx.storeThumb} />
-              {running && <i className="bad-badge bad-badge--live">지금 돌아감</i>}
+              {running && <i className="bad-badge bad-badge--live">실행 중</i>}
               <span className="bad-card-word">{m.wordmark}{m.video && <VideoBadge />}{hasKioskProgramSettings(m.id) && <i className="bad-badge bad-badge--set">설정</i>}</span>
               <b className="bad-card-name">{m.name}</b>
               <span className="bad-card-note">{m.note}</span>
@@ -180,7 +180,7 @@ export function KioskProgramPicker({ ctx, legacyNote }: { ctx: KioskAdminCtx; le
         {!list.length && <p className="bad-empty">조건에 맞는 프로그램이 없어요. 검색어나 종류를 바꿔 주세요.</p>}
       </div>
       <div className="bad-bar kad-bar">
-        <span className="bad-bar-picked">고른 것 <b>{pickedInfo.wordmark} {pickedInfo.name}</b>{pickedInfo.video && <VideoBadge />}</span>
+        <span className="bad-bar-picked">선택 <b>{pickedInfo.wordmark} {pickedInfo.name}</b>{pickedInfo.video && <VideoBadge />}</span>
         <div className="kad-bar-actions">
           {hasKioskProgramSettings(picked) && (
             <button type="button" className="rt-btn" onClick={() => ctx.openSettings(picked)}>
@@ -189,7 +189,7 @@ export function KioskProgramPicker({ ctx, legacyNote }: { ctx: KioskAdminCtx; le
           )}
           <button type="button" className="rt-btn rt-btn--primary" disabled={!!ctx.switching || picked === ctx.current} onClick={() => void ctx.switchTo(picked)}>
             {picked === ctx.current ? <ChevronRight size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
-            {ctx.switching ? '바꾸는 중…' : picked === ctx.current ? '지금 돌아가는 중' : '이 키오스크에서 시작'}
+            {ctx.switching ? '바꾸는 중…' : picked === ctx.current ? '실행 중' : '이 키오스크에서 시작'}
           </button>
         </div>
       </div>

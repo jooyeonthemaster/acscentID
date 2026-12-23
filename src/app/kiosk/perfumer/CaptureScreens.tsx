@@ -185,7 +185,7 @@ function QrView({ ctx }: { ctx: PerfumerCtx }) {
       </div>
       {unreachable && (
         <p className="pf-qr-warn" role="alert">
-          설정 오류: QR이 이 기기의 로컬 주소를 가리켜 폰에서 열리지 않습니다. NEXT_PUBLIC_SITE_URL을 설정해 주세요. (직원 확인 필요)
+          설정 오류: QR 이 이 기기의 로컬 주소라서 휴대폰에서 열리지 않아요. 직원이 NEXT_PUBLIC_SITE_URL 을 설정해 주세요.
         </p>
       )}
 

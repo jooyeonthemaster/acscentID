@@ -322,7 +322,7 @@ export default function BoothDiagPage() {
             4 x 6 in · 1200 x 1800 px
           </text>
           <text x="600" y="1110" fontSize="26" textAnchor="middle" fill="#000">
-            바깥 실선이 안 보이면 그만큼 잘린 것입니다
+            바깥 실선이 안 보이면 그만큼 잘린 거예요
           </text>
         </svg>
         )}
@@ -334,10 +334,9 @@ export default function BoothDiagPage() {
         <button type="button" onClick={() => window.location.assign(backPath)} className="mb-4 rounded-xl border border-slate-300 bg-white px-4 py-2 font-bold">
           ← {backPath === '/booth' ? '부스 화면으로' : '돌아가기'}
         </button>
-        <h1 className="text-2xl font-bold mb-1">부스 기기 진단</h1>
+        <h1 className="text-2xl font-bold mb-1">기기 점검</h1>
         <p className="text-sm text-slate-500 mb-6">
-          매장 PC에서 이 화면을 열고 아래 순서대로 눌러주세요. 카메라 권한을 물으면 허용해야
-          합니다.
+          아래 단추를 순서대로 눌러 주세요. 카메라 권한을 물으면 「허용」을 눌러 주세요.
         </p>
 
         <div className="flex flex-wrap gap-3 mb-6">
@@ -382,17 +381,17 @@ export default function BoothDiagPage() {
               {cameras.length === 0 ? (
                 <div className="text-sm">
                   <p className="text-red-500 font-semibold mb-2">
-                    웹캠으로 인식되는 영상 장치가 없습니다.
+                    웹캠으로 잡히는 영상 장치가 없어요.
                   </p>
                   <p className="text-slate-600 leading-relaxed">
-                    DSLR을 USB로만 연결하면 브라우저가 쓸 수 없습니다(사진 전송 모드로 잡힘).
+                    DSLR 을 USB 로만 연결하면 사진 전송 장치로 잡혀 브라우저가 쓸 수 없어요.
                     HDMI 캡처보드를 연결하거나, 윈도우 설정 → 개인 정보 → 카메라에서
                     &lsquo;앱이 카메라에 액세스하도록 허용&rsquo;이 켜져 있는지 확인해 주세요.
                   </p>
                   {Array.isArray(report?.allDevices) && (
                     <div className="mt-3 rounded-lg bg-slate-50 p-3">
                       <p className="font-semibold mb-1 text-slate-700">
-                        브라우저가 본 장치 목록
+                        브라우저가 찾은 장치 목록
                       </p>
                       <ul className="text-xs text-slate-500 space-y-0.5">
                         {(report!.allDevices as { kind: string; label: string }[]).map((d, i) => (
@@ -419,8 +418,8 @@ export default function BoothDiagPage() {
                         className={`mt-1 font-bold ${c.enough ? 'text-green-600' : 'text-amber-600'}`}
                       >
                         {c.enough
-                          ? '✓ 1200 x 1800 인화 해상도를 충족합니다'
-                          : '△ 인화 시 확대되어 화질이 떨어집니다 (4K 카메라 권장)'}
+                          ? '✓ 인화 해상도(1200 x 1800)에 충분해요'
+                          : '△ 인화할 때 확대돼 화질이 떨어져요. 4K 카메라를 권장해요.'}
                       </p>
                     </div>
                   ))}
@@ -433,8 +432,8 @@ export default function BoothDiagPage() {
               <h2 className="font-bold mb-2">카드 QR 인식</h2>
               <p className={`text-sm font-semibold ${barcode?.qr ? 'text-green-600' : 'text-amber-600'}`}>
                 {barcode?.qr
-                  ? '✓ 브라우저가 QR 인식을 지원합니다 (카메라로 카드 스캔 가능)'
-                  : '△ 이 기기는 QR 자동 인식을 지원하지 않습니다 (카드 번호 수동 입력으로 동작)'}
+                  ? '✓ 브라우저가 QR 인식을 지원해요. 카메라로 카드를 읽을 수 있어요.'
+                  : '△ 이 기기는 QR 자동 인식을 지원하지 않아요. 카드 번호를 직접 넣어 진행해요.'}
               </p>
             </section>
 
@@ -445,9 +444,9 @@ export default function BoothDiagPage() {
               </h2>
               <p className="text-sm text-slate-600 leading-relaxed">
                 &lsquo;4x6 보정 인쇄&rsquo;를 누르면 가장자리에서 1·3·5·10mm 지점에 선이 그려진
-                시험지가 나옵니다. <strong>인화지에서 어느 선까지 보이는지</strong> 알려주시면
-                프린터가 실제로 찍는 영역에 맞춰 여백을 조정하겠습니다. 용지 설정은 4x6인치,
-                여백 없음(무테)으로 두세요.
+                시험지가 나와요. <strong>인화지에서 어느 선까지 보이는지</strong> 알려 주시면
+                프린터가 실제로 찍는 영역에 맞춰 여백을 조정해 드려요. 용지는 4x6인치,
+                여백 없음(무테)으로 설정해 주세요.
               </p>
             </section>
 
@@ -462,7 +461,7 @@ export default function BoothDiagPage() {
 
         {!report && !running && (
           <p className="text-sm text-slate-400 flex items-center gap-2">
-            <X className="w-4 h-4" /> 아직 진단하지 않았습니다.
+            <X className="w-4 h-4" /> 아직 점검하지 않았어요.
           </p>
         )}
       </div>

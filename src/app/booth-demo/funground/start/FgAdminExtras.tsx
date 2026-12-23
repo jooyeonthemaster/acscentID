@@ -38,8 +38,8 @@ export function FgAutoSettings() {
   const v = useFgSettings()
   const onOff = (on: boolean, set: (next: boolean) => void) => (
     <>
-      <button type="button" className="rt-choice" aria-pressed={on} onClick={() => set(true)}>켜기</button>
-      <button type="button" className="rt-choice" aria-pressed={!on} onClick={() => set(false)}>끄기</button>
+      <button type="button" className="rt-choice" aria-pressed={on} onClick={() => set(true)}>켬</button>
+      <button type="button" className="rt-choice" aria-pressed={!on} onClick={() => set(false)}>끔</button>
     </>
   )
   return (
@@ -47,7 +47,7 @@ export function FgAutoSettings() {
       <section className="bad-common-row">
         <b><Camera size={20} aria-hidden="true" /> 자동 촬영</b>
         <div className="bad-common-opts">{onOff(v.autoShot, (autoShot) => saveFgSettings({ autoShot }))}</div>
-        <span className="bad-note">켜면 손님이 화면을 똑바로 보면 저절로 {FG_SHOT_COUNT_S}초를 세고 찍어요. 끄면 「촬영하기」 단추로만 찍어요(단추도 {FG_SHOT_COUNT_S}초).</span>
+        <span className="bad-note">켜면 손님이 정면을 볼 때 {FG_SHOT_COUNT_S}초 뒤 자동으로 찍어요. 끄면 「촬영하기」를 눌러야 찍고, 이때도 {FG_SHOT_COUNT_S}초 뒤 찍어요.</span>
       </section>
       <section className="bad-common-row bad-common-row--wide">
         <b><Printer size={20} aria-hidden="true" /> 자동 인쇄</b>
@@ -58,17 +58,17 @@ export function FgAutoSettings() {
             <button key={sec} type="button" className="rt-choice" aria-pressed={v.autoPrintSec === sec} disabled={!v.autoPrint} onClick={() => saveFgSettings({ autoPrintSec: sec })}>{sec}초 뒤</button>
           ))}
         </div>
-        <span className="bad-note">결과가 나오고 {v.autoPrintSec}초 동안 손대지 않으면 인쇄해요. 손님이 화면을 만지면 처음부터 다시 세고, 위의 「인쇄 안 함」으로 멈출 수 있어요. 한 결과에 한 번만.</span>
+        <span className="bad-note">결과가 나오고 {v.autoPrintSec}초 동안 손대지 않으면 한 번 인쇄해요. 손님이 화면을 만지면 처음부터 다시 세고, 「인쇄 안 함」을 누르면 인쇄하지 않아요.</span>
       </section>
       <section className="bad-common-row">
-        <b><HomeIcon size={20} aria-hidden="true" /> 인쇄 뒤 처음으로</b>
+        <b><HomeIcon size={20} aria-hidden="true" /> 인쇄 뒤 시작 화면으로</b>
         <div className="bad-common-opts">{onOff(v.autoHome, (autoHome) => saveFgSettings({ autoHome }))}</div>
-        <span className="bad-note">프린터로 보내고 {FG_HOME_AFTER_PRINT_S}초 뒤 시작 화면으로 돌아가요(남은 초가 화면에 보여요). 인쇄가 실패하면 돌아가지 않아요.</span>
+        <span className="bad-note">인쇄하고 {FG_HOME_AFTER_PRINT_S}초 뒤 시작 화면으로 돌아가요. 인쇄에 실패하면 돌아가지 않아요.</span>
       </section>
       <section className="bad-common-row">
         <b><Music size={20} aria-hidden="true" /> 시작 화면 음악</b>
         <div className="bad-common-opts">{onOff(v.lobbyBgm, (lobbyBgm) => saveFgSettings({ lobbyBgm }))}</div>
-        <span className="bad-note">체험을 고르는 시작 화면에서 배경음악을 은은하게 틀어요. 체험에 들어가면 그 체험 음악으로 바뀌어요. 크기는 위의 「소리 크기」를 따라요.</span>
+        <span className="bad-note">체험 고르는 시작 화면에서 배경음악을 작게 재생하고, 체험을 시작하면 그 체험 음악으로 바뀌어요. 크기는 위의 「소리 크기」를 따라요.</span>
       </section>
       <section className="bad-common-row bad-common-row--wide">
         <b><Music size={20} aria-hidden="true" /> 배경음악 크기</b>
@@ -77,7 +77,7 @@ export function FgAutoSettings() {
             <button key={lv} type="button" className="rt-choice" aria-pressed={v.bgmLevel === lv} onClick={() => saveFgSettings({ bgmLevel: lv })}>{levelText(lv)}</button>
           ))}
         </div>
-        <span className="bad-note">시작 화면 · 6종 체험의 배경음악만 커지고 작아져요(지금 시작 화면 음악으로 바로 들어 볼 수 있어요). 길잡이가 말할 때는 음악이 저절로 작아져요.</span>
+        <span className="bad-note">시작 화면과 6종 체험의 배경음악 크기만 바뀌어요. 길잡이가 말할 때는 음악이 자동으로 작아져요.</span>
       </section>
       <section className="bad-common-row bad-common-row--wide">
         <b><Mic size={20} aria-hidden="true" /> 목소리 크기</b>
@@ -86,7 +86,7 @@ export function FgAutoSettings() {
             <button key={lv} type="button" className="rt-choice" aria-pressed={v.voiceLevel === lv} onClick={() => { saveFgSettings({ voiceLevel: lv }); playVoiceSample(lv) }}>{levelText(lv)}</button>
           ))}
         </div>
-        <span className="bad-note">6종 길잡이 목소리(안내 · 인쇄 중 · 자동 촬영 안내)만 바뀌어요. 누르면 그 크기로 한마디 들려 드려요. 100%가 녹음 그대로 가장 큰 소리예요. 단추 · 셔터 효과음과 모든 소리는 위의 「소리 크기」가 함께 줄여요.</span>
+        <span className="bad-note">6종 길잡이 목소리 크기만 바뀌고, 누르면 그 크기로 한마디 들려 드려요. 100%가 녹음 그대로의 가장 큰 소리이고, 효과음까지 모든 소리는 위의 「소리 크기」로 함께 줄어요.</span>
       </section>
     </>
   )
@@ -108,7 +108,7 @@ export function FgPinChange({ deviceKey, offline }: { deviceKey: string | undefi
     try {
       setState(await adminCall<{ own: boolean; updatedAt: number | null }>(`/api/screen-backgrounds/device-pin?device=${encodeURIComponent(deviceKey)}`))
       setLoadError('')
-    } catch (error) { setLoadError(errorText(error, '기기 설정을 읽지 못했어요.')) }
+    } catch (error) { setLoadError(errorText(error, '기기 설정을 불러오지 못했어요.')) }
   }, [deviceKey, offline])
   useEffect(() => { const t = window.setTimeout(() => void load(), 0); return () => window.clearTimeout(t) }, [load])
 
@@ -152,7 +152,7 @@ export function FgPinChange({ deviceKey, offline }: { deviceKey: string | undefi
     }, 120)
   }
 
-  const blocked = !deviceKey ? '이 기기의 설치 키를 찾지 못했어요(별내 체험기 앱에서만 바꿀 수 있어요).' : offline ? '인터넷이 연결되면 바꿀 수 있어요.' : null
+  const blocked = !deviceKey ? '이 기기의 설치 키를 찾지 못했어요. 별내 체험기 앱에서만 바꿀 수 있어요.' : offline ? '인터넷이 연결되면 바꿀 수 있어요.' : null
   return (
     <section className="bad-common-row fga-pin">
       <b><KeyRound size={20} aria-hidden="true" /> 관리자 비밀번호</b>
@@ -177,9 +177,9 @@ export function FgPinChange({ deviceKey, offline }: { deviceKey: string | undefi
       <span className="bad-note">
         {blocked ?? loadError ?? ''}
         {!blocked && !loadError && (state === null ? '확인하는 중…'
-          : state.own ? `이 기기 전용 비밀번호를 쓰는 중${state.updatedAt ? ` · ${when(state.updatedAt)}에 바꿈` : ''}. 다른 포토부스 · 키오스크 비밀번호와 따로예요.`
+          : state.own ? `이 기기 전용 비밀번호를 사용 중이에요${state.updatedAt ? `(${when(state.updatedAt)} 변경)` : ''}. 다른 포토부스 · 키오스크 비밀번호와 따로예요.`
             : '지금은 다른 기기와 같은 공통 비밀번호예요. 바꾸면 이 기기만 새 비밀번호로 열려요.')}
-        {' '}잊으면 에이센트에 알려 주세요(공통 비밀번호로 되돌려 드려요).
+        {' '}잊으면 에이센트에 알려 주세요. 공통 비밀번호로 되돌려 드려요.
       </span>
     </section>
   )
@@ -226,7 +226,7 @@ export function FgStatsView({ programs }: { programs: readonly FungroundProgram[
         <div className="bad-common-opts" role="radiogroup" aria-label="기간">
           {RANGES.map((r) => <button key={r.id} type="button" role="radio" className="rt-choice" aria-checked={range === r.id} onClick={() => setRange(r.id)}>{r.label}</button>)}
         </div>
-        <span className="bad-note">최근 90일 · 서버에도 모아 둬요(원격 관리 화면) · 가상 손님 시험 · 데모 링크는 세지 않아요</span>
+        <span className="bad-note">최근 90일 기록이에요. 원격 관리 화면에서도 볼 수 있고, 가상 손님 시험과 데모 링크는 세지 않아요.</span>
       </div>
       {t.start + t.done + t.print + t.qr === 0 ? (
         <div className="bad-stats-empty">

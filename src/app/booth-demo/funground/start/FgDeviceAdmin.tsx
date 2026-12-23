@@ -34,7 +34,7 @@ import '@/app/booth/admin/admin.css'
 import './fg-admin.css'
 
 type View = 'home' | 'programs' | 'notice' | 'settings' | 'samples' | 'stats'
-const TITLES: Record<View, string> = { home: '관리자 홈', programs: '프로그램 켜고 끄기', notice: '운영 안내 화면', settings: '이 기기 설정', samples: '샘플 인쇄', stats: '이 기기 통계' }
+const TITLES: Record<View, string> = { home: '관리자 홈', programs: '체험 켜고 끄기', notice: '운영 안내 화면', settings: '이 기기 설정', samples: '샘플 인쇄', stats: '이 기기 통계' }
 /** 별내 기기에 맞는 「이 기기 설정」 줄 — 카메라(캐논 DSLR 이 먼저) · 멈춤 · 대기화면 시간은 별내 프로그램이 따로 정해 뺐다 */
 const ROWS: readonly DeviceRow[] = ['name', 'volume', 'zoom', 'diag', 'update', 'reload']
 const TILE = (p: FungroundProgram) => `/assets/funground-video/tiles/${p.key.split('-')[1]}.webp`
@@ -74,7 +74,7 @@ async function unlock(pin: string, deviceKey: string | undefined): Promise<boole
   if (!response.ok) {
     const result = await response.json().catch(() => null) as { error?: string } | null
     // status 를 같이 싣는다 — AdminPin 이 429(너무 많이 틀림)를 가린다
-    throw Object.assign(new Error(result?.error || '서버에 연결하지 못했습니다.'), { status: response.status })
+    throw Object.assign(new Error(result?.error || '서버에 연결하지 못했어요.'), { status: response.status })
   }
   void getBoothShell()?.rememberPin?.(pin).catch(() => undefined)
   return true
@@ -155,21 +155,21 @@ function Home({ programs, offline, go }: { programs: readonly FungroundProgram[]
         <p className="bad-now-sub">시작 화면에 체험 {shown.length}가지 · {shown.map((p) => p.name).join(' · ')}</p>
         {notice.active && (
           <button type="button" className="bad-now-notice" onClick={() => go('notice')}>
-            <Megaphone size={18} aria-hidden="true" /> 손님 화면에 「{notice.title}」 안내를 띄우는 중
+            <Megaphone size={18} aria-hidden="true" /> 손님 화면에 「{notice.title}」 안내 표시 중
           </button>
         )}
       </section>
       <div className="bad-tiles">
-        <AdminTile primary icon={<LayoutGrid aria-hidden="true" />} title="프로그램 켜고 끄기" sub={`${programs.length}가지 중 ${shown.length}가지 켜짐 · 고장 · 점검 때 잠깐 내리기`} onClick={() => go('programs')} />
-        <AdminTile on={notice.active} icon={<Megaphone aria-hidden="true" />} title="운영 안내 화면" sub={notice.active ? `띄우는 중 · ${notice.title}` : '휴식 · 점검 · 식사 · 운영 종료 · 재개 타이머'} onClick={() => go('notice')} />
+        <AdminTile primary icon={<LayoutGrid aria-hidden="true" />} title="체험 켜고 끄기" sub={`${programs.length}가지 중 ${shown.length}가지 켜짐 · 고장 · 점검 때 잠깐 끄기`} onClick={() => go('programs')} />
+        <AdminTile on={notice.active} icon={<Megaphone aria-hidden="true" />} title="운영 안내 화면" sub={notice.active ? `표시 중 · ${notice.title}` : '휴식 · 점검 · 식사 · 운영 종료 · 재개 타이머'} onClick={() => go('notice')} />
         <AdminTile icon={<Settings2 aria-hidden="true" />} title="이 기기 설정" sub="기기 이름 · 소리 · 화면 크기 · 관리자 비밀번호 · 기기 점검 · 업데이트" onClick={() => go('settings')} />
         <AdminTile icon={<BarChart3 aria-hidden="true" />} title="이 기기 통계" sub={`오늘 손님 ${today.start}명 · 완성 ${today.done}명 · 인화 ${today.print}장 · QR ${today.qr}번`} onClick={() => go('stats')} />
-        <AdminTile blocked={offline} icon={<Printer aria-hidden="true" />} title="샘플 인쇄" sub="별내 6종 결과물 샘플을 이 기기 프린터로 바로 뽑아요" onClick={() => go('samples')} />
+        <AdminTile blocked={offline} icon={<Printer aria-hidden="true" />} title="샘플 인쇄" sub="별내 6종 결과물 샘플을 이 기기 프린터로 바로 인쇄해요" onClick={() => go('samples')} />
         <AdminTile
           on={fakeLeft > 0}
           icon={<FlaskConical aria-hidden="true" />}
-          title={fakeLeft > 0 ? '가상 손님 시험 — 켜짐' : '가상 손님 시험'}
-          sub={fakeLeft > 0 ? `카메라 대신 가상 인물 사진 · ${fakeLeft}분 뒤 저절로 꺼져요 · 누르면 바로 꺼요` : `카메라 대신 가상 인물 사진으로 처음부터 끝까지 시험해요 · ${FAKE_GUEST_MINUTES}분 뒤 저절로 꺼져요`}
+          title={fakeLeft > 0 ? '가상 손님 시험 · 켜짐' : '가상 손님 시험'}
+          sub={fakeLeft > 0 ? `카메라 대신 가상 인물 사진을 써요. ${fakeLeft}분 뒤 자동으로 꺼지고, 누르면 바로 꺼져요.` : `카메라 대신 가상 인물 사진으로 처음부터 끝까지 시험해요. ${FAKE_GUEST_MINUTES}분 뒤 자동으로 꺼져요.`}
           onClick={() => setFakeGuest(fakeLeft > 0 ? 0 : FAKE_GUEST_MINUTES)}
         />
       </div>
@@ -187,7 +187,7 @@ function ProgramToggles({ programs }: { programs: readonly FungroundProgram[] })
   }
   return (
     <div className="fga-programs rt-scroll">
-      <p className="bad-note">끈 체험은 시작 화면에서 빠져요. 이 기기에만 저장되고, 앱을 다시 켜도 그대로예요.</p>
+      <p className="bad-note">끈 체험은 시작 화면에서 빠져요. 이 기기에만 저장되고, 앱을 다시 시작해도 그대로예요.</p>
       <ul>
         {programs.map((p) => {
           const on = !hidden.includes(p.key)
@@ -218,5 +218,5 @@ function NoticeView({ onShown }: { onShown: () => void }) {
 function FakeGuestBadge() {
   const left = useFakeGuestLeft()
   if (!left) return null
-  return <p className="fga-fake" role="status">가상 손님 시험 중 · 카메라 대신 가상 인물 · {left}분 뒤 꺼짐</p>
+  return <p className="fga-fake" role="status">가상 손님 시험 중 · 카메라 대신 가상 인물 · {left}분 뒤 자동 종료</p>
 }

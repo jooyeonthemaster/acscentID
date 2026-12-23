@@ -72,11 +72,11 @@ export function AdminHome({ ctx }: { ctx: AdminCtx }) {
         <Thumb info={info} size="lg" />
         <h3 className="bad-now-name"><em>{info.wordmark}</em> {info.name} {info.video && <VideoBadge />}</h3>
         <p className="bad-now-sub">
-          {ctx.deviceMode ? '이 부스만 따로 고른 프로그램' : '모든 부스 공통 프로그램을 따름'} · 앱을 다시 켜도 이 프로그램으로 시작해요
+          {ctx.deviceMode ? '이 부스만 따로 고른 프로그램이에요.' : '모든 부스 공통 프로그램을 따라요.'} 앱을 다시 시작해도 이 프로그램이 열려요.
         </p>
         {hasProgramSettings(ctx.current) && (
           <button type="button" className="rt-btn bad-now-settings" disabled={ctx.offline} onClick={() => ctx.openSettings(ctx.current)}>
-            <SlidersHorizontal size={20} aria-hidden="true" /> 이 프로그램 설정{isShellMode(ctx.current) ? ' — 디자인 · 배경 · 프레임' : ' — 인화 장수'}
+            <SlidersHorizontal size={20} aria-hidden="true" /> 이 프로그램 설정{isShellMode(ctx.current) ? '(디자인 · 배경 · 프레임)' : '(인화 장수)'}
           </button>
         )}
         <button type="button" className="bad-now-stats" onClick={() => ctx.go('stats')}>
@@ -87,23 +87,23 @@ export function AdminHome({ ctx }: { ctx: AdminCtx }) {
         </button>
         {n.active && (
           <button type="button" className="bad-now-notice" onClick={() => ctx.go('notice')}>
-            <Megaphone size={18} aria-hidden="true" /> 손님 화면에 「{n.title}」 안내를 띄우는 중
+            <Megaphone size={18} aria-hidden="true" /> 손님 화면에 「{n.title}」 안내 표시 중
           </button>
         )}
       </section>
       <div className="bad-tiles">
         <AdminTile primary blocked={ctx.offline} icon={<LayoutGrid aria-hidden="true" />} title="프로그램 바꾸기" sub={`${MODE_INFOS.length}종 · 누르면 이 부스에서 바로 시작`} onClick={() => ctx.go('programs')} />
         <AdminTile blocked={ctx.offline} icon={<FolderOpen aria-hidden="true" />} title="내 묶음" sub={`${ctx.folders.folders.length ? `${ctx.folders.folders.length}개 · ` : ''}데모 날 보여 줄 프로그램 모음 · 모든 부스 공통`} onClick={() => ctx.go('folders')} />
-        <AdminTile on={n.active} icon={<Megaphone aria-hidden="true" />} title="운영 안내 화면" sub={n.active ? `띄우는 중 · ${n.title}` : '휴식 · 점검 · 식사 · 운영 종료 · 재개 타이머'} onClick={() => ctx.go('notice')} />
-        <AdminTile icon={<Settings2 aria-hidden="true" />} title="이 기기 설정" sub="부스 이름 · 카메라 · 소리 · 돌아가는 시간 · 화면 크기 · 기기 점검" onClick={() => ctx.go('settings')} />
-        <AdminTile wide blocked={ctx.offline} icon={<Printer aria-hidden="true" />} title="샘플 인쇄" sub="새로 만든 4×6 카드 샘플을 이 부스 프린터로 바로 뽑아요" onClick={() => ctx.go('samples')} />
+        <AdminTile on={n.active} icon={<Megaphone aria-hidden="true" />} title="운영 안내 화면" sub={n.active ? `표시 중 · ${n.title}` : '휴식 · 점검 · 식사 · 운영 종료 · 재개 타이머'} onClick={() => ctx.go('notice')} />
+        <AdminTile icon={<Settings2 aria-hidden="true" />} title="이 기기 설정" sub="부스 이름 · 카메라 · 소리 · 자동 복귀 시간 · 화면 크기 · 기기 점검" onClick={() => ctx.go('settings')} />
+        <AdminTile wide blocked={ctx.offline} icon={<Printer aria-hidden="true" />} title="샘플 인쇄" sub="새로 만든 4×6 카드 샘플을 이 부스 프린터로 바로 인쇄해요" onClick={() => ctx.go('samples')} />
         {ctx.extra && (
           <AdminTile wide on={ctx.extra.on} blocked={ctx.offline && !ctx.extra.open} icon={<Laptop aria-hidden="true" />} title={ctx.extra.title} sub={ctx.extra.sub} onClick={ctx.extra.open ?? (() => ctx.go('remote'))} />
         )}
       </div>
       {recent.length > 0 && (
-        <section className="bad-recent" aria-label="최근에 돌린 프로그램">
-          <span className="bad-kicker">최근에 돌린 프로그램 — 누르면 바로 바꿔요</span>
+        <section className="bad-recent" aria-label="최근에 쓴 프로그램">
+          <span className="bad-kicker">최근에 쓴 프로그램 · 누르면 바로 바뀌어요</span>
           <div className="bad-recent-row">
             {recent.map((id) => {
               const r = modeInfo(id)
@@ -152,8 +152,8 @@ export function ProgramPicker({ ctx, folderId, onDone }: { ctx: AdminCtx; folder
       {target && (
         <div className="bad-banner">
           <FolderOpen size={20} aria-hidden="true" />
-          <span>「{target.name}」 묶음에 담는 중 — 카드를 누를 때마다 넣고 빼요 · {target.modes.length}개</span>
-          <button type="button" className="rt-btn rt-btn--primary" onClick={onDone}>다 담았어요</button>
+          <span>「{target.name}」 묶음에 담는 중 · {target.modes.length}개. 카드를 누를 때마다 넣고 빼요.</span>
+          <button type="button" className="rt-btn rt-btn--primary" onClick={onDone}>완료</button>
         </div>
       )}
       <div className="bad-tabs" role="tablist" aria-label="프로그램 종류">
@@ -175,7 +175,7 @@ export function ProgramPicker({ ctx, folderId, onDone }: { ctx: AdminCtx; folder
               onDoubleClick={() => { if (!target) void ctx.switchTo(m.id) }}
             >
               <Thumb info={m} />
-              {running && <i className="bad-badge bad-badge--live">지금 돌아감</i>}
+              {running && <i className="bad-badge bad-badge--live">실행 중</i>}
               {target && inFolder && <i className="bad-check" aria-hidden="true"><Check size={20} strokeWidth={3} /></i>}
               <span className="bad-card-word">{m.wordmark}{m.video && <VideoBadge />}{hasProgramSettings(m.id) && <i className="bad-badge bad-badge--set">설정</i>}</span>
               <b className="bad-card-name">{m.name}</b>
@@ -186,7 +186,7 @@ export function ProgramPicker({ ctx, folderId, onDone }: { ctx: AdminCtx; folder
       </div>
       {!target && (
         <div className="bad-bar">
-          <span className="bad-bar-picked">고른 것 <b>{pickedInfo.wordmark} {pickedInfo.name}</b>{pickedInfo.video && <VideoBadge />}</span>
+          <span className="bad-bar-picked">선택 <b>{pickedInfo.wordmark} {pickedInfo.name}</b>{pickedInfo.video && <VideoBadge />}</span>
           <div className="bad-bag">
             <button type="button" className="rt-btn" aria-expanded={bagOpen} onClick={() => setBagOpen((v) => !v)}>
               <FolderPlus size={20} aria-hidden="true" /> 묶음에 담기
@@ -215,7 +215,7 @@ export function ProgramPicker({ ctx, folderId, onDone }: { ctx: AdminCtx; folder
             </button>
           )}
           <button type="button" className="rt-btn rt-btn--primary" disabled={!!ctx.switching || picked === ctx.current} onClick={() => void ctx.switchTo(picked)}>
-            <Play size={20} aria-hidden="true" /> {ctx.switching ? '바꾸는 중…' : picked === ctx.current ? '지금 돌아가는 중' : '이 부스에서 시작'}
+            <Play size={20} aria-hidden="true" /> {ctx.switching ? '바꾸는 중…' : picked === ctx.current ? '실행 중' : '이 부스에서 시작'}
           </button>
         </div>
       )}
@@ -262,7 +262,7 @@ export function FolderView({ ctx, openId, setOpenId, onAdd }: {
     <div className="bad-folders">
       <aside className="bad-folder-list" aria-label="묶음 목록">
         <div className="bad-folder-sync">
-          <span>모든 부스가 함께 써요{loadedAt ? ` · ${resumeClock(loadedAt)} 불러옴` : ''}</span>
+          <span>모든 부스가 함께 써요{loadedAt ? ` · ${resumeClock(loadedAt)} 갱신` : ''}</span>
           <button type="button" className="bad-icon-btn" aria-label="새로고침" disabled={loading} onClick={() => void reload()}><RefreshCw size={18} /></button>
         </div>
         <div className="bad-folder-items rt-scroll">
@@ -292,7 +292,7 @@ export function FolderView({ ctx, openId, setOpenId, onAdd }: {
                 <button type="button" className="rt-btn rt-btn--primary" disabled={saving} onClick={async () => { if (await update(open.id, { name: name.trim() })) setName(null) }}>이름 저장</button>
               )}
               <button type="button" className="rt-btn" onClick={() => onAdd(open.id)}><Plus size={20} aria-hidden="true" /> 프로그램 담기</button>
-              <button type="button" className="rt-btn" aria-pressed={editing} disabled={!open.modes.length} onClick={() => setEditing((v) => !v)}>{editing ? '다 고쳤어요' : '순서 · 빼기'}</button>
+              <button type="button" className="rt-btn" aria-pressed={editing} disabled={!open.modes.length} onClick={() => setEditing((v) => !v)}>{editing ? '완료' : '순서 · 빼기'}</button>
               {askDelete ? (
                 <button type="button" className="rt-btn rt-btn--danger" disabled={saving} onClick={async () => {
                   if (await save(folders.filter((f) => f.id !== open.id))) { setOpenId(null); setAskDelete(false); setEditing(false) }
@@ -320,10 +320,10 @@ export function FolderView({ ctx, openId, setOpenId, onAdd }: {
                 ) : (
                   <button key={id} type="button" className="bad-card" aria-pressed={running} disabled={!!ctx.switching} onClick={() => { if (!running) void ctx.switchTo(id) }}>
                     <Thumb info={m} />
-                    {running && <i className="bad-badge bad-badge--live">지금 돌아감</i>}
+                    {running && <i className="bad-badge bad-badge--live">실행 중</i>}
                     <span className="bad-card-word">{index + 1}. {m.wordmark}{m.video && <VideoBadge />}</span>
                     <b className="bad-card-name">{m.name}</b>
-                    <span className="bad-card-go">{ctx.switching === id ? '바꾸는 중…' : running ? '지금 이 부스' : <>이 부스에서 시작 <ChevronRight size={16} /></>}</span>
+                    <span className="bad-card-go">{ctx.switching === id ? '바꾸는 중…' : running ? '실행 중' : <>이 부스에서 시작 <ChevronRight size={16} /></>}</span>
                   </button>
                 )
               })}
@@ -387,10 +387,10 @@ export function NoticeEditor({ ctx, onShown }: { ctx: AdminCtx; onShown: () => v
     <div className="bad-notice">
       <div className="bad-notice-form rt-scroll">
         <div className="bad-notice-state" data-on={n.active || undefined}>
-          {n.active ? <>지금 손님 화면에 <b>「{n.title}」</b> 안내를 띄우는 중{n.resumeAt ? ` · ${resumeClock(n.resumeAt)} 재개` : ''}</> : '지금은 정상 운영 중 · 이 부스에만 적용돼요'}
+          {n.active ? <>손님 화면에 <b>「{n.title}」</b> 안내 표시 중{n.resumeAt ? ` · ${resumeClock(n.resumeAt)} 재개` : ''}</> : '정상 운영 중 · 이 부스에만 적용돼요'}
         </div>
         <fieldset className="bad-field">
-          <legend>어떤 안내</legend>
+          <legend>안내 종류</legend>
           <div className="bad-chips">
             {BOOTH_NOTICE_KINDS.map((k) => (
               <button key={k} type="button" aria-pressed={kind === k} onClick={() => pickKind(k)}>{BOOTH_NOTICE_PRESETS[k].label}</button>
@@ -407,11 +407,11 @@ export function NoticeEditor({ ctx, onShown }: { ctx: AdminCtx; onShown: () => v
         </label>
         {!closed && (
           <fieldset className="bad-field">
-            <legend><Clock3 size={18} aria-hidden="true" /> 재개 타이머 <small>{resumeAt ? `${resumeClock(resumeAt)} 재개 · 화면에 남은 시간이 줄어들어요` : '시간을 보이지 않아요'}</small></legend>
+            <legend><Clock3 size={18} aria-hidden="true" /> 재개 타이머 <small>{resumeAt ? `${resumeClock(resumeAt)} 재개 · 손님 화면에 남은 시간이 보여요` : '시간 표시 안 함'}</small></legend>
             <div className="bad-chips">
               {n.active && n.resumeAt && <button type="button" aria-pressed={minutes === 'keep'} onClick={() => setMinutes('keep')}>그대로({resumeClock(n.resumeAt)})</button>}
               {TIMER_CHOICES.map((m) => <button key={m} type="button" aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m}분 후</button>)}
-              <button type="button" aria-pressed={minutes === null} onClick={() => setMinutes(null)}>시간 없이</button>
+              <button type="button" aria-pressed={minutes === null} onClick={() => setMinutes(null)}>시간 표시 안 함</button>
             </div>
             <div className="bad-chips bad-chips--small">
               <button type="button" onClick={() => nudge(-5)}>−5분</button>
@@ -420,7 +420,7 @@ export function NoticeEditor({ ctx, onShown }: { ctx: AdminCtx; onShown: () => v
               <button type="button" onClick={() => nudge(5)}>+5분</button>
               <label className="bad-toggle">
                 <input type="checkbox" checked={autoResume} onChange={(e) => setAutoResume(e.target.checked)} disabled={resumeAt === null} />
-                시간이 되면 저절로 운영 재개
+                시간이 되면 자동으로 운영 다시 시작
               </label>
             </div>
           </fieldset>
@@ -433,14 +433,14 @@ export function NoticeEditor({ ctx, onShown }: { ctx: AdminCtx; onShown: () => v
         <div className="bad-notice-actions">
           {n.active && (
             <button type="button" className="rt-btn" onClick={() => { if (endBoothNotice()) onShown(); else setError('저장하지 못했어요.') }}>
-              <Play size={20} aria-hidden="true" /> 운영 재개(안내 내리기)
+              <Play size={20} aria-hidden="true" /> 안내 끄고 운영 다시 시작
             </button>
           )}
           <button type="button" className="rt-btn rt-btn--primary" onClick={show}>
-            <Megaphone size={20} aria-hidden="true" /> {n.active ? '고친 내용으로 다시 띄우기' : '손님 화면에 띄우기'}
+            <Megaphone size={20} aria-hidden="true" /> {n.active ? '고친 내용으로 다시 표시' : '손님 화면에 안내 표시'}
           </button>
         </div>
-        <p className="bad-note">띄우면 관리자 창이 닫히고 손님 화면을 가려요. 내릴 때는 오른쪽 아래를 길게 눌러 관리자 → 운영 안내 → 운영 재개.</p>
+        <p className="bad-note">안내를 표시하면 관리자 창이 닫히고 손님 화면을 가려요. 끌 때는 오른쪽 아래를 길게 눌러 관리자 창 → 운영 안내 화면 → 「안내 끄고 운영 다시 시작」을 눌러 주세요.</p>
       </div>
     </div>
   )

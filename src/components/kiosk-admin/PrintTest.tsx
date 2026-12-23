@@ -62,7 +62,7 @@ export function PrintTestRow({ kiosk }: { kiosk: KioskBridge | undefined }) {
     const timer = window.setTimeout(() => {
       if (!current()) return
       run.current += 1
-      setState({ step: 'failed', message: '앱이 대답하지 않아요' })
+      setState({ step: 'failed', message: '앱이 응답하지 않아요.' })
     }, ANSWER_TIMEOUT_MS)
     try {
       const image = await makeTestReceipt(kiosk.version.replace(/^windows-/, ''))
@@ -72,10 +72,10 @@ export function PrintTestRow({ kiosk }: { kiosk: KioskBridge | undefined }) {
       if (!current()) return
       setState(result.success
         ? { step: 'sent', seconds: (performance.now() - started) / 1000, slow: Boolean(result.pending) }
-        : { step: 'failed', message: result.error || '알 수 없는 문제' })
+        : { step: 'failed', message: result.error || '알 수 없는 오류예요.' })
     } catch (error) {
       console.error('[kiosk] 시험 출력을 하지 못했습니다:', error)
-      if (current()) setState({ step: 'failed', message: '영수증을 만들거나 보내지 못했어요' })
+      if (current()) setState({ step: 'failed', message: '영수증을 만들거나 프린터로 보내지 못했어요.' })
     } finally {
       window.clearTimeout(timer)
     }
@@ -87,7 +87,7 @@ export function PrintTestRow({ kiosk }: { kiosk: KioskBridge | undefined }) {
     <section className="upd-row" aria-label="영수증 프린터">
       <div>
         <b>영수증 프린터</b>
-        <span>{kiosk?.hasPrinter ? '짧은 영수증을 한 장 뽑아 봐요. 손님 번호는 쓰지 않아요.' : '연결된 프린터가 없어요. 결과는 휴대폰 QR로 드려요.'}</span>
+        <span>{kiosk?.hasPrinter ? '짧은 시험 영수증을 한 장 인쇄해요. 손님 번호는 쓰지 않아요.' : '연결된 프린터가 없어요. 결과는 휴대폰 QR로 드려요.'}</span>
       </div>
       <button type="button" className="rt-btn" onClick={() => void print()}><Printer size={18} aria-hidden="true" /> 시험 출력</button>
       {state.step !== 'idle' && (
@@ -95,7 +95,7 @@ export function PrintTestRow({ kiosk }: { kiosk: KioskBridge | undefined }) {
           {state.step === 'printing' && (
             <>
               <Printer className="upd-icon" size={44} strokeWidth={2} aria-hidden="true" />
-              <p className="qcf-title">시험 영수증을 뽑는 중이에요</p>
+              <p className="qcf-title">시험 영수증을 인쇄하는 중이에요</p>
               <p className="qcf-desc" role="status">보통 몇 초면 나와요.</p>
             </>
           )}
@@ -104,7 +104,7 @@ export function PrintTestRow({ kiosk }: { kiosk: KioskBridge | undefined }) {
               <p className="qcf-title">{state.slow ? '인쇄가 느려요' : '프린터로 보냈어요'}</p>
               <p className="qcf-desc" role="status">
                 {state.slow
-                  ? `${Math.round(state.seconds)}초가 지났는데 아직 보내는 중이에요. 다 나올 때까지 기다려 주세요. 늘 이렇게 느리면 프린터와 PC를 USB 선으로 연결한 뒤 앱을 껐다 켜 주세요.`
+                  ? `${Math.round(state.seconds)}초가 지났는데 아직 보내는 중이에요. 다 나올 때까지 기다려 주세요. 늘 이렇게 느리면 프린터와 PC를 USB 선으로 연결한 뒤 앱을 다시 시작해 주세요.`
                   : `${state.seconds.toFixed(1)}초 걸렸어요. 종이를 보고 확인해 주세요.`}
               </p>
               <ul className="ptest-list">
@@ -128,7 +128,7 @@ export function PrintTestRow({ kiosk }: { kiosk: KioskBridge | undefined }) {
                   <ul className="ptest-list">
                     <li>프린터 전원이 켜져 있고 용지가 있나요?</li>
                     <li>프린터와 PC를 잇는 선이 양쪽 다 꽂혀 있나요?</li>
-                    <li>확인한 뒤 앱을 종료했다가 다시 켜 주세요. 프린터는 앱을 켤 때 찾아요.</li>
+                    <li>확인한 뒤 앱을 다시 시작해 주세요. 프린터는 앱을 실행할 때 찾아요.</li>
                   </ul>
                 )}
               {state.step === 'failed'
