@@ -1,4 +1,4 @@
 {
-  "payload": "{\"app\":\"acscent-signage\",\"version\":\"1.2.3\",\"bundle\":\"/update/app-1.2.3.json\",\"sha256\":\"8f8b60891748fa844eefbbd0b363f55efa94bdb4ddbdea5d10887958ce7da01e\",\"size\":1566745,\"publishedAt\":\"2026-12-23T06:39:21.899Z\"}",
-  "signature": "NFvLl/6LVZ2UOo8d8KrRbKWhuDmgwacrdMCOIfpmKDCtYW7xDRwRMI4azoypBOZE8ED6iKIOJSqTwiU+KBCDDg=="
+  "payload": "{\"app\":\"acscent-signage\",\"version\":\"1.2.4\",\"bundle\":\"/update/app-1.2.4.json\",\"sha256\":\"a2f84c0f2ac106c3ed19adfb0342195af827f2a45b59c933a5b570bdf3b7fc2f\",\"size\":1567381,\"publishedAt\":\"2026-12-23T16:07:39.542Z\"}",
+  "signature": "sAg1k+svEiLAQDQP3bcd8WZwy/LgFiKgpD0MoxR7f93P4YaPMYaXa7Oe5gt/CLcuJ0H+odEkOpmSv7+gfQD2CQ=="
 }
