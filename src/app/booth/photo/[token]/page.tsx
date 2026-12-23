@@ -4,9 +4,13 @@ import {
   isResultExpired,
   isResultToken,
   resultPhotoImagePath,
+  resultTokenCreatedAt,
   resultTokenExpiresAt,
   resultTokenTtlHours,
 } from '@/lib/photobooth/result-photo'
+
+/** ?v=b 레드카펫 사진(r)을 기다리는 시간 — 부스 합성 한도 150초 + 인화본 · 올리기 */
+const PHOTO_WAIT_MS = 5 * 60 * 1000
 import PhotoSaver from './PhotoSaver'
 import ReportList from './ReportList'
 import { createServiceRoleClient } from '@/lib/supabase/service'
@@ -24,11 +28,11 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   const { token } = await params
   if (!(isResultToken(token) && token.length === 29 && token[8] === 'j')) return PLAIN_META
   const v = (await searchParams).v
-  const title = v === 'a' ? 'JIMFFLEX AWARDS · 나의 사주 · 관상' : v === 's' ? 'JIMFFLEX AWARDS · 나의 2027 사주' : v === 'f' ? 'JIMFFLEX AWARDS · 나의 관상' : 'JIMFFLEX AWARDS · 나의 레드카펫 사진'
+  const title = v === 'a' || v === 'b' ? 'JIMFFLEX AWARDS · 나의 사주 · 관상' : v === 's' ? 'JIMFFLEX AWARDS · 나의 2027 사주' : v === 'f' ? 'JIMFFLEX AWARDS · 나의 관상' : 'JIMFFLEX AWARDS · 나의 레드카펫 사진'
   const description = '제천국제음악영화제 겨울 홍보부스 — AI 레드카펫 사진과 사주 · 관상 결과를 받아 가세요.'
   const image = { url: `${JIMFF_ORIGIN}/assets/booth-programs/jimff/og.jpg`, width: 1200, height: 630, alt: 'JIMFFLEX AWARDS' }
   // QR 주소와 같게 plain=1 — 카톡이 이 주소로 열어도 같은 화면(5차 점검 P-8)
-  const url = `${JIMFF_ORIGIN}/booth/photo/${token}?plain=1${v === 's' || v === 'f' || v === 'a' ? `&v=${v}` : ''}`
+  const url = `${JIMFF_ORIGIN}/booth/photo/${token}?plain=1${v === 's' || v === 'f' || v === 'a' || v === 'b' ? `&v=${v}` : ''}`
   return {
     title: { absolute: title },
     description,
@@ -81,7 +85,9 @@ export default async function BoothPhotoPage({
   const expiresAt = resultTokenExpiresAt(token)
 
   // JIMFFLEX 사주 · 관상 결과지 한 페이지(?v=a — 인화본 QR 하나, 2026-12-22 사용자 「사주 · 관상을 QR 하나로」) — 사주 다 → 관상 다 → 레드카펫 사진
-  if (query.v === 'a' && token[8] === 'j') {
+  // ?v=b(2026-12-23) — 사주 · 관상을 합성 전에 먼저 올린 것. 레드카펫 사진은 합성이 끝나면 덧붙는 r(없으면 기다렸다 저절로 보인다)
+  if ((query.v === 'a' || query.v === 'b') && token[8] === 'j') {
+    const later = query.v === 'b'
     const parts = await listParts(token, 'a')
     const stamp = token.slice(-6)
     const saju = parts.filter((p) => p.startsWith('s')), face = parts.filter((p) => p.startsWith('f'))
@@ -99,7 +105,11 @@ export default async function BoothPhotoPage({
         // 여럿이면 얼굴로 자기 관상 찾기 — 관상 감정서 맨 위 얼굴 사진을 잘라 보인다(2026-12-22 사용자 「얼굴로 구분」)
         faces={face.length > 1 ? face.map((p, i) => ({ src: resultPhotoImagePath(token, false, p), anchor: `face-${i + 1}` })) : undefined}
         items={items}
-        photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `jimfflex-${stamp}.jpg`, label: '레드카펫 사진', anchor: 'photo' }}
+        photo={later
+          ? { src: resultPhotoImagePath(token, false, 'r'), download: resultPhotoImagePath(token, true, 'r'), fileName: `jimfflex-${stamp}.jpg`, label: '레드카펫 사진', anchor: 'photo' }
+          : { src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `jimfflex-${stamp}.jpg`, label: '레드카펫 사진', anchor: 'photo' }}
+        // 합성이 끝나지 않았으면 기다렸다 저절로 — 찍고 PHOTO_WAIT_MS 넘게 안 오면(부스가 꺼짐 등) 찍은 사진으로
+        photoWait={later ? { until: resultTokenCreatedAt(token) + PHOTO_WAIT_MS, fallback: { src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `jimfflex-${stamp}.jpg`, label: '찍은 사진', anchor: 'photo' } } : undefined}
       />
     )
   }

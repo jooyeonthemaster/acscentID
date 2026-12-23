@@ -107,6 +107,9 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   const [solo] = useState(() => soloProp || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('solo')))
   /** 크게 보기(solo) — 손님에게 이 화면을 돌려 보여 준다 · QR */
   const [big, setBig] = useState<{ item: DeskItem; qr: string | null } | null>(null)
+  /** 합성 중 카드의 사주 · 관상 QR(주소 → 그림) · 크게 본 합성 중 카드 */
+  const [makingQr, setMakingQr] = useState<Record<string, string>>({})
+  const [bigMaking, setBigMaking] = useState<string | null>(null)
   const [pad, setPad] = useState(false)
   const [remote, setRemote] = useState<'none' | 'pin' | 'open'>('none')
   const [booth, setBooth] = useState<DeskBooth | null>(null)
@@ -223,6 +226,19 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   const list = useMemo(() => dayItems.filter((i) => (filter === 'all' || i.program === filter) && (!wanted || String(i.no) === wanted)), [dayItems, filter, wanted])
   /** 만드는 중 — 고른 날 · 갈래 · 번호에 맞는 것만, 이미 들어온 것은 빼고 */
   const makingList = useMemo(() => making.filter((m) => m.day === day && (filter === 'all' || !m.program || m.program === filter) && (!wanted || String(m.no) === wanted) && !items.some((i) => i.id === m.id)), [making, day, filter, wanted, items])
+  // 사주 · 관상을 먼저 올린 주소가 오면 QR 그림을 만들어 둔다
+  useEffect(() => {
+    const need = makingList.map((m) => m.url).filter((u): u is string => Boolean(u) && !makingQr[u!])
+    if (!need.length) return
+    let stop = false
+    void Promise.all(need.map(async (u) => [u, await makeScreenQr(u).catch(() => '')] as const)).then((got) => {
+      if (!stop) setMakingQr((cur) => ({ ...cur, ...Object.fromEntries(got.filter(([, q]) => q)) }))
+    })
+    return () => { stop = true }
+  }, [makingList, makingQr])
+  // 크게 본 합성 중 카드는 사진이 들어오면(목록에서 빠지면) 닫는다
+  const bigMakingItem = bigMaking ? makingList.find((m) => m.id === bigMaking) ?? null : null
+  useEffect(() => { if (bigMaking && !bigMakingItem) setBigMaking(null) }, [bigMaking, bigMakingItem])
   const pick = items.find((i) => i.id === selected) ?? null
   const counts = useMemo(() => ({
     all: dayItems.length,
@@ -477,10 +493,17 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
                 <ul className="jd-grid">
                   {makingList.map((m) => (
                     <li key={m.id}>
-                      <div className="jd-making" role="status" aria-label={`${m.no}번 사진 만드는 중`}>
+                      <div className="jd-making" role="status" aria-label={`${m.no}번 사진 만드는 중`} data-qr={(m.url && makingQr[m.url]) ? '' : undefined} onClick={m.url && makingQr[m.url] ? () => setBigMaking(m.id) : undefined}>
                         <span className="jd-thumb">
-                          <i className="jd-spin" aria-hidden="true" />
-                          <span className="jd-making-text">AI 합성 중</span>
+                          {m.url && makingQr[m.url] ? (
+                            // 사주 · 관상은 먼저 — 합성하는 동안 손님이 찍어 본다(2026-12-23 사용자). 사진은 다 되면 같은 페이지에
+                            <>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img className="jd-making-qr" src={makingQr[m.url]} alt="사주 · 관상 먼저 보기 QR" draggable={false} />
+                              <span className="jd-making-qr-note">사주 · 관상 먼저 보기</span>
+                            </>
+                          ) : <i className="jd-spin" aria-hidden="true" />}
+                          <span className="jd-making-text"><i className="jd-spin jd-spin--sm" aria-hidden="true" />AI 합성 중</span>
                           <span className="jd-making-time">{mmss(now - m.at)}</span>
                           <i className="jd-making-bar" aria-hidden="true" style={{ '--p': Math.min(0.95, Math.max(0.04, (now - m.at) / MAKING_EST_MS)) } as CSSProperties} />
                         </span>
@@ -562,6 +585,21 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
               {/* 손님 쪽으로 돌린 화면 — 인화 · 장수 단추는 두지 않는다(손님이 직접 뽑지 않게, 4차 점검 D-2). 직원은 닫고 오른쪽에서 「인화」 */}
               <p className="jd-big-print-note">인화는 직원이 해 드려요</p>
               <HoldClose onDone={closeBig} />
+            </div>
+          </div>
+        )}
+        {bigMakingItem && bigMakingItem.url && makingQr[bigMakingItem.url] && (
+          // 합성 중 카드 크게 — 사주 · 관상 QR 을 손님에게(사진은 다 되면 같은 페이지 아래에 저절로)
+          <div className="jd-big jd-big--making" role="dialog" aria-label={`${bigMakingItem.no}번 사주 · 관상 QR`}>
+            <div className="jd-big-making-qr">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={makingQr[bigMakingItem.url]} alt="사주 · 관상 먼저 보기 QR" draggable={false} />
+            </div>
+            <div className="jd-big-side">
+              <p className="jd-big-no"><b>{bigMakingItem.no}</b>번</p>
+              <p className="jd-big-making-title">사주 · 관상 먼저 보기</p>
+              <p className="jd-big-making-note">휴대폰 카메라로 QR 을 찍어 주세요.<br />레드카펫 사진은 지금 만드는 중이에요 · <b>{mmss(now - bigMakingItem.at)}</b><br />다 되면 같은 페이지 아래에 저절로 나와요.</p>
+              <HoldClose onDone={() => setBigMaking(null)} />
             </div>
           </div>
         )}

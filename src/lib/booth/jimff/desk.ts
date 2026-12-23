@@ -38,6 +38,8 @@ export interface DeskMaking {
   at: number
   program: JimffProgram | ''
   label: string
+  /** 사주 · 관상을 먼저 올린 휴대폰 주소(?v=b) — 합성 중에 QR 로. 아직 없거나 예전 부스 앱이면 없음 */
+  url?: string | null
 }
 
 export interface DeskBooth {
@@ -64,6 +66,16 @@ export async function deskReserve(id: string, info?: { program?: JimffProgram; l
     return typeof data.no === 'number' ? data.no : null
   } catch {
     return null
+  }
+}
+
+/** 부스 PC — 합성하는 중인 것(deskReserve 한 id)에 휴대폰 주소를 단다. 실패해도 손님 흐름과 상관없다 */
+export async function deskMakingUrl(id: string, url: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${LOCAL}/gallery/making`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, url }), signal: AbortSignal.timeout(3000) })
+    return res.ok
+  } catch {
+    return false
   }
 }
 
@@ -234,7 +246,7 @@ function demoListing(day?: string): DeskListing {
   const items = want === yesterday ? yItems : want === today ? todayItems : []
   // 데모 — 「만드는 중」 한 장이 2분마다 처음부터 다시(그림이 완성되지는 않는다)
   demoMakingFrom ||= now - 35_000
-  const making: DeskMaking[] = want === today ? [{ id: 'demo-making', no: todayItems.length + 1, day: today, at: demoMakingFrom + Math.floor((now - demoMakingFrom) / DEMO_MAKING_MS) * DEMO_MAKING_MS, program: 'photo', label: DEMO_NAME.photo }] : []
+  const making: DeskMaking[] = want === today ? [{ id: 'demo-making', no: todayItems.length + 1, day: today, at: demoMakingFrom + Math.floor((now - demoMakingFrom) / DEMO_MAKING_MS) * DEMO_MAKING_MS, program: 'photo', label: DEMO_NAME.photo, url: todayItems[0]?.url ?? null }] : []
   return { items, total: items.length, name: DEMO_BOOTH.name ?? '', now, today, day: want, days: [{ day: today, count: todayItems.length }, { day: yesterday, count: yItems.length }], queue, making }
 }
 

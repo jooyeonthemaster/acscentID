@@ -92,7 +92,8 @@ export function resultPhotoPath(token: string): string {
  * QR 은 짧게 사진 주소 하나 + ?v=s · ?v=f — 사람마다 주소를 넣으면 QR 칸이 작아져 4×6 에서 폰이 읽기 어렵다.
  * 보관 기간은 사진 토큰을 따른다(같은 파일 이름 앞부분).
  */
-export const RESULT_PART_PATTERN = /^[sf][1-4]$/
+// r: 레드카펫 사진(합성본) — 사주 · 관상을 먼저 올리고 합성이 끝나면 덧붙인다(2026-12-23 사용자 「데스크 합성 중 카드에 사주 · 관상 QR 먼저」)
+export const RESULT_PART_PATTERN = /^([sf][1-4]|r)$/
 export const isResultPart = (value: unknown): value is string => typeof value === 'string' && RESULT_PART_PATTERN.test(value)
 export function resultPartPath(token: string, part: string): string {
   return resultPhotoPath(token).replace(/\.jpg$/, `-${part}.jpg`)

@@ -26,6 +26,17 @@ export function preloadFaceScan(): () => void {
   return () => stops.forEach((stop) => stop())
 }
 
+/**
+ * 미리 한 번 돌려 둔다 — preloadFaceScan 은 파일만 받아 두고, 엔진은 처음 잴 때 만들어져(2~4초) 첫 손님 결과지가 그만큼 늦었다(2026-12-23 흐름 시험).
+ * 빈 회색 그림이라 결과는 버린다
+ */
+export async function warmFaceScan(): Promise<void> {
+  const c = document.createElement('canvas'); c.width = c.height = 64
+  const g = c.getContext('2d')!; g.fillStyle = '#808080'; g.fillRect(0, 0, 64, 64)
+  try { (await loadVision('faces')).detect(c) } catch { /* 처음 잴 때 다시 */ }
+  try { (await loadVision('hair')).segment(c).close?.() } catch { /* 처음 잴 때 다시 */ }
+}
+
 function toCanvas(src: HTMLCanvasElement | HTMLImageElement, maxEdge = 1280): HTMLCanvasElement {
   const w = src instanceof HTMLImageElement ? src.naturalWidth : src.width
   const h = src instanceof HTMLImageElement ? src.naturalHeight : src.height

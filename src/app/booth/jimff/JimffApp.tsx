@@ -23,13 +23,13 @@ import { requestFreeIdolTicket } from '@/lib/booth/pass-policy'
 import { fallbackAward, seasonOn, SEASONS, type JimffAiModel, type JimffAward, type JimffSeason } from '@/lib/booth/jimff/awards'
 import { useOps } from './use-ops'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
-import { deskAdd, deskReserve } from '@/lib/booth/jimff/desk'
+import { deskAdd, deskMakingUrl, deskReserve } from '@/lib/booth/jimff/desk'
 import { countBoothStat, setStatsMode } from '@/lib/booth/stats'
 import { useScreenBackgrounds } from '@/lib/screen-backgrounds/use-screen-backgrounds'
 import { addTodayShot, effectiveFrame, FRAME_LABELS, JIMFF_MODE, poseAt, readJimffSettings, useJimffSettings, useTodayShots, writeJimffSettings, type JimffSettings } from '@/lib/booth/jimff/settings'
 import { useRemoteInput } from '@/lib/booth/jimff/remote'
 import { acceptTicket, BEAT_MS, LOST_MS, newerStage, newTicketId, openJimffLink, PROGRAM_INFO, RESERVE_IDLE_MS, ticketPeople, type JimffLink, type JimffProgram, type JimffTicket, type StageId, type StagePhase } from '@/lib/booth/jimff/link'
-import { preloadFaceScan } from '../programs/face-scan'
+import { preloadFaceScan, warmFaceScan } from '../programs/face-scan'
 import { logProgramShot, makeScreenQr, markProgramShot, savePart, savePhoto } from '../programs/save'
 import { makeStripQr } from '../programs/strip-print'
 import { BoothAdminDialog } from '../BoothAdminDialog'
@@ -38,7 +38,7 @@ import { readGuestFaces, readGuestSaju } from './jimff-guests'
 import { renderFacePhone, renderSajuPhone } from './jimff-phone'
 import { useStageCamera, type StageCamera } from './use-stage-camera'
 import { FlapBoard, FlapTile, LOGO_ROWS, RedFilm } from './Flap'
-import { bgTurn, faceCloseUp, findFaces, heldMs, holdBackground, keepFaces, pickGuests, preloadFaceKeep, readShotFaces } from './jimff-face'
+import { bgTurn, faceCloseUp, findFaces, heldMs, holdBackground, keepFaces, pickGuests, preloadFaceKeep, readShotFaces, warmFaceKeep } from './jimff-face'
 import { JimffOperator, type JimffJob } from './JimffOperator'
 import { cropFace, makeFaceReading, makeReadingPortrait, makeSajuReading, readFace, type FaceRead, type PillarCell, type ReadingPortrait, type ReadingResult } from './jimff-reading'
 import type { ChartGeometry } from '../programs/face-chart'
@@ -262,7 +262,8 @@ function reportAi(note: string, made: number, cuts: number) {
   void fetch('/api/photobooth/jimff/note', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note, made, cuts }) }).catch(() => undefined)
 }
 
-async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model: JimffAiModel, demo: boolean, want = 0): Promise<{ pics: HTMLCanvasElement[]; award: Award; made: number; error: string | null }> {
+export /** gate.sent: AI 요청을 보냈다(사주 · 관상 결과지를 그 뒤 바로 시작) · gate.readsAfter: 검사용 잘게 찾기는 이것(결과지) 뒤에 — 결과지가 먼저 나와 데스크 QR 이 빨리 뜨게(2026-12-23) */
+async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model: JimffAiModel, demo: boolean, want = 0, gate: { sent?: () => void; readsAfter?: Promise<unknown> } = {}): Promise<{ pics: HTMLCanvasElement[]; award: Award; made: number; error: string | null }> {
   const band = SEASONS[season].band
   try {
     // 찍은 얼굴은 AI 를 기다리는 동안 읽어 둔다
@@ -274,6 +275,8 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
       turn = read
       return read
     })
+    // 잘게 찾기(AI 사진이 오는 18초 뒤에야 쓴다)는 결과지를 다 그린 뒤 — 같은 얼굴 찾기를 나눠 쓰느라 결과지가 13초 늦었다(2026-12-23 흐름 시험). 최대 12초만 기다린다
+    if (gate.readsAfter) turn = turn.then(() => Promise.race([gate.readsAfter, activeWait(12_000)]))
     const reads = shots.map((shot) => {
       const read = turn.then(() => wait(60)).then(() => readShotFaces(shot)).catch(() => null)
       turn = read
@@ -287,6 +290,7 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
     // 얼굴이 안 보이는 컷(뒤돈 손님)도 AI 를 부른다 — 옷만 바꾸므로 사람 자리 · 머리카락 · 배경으로 확인할 수 있다(keepBody).
     //   전에는 「결과는 어차피 원본」이라 부르지 않았는데(4차 점검 A-6), 2026-12-23 100번 시험에서 뒤돈 손님 컷이 모두 평상복으로 나갔다
     const send = shots.map((_, i) => i)
+    gate.sent?.()
     let data: Dressed
     try {
       data = await requestDress(send.map((i) => shots[i]), season, model, demo, send.map((i) => closeUps[i]))
@@ -346,10 +350,13 @@ interface GuestSheets { saju: string[]; face: string[] }
 /** 결과지 올리기를 이만큼 기다린다 — 늦으면 그쪽 QR 은 빼고 인화(사진 QR 로) */
 const PARTS_WAIT_MS = 25_000
 /** 찍은 얼굴로 관상 · 생년월일로 사주 — 결과지를 그린다. 앞 팀 AI 요청이 먼저 나가게 잠깐 뒤에, 무대에서 찍는 동안은 멈추며 */
-async function makeGuestSheets(shots: HTMLCanvasElement[], hi: HTMLCanvasElement | null, ticket: JimffTicket | null, at: number): Promise<GuestSheets> {
+async function makeGuestSheets(shots: HTMLCanvasElement[], hi: HTMLCanvasElement | null, ticket: JimffTicket | null, at: number, start?: Promise<unknown>): Promise<GuestSheets> {
   try {
-    await activeWait(2500)
+    // AI 요청이 나가면 바로(보통 찍고 2~3초) — 못 들으면 2.5초 뒤
+    await Promise.race([start ?? activeWait(2500), activeWait(start ? 5000 : 2500)])
+    const t0 = performance.now()
     const faces = await readGuestFaces(shots, hi, ticketPeople(ticket))
+    const t1 = performance.now()
     const saju = readGuestSaju(ticket?.births)
     await loadJimffFonts()
     const jpeg = async (draw: () => HTMLCanvasElement) => {
@@ -362,7 +369,7 @@ async function makeGuestSheets(shots: HTMLCanvasElement[], hi: HTMLCanvasElement
     const out: GuestSheets = { saju: [], face: [] }
     for (const s of saju) out.saju.push(await jpeg(() => renderSajuPhone(s, at)))
     for (const f of faces) { out.face.push(await jpeg(() => renderFacePhone(f, at))); f.photo.width = f.photo.height = 0 }
-    console.log(`[jimff-guests] 사주 ${out.saju.length} · 관상 ${out.face.length}${ticketPeople(ticket) ? ` / ${ticketPeople(ticket)}명` : ''}`)
+    console.log(`[jimff-guests] 사주 ${out.saju.length} · 관상 ${out.face.length}${ticketPeople(ticket) ? ` / ${ticketPeople(ticket)}명` : ''} — 얼굴 ${Math.round(t1 - t0)}ms · 그리기 ${Math.round(performance.now() - t1)}ms`)
     return out
   } catch (cause) {
     console.error('[jimff-guests] 결과지 실패:', cause)
@@ -373,7 +380,23 @@ async function makeGuestSheets(shots: HTMLCanvasElement[], hi: HTMLCanvasElement
 }
 
 /** 결과지를 사진(group 토큰)에 덧붙여 올리고, 다 올라간 쪽만 QR 을 단다 */
-async function uploadSheets(sheets: GuestSheets, link: { ticket: string; token: string; url: string }): Promise<JimffQrPair> {
+/**
+ * 사주 · 관상 먼저(2026-12-23 사용자 「합성하는 동안 데스크 화면 QR 로 사주 · 관상을 먼저」) — 결과지가 되면(찍고 몇 초) 찍은 첫 컷과 같이 올려
+ * 휴대폰 주소(?v=b)를 받는다. 레드카펫 사진은 합성이 끝나면 같은 주소에 r 로 덧붙는다(그 전엔 휴대폰 페이지가 「만들고 있어요」).
+ * 결과지가 없거나 못 올리면 null — 예전 차례(합성 → 사진 → 결과지)
+ */
+async function uploadEarly(sheets: Promise<GuestSheets>, shot: HTMLCanvasElement, demo: boolean): Promise<{ link: Awaited<ReturnType<typeof uploadPhone>>; qrs: JimffQrPair; url: string } | null> {
+  const got = await sheets
+  if (!got.saju.length && !got.face.length) return null
+  await bgTurn()
+  const link = await withTimeout(uploadPhone(shrink(shot, 1200), demo), UPLOAD_WAIT_MS)
+  const qrs = await uploadSheets(got, link, 'b')
+  if (!qrs.right || qrs.right.label === '사진 받기') return null
+  console.log('[jimff-guests] 사주 · 관상 먼저 올림', link.url)
+  return { link, qrs, url: `${link.url}&v=b` }
+}
+
+async function uploadSheets(sheets: GuestSheets, link: { ticket: string; token: string; url: string }, view: 'a' | 'b' = 'a'): Promise<JimffQrPair> {
   const side = async (list: string[], kind: 's' | 'f') => {
     if (!list.length) return false
     const sent = await Promise.allSettled(list.map((jpeg, i) => withTimeout(savePart(link.ticket, jpeg, link.token, `${kind}${i + 1}`), PARTS_WAIT_MS)))
@@ -384,7 +407,7 @@ async function uploadSheets(sheets: GuestSheets, link: { ticket: string; token: 
   const [saju, face] = await Promise.all([side(sheets.saju, 's'), side(sheets.face, 'f')])
   // QR 하나(오른쪽 아래) — 사주 · 관상 · 레드카펫 사진이 한 페이지에(2026-12-22 사용자 「사주 풀이랑 관상 풀이가 한 개의 QR 로」). 풀이가 하나도 없으면 사진 받기
   const what = saju && face ? '사주 · 관상 풀이' : saju ? '사주 풀이' : face ? '관상 풀이' : null
-  return { pair: true, left: null, right: what ? { qr: makeStripQr(`${link.url}&v=a`), label: what } : { qr: makeStripQr(link.url), label: '사진 받기' } }
+  return { pair: true, left: null, right: what ? { qr: makeStripQr(`${link.url}&v=${view}`), label: what } : { qr: makeStripQr(link.url), label: '사진 받기' } }
 }
 
 /**
@@ -548,6 +571,13 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
   useEffect(() => wakeJimffSound(), [])
   // 얼굴 지키기 모델을 대기 화면에서 미리 받아 둔다
   useEffect(() => { if (settings.ai) preloadFaceKeep() }, [settings.ai])
+  // 켜고 10초 뒤(첫 손님 전) 얼굴 엔진을 한 번 돌려 둔다 — 첫 팀의 사주 · 관상 결과지 · 합성 검사가 엔진 만드는 몇 초를 기다리지 않게(2026-12-23)
+  const warmed = useRef(false)
+  useEffect(() => {
+    if (warmed.current || phase !== 'idle') return
+    const t = window.setTimeout(() => { warmed.current = true; void warmFaceScan().then(() => (settings.ai ? warmFaceKeep() : undefined)) }, 10_000)
+    return () => window.clearTimeout(t)
+  }, [phase, settings.ai])
   // 관상 · 사주의 얼굴 찾기 모델도
   const wantsFace = settings.programs.some((p) => p !== 'photo')
   // 레드카펫도 찍은 얼굴로 관상을 본다(2026-12-20) — 늘 미리 받아 둔다
@@ -760,9 +790,18 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     // 사주 · 관상 결과지는 AI 의상과 같이 뒤에서 그린다
     const hi = hiRef.current
     hiRef.current = null
-    const sheets = makeGuestSheets(shots, hi, lastRef.current, at)
+    let aiSent = (): void => undefined
+    const sentOnce = new Promise<void>((ok) => { aiSent = ok })
+    const sheets = makeGuestSheets(shots, hi, lastRef.current, at, run.ai ? sentOnce : undefined)
     /** 고른 인원 — 뒤에서 합성하는 사이 다음 팀 표로 바뀌지 않게 지금 잡아 둔다 */
     const want = ticketPeople(lastRef.current) ?? 0
+    // 사주 · 관상을 먼저 올리고 데스크 「AI 합성 중」 카드에 QR 로(합성은 그동안 아래에서)
+    const early = run.ai ? uploadEarly(sheets, shots[0], demo).catch((cause) => { console.warn('[jimff-guests] 먼저 올리기 실패 — 합성 뒤에 올려요:', cause); return null }) : null
+    if (early && leave && deskOn()) void early.then(async (e) => {
+      if (!e) return
+      // 번호 받기(deskReserve)가 아직이면 한 번 더
+      if (!(await deskMakingUrl(String(id), e.url))) { await wait(1500); await deskMakingUrl(String(id), e.url) }
+    })
     try {
     addTodayShot()
     if (!demo) countBoothStat('done')
@@ -774,7 +813,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
       const season = seasonOn(at, run.season)
       await loadJimffFonts()
       if (shown()) setDraft({ src: renderJimffPrint({ frame, shots, at, pair: true }).toDataURL('image/jpeg', 0.8), season })
-      const dressed = await dressShots(shots, season, run.aiModel, demo, want)
+      const dressed = await dressShots(shots, season, run.aiModel, demo, want, { sent: aiSent, readsAfter: sheets })
       pics = dressed.pics; award = dressed.award; aiNote = dressed.error
       if (aiNote) { console.warn('[jimff] AI 시상식:', aiNote); if (!demo) reportAi(aiNote, dressed.made, shots.length) }
       if (shown()) setAiMiss(missNote(dressed.made, shots.length))
@@ -788,21 +827,35 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     // 내려보낸 손님 것이 뒤에 끝났을 때 — 그새 다음 손님이 시작했으면 운영자 화면의 「마지막 손님」을 덮지 않는다
     if (latestJobRef.current === id) setJob(base)
     let link: Awaited<ReturnType<typeof uploadPhone>> | null = null
-    for (let attempt = 0; attempt < 2 && !link; attempt++) {
-      try { link = await withTimeout(uploadPhone(plain, demo), UPLOAD_WAIT_MS) } catch (cause) { console.error(`[jimff] 폰 저장 주소 실패(${attempt + 1}/2)${attempt ? ' — QR 없이 인화' : ' — 한 번 더'}:`, cause) }
+    let qrs: JimffQrPair | null = null
+    /** 휴대폰 주소(인화본 QR · 데스크 · 무대 결과 화면 QR) */
+    let phoneUrl: string | null = null
+    const first = early ? await early : null
+    if (first) {
+      // 사주 · 관상을 먼저 올렸다 — 합성본을 같은 주소에 r 로 덧붙인다(두 번까지). 끝내 못 붙이면 휴대폰 페이지가 5분 뒤 찍은 사진을 보인다
+      link = first.link; qrs = first.qrs; phoneUrl = first.url
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try { await withTimeout(savePart(first.link.ticket, plain, first.link.token, 'r'), PARTS_WAIT_MS); break } catch (cause) { console.error(`[jimff] 레드카펫 사진 덧붙이기 실패(${attempt + 1}/2):`, cause) }
+      }
+    } else {
+      for (let attempt = 0; attempt < 2 && !link; attempt++) {
+        try { link = await withTimeout(uploadPhone(plain, demo), UPLOAD_WAIT_MS) } catch (cause) { console.error(`[jimff] 폰 저장 주소 실패(${attempt + 1}/2)${attempt ? ' — QR 없이 인화' : ' — 한 번 더'}:`, cause) }
+      }
+      // 사주 · 관상 결과지를 사진에 덧붙여 올리고 QR 하나(사주 · 관상 · 사진 한 페이지) — 결과지를 못 올리면 사진 받기
+      qrs = link ? await uploadSheets(await sheets, link) : null
+      phoneUrl = link?.url ?? null
     }
-    // 사주 · 관상 결과지를 사진에 덧붙여 올리고 QR 하나(사주 · 관상 · 사진 한 페이지) — 결과지를 못 올리면 사진 받기
-    const qrs = link ? await uploadSheets(await sheets, link) : null
     if (leave) await bgTurn()
     const sheet = link && qrs ? renderJimffPrint({ frame, shots: pics, at, award }, qrs).toDataURL('image/jpeg', 0.93) : plain
-    setJob((j) => (j?.id === id ? { ...j, sheet, preview: sheet, qr: link?.qr ?? null, url: link?.url ?? null, shotId: link?.shotId ?? null, print: 'sending', error: link ? aiNote : '폰 저장 주소를 받지 못해 QR 없이 인화해요.' } : j))
+    const screenQr = first ? await makeScreenQr(first.url).catch(() => link?.qr ?? null) : link?.qr ?? null
+    setJob((j) => (j?.id === id ? { ...j, sheet, preview: sheet, qr: screenQr, url: phoneUrl, shotId: link?.shotId ?? null, print: 'sending', error: link ? aiNote : '폰 저장 주소를 받지 못해 QR 없이 인화해요.' } : j))
     try {
-      const done = await deliver({ id, program: 'photo', label, image: sheet, url: link?.url ?? null }, run.copies, run, (no) => setDeskNo({ id, no }))
+      const done = await deliver({ id, program: 'photo', label, image: sheet, url: phoneUrl }, run.copies, run, (no) => setDeskNo({ id, no }))
       if (link?.shotId && done !== 'preview') markProgramShot(link.shotId, { printed: true })
       setJob((j) => (j?.id === id ? { ...j, print: done } : j))
       // 이 부스에서 뽑았어도 데스크 갤러리에는 꼭 넣는다 — 다음 팀이 먼저 끝나 이 job 이 화면에서 밀려나면 넣는 effect 가 안 돌아,
       // 「촬영 끝」에 띄운 번호가 데스크에 없었다(5차 다시 점검)
-      if (done !== 'desk' && deskOn()) void sendDesk({ id, program: 'photo', label, image: sheet, url: link?.url ?? null })
+      if (done !== 'desk' && deskOn()) void sendDesk({ id, program: 'photo', label, image: sheet, url: phoneUrl })
     } catch (cause) {
       setJob((j) => (j?.id === id ? { ...j, print: 'failed', error: cause instanceof Error ? cause.message : '인화하지 못했어요.' } : j))
     }

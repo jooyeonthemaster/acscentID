@@ -77,8 +77,40 @@ function FaceJump({ src, anchor, no }: { src: string; anchor: string; no: number
   )
 }
 
+/**
+ * 레드카펫 사진이 아직 합성 중(?v=b) — 4초마다 확인해 생기면 보인다. until 이 지나도 없으면 fallback(찍은 사진)
+ * 손님은 데스크 「AI 합성 중」 카드의 QR 로 들어와 사주 · 관상을 먼저 보고, 사진은 이 자리에 저절로 나온다(2026-12-23 사용자)
+ */
+function WaitPhoto({ item, until, fallback }: { item: Item; until: number; fallback: Item }) {
+  const [state, setState] = useState<'wait' | 'ready' | 'late'>('wait')
+  useEffect(() => {
+    let stop = false, timer = 0
+    const look = async () => {
+      const ok = await fetch(`${item.src}&t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.ok, () => false)
+      if (stop) return
+      if (ok) { setState('ready'); return }
+      if (Date.now() > until) { setState('late'); return }
+      timer = window.setTimeout(look, 4000)
+    }
+    void look()
+    return () => { stop = true; window.clearTimeout(timer) }
+  }, [item.src, until])
+  if (state === 'ready') return <Saveable item={item} tall={false} />
+  if (state === 'late') return <Saveable item={fallback} tall={false} />
+  return (
+    <section id={item.anchor} className="w-full max-w-md scroll-mt-6">
+      <h2 className="mb-3 text-left text-lg font-bold text-[#efc163] break-keep">{item.label}</h2>
+      <div className="aspect-[2/3] w-full rounded-2xl border-2 border-dashed border-[#efc163]/50 bg-black/20 flex flex-col items-center justify-center gap-4 px-6">
+        <Loader2 className="w-12 h-12 animate-spin text-[#efc163]" />
+        <p className="text-2xl font-bold text-[#f8efdd] break-keep">레드카펫 사진을<br />만들고 있어요</p>
+        <p className="text-lg text-white/80 break-keep">다 되면 여기에 저절로 나와요</p>
+      </div>
+    </section>
+  )
+}
+
 /** sub: 제목 아래 한 줄(없으면 「n명의 풀이가 차례로」) · jumps: 바로가기(사주 · 관상 · 사진 — 결과지가 길어서) */
-export default function ReportList({ title, items, photo, sub, jumps, faces }: { title: string; items: Item[]; photo: Item; sub?: string; jumps?: { id: string; label: string }[]; faces?: { src: string; anchor: string }[] }) {
+export default function ReportList({ title, items, photo, photoWait, sub, jumps, faces }: { title: string; items: Item[]; photo: Item; photoWait?: { until: number; fallback: Item }; sub?: string; jumps?: { id: string; label: string }[]; faces?: { src: string; anchor: string }[] }) {
   return (
     <div lang="ko" className="min-h-svh bg-[#3a0509] text-white flex flex-col items-center gap-10 px-3 pt-8 pb-12 text-center"
       style={{ backgroundImage: "url('/assets/booth-programs/jimff/redfilm/grain.png'), radial-gradient(circle at 50% 30%, #a3141f 0%, #6a0a14 55%, #3a0509 100%)" }}>
@@ -100,7 +132,7 @@ export default function ReportList({ title, items, photo, sub, jumps, faces }: {
       {items.length ? items.map((item) => <Saveable key={item.src} item={item} tall />) : (
         <p className="max-w-sm text-white/80 break-keep">풀이를 아직 올리는 중이에요. 잠시 뒤 이 페이지를 새로고침해 주세요.</p>
       )}
-      <Saveable item={photo} tall={false} />
+      {photoWait ? <WaitPhoto item={photo} until={photoWait.until} fallback={photoWait.fallback} /> : <Saveable item={photo} tall={false} />}
       {/* 보관 안내 줄은 없앰(2026-12-22 사용자 「휴대폰도 없애」) */}
     </div>
   )

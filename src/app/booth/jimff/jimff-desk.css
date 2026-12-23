@@ -275,3 +275,20 @@
 .jd-making-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(239, 193, 99, 0.15); }
 .jd-making-bar::after { content: ''; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--p, 0)); background: var(--jc-gold); transition: transform 3s linear; }
 @media (prefers-reduced-motion: reduce) { .jd-spin { animation-duration: 3s; } }
+/* 합성 중 카드의 사주 · 관상 QR(2026-12-23) — 카드 칸을 QR 이 거의 채우고, 합성 중 표시는 아래 한 줄로 */
+.jd-making[data-qr] { cursor: pointer; border-style: solid; border-color: var(--jc-gold); }
+.jd-making[data-qr] .jd-thumb { height: auto; padding: 10px 8px 34px; gap: 6px; justify-content: flex-start; }
+/* 한 화면 데스크는 사진 작은 그림을 흐리게 한다(위) — QR 은 흐리면 못 찍으니 빼고 */
+.jd-staff[data-solo] .jd-thumb img.jd-making-qr { filter: none; }
+.jd-making-qr { width: 100%; max-width: 190px; aspect-ratio: 1; border-radius: 8px; background: #fff; padding: 6px; }
+.jd-making-qr-note { font-size: 19px; font-weight: 700; color: var(--jc-gold); white-space: nowrap; }
+.jd-making[data-qr] .jd-making-text { font-size: 18px; display: flex; align-items: center; gap: 8px; color: var(--jc-mute); }
+.jd-making[data-qr] .jd-making-time { font-size: 20px; }
+.jd-making:not([data-qr]) .jd-spin--sm { display: none; }
+.jd-spin--sm { width: 18px; height: 18px; border-width: 3px; }
+.jd-big--making { justify-content: center; }
+.jd-big-making-qr { padding: 24px; border-radius: 24px; background: #fff; box-shadow: 0 0 0 4px var(--jc-gold), 0 30px 60px rgba(0, 0, 0, 0.6); }
+.jd-big-making-qr img { display: block; width: min(62vh, 640px); height: min(62vh, 640px); }
+.jd-big-making-title { margin: 0; font-size: 44px; font-weight: 800; color: var(--jc-gold); }
+.jd-big-making-note { margin: 0; font-size: 28px; line-height: 1.6; color: var(--jc-ink, #f8efdd); }
+.jd-big-making-note b { color: var(--jc-gold); font-variant-numeric: tabular-nums; }

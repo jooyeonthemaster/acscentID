@@ -152,6 +152,13 @@ export async function bgTurn(): Promise<void> {
 
 /** 촬영 중에 미리 — 첫 손님이 기다리지 않게 */
 export function preloadFaceKeep(): void { preloadFaceDetect(); void getSface() }
+/** 얼굴 찾기 · 사람 자리 엔진을 빈 그림으로 한 번 돌려 둔다(첫 손님이 엔진 만드는 몇 초를 기다리지 않게) */
+export async function warmFaceKeep(): Promise<void> {
+  const c = document.createElement('canvas'); c.width = c.height = 64
+  const g = c.getContext('2d')!; g.fillStyle = '#808080'; g.fillRect(0, 0, 64, 64)
+  try { await faceLandmarks(c) } catch { /* 처음 찾을 때 다시 */ }
+  try { (await getSegmenter()).segment(c).close?.() } catch { /* 처음 잴 때 다시 */ }
+}
 
 const faceW = (f: P[]) => Math.hypot(f[234].x - f[454].x, f[234].y - f[454].y)
 
@@ -165,7 +172,16 @@ function copy(src: HTMLCanvasElement): HTMLCanvasElement {
  * 얼굴 찾기(왼쪽부터) — 공용 얼굴 찾기(조각으로 나눠 본다)로 찾고, 얼굴마다 둘레를 확대해 특징점을 다시 잡는다(전신 사진은 얼굴이 작아 가끔 눌려 잡힌다).
  * 확대해서 새로 나타난 얼굴은 쓰지 않는다 — 포토월의 필름 릴 무늬가 얼굴로 잡혔다(2026-12-13 시험)
  */
+/** 잘게 찾기(fine) 결과는 같은 캔버스면 한 번만 — 사주 · 관상 결과지(guestsIn)와 합성 검사(readShotFaces)가 같은 컷을 두 번 찾았다(2026-12-23) */
+const fineDone = new WeakMap<HTMLCanvasElement, Promise<P[][]>>()
 export async function findFaces(src: HTMLCanvasElement, expect = 0, fine = false): Promise<P[][]> {
+  if (!fine) return findFacesNow(src, expect, false)
+  let job = fineDone.get(src)
+  if (!job) { job = findFacesNow(src, 0, true); fineDone.set(src, job); job.catch(() => fineDone.delete(src)) }
+  return (await job).map((f) => [...f])
+}
+
+async function findFacesNow(src: HTMLCanvasElement, expect: number, fine: boolean): Promise<P[][]> {
   await bgTurn()
   let rough = await faceLandmarks(src)
   // 전신 레드카펫 사진은 얼굴이 작아(높이 5~7%) 공용 찾기가 놓친다(2026-12-20 실측: 1명 사진에서 0명) — 모자라면 잘게 나눠 다시 본다.
