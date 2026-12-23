@@ -15,7 +15,8 @@ export const dynamic = 'force-dynamic'
  */
 export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as { note?: unknown; made?: unknown; cuts?: unknown; kind?: unknown; token?: unknown; ms?: unknown } | null
-  const note = typeof body?.note === 'string' ? body.note.replace(/[\r\n]+/g, ' ').slice(0, 400) : ''
+  // 시간 기록은 컷마다 한 줄이 붙어 길다(2026-12-23) — 1500자까지
+  const note = typeof body?.note === 'string' ? body.note.replace(/[\r\n]+/g, ' ').slice(0, body?.kind === 'time' ? 1500 : 400) : ''
   if (!note) return NextResponse.json({ ok: false }, { status: 400 })
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : '?')
   const ua = (request.headers.get('user-agent') ?? '').match(/ACSCENTWOWBooth\/[\d.]+/)?.[0] ?? 'browser'

@@ -22,6 +22,8 @@ export interface JimffTimes {
   /** AI 옷을 입힌 컷 · 다시 만든 컷 */
   made: number
   again: number
+  /** 컷마다 한 줄 — 「2컷 느림 31.2s · 얼굴 픽셀 0.86 0.97 · strays 14.1 find 9.8 embed 3.0」(2026-12-23 빠른 길 원인 찾기) */
+  detail?: string[]
 }
 
 export const jimffTimesPath = (token: string) => `jimff/times/${token}.json`
@@ -40,6 +42,7 @@ export function cleanJimffTimes(raw: unknown): JimffTimes | null {
     total, qr: ms(v.qr), sent: ms(v.sent), ai: ms(v.ai), check: ms(v.check), dressed: ms(v.dressed),
     render: ms(v.render) ?? 0, upload: ms(v.upload) ?? 0,
     people: n(v.people), cuts: n(v.cuts), made: n(v.made), again: n(v.again),
+    detail: Array.isArray(v.detail) ? v.detail.filter((x): x is string => typeof x === 'string').slice(0, 12).map((x) => x.replace(/[\r\n]+/g, ' ').slice(0, 200)) : [],
   }
 }
 

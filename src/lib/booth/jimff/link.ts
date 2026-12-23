@@ -11,7 +11,7 @@ export type JimffProgram = (typeof JIMFF_PROGRAMS)[number]
 
 /** 화면에 보이는 이름 — flap 은 전광판 네 글자 */
 export const PROGRAM_INFO: Record<JimffProgram, { name: string; flap: string; desc: string; note: string }> = {
-  photo: { name: '레드카펫 사진', flap: 'STAR', desc: '네 컷을 찍으면 레드카펫 의상을 입혀 뽑아 드리고, 찍은 얼굴로 관상 · 생년월일로 사주를 풀어 QR 로 보내 드려요', note: '1~4명 · 약 2분' },
+  photo: { name: '레드카펫 사진', flap: 'STAR', desc: '사진을 찍으면 레드카펫 의상을 입혀 뽑아 드리고, 찍은 얼굴로 관상 · 생년월일로 사주를 풀어 QR 로 보내 드려요', note: '1~4명 · 약 2분' },
   saju: { name: '사주', flap: 'SAJU', desc: '생년월일로 2027 정미년을 풀어 접는 카드로 뽑아 드려요', note: '한 분 · 약 1분' },
   face: { name: '관상', flap: 'FACE', desc: '얼굴을 재어 옛 관상서대로 풀고 감정서로 뽑아 드려요', note: '한 분 · 약 1분' },
 }

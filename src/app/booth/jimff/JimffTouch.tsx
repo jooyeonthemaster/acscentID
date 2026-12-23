@@ -218,7 +218,7 @@ export function JimffTouch({ demo }: { demo: boolean }) {
           <FlapBoard rows={tall ? ['JIMFFLEX', 'AI PHOTOBOOTH'] : ['JIMFFLEX AI PHOTOBOOTH']} tile={tall ? 118 : 92} spin={5} red={tall ? TITLE_GOLD_TALL : TITLE_GOLD} label="JIMFFLEX AI PHOTOBOOTH" />
           <p className="rf-latin">Jecheon International Music &amp; Film Festival</p>
           <h1>{merged ? '몇 명이 찍을까요?' : '무엇을 해 볼까요?'}</h1>
-          <p data-refused={refused || undefined}>{refused ? '지금은 그 프로그램을 할 수 없어요 · 다시 골라 주세요' : merged ? '레드카펫 네 컷 + 얼굴로 보는 관상 · 생년월일로 보는 사주' : '하나를 고르고 무대로 올라가세요'}</p>
+          <p data-refused={refused || undefined}>{refused ? '지금은 그 프로그램을 할 수 없어요 · 다시 골라 주세요' : merged ? '레드카펫 사진 + 얼굴로 보는 관상 · 생년월일로 보는 사주' : '하나를 고르고 무대로 올라가세요'}</p>
         </header>
         {merged ? (
           <ul className="jt-cards" data-count={2}>

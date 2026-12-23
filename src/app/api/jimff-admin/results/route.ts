@@ -93,7 +93,7 @@ export async function GET(request: NextRequest) {
       thumb: urls[i]?.signedUrl ?? null,
       // 손님 QR 과 같은 화면 — 합성본이 있으면 ?v=b, 결과지만 있으면 ?v=a, 아니면 사진만
       page: `${resultPhotoPagePath(t.token)}?plain=1${t.photo ? '&v=b' : t.saju + t.face ? '&v=a' : ''}`,
-      time: tm && typeof tm.total === 'number' ? { total: tm.total, qr: tm.qr ?? null, made: tm.made ?? 0, cuts: tm.cuts ?? 0 } : null,
+      time: tm && typeof tm.total === 'number' ? { total: tm.total, qr: tm.qr ?? null, made: tm.made ?? 0, cuts: tm.cuts ?? 0, detail: Array.isArray(tm.detail) ? tm.detail : [] } : null,
     }
   })
 

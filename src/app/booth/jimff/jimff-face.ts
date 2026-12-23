@@ -38,6 +38,8 @@ export interface FaceCheck {
   ms?: Record<string, number>
   /** 빠른 길로 통과(무거운 검사를 건너뜀) */
   fast?: boolean
+  /** 빠른 길을 못 탄 까닭(옷만 바꾼 컷) — 현장 기록용(2026-12-23 「빠른 길 2/4컷」 원인 찾기) */
+  slow?: string
 }
 
 /**
@@ -141,6 +143,10 @@ export const BODY_BG = 8
 export /** 빠른 길(얼굴이 다 픽셀로 같으면 사람 자리만 보고 통과) — 2026-12-23 100번 시험 통과 100/100 · 망친 사진 실제 통과 0, 사용자 「빠른 길 이제 키자」로 켬 */
 const FAST_PATH = true
 const BODY_EXTRA = 0.15
+/** 빠른 길 기준 — 2026-12-23 현장 손님 사진 8팀: 원래 검사로는 모두 같은 사람(0.97~0.99)인데 얼굴 픽셀 0.87 · 0.90 · 사람 자리 0.83 으로
+ *  빠른 길을 못 탔다(현장 1명 팀 얼굴 확인 34초 · 빠른 길 0/4). 빠른 길은 찍은 얼굴을 그대로 덮으므로 얼굴은 손님 것 — 기준만 조금 푼다 */
+const FAST_PIX = 0.85
+const FAST_COVER = 0.8
 /** 찍은 사진의 얼굴 · 특징값 — AI 를 기다리는 동안 미리 읽어 둔다 */
 /** marks: null 이면 아직 안 셌다 — keepFaces 가 원래 검사로 갈 때만 센다(빠른 길은 쓰지 않는다, 2026-12-23) */
 export interface ShotFaces { faces: P[][]; marks: Float32Array[] | null }
@@ -425,21 +431,25 @@ async function shotMarks(shot: HTMLCanvasElement, faces: P[][]): Promise<Float32
 /** want: 터치에서 고른 인원(0 = 모름) — AI 사진의 손님 얼굴이 이보다 적으면(찍은 사진에서 찾은 수까지만 따진다) 손님을 지운 것으로 본다(5차 점검 A-10) */
 /** outfit: 옷만 바꾼 컷(레드카펫) — 같은 자리 얼굴은 픽셀로 견주고, 얼굴이 안 보이는 컷은 사람 자리로 확인한다(사주 · 관상 초상은 새로 그린 그림이라 쓰지 않는다) */
 export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement, read: Promise<ShotFaces | null> = readShotFaces(shot), want = 0, outfit = false): Promise<FaceCheck> {
-  const no = (why: string, again: boolean): FaceCheck => ({ ok: false, image: made, why, again, faces: [] })
+  const ms: Record<string, number> = {}
+  let tick = performance.now()
+  const lap = (k: string) => { const n = performance.now(); ms[k] = Math.round(n - tick); tick = n }
+  let slow = ''
+  const no = (why: string, again: boolean): FaceCheck => ({ ok: false, image: made, why, again, faces: [], ms, slow })
   try {
     const [model, orig] = await Promise.all([getSface(), read])
     if (!model || !orig) return no('얼굴 확인 모델을 불러오지 못함', false)
     const fo = orig.faces
     if (!fo.length) {
       if (!outfit) return no('찍은 사진에서 얼굴을 못 찾음', false)
+      slow = '얼굴 없는 컷(몸만 확인)'
       const body = await keepBody(shot, made)
+      lap('body')
       console.log('[jimff-face] 얼굴 없는 컷 — 사람 자리', body.ok ? '통과' : body.why, `몸 ${body.cover} · 머리 ${body.hair} · 배경 ${body.bg} · 바깥 ${body.extra}`)
-      return body.ok ? { ok: true, image: made, why: '', again: true, faces: [] } : no(body.why, body.why !== '찍은 사진에 사람이 없음')
+      return body.ok ? { ok: true, image: made, why: '', again: true, faces: [], ms, slow } : no(body.why, body.why !== '찍은 사진에 사람이 없음')
     }
     // 같은 자리 얼굴이 픽셀 그대로인 손님 — AI 사진에서 다시 못 찾아도 그 자리 얼굴로 짝짓는다
-    const ms: Record<string, number> = {}
-    let tick = performance.now()
-    const lap = (k: string) => { const n = performance.now(); ms[k] = Math.round(n - tick); tick = n }
+    tick = performance.now()
     const at = outfit ? fo.map((f) => samePixelsAt(shot, made, f)) : fo.map(() => ({ score: 0, dx: 0, dy: 0 }))
     const pix = at.map((a) => a.score)
     lap('pix')
@@ -447,10 +457,14 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
     const notFace = (f: P[]) => outfit && eyeDark(shot, f) >= 0.9
     // 빠른 길(2026-12-23 사용자 「여럿일 때 더 빠르게」) — 손님 얼굴이 모두 픽셀 그대로이고 사람 자리 · 머리카락 · 배경도 그대로면,
     //   AI 사진에서 얼굴 다시 찾기 · 특징값 · 배경 사람 찾기(컷마다 1.8~3.5초)를 건너뛴다. 하나라도 애매하면 아래 원래 검사로
-    if (FAST_PATH && outfit && fo.some((f) => !notFace(f)) && fo.every((f, o) => notFace(f) || pix[o] >= PIX_SAME)) {
+    const real = fo.map((f, o) => ({ o, fake: notFace(f) })).filter((x) => !x.fake)
+    const pixNote = `얼굴 픽셀 ${fo.map((f, o) => (notFace(f) ? '가짜' : pix[o].toFixed(2))).join(' ')}`
+    if (outfit && FAST_PATH) slow = !real.length ? `진짜 얼굴 없음(${pixNote})` : real.some((x) => pix[x.o] < FAST_PIX) ? pixNote : ''
+    if (FAST_PATH && outfit && fo.some((f) => !notFace(f)) && fo.every((f, o) => notFace(f) || pix[o] >= FAST_PIX)) {
       const body = await keepBody(shot, made)
       lap('body')
-      if (body.ok && body.extra <= BODY_EXTRA) {
+      const bodyOk = body.why !== '찍은 사진에 사람이 없음' && body.cover >= FAST_COVER && body.hair >= BODY_HAIR && body.bg <= BODY_BG && body.extra <= BODY_EXTRA
+      if (bodyOk) {
         let image = copy(made)
         const faces: FaceCheck['faces'] = []
         for (const [o, f] of fo.entries()) {
@@ -466,6 +480,7 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
         console.log('[jimff-face] 빠른 길 통과', `몸 ${body.cover} · 머리 ${body.hair} · 배경 ${body.bg} · 바깥 ${body.extra}`)
         return { ok: true, image, why: '', again: true, faces, ms, fast: true }
       }
+      slow = `몸 확인 ${body.cover < FAST_COVER ? `손님이 빠짐(몸 ${Math.round(body.cover * 100)}%)` : body.why || '바깥이 넓음'}(몸 ${body.cover} · 머리 ${body.hair} · 배경 ${body.bg} · 바깥 ${body.extra})`
       console.log('[jimff-face] 빠른 길 못 감 — 원래 검사', body.why || `바깥 ${body.extra}`)
     }
     const eo = orig.marks ?? await shotMarks(shot, fo)
@@ -559,7 +574,7 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
     lap('paste')
     // 손님 얼굴이 아닌 것(눈/볼 0.9 이상)은 남과 짝지어져도 세지 않는다(t062 다시 검사: 겹친 볼이 「다른 얼굴」 0.45)
     const bad = faces.filter((f) => !f.fake && (f.pix ?? 0) < PIX_SAME && (f.before < SAME_BEFORE || f.after < FACE_OK)).length
-    return { ok: !bad, image, why: bad ? `원본과 다른 얼굴 ${bad}명` : '', again: true, faces, ms }
+    return { ok: !bad, image, why: bad ? `원본과 다른 얼굴 ${bad}명` : '', again: true, faces, ms, slow }
   } catch (cause) {
     console.warn('[jimff-face] 얼굴 확인 실패:', cause)
     return no('얼굴 확인 중 오류', false)

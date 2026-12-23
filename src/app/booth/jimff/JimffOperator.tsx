@@ -263,7 +263,7 @@ function Settings({ settings: s, learnState, onLearn }: { settings: JimffSetting
     <section className="jc-op-set">
       <div className="jc-op-col">
         <H icon={Timer}>촬영</H>
-        <div className="jc-row"><span>컷 수</span><Seg value={s.cuts} options={[[1, '1'], [2, '2'], [3, '3'], [4, '4']]} onChange={(v) => writeJimffSettings((p) => withCuts(p, v))} /></div>
+        <div className="jc-row"><span>컷 수</span><Seg value={s.cuts} options={[[1, '1'], [2, '2'], [4, '4']]} onChange={(v) => writeJimffSettings((p) => withCuts(p, v))} /></div>
         <div className="jc-row"><span>첫 컷 전</span><Stepper value={s.firstSec} min={JIMFF_LIMITS.firstSec[0]} max={JIMFF_LIMITS.firstSec[1]} unit="초" onChange={(v) => set({ firstSec: v })} /></div>
         <div className="jc-row"><span>컷 사이</span><Stepper value={s.gapSec} min={JIMFF_LIMITS.gapSec[0]} max={JIMFF_LIMITS.gapSec[1]} unit="초" onChange={(v) => set({ gapSec: v })} /></div>
         <div className="jc-row"><span>찍은 사진 확인<small>0초면 바로 합성으로</small></span><Stepper value={s.reviewSec} min={JIMFF_LIMITS.reviewSec[0]} max={JIMFF_LIMITS.reviewSec[1]} unit="초" onChange={(v) => set({ reviewSec: v })} /></div>

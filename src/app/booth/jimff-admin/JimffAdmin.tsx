@@ -280,6 +280,7 @@ function StageSettings({ s, on, ask }: { s: OpsStatus; on: boolean; ask: (cmd: O
     <details className="ja-set">
       <summary>무대 설정 바꾸기{n > 0 && <em>{n}개 고침</em>}</summary>
       <div className="ja-grid">
+        <label>촬영 컷 수<select value={String(v('cuts') ?? 4)} onChange={(e) => set('cuts', Number(e.target.value))}><option value="1">1컷(한 장 크게 · 가장 빠름)</option><option value="2">2컷</option><option value="4">4컷(2×2)</option></select></label>
         <label>AI 레드카펫 사진<select value={String(v('ai'))} onChange={(e) => set('ai', e.target.value === 'true')}><option value="true">켜기</option><option value="false">끄기(찍은 사진 그대로)</option></select></label>
         <label>AI 화질<select value={String(v('aiModel'))} onChange={(e) => set('aiModel', e.target.value)}><option value="best">고급(GPT Image · 느림)</option><option value="mid">중간(기본)</option><option value="fast">빠름</option></select></label>
         <label>시즌<select value={String(v('season'))} onChange={(e) => set('season', e.target.value)}><option value="auto">날짜 따라(12/31까지 겨울)</option><option value="xmas">겨울 시상식</option><option value="newyear">신년 시상식</option></select></label>
@@ -399,7 +400,7 @@ interface DayResults {
   summary: { teams: number; people: number; solo: number; group: number; sheets: number }
   items: {
     token: string; at: number; people: number; saju: number; face: number; thumb: string | null; page: string
-    time: { total: number; qr: number | null; made: number; cuts: number } | null
+    time: { total: number; qr: number | null; made: number; cuts: number; detail?: string[] } | null
   }[]
   next: number | null
 }
@@ -532,7 +533,7 @@ function Results({ onOut }: { onOut: () => void }) {
                     {r.thumb ? <img src={r.thumb} alt="" loading="lazy" /> : <div className="ja-noimg">사진 없음</div>}
                     <span>{clockOf(r.at)} · {r.people}명{r.saju + r.face ? ` · 결과지 ${r.saju + r.face}` : ''}</span>
                     {r.time && (
-                      <span className="ja-shot-time" data-slow={r.time.total > 90_000 ? '' : undefined}>
+                      <span className="ja-shot-time" data-slow={r.time.total > 90_000 ? '' : undefined} title={r.time.detail?.length ? r.time.detail.join('\n') : undefined}>
                         사진까지 {formatSeconds(r.time.total)}{r.time.qr ? ` · QR ${formatSeconds(r.time.qr)}` : ''}
                         {r.time.cuts > r.time.made ? <em> · {r.time.made ? `합성 실패 ${r.time.cuts - r.time.made}컷(다른 컷으로 채움)` : `합성 실패 · 원본 ${r.time.cuts}컷`}</em> : null}
                       </span>

@@ -27,7 +27,7 @@ import { deskAdd, deskMakingUrl, deskReserve } from '@/lib/booth/jimff/desk'
 import type { JimffTimes } from '@/lib/booth/jimff/times'
 import { countBoothStat, setStatsMode } from '@/lib/booth/stats'
 import { useScreenBackgrounds } from '@/lib/screen-backgrounds/use-screen-backgrounds'
-import { addTodayShot, effectiveFrame, FRAME_LABELS, JIMFF_MODE, poseAt, readJimffSettings, useJimffSettings, useTodayShots, writeJimffSettings, type JimffSettings } from '@/lib/booth/jimff/settings'
+import { addTodayShot, effectiveFrame, FRAME_LABELS, JIMFF_MODE, poseAt, readJimffSettings, useJimffSettings, useTodayShots, withCuts, writeJimffSettings, type JimffSettings } from '@/lib/booth/jimff/settings'
 import { useRemoteInput } from '@/lib/booth/jimff/remote'
 import { acceptTicket, BEAT_MS, LOST_MS, newerStage, newTicketId, openJimffLink, PROGRAM_INFO, RESERVE_IDLE_MS, ticketPeople, type JimffLink, type JimffProgram, type JimffTicket, type StageId, type StagePhase } from '@/lib/booth/jimff/link'
 import { preloadFaceScan, warmFaceScan } from '../programs/face-scan'
@@ -260,7 +260,7 @@ async function activeWait(ms: number): Promise<void> {
 }
 
 /** 합성 단계별 걸린 시간(ms) — sent: 찍고 AI 를 보내기까지 · ai: AI 응답(다시 만들기 포함) · check: 얼굴 확인 합 · fast: 빠른 길로 통과한 컷 · again: 다시 만든 컷 */
-interface DressTimes { sent: number; ai: number; check: number; fast: number; again: number }
+interface DressTimes { sent: number; ai: number; check: number; fast: number; again: number; cuts: string[] }
 
 /** 손님 한 팀의 단계별 시간을 서버 기록에(2026-12-23 사용자 「최종 결과물이 나오기까지 얼마나 걸렸는지 기록」) — 사진 · 개인 정보 없이 숫자만 */
 function reportTimes(token: string, ms: JimffTimes, note: string) {
@@ -301,7 +301,7 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
     //   전에는 「결과는 어차피 원본」이라 부르지 않았는데(4차 점검 A-6), 2026-12-23 100번 시험에서 뒤돈 손님 컷이 모두 평상복으로 나갔다
     const send = shots.map((_, i) => i)
     gate.sent?.()
-    const tm: DressTimes = { sent: performance.now() - started, ai: 0, check: 0, fast: 0, again: 0 }
+    const tm: DressTimes = { sent: performance.now() - started, ai: 0, check: 0, fast: 0, again: 0, cuts: [] }
     const aiFrom = performance.now()
     let data: Dressed
     try {
@@ -329,8 +329,12 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
         await bgTurn()
         const c0 = performance.now()
         const kept = await keepFaces(shots[i], pic, reads[i], want, true)
-        tm.check += performance.now() - c0
+        const took = performance.now() - c0
+        tm.check += took
         if (kept.fast) tm.fast++
+        // 컷마다 한 줄 — 빠른 길인지, 못 탔으면 까닭, 오래 걸린 단계 셋(현장 PC 기록, 2026-12-23 「빠른 길 2/4컷」 원인 찾기)
+        const top = Object.entries(kept.ms ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${(v / 1000).toFixed(1)}`).join(' ')
+        tm.cuts.push(`${i + 1}컷${tm.cuts.some((c) => c.startsWith(`${i + 1}컷`)) ? '(다시)' : ''} ${kept.fast ? '빠름' : '느림'} ${(took / 1000).toFixed(1)}s${kept.slow ? ` · ${kept.slow}` : ''}${top ? ` · ${top}` : ''}${kept.ok ? '' : ` · 실패 ${kept.why}`}`.slice(0, 200))
         console.log(`[jimff-face] ${i + 1}컷`, kept.ok ? '통과' : kept.why, kept.faces.map((f) => `${f.before.toFixed(2)}→${f.after.toFixed(2)}`).join(' '))
         if (kept.ok) { pics[i] = kept.image; notes.delete(i) }
         else { notes.set(i, `${i + 1}컷 ${kept.why}`); if (kept.again) again.push(i) }
@@ -352,6 +356,7 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
       missAt.forEach((i, k) => { pics[i] = pics[okAt[(from + k) % real]] })
     }
     const made = real ? shots.length : 0
+    console.log('[jimff] 컷 기록', tm.cuts.join(' | '))
     const award = data.award?.title ? { title: data.award.title, review: data.award.review, band, ai: data.awardAi === true } : { ...fallbackAward(), band, ai: false }
     const why = notes.size ? ` (${[...notes.values()].join(', ')})` : ''
     const error = !missAt.length ? null : real ? `${missAt.length}컷은 합성된 다른 컷으로 채웠어요${why}.` : `${missAt.length}컷은 원본 사진으로 넣었어요${why}.`
@@ -636,7 +641,9 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
       const pick: Record<string, unknown> = Object.fromEntries(REMOTE_SET_KEYS.filter((k) => k in a).map((k) => [k, a[k]]))
       // 가로로 바꾸면 회전은 그대로 둘 수 없다(운영자 화면과 같게)
       if (pick.orientation === 'landscape') pick.rotation = 0
-      writeJimffSettings((prev) => ({ ...prev, ...pick }) as JimffSettings)
+      // 컷 수(2026-12-23 사용자 「촬영 횟수를 1 · 2 · 4회로 직원이」) — 틀도 같이 맞춘다(1컷 = A 한 컷 크게)
+      const cuts = [1, 2, 4].includes(Number(a.cuts)) ? Number(a.cuts) : null
+      writeJimffSettings((prev) => { const next = { ...prev, ...pick } as JimffSettings; return cuts ? withCuts(next, cuts) : next })
       return true
     }
     return false
@@ -655,7 +662,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
       j.status({
         // reserved: 터치 화면에서 고른 팀이 있다 — 앱이 이때는 저절로 업데이트하지 않는다
         phase: r.phase, program: r.program, todayShots: r.todayShots, making: r.making, operator: r.operator, lastNo: r.lastNo, camera: r.camera, reserved: r.reserved,
-        settings: { printAt: st.printAt, ai: st.ai, aiModel: st.aiModel, readingAi: st.readingAi, season: st.season, programs: st.programs, copies: st.copies, readingCopies: st.readingCopies, paperLeft: st.paperLeft, orientation: st.orientation, sound: st.sound },
+        settings: { printAt: st.printAt, ai: st.ai, aiModel: st.aiModel, readingAi: st.readingAi, season: st.season, programs: st.programs, copies: st.copies, readingCopies: st.readingCopies, paperLeft: st.paperLeft, orientation: st.orientation, sound: st.sound, cuts: st.cuts },
       })
     }
     send()
@@ -669,7 +676,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     const r = remoteRef.current, st = r.settings
     return {
       phase: r.phase, program: r.program, todayShots: r.todayShots, making: r.making, operator: r.operator, camera: r.camera,
-      settings: { printAt: st.printAt, ai: st.ai, aiModel: st.aiModel, readingAi: st.readingAi, season: st.season, programs: st.programs, copies: st.copies, readingCopies: st.readingCopies, paperLeft: st.paperLeft, orientation: st.orientation, sound: st.sound, soundVol: st.soundVol },
+      settings: { printAt: st.printAt, ai: st.ai, aiModel: st.aiModel, readingAi: st.readingAi, season: st.season, programs: st.programs, copies: st.copies, readingCopies: st.readingCopies, paperLeft: st.paperLeft, orientation: st.orientation, sound: st.sound, soundVol: st.soundVol, cuts: st.cuts },
     }
   }, (c) => (applyRemote(c.cmd, c.arg) ? { ok: true } : { ok: false, note: '무대가 모르는 명령' }))
 
@@ -896,8 +903,9 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
         sent: dressT?.sent ?? null, ai: dressT?.ai ?? null, check: dressT?.check ?? null,
         dressed: dressEnd || null, render: renderMs, upload: upMs,
         people: want, cuts: shots.length, made: dressMade, again: dressT?.again ?? 0,
+        detail: dressT?.cuts ?? [],
       }
-      reportTimes(link.token, ms, `${want || '?'}명 ${shots.length}컷 · 사진까지 ${sec(ms.total)}s · QR ${qrAt ? sec(qrAt) : '-'}s · AI 보내기 전 ${dressT ? sec(dressT.sent) : '-'}s · AI ${dressT ? sec(dressT.ai) : '-'}s · 얼굴 확인 ${dressT ? sec(dressT.check) : '-'}s(빠른 길 ${dressT?.fast ?? 0}/${shots.length}${dressT?.again ? ` · 다시 ${dressT.again}` : ''}) · 합성 끝 ${sec(dressEnd)}s · 인화본 ${sec(renderMs)}s · 사진 올리기 ${sec(upMs)}s`)
+      reportTimes(link.token, ms, `${want || '?'}명 ${shots.length}컷 · 사진까지 ${sec(ms.total)}s · QR ${qrAt ? sec(qrAt) : '-'}s · AI 보내기 전 ${dressT ? sec(dressT.sent) : '-'}s · AI ${dressT ? sec(dressT.ai) : '-'}s · 얼굴 확인 ${dressT ? sec(dressT.check) : '-'}s(빠른 길 ${dressT?.fast ?? 0}/${shots.length}${dressT?.again ? ` · 다시 ${dressT.again}` : ''}) · 합성 끝 ${sec(dressEnd)}s · 인화본 ${sec(renderMs)}s · 사진 올리기 ${sec(upMs)}s${dressT?.cuts.length ? ` || ${dressT.cuts.join(' | ')}` : ''}`)
     }
     try {
       const done = await deliver({ id, program: 'photo', label, image: sheet, url: phoneUrl }, run.copies, run, (no) => setDeskNo({ id, no }))
