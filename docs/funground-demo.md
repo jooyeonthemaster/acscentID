@@ -221,7 +221,7 @@ QR 받기 업로드는 우리 서버 저장소라 AI 비용이 없다. COLOR! ·
 - 세 겹, 코드 `src/components/funground/fg-sound.ts`. 프로그램마다 `FG_GUIDES.<프로그램>.sound: true` + `plan.bgm` 으로 켠다. **12/22 6종 모두 켬**(로컬, 미커밋). CHEESE! 는 FgVideo 가 아니라 온유 자막(CheeseFlow Say)을 그대로 읽는다 — 글 → 녹음 표 `src/components/funground/fg-voice-cheese.json`, 배경음악 `CHEESE_FG.bgm`, 켜고 끄기 ProgramApp.
 - 배경음악: ElevenLabs Music 90초 → 반복 파일(-20 LUFS) `public/assets/funground-video/<프로그램>/bgm.m4a`. 재생은 부스 영상판과 같은 `stage-bgm.ts`(끊김 없는 반복 · 말할 때 작게). **손님이 있을 때만** — 시작 화면에서 눌러 열었거나(from=start) 마지막 터치 · 단계 바뀜에서 2분 안. 아무도 없으면 끔.
 - 길잡이 목소리: 화면 대사판 글(lines · stepLines)을 그대로 읽은 녹음 `…/<프로그램>/voice/<장면 | step-단계>.m4a`(-16 LUFS). 장면에 도착해 대사판이 뜰 때 한 번, 말하는 동안 음악을 작게(`duckStageBgm`). 한 손님에게 같은 말은 한 번(첫 장면으로 돌아오면 새 손님). **대사 글을 고치면 녹음도 다시**: `node tools/voice.mjs <프로그램>`(design-review/funground-video, 글이 바뀐 줄만).
-- 목소리 배정(tools/voice.mjs VOICES): 서하 Yooni · 나래 JY · 이루 Sung-ho · 미르 Jaewon · 하람 Taek · 온유 Chaemong(eleven_v3).
+- 목소리 배정(tools/voice.mjs VOICES): 서하 Yooni · 나래 JY · 이루 Taemin(12/23 Sung-ho 에서 바꿈 — 「할아버지 목소리」, Sung-ho 는 old 표시) · 미르 Jaewon · 하람 Taek · 온유 Chaemong(eleven_v3).
 - 결과 장면 대사 끝에 6종 같은 말 「인쇄하기를 눌러 사진으로 받아 보세요.」(2026-12-22 사용자 지시). 설치 기기는 자동 인쇄(10초)가 기본이지만 단추를 누르면 바로 인쇄돼 말이 틀리지 않는다.
 - 인쇄하기를 누르면(자동 인쇄 포함, 4×6 사진만) 길잡이가 「사진을 인쇄 중이에요. 잠시만 기다렸다가, 사진이 나오면 받아 가 주세요.」(2026-12-22 사용자 지시) — `fgSay('printing')`, 녹음은 프로그램마다 `voice/printing.m4a`(tools/voice.mjs COMMON). 설치 기기에서 보내기에 실패하면 말을 멈춘다.
 - 찍은 사진이 뜨면(다시 찍기 · 다음 단추) 「이 사진으로 할까요?」(2026-12-22 사용자 지시) — `fgSay('photo-ok')`, 찰칵 0.45초 뒤. COLOR! 는 KioskClassic, 나머지는 각 화면의 사진 확인 단계에 같은 한 줄.
@@ -232,6 +232,7 @@ QR 받기 업로드는 우리 서버 저장소라 AI 비용이 없다. COLOR! ·
 - 끄기: 주소 `&sound=0`(목소리 · 효과음) · `&bgm=0`(음악). 소리 크기는 별내 앱의 기기 설정이 모두에 곱한다.
 - 시작 화면(로비) 음악(2026-12-23 사용자 지시): `public/assets/funground-video/lobby/bgm.m4a`(밝은 라이트 팝, 76.8초 반복 · 원본 sound/bgm/lobby.mp3). 시작 화면에서 늘 돌고, 체험을 열면 1.5초에 걸쳐 꺼진 뒤 그 체험 음악이 이어받는다. 관리자 창 「이 기기 설정 → 시작 화면 음악」 · 원격 관리 「촬영 · 인쇄 자동」 칸에서 켜고 끈다(`lobbyBgm`, 기본 켬, `src/lib/funground/device-settings-core.ts`). 보통 브라우저(데모)는 화면을 한 번 눌러야 소리가 난다(자동재생 막힘) — 별내 앱은 켜자마자.
 - 음악 · 목소리 크기(2026-12-23 사용자 지시 「시스템 설정에서 배경음악 · 목소리 음량」): 관리자 창 「이 기기 설정 → 배경음악 크기(끔 · 25~200%) · 목소리 크기(끔 · 25~100%)」, 원격 관리 같은 칸에도. `bgmLevel` · `voiceLevel`(기본 1). 음악은 `useFgBgmLevel` → `setStageBgmLevel`(시작 화면 · FgVideo · CHEESE ProgramApp 각자), 목소리는 fg-sound playVoice 의 volume(끔이면 틀지 않음). 기기 「소리 크기」가 그 위에 또 곱한다. 목소리 크기를 고르면 서하 「이 사진으로 할까요?」로 한마디 들려준다.
+- CHEESE! 온유 같은 말 횟수(2026-12-23 사용자 「사진 진짜 잘 나왔어요가 너무 반복 — 최대 한두 번」): 자막이 다시 뜰 때마다 읽던 것을 한 손님에게 done · frame 은 한 번씩, 나머지는 두 번까지(CheeseFlow ONYU_TIMES · useFgVoice again 에 수). 자막 글은 그대로.
 
 ## 별내 전용 앱 (2026-12-18, 사용자 지시 「관리자 기능은 그대로, 별내 프로그램만 · cmd 하나로 설치 · 원격 업데이트」)
 - 윈도우 앱은 포토부스 · 키오스크와 **같은 앱 코드 · 같은 자동 업데이트**(tools/booth-app, latest.json 서명). 다른 것은 설치 위치 `C:\ACSCENT-Funground` · 실행 파일 `ACSCENT-Funground.exe` · config `appUrl` = `https://www.acscent.co.kr/booth-demo/funground/start?plan=a&demo=1&device=1` · 캐논 연결 켬뿐.

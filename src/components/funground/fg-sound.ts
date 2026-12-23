@@ -73,7 +73,9 @@ export type FgCommonSay = (typeof FG_COMMON_SAY)[number]
 let queued: { program: string; key: string } | null = null
 /** 이 손님에게 이미 한 공통 한마디(fgSay once) — 첫 장면으로 돌아오면 비운다(resetFgCustomer) */
 const customerSaid = new Set<string>()
-export function resetFgCustomer() { customerSaid.clear(); queued = null }
+/** 장면 대사를 이 손님에게 몇 번 했나(useFgVoice again 이 수일 때 — CHEESE! 같은 말 반복 막기) */
+const customerTimes = new Map<string, number>()
+export function resetFgCustomer() { customerSaid.clear(); customerTimes.clear(); queued = null }
 
 export function stopFgVoice() {
   if (voice) { voice.onended = null; voice.onerror = null; voice.pause() }
@@ -137,13 +139,19 @@ export function fgSay(key: FgCommonSay, opts: { once?: boolean; after?: boolean 
  * 길잡이 목소리 — say 가 바뀔 때마다(도착해 대사판이 뜰 때) 그 녹음을 한 번. null 이면 조용히.
  * 같은 손님에게 같은 말은 한 번 — reset 이 true 가 되면(처음 장면) 들은 말을 잊는다.
  */
-export function useFgVoice(program: string, say: string | null, active: boolean, reset: boolean, again = false) {
+export function useFgVoice(program: string, say: string | null, active: boolean, reset: boolean, again: boolean | number = false) {
   const said = useRef(new Set<string>())
   useEffect(() => { if (reset) { said.current.clear(); resetFgCustomer() } }, [reset])
   useEffect(() => {
     if (!say || !active || soundOff() || typeof Audio === 'undefined') return
     const id = `${program}/${say}`
     if ((!again && said.current.has(say)) || speaking === id) return
+    // again 이 수면 — 같은 말은 한 손님에게 그 횟수까지만(자막이 다시 떠도, 2026-12-23 「사진 진짜 잘 나왔어요」가 너무 자주 나옴)
+    if (typeof again === 'number') {
+      const times = customerTimes.get(id) ?? 0
+      if (times >= again) return
+      customerTimes.set(id, times + 1)
+    }
     said.current.add(say)
     playVoice(program, say)
   }, [program, say, active, again])

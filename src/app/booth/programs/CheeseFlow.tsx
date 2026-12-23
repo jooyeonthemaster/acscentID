@@ -40,13 +40,17 @@ const COPIES = [1, 2, 3, 4]
 /** 자막 글 → 녹음 열쇠(펀그라운드 별내 — public/assets/funground-video/cheese/voice, design-review/funground-video/tools/voice.mjs) */
 const CHEESE_VOICE_KEY: Record<string, string> = Object.fromEntries(Object.entries(CHEESE_VOICE).map(([k, v]) => [v, k]))
 
+/** 한 손님에게 같은 말을 몇 번까지(2026-12-23 사용자 「사진 진짜 잘 나왔어요가 너무 반복 — 최대 한두 번」). 자막은 그대로 뜨고 목소리만 줄인다.
+ *  「잘 나왔어요」가 든 done · frame 은 한 번씩(둘 합쳐 두 번), 나머지는 두 번(다시 찍기 · 카메라 다시 연결 때) */
+const ONYU_TIMES: Record<string, number> = { done: 1, frame: 1 }
+
 /** 온유 목소리(2026-12-22 사용자 지시 — 별내만): 자막이 바뀌고 영상이 그 장면에 도착하면 그 글을 읽는다. 녹음이 없는 글은 조용히 */
 function useOnyuVoice(text: string | undefined) {
   const fgSite = useSyncExternalStore(subscribeNever, isFungroundSite, () => false)
   const arrived = useStageArrived(fgSite)
   const active = useFgActive(text)
   const key = fgSite && arrived && text ? CHEESE_VOICE_KEY[text] ?? null : null
-  useFgVoice('cheese', key, active, false, true)
+  useFgVoice('cheese', key, active, false, key ? ONYU_TIMES[key] ?? 2 : 2)
 }
 
 /** 온유의 말 — 영상 왼쪽 아래 자막 한 줄 */
