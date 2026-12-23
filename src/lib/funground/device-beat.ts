@@ -228,6 +228,10 @@ export function watchFgFrame(frame: HTMLIFrameElement | null, program: string) {
   if (!found || found.__fgWatched) return
   const win: Watched = found
   win.__fgWatched = true
+  // 체험이 끝나 화면이 닫히거나 다른 주소로 넘어가면 받던 요청이 진짜 연결 실패와 같은 오류(TypeError)로 끝난다 —
+  // 그건 끊김이 아니니 적지 않는다(2026-12-23 17:40 CHEESE! 「/api/screen-backgrounds 연결 실패」 = 서버는 200, 화면만 닫힘)
+  let leaving = false
+  win.addEventListener('pagehide', () => { leaving = true })
   const original = win.fetch.bind(win)
   win.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     let url: URL | null = null
@@ -239,7 +243,7 @@ export function watchFgFrame(frame: HTMLIFrameElement | null, program: string) {
       return res
     } catch (error) {
       const name = error instanceof Error ? error.name : ''
-      if (watched && name !== 'AbortError') noteFgDeviceEvent('api-fail', `${url!.pathname} ${name === 'TimeoutError' ? '시간 초과' : '연결 실패'}`, program)
+      if (watched && name !== 'AbortError' && !leaving && !win.closed) noteFgDeviceEvent('api-fail', `${url!.pathname} ${name === 'TimeoutError' ? '시간 초과' : '연결 실패'}`, program)
       throw error
     }
   }
