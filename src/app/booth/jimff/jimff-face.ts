@@ -138,8 +138,8 @@ export const BODY_COVER = 0.85
 export const BODY_HAIR = 0.6
 export const BODY_BG = 8
 /** 빠른 길: 찍은 사람 자리 둘레 밖에 새로 생긴 사람 자리(찍은 사람 넓이 대비) — 이보다 크면 사람이 더해졌을 수 있어 원래 검사로 */
-export /** 빠른 길(얼굴이 다 픽셀로 같으면 사람 자리만 보고 통과) — 2026-12-23 검증 중, 사용자 승인 전에는 끈다 */
-const FAST_PATH = false
+export /** 빠른 길(얼굴이 다 픽셀로 같으면 사람 자리만 보고 통과) — 2026-12-23 100번 시험 통과 100/100 · 망친 사진 실제 통과 0, 사용자 「빠른 길 이제 키자」로 켬 */
+const FAST_PATH = true
 const BODY_EXTRA = 0.15
 /** 찍은 사진의 얼굴 · 특징값 — AI 를 기다리는 동안 미리 읽어 둔다 */
 /** marks: null 이면 아직 안 셌다 — keepFaces 가 원래 검사로 갈 때만 센다(빠른 길은 쓰지 않는다, 2026-12-23) */
