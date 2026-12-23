@@ -284,11 +284,9 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
     // 손님 무리 얼굴만(뒤로 지나가는 사람까지 넣으면 확대 사진이 넓어지고 남의 얼굴이 들어간다)
     const closeUps = shots.map((shot, i) => (found?.[i]?.length ? faceCloseUp(shot, pickGuests(found[i]!)) : null))
     console.log(`[jimff-face] 얼굴 참고 ${closeUps.filter(Boolean).length}/${shots.length}컷 ${Math.round(performance.now() - started)}ms`)
-    // 얼굴이 하나도 없는 컷은 AI 를 부르지 않는다 — 결과는 어차피 원본이고 비용만 나간다(4차 점검 A-6). 잘게 찾기까지 끝나 0명이 확실할 때만
-    // 이것은 벽시계로 — 다음 팀이 찍는 동안 잘게 찾기가 멈춰도 AI 요청은 바로 나간다
-    const settled = await Promise.race([Promise.all(reads), wait(1500).then(() => null)])
-    const send = shots.map((_, i) => i).filter((i) => !(settled?.[i] && settled[i]!.faces.length === 0))
-    if (!send.length) return { pics: shots, award: { ...fallbackAward(), band, ai: false }, made: 0, error: '찍은 사진에서 얼굴을 찾지 못해 AI 없이 넣었어요.' }
+    // 얼굴이 안 보이는 컷(뒤돈 손님)도 AI 를 부른다 — 옷만 바꾸므로 사람 자리 · 머리카락 · 배경으로 확인할 수 있다(keepBody).
+    //   전에는 「결과는 어차피 원본」이라 부르지 않았는데(4차 점검 A-6), 2026-12-23 100번 시험에서 뒤돈 손님 컷이 모두 평상복으로 나갔다
+    const send = shots.map((_, i) => i)
     let data: Dressed
     try {
       data = await requestDress(send.map((i) => shots[i]), season, model, demo, send.map((i) => closeUps[i]))
@@ -311,7 +309,7 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
         const pic = src ? await toCanvas(src).then((c) => fitShot(c, shots[i])).catch(() => null) : null
         if (!pic) continue
         await bgTurn()
-        const kept = await keepFaces(shots[i], pic, reads[i], want)
+        const kept = await keepFaces(shots[i], pic, reads[i], want, true)
         console.log(`[jimff-face] ${i + 1}컷`, kept.ok ? '통과' : kept.why, kept.faces.map((f) => `${f.before.toFixed(2)}→${f.after.toFixed(2)}`).join(' '))
         if (kept.ok) pics[i] = kept.image
         else { notes.push(`${i + 1}컷 ${kept.why}`); if (kept.again) again.push(i) }

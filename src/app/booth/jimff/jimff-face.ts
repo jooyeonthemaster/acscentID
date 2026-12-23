@@ -9,6 +9,7 @@
 
 import { faceLandmarks, faceLandmarksOnce, preloadFaceDetect } from '@/lib/booth/face-detect'
 import { bestPairing, dot, embed, getSface, pasteFaceDetail } from '../programs/family-faceblend'
+import { getSegmenter } from '@/lib/photobooth/segmentation'
 
 type P = { x: number; y: number }
 
@@ -32,8 +33,101 @@ export interface FaceCheck {
   why: string
   /** 다시 만들면 나아질 수 있는가 — 찍은 사진에 얼굴이 없거나 확인 모델이 없으면 다시 만들어도 같다 */
   again: boolean
-  faces: { before: number; after: number; misfit: number; pasted: boolean }[]
+  faces: { before: number; after: number; misfit: number; pasted: boolean; pix?: number }[]
 }
+
+/**
+ * 옷만 바꾸는 합성(2026-12-22 715bc7bb)은 얼굴 · 배경을 거의 픽셀 그대로 둔다(2026-12-23 100번 시험: 배경 밝기 차 중앙값 1.0).
+ * 그래서 같은 자리 얼굴 상자를 바로 견준다 — AI 사진에서 얼굴을 다시 찾는 길은 옆얼굴 · 팔에 가린 얼굴 · 풍선 뒤 얼굴을 놓쳐
+ * 멀쩡한 컷 6개가 「손님이 빠짐」 · 「원본과 다른 얼굴」로 원본이 됐다(같은 시험, AI 채점은 모두 5점).
+ * 얼굴 상자(10% 넓힘) 밝기를 40칸으로 줄여 정규 상관을 재고, 가로세로 ±6% 밀어 보며 가장 큰 값. 1 = 같다
+ */
+function samePixels(shot: HTMLCanvasElement, made: HTMLCanvasElement, f: P[]): number {
+  const xs = f.map((p) => p.x), ys = f.map((p) => p.y)
+  const w = (Math.max(...xs) - Math.min(...xs)) * 1.1, h = (Math.max(...ys) - Math.min(...ys)) * 1.1
+  const x0 = (Math.min(...xs) + Math.max(...xs)) / 2 - w / 2, y0 = (Math.min(...ys) + Math.max(...ys)) / 2 - h / 2
+  if (w < 6 || h < 6) return 0
+  const N = 40
+  const grab = (src: HTMLCanvasElement, dx: number, dy: number): Float32Array => {
+    const c = document.createElement('canvas'); c.width = c.height = N
+    const ctx = c.getContext('2d', { willReadFrequently: true })!
+    ctx.drawImage(src, x0 + dx, y0 + dy, w, h, 0, 0, N, N)
+    const d = ctx.getImageData(0, 0, N, N).data, out = new Float32Array(N * N)
+    for (let i = 0; i < out.length; i++) out[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]
+    return out
+  }
+  const ncc = (a: Float32Array, b: Float32Array): number => {
+    let ma = 0, mb = 0
+    for (let i = 0; i < a.length; i++) { ma += a[i]; mb += b[i] }
+    ma /= a.length; mb /= b.length
+    let ab = 0, aa = 0, bb = 0
+    for (let i = 0; i < a.length; i++) { const u = a[i] - ma, v = b[i] - mb; ab += u * v; aa += u * u; bb += v * v }
+    return aa > 1 && bb > 1 ? ab / Math.sqrt(aa * bb) : 0
+  }
+  const a = grab(shot, 0, 0)
+  let best = -1
+  for (const dy of [-0.06, -0.03, 0, 0.03, 0.06]) for (const dx of [-0.06, -0.03, 0, 0.03, 0.06]) best = Math.max(best, ncc(a, grab(made, dx * w, dy * h)))
+  return best
+}
+/** 이만큼 같으면 같은 사람(픽셀 그대로) — 2026-12-23 100번 시험으로 잼 */
+export const PIX_SAME = 0.9
+
+/** 사람 자리(배경이 아닌 칸) · 머리카락 자리 — 다중 클래스 사람 모델(0 배경 · 1 머리카락). 가로 320 으로 줄여서 */
+async function personMap(src: HTMLCanvasElement): Promise<{ person: Uint8Array; hair: Uint8Array | null; w: number; h: number }> {
+  const seg = await getSegmenter()
+  const w = 320, h = Math.round(320 * src.height / src.width)
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  c.getContext('2d')!.drawImage(src, 0, 0, w, h)
+  await bgTurn()
+  const r = seg.segment(c)
+  try {
+    const m = r.confidenceMasks!
+    const mw = m[0].width, mh = m[0].height
+    if (mw !== w || mh !== h) throw new Error(`사람 자리 크기 ${mw}x${mh}`)
+    const bg = m[0].getAsFloat32Array(), person = new Uint8Array(w * h)
+    for (let i = 0; i < person.length; i++) person[i] = (m.length === 1 ? bg[i] > 0.5 : bg[i] < 0.5) ? 1 : 0
+    let hair: Uint8Array | null = null
+    if (m.length > 1) { const hm = m[1].getAsFloat32Array(); hair = new Uint8Array(w * h); for (let i = 0; i < hair.length; i++) hair[i] = hm[i] > 0.5 ? 1 : 0 }
+    return { person, hair, w, h }
+  } finally { r.close?.() }
+}
+
+/**
+ * 얼굴이 안 보이는 컷(뒤돈 손님 · 고개 숙인 손님) — 사람 자리로 확인한다(2026-12-23 100번 시험: 뒤돈 손님은 AI 를 아예 안 불러 원본이 됐다).
+ *   사람: 찍은 사진의 사람 자리가 AI 사진에서도 사람이어야(손님을 지우지 않았다)
+ *   머리: 찍은 사진의 머리카락 자리가 AI 사진에서도 머리카락이어야(머리 모양 · 사람을 바꾸지 않았다)
+ *   배경: 두 사진 모두 사람이 아닌 자리의 밝기 차 중앙값이 작아야(새 장면을 그리지 않았다)
+ */
+export async function keepBody(shot: HTMLCanvasElement, made: HTMLCanvasElement): Promise<{ ok: boolean; why: string; cover: number; hair: number; bg: number; extra: number }> {
+  const [a, b] = [await personMap(shot), await personMap(made)]
+  const { w, h } = a
+  const sm = document.createElement('canvas'); sm.width = w; sm.height = h
+  const lum = (src: HTMLCanvasElement) => { const ctx = sm.getContext('2d', { willReadFrequently: true })!; ctx.drawImage(src, 0, 0, w, h); const d = ctx.getImageData(0, 0, w, h).data; const o = new Float32Array(w * h); for (let i = 0; i < o.length; i++) o[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; return o }
+  const la = lum(shot), lb = lum(made)
+  // 사람 둘레 넓히기(옷 모양이 바뀌는 만큼) — 배경 차는 그 바깥만
+  const near = new Uint8Array(w * h), R = Math.round(w * 0.04)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a.person[y * w + x] || b.person[y * w + x]) {
+    for (let yy = Math.max(0, y - R); yy <= Math.min(h - 1, y + R); yy += 2) for (let xx = Math.max(0, x - R); xx <= Math.min(w - 1, x + R); xx += 2) near[yy * w + xx] = 1
+  }
+  let pa = 0, both = 0, ha = 0, hb = 0, extra = 0
+  const diffs: number[] = []
+  for (let i = 0; i < w * h; i++) {
+    if (a.person[i]) { pa++; if (b.person[i]) both++ }
+    else if (b.person[i] && !near[i]) extra++
+    if (a.hair?.[i]) { ha++; if (b.hair?.[i]) hb++ }
+    if (!near[i]) diffs.push(Math.abs(la[i] - lb[i]))
+  }
+  diffs.sort((x, y) => x - y)
+  const bg = diffs.length ? diffs[diffs.length >> 1] : 99
+  const cover = pa ? both / pa : 0, hair = ha >= 30 ? hb / ha : 1
+  const r = { cover: +cover.toFixed(3), hair: +hair.toFixed(3), bg: +bg.toFixed(1), extra: +(pa ? extra / pa : 0).toFixed(3) }
+  const why = pa < w * h * 0.01 ? '찍은 사진에 사람이 없음' : cover < BODY_COVER ? `손님이 빠짐(몸 ${Math.round(cover * 100)}%)` : hair < BODY_HAIR ? `머리 모양이 바뀜(${Math.round(hair * 100)}%)` : bg > BODY_BG ? `배경이 바뀜(${bg.toFixed(0)})` : ''
+  return { ok: !why, why, ...r }
+}
+/** keepBody 기준 — 2026-12-23 100번 시험으로 잼 */
+export const BODY_COVER = 0.85
+export const BODY_HAIR = 0.6
+export const BODY_BG = 8
 /** 찍은 사진의 얼굴 · 특징값 — AI 를 기다리는 동안 미리 읽어 둔다 */
 export interface ShotFaces { faces: P[][]; marks: Float32Array[] }
 
@@ -293,18 +387,51 @@ export async function readShotFaces(shot: HTMLCanvasElement): Promise<ShotFaces 
 
 /** 찍은 사진(shot)의 얼굴을 AI 사진(made)에 지킨다. 검사를 못 하면(모델을 못 받음 · 오류) ok=false — 확인 못 한 얼굴은 내보내지 않는다 */
 /** want: 터치에서 고른 인원(0 = 모름) — AI 사진의 손님 얼굴이 이보다 적으면(찍은 사진에서 찾은 수까지만 따진다) 손님을 지운 것으로 본다(5차 점검 A-10) */
-export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement, read: Promise<ShotFaces | null> = readShotFaces(shot), want = 0): Promise<FaceCheck> {
+/** outfit: 옷만 바꾼 컷(레드카펫) — 같은 자리 얼굴은 픽셀로 견주고, 얼굴이 안 보이는 컷은 사람 자리로 확인한다(사주 · 관상 초상은 새로 그린 그림이라 쓰지 않는다) */
+export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement, read: Promise<ShotFaces | null> = readShotFaces(shot), want = 0, outfit = false): Promise<FaceCheck> {
   const no = (why: string, again: boolean): FaceCheck => ({ ok: false, image: made, why, again, faces: [] })
   try {
     const [model, orig] = await Promise.all([getSface(), read])
     if (!model || !orig) return no('얼굴 확인 모델을 불러오지 못함', false)
     const { faces: fo, marks: eo } = orig
-    if (!fo.length) return no('찍은 사진에서 얼굴을 못 찾음', false)
+    if (!fo.length) {
+      if (!outfit) return no('찍은 사진에서 얼굴을 못 찾음', false)
+      const body = await keepBody(shot, made)
+      console.log('[jimff-face] 얼굴 없는 컷 — 사람 자리', body.ok ? '통과' : body.why, `몸 ${body.cover} · 머리 ${body.hair} · 배경 ${body.bg} · 바깥 ${body.extra}`)
+      return body.ok ? { ok: true, image: made, why: '', again: true, faces: [] } : no(body.why, body.why !== '찍은 사진에 사람이 없음')
+    }
+    // 같은 자리 얼굴이 픽셀 그대로인 손님 — AI 사진에서 다시 못 찾아도 그 자리 얼굴로 짝짓는다
+    const pix = outfit ? fo.map((f) => samePixels(shot, made, f)) : fo.map(() => 0)
     const fg = realFaces(made, await findFaces(made, fo.length))
-    if (!fg.length || fg.length > fo.length + 2) return no(`얼굴 수가 다름(${fo.length} → ${fg.length})`, true)
+    if (fg.length > fo.length + 2) return no(`얼굴 수가 다름(${fo.length} → ${fg.length})`, true)
+    const fixed = new Map<number, number>()
+    for (const [o, f] of fo.entries()) {
+      if (pix[o] < PIX_SAME) continue
+      // 그 자리에서 AI 사진이 잡은 얼굴(조금 어긋나 잡혀도)은 찍은 사진의 점으로 바꾼다 — 따로 두면 한 사람이 둘로 세어진다(t057)
+      const near = fg.map((x, k) => ({ k, d: Math.hypot(x[1].x - f[1].x, x[1].y - f[1].y) })).filter((x) => x.d < faceW(f) * 0.8 && ![...fixed.values()].includes(x.k)).sort((a, b) => a.d - b.d)
+      let g: number
+      if (near.length) { g = near[0].k; fg[g] = f } else { fg.push(f); g = fg.length - 1 }
+      fixed.set(o, g)
+    }
+    if (outfit) console.log('[jimff-face] 같은 자리 얼굴', pix.map((v) => v.toFixed(2)).join(' '))
+    // 찍은 사진에도 같은 자리에 그대로 있는 것(배경 상자 글씨 · 벽 무늬)은 AI 가 그린 사람이 아니다 — 옷만 바꾼 컷에서만(t057: 「VENDING MACHINE」 상자)
+    if (outfit) {
+      const held = new Set(fixed.values())
+      for (let k = fg.length - 1; k >= 0; k--) {
+        if (held.has(k) || fo.some((f) => Math.hypot(f[1].x - fg[k][1].x, f[1].y - fg[k][1].y) < faceW(f) * 0.8)) continue
+        if (samePixels(shot, made, fg[k]) >= PIX_SAME) {
+          fg.splice(k, 1)
+          for (const [o, g] of fixed) if (g > k) fixed.set(o, g - 1)
+        }
+      }
+    }
+    if (!fg.length) return no(`얼굴 수가 다름(${fo.length} → 0)`, true)
     const eg: Float32Array[] = []
     for (const f of fg) { await bgTurn(); eg.push(await embed(model.ort, model.session, made, f)) }
     const sim = eo.map((a) => eg.map((b) => dot(a, b)))
+    const sim0 = sim.map((r) => [...r])
+    // 픽셀 그대로인 얼굴은 그 자리 짝을 꼭 고르게
+    for (const [o, g] of fixed) { for (let k = 0; k < fg.length; k++) sim[o][k] = k === g ? 2 : Math.min(sim[o][k], -1); for (let q = 0; q < fo.length; q++) if (q !== o) sim[q][g] = -1 }
     /** 찍은 얼굴 o ↔ AI 얼굴 g 짝 */
     let pairs: { o: number; g: number }[]
     if (fg.length <= fo.length) {
@@ -328,10 +455,12 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
     // 빠진 사람 — 가장 큰 얼굴의 90% 이상(무대 맨 앞 손님 크기)이 빠졌으면 손님을 지운 것. 그보다 작은 얼굴(뒤로 지나가던 사람)은 지워도 된다
     //   2026-12-20 전신 시험: 행인 얼굴이 손님의 0.82배 · 바로 옆이라 찍은 사진만으로는 손님과 못 가른다 — AI 가 지운 것을 보고 가른다
     const bigO = Math.max(...fo.map(faceW))
-    const lost = fo.filter((f, o) => !pairs.some((p) => p.o === o) && faceW(f) >= bigO * 0.9).length
+    // 옷만 바꾼 컷: 눈이 볼보다 어둡지 않은 「얼굴」은 손님이 아니다 — 두 사람이 겹친 볼 · 머리카락이 얼굴로 잡혔다(t062: 눈/볼 1.51, 진짜 얼굴 0.15~0.34)
+    const notFace = (f: P[]) => outfit && eyeDark(shot, f) >= 0.9
+    const lost = fo.filter((f, o) => !pairs.some((p) => p.o === o) && faceW(f) >= bigO * 0.9 && !notFace(f)).length
     if (lost) return no(`손님이 빠짐(${lost}명)`, true)
     // 고른 인원보다 적다 — 아이 · 한 발 뒤 일행처럼 작은 얼굴을 지운 것(90% 규칙은 행인을 놓아주느라 이들도 놓아준다)
-    const need = Math.min(want, fo.length)
+    const need = Math.min(want, fo.filter((f) => !notFace(f)).length)
     if (need && pairs.length < need) return no(`손님이 빠짐(고른 ${want}명 · 찍은 ${fo.length} → AI ${pairs.length})`, true)
     const people = pairs.map((p) => fg[p.g])
     // 배경에 사람이 남았나 — 뒤에 지나가던 사람을 AI 가 정장 하객으로 바꿔 남겼다(4차 점검 A-1, 가로 컷). 손님 얼굴의 8% 넘는 작은 얼굴까지 본다
@@ -339,13 +468,13 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
     //   잘게 찾아 나온 것은 여러 배율에서 다 또 잡혀야 사람 — 새 배경의 금빛 장식 · 백월의 「&」 글자가 걸렸다(2026-12-22 전신 시험)
     const strays: P[][] = []
     for (const f of await fineScan(made, fg)) {
-      if (faceW(f) >= Math.max(10, big * 0.08) && !isEmblem(f, people, made.width, made.height) && strayPerson(made, f, people, big) && (await everyScale(made, f))) strays.push(f)
+      if (faceW(f) >= Math.max(10, big * 0.08) && !isEmblem(f, people, made.width, made.height) && strayPerson(made, f, people, big) && !(outfit && samePixels(shot, made, f) >= PIX_SAME) && (await everyScale(made, f))) strays.push(f)
     }
     if (strays.length > Math.max(0, want - Math.max(fo.length, fg.length))) return no(`배경에 사람이 남음(${strays.length}명)`, true)
     let image = copy(made)
     const faces: FaceCheck['faces'] = []
     for (const { o: i, g: j } of pairs) {
-      const g = fg[j], before = sim[i][j], off = misfit(fo[i], g)
+      const g = fg[j], before = sim0[i][j], off = misfit(fo[i], g)
       let after = before, pasted = false
       if (off <= MAX_MISFIT) {
         await bgTurn()
@@ -355,9 +484,9 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
           if (score > before) { image = next; after = score; pasted = true }
         }
       }
-      faces.push({ before, after, misfit: off, pasted })
+      faces.push({ before, after, misfit: off, pasted, pix: pix[i] })
     }
-    const bad = faces.filter((f) => f.before < SAME_BEFORE || f.after < FACE_OK).length
+    const bad = faces.filter((f) => (f.pix ?? 0) < PIX_SAME && (f.before < SAME_BEFORE || f.after < FACE_OK)).length
     return { ok: !bad, image, why: bad ? `원본과 다른 얼굴 ${bad}명` : '', again: true, faces }
   } catch (cause) {
     console.warn('[jimff-face] 얼굴 확인 실패:', cause)
