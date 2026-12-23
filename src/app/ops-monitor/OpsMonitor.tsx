@@ -16,6 +16,9 @@ interface Data {
   targets: TargetDef[]
   snapshot: MonitorSnapshot | null
   log: MonitorLogEntry[]
+  /** 기록의 날짜(한국) · 그날 전체 줄 수(log 는 끝 1000줄일 수 있다) */
+  logDay: string
+  logTotal: number
   config: { targets: Record<string, MonitorTargetConfig>; signage: Record<string, { code: string }> }
 }
 
@@ -31,8 +34,8 @@ const hms = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seou
 const dayLabel = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short' }).format(new Date(ts))
 const kstDay = (ts: number) => new Date(ts + 9 * 3600_000).toISOString().slice(0, 10)
 
-async function api(body?: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
-  const res = await fetch('/api/ops-monitor', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' } : { cache: 'no-store' })
+async function api(body?: unknown, query = ''): Promise<{ status: number; json: Record<string, unknown> }> {
+  const res = await fetch(`/api/ops-monitor${query}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' } : { cache: 'no-store' })
   return { status: res.status, json: ((await res.json().catch(() => ({}))) as Record<string, unknown>) }
 }
 
@@ -97,14 +100,20 @@ export function OpsMonitor() {
   const [sound, setSound] = useState(true)
   const [settings, setSettings] = useState(false)
   const [checking, setChecking] = useState(false)
-  const [logFilter, setLogFilter] = useState<'all' | 'problem'>('all')
+  const [logFilter, setLogFilter] = useState<LogFilter>('all')
+  /** 기록 — 볼 날짜(null = 오늘) · 그날 전부 받기 · 기기 하나만 */
+  const [logDay, setLogDay] = useState<string | null>(null)
+  const [logFull, setLogFull] = useState(false)
+  const [logWho, setLogWho] = useState('')
+  const queryRef = useRef('')
+  queryRef.current = `?${logDay ? `day=${logDay}&` : ''}${logFull ? 'full=1' : ''}`
   const [toast, setToast] = useState('')
   const alarm = useAlarm()
   useWakeLock(phase === 'ready')
 
   const load = useCallback(async () => {
     try {
-      const { status, json } = await api()
+      const { status, json } = await api(undefined, queryRef.current)
       if (status === 401) { setPhase('login'); return }
       if (status !== 200) throw new Error(String(json.error ?? status))
       setData(json as unknown as Data)
@@ -120,6 +129,8 @@ export function OpsMonitor() {
     document.addEventListener('visibilitychange', vis)
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', vis) }
   }, [load])
+  // 날짜 · 전부 받기를 바꾸면 바로 다시 읽는다
+  useEffect(() => { if (phase === 'ready') void load() }, [logDay, logFull]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t) }, [])
   useEffect(() => {
     try {
@@ -225,10 +236,13 @@ export function OpsMonitor() {
             </div>
           ))}
         </section>
-        <LogPanel log={data.log} defs={defs} filter={logFilter} setFilter={setLogFilter} now={now} />
+        <LogPanel
+          data={data} defs={defs} filter={logFilter} setFilter={setLogFilter} now={now} who={logWho} setWho={setLogWho}
+          setDay={(d) => { setLogFull(false); setLogDay(d === kstDay(Date.now()) ? null : d) }} full={logFull} onFull={() => setLogFull(true)}
+        />
       </main>
 
-      {alerts.length > 0 && <AlarmOverlay alerts={alerts} log={data.log} defs={defs} now={now} onAck={ackAll} soundReady={alarm.ready && sound} />}
+      {alerts.length > 0 && <AlarmOverlay alerts={alerts} log={data.logDay === kstDay(now) ? data.log : []} defs={defs} now={now} onAck={ackAll} soundReady={alarm.ready && sound} />}
       {settings && <Settings data={data} onClose={() => setSettings(false)} onSaved={(msg) => { setToast(msg); void load() }} onLogout={async () => { await api({ action: 'logout' }); setSettings(false); setPhase('login') }} />}
       {toast && <p className="om-toast" role="status">{toast}</p>}
     </div>
@@ -312,9 +326,10 @@ function shortName(defs: Map<string, TargetDef>, id: string) {
 }
 
 function LogLine({ e, defs }: { e: MonitorLogEntry; defs: Map<string, TargetDef> }) {
+  const tone = e.level === 'action' ? (e.ok === false ? ' om-log--fail' : ' om-log--ok') : ''
   return (
-    <li className={`om-log-line om-log--${e.level}`}>
-      <time>{hm(e.at)}</time>
+    <li className={`om-log-line om-log--${e.level}${tone}`}>
+      <time>{e.level === 'action' ? hms(e.at) : hm(e.at)}</time>
       <span className="om-log-who">{shortName(defs, e.target)}</span>
       <div className="om-log-body">
         <strong>{e.title}</strong>
@@ -325,25 +340,60 @@ function LogLine({ e, defs }: { e: MonitorLogEntry; defs: Map<string, TargetDef>
   )
 }
 
-function LogPanel({ log, defs, filter, setFilter, now }: { log: MonitorLogEntry[]; defs: Map<string, TargetDef>; filter: 'all' | 'problem'; setFilter: (f: 'all' | 'problem') => void; now: number }) {
-  const list = [...log].reverse().filter((e) => filter === 'all' || e.level === 'problem' || e.level === 'resolved').slice(0, 150)
+type LogFilter = 'all' | 'action' | 'problem'
+const LOG_ROWS = 300
+const shiftDay = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10)
+
+function LogPanel({ data, defs, filter, setFilter, now, who, setWho, setDay, full, onFull }: {
+  data: Data; defs: Map<string, TargetDef>; filter: LogFilter; setFilter: (f: LogFilter) => void; now: number
+  who: string; setWho: (id: string) => void; setDay: (day: string) => void; full: boolean; onFull: () => void
+}) {
+  // 거르기 · 기기 · 날짜를 바꾸면 처음 줄 수로
+  const view = `${filter}|${who}|${data.logDay}`
+  const [more, setMore] = useState({ view, rows: LOG_ROWS })
+  const rows = more.view === view ? more.rows : LOG_ROWS
+  const setRows = (f: (n: number) => number) => setMore({ view, rows: f(rows) })
+  const all = [...data.log].reverse().filter((e) => (!who || e.target === who)
+    && (filter === 'all' || (filter === 'action' ? e.level === 'action' : e.level === 'problem' || e.level === 'resolved')))
+  const list = all.slice(0, rows)
+  const today = kstDay(now)
+  const acts = data.log.filter((e) => e.level === 'action' && (!who || e.target === who))
+  const fails = acts.filter((e) => e.ok === false).length
+  const hidden = data.logTotal - data.log.length
   return (
     <aside className="om-log" aria-label="기록">
       <header>
         <h2>기록</h2>
+        <div className="om-log-day-nav" role="group" aria-label="기록 날짜">
+          <button type="button" className="om-btn om-btn--sm" onClick={() => setDay(shiftDay(data.logDay, -1))} aria-label="전날">◀</button>
+          <span>{data.logDay === today ? '오늘' : dayLabel(Date.parse(`${data.logDay}T03:00:00Z`))}</span>
+          <button type="button" className="om-btn om-btn--sm" onClick={() => setDay(shiftDay(data.logDay, 1))} disabled={data.logDay >= today} aria-label="다음 날">▶</button>
+        </div>
         <div className="om-seg" role="group" aria-label="기록 거르기">
           <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>전부</button>
+          <button type="button" aria-pressed={filter === 'action'} onClick={() => setFilter('action')}>기기 행동</button>
           <button type="button" aria-pressed={filter === 'problem'} onClick={() => setFilter('problem')}>문제 · 해결만</button>
         </div>
+        <select className="om-log-who-pick" value={who} onChange={(e) => setWho(e.target.value)} aria-label="기기">
+          <option value="">모든 기기</option>
+          {data.targets.map((t) => <option key={t.id} value={t.id}>{t.type === 'funground' ? '별내 체험기' : t.type === 'signage' ? '사이니지' : `JIMFFLEX ${t.label.split(' · ')[0]}`}</option>)}
+        </select>
       </header>
-      {list.length === 0 ? <p className="om-soft om-log-empty">아직 기록이 없어요.</p> : (
+      <p className="om-log-sum">기기 행동 {acts.length}건{hidden > 0 ? '+' : ''} · 실패 <b className={fails ? 'om-tone-bad' : undefined}>{fails}</b>건{hidden > 0 ? ` · 앞의 ${hidden}줄은 아직 안 불러옴` : ''}</p>
+      {list.length === 0 ? <p className="om-soft om-log-empty">{data.logDay === today ? '아직 기록이 없어요.' : '이 날 기록이 없어요.'}</p> : (
         <ol>
           {list.map((e, i) => {
             const day = kstDay(e.at)
-            const sep = i === 0 || kstDay(list[i - 1].at) !== day ? <li key={`d-${day}`} className="om-log-day">{day === kstDay(now) ? '오늘' : dayLabel(e.at)}</li> : null
+            const sep = i === 0 || kstDay(list[i - 1].at) !== day ? <li key={`d-${day}`} className="om-log-day">{day === today ? '오늘' : dayLabel(e.at)}</li> : null
             return [sep, <LogLine key={e.id} e={e} defs={defs} />]
           })}
         </ol>
+      )}
+      {(all.length > rows || (hidden > 0 && !full)) && (
+        <div className="om-log-more">
+          {all.length > rows && <button type="button" className="om-btn om-btn--sm" onClick={() => setRows((n) => n + LOG_ROWS)}>{Math.min(LOG_ROWS, all.length - rows)}줄 더 보기</button>}
+          {hidden > 0 && !full && <button type="button" className="om-btn om-btn--sm" onClick={onFull}>이 날 전부 불러오기({data.logTotal}줄)</button>}
+        </div>
       )}
     </aside>
   )

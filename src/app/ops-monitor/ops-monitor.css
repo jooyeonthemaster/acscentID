@@ -203,3 +203,21 @@
   .om-main { grid-template-columns: 1fr; }
   .om-log { max-height: 70vh; }
 }
+
+/* 기기 행동(2026-12-23) — 성공은 옅게, 실패는 빨간 줄 */
+.om-log--action { border-left-color: transparent; }
+.om-log--action strong { font-weight: 600; }
+.om-log--ok strong { color: var(--om-soft); }
+.om-log--fail { border-left-color: var(--om-bad); }
+.om-log--fail strong { color: var(--om-bad); }
+.om-log-line.om-log--action time { font-variant-numeric: tabular-nums; }
+.om-log-day-nav { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; }
+.om-log-day-nav span { min-width: 96px; text-align: center; }
+.om-btn--sm { min-height: 30px; padding: 2px 10px; font-size: 13px; }
+.om-log-who-pick { min-height: 34px; padding: 4px 8px; border: 1px solid var(--om-line); border-radius: 9px; background: transparent; color: var(--om-ink); font: inherit; font-size: 13px; }
+.om-log-who-pick option { color: #111; }
+.om-log .om-log-sum { margin: 0; padding: 6px 14px; font-size: 13px; color: var(--om-soft); }
+.om-log-sum .om-tone-bad { color: var(--om-bad); }
+.om-log-more { display: flex; gap: 8px; justify-content: center; padding: 10px 14px 14px; }
+.om-log > header { flex-wrap: wrap; }
+.om-log-line { grid-template-columns: 62px 64px minmax(0, 1fr); }

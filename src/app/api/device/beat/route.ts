@@ -4,20 +4,22 @@ import { normalizeFgStats } from '@/lib/funground/stats-core'
 import { cleanFgSettings } from '@/lib/funground/device-settings-core'
 import { judgeBeat, sendToErp } from '@/lib/device-remote/alerts'
 import { EVENT_KINDS, mergeFgStats, type DeviceEvent, type DeviceStatus, type StoredStatus } from '@/lib/device-remote/shared'
+import { cleanActs } from '@/lib/ops-monitor/shared'
 import {
-  appendEvents, readAlertState, readControl, readEvents, readStats, writeAlertState, writeStats, writeStatus,
+  appendActs, appendEvents, readAlertState, readControl, readEvents, readStats, writeAlertState, writeStats, writeStatus,
 } from '@/lib/device-remote/store'
 
 // 매장 기기 신호(2026-12-21) — 별내 체험기 시작 화면이 1분마다(그리고 문제가 생긴 때 바로) 보낸다(lib/funground/device-beat.ts).
-//   POST { key: 설치 기기 키(dv-…), status, stats?(이 기기 통계 전부 — 바뀐 때만), events?(아직 안 보낸 문제 기록), needStats?(기기 통계가 비었음) }
-//   → { now, control(맡겨 둔 원격 명령), web(지금 운영 배포 번호), stats?(서버에 모아 둔 통계 — needStats 일 때) }
+//   POST { key: 설치 기기 키(dv-…), status, stats?(이 기기 통계 전부 — 바뀐 때만), events?(아직 안 보낸 문제 기록), needStats?(기기 통계가 비었음),
+//          acts?(상황판 기록 — 기기가 한 일, 성공 · 실패 모두, 2026-12-23) }
+//   → { now, control(맡겨 둔 원격 명령), web(지금 운영 배포 번호), stats?(서버에 모아 둔 통계 — needStats 일 때), ackActs?(받아 둔 마지막 일의 at) }
 // 설치 기기 키가 맞아야 한다(키 없이 꾸밀 수 없다). 알림 판단 · ERP 보내기는 답한 뒤에(after).
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const BODY_LIMIT = 96 * 1024
+const BODY_LIMIT = 256 * 1024
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
@@ -86,6 +88,8 @@ export async function POST(request: NextRequest) {
       if (body.stats && JSON.stringify(merged) !== JSON.stringify(server)) await writeStats(device, merged)
     }
     const allEvents = events.length ? await appendEvents(device, events) : null
+    const acts = cleanActs(body.acts, now, 'fg')
+    const ackActs = acts.length ? await appendActs(device, acts) : null
 
     after(async () => {
       try {
@@ -109,6 +113,7 @@ export async function POST(request: NextRequest) {
       web: process.env.VERCEL_DEPLOYMENT_ID ?? null,
       ...(body.needStats && merged ? { stats: merged } : {}),
       ...(events.length ? { ackEvents: events.length } : {}),
+      ...(ackActs ? { ackActs } : {}),
     })
   } catch (error) {
     console.error('[device-beat]', device, error instanceof Error ? error.message : error)

@@ -8,6 +8,7 @@
 //                    서버에는 로그인한 관리자만 명령을 쓸 수 있어, 채널 이름을 안 누가 초인종을 흉내 내도 기기는 아무것도 하지 않는다
 //   기기 → 'ack'  : { id, ok, note }
 import { RealtimeClient, type RealtimeChannel } from '@supabase/supabase-js'
+import type { DeviceAct } from '@/lib/ops-monitor/shared'
 
 export const OPS_CHANNEL = 'jimff-ops-v1'
 /** 이만큼 소식이 없으면 꺼진 기기로 본다 */
@@ -52,6 +53,8 @@ export interface OpsStatus {
   /** 데스크 — 오늘 결과 수 · 인화 기다리는 수 */
   items?: number
   waiting?: number
+  /** 이 기기가 최근 10분 동안 한 일(성공 · 실패) — 사무실 상황판 크론이 1분마다 받아 기록에 옮긴다(2026-12-23) */
+  acts?: DeviceAct[]
 }
 
 export interface OpsBell { id: string; dev: string }

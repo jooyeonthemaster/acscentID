@@ -5,6 +5,12 @@
 import { useEffect, useRef } from 'react'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { OPS_BEAT_MS, openOps, opsDevId, type OpsApp, type OpsCommand, type OpsRole, type OpsStatus } from '@/lib/booth/jimff/ops'
+import { actsAfter, noteAct, setActSource, watchFetchActs } from '@/lib/ops-monitor/acts-client'
+import { statusActs } from '@/lib/ops-monitor/shared'
+
+/** 상태에 붙여 보내는 최근 일(상황판 크론은 1분마다 받아 간다 — 몇 번 놓쳐도 남게) */
+const ACTS_WINDOW_MS = 10 * 60_000
+const ACTS_MAX = 80
 
 /** 화면 판(배포) — Next 빌드 id 를 모르면 첫 스크립트 주소에서 */
 function webBuild(): string {
@@ -59,9 +65,18 @@ export function useOps(role: OpsRole, on: boolean, status: () => Partial<OpsStat
     const dev = opsDevId(role), since = Date.now(), web = webBuild()
     let app: OpsApp | null = null, appAt = 0
     const done = new Set<string>()
+    // 사무실 상황판 기록(2026-12-23 「모든 기기의 모든 액션」) — 서버 요청 · 인화(booth-shell) · 상태가 바뀐 때를 이 창 이름(역할)으로 적는다
+    setActSource(role)
+    watchFetchActs()
+    noteAct('state', true, '화면 켜짐')
+    let prev: Partial<OpsStatus> | null = null
     const beat = async () => {
       if (Date.now() - appAt > 60_000) { appAt = Date.now(); app = await appOf() }
-      ops.send('st', { ...statusRef.current(), dev, role, since, at: Date.now(), web, app } satisfies OpsStatus)
+      const cur = statusRef.current()
+      for (const a of statusActs(role, prev, cur)) noteAct(a.kind, a.ok, a.detail, { program: a.program ?? null })
+      prev = cur
+      const acts = actsAfter(role, Date.now() - ACTS_WINDOW_MS, 10_000).slice(-ACTS_MAX)
+      ops.send('st', { ...cur, dev, role, since, at: Date.now(), web, app, acts } satisfies OpsStatus)
     }
     const ops = openOps({
       up: (up) => { if (up) void beat() },
@@ -70,18 +85,20 @@ export function useOps(role: OpsRole, on: boolean, status: () => Partial<OpsStat
         if (b.dev !== dev || done.has(b.id)) return
         done.add(b.id)
         let ack: { ok: boolean; note?: string }
+        let cmdName = ''
         try {
           const res = await fetch(`/api/jimff-ops/cmd/${encodeURIComponent(b.id)}`, { cache: 'no-store' })
           const c = (await res.json().catch(() => null)) as OpsCommand | null
           if (!res.ok || !c || c.dev !== dev) ack = { ok: false, note: '확인되지 않은 명령' }
-          else ack = (await opsAppCommand(c)) ?? (await runRef.current(c))
+          else { cmdName = c.cmd; ack = (await opsAppCommand(c)) ?? (await runRef.current(c)) }
         } catch (cause) { ack = { ok: false, note: cause instanceof Error ? cause.message : '실패' } }
+        noteAct('remote', ack.ok, `통합 관리자 명령 ${cmdName || '?'}${ack.note ? ` — ${ack.note}` : ''}`)
         ops.send('ack', { id: b.id, dev, ...ack })
         appAt = 0
         window.setTimeout(() => void beat(), 500)
       },
     })
     const timer = window.setInterval(() => void beat(), OPS_BEAT_MS)
-    return () => { window.clearInterval(timer); ops.close() }
+    return () => { window.clearInterval(timer); ops.close(); setActSource(null) }
   }, [role, on])
 }

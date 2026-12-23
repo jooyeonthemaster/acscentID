@@ -7,20 +7,22 @@
 //   화면 · 송출  터치 화면 · 안내데스크가 3분 넘게 무대와 안 이어짐 / 사이니지 화면 창이 3분 넘게 멈춤 · 모니터 빠짐 · 띄울 것 없음 · 못 트는 파일
 //   AI 합성     15분 안에 세 번 원본으로 인화(합성 실패)
 // 노션은 영업 시간 · 감시 켬일 때만, 같은 문제는 30분에 한 번. 영업 시간 밖에 열린 문제는 시간이 되면 그때 알린다. 알린 문제가 풀리면 「해결」도 보낸다.
+// 기록에는 기기가 한 일도 하나하나(성공 · 실패, 2026-12-23 사용자 「모든 기기의 모든 액션」): 별내는 기기 일 파일(acts-<날짜>),
+// JIMFFLEX 는 상태에 붙어 온 최근 일, 사이니지는 확인할 때마다 바뀐 상태(재생 방식 · 목록 · 모니터 · 앱 · 원격 연결).
 
 import { randomBytes } from 'node:crypto'
 import { sendToErp, type AlertKind } from '@/lib/device-remote/alerts'
 import { ago, PRINTER_LABEL, withinHours, type AlertSettings } from '@/lib/device-remote/shared'
-import { readAlertState, readControl, readEvents, readStats, readStatus } from '@/lib/device-remote/store'
+import { kstDayOf, readActsDay, readAlertState, readControl, readEvents, readStats, readStatus } from '@/lib/device-remote/store'
 import { OPS_ROLE_LABEL, type OpsStatus } from '@/lib/booth/jimff/ops'
 import { probeAll, type JimffProbe, type SignageProbe } from './probe'
 import {
-  appendLog, emptyMemory, readConfig, readInbox, readLog, readMemory, writeMemory, writeSnapshot,
+  appendLog, emptyMemory, readConfig, readInbox, readMemory, writeMemory, writeSnapshot,
   type InboxItem, type TargetMemory,
 } from './store'
 import {
-  hoursLabel, MONITOR_TARGETS,
-  type Health, type MonitorConfig, type MonitorDetail, type MonitorKind, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type TargetDef, type TargetView,
+  actLine, hoursLabel, MONITOR_TARGETS, PHASE_LABEL, TOUCH_VIEW,
+  type DeviceAct, type Health, type MonitorConfig, type MonitorDetail, type MonitorKind, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type TargetDef, type TargetView,
 } from './shared'
 
 const COOLDOWN_MS = 30 * 60_000
@@ -49,6 +51,11 @@ export class Tracker {
     return e
   }
   detail(label: string, value: string, tone?: MonitorDetail['tone']) { this.details.push({ label, value, ...(tone ? { tone } : {}) }) }
+  /** 기기가 한 일 하나를 기록에(그 일이 일어난 때로) */
+  act(a: DeviceAct) {
+    const { title, message } = actLine(a)
+    this.log('action', a.kind, title, message, { at: a.at, ok: a.ok, ...(a.ms !== undefined ? { ms: a.ms } : {}), ...(a.program ? { program: a.program } : {}) })
+  }
 
   /** 이번 확인에서 본 상태 — 나쁨이 beats 번 이어지면 문제를 연다, 좋아지면 닫는다 */
   check(key: string, kind: MonitorKind, bad: boolean, title: string, message: string, beats = BAD_BEATS) {
@@ -120,8 +127,6 @@ function healthOf(problems: MonitorProblem[], live: boolean, warn: boolean, offl
 
 // ───────────── JIMFFLEX 현장 기기(무대 · 터치 · 데스크)
 
-const PHASE_LABEL: Record<string, string> = { idle: '손님 기다림', shoot: '촬영 중', review: '찍은 사진 확인', making: 'AI 합성 중', result: '결과 보여 주는 중', leave: '앞 팀 내려가는 중', pick: '프로그램 고르는 중' }
-const TOUCH_VIEW: Record<string, string> = { home: '첫 화면', 'wait-stage': '무대 TV 기다림', wait: '앞 팀 촬영 중', ready: '다음 팀 접수됨' }
 
 export function judgeJimff(t: Tracker, cfg: AlertSettings, probe: JimffProbe, inbox: InboxItem[]): Pick<TargetView, 'health' | 'summary' | 'lastSeen'> {
   const { def, mem, now, live } = t
@@ -145,6 +150,10 @@ export function judgeJimff(t: Tracker, cfg: AlertSettings, probe: JimffProbe, in
   }
   mem.lastSeen = now
   t.check('offline', 'offline', false, '', '', 1)
+  // 기기가 한 일(상태에 붙어 온 최근 10분) — 지난번에 옮긴 뒤 것만
+  const acts = (pick.acts ?? []).filter((a) => a.at > (mem.cursor ?? 0))
+  for (const a of acts) t.act(a)
+  if (acts.length) mem.cursor = Math.max(mem.cursor ?? 0, ...acts.map((a) => a.at))
   let warn = false
   let summary = '정상'
 
@@ -188,6 +197,8 @@ export function judgeJimff(t: Tracker, cfg: AlertSettings, probe: JimffProbe, in
 }
 
 // ───────────── 사이니지 PC
+
+const r0 = (r: { connected?: boolean; via?: string } | undefined) => (r?.connected ? (r.via === 'http' ? '우회 연결' : '실시간') : '끊김')
 
 export function judgeSignage(t: Tracker, cfg: AlertSettings, code: string | undefined, probe: SignageProbe | undefined): Pick<TargetView, 'health' | 'summary' | 'lastSeen'> {
   const { mem, now, live } = t
@@ -241,6 +252,33 @@ export function judgeSignage(t: Tracker, cfg: AlertSettings, code: string | unde
     lines.push(`${x} ${why ? '문제' : manual ? manual.split('(')[0] : '재생 중'}`)
   }
   mem.prev = next
+  // 바뀐 상태를 기록에(재생 방식 · 고정 · 목록 수 · 모니터 · 보관함 · 앱 · 원격 연결) — 처음 확인 때는 지금 값만 기억
+  const sig: Record<string, string> = {
+    monitors: String(h.displays?.length ?? 0), media: String(h.state.media?.length ?? 0), app: h.info?.version ?? '',
+    remote: r0(h.info?.remote), update: h.info?.update?.state === 'error' ? `실패 ${h.info.update.error ?? ''}`.slice(0, 60) : '',
+  }
+  for (const x of ['A', 'B']) {
+    const sc = h.state.screens?.[x]
+    sig[`${x}.on`] = !sc || sc.display === 'off' ? '안 씀' : '씀'
+    if (!sc || sc.display === 'off') continue
+    sig[`${x}.mode`] = sc.mode === 'black' ? '검은 화면' : sc.mode === 'pause' ? '멈춤' : '재생'
+    sig[`${x}.pinned`] = sc.pinned ? '고정 1개 반복' : '목록 차례로'
+    sig[`${x}.list`] = String(sc.list?.length ?? 0)
+    sig[`${x}.monitor`] = h.displays?.some((d) => d.usedBy?.includes(x)) ? '모니터에 나감' : '모니터에 안 나감'
+  }
+  const was = mem.sig
+  if (was) {
+    for (const [k, v] of Object.entries(sig)) {
+      if (was[k] === undefined || was[k] === v) continue
+      const [scr, field] = k.includes('.') ? k.split('.') : ['', k]
+      const name = scr ? `화면 ${scr} ` : ''
+      const label = field === 'mode' ? '재생 방식' : field === 'pinned' ? '틀기' : field === 'list' ? '목록' : field === 'monitor' ? '모니터' : field === 'on' ? '사용' : field === 'monitors' ? '연결된 모니터' : field === 'media' ? '보관함' : field === 'app' ? '앱 판' : field === 'remote' ? '원격 연결' : '업데이트'
+      const unit = field === 'list' || field === 'media' ? '개' : field === 'monitors' ? '대' : ''
+      const bad = (field === 'monitor' && v === '모니터에 안 나감') || (field === 'remote' && v === '끊김') || (field === 'update' && v !== '') || (field === 'monitors' && Number(v) < Number(was[k]))
+      t.act({ at: now, src: 'signage', kind: 'state', ok: !bad, detail: `${name}${label} ${was[k] || '없음'}${unit} → ${v || '없음'}${unit}` })
+    }
+  }
+  mem.sig = sig
   t.detail('모니터', `${h.displays?.length ?? 0}대 연결`)
   t.detail('보관함', `${h.state.media?.length ?? 0}개`)
   t.detail('앱', h.info?.version ?? '—')
@@ -259,6 +297,16 @@ export function judgeSignage(t: Tracker, cfg: AlertSettings, code: string | unde
 const FG_OPEN_TITLE: Record<string, string> = { offline: '꺼짐(신호 없음)', camera: '카메라 문제', printer: '프린터 문제' }
 const FG_SENT_TITLE: Record<string, string> = { 'print-fail': '인쇄 실패가 이어짐', 'api-fail': '결과 만들기 실패가 이어짐' }
 const FG_EVENT_TITLE: Record<string, string> = { 'print-fail': '인쇄 실패', 'api-fail': '서버 · AI 실패', error: '화면 오류', camera: '카메라', boot: '켜짐 · 다시 불러옴', remote: '원격 명령', network: '인터넷 끊김' }
+
+/** 별내 기기 일 — 지난번 읽은 뒤 것(어제 · 오늘 파일). on = 이 기기가 기기 일을 보내기 시작했나(그 전 앱 화면은 문제 기록만) */
+async function readFgActs(device: string, mem: TargetMemory, now: number): Promise<{ on: boolean; list: DeviceAct[] }> {
+  const after = mem.actCursor ?? now - 2 * 3600_000
+  const days = [...new Set([kstDayOf(Math.max(after, now - 86400_000)), kstDayOf(now)])]
+  const all = (await Promise.all(days.map((d) => readActsDay(device, d)))).flat()
+  const list = all.filter((a) => a.at > after)
+  if (list.length) mem.actCursor = Math.max(...list.map((a) => a.at))
+  return { on: all.length > 0 || mem.actCursor !== undefined, list }
+}
 
 async function judgeFunground(t: Tracker, monitorOn: boolean): Promise<Pick<TargetView, 'health' | 'summary' | 'lastSeen' | 'live' | 'hours'>> {
   const { def, mem, now } = t
@@ -289,10 +337,14 @@ async function judgeFunground(t: Tracker, monitorOn: boolean): Promise<Pick<Targ
   mem.open = open
   mem.sent = { ...state.sent }
   const cursor = mem.cursor ?? now - 2 * 3600_000
+  // 서버 요청 실패 · 인화 실패는 기기 일(acts)에 성공과 함께 하나하나 온다 — 문제 기록 쪽은 건너뛴다(같은 일이 두 줄로 안 나오게)
+  const fgActs = await readFgActs(def.id, mem, now)
   for (const e of events.filter((x) => x.at > cursor)) {
+    if (fgActs.on && (e.kind === 'api-fail' || e.kind === 'print-fail')) continue
     t.log(e.kind === 'boot' || e.kind === 'remote' ? 'info' : 'event', e.kind, `${FG_EVENT_TITLE[e.kind] ?? e.kind}${e.program ? ` · ${e.program.toUpperCase()}` : ''}`, e.detail, { at: e.at })
   }
   mem.cursor = Math.max(cursor, ...events.map((e) => e.at))
+  for (const a of fgActs.list) t.act(a)
 
   const lastSeen = status?.receivedAt ?? null
   mem.lastSeen = lastSeen
@@ -324,7 +376,7 @@ async function judgeFunground(t: Tracker, monitorOn: boolean): Promise<Pick<Targ
 
 export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: number; failed: number }> {
   const t0 = Date.now()
-  const [config, memory, oldLog, inbox] = await Promise.all([readConfig(), readMemory(), readLog(), readInbox()])
+  const [config, memory, inbox] = await Promise.all([readConfig(), readMemory(), readInbox()])
   const signageCodes: Record<string, string> = {}
   for (const [id, s] of Object.entries(config.signage)) if (config.targets[id]?.enabled) signageCodes[id] = s.code
   const probes = await probeAll(signageCodes)
@@ -381,7 +433,7 @@ export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: num
 
   const snapshot: MonitorSnapshot = { at: now, took: Date.now() - t0, targets: views, errors }
   memory.at = now
-  await Promise.all([writeSnapshot(snapshot), writeMemory(memory), appendLog(oldLog, logs)])
+  await Promise.all([writeSnapshot(snapshot), writeMemory(memory), appendLog(logs)])
   return { snapshot, sent, failed }
 }
 
@@ -392,8 +444,7 @@ export async function sendTestAlert(): Promise<{ ok: boolean; error?: string }> 
     { device: 'ops-monitor', kind: 'test', state: 'problem', at: now, title: '사무실 상황판 알림 시험', message: '사무실 상황판(/ops-monitor)에서 보낸 시험 알림이에요. 현장 기기에 문제가 생기면 이렇게 와요.' },
     { label: '사무실 상황판', link: 'https://www.acscent.co.kr/ops-monitor' },
   )
-  const log = await readLog()
-  await appendLog(log, [{ id: logId(), at: now, target: 'ops-monitor', level: 'info', kind: 'test', title: '노션 알림 시험', message: r.ok ? '보냈어요 — 노션 「기기알림」을 확인해 주세요.' : `못 보냈어요: ${r.error}`, notion: r.ok ? 'sent' : 'failed' }])
+  await appendLog([{ id: logId(), at: now, target: 'ops-monitor', level: 'info', kind: 'test', title: '노션 알림 시험', message: r.ok ? '보냈어요 — 노션 「기기알림」을 확인해 주세요.' : `못 보냈어요: ${r.error}`, notion: r.ok ? 'sent' : 'failed' }])
   return r
 }
 

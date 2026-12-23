@@ -72,7 +72,8 @@ export interface TargetView {
 
 export interface MonitorSnapshot { at: number; took: number; targets: TargetView[]; errors: string[] }
 
-export type LogLevel = 'problem' | 'resolved' | 'event' | 'info'
+/** action = 기기가 한 일 하나(성공 · 실패 모두, 2026-12-23 사용자 「모든 기기의 모든 액션이 다 기록에」) */
+export type LogLevel = 'problem' | 'resolved' | 'event' | 'info' | 'action'
 export interface MonitorLogEntry {
   id: string
   at: number
@@ -81,6 +82,10 @@ export interface MonitorLogEntry {
   kind: string
   title: string
   message: string
+  /** action — 잘 됐나 · 걸린 시간 · 프로그램 */
+  ok?: boolean
+  ms?: number
+  program?: string
   /** 노션 — sent 보냄 · failed 못 보냄 · quiet 영업 시간 밖이라 안 보냄 · external 별내 원격 관리가 보냄 */
   notion?: 'sent' | 'failed' | 'quiet' | 'external'
   error?: string
@@ -104,3 +109,92 @@ export function hoursLabel(a: AlertSettings): string {
 
 /** 문제 하나의 상황판 확인 표 — 같은 문제가 다시 열리면(since 가 바뀌면) 다시 울린다 */
 export const problemAckKey = (target: string, p: Pick<MonitorProblem, 'key' | 'since'>) => `${target}:${p.key}:${p.since}`
+
+// ───────────── 기기가 한 일(action) — 기기가 적어 두면 서버가 받아 기록에 옮긴다
+
+/** 기기가 한 일 하나 — src: 'fg'(별내) · 'stage' · 'touch' · 'desk'(JIMFFLEX). at 은 기기 안에서 겹치지 않게 1ms 씩 민다 */
+export interface DeviceAct { at: number; src: string; kind: string; ok: boolean; detail: string; program?: string; ms?: number }
+
+export const ACT_KIND_LABEL: Record<string, string> = {
+  api: '서버 요청', shot: '촬영', print: '인화', start: '체험 시작', end: '체험 끝', step: '화면', remote: '원격 명령', state: '상태',
+}
+
+/** 기록할 만하지 않은 반복 요청(몇 초마다 묻는 것 · 기기 신호 · 관리 채널) */
+export function isNoisyApi(method: string, path: string): boolean {
+  if (path.startsWith('/api/device/') || path.startsWith('/api/jimff-ops/') || path.startsWith('/api/ops-monitor') || path.startsWith('/api/auth/')) return true
+  if (method === 'GET' && (path === '/api/screen-backgrounds' || path.startsWith('/api/demo/clean'))) return true
+  return false
+}
+
+/** 서버 요청 경로 → 사람이 읽는 이름(모르는 경로는 경로 그대로) */
+const API_LABELS: [string, string][] = [
+  ['/api/photobooth/program', 'AI 그림 만들기'], ['/api/photobooth/jimff/note', '합성 실패 알림'], ['/api/photobooth/jimff', 'AI 합성'],
+  ['/api/photobooth/idol/ticket', '생성 표 받기'], ['/api/photobooth/demo/ticket', '생성 표 받기'], ['/api/photobooth/idol', 'AI 사진'],
+  ['/api/photobooth/result', '결과 저장(QR)'], ['/api/photobooth/shot', '촬영 기록'], ['/api/photobooth/album', '사진 받기'],
+  ['/api/photobooth/session', '손님 시작'], ['/api/photobooth/pass', '이용권 확인'], ['/api/photobooth/portrait', 'AI 초상'],
+  ['/api/photobooth/reading', '풀이 글'], ['/api/photobooth/card', '카드'], ['/api/photobooth/media', '사진 올리기'],
+  ['/api/photobooth/timecapsule', '시대여행'], ['/api/photobooth/tone', '퍼스널 컬러'],
+  ['/api/funground/avatar', '아바타'], ['/api/funground/color-portrait', 'COLOR 화보'], ['/api/funground/career-look', '직업 사진'],
+  ['/api/funground/fortune-look', '운세 사진'], ['/api/funground/fortune', '운세 글'], ['/api/funground/news-photo', '뉴스 사진'], ['/api/funground/news', '뉴스 기사'],
+  ['/api/kiosk/share', 'QR 만들기'], ['/api/kiosk/experience/career', '진로 풀이'], ['/api/kiosk/analyze/color', '컬러 진단'], ['/api/kiosk/analyze', '분석'],
+  ['/api/screen-backgrounds/unlock', '관리자 열기'], ['/api/screen-backgrounds/device-pin', '관리자 비밀번호'], ['/api/screen-backgrounds', '화면 설정'],
+  ['/api/booth/screen-rec', '화면 녹화'],
+]
+export function apiLabel(path: string): string {
+  return API_LABELS.find(([p]) => path === p || path.startsWith(`${p}/`))?.[1] ?? path
+}
+
+/** JIMFFLEX 무대 단계 · 터치 화면 이름 */
+export const PHASE_LABEL: Record<string, string> = { idle: '손님 기다림', shoot: '촬영 중', review: '찍은 사진 확인', making: 'AI 합성 중', result: '결과 보여 주는 중', leave: '앞 팀 내려가는 중', pick: '프로그램 고르는 중' }
+export const TOUCH_VIEW: Record<string, string> = { home: '첫 화면', 'wait-stage': '무대 TV 기다림', wait: '앞 팀 촬영 중', ready: '다음 팀 접수됨' }
+
+type ActStatus = { phase?: string; program?: string | null; todayShots?: number; camera?: string; operator?: boolean; view?: string; linked?: boolean; items?: number; waiting?: number }
+/**
+ * JIMFFLEX 기기가 5초마다 보내는 상태 둘 사이에 일어난 일 — 단계가 바뀜 · 팀 촬영 끝 · 결과 도착 · 인화 기다림 · 카메라 · 이어짐 · 운영자 화면.
+ * 처음(prev 없음)엔 아무것도 안 돌려준다
+ */
+export function statusActs(role: string, prev: ActStatus | null, next: ActStatus): Omit<DeviceAct, 'at' | 'src'>[] {
+  if (!prev) return []
+  const out: Omit<DeviceAct, 'at' | 'src'>[] = []
+  const add = (ok: boolean, detail: string, kind = 'step') => out.push({ kind, ok, detail, ...(next.program ? { program: next.program } : {}) })
+  if (role === 'stage') {
+    if (next.phase && next.phase !== prev.phase) add(true, PHASE_LABEL[next.phase] ?? next.phase)
+    if ((next.todayShots ?? 0) > (prev.todayShots ?? 0)) add(true, `팀 촬영 끝 · 오늘 ${next.todayShots}팀`, 'shot')
+    if (next.camera !== prev.camera && next.camera) add(next.camera === 'ready', next.camera === 'ready' ? '카메라 연결됨' : next.camera === 'error' ? '카메라 오류' : '카메라 켜는 중', 'state')
+    if (Boolean(next.operator) !== Boolean(prev.operator)) add(true, next.operator ? '운영자 화면 열림' : '운영자 화면 닫힘', 'state')
+  }
+  if (role === 'touch' && next.view && next.view !== prev.view) add(true, TOUCH_VIEW[next.view] ?? next.view)
+  if (role === 'desk') {
+    if ((next.items ?? 0) > (prev.items ?? 0)) add(true, `결과 도착 · 오늘 ${next.items}장`)
+    if ((next.waiting ?? 0) !== (prev.waiting ?? 0)) add(true, `인화 기다림 ${prev.waiting ?? 0} → ${next.waiting ?? 0}장`)
+  }
+  if (role !== 'stage' && next.linked !== undefined && prev.linked !== undefined && next.linked !== prev.linked) add(next.linked, next.linked ? (role === 'touch' ? '무대와 이어짐' : '부스와 이어짐') : (role === 'touch' ? '무대와 끊김' : '부스와 끊김'), 'state')
+  return out
+}
+
+const ACT_MAX = 300
+/** 기기가 보낸 일 목록을 믿을 만한 것만(서버) — 시각 · 종류 · 길이 */
+export function cleanActs(raw: unknown, now: number, src?: string): DeviceAct[] {
+  if (!Array.isArray(raw)) return []
+  return raw.slice(-ACT_MAX).flatMap((e) => {
+    if (!e || typeof e !== 'object') return []
+    const v = e as Record<string, unknown>
+    const at = typeof v.at === 'number' && Number.isFinite(v.at) ? v.at : 0
+    if (!at || at > now + 3600_000 || now - at > 3 * 86400_000) return []
+    const kind = typeof v.kind === 'string' && /^[a-z-]{2,12}$/.test(v.kind) ? v.kind : ''
+    if (!kind) return []
+    const s = typeof v.src === 'string' && /^[a-z-]{2,12}$/.test(v.src) ? v.src : ''
+    if (src && s !== src) return []
+    const program = typeof v.program === 'string' ? v.program.slice(0, 24) : ''
+    const ms = typeof v.ms === 'number' && Number.isFinite(v.ms) && v.ms >= 0 ? Math.min(Math.round(v.ms), 3600_000) : undefined
+    return [{ at, src: s, kind, ok: v.ok !== false, detail: typeof v.detail === 'string' ? v.detail.slice(0, 200) : '', ...(program ? { program } : {}), ...(ms !== undefined ? { ms } : {}) }]
+  })
+}
+
+/** 기기 일 하나 → 기록 줄의 제목 · 내용 */
+export function actLine(a: DeviceAct): { title: string; message: string } {
+  const what = ACT_KIND_LABEL[a.kind] ?? a.kind
+  const prog = a.program ? ` · ${a.program.toUpperCase()}` : ''
+  const took = a.ms !== undefined ? ` · ${a.ms < 1000 ? `${a.ms}ms` : `${(a.ms / 1000).toFixed(1)}초`}` : ''
+  return { title: `${a.ok ? '✓' : '✗'} ${what}${prog}`, message: `${a.detail}${took}` }
+}

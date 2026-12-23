@@ -141,3 +141,48 @@ test('사이니지 — PC 가 답 없으면 offlineMin 뒤 꺼짐', () => {
   assert.equal(r.out.length, 1)
   assert.equal(r.out[0].kind, 'offline')
 })
+
+// ───────────── 기기 행동 기록(2026-12-23 「모든 기기의 모든 액션」)
+
+test('JIMFFLEX 기기 행동 — 상태에 붙어 온 일은 한 번만 기록(성공 · 실패 그대로)', () => {
+  const mem = emptyMemory()
+  const a1 = { at: DAY - 30_000, src: 'stage', kind: 'api', ok: true, detail: 'AI 합성 200', ms: 14000 }
+  const a2 = { at: DAY - 20_000, src: 'stage', kind: 'print', ok: false, detail: '인화 실패 — 용지 없음' }
+  const r1 = run('jimff-stage', mem, DAY, true, (t) => judgeJimff(t, cfg, { ok: true, devices: [stage({ acts: [a1, a2] })] }, []))
+  const acts1 = r1.logs.filter((e) => e.level === 'action')
+  assert.equal(acts1.length, 2)
+  assert.equal(acts1[0].at, a1.at)
+  assert.equal(acts1[0].ok, true)
+  assert.equal(acts1[0].ms, 14000)
+  assert.match(acts1[1].title, /^✗ 인화/)
+  // 다음 확인 — 같은 일은 다시 안 적고 새 일만
+  const a3 = { at: DAY + 10_000, src: 'stage', kind: 'step', ok: true, detail: '촬영 중' }
+  const r2 = run('jimff-stage', mem, DAY + MIN, true, (t) => judgeJimff(t, cfg, { ok: true, devices: [stage({ acts: [a1, a2, a3] })] }, []))
+  const acts2 = r2.logs.filter((e) => e.level === 'action')
+  assert.equal(acts2.length, 1)
+  assert.equal(acts2[0].message, '촬영 중')
+})
+
+test('사이니지 — 처음엔 기억만, 재생 방식 · 모니터가 바뀌면 기기 행동으로', () => {
+  const mem = emptyMemory()
+  const first = run('jimff-signage', mem, DAY, true, (t) => judgeSignage(t, cfg, 'ABCD-EFGH', hello({ atA: 1, atB: 1 })))
+  assert.equal(first.logs.filter((e) => e.level === 'action').length, 0)
+  const r = run('jimff-signage', mem, DAY + MIN, true, (t) => judgeSignage(t, cfg, 'ABCD-EFGH', hello({ atA: 2, atB: 2, mode: 'black' })))
+  const acts = r.logs.filter((e) => e.level === 'action')
+  assert.ok(acts.some((e) => /재생 방식 재생 → 검은 화면/.test(e.message)), JSON.stringify(acts))
+  const same = run('jimff-signage', mem, DAY + 2 * MIN, true, (t) => judgeSignage(t, cfg, 'ABCD-EFGH', hello({ atA: 3, atB: 3, mode: 'black' })))
+  assert.equal(same.logs.filter((e) => e.level === 'action').length, 0)
+})
+
+test('statusActs — 무대 단계 · 팀 촬영 · 데스크 결과 · 끊김', async () => {
+  const { statusActs, cleanActs } = await import('../shared')
+  assert.deepEqual(statusActs('stage', null, { phase: 'shoot' }), [])
+  const s = statusActs('stage', { phase: 'idle', todayShots: 3, camera: 'ready' }, { phase: 'shoot', todayShots: 4, camera: 'error', program: 'saju' })
+  assert.deepEqual(s.map((a) => [a.kind, a.ok, a.detail]), [['step', true, '촬영 중'], ['shot', true, '팀 촬영 끝 · 오늘 4팀'], ['state', false, '카메라 오류']])
+  const d = statusActs('desk', { items: 2, waiting: 0, linked: true }, { items: 3, waiting: 1, linked: false })
+  assert.deepEqual(d.map((a) => a.detail), ['결과 도착 · 오늘 3장', '인화 기다림 0 → 1장', '부스와 끊김'])
+  // 서버가 받는 목록 — src 가 다르거나 시각이 이상한 것은 버린다
+  const now = DAY
+  const got = cleanActs([{ at: now - 1000, src: 'fg', kind: 'api', ok: false, detail: 'x', ms: 12.4 }, { at: now - 1000, src: 'stage', kind: 'api', ok: true, detail: 'y' }, { at: now + 7200_000, src: 'fg', kind: 'api', ok: true, detail: 'z' }, { at: now, src: 'fg', kind: 'BAD KIND', ok: true, detail: 'w' }], now, 'fg')
+  assert.deepEqual(got, [{ at: now - 1000, src: 'fg', kind: 'api', ok: false, detail: 'x', ms: 12 }])
+})

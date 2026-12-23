@@ -17,6 +17,7 @@ import { deployIdOf } from '@/lib/device-update'
 import { BEAT_MS, type DeviceControl, type DeviceStatus, type PrinterState } from '@/lib/device-remote/shared'
 import { readFgHiddenPrograms, setFgHiddenPrograms } from './device-programs'
 import { dropFgDeviceEvents, FG_EVENTS_KEY, noteFgDeviceEvent, readFgDeviceEvents } from './device-events'
+import { actsAfter, noteAct, noteFetchAct } from '@/lib/ops-monitor/acts-client'
 import { fakeGuestOn } from './fake-guest'
 import { startFgNetWatch } from './net-watch'
 import { readFgLast, readFgStats, restoreFgStats } from './stats'
@@ -44,6 +45,15 @@ export interface FgBeatOptions {
 }
 
 /** 신호를 켠다 — 끄는 함수를 돌려준다 */
+/** 상황판 기록을 서버가 어디까지 받았나(기기 일의 at) */
+const ACTS_SENT_KEY = 'acscent-device-acts-sent-fg'
+function readActsSent(): number {
+  try { return Number(window.localStorage.getItem(ACTS_SENT_KEY)) || 0 } catch { return 0 }
+}
+function writeActsSent(at: number) {
+  try { if (at > readActsSent()) window.localStorage.setItem(ACTS_SENT_KEY, String(at)) } catch { /* 없음 */ }
+}
+
 export function startFgBeat(opts: FgBeatOptions): () => void {
   const bootAt = Date.now()
   const web = deployIdOf(document.documentElement.outerHTML)
@@ -173,18 +183,22 @@ export function startFgBeat(opts: FgBeatOptions): () => void {
       const stats = readFgStats()
       const statsText = JSON.stringify(stats)
       const events = readFgDeviceEvents()
+      // 상황판 기록 — 서버가 받았다고 한 데까지 다음 것부터(한 번에 150개)
+      const acts = actsAfter('fg', readActsSent(), 150)
       const body = {
         key: opts.deviceKey,
         status: await status(),
         ...(statsText !== sentStats ? { stats } : {}),
         ...(Object.keys(stats.days).length === 0 ? { needStats: true } : {}),
         ...(events.length ? { events } : {}),
+        ...(acts.length ? { acts } : {}),
       }
       const res = await fetch('/api/device/beat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000), cache: 'no-store' })
       if (!res.ok) return
-      const out = await res.json() as { now?: number; control?: Partial<DeviceControl>; stats?: typeof stats }
+      const out = await res.json() as { now?: number; control?: Partial<DeviceControl>; stats?: typeof stats; ackActs?: number }
       sentStats = statsText
       if (events.length) dropFgDeviceEvents(events)
+      if (typeof out.ackActs === 'number') writeActsSent(out.ackActs)
       if (out.stats && Object.keys(out.stats.days ?? {}).length && Object.keys(readFgStats().days).length === 0) restoreFgStats(out.stats)
       if (out.control) apply(out.control, out.now ?? Date.now())
     } catch { /* 인터넷이 끊김 — 다음 신호에 */ } finally {
@@ -231,19 +245,28 @@ export function watchFgFrame(frame: HTMLIFrameElement | null, program: string) {
   // 체험이 끝나 화면이 닫히거나 다른 주소로 넘어가면 받던 요청이 진짜 연결 실패와 같은 오류(TypeError)로 끝난다 —
   // 그건 끊김이 아니니 적지 않는다(2026-12-23 17:40 CHEESE! 「/api/screen-backgrounds 연결 실패」 = 서버는 200, 화면만 닫힘)
   let leaving = false
-  win.addEventListener('pagehide', () => { leaving = true })
+  // 상황판 기록(2026-12-23 「모든 액션」) — 체험 시작 · 끝, 서버 요청 · DSLR 촬영 하나하나(성공 · 실패)
+  const opened = Date.now()
+  noteAct('start', true, '체험 화면 열림', { program })
+  win.addEventListener('pagehide', () => {
+    if (!leaving) noteAct('end', true, `체험 화면 닫힘 · ${Math.max(1, Math.round((Date.now() - opened) / 1000))}초 머묾`, { program })
+    leaving = true
+  })
   const original = win.fetch.bind(win)
   win.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     let url: URL | null = null
     try { url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, win.location.href) } catch { url = null }
     const watched = !!url && url.origin === win.location.origin && url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/device/')
+    const started = Date.now()
     try {
       const res = await original(input, init)
       if (watched && (res.status >= 500 || res.status === 429)) noteFgDeviceEvent('api-fail', `${url!.pathname} ${res.status}`, program)
+      noteFetchAct(win, input, init, started, res.status, null, program)
       return res
     } catch (error) {
       const name = error instanceof Error ? error.name : ''
       if (watched && name !== 'AbortError' && !leaving && !win.closed) noteFgDeviceEvent('api-fail', `${url!.pathname} ${name === 'TimeoutError' ? '시간 초과' : '연결 실패'}`, program)
+      if (name !== 'AbortError' && !leaving && !win.closed) noteFetchAct(win, input, init, started, null, name === 'TimeoutError' ? '시간 초과' : '연결 실패', program)
       throw error
     }
   }

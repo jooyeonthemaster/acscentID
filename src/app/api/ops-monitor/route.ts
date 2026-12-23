@@ -2,11 +2,12 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { cleanAlerts } from '@/lib/device-remote/shared'
 import { hasMonitor, monitorConfigured, setMonitorCookie, tryMonitorPassword } from '@/lib/ops-monitor/auth'
 import { MONITOR_TARGETS, SIGNAGE_CODE, type MonitorConfig } from '@/lib/ops-monitor/shared'
-import { readConfig, readLog, readSnapshot, writeConfig } from '@/lib/ops-monitor/store'
+import { LOG_DAY, logDayOf, readConfig, readDayLog, readSnapshot, writeConfig } from '@/lib/ops-monitor/store'
 import { runWatch, sendTestAlert } from '@/lib/ops-monitor/watch'
 
 // 사무실 상황판(/ops-monitor) API — 2026-12-23
-//   GET  → { snapshot(1분마다 크론이 만든 지금 상태), log(최근 기록), config(감시 켬 · 알림 시간 · 원격 코드는 앞 4자리만) }
+//   GET ?day=YYYY-MM-DD(기본 오늘) &full=1 → { snapshot(1분마다 크론이 만든 지금 상태), log(그날 기록 — full 이 아니면 끝 1000줄), logDay, logTotal,
+//        config(감시 켬 · 알림 시간 · 원격 코드는 앞 4자리만) }
 //   POST { action: 'login', password } · { action: 'logout' } · { action: 'check' }(지금 확인) · { action: 'config', config } · { action: 'test' }(노션 시험)
 
 export const runtime = 'nodejs'
@@ -14,6 +15,8 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
+/** 15초마다 읽는 화면에 보내는 기록 줄 수(하루 전부는 「이 날 전부」로) */
+const LOG_PAGE = 1000
 
 function publicConfig(c: MonitorConfig) {
   return {
@@ -25,8 +28,13 @@ function publicConfig(c: MonitorConfig) {
 export async function GET(request: NextRequest) {
   if (!hasMonitor(request)) return NextResponse.json({ in: false, ready: monitorConfigured() }, { status: 401, headers: NO_STORE })
   try {
-    const [snapshot, log, config] = await Promise.all([readSnapshot(), readLog(), readConfig()])
-    return NextResponse.json({ in: true, now: Date.now(), targets: MONITOR_TARGETS, snapshot, log: log.slice(-300), config: publicConfig(config) }, { headers: NO_STORE })
+    const want = request.nextUrl.searchParams.get('day') ?? ''
+    const day = LOG_DAY.test(want) ? want : logDayOf(Date.now())
+    const full = request.nextUrl.searchParams.get('full') === '1'
+    const [snapshot, log, config] = await Promise.all([readSnapshot(), readDayLog(day), readConfig()])
+    return NextResponse.json({
+      in: true, now: Date.now(), targets: MONITOR_TARGETS, snapshot, log: full ? log : log.slice(-LOG_PAGE), logDay: day, logTotal: log.length, config: publicConfig(config),
+    }, { headers: NO_STORE })
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : '읽지 못했어요.' }, { status: 503, headers: NO_STORE })
   }

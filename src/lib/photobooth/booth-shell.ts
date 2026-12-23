@@ -2,6 +2,8 @@
  * 매장 부스 exe(tools/booth-app) 가 preload 로 넣어주는 기능.
  * 브라우저에서 열면 없다 — 그때는 window.print() 등 웹 방식으로 폴백한다.
  */
+import { noteAct } from '@/lib/ops-monitor/acts-client'
+
 /** 짐플렉스 두 앱의 버전 · 업데이트 상태(tools/booth-app/app/main.js jimffInfo) */
 export interface JimffAppInfo {
   app: 'booth' | 'desk' | ''
@@ -78,13 +80,36 @@ export interface BoothShell {
   deskFind?(scan?: boolean): Promise<{ name: string; host: string; port: number; seen: number }[]>
 }
 
+/** print 을 감싸 인화 성공 · 실패를 기기 기록에 남긴다(2026-12-23 상황판 「모든 액션」, lib/ops-monitor/acts-client — 적는 화면에서만 적힌다) */
+const withActsCache = new WeakMap<BoothShell, BoothShell>()
+function withActs(shell: BoothShell): BoothShell {
+  const cached = withActsCache.get(shell)
+  if (cached) return cached
+  const print: BoothShell['print'] = async (image, options) => {
+    const started = Date.now()
+    const copies = options?.copies && options.copies > 1 ? ` · ${options.copies}장` : ''
+    try {
+      const r = await shell.print(image, options)
+      noteAct('print', r.ok, r.ok ? `프린터로 보냄${r.printer ? ` · ${r.printer}` : ''}${copies}` : `인화 실패 — ${r.error || '프린터가 응답하지 않음'}`, { ms: Date.now() - started })
+      return r
+    } catch (cause) {
+      noteAct('print', false, `인화 실패 — ${cause instanceof Error ? cause.message : String(cause)}`, { ms: Date.now() - started })
+      throw cause
+    }
+  }
+  const wrapped: BoothShell = { ...shell, print }
+  withActsCache.set(shell, wrapped)
+  return wrapped
+}
+
 export function getBoothShell(): BoothShell | null {
   if (typeof window === 'undefined') return null
   const own = (window as unknown as { boothShell?: BoothShell }).boothShell
-  if (own) return own
+  if (own) return withActs(own)
   // 앱은 바깥 창에만 기능을 넣는다(Electron preload) — 펀그라운드 시작 화면처럼 같은 사이트 iframe 안에서 연 프로그램은 바깥 창 것을 쓴다.
   // 안 그러면 시작 화면으로 들어간 프로그램이 모두 프린터를 못 찾는다(2026-12-17). 다른 사이트에 끼워진 화면이면 접근이 막혀 null
   try {
-    return (window.parent as unknown as { boothShell?: BoothShell } | undefined)?.boothShell ?? null
+    const parent = (window.parent as unknown as { boothShell?: BoothShell } | undefined)?.boothShell
+    return parent ? withActs(parent) : null
   } catch { return null }
 }

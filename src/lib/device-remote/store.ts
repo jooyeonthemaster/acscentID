@@ -8,8 +8,10 @@ import { DEVICE_CONFIG_BUCKET } from '@/lib/screen-backgrounds/device-pin'
 import { normalizeFgStats } from '@/lib/funground/stats-core'
 import type { FgStatsFile } from '@/lib/funground/stats-core'
 import { cleanAlerts, type DeviceControl, type DeviceEvent, type StoredStatus } from './shared'
+import type { DeviceAct } from '@/lib/ops-monitor/shared'
 
-const FILE_LIMIT = 512 * 1024
+// 2026-12-23 상황판 하루 기록(모든 액션) · 기기 일 파일이 512KB 를 넘을 수 있어 4MB
+const FILE_LIMIT = 4 * 1024 * 1024
 const storage = () => createServiceRoleClient().storage
 const bucket = () => storage().from(DEVICE_CONFIG_BUCKET)
 
@@ -117,4 +119,25 @@ export async function listDevices(): Promise<string[]> {
   const { data, error } = await bucket().list('', { limit: 100 })
   if (error) return []
   return (data ?? []).filter((d) => !d.id && /^[a-z0-9-]{2,24}$/.test(d.name)).map((d) => d.name)
+}
+
+// ───────────── 기기가 한 일(상황판 기록, 2026-12-23) — <기기>/acts-<한국 날짜>.json, 하루 6000개까지
+
+const ACTS_DAY_MAX = 6000
+export const kstDayOf = (ts: number) => new Date(ts + 9 * 3600_000).toISOString().slice(0, 10)
+export async function readActsDay(device: string, day: string): Promise<DeviceAct[]> {
+  const list = await readJson<DeviceAct[]>(p(device, `acts-${day}`))
+  return Array.isArray(list) ? list : []
+}
+/** 날짜마다 나눠 더한다(같은 at 은 한 번) — 받은 것 중 마지막 at 을 돌려준다(기기가 거기까지 지운다) */
+export async function appendActs(device: string, acts: DeviceAct[]): Promise<number> {
+  const byDay = new Map<string, DeviceAct[]>()
+  for (const a of acts) byDay.set(kstDayOf(a.at), [...(byDay.get(kstDayOf(a.at)) ?? []), a])
+  for (const [day, add] of byDay) {
+    const old = await readActsDay(device, day)
+    const seen = new Set(old.map((a) => a.at))
+    const merged = [...old, ...add.filter((a) => !seen.has(a.at))].sort((a, b) => a.at - b.at).slice(-ACTS_DAY_MAX)
+    await writeJson(p(device, `acts-${day}`), merged)
+  }
+  return Math.max(...acts.map((a) => a.at))
 }
