@@ -83,7 +83,9 @@ export async function GET(request: NextRequest) {
       readJson<JimffTimes>(jimffTimesPath(t.token)).catch(() => null),
     ])
     return {
-      at: t.at, people: Math.max(1, t.people), saju: t.saju, face: t.face, thumb: data?.signedUrl ?? null, page: resultPhotoPagePath(t.token),
+      at: t.at, people: Math.max(1, t.people), saju: t.saju, face: t.face, thumb: data?.signedUrl ?? null,
+      // 손님 QR 과 같은 화면 — 합성본(-r)이 따로 있으면 ?v=b(사주 · 관상 + 레드카펫 사진), 결과지만 있으면 ?v=a, 아니면 사진만(2026-12-23 「썸네일은 합성본인데 누르면 안 떠」)
+      page: `${resultPhotoPagePath(t.token)}?plain=1${t.photo ? '&v=b' : t.saju + t.face ? '&v=a' : ''}`,
       time: times && typeof times.total === 'number' ? { total: times.total, qr: times.qr ?? null, ai: times.ai ?? null, check: times.check ?? null, made: times.made ?? 0, cuts: times.cuts ?? 0 } : null,
     }
   }))
