@@ -40,7 +40,8 @@ import { renderFacePhone, renderSajuPhone } from './jimff-phone'
 import { useStageCamera, type StageCamera } from './use-stage-camera'
 import { FlapBoard, FlapTile, LOGO_ROWS, RedFilm } from './Flap'
 import { bgTurn, faceCloseUp, findFaces, heldMs, holdBackground, keepFaces, pickGuests, preloadFaceKeep, readShotFaces, warmFaceKeep } from './jimff-face'
-import { JimffOperator, type JimffJob } from './JimffOperator'
+import { JimffPanel, type JimffJob } from './JimffOperator'
+import { JimffAppAdmin } from './JimffAppAdmin'
 import { cropFace, makeFaceReading, makeReadingPortrait, makeSajuReading, readFace, type FaceRead, type PillarCell, type ReadingPortrait, type ReadingResult } from './jimff-reading'
 import type { ChartGeometry } from '../programs/face-chart'
 import { RemoteCue } from './Cues'
@@ -680,7 +681,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
       phase: r.phase, program: r.program, todayShots: r.todayShots, making: r.making, operator: r.operator, camera: r.camera,
       settings: { ...st },
     }
-  }, (c) => (applyRemote(c.cmd, c.arg) ? { ok: true } : { ok: false, note: '무대가 모르는 명령' }))
+  }, (c) => (applyRemote(c.cmd, c.arg) ? { ok: true } : { ok: false, note: '무대 TV 에서 지원하지 않는 명령' }))
 
   // ───── 터치 화면과 잇기 ─────
   /** 받은 표(다시 보내온 것을 거른다) · 지금 값(채널 콜백이 읽는다) */
@@ -1295,7 +1296,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
         {/* 레드필름 통일세트(2026-12-18 사용자 지시 — 행사 디자인물 v3 반영). 커튼 · 장식 띠 · 불꽃은 틀(RedFilm), 내용은 그 안쪽(.jc-body)에 줄여 앉힌다.
             대기 · 촬영 화면은 틀 없이 카메라가 화면 높이를 꽉 채운다(2026-12-18 저녁 사용자 「거의 전체화면」) */}
         {!liveOn && <RedFilm />}
-        {benched && <div className="jc-benched" role="status"><p>다른 무대 화면이 열려 있어요</p><small>터치 화면은 그 화면과 이어져 있어요 · 이 창은 닫아 주세요</small></div>}
+        {benched && <div className="jc-benched" role="status"><p>다른 무대 화면이 열려 있어요</p><small>터치 화면은 그 화면과 연결돼 있어요. 이 창은 닫아 주세요.</small></div>}
 
         {liveOn && (
           <div className="jc-full" data-shape={settings.orientation}>
@@ -1510,27 +1511,23 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
         {mirrorOn && <MirrorPip liveRef={camera.liveRef} state={camera.state} box={camBox} />}
 
         {operator && (
-          <JimffOperator
-            settings={settings}
-            camera={camera}
-            job={job}
-            demo={demo}
+          <JimffPanel
+            label={onTouch ? '터치 화면에서 엶' : '무대 화면'}
             onClose={() => setOperator(false)}
-            touchOn={touchOn}
-            next={next}
-            onTouch={onTouch}
-            deskFails={deskFails}
-            retakeLabel={lastRef.current ? PROGRAM_INFO[lastRef.current.program].name : PROGRAM_INFO.photo.name}
-            onRetake={() => { setOperator(false); startShoot(lastRef.current, true) }}
-            onRedCarpet={() => { setOperator(false); startShoot() }}
-            onCancelNext={() => setNext(null)}
-            onReprint={() => void reprint()}
-            onIdle={() => {
-              // 만드는 중 · 결과 화면이면 한 번 묻는다(점검 S-2) — 넘겨도 인화 · 데스크 넣기는 끝까지 간다
-              if (phase !== 'idle' && !window.confirm(making ? '손님 결과를 만드는 중이에요. 대기 화면으로 넘길까요?\n(인화는 끝까지 나가요)' : '지금 무대의 손님 화면을 닫고 대기 화면으로 넘길까요?')) return
-              setOperator(false); goIdle()
-            }}
             onAdmin={demo ? undefined : () => { setOperator(false); setAdmin(true) }}
+            live={{
+              camera, job, demo, touchOn, next, onTouch, deskFails,
+              retakeLabel: lastRef.current ? PROGRAM_INFO[lastRef.current.program].name : PROGRAM_INFO.photo.name,
+              onRetake: () => { setOperator(false); startShoot(lastRef.current, true) },
+              onRedCarpet: () => { setOperator(false); startShoot() },
+              onCancelNext: () => setNext(null),
+              onReprint: () => void reprint(),
+              onIdle: () => {
+                // 만드는 중 · 결과 화면이면 한 번 묻는다(점검 S-2) — 넘겨도 인화 · 데스크 넣기는 끝까지 간다
+                if (phase !== 'idle' && !window.confirm(making ? '손님 결과를 만드는 중이에요. 시작 화면으로 갈까요?\n인화는 끝까지 진행돼요.' : '지금 무대의 손님 화면을 닫고 시작 화면으로 갈까요?')) return
+                setOperator(false); goIdle()
+              },
+            }}
           />
         )}
       </div>
@@ -1544,9 +1541,11 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
       {admin && (
         <BoothAdminDialog
           screen={screenSettings} onClose={() => setAdmin(false)}
-          extra={{ title: 'JIMFFLEX 운영자 화면', sub: '다시 찍기 · 인화 · 대기 화면 · 컷 수 · 인화 남음 · 리모컨 — 터치 화면 오른쪽 위 모서리 2초 + 운영자 번호 · F2 로도 열려요', open: () => { setAdmin(false); setOperator(true) } }}
+          extra={{ title: 'JIMFFLEX 부스 관리', sub: '운영 · 설정 · 두 화면 · 앱 업데이트. 화면 오른쪽 아래 모서리를 2초 누르고 운영자 번호를 넣거나 F2 로 열어요.', open: () => { setAdmin(false); setOperator(true) } }}
         />
       )}
+      {/* 오른쪽 아래 모서리 2초 + 운영자 번호 — 부스 관리 창(2026-12-24 사용자 「오른쪽 위 운영자 화면 기능을 오른쪽 아래로 다 옮기라」). 데모 주소는 F2 만 */}
+      {!demo && !staffOpen && <JimffAppAdmin pin={() => readJimffSettings().operatorPin} label="무대 화면" onOpen={() => { setOperator(true); return true }} />}
     </div>
   )
 }

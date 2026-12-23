@@ -19,9 +19,9 @@ import { FG_HOURS, type FgBirth } from '@/lib/funground/saju-reading'
 import { readJimffSettings, useJimffSettings, type JimffStageSide } from '@/lib/booth/jimff/settings'
 import { StageRunway } from './Cues'
 import { say, sfx, wakeJimffSound } from './jimff-sound'
-import { HoldRing, JimffAppAdmin, usePinLock } from './JimffAppAdmin'
-import { JimffSettingsPopup } from './JimffOperator'
-import { pinLockLeft, pinRight, pinWrong } from './pin-lock'
+import { JimffAppAdmin } from './JimffAppAdmin'
+import { JimffPanel } from './JimffOperator'
+import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { useOps } from './use-ops'
 import { BEAT_MS, LOST_MS, newerStage, newTicketId, openJimffLink, PROGRAM_INFO, type JimffLink, type JimffProgram, type JimffTicket, type StageBeat, type StageId } from '@/lib/booth/jimff/link'
 import { FlapBoard, HostMark, RedFilm, type Burst } from './Flap'
@@ -45,9 +45,6 @@ const PEOPLE_THUMBS = { solo: '/assets/booth-programs/jimff/thumbs/solo.webp?v=1
 const TALL_BURSTS: Burst[] = [['b', 190, 545, 110, 0], ['c', 890, 545, 110, 1.6], ['d', 100, 1880, 80, 2.4], ['c', 985, 1875, 84, 3.2]]
 /** 고르다 말고 가면 처음으로 */
 const LEAVE_MS = 45_000
-const STAFF_HOLD_MS = 2000
-/** 운영자 번호 창 — 이만큼 아무것도 안 넣으면 닫는다 */
-const PIN_IDLE_MS = 15_000
 /** 무대가 예약을 받지 않았을 때 보이는 안내 시간 */
 const REFUSED_MS = 6000
 
@@ -187,7 +184,7 @@ export function JimffTouch({ demo }: { demo: boolean }) {
   const merged = programs.includes('photo')
   // 통합 관리자(jimfflex.vercel.app/admin) — 지금 화면을 알리고, 「처음 화면으로」를 받는다
   useOps('touch', !demo, () => ({ view: !stage ? 'wait-stage' : stageBusy ? 'wait' : next ? 'ready' : view, linked: Boolean(stage) }),
-    (c) => (c.cmd === 'idle' ? (setView('home'), { ok: true }) : { ok: false, note: '터치 화면이 모르는 명령' }))
+    (c) => (c.cmd === 'idle' ? (setView('home'), { ok: true }) : { ok: false, note: '터치 화면에서 지원하지 않는 명령' }))
 
   let body: ReactNode
   if (!stage) {
@@ -267,10 +264,17 @@ export function JimffTouch({ demo }: { demo: boolean }) {
         <RedFilm bursts={view === 'home' && !next ? (tall ? TALL_BURSTS : WIDE_BURSTS) : []} />
         {body}
       </div>
-      {/* 오른쪽 위 모서리 2초 + 운영자 번호 — 운영자 화면(F2 와 같은 것). 앱이면 연 동안 그 화면이 이 터치 모니터로 온다(2026-12-18 사용자) */}
-      <StaffHold onOpen={() => linkRef.current?.send({ t: 'command', name: 'operator' })} />
-      {/* 오른쪽 아래 모서리 2초 + 운영자 번호 — 앱 관리(버전 · 업데이트 · 다시 시작, 2026-12-18 사용자) */}
-      <JimffAppAdmin pin={() => readJimffSettings().operatorPin} label="포토부스 · 터치 화면" settings={(close) => <JimffSettingsPopup onClose={close} />} />
+      {/* 오른쪽 아래 모서리 2초 + 운영자 번호 — 부스 관리 창(2026-12-24 사용자 「오른쪽 위 운영자 화면 기능을 오른쪽 아래로 다 옮기라」 — 오른쪽 위는 없앰).
+          앱에서 무대 화면과 이어져 있으면 무대 창이 이 터치 모니터로 와서 연다(카메라 미리보기 · 운영 단추까지). 끊겼거나 브라우저면 이 화면에서 설정 · 앱만 */}
+      <JimffAppAdmin
+        pin={() => readJimffSettings().operatorPin} label="터치 화면"
+        onOpen={() => {
+          if (!stage || !getBoothShell()?.stageOnTouch || !linkRef.current) return false
+          linkRef.current.send({ t: 'command', name: 'operator' })
+          return true
+        }}
+        panel={(close) => <JimffPanel label="터치 화면" onClose={close} note={stage ? undefined : '무대 화면과 연결되지 않아 설정 · 앱만 보여요'} />}
+      />
     </div>
   )
 }
@@ -405,70 +409,6 @@ function Birth({ busy, onBack, onDone, onSkip, title = '생년월일을 눌러 �
         </div>
       )}
     </Step>
-  )
-}
-
-/** 오른쪽 위 모서리 2초 → 운영자 번호 네 자리 → 운영자 화면. 손가락이 모서리를 벗어나면 멈춘다(예전엔 띠 밖으로 미끄러져도 열렸다) */
-function StaffHold({ onOpen }: { onOpen: () => void }) {
-  const timer = useRef<number | undefined>(undefined)
-  const [pin, setPin] = useState(false)
-  const [hold, setHold] = useState<{ x: number; y: number; n: number } | null>(null)
-  const holdNo = useRef(0)
-  const stop = () => { window.clearTimeout(timer.current); setHold(null) }
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-  return (
-    <>
-      <button
-        type="button" className="jt-hold" aria-label="운영자 화면(오른쪽 위 모서리 2초 누르기)" tabIndex={-1}
-        onPointerDown={(e) => {
-          stop()
-          setHold({ x: e.clientX, y: e.clientY, n: ++holdNo.current })
-          timer.current = window.setTimeout(() => { setHold(null); setPin(true) }, STAFF_HOLD_MS)
-        }}
-        onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop}
-        onContextMenu={(e) => e.preventDefault()}
-      />
-      {hold && !pin && <HoldRing key={hold.n} x={hold.x} y={hold.y} ms={STAFF_HOLD_MS} />}
-      {pin && <PinPad onClose={() => setPin(false)} onOk={() => { setPin(false); onOpen() }} />}
-    </>
-  )
-}
-
-function PinPad({ onClose, onOk }: { onClose: () => void; onOk: () => void }) {
-  const [digits, setDigits] = useState('')
-  const [wrong, setWrong] = useState(0)
-  const [touched, setTouched] = useState(0)
-  useEffect(() => {
-    const t = window.setTimeout(onClose, PIN_IDLE_MS)
-    return () => window.clearTimeout(t)
-  }, [touched, onClose])
-  const [lockLeft, lockRefresh] = usePinLock()
-  const press = (key: (typeof KEYS)[number]) => {
-    setTouched((n) => n + 1)
-    if (pinLockLeft()) return
-    if (key === 'clear') return setDigits('')
-    if (key === 'back') return setDigits((d) => d.slice(0, -1))
-    const next = (digits + key).slice(0, 4)
-    setDigits(next)
-    if (next.length < 4) return
-    if (next === readJimffSettings().operatorPin) { pinRight(); onOk(); return }
-    // 세 번 틀리면 1분 막는다(5차 점검 O-2 — 예전엔 창만 닫혀 바로 다시 넣을 수 있었다)
-    if (pinWrong()) lockRefresh()
-    setWrong((n) => n + 1)
-    window.setTimeout(() => setDigits(''), 350)
-  }
-  return (
-    <div className="jt-pin" role="dialog" aria-label="운영자 번호" onClick={onClose}>
-      <div className="jt-pin-box" onClick={(e) => e.stopPropagation()} data-wrong={wrong || undefined}>
-        <h2>운영자 번호</h2>
-        <p className="jt-pin-dots" aria-live="polite">{[0, 1, 2, 3].map((i) => <i key={i} data-on={i < digits.length || undefined} />)}</p>
-        <p className="jt-pin-note">{lockLeft ? `여러 번 틀려 막았어요 · ${Math.ceil(lockLeft / 1000)}초 뒤 다시` : wrong ? '번호가 달라요' : '직원만 눌러 주세요'}</p>
-        <div className="jt-keys jt-pin-keys">
-          {KEYS.map((k) => <button key={k} type="button" data-key={k} onClick={() => press(k)} aria-label={k === 'back' ? '한 글자 지우기' : k === 'clear' ? '모두 지우기' : k}>{k === 'back' ? '←' : k === 'clear' ? '지움' : k}</button>)}
-        </div>
-        <button type="button" className="jt-btn" onClick={onClose}>닫기</button>
-      </div>
-    </div>
   )
 }
 

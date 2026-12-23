@@ -99,7 +99,6 @@
 .jt-sheet li b { display: block; font-weight: 400; font-size: 36px; }
 .jt-sheet li span { font-size: 26px; opacity: 0.6; }
 /* 운영자 화면 — 오른쪽 끝 세로 띠를 2초(손님 단추는 이 띠 안에 없다) */
-.jt-hold { position: fixed; right: 0; top: 0; width: 120px; height: 160px; border: 0; background: transparent; z-index: 20; touch-action: none; }
 
 /* ───── 세로 모니터 ───── */
 .jt[data-tall] .jt-head { top: 160px; }

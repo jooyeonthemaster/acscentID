@@ -135,8 +135,8 @@ export function boothOrigin(input: string): string | null {
 export class DeskError extends Error {
   constructor(message: string, readonly kind: 'code' | 'net' | 'lock') { super(message) }
 }
-export const WRONG_CODE = '부스 번호가 달라요. 부스 운영자 화면의 금색 숫자 네 자리를 다시 확인해 주세요.'
-export const LOCKED = '번호를 여러 번 틀려 1분 동안 막혔어요. 1분 뒤 다시 넣어 주세요.'
+export const WRONG_CODE = '부스 번호가 달라요. 부스 관리 창 「두 화면 · 데스크」의 부스 번호 네 자리를 다시 확인해 주세요.'
+export const LOCKED = '번호를 여러 번 틀려 1분 동안 잠겼어요. 1분 뒤 다시 넣어 주세요.'
 
 export interface DeskListing {
   items: DeskItem[]
@@ -161,11 +161,11 @@ export async function deskList(booth: DeskBooth, day?: string): Promise<DeskList
   try {
     res = await fetch(`${booth.origin}/gallery/list?code=${encodeURIComponent(booth.code)}${day ? `&day=${day}` : ''}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
   } catch {
-    throw new DeskError('부스 PC 에 닿지 않아요. 같은 와이파이에 있는지, 부스 앱이 켜져 있는지 확인해 주세요.', 'net')
+    throw new DeskError('부스 PC 에 연결되지 않아요. 같은 와이파이에 있는지, 부스 앱이 켜져 있는지 확인해 주세요.', 'net')
   }
   if (res.status === 403) throw new DeskError(WRONG_CODE, 'code')
   if (res.status === 429) throw new DeskError(LOCKED, 'lock')
-  if (!res.ok) throw new DeskError(`부스 PC 가 답하지 않아요(${res.status}).`, 'net')
+  if (!res.ok) throw new DeskError(`부스 PC 가 응답하지 않아요(${res.status}).`, 'net')
   const data = (await res.json()) as Partial<DeskListing>
   const now = data.now ?? Date.now()
   const today = data.today ?? kstToday(now)
@@ -357,16 +357,16 @@ async function remoteFetch(booth: DeskBooth, path: string, init?: RequestInit): 
   try {
     res = await fetch(`${booth.origin}${path}${path.includes('?') ? '&' : '?'}code=${encodeURIComponent(booth.code)}`, { cache: 'no-store', signal: AbortSignal.timeout(8000), ...init })
   } catch {
-    throw new DeskError('부스 PC 에 닿지 않아요. 같은 와이파이에 있는지, 부스 앱이 켜져 있는지 확인해 주세요.', 'net')
+    throw new DeskError('부스 PC 에 연결되지 않아요. 같은 와이파이에 있는지, 부스 앱이 켜져 있는지 확인해 주세요.', 'net')
   }
   if (res.status === 403) throw new DeskError(WRONG_CODE, 'code')
   if (res.status === 429) throw new DeskError(LOCKED, 'lock')
-  if (res.status === 404 && path.startsWith('/remote/status')) throw new DeskError('부스 앱이 예전 설치본이라 원격 조종이 없어요 — 부스 PC 에 새 설치 파일을 한 번 깔아 주세요.', 'net')
+  if (res.status === 404 && path.startsWith('/remote/status')) throw new DeskError('부스 앱이 예전 설치본이라 원격 제어가 안 돼요. 부스 PC 에 새 설치 파일로 한 번 다시 설치해 주세요.', 'net')
   return res
 }
 export async function remoteStatus(booth: DeskBooth): Promise<BoothRemoteStatus> {
   const res = await remoteFetch(booth, '/remote/status')
-  if (!res.ok) throw new DeskError(`부스 PC 가 답하지 않아요(${res.status}).`, 'net')
+  if (!res.ok) throw new DeskError(`부스 PC 가 응답하지 않아요(${res.status}).`, 'net')
   return (await res.json()) as BoothRemoteStatus
 }
 /** 부스 화면 사진(무대 TV · 터치) — 바뀐 것을 보려고 매번 다른 주소 */
@@ -377,6 +377,6 @@ export const remoteShotUrl = (booth: DeskBooth, which: 'stage' | 'touch', bust: 
 export async function remoteCommand(booth: DeskBooth, cmd: RemoteCommand, arg?: unknown): Promise<{ ok: boolean; error?: string; info?: JimffAppInfo; started?: boolean; deferred?: boolean; why?: string }> {
   const res = await remoteFetch(booth, '/remote/cmd', { method: 'POST', body: JSON.stringify({ cmd, arg: arg ?? null }) })
   const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; info?: JimffAppInfo; started?: boolean; deferred?: boolean; why?: string }
-  if (!res.ok) return { ok: false, error: data.error ?? `부스 PC 가 답하지 않아요(${res.status}).` }
+  if (!res.ok) return { ok: false, error: data.error ?? `부스 PC 가 응답하지 않아요(${res.status}).` }
   return { ok: Boolean(data.ok), error: data.error, info: data.info, started: data.started, deferred: data.deferred, why: data.why }
 }

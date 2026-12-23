@@ -59,7 +59,7 @@ const askOf = (n?: number) => Math.min(DESK_MAX_COPIES, Math.max(1, n ?? 1))
 /** 「Failed to fetch」 · 「signal timed out」 같은 영어 오류를 손님 · 직원이 읽을 말로(점검 S-12) */
 function koreanError(e: unknown): string {
   const m = e instanceof Error ? e.message : ''
-  if (!m || /fetch|network|timed? ?out|abort|signal/i.test(m)) return '부스 PC 나 프린터가 답하지 않아요. 연결을 확인하고 다시 눌러 주세요.'
+  if (!m || /fetch|network|timed? ?out|abort|signal/i.test(m)) return '부스 PC 나 프린터가 응답하지 않아요. 연결을 확인하고 다시 눌러 주세요.'
   if (!/[가-힣]/.test(m)) return `프린터가 받지 않았어요(${m}).`
   return m
 }
@@ -186,7 +186,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
         setNow(got.now)
       } catch (e) {
         if (!alive) return
-        const err = e instanceof DeskError ? e : new DeskError('부스 PC 에 닿지 않아요.', 'net')
+        const err = e instanceof DeskError ? e : new DeskError('부스 PC 에 연결되지 않아요.', 'net')
         setError(err)
         // 번호가 다르거나 잠겼으면 더 묻지 않는다 — 3초마다 틀린 번호로 물어 스스로 잠기던 것(점검 S-7). 번호 창을 연다
         if (err.kind !== 'net') { setSetupNote(err.message); setSetup(true); return }
@@ -322,7 +322,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
       let state: 'sent' | 'preview' = 'preview'
       if (shell) {
         const r = await shell.print(data, count > 1 ? { copies: count } : undefined)
-        if (!r.ok) throw new Error(r.error || '프린터가 답하지 않아요.')
+        if (!r.ok) throw new Error(r.error || '프린터가 응답하지 않아요.')
         state = 'sent'
       } else {
         const w = window.open('', '_blank', 'width=640,height=900')
@@ -353,7 +353,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   /** 승인 기다림 — 인화 승인이 켜져 있을 때만. 인화에 실패한 카드도 남는다(다시 승인, 4차 점검 D-7) */
   const pending = autoPrint && approve ? waiting : []
   // 통합 관리자(jimfflex.vercel.app/admin) — 오늘 결과 · 인화 기다리는 수(이미 뽑은 · 안 뽑기 한 것은 빼고, 5차 점검 K-10) · 부스와 이어졌나
-  useOps('desk', !demo, () => ({ items: items.length, waiting: waiting.length, linked: Boolean(booth) }), () => ({ ok: false, note: '데스크가 모르는 명령' }))
+  useOps('desk', !demo, () => ({ items: items.length, waiting: waiting.length, linked: Boolean(booth) }), () => ({ ok: false, note: '데스크에서 지원하지 않는 명령' }))
   // 새 승인 요청이 오면 「띵」 — 직원이 다른 일을 하다가도 알게
   const pendingCount = useRef(0)
   useEffect(() => {
@@ -367,7 +367,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   }
   const declineOne = (item: DeskItem) => {
     // 한 번 묻는다 — 잘못 눌러 손님 사진이 안 나오지 않게(4차 점검 D-10)
-    if (!window.confirm(`${item.no}번을 뽑지 않을까요?\n사진은 목록에 남아서, 나중에 골라 「인화」로 뽑을 수 있어요.`)) return
+    if (!window.confirm(`${item.no}번을 인화하지 않을까요?\n사진은 목록에 남아 있어서 나중에 골라 「인화」할 수 있어요.`)) return
     setDeclined((d) => {
       const next = { ...d, [item.id]: Date.now() }
       try { localStorage.setItem(DECLINED_KEY, JSON.stringify(next)) } catch { /* */ }
@@ -379,8 +379,8 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   const setMode = (m: 'approve' | 'direct' | 'off') => {
     if (m === mode) return
     // 바로 인화로 바꾸면 기다리던 장이 한꺼번에 나간다 — 한 번 묻는다
-    if (m === 'direct' && pending.length > 0 && !window.confirm(`승인 기다리는 ${pending.length}장이 바로 인화돼요(30분 안에 맡긴 것). 바로 인화로 바꿀까요?`)) return
-    if (m === 'off' && pending.length > 0 && !window.confirm(`승인 기다리는 ${pending.length}장이 이 화면에서 사라져요(사진은 목록에 남아요). 받지 않음으로 바꿀까요?`)) return
+    if (m === 'direct' && pending.length > 0 && !window.confirm(`승인 대기 중인 ${pending.length}장이 바로 인화돼요(30분 안에 맡긴 것). 바로 인화로 바꿀까요?`)) return
+    if (m === 'off' && pending.length > 0 && !window.confirm(`승인 대기 중인 ${pending.length}장이 이 화면에서 사라져요. 사진은 목록에 남아요. 받지 않음으로 바꿀까요?`)) return
     const auto = m !== 'off', appr = m === 'off' ? approve : m === 'approve'
     setAutoPrint(auto); setApprove(appr)
     if (!demo) try { localStorage.setItem(AUTO_PRINT_KEY, auto ? 'on' : 'off'); localStorage.setItem(APPROVE_KEY, appr ? 'on' : 'off') } catch { /* */ }
@@ -399,7 +399,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
           <h1>JIMFFLEX <em>DESK</em>{demo && <small className="jd-demo-tag">DEMO</small>}</h1>
           <button type="button" className="jd-link" data-state={error ? 'bad' : booth ? 'ok' : 'none'} onClick={() => { if (!demo) setSetup(true) }}>
             {booth && !error ? <Wifi aria-hidden="true" /> : <WifiOff aria-hidden="true" />}
-            {!booth ? '부스 연결 안 됨' : error ? (error.kind === 'code' ? '부스 번호가 달라요' : error.kind === 'lock' ? '번호 잠김 · 1분 뒤' : '부스를 다시 찾는 중') : `부스 연결됨 · ${boothName || booth.name || booth.origin.replace('http://', '')}`}
+            {!booth ? '부스 연결 끊김' : error ? (error.kind === 'code' ? '부스 번호가 달라요' : error.kind === 'lock' ? '번호 잠김(1분)' : '부스에 다시 연결하는 중') : `부스 연결됨 · ${boothName || booth.name || booth.origin.replace('http://', '')}`}
           </button>
           <span className="jd-top-gap" />
           <div className="jd-mode" role="radiogroup" aria-label="부스가 맡긴 인화">
@@ -410,12 +410,12 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
             <button type="button" role="radio" aria-checked={mode === 'direct'} data-on={mode === 'direct' || undefined} onClick={() => setMode('direct')} title="부스가 맡긴 인화를 받자마자 뽑아요(30분 안에 맡긴 것)">
               바로 인화{mode === 'direct' && autoWaiting.length > 0 ? ` (${autoWaiting.length})` : ''}
             </button>
-            <button type="button" role="radio" aria-checked={mode === 'off'} data-on={mode === 'off' || undefined} onClick={() => setMode('off')} title="이 데스크에 프린터가 없을 때 — 부스가 맡긴 인화를 받지 않아요">받지 않음</button>
+            <button type="button" role="radio" aria-checked={mode === 'off'} data-on={mode === 'off' || undefined} onClick={() => setMode('off')} title="이 데스크에 프린터가 없을 때 골라요. 부스가 맡긴 인화를 받지 않아요.">받지 않음</button>
           </div>
           {!demo && <button type="button" className="jd-btn" onClick={() => setRemote('pin')} disabled={!booth}><Gamepad2 aria-hidden="true" />부스 원격</button>}
-          {!solo && shell?.swapScreens && <button type="button" className="jd-btn" onClick={() => void shell.swapScreens?.()}><ArrowLeftRight aria-hidden="true" />두 화면 바꾸기</button>}
+          {!solo && shell?.swapScreens && <button type="button" className="jd-btn" onClick={() => void shell.swapScreens?.()}><ArrowLeftRight aria-hidden="true" />두 화면 서로 바꾸기</button>}
           {!solo && <button type="button" className="jd-btn" onClick={clearGuest} disabled={!shown}><House aria-hidden="true" />손님 화면 대기로</button>}
-          {shell && <button type="button" className="jd-btn jd-btn--quiet" onClick={() => { if (window.confirm('데스크 앱을 끌까요?')) void shell.quit() }}><Power aria-hidden="true" />끄기</button>}
+          {shell && <button type="button" className="jd-btn jd-btn--quiet" onClick={() => { if (window.confirm('데스크 앱을 끌까요?')) void shell.quit() }}><Power aria-hidden="true" />앱 끄기</button>}
         </header>
 
         <section className="jd-list" data-offline={offline || undefined}>
@@ -453,8 +453,8 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
             </form>
           </div>
           {pending.length > 0 && (
-            <div className="jd-approve" role="region" aria-label="인화 승인 기다림">
-              <p className="jd-approve-head"><ShieldCheck aria-hidden="true" /><b>인화 승인 기다림 {pending.length}</b><small>손님 번호를 확인하고 승인해 주세요</small></p>
+            <div className="jd-approve" role="region" aria-label="인화 승인 대기">
+              <p className="jd-approve-head"><ShieldCheck aria-hidden="true" /><b>인화 승인 대기 {pending.length}</b><small>손님 번호를 확인하고 승인해 주세요</small></p>
               <ul>
                 {pending.map((q) => (
                   <li key={q.id} data-sending={(print?.id === q.id && print.state === 'sending') || undefined} data-failed={(print?.id === q.id && print.state === 'failed') || undefined}>
@@ -469,31 +469,31 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
                       <span>{programName(q.program)} · {hhmm(q.at)}</span>
                       <span className="jd-approve-ask">{askOf(q.ask)}장 요청</span>
                       {print?.id === q.id && print.state === 'failed'
-                        ? <span className="jd-approve-fail">인화 실패 — 용지 · 리본 확인 뒤 다시 승인</span>
-                        : now - q.at > OLD_WAIT_MS && <span className="jd-approve-old">{Math.round((now - q.at) / 60_000)}분째 기다림</span>}
+                        ? <span className="jd-approve-fail">인화 실패. 용지와 리본을 확인하고 다시 승인해 주세요.</span>
+                        : now - q.at > OLD_WAIT_MS && <span className="jd-approve-old">{Math.round((now - q.at) / 60_000)}분째 대기 중</span>}
                     </div>
                     <div className="jd-approve-btns">
                       <button type="button" className="jd-btn jd-btn--gold" onClick={() => approveOne(q)} disabled={print?.state === 'sending' || offline || cool === q.id}><Check aria-hidden="true" />{print?.id === q.id && print.state === 'sending' ? '보내는 중…' : print?.id === q.id && print.state === 'failed' ? '다시 승인 · 인화' : '승인 · 인화'}</button>
-                      <button type="button" className="jd-btn jd-btn--quiet" onClick={() => declineOne(q)}><Ban aria-hidden="true" />안 뽑기</button>
+                      <button type="button" className="jd-btn jd-btn--quiet" onClick={() => declineOne(q)}><Ban aria-hidden="true" />인화 안 함</button>
                     </div>
                   </li>
                 ))}
               </ul>
             </div>
           )}
-          {offline && items.length > 0 && <p className="jd-offline">{error?.message} — 다시 붙으면 저절로 이어져요</p>}
+          {offline && items.length > 0 && <p className="jd-offline">{error?.message} 다시 연결되면 자동으로 이어져요.</p>}
           {print?.state === 'failed' && mode === 'direct' && autoTried.current.has(print.id) && print.id !== pick?.id && (
-            <p className="jd-offline">부스가 맡긴 {queue.find((q) => q.id === print.id)?.no ?? ''}번 인화 실패 — {print.error} · 사진을 골라 「인화」를 다시 눌러 주세요</p>
+            <p className="jd-offline">부스가 맡긴 {queue.find((q) => q.id === print.id)?.no ?? ''}번 인화에 실패했어요({print.error}). 사진을 골라 「인화」를 다시 눌러 주세요.</p>
           )}
           {!booth || (error && !items.length)
-            ? <p className="jd-empty">{error?.message ?? '위 「부스 연결 안 됨」을 누르고 부스 번호 네 자리를 넣어 주세요.'}</p>
+            ? <p className="jd-empty">{error?.message ?? '위 「부스 연결 끊김」을 누르고 부스 번호 네 자리를 넣어 주세요.'}</p>
             : list.length === 0 && makingList.length === 0
               ? <p className="jd-empty">{query ? `${dayLabel(day, today)} ${query}번 사진이 없어요` : `${dayLabel(day, today)} 찍은 사진이 아직 없어요`}</p>
               : (
                 <ul className="jd-grid">
                   {makingList.map((m) => (
                     <li key={m.id}>
-                      <div className="jd-making" role="status" aria-label={`${m.no}번 사진 만드는 중`} data-qr={(m.url && makingQr[m.url]) ? '' : undefined} onClick={m.url && makingQr[m.url] ? () => setBigMaking(m.id) : undefined}>
+                      <div className="jd-making" role="status" aria-label={`${m.no}번 사진 AI 합성 중`} data-qr={(m.url && makingQr[m.url]) ? '' : undefined} onClick={m.url && makingQr[m.url] ? () => setBigMaking(m.id) : undefined}>
                         <span className="jd-thumb">
                           {m.url && makingQr[m.url] ? (
                             // 사주 · 관상은 먼저 — 합성하는 동안 손님이 찍어 본다(2026-12-23 사용자). 사진은 다 되면 같은 페이지에
@@ -508,7 +508,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
                           <i className="jd-making-bar" aria-hidden="true" style={{ '--p': Math.min(0.95, Math.max(0.04, (now - m.at) / MAKING_EST_MS)) } as CSSProperties} />
                         </span>
                         <b>{m.no}</b>
-                        <span className="jd-meta">만드는 중 · {hhmm(m.at)}</span>
+                        <span className="jd-meta">AI 합성 중 · {hhmm(m.at)}</span>
                       </div>
                     </li>
                   ))}
@@ -539,7 +539,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
                 {solo && peek !== pick.id && <figcaption className="jd-peek-hint"><Eye aria-hidden="true" />눌러서 보기</figcaption>}
               </figure>
               <p className="jd-pick-title"><b>{pick.no}</b>번 · {pick.label} <small>{dayLabel(pick.day, today)} {hhmm(pick.at)}</small></p>
-              <p className="jd-pick-state">{solo ? (pick.url ? '휴대폰 QR 있음 — 「크게 보기」에서 손님이 찍어요' : 'QR 없음(부스가 인터넷에 못 붙었던 사진)') : `${shown === pick.id ? '● 손님 화면에 보이는 중' : '손님 화면에는 안 보여요'}${pick.url ? ' · 휴대폰 QR 있음' : ' · QR 없음'}`}</p>
+              <p className="jd-pick-state">{solo ? (pick.url ? '휴대폰 QR 있음 · 「크게 보기」에서 손님이 찍어요' : 'QR 없음(부스 인터넷이 끊겼던 사진)') : `${shown === pick.id ? '● 손님 화면에 보이는 중' : '손님 화면에는 안 보여요'}${pick.url ? ' · 휴대폰 QR 있음' : ' · QR 없음'}`}</p>
               <div className="jd-actions">
                 {solo ? <button type="button" className="jd-btn" onClick={() => void show(pick)}><Expand aria-hidden="true" />크게 보기</button> : shown !== pick.id && <button type="button" className="jd-btn" onClick={() => void show(pick)}><Monitor aria-hidden="true" />손님 화면에 보이기</button>}
                 <div className="jd-copies">
@@ -553,14 +553,14 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
               </div>
               {print?.id === pick.id && print.state !== 'sending' && (
                 <p className="jd-print-note" data-state={print.state}>
-                  {print.state === 'sent' ? `프린터로 보냈어요 (${print.copies}장) · 1분 안에 안 나오면 용지 · 리본을 확인해 주세요 — 다시 누르면 또 뽑혀요` : print.state === 'preview' ? '브라우저라 미리보기 창만 열었어요(데스크 앱에서는 바로 인화)' : `인화 실패 — ${print.error}`}
+                  {print.state === 'sent' ? `프린터로 보냈어요(${print.copies}장). 1분 안에 안 나오면 용지와 리본을 확인해 주세요. 다시 누르면 한 번 더 인화돼요.` : print.state === 'preview' ? '브라우저라 미리보기 창만 열었어요. 데스크 앱에서는 바로 인화돼요.' : `인화 실패: ${print.error}`}
                 </p>
               )}
             </>
           ) : (
             <div className="jd-pick-empty">
               <p>왼쪽에서 사진을 누르면<br />여기에 먼저 보여요</p>
-              <small>{solo ? '손님이 말한 번호를 위 「번호」 칸에 넣고 「크게 보기」 — 이 화면을 손님에게 보여 주세요' : '손님이 말한 번호를 위 「번호」 칸에 넣고 엔터 — 그때 손님 화면에 떠요'}</small>
+              <small>{solo ? '손님이 말한 번호를 위 「번호」 칸에 넣고 「크게 보기」를 누른 뒤 이 화면을 손님에게 보여 주세요' : '손님이 말한 번호를 위 「번호」 칸에 넣고 엔터를 누르면 손님 화면에 떠요'}</small>
             </div>
           )}
         </aside>
@@ -680,9 +680,9 @@ function BoothSetup({ current, note, onClose, onDone }: { current: DeskBooth | n
       <div className="jd-setup-box">
         <h2>부스 번호 네 자리</h2>
         <ol className="jd-setup-how">
-          <li>부스 <b>터치 화면 오른쪽 위 모서리</b>를 2초 누르고 운영자 번호를 넣어요</li>
-          <li>운영자 화면 「<b>두 화면 · 데스크</b>」 탭</li>
-          <li>「<b>데스크 PC 연결</b>」 칸의 <b className="jd-gold">금색 네 자리</b>를 여기에</li>
+          <li>부스 <b>터치 화면 오른쪽 아래 모서리</b>를 2초 누르고 운영자 번호를 넣어요</li>
+          <li>부스 관리 창 「<b>두 화면 · 데스크</b>」</li>
+          <li>「<b>데스크 PC 연결</b>」의 <b className="jd-gold">부스 번호 네 자리</b>를 여기에</li>
         </ol>
         <label className="jd-code" data-busy={busy || undefined} onClick={() => input.current?.focus()}>
           {[0, 1, 2, 3].map((i) => <span key={i} data-on={i === code.length || undefined}>{code[i] ?? ''}</span>)}

@@ -14,8 +14,8 @@ import { normalizeJimffSettings, withCuts, withFrame, type JimffSettings } from 
 import { SettingsShell, settingsTabs, type ShellTab } from './JimffOperator'
 import { buildLabel } from './JimffAppAdmin'
 
-const PHASE: Record<string, string> = { idle: '대기 중', shoot: '촬영 중', review: '찍은 사진 확인 중', result: '결과 보는 중' }
-const CAMERA: Record<string, string> = { ready: '연결됨', starting: '찾는 중', error: '안 됨', idle: '쉬는 중' }
+const PHASE: Record<string, string> = { idle: '대기 중', shoot: '촬영 중', review: '사진 확인', result: '결과 보는 중' }
+const CAMERA: Record<string, string> = { ready: '정상', starting: '켜는 중', error: '오류', idle: '대기 중' }
 /** 화면 사진은 누르고 이만큼만 보인다 */
 const PEEK_MS = 15_000
 const uptime = (sec: number) => (sec < 3600 ? `${Math.max(1, Math.round(sec / 60))}분` : `${Math.floor(sec / 3600)}시간 ${Math.round((sec % 3600) / 60)}분`)
@@ -34,7 +34,7 @@ export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () 
   const [busy, setBusy] = useState<RemoteCommand | null>(null)
 
   const load = useCallback(async () => {
-    try { setSt(await remoteStatus(booth)); setErr(null) } catch (e) { setErr(e instanceof Error ? e.message : '부스에 닿지 않아요') }
+    try { setSt(await remoteStatus(booth)); setErr(null) } catch (e) { setErr(e instanceof Error ? e.message : '부스에 연결되지 않아요') }
   }, [booth])
   useEffect(() => {
     const first = window.setTimeout(() => void load(), 0)
@@ -57,10 +57,10 @@ export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () 
     setBusy(cmd); setNote(null)
     try {
       const r = await remoteCommand(booth, cmd, arg)
-      if (!r.ok) setNote(`안 됐어요 — ${r.error ?? ''}`)
-      else if (cmd === 'check') setNote(r.info?.newer ? `새 버전이 있어요(${buildLabel(r.info.latest?.build ?? '')}) — 「최신으로 업데이트」를 누르세요` : '부스가 최신이에요')
-      else if (cmd === 'update') setNote('부스가 업데이트를 받는 중이에요 — 다 받으면 손님이 끝난 뒤 저절로 다시 켜져요')
-      else if (cmd === 'restart') setNote(r.deferred ? `손님이 끝나면 다시 켜요(${r.why ?? '손님 일'})` : '부스 앱을 다시 켜는 중이에요(20~40초)')
+      if (!r.ok) setNote(`실패: ${r.error ?? ''}`)
+      else if (cmd === 'check') setNote(r.info?.newer ? `새 버전이 있어요(${buildLabel(r.info.latest?.build ?? '')}). 「업데이트」를 눌러 주세요.` : '부스 앱이 최신 버전이에요')
+      else if (cmd === 'update') setNote('부스가 업데이트를 받는 중이에요. 다 받으면 손님이 끝난 뒤 앱이 자동으로 다시 시작해요.')
+      else if (cmd === 'restart') setNote(r.deferred ? `손님이 끝나면 앱을 다시 시작해요(${r.why ?? '손님 진행 중'})` : '부스 앱을 다시 시작하는 중이에요(20~40초)')
       else setNote('보냈어요')
     } catch (e) { setNote(e instanceof Error ? e.message : '보내지 못했어요') }
     setBusy(null)
@@ -90,7 +90,7 @@ export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () 
     const shown = view ? ('cuts' in patch ? withCuts(view, Number(patch.cuts)) : 'frame' in patch && patch.frame ? withFrame(view, patch.frame) : { ...view, ...patch }) : null
     const keys = new Set([...Object.keys(patch), ...('cuts' in patch || 'frame' in patch ? ['cuts', 'frame'] : [])])
     setOver((o) => ({ patch: { ...o.patch, ...(shown ? Object.fromEntries([...keys].map((k) => [k, (shown as unknown as Record<string, unknown>)[k]])) : patch) }, at: Date.now() }))
-    void remoteCommand(booth, 'set', patch).then((r) => { if (!r.ok) setNote(`설정을 보내지 못했어요 — ${r.error ?? ''}`) }, (e) => setNote(e instanceof Error ? e.message : '설정을 보내지 못했어요'))
+    void remoteCommand(booth, 'set', patch).then((r) => { if (!r.ok) setNote(`설정을 보내지 못했어요. ${r.error ?? ''}`) }, (e) => setNote(e instanceof Error ? e.message : '설정을 보내지 못했어요'))
   }
 
   const peekShot = (w: 'stage' | 'touch') => (
@@ -100,13 +100,13 @@ export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () 
         : !err && bust !== null
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={remoteShotUrl(booth, w, bust)} alt="" draggable={false} />
-          : <button type="button" disabled={Boolean(err) || !st} onClick={() => setBust(Date.now())}><Eye aria-hidden="true" />화면 보기<small>손님 화면이 비쳐요 · 15초만</small></button>}
+          : <button type="button" disabled={Boolean(err) || !st} onClick={() => setBust(Date.now())}><Eye aria-hidden="true" />현재 화면 보기<small>손님 화면이 보여요 · 15초 동안</small></button>}
       <figcaption>{w === 'stage' ? '무대 TV' : '터치 화면'}</figcaption>
     </figure>
   )
   const stateText = err
-    ? (busy === 'restart' || note?.includes('다시 켜') || updating ? '부스가 다시 켜지는 중…' : err)
-    : stage ? (stage.ageSec > 15 ? `무대 화면이 ${stage.ageSec}초째 조용해요` : `${PHASE[stage.phase] ?? stage.phase}${stage.making ? ' · AI 만드는 중' : ''}${stage.operator ? ' · 운영자 화면 열림' : ''}`) : st ? '무대 화면 소식 없음' : '부스에 묻는 중…'
+    ? (busy === 'restart' || note?.includes('다시 시작') || updating ? '부스 앱을 다시 시작하는 중…' : err)
+    : stage ? (stage.ageSec > 15 ? `무대 TV ${stage.ageSec}초째 응답 없음` : `${PHASE[stage.phase] ?? stage.phase}${stage.making ? ' · AI 합성 중' : ''}${stage.operator ? ' · 부스 관리 창 열림' : ''}`) : st ? '무대 TV 응답 없음' : '부스에 연결하는 중…'
   const bad = Boolean(err) || Boolean(stage && stage.ageSec > 15)
   const opBtn = (what: RemoteAct, Icon: LucideIcon, label: string, opts: { ask?: string; off?: boolean; warn?: boolean } = {}) => (
     <button type="button" className="jrp-op" data-warn={opts.warn || undefined} disabled={!stage || busy !== null || opts.off} onClick={() => act(what, opts.ask)}><Icon aria-hidden="true" />{label}</button>
@@ -114,28 +114,28 @@ export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () 
 
   /** 지금 부스 — 상태 · 운영 단추 · 화면 보기 */
   const boothTab: ShellTab = {
-    key: 'booth', label: '지금 부스', icon: Activity, sum: `${stateText} · 오늘 ${stage?.todayShots ?? '—'}장`,
+    key: 'booth', label: '부스 상태', icon: Activity, sum: `${stateText} · 오늘 ${stage?.todayShots ?? '—'}팀`,
     body: () => (
       <div className="jrp">
         <p className="jrp-state" data-bad={bad || undefined}><i />{stateText}</p>
         <dl className="jrp-facts">
-          <div><dt>오늘 촬영</dt><dd>{stage?.todayShots ?? '—'}</dd></div>
-          <div><dt>마지막 번호</dt><dd>{stage?.lastNo ?? '—'}</dd></div>
+          <div><dt>오늘 촬영</dt><dd>{stage ? `${stage.todayShots}팀` : '—'}</dd></div>
+          <div><dt>마지막 사진 번호</dt><dd>{stage?.lastNo ?? '—'}</dd></div>
           <div><dt>카메라</dt><dd data-bad={(stage && stage.camera !== 'ready') || undefined}>{stage ? CAMERA[stage.camera] ?? stage.camera : '—'}</dd></div>
-          <div><dt>사진 보관</dt><dd>{st ? `${st.gallery.count}장` : '—'}<small>{st?.gallery.freeMb != null ? `빈 자리 ${(st.gallery.freeMb / 1024).toFixed(0)}GB` : ''}</small></dd></div>
+          <div><dt>사진 보관</dt><dd>{st ? `${st.gallery.count}장` : '—'}<small>{st?.gallery.freeMb != null ? `남은 공간 ${(st.gallery.freeMb / 1024).toFixed(0)}GB` : ''}</small></dd></div>
         </dl>
         <h3>운영</h3>
         <div className="jrp-ops">
           {opBtn('retake', RotateCcw, '마지막 팀 다시 찍기', { ask: '마지막 손님을 다시 찍을까요?', off: !can?.retake })}
           {opBtn('redcarpet', Camera, '레드카펫 바로 시작', { ask: '터치에서 고르지 않고 레드카펫을 바로 찍을까요?' })}
-          <button type="button" className="jrp-op" disabled={!stage || busy !== null} onClick={() => void send('idle', null, '부스를 대기 화면으로 돌릴까요?')}><House aria-hidden="true" />대기 화면으로</button>
+          <button type="button" className="jrp-op" disabled={!stage || busy !== null} onClick={() => void send('idle', null, '부스를 시작 화면으로 돌릴까요?')}><House aria-hidden="true" />시작 화면으로</button>
           {opBtn('camera', Video, '카메라 다시 연결', { warn: Boolean(stage && stage.camera !== 'ready') })}
           {opBtn('cancel-next', UserX, '터치에서 고른 팀 지우기', { ask: '터치에서 고른 팀을 지울까요?', off: !can?.cancelNext })}
           {s?.printAt === 'booth'
             ? opBtn('reprint', Printer, '부스에서 1장 더', { off: !can?.reprint })
             : opBtn('swap', ArrowLeftRight, '두 화면 서로 바꾸기', { ask: '부스 두 화면(무대 TV · 터치)을 서로 바꿀까요?', off: !can?.swap })}
         </div>
-        <h3>화면 보기</h3>
+        <h3>현재 화면</h3>
         <div className="jrp-shots">{peekShot('stage')}{peekShot('touch')}</div>
       </div>
     ),
@@ -147,23 +147,23 @@ export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () 
     body: () => (
       <div className="jrp">
         <dl className="jrp-facts">
-          <div><dt>앱 버전</dt><dd>{st?.appVersion ?? '—'}<small>{st?.uptimeSec ? `켠 지 ${uptime(st.uptimeSec)}` : ''}</small></dd></div>
+          <div><dt>앱 버전</dt><dd>{st?.appVersion ?? '—'}<small>{st?.uptimeSec ? `실행 시간 ${uptime(st.uptimeSec)}` : ''}</small></dd></div>
           <div><dt>화면 버전</dt><dd>{st ? buildLabel(st.build) : '—'}</dd></div>
-          <div><dt>최신</dt><dd>{st?.latest ? buildLabel(st.latest.build) : st?.checkedAt ? '—' : '확인 전'}<small>{st?.latest ? (st.newer ? '새 버전 있음' : '지금이 최신') : ''}</small></dd></div>
+          <div><dt>최신 버전</dt><dd>{st?.latest ? buildLabel(st.latest.build) : st?.checkedAt ? '—' : '확인 전'}<small>{st?.latest ? (st.newer ? '새 버전 있음' : '최신') : ''}</small></dd></div>
         </dl>
         {updating && p && (
           <div className="jrp-progress">
-            <p>{p.phase === 'install' ? '부스가 까는 중…' : p.phase === 'check' ? '확인하는 중…' : `부스가 받는 중 ${p.done} / ${p.total}`}{p.fetched ? ` · 새 파일 ${p.fetched}개 ${(p.bytes / 1048576).toFixed(1)}MB` : ''}</p>
+            <p>{p.phase === 'install' ? '부스에 설치하는 중…' : p.phase === 'check' ? '확인하는 중…' : `부스가 받는 중 ${p.done} / ${p.total}`}{p.fetched ? ` · 새 파일 ${p.fetched}개 ${(p.bytes / 1048576).toFixed(1)}MB` : ''}</p>
             <span><i style={{ width: `${p.total ? Math.round((p.done / p.total) * 100) : 5}%` }} /></span>
           </div>
         )}
-        {((p?.phase === 'failed' && p.error) || st?.checkError) && <p className="jrp-note">{p?.phase === 'failed' ? `업데이트 실패 — ${p.error}` : st?.checkError}</p>}
-        {st && !st.canUpdate && <p className="jrp-note">부스 앱에 업데이트 주소가 없어요 — 부스 PC 에 새 설치 파일을 한 번 깔아 주세요.</p>}
+        {((p?.phase === 'failed' && p.error) || st?.checkError) && <p className="jrp-note">{p?.phase === 'failed' ? `업데이트 실패: ${p.error}` : st?.checkError}</p>}
+        {st && !st.canUpdate && <p className="jrp-note">부스 앱에 업데이트 주소가 없어요. 부스 PC 에 새 설치 파일로 한 번 다시 설치해 주세요.</p>}
         <div className="jrp-ops">
-          <button type="button" className="jrp-op jrp-op--gold" disabled={!st?.canUpdate || busy !== null || updating} onClick={() => void send('update', null, '부스를 최신 버전으로 업데이트할까요?\n다 받아 두고, 손님이 끝나면 부스 앱이 저절로 다시 켜져요.')}><Download aria-hidden="true" />{updating ? '업데이트 중…' : '최신으로 업데이트'}</button>
+          <button type="button" className="jrp-op jrp-op--gold" disabled={!st?.canUpdate || busy !== null || updating} onClick={() => void send('update', null, '부스 앱을 업데이트할까요?\n새 버전을 받아 두고, 손님이 끝나면 부스 앱이 자동으로 다시 시작해요.')}><Download aria-hidden="true" />{updating ? '업데이트하는 중…' : '업데이트'}</button>
           <button type="button" className="jrp-op" disabled={!st?.canUpdate || busy !== null || updating} onClick={() => void send('check')}><Search aria-hidden="true" />{busy === 'check' ? '확인하는 중…' : '업데이트 확인'}</button>
-          <button type="button" className="jrp-op" disabled={!st || busy !== null} onClick={() => void send('reload', null, '부스 두 화면을 새로고침할까요?')}><RefreshCw aria-hidden="true" />화면 새로고침</button>
-          <button type="button" className="jrp-op" disabled={!st || busy !== null || updating} onClick={() => void send('restart', null, '부스 앱을 다시 켤까요?(20~40초)')}><RotateCcw aria-hidden="true" />앱 다시 시작</button>
+          <button type="button" className="jrp-op" disabled={!st || busy !== null} onClick={() => void send('reload', null, '부스 두 화면을 새로고침할까요?')}><RefreshCw aria-hidden="true" />새로고침</button>
+          <button type="button" className="jrp-op" disabled={!st || busy !== null || updating} onClick={() => void send('restart', null, '부스 앱을 다시 시작할까요? 20~40초 걸려요.')}><RotateCcw aria-hidden="true" />앱 다시 시작</button>
         </div>
       </div>
     ),
@@ -177,7 +177,7 @@ export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () 
   return (
     <SettingsShell
       title="부스 원격" icon={Gamepad2} onClose={onClose} tabs={tabs}
-      banner={note ? <p className="jrp-banner">{note}</p> : partial ? <p className="jrp-banner">부스 앱이 예전 버전이라 설정이 일부만 보여요 — 「앱 · 업데이트」에서 업데이트해 주세요</p> : null}
+      banner={note ? <p className="jrp-banner">{note}</p> : partial ? <p className="jrp-banner">부스 앱이 예전 버전이라 설정이 일부만 보여요. 「앱 · 업데이트」에서 업데이트해 주세요.</p> : null}
       side={<p><b>{st?.name ?? booth.name ?? '부스'}</b><br />바꾸면 바로 부스로 보내요</p>}
     />
   )

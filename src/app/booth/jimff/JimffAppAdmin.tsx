@@ -3,10 +3,10 @@
 // 짐플렉스 두 앱(부스 · 데스크)의 「앱 관리」 창(2026-12-18 사용자 「업데이트하면 화면 오른쪽 아래를 길게 눌러 관리자 창 — 앱 버전 확인 · 최신으로 업데이트」).
 //   화면 오른쪽 아래 모서리를 2초 → 번호 네 자리(부스는 운영자 번호, 데스크는 2580) → 앱 버전 · 화면 빌드 · 업데이트 확인 · 지금 업데이트 · 새로고침 · 다시 시작 · 끄기.
 //   업데이트는 짐플렉스 전용 채널(tools/booth-app/app/jimff-update.js) — 다른 부스 · 키오스크에는 가지 않는다. 받아 두면 손님이 끝난 뒤 앱이 저절로 다시 켜진다(밤에는 누르지 않아도).
-//   부스의 운영자 화면(오른쪽 위 2초)과 다른 것 — 이 창은 앱 자체를 다룬다.
+//   부스(무대 · 터치)는 2026-12-24부터 이 모서리가 「부스 관리」 창(JimffPanel — 운영 · 설정 · 두 화면 · 앱 · 업데이트)을 연다. 데스크는 앱 관리 창 그대로.
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { CircleCheck, Clock, Download, KeyRound, MonitorCog, Power, RefreshCw, RotateCcw, Search, Settings2, TriangleAlert, X } from 'lucide-react'
+import { CircleCheck, Clock, Download, KeyRound, MonitorCog, Power, RefreshCw, RotateCcw, Search, TriangleAlert, X } from 'lucide-react'
 import { getBoothShell, type JimffAppInfo } from '@/lib/photobooth/booth-shell'
 import { pinLockLeft, pinRight, pinWrong } from './pin-lock'
 import './jimff-admin.css'
@@ -23,9 +23,12 @@ export function buildLabel(build: string): string {
   return m ? `${Number(m[2])}/${Number(m[3])} ${m[4]}:${m[5]}` : build || '—'
 }
 
-/** settings: 부스(무대 · 터치)만 — 창에 「설정」 단추를 두고 누르면 운영자 화면 설정 장 전부를 팝업으로(2026-12-23 사용자). 데스크는 없음 */
-export function JimffAppAdmin({ pin, label, settings }: { pin: () => string; label: string; settings?: (close: () => void) => ReactNode }) {
-  const [step, setStep] = useState<'none' | 'pin' | 'open' | 'settings'>('none')
+/**
+ * 번호가 맞으면 — onOpen 이 참을 돌려주면 거기서 연 것(무대 창의 부스 관리 창 등)으로 끝, 아니면 panel(부스 관리 창) · 없으면 앱 관리 창(데스크).
+ * 2026-12-24 사용자 「우측 상단 운영자 화면 기능을 우측 하단 누르면 나오는 걸로 다 옮기라」
+ */
+export function JimffAppAdmin({ pin, label, onOpen, panel }: { pin: () => string; label: string; onOpen?: () => boolean; panel?: (close: () => void) => ReactNode }) {
+  const [step, setStep] = useState<'none' | 'pin' | 'open'>('none')
   // 누르는 동안 손가락 둘레에 원이 차오른다(2026-12-22 사용자 「별내 포토부스처럼 원에 로딩이 차듯이」)
   const [hold, setHold] = useState<{ x: number; y: number; n: number } | null>(null)
   // 덮개 단추 없이 창 전체에서 오른쪽 아래 모서리 길게 누르기만 알아챈다 — 그 자리의 「인화」 같은 단추를 짧게 누르는 것은 그대로 된다.
@@ -67,9 +70,8 @@ export function JimffAppAdmin({ pin, label, settings }: { pin: () => string; lab
   return (
     <>
       {hold && step === 'none' && <HoldRing key={hold.n} x={hold.x} y={hold.y} ms={HOLD_MS} />}
-      {step === 'pin' && <AdminPin title="앱 관리 번호" pin={pin} onClose={() => setStep('none')} onOk={() => setStep('open')} />}
-      {step === 'open' && <AppPanel label={label} onClose={() => setStep('none')} onSettings={settings ? () => setStep('settings') : undefined} />}
-      {step === 'settings' && settings?.(() => setStep('none'))}
+      {step === 'pin' && <AdminPin title={panel || onOpen ? '운영자 번호' : '앱 관리 번호'} pin={pin} onClose={() => setStep('none')} onOk={() => setStep(onOpen?.() ? 'none' : 'open')} />}
+      {step === 'open' && (panel ? panel(() => setStep('none')) : <AppPanel label={label} onClose={() => setStep('none')} />)}
     </>
   )
 }
@@ -115,7 +117,7 @@ export function AdminPin({ title, pin, onClose, onOk }: { title: string; pin: ()
       <div className="ja-pin" onClick={(e) => e.stopPropagation()} data-wrong={wrong || undefined}>
         <h2><KeyRound aria-hidden="true" />{title}</h2>
         <p className="ja-dots" aria-live="polite">{[0, 1, 2, 3].map((i) => <i key={i} data-on={i < digits.length || undefined} />)}</p>
-        <p className="ja-note">{lockLeft ? `여러 번 틀려 막았어요 · ${Math.ceil(lockLeft / 1000)}초 뒤 다시` : wrong ? '번호가 달라요' : '직원만 눌러 주세요'}</p>
+        <p className="ja-note">{lockLeft ? `여러 번 틀려 잠겼어요. ${Math.ceil(lockLeft / 1000)}초 뒤 다시 넣어 주세요.` : wrong ? '번호가 달라요' : '직원만 눌러 주세요'}</p>
         <div className="ja-keys">
           {KEYS.map((k) => <button key={k} type="button" data-key={k} onClick={() => press(k)} aria-label={k === 'back' ? '한 글자 지우기' : k === 'clear' ? '모두 지우기' : k}>{k === 'back' ? '←' : k === 'clear' ? '지움' : k}</button>)}
         </div>
@@ -135,7 +137,7 @@ export function usePinLock(): [number, () => void] {
   return [left, () => setLeft(pinLockLeft())]
 }
 
-/** 업데이트 상태 · 동작 — 앱 관리 창과 운영자 화면이 같이 쓴다. 설치한 앱이 아니면 jimff 가 null */
+/** 업데이트 상태 · 동작 — 앱 관리 창(데스크)과 부스 관리 창이 같이 쓴다. 설치한 앱이 아니면 jimff 가 null */
 export function useJimffUpdate() {
   const jimff = getBoothShell()?.jimff ?? null
   const [info, setInfo] = useState<JimffAppInfo | null>(null)
@@ -172,17 +174,17 @@ export function useJimffUpdate() {
   }, [updating, refresh])
   // 누르면 받아 두기만 — 다시 켜기는 손님이 끝나고 1분 조용할 때(앱이 저절로). 지금 바로는 restartNow(2026-12-20 4차 점검 U-1)
   const update = useCallback(async () => {
-    if (!jimff || !window.confirm('최신 버전을 받아 둘까요?\n다 받으면 손님이 끝나고 1분쯤 조용할 때 앱이 저절로 다시 켜져요.')) return
+    if (!jimff || !window.confirm('업데이트할까요?\n새 버전을 받아 두고, 손님이 끝나고 1분쯤 조용하면 앱이 자동으로 다시 시작해요.')) return
     setBusy('update'); setNote(null)
     const r = await jimff.update().catch((e) => ({ ok: false, error: e instanceof Error ? e.message : '업데이트하지 못했어요' }))
     setBusy('')
-    if (!r.ok) { setNote(`업데이트 실패 — ${r.error ?? ''}`); void refresh(); return }
-    if ('already' in r && r.already) { setNote('이미 최신이에요'); void refresh(); return }
+    if (!r.ok) { setNote(`업데이트 실패: ${r.error ?? ''}`); void refresh(); return }
+    if ('already' in r && r.already) { setNote('이미 최신 버전이에요'); void refresh(); return }
     void refresh()
   }, [jimff, refresh])
   const restartNow = useCallback(() => {
-    if (!jimff || !window.confirm('지금 바로 앱을 다시 켤까요?\n받아 둔 새 버전으로 바뀌어요. 손님이 쓰는 중이면 끊겨요(20~40초).')) return
-    setNote('다시 켜는 중이에요(20~40초)')
+    if (!jimff || !window.confirm('지금 앱을 다시 시작할까요?\n업데이트 대기 중인 새 버전으로 바뀌어요. 20~40초 걸리고, 손님이 쓰는 중이면 끊겨요.')) return
+    setNote('앱을 다시 시작하는 중이에요(20~40초)')
     void jimff.restart()
   }, [jimff])
   return { jimff, info, busy, note, asked, updating, check, update, restartNow, refresh }
@@ -212,40 +214,40 @@ export function UpdateCard({ u }: { u: JimffUpdate }) {
     <section className="ja-update" data-state={state}>
       <p className="ja-update-head">
         {state === 'newer' ? <Download aria-hidden="true" /> : state === 'latest' || state === 'staged' ? <CircleCheck aria-hidden="true" /> : state === 'failed' || state === 'cannot' ? <TriangleAlert aria-hidden="true" /> : <RefreshCw aria-hidden="true" className="ja-spin" />}
-        <b>{state === 'newer' ? '새 버전이 있어요' : state === 'staged' ? '다 받아 두었어요 · 손님이 끝나면 다시 켜요' : state === 'latest' ? '지금이 최신이에요' : state === 'updating' ? (p?.auto ? '손님이 없어 저절로 받는 중이에요' : '새 버전을 받는 중이에요') : state === 'checking' || state === 'loading' ? '새 버전을 확인하는 중…' : state === 'cannot' ? '이 설치본은 업데이트할 수 없어요' : '확인하지 못했어요'}</b>
-        {state === 'newer' && info?.latest && <small>새 버전 {info.latest.appVersion || buildLabel(info.latest.build)} · 지금 {info.appVersion}</small>}
-        {state === 'staged' && staged && <small>{buildLabel(staged.build)} 판</small>}
-        {state === 'latest' && info && <small>버전 {info.appVersion} · {buildLabel(info.build)} 판</small>}
+        <b>{state === 'newer' ? '새 버전이 있어요' : state === 'staged' ? '업데이트 대기 중' : state === 'latest' ? '최신 버전이에요' : state === 'updating' ? (p?.auto ? '손님이 없어 자동으로 업데이트하는 중이에요' : '업데이트하는 중이에요') : state === 'checking' || state === 'loading' ? '업데이트 확인 중…' : state === 'cannot' ? '이 설치본은 업데이트할 수 없어요' : '업데이트를 확인하지 못했어요'}</b>
+        {state === 'newer' && info?.latest && <small>새 버전 {info.latest.appVersion || buildLabel(info.latest.build)} · 현재 버전 {info.appVersion}</small>}
+        {state === 'staged' && staged && <small>새 버전 {buildLabel(staged.build)}</small>}
+        {state === 'latest' && info && <small>버전 {info.appVersion} · {buildLabel(info.build)}</small>}
       </p>
       {updating && (
         <div className="ja-progress">
-          <p>{p?.phase === 'install' ? '모으는 중…' : p?.phase === 'done' ? '다 받았어요' : p?.phase === 'check' ? '확인하는 중…' : `받는 중 ${p?.done ?? 0} / ${p?.total ?? 0}`}{p?.fetched ? ` · 새 파일 ${p.fetched}개 ${(p.bytes / 1048576).toFixed(1)}MB` : ''}</p>
+          <p>{p?.phase === 'install' ? '설치하는 중…' : p?.phase === 'done' ? '다 받았어요' : p?.phase === 'check' ? '확인하는 중…' : `받는 중 ${p?.done ?? 0} / ${p?.total ?? 0}`}{p?.fetched ? ` · 새 파일 ${p.fetched}개 ${(p.bytes / 1048576).toFixed(1)}MB` : ''}</p>
           <span><i style={{ width: `${p?.phase === 'done' ? 100 : pct}%` }} /></span>
         </div>
       )}
       {state === 'staged' && staged && (
-        <p className="ja-line">{staged.auto ? `${when}에 손님이 없을 때 다시 켜요` : '손님이 끝나고 1분쯤 아무도 안 만지면 저절로 다시 켜요'}{info?.guest ? ` · 지금: ${info.guest}` : ''}</p>
+        <p className="ja-line">{staged.auto ? `${when}에 손님이 없을 때 앱을 다시 시작해요` : '손님이 끝나고 1분쯤 아무도 만지지 않으면 앱을 자동으로 다시 시작해요'}{info?.guest ? ` · 지금: ${info.guest}` : ''}</p>
       )}
       {note && !bad(note) && <p className="ja-line">{note}</p>}
-      {state === 'failed' && <p className="ja-line" data-bad="">{bad(note) ? note : p?.phase === 'failed' ? `업데이트 실패 — ${p.error}` : info?.checkError}</p>}
-      {state === 'cannot' && <p className="ja-line">새 설치 파일(ACSCENT-Jimfflex-…-Setup.cmd)로 한 번 다시 깔아 주세요. 그다음부터는 여기서 업데이트돼요.</p>}
+      {state === 'failed' && <p className="ja-line" data-bad="">{bad(note) ? note : p?.phase === 'failed' ? `업데이트 실패: ${p.error}` : info?.checkError}</p>}
+      {state === 'cannot' && <p className="ja-line">새 설치 파일(ACSCENT-Jimfflex-…-Setup.cmd)로 한 번 다시 설치해 주세요. 그다음부터는 여기서 업데이트돼요.</p>}
       {state === 'newer' && (
         <>
           <button type="button" className="ja-big" onClick={() => void update()}><Download aria-hidden="true" />지금 업데이트</button>
-          <p className="ja-line">누르면 받아 두기만 해요 — 손님이 끝나면 앱이 저절로 다시 켜져요</p>
+          <p className="ja-line">누르면 새 버전을 받아 둬요. 손님이 끝나면 앱이 자동으로 다시 시작해요.</p>
         </>
       )}
       {state === 'staged' && (
-        <button type="button" className="ja-big ja-big--now" onClick={restartNow}><RotateCcw aria-hidden="true" />지금 바로 다시 켜기</button>
+        <button type="button" className="ja-big ja-big--now" onClick={restartNow}><RotateCcw aria-hidden="true" />지금 앱 다시 시작</button>
       )}
       {(state === 'latest' || state === 'failed') && (
         <div className="ja-actions">
-          <button type="button" className="ja-btn" onClick={() => void check()}><Search aria-hidden="true" />다시 확인</button>
+          <button type="button" className="ja-btn" onClick={() => void check()}><Search aria-hidden="true" />업데이트 확인</button>
         </div>
       )}
       {info?.auto?.stopped && state !== 'cannot' && <p className="ja-line" data-bad="">{info.auto.stopped}</p>}
       {info?.auto?.on && state !== 'cannot' && (
-        <p className="ja-auto"><Clock aria-hidden="true" />{when}에 손님이 {info.auto.idleMin}분 넘게 없으면 저절로 업데이트해요{info.auto.inHours === false && info.newer && !staged ? ' · 낮에는 직원이 누를 때만' : ''}</p>
+        <p className="ja-auto"><Clock aria-hidden="true" />{when}에 손님이 {info.auto.idleMin}분 넘게 없으면 자동으로 업데이트해요.{info.auto.inHours === false && info.newer && !staged ? ' 낮에는 직원이 눌러야 업데이트해요.' : ''}</p>
       )}
     </section>
   )
@@ -273,7 +275,7 @@ function useFitScale() {
   return { ref: setEl, scale }
 }
 
-function AppPanel({ label, onClose, onSettings }: { label: string; onClose: () => void; onSettings?: () => void }) {
+function AppPanel({ label, onClose }: { label: string; onClose: () => void }) {
   const shell = getBoothShell()
   const u = useJimffUpdate()
   const { jimff, info, updating } = u
@@ -294,28 +296,23 @@ function AppPanel({ label, onClose, onSettings }: { label: string; onClose: () =
           {!updating && <button type="button" className="ja-btn ja-btn--quiet" onClick={onClose}><X aria-hidden="true" />닫기</button>}
         </header>
         {!jimff ? (
-          <p className="ja-line">브라우저에서 보는 중이에요 — 버전 확인 · 업데이트는 설치한 앱에서만 돼요.</p>
+          <p className="ja-line">브라우저에서 보는 중이에요. 버전 확인과 업데이트는 설치한 앱에서만 돼요.</p>
         ) : (
           <>
             <UpdateCard u={u} />
             <dl className="ja-facts">
               <div><dt>앱 버전</dt><dd>{info?.appVersion ?? '…'}</dd></div>
               <div><dt>화면 버전</dt><dd>{info ? buildLabel(info.build) : '…'}<small>{info?.build}</small></dd></div>
-              <div><dt>최신</dt><dd>{info?.latest ? `${info.latest.appVersion ? `${info.latest.appVersion} · ` : ''}${buildLabel(info.latest.build)}` : info?.checkedAt ? '—' : '아직 확인 안 함'}{info?.latest && <small>{info.newer ? '새 버전 있음' : '지금이 최신'}</small>}</dd></div>
+              <div><dt>최신 버전</dt><dd>{info?.latest ? `${info.latest.appVersion ? `${info.latest.appVersion} · ` : ''}${buildLabel(info.latest.build)}` : info?.checkedAt ? '—' : '확인 전'}{info?.latest && <small>{info.newer ? '새 버전 있음' : '최신'}</small>}</dd></div>
             </dl>
           </>
         )}
-        {onSettings && (
-          <button type="button" className="ja-btn ja-btn--gold ja-settings" disabled={updating} onClick={onSettings}>
-            <Settings2 aria-hidden="true" /><span><b>설정</b><small>컷 수 · 시간 · 포즈 · 인화 · 카메라 · AI · 리모컨 · 소리 · 번호</small></span>
-          </button>
-        )}
         <div className="ja-actions ja-actions--quiet">
-          <button type="button" className="ja-btn ja-btn--quiet" disabled={updating} onClick={() => { if (jimff) void jimff.reload(); else window.location.reload() }}><RefreshCw aria-hidden="true" />화면 새로고침</button>
-          {jimff && <button type="button" className="ja-btn ja-btn--quiet" disabled={updating} onClick={() => { if (window.confirm('앱을 다시 켤까요?')) void jimff.restart() }}><RotateCcw aria-hidden="true" />앱 다시 시작</button>}
+          <button type="button" className="ja-btn ja-btn--quiet" disabled={updating} onClick={() => { if (jimff) void jimff.reload(); else window.location.reload() }}><RefreshCw aria-hidden="true" />새로고침</button>
+          {jimff && <button type="button" className="ja-btn ja-btn--quiet" disabled={updating} onClick={() => { if (window.confirm('앱을 다시 시작할까요?')) void jimff.restart() }}><RotateCcw aria-hidden="true" />앱 다시 시작</button>}
           {shell && <button type="button" className="ja-btn ja-btn--quiet" disabled={updating} onClick={() => { if (window.confirm('앱을 끌까요?')) void shell.quit() }}><Power aria-hidden="true" />앱 끄기</button>}
         </div>
-        <p className="ja-foot">업데이트는 인터넷이 필요해요 · 바뀐 파일만 받아요 · 다 받으면 손님이 끝난 뒤 앱이 저절로 다시 켜져요</p>
+        <p className="ja-foot">업데이트에는 인터넷이 필요하고, 바뀐 파일만 받아요. 다 받으면 손님이 끝난 뒤 앱이 자동으로 다시 시작해요.</p>
       </div>
     </div>
   )

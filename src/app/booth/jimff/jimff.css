@@ -788,3 +788,50 @@
 .jrp-progress i { display: block; height: 100%; background: var(--jc-gold); transition: width 0.4s; }
 .jrp-note { margin: 0; font-size: 24px; line-height: 1.45; color: #f3c98b; }
 .jc-setpop-side li button { padding: 8px 14px; }
+
+/* 부스 관리 창(JimffPanel, 2026-12-24 — 예전 오른쪽 위 운영자 화면 + 앱 관리 창을 하나로) */
+.jrp-status { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.jrp-status li { display: flex; align-items: center; gap: 18px; min-width: 0; padding: 16px 20px; border-radius: 14px; background: rgba(0, 0, 0, 0.26); }
+.jrp-status i { flex: none; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; border: 2px dashed rgba(248, 239, 221, 0.35); color: var(--jc-ink); }
+.jrp-status i svg { width: 30px; height: 30px; }
+.jrp-status li[data-dot='ok'] i { border: 0; background: rgba(74, 154, 92, 0.9); }
+.jrp-status li[data-dot='bad'] i { border: 0; background: rgba(255, 106, 90, 0.9); }
+.jrp-status span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.jrp-status small { font-size: 20px; color: var(--jc-mute); }
+.jrp-status b { font-size: 32px; font-weight: 800; }
+.jrp-status li[data-dot='bad'] b { color: #ff8a7d; }
+.jrp-status em { font-style: normal; font-size: 19px; color: var(--jc-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jrp-note[data-bad] { color: #ff8a7d; }
+.jrp-last { display: flex; align-items: center; gap: 28px; }
+.jrp-last img { flex: none; height: 300px; max-width: 46%; border-radius: 8px; outline: 1px solid rgba(239, 193, 99, 0.4); background: #fff; }
+.jrp-last p { display: flex; flex-direction: column; gap: 8px; margin: 0; min-width: 0; font-size: 24px; color: var(--jc-mute); }
+.jrp-last b { font-size: 30px; color: var(--jc-ink); }
+.jrp-last small { font-size: 18px; word-break: break-all; }
+.jrp-two { display: grid; grid-template-columns: 360px 1fr; gap: 32px; align-items: start; }
+.jrp-two > .jrp { padding-top: 0; }
+.jrp-two:not(:has(.jrp-cam)) { grid-template-columns: 1fr; }
+.jrp-cam { margin: 22px 0 0; }
+.jrp-cam canvas { display: block; width: 360px; height: 540px; border-radius: 12px; background: #2a0409; outline: 1px solid rgba(239, 193, 99, 0.35); }
+.jrp-cam figcaption { margin-top: 10px; font-size: 20px; color: var(--jc-mute); text-align: center; }
+.jrp-code { font-family: var(--jc-latin); letter-spacing: 0.18em; font-size: 54px !important; }
+.jc-setpop-box[data-shape='tall'] .jrp-two { grid-template-columns: 1fr; }
+.jc-setpop-box[data-shape='tall'] .jrp-cam canvas { margin: 0 auto; }
+/* 업데이트 칸(UpdateCard) — 앱 관리 창은 화면 크기(vmin) 기준이라 이 고정 크기 창 안에서는 px 로 */
+.jc-setpop .ja-update { margin: 0; padding: 24px 28px; border-radius: 16px; }
+.jc-setpop .ja-update-head { gap: 14px; font-size: 34px; }
+.jc-setpop .ja-update-head svg { width: 40px; height: 40px; }
+.jc-setpop .ja-update-head small { padding-left: 54px; font-size: 20px; }
+.jc-setpop .ja-big { min-height: 96px; margin-top: 18px; gap: 16px; border-radius: 14px; font-size: 36px; }
+.jc-setpop .ja-big svg { width: 44px; height: 44px; }
+.jc-setpop .ja-line { margin: 12px 0; font-size: 22px; }
+.jc-setpop .ja-auto { gap: 10px; margin-top: 14px; font-size: 20px; }
+.jc-setpop .ja-auto svg { width: 24px; height: 24px; }
+.jc-setpop .ja-actions { gap: 12px; margin-top: 16px; }
+.jc-setpop .ja-actions .ja-btn, .jc-setpop .ja-btn { min-height: 64px; padding: 0 28px; border-radius: 12px; font-size: 24px; }
+.jc-setpop .ja-btn svg { width: 26px; height: 26px; }
+.jc-setpop .ja-progress p { font-size: 22px; }
+.jc-setpop .ja-progress span { height: 16px; margin-top: 8px; }
+.jc-setpop-side h2 small { margin-left: auto; padding: 4px 12px; border-radius: 8px; background: rgba(239, 193, 99, 0.14); font-size: 18px; font-weight: 600; color: var(--jc-mute); white-space: nowrap; }
+.jc-setpop-side h2 > span { white-space: nowrap; }
+.jc-setpop-box[data-shape='tall'] .jc-setpop-side h2 { flex-wrap: wrap; row-gap: 8px; }
+.jc-setpop-box[data-shape='tall'] .jc-setpop-side h2 small { order: 3; margin-left: 0; }
