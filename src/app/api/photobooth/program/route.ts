@@ -6,6 +6,7 @@ import { FUNGROUND_PRIMARY, generateFungroundImage } from '@/lib/booth/image-mod
 import { generateBoothImage, IdolError, spendIdolTicket } from '@/lib/booth/idol-generate'
 import { DEMO_TICKET_OWNER, takeDemoGeneration } from '@/lib/booth/demo-server'
 import { deviceOfReferer } from '@/lib/demo-clean-server'
+import { FG_DEVICE_MAKES } from '@/lib/funground/demo'
 import { buildCommentPrompt, fallbackComment, hasComment, parseComment } from '@/lib/booth/programs/comment'
 import { extractJsonObject, generateParsed } from '@/lib/kiosk/program-core'
 import { blendMoveIn } from '@/lib/booth/programs/movein-blend'
@@ -50,11 +51,13 @@ export async function POST(request: NextRequest) {
     }
     // 여럿 프로그램(capture.group)은 부스가 센 얼굴 수도 보낸다 — DRAW! 캐리커처가 세로(혼자) · 가로(여럿) 그림을 고른다. 못 세면 -1
     const people = typeof body?.people === 'number' && Number.isFinite(body.people) ? Math.max(-1, Math.min(9, Math.round(body.people))) : undefined
-    const owner = spendIdolTicket(body?.ticket)
+    // 설치 기기 키를 단 화면(펀그라운드 별내 체험기, 2026-12-18)은 데모 상한(1분 3장 · 하루 40장)을 세지 않는다 — 키의 월 한도로만 묶인다.
+    //   손님 한 명(생성 표 하나)이 만들 수 있는 수도 2장 대신 FG_DEVICE_MAKES(10장, 2026-12-23 사용자 결정)
+    const device = deviceOfReferer(request)
+    const owner = spendIdolTicket(body?.ticket, device ? FG_DEVICE_MAKES : undefined)
     const demo = owner === DEMO_TICKET_OWNER
     if (program.site && !demo) return NextResponse.json({ error: '데모에서만 쓰는 프로그램이에요.' }, { status: 403 })
-    // 설치 기기 키를 단 화면(펀그라운드 별내 체험기, 2026-12-18)은 데모 상한(1분 3장 · 하루 40장)을 세지 않는다 — 키의 월 한도로만 묶인다
-    if (demo && !deviceOfReferer(request)) await takeDemoGeneration(program.id)
+    if (demo && !device) await takeDemoGeneration(program.id)
     const funground = demo && (program.site === 'funground' || body?.site === 'funground') && Boolean(FUNGROUND_PRIMARY[program.id])
     if (funground) {
       const prompt = `${buildProgramPrompt(program, choices, photos.length, people)}\n\n${fungroundRules(program.id)}`

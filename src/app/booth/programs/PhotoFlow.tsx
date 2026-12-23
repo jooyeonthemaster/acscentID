@@ -24,7 +24,8 @@ import { loadImage } from './video'
 import { FUNGROUND_SITE, fungroundWebcamOnly, isFungroundSite } from '@/lib/funground/demo'
 import { FgeOptions, FgeResult, useFgEditorial, type FgeArt } from './funground-editorial'
 import { FgPrintOverlay, type FgSheetMode } from '@/components/funground/FgResultSheet'
-import { FG_MIN_LOADING_MS } from '@/lib/funground/demo'
+import { FG_DEVICE_MAKES, FG_MIN_LOADING_MS } from '@/lib/funground/demo'
+import { fgInstalledHere } from '@/lib/funground/device-events'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { HousingAsk, HousingCapture, HousingMaking, HousingResult, HousingSave } from './HousingScreens'
 import { HAND_STATE_TEXT, HandTrack, PalmGuide, type HandState } from './hand-track'
@@ -70,6 +71,10 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
   const openFgSheet = (mode: FgSheetMode) => { setFgSheet(mode); ctx.markShot(mode === 'print' ? { printed: true } : { downloaded: true }) }
   /** 펀그라운드 — 이 손님의 만들기 실패 수. 한 번 만들 때마다 AI 비용이 들어 다시 만들기는 두 번까지(2026-12-17 사용자 결정) */
   const [fails, setFails] = useState(0)
+  /** 별내 설치 기기 — 이 손님이 AI 그림을 만들려 한 수(성공 · 실패 모두). FG_DEVICE_MAKES(10) 를 다 쓰면 다시 만들기 · 스타일 변경 · 다시 찍기를 숨긴다(2026-12-23) */
+  const [made, setMade] = useState(0)
+  const deviceMakes = useMemo(() => (fgInstalledHere() ? FG_DEVICE_MAKES : null), [])
+  const canMakeMore = deviceMakes === null || made < deviceMakes
   /** 에디토리얼 결과 화면의 「인쇄하기」로 저장 화면에 왔는가 — 오자마자 인쇄(펀그라운드 브라우저는 인쇄 미리보기 창) */
   const [printNow, setPrintNow] = useState(false)
 
@@ -136,7 +141,8 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
           ctx={ctx} shots={shots as Shot[]} shotUrls={shotUrls as string[]} choices={choices} labels={labels}
           onDone={(r) => { setResult(r); setDesign(0); setStep('result'); ctx.onResult() }}
           onStyle={() => setStep('options')}
-          fge={fge} onFail={() => setFails((n) => n + 1)} canRetry={!fge || fails <= FG_RETRY_MAX}
+          fge={fge} onStart={() => setMade((n) => n + 1)} onFail={() => setFails((n) => n + 1)}
+          canRetry={!fge || (deviceMakes === null ? fails <= FG_RETRY_MAX : canMakeMore)}
         />
       )}
       {step === 'result' && result && fge && <FgAutoPrintBar left={fgAutoPrint.left} onNow={fgAutoPrint.now} onStop={fgAutoPrint.stop} />}
@@ -145,7 +151,7 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
           program={program} art={fge} image={result.image.src} prints={result.prints} comment={result.comment}
           design={design} onDesign={setDesign} label={Object.values(labels)[0] ?? program.name}
           onRetake={() => { setResult(null); shots.forEach((_, i) => setShot(i, null)); setStep('capture') }}
-          onStyle={() => setStep('options')}
+          onStyle={() => setStep('options')} canRemake={canMakeMore}
           onPrint={() => { fgAutoPrint.stop(); fgPrint() }}
           onQr={() => (fge && !getBoothShell() ? openFgSheet('qr') : (setPrintNow(false), setStep('save')))}
         />
@@ -548,7 +554,7 @@ export function PhoneSheet({ ctx, need, onClose, onPhotos }: { ctx: FlowCtx; nee
 /** 펀그라운드 — 실패했을 때 「다시 만들기」를 할 수 있는 횟수 */
 const FG_RETRY_MAX = 2
 
-function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge, onFail, canRetry = true }: {
+function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge, onStart, onFail, canRetry = true }: {
   ctx: FlowCtx
   shots: Shot[]
   shotUrls: string[]
@@ -558,6 +564,8 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge,
   onStyle: () => void
   fge?: FgeArt | null
   /** 만들기에 실패할 때마다(펀그라운드가 횟수를 센다) */
+  /** 만들기를 시작할 때마다(별내 설치 기기가 손님당 만든 수를 센다) */
+  onStart?: () => void
   onFail?: () => void
   canRetry?: boolean
 }) {
@@ -570,12 +578,15 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge,
   doneRef.current = onDone
   const failRef = useRef(onFail)
   failRef.current = onFail
+  const startRef = useRef(onStart)
+  startRef.current = onStart
   // 펀그라운드 영상판 — 실패하면 길잡이 말도 바꾼다(FgVideo stepLines.error, 2026-12-17 UX 점검 2차 #12)
   const { onStep } = ctx
   useEffect(() => { onStep?.(error ? 'error' : 'generating') }, [onStep, error])
 
   useEffect(() => {
     const abort = new AbortController()
+    startRef.current?.()
     ctx.setBusy(true)
     setError(null); setStage(0)
     // 펀그라운드 — 만드는 화면을 일부러 최소 10초(2026-12-08 사용자 지시: 6종 모두, 너무 빨리 끝나면 제대로 만들었는지 미덥다)

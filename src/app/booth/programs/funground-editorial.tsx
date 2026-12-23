@@ -174,7 +174,7 @@ export function FgeOptions({ program, art, shotUrl, choices, onChange, onRetake,
 }
 
 /** ③ 결과 — 왼쪽 만든 사진(꽉 차게), 오른쪽 직업 라벨 · 큰 제목 · 인화 디자인 둘 · 인쇄하기 / QR로 받기(둘 다 저장 화면으로) */
-export function FgeResult({ program, art, image, prints, comment, design, onDesign, label, onRetake, onStyle, onPrint, onQr }: {
+export function FgeResult({ program, art, image, prints, comment, design, onDesign, label, onRetake, onStyle, canRemake = true, onPrint, onQr }: {
   program: ProgramDef
   art: FgeArt
   image: string
@@ -185,6 +185,8 @@ export function FgeResult({ program, art, image, prints, comment, design, onDesi
   label: string
   onRetake: () => void
   onStyle: () => void
+  /** false 면 다시 찍기 · 스타일 변경을 숨긴다(별내 설치 기기 손님당 만들기 수를 다 씀) */
+  canRemake?: boolean
   onPrint: () => void
   onQr: () => void
 }) {
@@ -210,10 +212,12 @@ export function FgeResult({ program, art, image, prints, comment, design, onDesi
           ))}
         </div>
         {program.creative && <p className="pgf-note" role="note">{program.creative}</p>}
-        <div className="pgf-minor">
-          <button type="button" className="pgf-btn pgf-btn--ghost pgf-btn--sm" onClick={onRetake}><RotateCcw size={20} strokeWidth={1.5} aria-hidden="true" />다시 찍기</button>
-          <button type="button" className="pgf-btn pgf-btn--ghost pgf-btn--sm" onClick={onStyle}><Sparkles size={20} strokeWidth={1.5} aria-hidden="true" />스타일 변경</button>
-        </div>
+        {canRemake && (
+          <div className="pgf-minor">
+            <button type="button" className="pgf-btn pgf-btn--ghost pgf-btn--sm" onClick={onRetake}><RotateCcw size={20} strokeWidth={1.5} aria-hidden="true" />다시 찍기</button>
+            <button type="button" className="pgf-btn pgf-btn--ghost pgf-btn--sm" onClick={onStyle}><Sparkles size={20} strokeWidth={1.5} aria-hidden="true" />스타일 변경</button>
+          </div>
+        )}
         <div className="pgf-actions">
           <button type="button" className="pgf-btn" data-fg-save onClick={onPrint}>인쇄하기</button>
           <button type="button" className="pgf-btn pgf-btn--ghost" onClick={onQr}>QR로 받기</button>

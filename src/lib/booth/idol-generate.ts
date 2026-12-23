@@ -60,11 +60,11 @@ export function readIdolTicket(ticket: unknown): { payload: string; pass: string
   return { payload, pass: payload.split('.')[1] ?? '' }
 }
 
-/** 표가 맞고 기한·횟수가 남았으면 1회 쓰고 표의 주인을 돌려준다 */
-export function spendIdolTicket(ticket: unknown): string {
+/** 표가 맞고 기한·횟수가 남았으면 1회 쓰고 표의 주인을 돌려준다 — maxUses 는 별내 설치 기기처럼 더 받아 줄 때만(FG_DEVICE_MAKES) */
+export function spendIdolTicket(ticket: unknown, maxUses = IDOL_TICKET_USES): string {
   const { payload, pass } = readIdolTicket(ticket)
   const used = uses.get(payload) ?? 0
-  if (used >= IDOL_TICKET_USES) throw new IdolError('이번 이용권으로 만들 수 있는 횟수를 다 썼어요.', 429)
+  if (used >= maxUses) throw new IdolError('이번 이용권으로 만들 수 있는 횟수를 다 썼어요.', 429)
   uses.set(payload, used + 1)
   if (uses.size > 2000) for (const key of [...uses.keys()].slice(0, 1000)) uses.delete(key)
   return pass

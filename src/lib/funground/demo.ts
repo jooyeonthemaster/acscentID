@@ -131,6 +131,13 @@ export function fungroundStartHref(plan: FungroundPlan, cleanKey?: string): stri
   return `/booth-demo/funground/start?${q.toString()}`
 }
 
+/**
+ * 별내 설치 기기(설치 기기 키 dv-…) 손님 한 명이 AI 그림을 만들 수 있는 횟수(2026-12-23 사용자 결정 「한도를 10회로」) — 성공 · 실패 모두 센다.
+ * 서버는 생성 표 하나로 이만큼 받아 주고(api/photobooth/program), 화면은 이만큼 쓰면 다시 만들기 · 스타일 변경 · 다시 찍기를 숨긴다.
+ * 데모 링크 · 일반 포토부스는 그대로 IDOL_TICKET_USES(2장). Seedream 1장 약 $0.018
+ */
+export const FG_DEVICE_MAKES = 10
+
 /** 펀그라운드 6종의 분석 · 만드는 화면 최소 시간(2026-12-08 사용자 지시) — AI 가 빨리 끝나도 일부러 이만큼은 보여 준다(너무 빠르면 제대로 했는지 미덥다) */
 export const FG_MIN_LOADING_MS = 10_000
 
