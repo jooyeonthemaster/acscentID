@@ -1,4 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
+import { deviceOfReferer } from '@/lib/demo-clean-server'
+import { markDeviceResult } from '@/lib/ops-monitor/results'
 import { createServiceRoleClient } from '@/lib/supabase/service'
 import { isDemoTicket } from '@/lib/booth/demo-server'
 import { readIdolTicket } from '@/lib/booth/idol-generate'
@@ -138,6 +140,10 @@ export async function POST(request: NextRequest) {
     }
 
     await removeExpired(serviceClient)
+
+    // 사무실 상황판 「결과물」 — 별내 설치 기기에서 올린 사진이면 표시만(2026-12-23)
+    const device = !group && body?.site === 'funground' ? deviceOfReferer(request) : null
+    if (device) after(() => markDeviceResult(device, 'photo', token).catch(() => {}))
 
     return NextResponse.json({ success: true, token, path: resultPhotoPagePath(token), ...(group ? { part } : {}) })
   } catch (error) {

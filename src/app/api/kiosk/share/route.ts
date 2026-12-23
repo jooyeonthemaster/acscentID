@@ -9,6 +9,8 @@ import {
 } from '@/lib/kiosk/share'
 import { putShareFile, putShareMeta } from '@/lib/kiosk/share-store'
 import { takeKioskUsage } from '@/lib/kiosk/usage-cap'
+import { deviceOfReferer } from '@/lib/demo-clean-server'
+import { markDeviceResult } from '@/lib/ops-monitor/results'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -74,6 +76,9 @@ export async function POST(request: NextRequest) {
     // 정리는 답을 보낸 뒤에(2026-12-18) — 전에는 기다렸다 답해서, 손님이 뜸한 뒤 첫 QR 은 지난 결과 40개를 하나씩 지우느라 30~40초가 걸려
     // 화면의 기다림 상한(40초, kx-share.ts)에 걸렸다(「QR을 만들지 못했어요」)
     after(() => removeExpired(client))
+    // 사무실 상황판 「결과물」 — 설치 기기(별내)에서 올린 것이면 어느 기기 것인지 표시만(2026-12-23)
+    const device = deviceOfReferer(request)
+    if (device) after(() => markDeviceResult(device, 'share', token).catch(() => {}))
     return NextResponse.json({ success: true, token, path: sharePagePath(token) }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('[kiosk-share] 오류:', error instanceof Error ? error.message : error)

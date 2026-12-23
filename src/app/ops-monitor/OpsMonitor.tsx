@@ -109,6 +109,7 @@ export function OpsMonitor() {
   queryRef.current = `?${logDay ? `day=${logDay}&` : ''}${logFull ? 'full=1' : ''}`
   const [toast, setToast] = useState('')
   const [zoom, setZoom] = useState<{ t: ThumbRef; name: string } | null>(null)
+  const [results, setResults] = useState<TargetDef | null>(null)
   const alarm = useAlarm()
   useWakeLock(phase === 'ready')
 
@@ -232,7 +233,7 @@ export function OpsMonitor() {
               <div className="om-cards">
                 {data.targets.filter((t) => t.group === g).map((t) => {
                   const v = views.find((x) => x.id === t.id)
-                  return <Card key={t.id} def={t} view={v} now={now} acked={acked} onZoom={(th) => setZoom({ t: th, name: `${t.group} ${t.label}` })} />
+                  return <Card key={t.id} def={t} view={v} now={now} acked={acked} onZoom={(th) => setZoom({ t: th, name: `${t.group} ${t.label}` })} onResults={t.type === 'signage' ? undefined : () => setResults(t)} />
                 })}
               </div>
             </div>
@@ -255,6 +256,7 @@ export function OpsMonitor() {
           </figure>
         </div>
       )}
+      {results && <ResultsDialog def={results} onClose={() => setResults(null)} />}
       {toast && <p className="om-toast" role="status">{toast}</p>}
     </div>
   )
@@ -313,10 +315,12 @@ function Thumbs({ def, view, now, onZoom }: { def: TargetDef; view: TargetView |
   )
 }
 
-function Card({ def, view, now, acked, onZoom }: { def: TargetDef; view: TargetView | undefined; now: number; acked: Record<string, number>; onZoom: (t: ThumbRef) => void }) {
+function Card({ def, view, now, acked, onZoom, onResults }: { def: TargetDef; view: TargetView | undefined; now: number; acked: Record<string, number>; onZoom: (t: ThumbRef) => void; onResults?: () => void }) {
   const health: Health = view?.health ?? 'unknown'
+  // 카드를 누르면 이 기기 결과물(미리보기 · 내려받기) — 안의 썸네일 · 링크 · 단추는 제 할 일만(2026-12-23)
+  const open = onResults ? (e: React.MouseEvent) => { if (!(e.target as HTMLElement).closest('button, a, summary, input, select')) onResults() } : undefined
   return (
-    <article className={`om-card om-card--${health}`}>
+    <article className={`om-card om-card--${health}${onResults ? ' om-card--click' : ''}`} onClick={open}>
       <header>
         <span className="om-dot" />
         <div className="om-card-name">
@@ -351,6 +355,7 @@ function Card({ def, view, now, acked, onZoom }: { def: TargetDef; view: TargetV
       <footer>
         <span>{view?.lastSeen ? `마지막 신호 ${ago(view.lastSeen, now)}` : '신호 기록 없음'}</span>
         <span>알림 {view?.hours ?? '—'}</span>
+        {onResults && <button type="button" className="om-card-results" onClick={onResults}>결과물 보기</button>}
         <a href={def.link} target="_blank" rel="noreferrer">{def.linkLabel} ↗</a>
       </footer>
     </article>
@@ -548,6 +553,161 @@ function Settings({ data, onClose, onSaved, onLogout }: { data: Data; onClose: (
           <button type="button" className="om-btn om-btn--primary" onClick={save} disabled={Boolean(busy)}>{busy === 'save' ? '저장 중…' : '저장'}</button>
         </footer>
       </div>
+    </div>
+  )
+}
+
+// ───────────── 결과물(기기 카드를 누르면) — 날짜별 미리보기 · 하나씩 / 모두(zip) 내려받기(2026-12-23 사용자)
+
+interface ResultFile { label: string; url: string; name: string }
+interface ResultItem { id: string; at: number; title: string; page: string | null; files: ResultFile[] }
+interface ResultsBody { days: { day: string; count: number }[]; day: string | null; items: ResultItem[]; note: string }
+
+/** 다른 주소(저장소 서명 주소)여도 이름을 붙여 내려받게 — 받아서 blob 으로 */
+async function saveFile(url: string, name: string) {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(String(res.status))
+  const href = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = href; a.download = name
+  document.body.appendChild(a); a.click(); a.remove()
+  window.setTimeout(() => URL.revokeObjectURL(href), 10_000)
+}
+
+function ResultsDialog({ def, onClose }: { def: TargetDef; onClose: () => void }) {
+  const [day, setDay] = useState<string | null>(null)
+  const [data, setData] = useState<ResultsBody | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [view, setView] = useState<{ item: number; file: number } | null>(null)
+  const [zip, setZip] = useState<string | null>(null)
+  const title = def.type === 'jimff' ? 'JIMFFLEX 포토부스 결과물' : `${def.label} 결과물`
+
+  useEffect(() => {
+    let gone = false
+    const run = async () => {
+      setBusy(true)
+      const res = await fetch(`/api/ops-monitor/results?target=${encodeURIComponent(def.id)}${day ? `&day=${day}` : ''}`, { cache: 'no-store' }).catch(() => null)
+      if (gone) return
+      setBusy(false)
+      const json = res ? await res.json().catch(() => null) : null
+      if (!res?.ok || !json) { setError((json as { error?: string } | null)?.error ?? '결과를 불러오지 못했어요.'); return }
+      setError(''); setData(json as ResultsBody)
+    }
+    void run()
+    return () => { gone = true }
+  }, [def.id, day])
+
+  // 큰 그림 — 화살표로 넘기기, Esc 닫기
+  const flat = useMemo(() => (data?.items ?? []).flatMap((it, i) => it.files.map((_, j) => ({ item: i, file: j }))), [data])
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { if (view) setView(null); else onClose() }
+      if (!view || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return
+      const at = flat.findIndex((x) => x.item === view.item && x.file === view.file)
+      const next = flat[at + (e.key === 'ArrowRight' ? 1 : -1)]
+      if (next) setView(next)
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [view, flat, onClose])
+
+  const saveAll = async () => {
+    if (!data?.items.length || zip) return
+    const files = data.items.flatMap((it) => it.files)
+    try {
+      const { default: JSZip } = await import('jszip')
+      const z = new JSZip()
+      let done = 0
+      setZip(`0 / ${files.length}`)
+      // 여섯 개씩 나란히 받기
+      for (let i = 0; i < files.length; i += 6) {
+        await Promise.all(files.slice(i, i + 6).map(async (f) => {
+          const res = await fetch(f.url).catch(() => null)
+          if (res?.ok) z.file(f.name, await res.blob())
+          setZip(`${++done} / ${files.length}`)
+        }))
+      }
+      setZip('묶는 중…')
+      const blob = await z.generateAsync({ type: 'blob' })
+      const href = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = href; a.download = `${def.type === 'jimff' ? 'jimfflex' : def.id}-${data.day ?? 'results'}.zip`
+      document.body.appendChild(a); a.click(); a.remove()
+      window.setTimeout(() => URL.revokeObjectURL(href), 30_000)
+    } catch { setError('모두 받기에 실패했어요. 다시 눌러 주세요.') }
+    setZip(null)
+  }
+
+  const cur = view && data ? data.items[view.item] : null
+  const curFile = cur && view ? cur.files[view.file] : null
+  const total = data?.items.reduce((s, it) => s + it.files.length, 0) ?? 0
+  return (
+    <div className="om-res" role="dialog" aria-label={title}>
+      <header className="om-res-head">
+        <div>
+          <h2>{title}</h2>
+          {data && <p className="om-soft">{data.note}</p>}
+        </div>
+        <div className="om-res-actions">
+          <button type="button" className="om-btn om-btn--primary" disabled={!total || Boolean(zip)} onClick={() => void saveAll()}>
+            {zip ? `받는 중 ${zip}` : `이 날 모두 받기(zip · ${total}개)`}
+          </button>
+          <button type="button" className="om-btn" onClick={onClose}>닫기</button>
+        </div>
+      </header>
+      {data && data.days.length > 0 && (
+        <div className="om-res-days" role="tablist" aria-label="날짜">
+          {data.days.map((d) => (
+            <button key={d.day} type="button" role="tab" aria-selected={d.day === data.day} onClick={() => setDay(d.day)}>
+              {dayLabel(Date.parse(`${d.day}T03:00:00Z`))} <small>{d.count}{def.type === 'jimff' ? '팀' : '건'}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      {error && <p className="om-error" role="alert">{error}</p>}
+      <div className="om-res-body" style={busy ? { opacity: 0.5 } : undefined}>
+        {!data ? <p className="om-soft">불러오는 중…</p> : !data.items.length ? <p className="om-soft">아직 볼 결과물이 없어요.</p> : (
+          <ul className="om-res-grid">
+            {data.items.map((it, i) => (
+              <li key={it.id} className="om-res-item">
+                <button type="button" className="om-res-main" onClick={() => setView({ item: i, file: 0 })} aria-label={`${hm(it.at)} ${it.title} 크게 보기`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- 서명 주소 그림 */}
+                  {it.files[0] ? <img src={it.files[0].url} alt="" loading="lazy" decoding="async" /> : <span>그림 없음</span>}
+                </button>
+                {it.files.length > 1 && (
+                  <div className="om-res-subs">
+                    {it.files.slice(1).map((f, j) => (
+                      <button key={f.name} type="button" onClick={() => setView({ item: i, file: j + 1 })} title={f.label}>
+                        {/* eslint-disable-next-line @next/next/no-img-element -- 서명 주소 그림 */}
+                        <img src={f.url} alt={f.label} loading="lazy" decoding="async" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <p><b>{hm(it.at)}</b> · {it.title}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {cur && curFile && (
+        <div className="om-res-view" onClick={() => setView(null)}>
+          <figure onClick={(e) => e.stopPropagation()}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 서명 주소 그림 */}
+            <img src={curFile.url} alt={curFile.label} />
+            <figcaption>
+              <span>{hm(cur.at)} · {cur.title} · {curFile.label} <small>({flat.findIndex((x) => x.item === view!.item && x.file === view!.file) + 1} / {flat.length}, ← → 로 넘기기)</small></span>
+              <span className="om-res-actions">
+                <button type="button" className="om-btn" onClick={() => void saveFile(curFile.url, curFile.name).catch(() => setError('내려받지 못했어요.'))}>내려받기</button>
+                {cur.files.length > 1 && <button type="button" className="om-btn" onClick={() => void (async () => { for (const f of cur.files) await saveFile(f.url, f.name).catch(() => {}) })()}>이 팀 모두({cur.files.length})</button>}
+                {cur.page && <a className="om-btn" href={cur.page} target="_blank" rel="noreferrer">손님 화면 ↗</a>}
+                <button type="button" className="om-btn" onClick={() => setView(null)}>닫기</button>
+              </span>
+            </figcaption>
+          </figure>
+        </div>
+      )}
     </div>
   )
 }
