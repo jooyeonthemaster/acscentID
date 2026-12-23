@@ -398,12 +398,21 @@ async function judgeFunground(t: Tracker, monitorOn: boolean): Promise<Pick<Targ
   if (!status) return { health: 'unknown', summary: '아직 신호를 받은 적이 없어요', lastSeen: null, live, hours: hoursLabel(hours) }
   // 앱이 꺼졌다(닫히며 보낸 마지막 신호 뒤 1분 넘게 조용 — 다시 불러오기면 몇 초 안에 새 신호가 덮는다). 기록엔 한 번만
   const closed = status.closing && silent > 90_000 ? status.closing : null
-  if (closed && mem.closedLogged !== closed.at) { t.log('event', 'off', '앱 꺼짐', `${hm(closed.at)} · ${closed.reason}`, { at: status.receivedAt }); mem.closedLogged = closed.at }
-  if (closed) { t.detail('앱 꺼짐', `${hm(closed.at)} · ${closed.reason}`, 'warn'); warn = true }
-  else if (silent > 3 * 60_000 && !open.offline) { t.detail('신호', `${Math.floor(silent / 60_000)}분째 없음`, 'warn'); warn = true }
+  // 관리자가 스스로 끈 것(관리자 창 「앱 종료」) — 연결 끊김이 아니라 「앱 종료됨」. 예전 화면(닫힘 신호 없음)은 관리자 창이 열린 채 3분 넘게 끊겼으면 그렇게 본다
+  const quit = closed?.admin ? { at: closed.at, why: '관리자 창에서 앱 종료' }
+    : !status.closing && status.screen === 'admin' && silent > 3 * 60_000 ? { at: status.receivedAt, why: '관리자 창이 열린 채 끊김 — 관리자 창에서 끈 것으로 보여요' } : null
+  if (quit) {
+    if (mem.closedLogged !== quit.at) { t.log('info', 'off', '앱 종료됨', `${hm(quit.at)} · ${quit.why}`, { at: status.receivedAt }); mem.closedLogged = quit.at }
+    t.detail('앱 종료됨', `${hm(quit.at)} · ${quit.why}`)
+    // 꺼짐 알림이 이미 열려 있었어도(예전 화면) 카드에선 문제로 보이지 않게 — 기억(mem.open)은 그대로 둬야 다음 확인 때 다시 적지 않는다
+    if (open.offline) problems.splice(problems.indexOf(open.offline), 1)
+  } else if (closed) {
+    if (mem.closedLogged !== closed.at) { t.log('event', 'off', '앱 꺼짐', `${hm(closed.at)} · ${closed.reason}`, { at: status.receivedAt }); mem.closedLogged = closed.at }
+    t.detail('앱 꺼짐', `${hm(closed.at)} · ${closed.reason}`, 'warn'); warn = true
+  } else if (silent > 3 * 60_000 && !open.offline) { t.detail('신호', `${Math.floor(silent / 60_000)}분째 없음`, 'warn'); warn = true }
   const today = stats.days[KST_DAY(now)] ?? {}
   const sum = (k: 'start' | 'print') => Object.values(today).reduce((s, c) => s + (c[k] ?? 0), 0)
-  t.detail('지금', status.screen === 'start' ? '손님 기다림(시작 화면)' : status.screen === 'admin' ? '관리자 창' : `${status.screen.toUpperCase()} 체험 중`)
+  t.detail('지금', quit ? '앱 종료됨' : status.screen === 'start' ? '손님 기다림(시작 화면)' : status.screen === 'admin' ? '관리자 창' : `${status.screen.toUpperCase()} 체험 중`)
   t.detail('오늘', `손님 ${sum('start')}명 · 인쇄 ${sum('print')}장`)
   t.detail('마지막 손님', lastGuestLine(status.lastGuestAt && KST_DAY(status.lastGuestAt) === KST_DAY(now) ? status.lastGuestAt : null, now))
   if (status.camera) t.detail('카메라', status.camera.connected ? status.camera.model ?? '연결됨' : '안 잡힘', status.camera.connected ? 'ok' : 'bad')
@@ -414,8 +423,8 @@ async function judgeFunground(t: Tracker, monitorOn: boolean): Promise<Pick<Targ
   const nets = events.filter((e) => e.kind === 'network' && KST_DAY(e.at) === KST_DAY(now))
   if (nets.length) { t.detail('오늘 인터넷 끊김', `${nets.length}번 · 마지막 ${nets[nets.length - 1].detail.split(' 끊김')[0]}`, 'warn') }
   t.detail('앱', status.app ?? '앱 밖')
-  const health: Health = (open.offline || closed) && !live ? 'off' : problems.length ? (live ? 'bad' : 'warn') : warn ? 'warn' : 'ok'
-  const summary = problems.length ? problems[0].title : closed ? `앱 꺼짐 · ${hm(closed.at)}` : warn && silent > 3 * 60_000 ? `${Math.floor(silent / 60_000)}분째 신호 없음` : `${status.screen === 'start' ? '손님 기다림' : `${status.screen.toUpperCase()} 체험 중`} · 오늘 ${sum('start')}명`
+  const health: Health = quit && !problems.length ? 'quit' : (open.offline || closed) && !live ? 'off' : problems.length ? (live ? 'bad' : 'warn') : warn ? 'warn' : 'ok'
+  const summary = quit && !problems.length ? `앱 종료됨 · ${hm(quit.at)}` : problems.length ? problems[0].title : closed ? `앱 꺼짐 · ${hm(closed.at)}` : warn && silent > 3 * 60_000 ? `${Math.floor(silent / 60_000)}분째 신호 없음` : `${status.screen === 'start' ? '손님 기다림' : `${status.screen.toUpperCase()} 체험 중`} · 오늘 ${sum('start')}명`
   // 별내 문제는 Tracker 의 열린 문제가 아니다 — 보여 주기용으로 따로 돌려준다
   t.external = problems
   return { health, summary, lastSeen, live, hours: hoursLabel(hours) }

@@ -86,6 +86,7 @@
 .om-card--bad { --tone: var(--om-bad); background: color-mix(in srgb, var(--om-bad) 12%, var(--om-panel)); border-color: color-mix(in srgb, var(--om-bad) 55%, transparent); border-left-color: var(--om-bad); }
 .om-card--off { --tone: var(--om-off); opacity: .78; }
 .om-card--paused { --tone: var(--om-paused); opacity: .6; }
+.om-card--quit { --tone: var(--om-off); opacity: .78; }
 .om-card > header { display: flex; align-items: center; gap: 10px; }
 .om-card > header .om-dot { color: var(--tone); width: 14px; height: 14px; }
 .om-card--bad > header .om-dot { animation: om-blink 1s steps(2, start) infinite; }
@@ -99,6 +100,7 @@
 .om-chip--off { background: var(--om-off); color: #fff; }
 .om-chip--unknown { background: var(--om-unknown); }
 .om-chip--paused { background: var(--om-paused); color: #fff; }
+.om-chip--quit { background: var(--om-off); color: #fff; }
 /* 기기 화면 그림(썸네일) — 높이는 화면 높이에 맞춰(1080 에서 약 170px), 세로 화면(터치 · 사이니지)은 가운데에 맞춰 넣는다 */
 .om-thumbs { --om-thumb-h: clamp(110px, 16vh, 240px); display: grid; gap: 6px; }
 .om-thumbs--two { grid-template-columns: 1fr 1fr; }

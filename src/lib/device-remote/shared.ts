@@ -59,7 +59,7 @@ export interface DeviceStatus {
   settings?: FgDeviceSettings | null
   /** 화면이 닫히며 보낸 마지막 신호(2026-12-23) — 관리자 창 「앱 종료」면 그 말, 아니면 화면 닫힘(앱 종료 · 윈도우 끄기 · 다시 불러오기).
    *  다시 불러오기면 몇 초 뒤 새 화면의 신호가 덮어 없어진다 — 1분 넘게 남아 있으면 진짜로 꺼진 것 */
-  closing?: { at: number; reason: string } | null
+  closing?: { at: number; reason: string; /** 관리자 창 「앱 종료」로 스스로 끔(2026-12-23) — 상황판 「앱 종료됨」, 꺼짐 알림 안 보냄 */ admin?: boolean } | null
 }
 export interface StoredStatus extends DeviceStatus { receivedAt: number }
 

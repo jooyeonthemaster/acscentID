@@ -35,9 +35,9 @@ export const MONITOR_TARGETS: TargetDef[] = [
 ]
 export const targetDef = (id: string) => MONITOR_TARGETS.find((t) => t.id === id) ?? null
 
-/** ok 정상 · warn 살펴볼 것(알림 없음) · bad 문제 · off 영업 시간 밖이라 꺼져 있음 · unknown 아직 모름 · paused 감시 끔 */
-export type Health = 'ok' | 'warn' | 'bad' | 'off' | 'unknown' | 'paused'
-export const HEALTH_LABEL: Record<Health, string> = { ok: '정상', warn: '확인 필요', bad: '문제', off: '영업 시간 밖', unknown: '신호 기다림', paused: '감시 끔' }
+/** ok 정상 · warn 살펴볼 것(알림 없음) · bad 문제 · off 영업 시간 밖이라 꺼져 있음 · unknown 아직 모름 · paused 감시 끔 · quit 관리자가 스스로 앱을 끔(문제 아님) */
+export type Health = 'ok' | 'warn' | 'bad' | 'off' | 'unknown' | 'paused' | 'quit'
+export const HEALTH_LABEL: Record<Health, string> = { ok: '정상', warn: '확인 필요', bad: '문제', off: '영업 시간 밖', unknown: '신호 기다림', paused: '감시 끔', quit: '앱 종료됨' }
 
 /** ERP(노션)가 받는 종류 — screen 은 화면 · 송출(ERP 2026-12-23 더함) */
 export type MonitorKind = 'offline' | 'camera' | 'printer' | 'print-fail' | 'api-fail' | 'screen' | 'test'

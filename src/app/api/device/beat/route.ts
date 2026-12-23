@@ -51,7 +51,7 @@ function cleanStatus(raw: unknown): DeviceStatus | null {
     applied,
     screenSize: str(s.screenSize, 20) || undefined,
     settings: s.settings && typeof s.settings === 'object' ? cleanFgSettings(s.settings) : null,
-    closing: closing && num(closing.at) ? { at: num(closing.at)!, reason: str(closing.reason, 80) || '화면 닫힘' } : null,
+    closing: closing && num(closing.at) ? { at: num(closing.at)!, reason: str(closing.reason, 80) || '화면 닫힘', ...(closing.admin === true ? { admin: true } : {}) } : null,
   }
 }
 

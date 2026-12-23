@@ -227,3 +227,16 @@ test('별내 — 꺼졌다 켜지면 「앱 꺼져 있었음」, 다시 불러�
   // 같은 화면(켜짐 기록이 늦게 간 것)
   assert.equal(offSpanEvent(prev, { ...base, bootAt: 1, at: 4000 }, morning), null)
 })
+
+// 관리자가 스스로 끈 것은 「앱 종료됨」 — 꺼짐 알림을 보내지 않는다
+test('별내 — 관리자 창 「앱 종료」는 꺼짐 알림 없음', async () => {
+  const { judgeOffline } = await import('@/lib/device-remote/alerts')
+  const base = { at: 0, bootAt: 1, app: '1.2.8', web: null, inApp: true, screen: 'admin', notice: { active: false, kind: '', title: '', resumeAt: null }, hidden: [], camera: null, printer: null, printerState: null, printerDetail: null, fakeGuest: false, lastGuestAt: null, lastPrintAt: null, applied: {} }
+  const settings = { ...DEFAULT_ALERTS, enabled: true, offlineMin: 15 }
+  const st = () => ({ open: {}, sent: {} }) as Parameters<typeof judgeOffline>[0]['state']
+  const quitStatus = { ...base, receivedAt: DAY - 30 * MIN, closing: { at: DAY - 30 * MIN, reason: '관리자 창에서 앱 종료', admin: true } }
+  assert.equal(judgeOffline({ device: 'funground-byeollae', status: quitStatus, settings, state: st(), now: DAY }), null)
+  // 화면만 닫힌 것(관리자 창 아님)은 그대로 알린다
+  const shut = { ...quitStatus, closing: { at: DAY - 30 * MIN, reason: '화면 닫힘' } }
+  assert.ok(judgeOffline({ device: 'funground-byeollae', status: shut, settings, state: st(), now: DAY }))
+})

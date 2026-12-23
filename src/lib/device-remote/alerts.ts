@@ -139,6 +139,8 @@ export function offSpanEvent(prev: StoredStatus | null, status: DeviceStatus, no
 export function judgeOffline(input: { device: string; status: StoredStatus | null; settings: AlertSettings; state: AlertState; now: number }): DeviceAlert | null {
   const { device, status, settings, state, now } = input
   if (!status || state.open.offline || !settings.enabled || !withinHours(settings, now)) return null
+  // 관리자 창에서 스스로 끈 것은 문제가 아니다 — 꺼짐 알림을 보내지 않는다(상황판엔 「앱 종료됨」, 2026-12-23)
+  if (status.closing?.admin) return null
   const silent = now - status.receivedAt
   if (silent < settings.offlineMin * 60_000) return null
   state.open.offline = now

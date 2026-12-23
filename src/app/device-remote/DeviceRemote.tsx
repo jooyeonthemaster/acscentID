@@ -134,7 +134,7 @@ function Header({ data, loadedAt, onRefresh, onLogout }: { data: RemoteData; loa
       </div>
       <div className="drm-state" data-on={online || undefined}>
         {online ? <Wifi size={18} aria-hidden="true" /> : <WifiOff size={18} aria-hidden="true" />}
-        <b>{!s ? '아직 신호 없음' : online ? '켜짐' : s.closing ? '꺼짐 · 앱 종료' : '꺼짐 · 신호 끊김'}</b>
+        <b>{!s ? '아직 신호 없음' : online ? '켜짐' : s.closing?.admin ? '앱 종료됨 · 관리자 창에서 끔' : s.closing ? '꺼짐 · 앱 닫힘' : '꺼짐 · 신호 끊김'}</b>
         <span>{s ? `마지막 신호 ${ago(s.receivedAt, data.now)}` : '새 화면이 기기에 들어가면 1분마다 와요'}</span>
       </div>
       <div className="drm-head-btns">

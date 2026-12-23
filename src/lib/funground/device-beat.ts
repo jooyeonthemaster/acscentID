@@ -56,7 +56,7 @@ function writeActsSent(at: number) {
 }
 
 /** 화면이 닫힐 때 마지막 신호(2026-12-23 「앱 종료가 되었으면 그것도 기록에」) — 켜진 신호가 맡는다 */
-let closingHook: ((reason: string, wait: boolean) => Promise<void>) | null = null
+let closingHook: ((reason: string, admin: boolean) => Promise<void>) | null = null
 /** 관리자 창 「앱 종료」 — 끄기 전에 「앱 종료」를 서버에 먼저 알린다(최대 3초, 인터넷이 끊겼으면 그냥 끈다) */
 export async function fgBeforeQuit(reason = '관리자 창에서 앱 종료'): Promise<void> {
   if (!closingHook) return
@@ -87,10 +87,11 @@ export function startFgBeat(opts: FgBeatOptions): () => void {
 
   /** 닫히며 보내는 신호 — 지난 상태에 closing 만 붙인다(문제 기록 · 기기 일은 다음에 켜졌을 때 보낸다: 두 번 들어가지 않게).
    *  다시 불러오기면 몇 초 뒤 새 화면의 신호가 덮는다. wait = 관리자 창 종료(기다려 보냄), 아니면 화면이 닫히는 중이라 sendBeacon */
-  async function sendClosing(reason: string, wait: boolean) {
+  async function sendClosing(reason: string, admin: boolean) {
+    const wait = admin
     if (!lastStatus || Date.now() - closedSent < 10_000) return
     closedSent = Date.now()
-    const body = JSON.stringify({ key: opts.deviceKey, status: { ...lastStatus, at: Date.now(), closing: { at: Date.now(), reason } } })
+    const body = JSON.stringify({ key: opts.deviceKey, status: { ...lastStatus, at: Date.now(), closing: { at: Date.now(), reason, ...(admin ? { admin: true } : {}) } } })
     if (!wait && navigator.sendBeacon?.('/api/device/beat', new Blob([body], { type: 'application/json' }))) return
     await fetch('/api/device/beat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true, signal: AbortSignal.timeout(3000), cache: 'no-store' })
   }
