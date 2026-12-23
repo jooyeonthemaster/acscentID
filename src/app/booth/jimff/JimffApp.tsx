@@ -243,7 +243,8 @@ async function requestDress(shots: HTMLCanvasElement[], season: JimffSeason, mod
  * AI 시상식(운영계획(안) 07) — 컷마다 시즌 시상식 의상을 입히고 수상 부문 · 심사평을 받는다.
  * 컷마다 원본 얼굴을 다시 덮고 같은 사람인지 확인한다(jimff-face.ts). 얼굴이 다르면 그 컷만 한 번 더 만들고, 그래도 다르면 찍은 사진 그대로 —
  * 원본과 다른 얼굴은 인화하지 않는다(2026-12-13 사용자 지시).
- * 못 만든 컷은 평상복 원본, 수상은 미리 쓴 문장 — 손님은 어떤 경우에도 인화본을 받는다.
+ * 못 만든 컷은 합성된 다른 컷 하나로 채운다(2026-12-23 사용자 「실패한 컷에 원본 말고 합성된 것 중 아무거나」) — 한 컷도 못 만들었을 때만 평상복 원본.
+ * 수상은 미리 쓴 문장 — 손님은 어떤 경우에도 인화본을 받는다.
  */
 /** 레드카펫 — AI 의상을 몇 컷 못 입혔나를 손님 말로. 다 입혔으면 null */
 function missNote(made: number, total: number): string | null {
@@ -272,7 +273,7 @@ function reportAi(note: string, made: number, cuts: number) {
 }
 
 /** gate.sent: AI 요청을 보냈다(사주 · 관상 결과지를 그 뒤 바로 시작) · gate.readsAfter: 검사용 잘게 찾기는 이것(결과지) 뒤에 — 결과지가 먼저 나와 데스크 QR 이 빨리 뜨게(2026-12-23) */
-async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model: JimffAiModel, demo: boolean, want = 0, gate: { sent?: () => void; readsAfter?: Promise<unknown> } = {}): Promise<{ pics: HTMLCanvasElement[]; award: Award; made: number; error: string | null; t?: DressTimes }> {
+async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model: JimffAiModel, demo: boolean, want = 0, gate: { sent?: () => void; readsAfter?: Promise<unknown> } = {}): Promise<{ pics: HTMLCanvasElement[]; award: Award; made: number; real: number; error: string | null; t?: DressTimes }> {
   const band = SEASONS[season].band
   try {
     // 찍은 얼굴은 AI 를 기다리는 동안 읽어 둔다
@@ -315,7 +316,8 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
     }
     tm.ai = performance.now() - aiFrom
     const pics = [...shots]
-    const notes: string[] = []
+    /** 컷마다 마지막 실패 이유(다시 만들기에서 통과하면 지운다) */
+    const notes = new Map<number, string>()
     /** 받은 그림을 확인해 채우고, 다시 만들 컷 번호를 돌려준다 */
     const take = async (images: (string | null)[] | undefined, order: number[]): Promise<number[]> => {
       const again: number[] = []
@@ -330,8 +332,8 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
         tm.check += performance.now() - c0
         if (kept.fast) tm.fast++
         console.log(`[jimff-face] ${i + 1}컷`, kept.ok ? '통과' : kept.why, kept.faces.map((f) => `${f.before.toFixed(2)}→${f.after.toFixed(2)}`).join(' '))
-        if (kept.ok) pics[i] = kept.image
-        else { notes.push(`${i + 1}컷 ${kept.why}`); if (kept.again) again.push(i) }
+        if (kept.ok) { pics[i] = kept.image; notes.delete(i) }
+        else { notes.set(i, `${i + 1}컷 ${kept.why}`); if (kept.again) again.push(i) }
       }
       return again
     }
@@ -341,11 +343,21 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
       tm.again = again.length
       try { await take((await requestDress(again.map((i) => shots[i]), season, 'mid', demo, again.map((i) => closeUps[i] ?? null), left)).images, again) } catch (cause) { console.warn('[jimff] 다시 만들기 실패:', cause) }
     } else if (again.length) console.warn(`[jimff] 다시 만들 시간이 모자라 원본으로(${Math.round(left / 1000)}초 남음)`)
-    const made = pics.filter((p, i) => p !== shots[i]).length
+    // 못 만든 컷은 원본 대신 합성된 컷 하나로 — 합성된 컷이 여럿이면 돌아가며(같은 컷만 겹치지 않게), 시작은 아무거나
+    const okAt = shots.flatMap((s, i) => (pics[i] !== s ? [i] : []))
+    const missAt = shots.flatMap((s, i) => (pics[i] === s ? [i] : []))
+    const real = okAt.length
+    if (real && missAt.length) {
+      const from = Math.floor(Math.random() * real)
+      missAt.forEach((i, k) => { pics[i] = pics[okAt[(from + k) % real]] })
+    }
+    const made = real ? shots.length : 0
     const award = data.award?.title ? { title: data.award.title, review: data.award.review, band, ai: data.awardAi === true } : { ...fallbackAward(), band, ai: false }
-    return { pics, award, made, error: made < shots.length ? `${shots.length - made}컷은 원본 사진으로 넣었어요${notes.length ? ` (${notes.join(', ')})` : ''}.` : null, t: tm }
+    const why = notes.size ? ` (${[...notes.values()].join(', ')})` : ''
+    const error = !missAt.length ? null : real ? `${missAt.length}컷은 합성된 다른 컷으로 채웠어요${why}.` : `${missAt.length}컷은 원본 사진으로 넣었어요${why}.`
+    return { pics, award, made, real, error, t: tm }
   } catch (cause) {
-    return { pics: shots, award: { ...fallbackAward(), band, ai: false }, made: 0, error: cause instanceof Error ? cause.message : 'AI 요청 실패' }
+    return { pics: shots, award: { ...fallbackAward(), band, ai: false }, made: 0, real: 0, error: cause instanceof Error ? cause.message : 'AI 요청 실패' }
   }
 }
 
@@ -836,8 +848,8 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
       await loadJimffFonts()
       if (shown()) setDraft({ src: renderJimffPrint({ frame, shots, at, pair: true }).toDataURL('image/jpeg', 0.8), season })
       const dressed = await dressShots(shots, season, run.aiModel, demo, want, { sent: aiSent, readsAfter: sheets })
-      pics = dressed.pics; award = dressed.award; aiNote = dressed.error; dressT = dressed.t ?? null; dressMade = dressed.made; dressEnd = performance.now() - t0
-      if (aiNote) { console.warn('[jimff] AI 시상식:', aiNote); if (!demo) reportAi(aiNote, dressed.made, shots.length) }
+      pics = dressed.pics; award = dressed.award; aiNote = dressed.error; dressT = dressed.t ?? null; dressMade = dressed.real; dressEnd = performance.now() - t0
+      if (aiNote) { console.warn('[jimff] AI 시상식:', aiNote); if (!demo) reportAi(aiNote, dressed.real, shots.length) }
       if (shown()) setAiMiss(missNote(dressed.made, shots.length))
     }
     // 결과 연출 — 만든 컷들이 갤러리처럼 지나간다(AI 를 껐어도 찍은 컷으로). 결과 화면의 남은 시간은 연출이 끝난 뒤부터

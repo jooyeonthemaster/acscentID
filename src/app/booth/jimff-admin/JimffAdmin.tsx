@@ -29,6 +29,7 @@ interface Stats {
   recent: {
     at: number; people: number; saju: number; face: number; thumb: string | null; page: string
     /** 촬영 끝 → 최종 인화본(ms, 부스 기록) — 2026-12-23 이전 팀 · 데모는 없다 */
+    /** made = AI 가 실제로 입힌 컷(나머지는 합성된 다른 컷으로 채움 · 하나도 없으면 원본) */
     time: { total: number; qr: number | null; ai: number | null; check: number | null; made: number; cuts: number } | null
   }[]
   ai: { usage: number | null; daily: number | null; weekly: number | null; monthly: number | null; limit: number | null; remaining: number | null } | null
@@ -412,7 +413,7 @@ function Results({ onOut }: { onOut: () => void }) {
               {r.time && (
                 <span className="ja-shot-time" data-slow={r.time.total > 90_000 ? '' : undefined}>
                   사진까지 {formatSeconds(r.time.total)}{r.time.qr ? ` · QR ${formatSeconds(r.time.qr)}` : ''}
-                  {r.time.cuts > r.time.made ? <em> · 원본 {r.time.cuts - r.time.made}컷</em> : null}
+                  {r.time.cuts > r.time.made ? <em> · {r.time.made ? `합성 실패 ${r.time.cuts - r.time.made}컷(다른 컷으로 채움)` : `합성 실패 · 원본 ${r.time.cuts}컷`}</em> : null}
                 </span>
               )}
             </a>
