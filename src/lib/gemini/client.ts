@@ -8,6 +8,14 @@ const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 export const OPENROUTER_TEXT_MODEL = 'google/gemini-3-flash-preview';
 export const OPENROUTER_IMAGE_MODEL = 'google/gemini-3-pro-image-preview';
 
+/**
+ * 오픈라우터 계정 잔액 · 진행 중 예산 부족(402) — 자동 충전 · 다른 요청이 끝나면 몇 초 뒤 풀린다(2026-12-23 별내 NEXT! 다섯 요청이 한꺼번에
+ * `in_flight_budget_exhausted`, 13:04 에는 「at least $1.00 in balance」). 바로 다시 보내면 같은 이유로 또 거절되니 잠깐 기다렸다가 다시 보낸다
+ */
+export function isOpenRouterBudgetError(message: string): boolean {
+  return /in_flight_budget|exceed your available credits|Insufficient credits|at least \$1\.00 in balance|(?:HTTP|API error) 402\b/i.test(message);
+}
+
 interface TextPart { text: string }
 interface InlineDataPart { inlineData: { mimeType?: string; data: string } }
 type GeminiPart = string | TextPart | InlineDataPart;

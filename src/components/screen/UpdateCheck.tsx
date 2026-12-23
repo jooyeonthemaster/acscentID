@@ -6,7 +6,7 @@
 // 팝업 모양은 앱 종료 확인(QuitConfirm)과 같다 — 관리자 창보다 위에 body 로 띄운다.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { CheckCircle2, RefreshCw } from 'lucide-react'
 import { BOOTH_SETUP_PATH, canApplyUpdate, checkForUpdate, hasUpdate, needsReinstall, type UpdateCheck as Check } from '@/lib/device-update'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { AdminPopup } from './AdminPopup'
@@ -19,6 +19,28 @@ type State =
 
 /** 앱이 새로 켜지거나 화면이 새로 열리면 이 화면은 사라진다 — 이만큼 지나도 그대로면 실패로 본다 */
 const UPDATE_TIMEOUT_MS = 120_000
+
+/**
+ * 업데이트로 화면이 새로 열렸음을 새 화면에 알린다(2026-12-23 별내: 「최신 버전 확인을 누르면 관리자 창이 꺼진다」 — 새 화면이 있어
+ * 바로 다시 불러온 것이었는데, 새 화면에는 아무 말이 없어 꺼진 것처럼 보였다). 앱이 다시 켜져도 남게 localStorage, 5분 안에만 쓴다
+ */
+const DONE_KEY = 'acscent-update-done-v1'
+const DONE_FRESH_MS = 5 * 60_000
+function markUpdating(found: Check) {
+  try { window.localStorage.setItem(DONE_KEY, JSON.stringify({ at: Date.now(), app: found.app?.newer && found.app.canInstall ? found.app.latest : null })) } catch { /* 못 남겨도 업데이트는 한다 */ }
+}
+function clearUpdating() {
+  try { window.localStorage.removeItem(DONE_KEY) } catch { /* 없음 */ }
+}
+function takeUpdateDone(): { app: string | null } | null {
+  try {
+    const raw = window.localStorage.getItem(DONE_KEY)
+    if (!raw) return null
+    window.localStorage.removeItem(DONE_KEY)
+    const v = JSON.parse(raw) as { at?: number; app?: string | null }
+    return typeof v.at === 'number' && Date.now() - v.at < DONE_FRESH_MS ? { app: v.app ?? null } : null
+  } catch { return null }
+}
 
 /** 지금 깔린 앱 버전 — 브라우저 · 안드로이드 앱이면 null */
 function useAppVersion() {
@@ -38,7 +60,8 @@ export function UpdateCheckButton({ className = 'rt-btn' }: { className?: string
 
   const apply = useCallback(async (found: Check) => {
     setState({ step: 'updating', check: found })
-    const fail = (message: string) => { if (alive.current) setState({ step: 'error', title: '업데이트하지 못했어요', message, retry: 'apply', check: found }) }
+    const fail = (message: string) => { clearUpdating(); if (alive.current) setState({ step: 'error', title: '업데이트하지 못했어요', message, retry: 'apply', check: found }) }
+    markUpdating(found)
     const shell = getBoothShell()
     if (!shell?.update) { window.location.reload(); return }
     const timer = window.setTimeout(() => fail('시간이 너무 오래 걸려요. 앱을 종료했다가 다시 켜 주세요.'), UPDATE_TIMEOUT_MS)
@@ -153,6 +176,34 @@ function UpdatePopup({ state, onClose, onApply, onCheck }: {
   }
 
   return <AdminPopup label="업데이트" busy={busy} focusKey={state.step} onClose={onClose}>{body()}</AdminPopup>
+}
+
+/**
+ * 업데이트를 마치고 새로 열린 화면에 한 번 — 「업데이트를 마쳤어요」(관리자 창은 다시 열어야 한다). 15초 뒤 저절로 닫힌다.
+ * 기기 화면 맨 바깥(포토부스 · 별내 BoothAdminLayer, 키오스크 KioskAdminPanel)에 깐다
+ */
+export function UpdateDoneNotice() {
+  const [done, setDone] = useState<{ app: string | null } | null>(null)
+  const version = useAppVersion()
+  useEffect(() => {
+    const t = window.setTimeout(() => setDone(takeUpdateDone()), 0)
+    return () => window.clearTimeout(t)
+  }, [])
+  useEffect(() => {
+    if (!done) return
+    const t = window.setTimeout(() => setDone(null), 15_000)
+    return () => window.clearTimeout(t)
+  }, [done])
+  const close = useCallback(() => setDone(null), [])
+  if (!done) return null
+  return (
+    <AdminPopup label="업데이트" focusKey="done" onClose={close}>
+      <CheckCircle2 className="upd-icon" size={44} strokeWidth={2} aria-hidden="true" />
+      <p className="qcf-title">업데이트를 마쳤어요</p>
+      <p className="qcf-desc" role="status">{done.app ? `앱 ${version ?? done.app} · 화면도 최신으로 바꿨어요.` : '화면을 최신으로 바꿨어요.'} 관리자 창은 다시 열어 주세요.</p>
+      <div className="qcf-actions qcf-actions--one"><button type="button" className="qcf-btn qcf-btn--primary" data-autofocus onClick={close}>확인</button></div>
+    </AdminPopup>
+  )
 }
 
 /** 지금 앱 버전 글자 — 포토부스 관리자 홈 제목 옆. 앱이 아니면 안 보인다 */

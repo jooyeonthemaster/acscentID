@@ -2,7 +2,7 @@
 // 두 프로그램은 향을 추천하지 않는다 — 진단서 / 타로 리딩만 만든다(2026-10-09, 향·제품·레시피 제거).
 // 팔레트·뽑힌 카드는 코드가 정하고 AI는 관찰·풀이 문장만 쓴다.
 
-import { getModelWithConfig, withTimeout } from '@/lib/gemini/client'
+import { getModelWithConfig, isOpenRouterBudgetError, withTimeout } from '@/lib/gemini/client'
 import type { KioskLang } from './i18n'
 import { fixHangulDeep, setAtPath, type HangulLeftover } from './saju-hangul'
 
@@ -222,7 +222,8 @@ export async function generateParsed<T>(opts: {
       if (/timed out|OpenRouter API error|fetch failed|ECONNRESET/i.test(lastError)) lastInvalid = false
       // 운영 로그 검색어: "[KIOSK-COLOR-" / "[KIOSK-TAROT-" + "시도 N 실패"
       console.error(`[${opts.requestId}] 시도 ${i + 1} 실패 (${lastInvalid ? 'invalid' : 'upstream'}, ${Date.now() - started}ms, lang=${opts.lang}): ${lastError.slice(0, 400)}`)
-      if (!lastInvalid) await new Promise((resolve) => setTimeout(resolve, 1_200))
+      // 잔액 · 진행 중 예산 부족(402)은 몇 초 뒤 풀린다 — 조금 더 기다렸다가(2026-12-23)
+      if (!lastInvalid) await new Promise((resolve) => setTimeout(resolve, isOpenRouterBudgetError(lastError) ? 4_000 : 1_200))
     }
   }
   throw new Error(lastError || 'AI 응답을 만들지 못했습니다.')

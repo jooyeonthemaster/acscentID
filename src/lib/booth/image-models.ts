@@ -13,6 +13,7 @@ import type { ProgramId } from './programs/catalog'
 import { fgLookPrompt, type FgLookId } from '@/lib/funground/color-looks'
 import type { PersonalColorTypeId } from '@/types/analysis'
 import { IdolError } from './idol-generate'
+import { isOpenRouterBudgetError } from '@/lib/gemini/client'
 
 export type ImageApi = 'images' | 'chat'
 
@@ -175,7 +176,13 @@ export async function generateWithModels({ key, log, attempts, prompt, photos, l
   const started = Date.now()
   let spent = 0
   let anyCost = false
-  for (const [modelKey, timeout] of attempts) {
+  // 잔액 · 진행 중 예산 부족(402)이면 같은 모델로 기다렸다가 다시(한 번 부를 때 모두 합쳐 두 번 · 3초 → 6초, 2026-12-23).
+  // 바로 다음 모델로 가면 같은 이유로 곧장 또 거절됐다. 다시 보낼 때의 제한 시간은 그 모델 몫에서 이미 쓴 시간 · 기다린 시간을 뺀 만큼 —
+  // 그래서 모두 합친 최악 시간이 attempts 합계를 넘지 않는다(경로 maxDuration 60초에 55초를 쓰는 곳이 있다). 남은 몫이 10초 아래면 다시 보내지 않는다
+  const budgetWaits = [3_000, 6_000]
+  const queue = [...attempts]
+  while (queue.length) {
+    const [modelKey, timeout] = queue.shift()!
     const model: ImageModel = IMAGE_MODELS[modelKey]
     const t0 = Date.now()
     let reply: ImageReply
@@ -190,6 +197,14 @@ export async function generateWithModels({ key, log, attempts, prompt, photos, l
     const took = `${Math.round((Date.now() - t0) / 1000)}s`
     if (!reply.url) {
       console.error(`[${log}] 실패`, model.id, label, took, `cost=${reply.cost ?? '-'}`, reply.error?.slice(0, 200))
+      const wait = reply.error && isOpenRouterBudgetError(reply.error) ? budgetWaits[0] : undefined
+      const left = wait ? timeout - (Date.now() - t0) - wait : 0
+      if (wait && left >= 10_000) {
+        budgetWaits.shift()
+        console.warn(`[${log}] 잔액 · 진행 중 예산 부족 — ${wait / 1000}초 뒤 같은 모델로 다시(제한 ${Math.round(left / 1000)}초)`, label)
+        await new Promise((resolve) => setTimeout(resolve, wait))
+        queue.unshift([modelKey, left])
+      }
       continue
     }
     // 응답 크기(4.5MB 제한)와 부스 전송을 줄이려 JPEG 로 — 긴 변 1800 이하(부스 공통과 같다)

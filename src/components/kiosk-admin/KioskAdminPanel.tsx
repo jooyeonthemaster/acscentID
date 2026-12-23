@@ -42,6 +42,7 @@ import { getBreakNoticeSnapshot, getServerBreakNoticeSnapshot, subscribeBreakNot
 import { AdminModal, Notice, Spinner, errorStatus, errorText, isAuthError, type NoticeTone } from './admin-ui'
 import { KIOSK_VIEW_TITLES, KioskAdminHome, KioskProgramPicker, KioskThumb, type KioskAdminCtx, type KioskAdminView } from './KioskAdminViews'
 import { KioskSamplePrint } from '@/components/screen/SamplePrint'
+import { UpdateDoneNotice } from '@/components/screen/UpdateCheck'
 import { kioskModeInfo, pushRecentKioskMode } from './kiosk-mode-info'
 import dynamic from 'next/dynamic'
 import '@/components/retro/retro.css'
@@ -108,6 +109,7 @@ export function KioskAdminPanel({ open, onOpen, onClose, screen, kiosk }: {
     : <>
         {notice.active && <KioskBreakNoticeView notice={notice} />}
         <AdminHotspot onOpen={onOpen} />
+        <UpdateDoneNotice />
       </>, document.body)
 }
 

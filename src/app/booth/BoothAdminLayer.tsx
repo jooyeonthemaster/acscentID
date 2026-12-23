@@ -13,6 +13,7 @@ import { endBoothNotice, useBoothNotice } from '@/lib/booth/notice'
 import { NoticeScreen, useNow } from './admin/NoticeScreen'
 import { installDeviceAudio } from '@/lib/booth/device-audio'
 import { BOOTH_DEMO_PARAM } from '@/lib/booth/demo'
+import { UpdateDoneNotice } from '@/components/screen/UpdateCheck'
 
 // 이 부스 소리 크기(「이 기기 설정」) — 화면이 소리를 만들기 전에 깐다. 데모 주소는 건드리지 않는다
 if (typeof window !== 'undefined' && !new URLSearchParams(window.location.search).has(BOOTH_DEMO_PARAM)) installDeviceAudio()
@@ -38,6 +39,8 @@ export function BoothAdminLayer() {
     <>
       {showNotice && <NoticeScreen notice={notice} />}
       {!adminOpen && <HoldZone />}
+      {/* 관리자 창 「최신 버전으로 업데이트」로 새로 열렸으면 「업데이트를 마쳤어요」 */}
+      <UpdateDoneNotice />
     </>,
     document.body,
   )
