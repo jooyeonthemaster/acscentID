@@ -5,22 +5,19 @@
 //   2026-12-23 사용자 「데스크에서도 기기의 모든 것을 조정」: 운영(다시 찍기 · 레드카펫 바로 · 대기 화면 · 카메라 다시 연결 · 고른 팀 지우기 · 1장 더 / 두 화면 바꾸기)
 //   · 「설정 전부」(부스 운영자 화면 설정 장과 같은 팝업 — 바꾸면 바로 부스로) · 앱(새로고침 · 다시 시작 · 업데이트).
 //   부스와 같은 와이파이 · 같은 부스 번호면 된다(gallery-server.js /remote/…). 손님이 쓰는 중이면 한 번 묻는다.
-//   1분 동안 손대지 않으면 저절로 닫는다.
+//   2026-12-24 사용자 「부스 원격 누르면 나오는 화면을 설정창 같은 형태로」: 아이패드 설정창(SettingsShell) — 지금 부스 · 설정 여섯 칸 · 앱 · 업데이트. 3분 손 안 대면 닫힌다.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeftRight, Camera, Download, Eye, Gamepad2, House, Printer, RefreshCw, RotateCcw, Search, SlidersHorizontal, UserX, Video, X } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Activity, ArrowLeftRight, Camera, Download, Eye, Gamepad2, House, MonitorCog, Printer, RefreshCw, RotateCcw, Search, UserX, Video, type LucideIcon } from 'lucide-react'
 import { remoteCommand, remoteShotUrl, remoteStatus, type BoothRemoteStatus, type DeskBooth, type RemoteAct, type RemoteCommand } from '@/lib/booth/jimff/desk'
-import { effectiveFrame, FRAME_LABELS, normalizeJimffSettings, withCuts, withFrame, type JimffSettings } from '@/lib/booth/jimff/settings'
-import { JimffSettingsPopup } from './JimffOperator'
+import { normalizeJimffSettings, withCuts, withFrame, type JimffSettings } from '@/lib/booth/jimff/settings'
+import { SettingsShell, settingsTabs, type ShellTab } from './JimffOperator'
 import { buildLabel } from './JimffAppAdmin'
 
 const PHASE: Record<string, string> = { idle: '대기 중', shoot: '촬영 중', review: '찍은 사진 확인 중', result: '결과 보는 중' }
-const MODEL: Record<string, string> = { best: '고급', mid: '중간', fast: '빠름' }
 const CAMERA: Record<string, string> = { ready: '연결됨', starting: '찾는 중', error: '안 됨', idle: '쉬는 중' }
 /** 화면 사진은 누르고 이만큼만 보인다 */
 const PEEK_MS = 15_000
-/** 손대지 않으면 원격 창을 닫는다 */
-const IDLE_CLOSE_MS = 60_000
 const uptime = (sec: number) => (sec < 3600 ? `${Math.max(1, Math.round(sec / 60))}분` : `${Math.floor(sec / 3600)}시간 ${Math.round((sec % 3600) / 60)}분`)
 
 export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () => void }) {
@@ -28,8 +25,12 @@ export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () 
   const [err, setErr] = useState<string | null>(null)
   /** 화면 사진을 받은 때 — null 이면 사진을 받지 않는다(누를 때만) */
   const [bust, setBust] = useState<number | null>(null)
-  const [touchedAt, setTouchedAt] = useState(() => Date.now())
   const [note, setNote] = useState<string | null>(null)
+  useEffect(() => {
+    if (!note) return
+    const t = window.setTimeout(() => setNote(null), note === '보냈어요' ? 2500 : 10_000)
+    return () => window.clearTimeout(t)
+  }, [note])
   const [busy, setBusy] = useState<RemoteCommand | null>(null)
 
   const load = useCallback(async () => {
@@ -46,18 +47,6 @@ export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () 
     const timer = window.setTimeout(() => setBust(null), PEEK_MS)
     return () => window.clearTimeout(timer)
   }, [bust])
-  // 1분 손대지 않으면 닫기 — onClose 는 부모가 그릴 때마다 새로 오므로 ref 로(타이머가 3초마다 처음부터 세지 않게)
-  const closeRef = useRef(onClose)
-  useEffect(() => { closeRef.current = onClose }, [onClose])
-  /** 「설정 전부」 팝업 — 연 동안은 원격 창을 저절로 닫지 않는다(팝업이 3분 뒤 스스로 닫힌다) */
-  const [setOpen, setSetOpen] = useState(false)
-  useEffect(() => {
-    if (setOpen) return
-    const timer = window.setTimeout(() => closeRef.current(), IDLE_CLOSE_MS)
-    return () => window.clearTimeout(timer)
-  }, [touchedAt, setOpen])
-  const touch = () => setTouchedAt(Date.now())
-
   const stage = st?.stage ?? null
   // 손님 일 — 앱이 판단한 것(촬영 · AI 만드는 중 · 예약 · 인화 중 …)을 먼저, 예전 앱이면 무대 단계로
   const guestWhy = st?.guest ?? (stage && stage.phase !== 'idle' && stage.ageSec < 15 ? (PHASE[stage.phase] ?? stage.phase) : '')
@@ -104,85 +93,92 @@ export function JimffRemote({ booth, onClose }: { booth: DeskBooth; onClose: () 
     void remoteCommand(booth, 'set', patch).then((r) => { if (!r.ok) setNote(`설정을 보내지 못했어요 — ${r.error ?? ''}`) }, (e) => setNote(e instanceof Error ? e.message : '설정을 보내지 못했어요'))
   }
 
-  return (
-    <div className="jr" role="dialog" aria-label="부스 원격" onPointerDown={touch} onKeyDown={touch}>
-      <header className="jr-head">
-        <h2><Gamepad2 aria-hidden="true" />부스 원격 <small>{st?.name ?? booth.name ?? ''}</small></h2>
-        <span className="jr-state" data-bad={err ? '' : undefined}>{err ? (busy === 'restart' || note?.includes('다시 켜') || updating ? '부스가 다시 켜지는 중…' : err) : stage ? (stage.ageSec > 15 ? `무대 화면이 ${stage.ageSec}초째 조용해요` : `● ${PHASE[stage.phase] ?? stage.phase}${stage.making ? ' · AI 만드는 중' : ''}${stage.operator ? ' · 운영자 화면 열림' : ''}`) : st ? '무대 화면 소식 없음' : '부스에 묻는 중…'}</span>
-        <button type="button" className="jd-btn jd-btn--quiet" onClick={onClose}><X aria-hidden="true" />닫기</button>
-      </header>
+  const peekShot = (w: 'stage' | 'touch') => (
+    <figure className="jrp-shot" data-off={(w === 'touch' && st && !st.touch) || undefined}>
+      {w === 'touch' && st && !st.touch
+        ? <span>터치 모니터 없음</span>
+        : !err && bust !== null
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={remoteShotUrl(booth, w, bust)} alt="" draggable={false} />
+          : <button type="button" disabled={Boolean(err) || !st} onClick={() => setBust(Date.now())}><Eye aria-hidden="true" />화면 보기<small>손님 화면이 비쳐요 · 15초만</small></button>}
+      <figcaption>{w === 'stage' ? '무대 TV' : '터치 화면'}</figcaption>
+    </figure>
+  )
+  const stateText = err
+    ? (busy === 'restart' || note?.includes('다시 켜') || updating ? '부스가 다시 켜지는 중…' : err)
+    : stage ? (stage.ageSec > 15 ? `무대 화면이 ${stage.ageSec}초째 조용해요` : `${PHASE[stage.phase] ?? stage.phase}${stage.making ? ' · AI 만드는 중' : ''}${stage.operator ? ' · 운영자 화면 열림' : ''}`) : st ? '무대 화면 소식 없음' : '부스에 묻는 중…'
+  const bad = Boolean(err) || Boolean(stage && stage.ageSec > 15)
+  const opBtn = (what: RemoteAct, Icon: LucideIcon, label: string, opts: { ask?: string; off?: boolean; warn?: boolean } = {}) => (
+    <button type="button" className="jrp-op" data-warn={opts.warn || undefined} disabled={!stage || busy !== null || opts.off} onClick={() => act(what, opts.ask)}><Icon aria-hidden="true" />{label}</button>
+  )
 
-      <div className="jr-body">
-        <section className="jr-shots">
-          {(['stage', 'touch'] as const).map((w) => (
-            <figure key={w} data-off={(w === 'touch' && st && !st.touch) || undefined}>
-              {w === 'touch' && st && !st.touch
-                ? <span>터치 모니터 없음</span>
-                : !err && bust !== null
-                  // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={remoteShotUrl(booth, w, bust)} alt="" draggable={false} />
-                  : <button type="button" className="jr-peek" disabled={Boolean(err) || !st} onClick={() => setBust(Date.now())}><Eye aria-hidden="true" />화면 보기<small>손님 화면이 비쳐요 · 15초만 보여요</small></button>}
-              <figcaption>{w === 'stage' ? '무대 TV' : '터치 화면'}</figcaption>
-            </figure>
-          ))}
-        </section>
-
-        <section className="jr-side">
-          <dl className="jr-facts">
-            <div><dt>오늘 촬영</dt><dd>{stage?.todayShots ?? '—'}</dd></div>
-            <div><dt>마지막 번호</dt><dd>{stage?.lastNo ?? '—'}</dd></div>
-            <div><dt>카메라</dt><dd>{stage ? CAMERA[stage.camera] ?? stage.camera : '—'}</dd></div>
-            <div><dt>사진 보관</dt><dd>{st ? `${st.gallery.count}장` : '—'}<small>{st?.gallery.freeMb != null ? `빈 자리 ${(st.gallery.freeMb / 1024).toFixed(1)}GB` : ''}</small></dd></div>
-            <div><dt>앱 · 화면</dt><dd>{st ? buildLabel(st.build) : '—'}<small>{st ? `앱 ${st.appVersion}${st.uptimeSec ? ` · 켠 지 ${uptime(st.uptimeSec)}` : ''}` : ''}</small></dd></div>
-            <div><dt>최신</dt><dd>{st?.latest ? buildLabel(st.latest.build) : st?.checkedAt ? '—' : '확인 전'}<small>{st?.latest ? (st.newer ? '새 버전 있음' : '최신') : ''}</small></dd></div>
-          </dl>
-
-          {/* 운영 — 부스 운영자 화면 「운영」 · 「두 화면」 장의 단추와 같은 일(2026-12-23 사용자 「데스크에서도 기기의 모든 것을」) */}
-          <div className="jr-ops">
-            <button type="button" className="jd-btn" disabled={!stage || busy !== null || !can?.retake} onClick={() => act('retake', '마지막 손님을 다시 찍을까요?')}><RotateCcw aria-hidden="true" />마지막 팀 다시 찍기</button>
-            <button type="button" className="jd-btn" disabled={!stage || busy !== null} onClick={() => act('redcarpet', '터치에서 고르지 않고 레드카펫을 바로 찍을까요?')}><Camera aria-hidden="true" />레드카펫 바로 시작</button>
-            <button type="button" className="jd-btn" disabled={!stage || busy !== null} onClick={() => void send('idle', null, '부스를 대기 화면으로 돌릴까요?')}><House aria-hidden="true" />대기 화면으로</button>
-            <button type="button" className="jd-btn" data-warn={(stage && stage.camera !== 'ready') || undefined} disabled={!stage || busy !== null} onClick={() => act('camera')}><Video aria-hidden="true" />카메라 다시 연결</button>
-            <button type="button" className="jd-btn" disabled={!stage || busy !== null || !can?.cancelNext} onClick={() => act('cancel-next', '터치에서 고른 팀을 지울까요?')}><UserX aria-hidden="true" />터치에서 고른 팀 지우기</button>
-            {s?.printAt === 'booth'
-              ? <button type="button" className="jd-btn" disabled={!stage || busy !== null || !can?.reprint} onClick={() => act('reprint')}><Printer aria-hidden="true" />부스에서 1장 더</button>
-              : <button type="button" className="jd-btn" disabled={!stage || busy !== null || !can?.swap} onClick={() => act('swap', '부스 두 화면(무대 TV · 터치)을 서로 바꿀까요?')}><ArrowLeftRight aria-hidden="true" />두 화면 서로 바꾸기</button>}
-          </div>
-
-          {/* 설정 전부 — 부스 앱 관리 창 「설정」과 같은 팝업, 바꾸면 바로 부스로 */}
-          <button type="button" className="jr-setbtn" disabled={!view || busy !== null} onClick={() => setSetOpen(true)}>
-            <SlidersHorizontal aria-hidden="true" />
-            <span><b>설정 전부</b><small>{view ? `${view.cuts}컷 · ${FRAME_LABELS[effectiveFrame(view)]} · 인화 ${view.copies}장(${view.printAt === 'desk' ? '안내데스크' : '부스'}) · AI ${view.ai ? MODEL[view.aiModel] ?? view.aiModel : '끔'} · 소리 ${view.sound ? view.soundVol : '끔'}` : '부스 소식을 기다리는 중'}</small></span>
-          </button>
-
-          {updating && p && (
-            <div className="jr-progress">
-              <p>{p.phase === 'install' ? '부스가 까는 중…' : p.phase === 'check' ? '확인하는 중…' : `부스가 받는 중 ${p.done} / ${p.total}`}{p.fetched ? ` · 새 파일 ${p.fetched}개 ${(p.bytes / 1048576).toFixed(1)}MB` : ''}</p>
-              <span><i style={{ width: `${p.total ? Math.round((p.done / p.total) * 100) : 5}%` }} /></span>
-            </div>
-          )}
-          {(note || (p?.phase === 'failed' && p.error) || st?.checkError) && <p className="jr-note">{note ?? (p?.phase === 'failed' ? `업데이트 실패 — ${p.error}` : st?.checkError)}</p>}
-
-          <div className="jr-actions">
-            <button type="button" className="jd-btn" disabled={!st || busy !== null} onClick={() => void send('reload', null, '부스 두 화면을 새로고침할까요?')}><RefreshCw aria-hidden="true" />화면 새로고침</button>
-            <button type="button" className="jd-btn" disabled={!st || busy !== null || updating} onClick={() => void send('restart', null, '부스 앱을 다시 켤까요?(20~40초)')}><RotateCcw aria-hidden="true" />앱 다시 시작</button>
-          </div>
-          <div className="jr-actions">
-            <button type="button" className="jd-btn" disabled={!st?.canUpdate || busy !== null || updating} onClick={() => void send('check')}><Search aria-hidden="true" />{busy === 'check' ? '확인하는 중…' : '업데이트 확인'}</button>
-            <button type="button" className="jd-btn jd-btn--gold" disabled={!st?.canUpdate || busy !== null || updating} onClick={() => void send('update', null, '부스를 최신 버전으로 업데이트할까요?\n다 받아 두고, 손님이 끝나면 부스 앱이 저절로 다시 켜져요.')}><Download aria-hidden="true" />{updating ? '업데이트 중…' : '최신으로 업데이트'}</button>
-          </div>
-          {st && !st.canUpdate && <p className="jr-note">부스 앱에 업데이트 주소가 없어요 — 부스 PC 에 새 설치 파일을 한 번 깔아 주세요.</p>}
-        </section>
+  /** 지금 부스 — 상태 · 운영 단추 · 화면 보기 */
+  const boothTab: ShellTab = {
+    key: 'booth', label: '지금 부스', icon: Activity, sum: `${stateText} · 오늘 ${stage?.todayShots ?? '—'}장`,
+    body: () => (
+      <div className="jrp">
+        <p className="jrp-state" data-bad={bad || undefined}><i />{stateText}</p>
+        <dl className="jrp-facts">
+          <div><dt>오늘 촬영</dt><dd>{stage?.todayShots ?? '—'}</dd></div>
+          <div><dt>마지막 번호</dt><dd>{stage?.lastNo ?? '—'}</dd></div>
+          <div><dt>카메라</dt><dd data-bad={(stage && stage.camera !== 'ready') || undefined}>{stage ? CAMERA[stage.camera] ?? stage.camera : '—'}</dd></div>
+          <div><dt>사진 보관</dt><dd>{st ? `${st.gallery.count}장` : '—'}<small>{st?.gallery.freeMb != null ? `빈 자리 ${(st.gallery.freeMb / 1024).toFixed(0)}GB` : ''}</small></dd></div>
+        </dl>
+        <h3>운영</h3>
+        <div className="jrp-ops">
+          {opBtn('retake', RotateCcw, '마지막 팀 다시 찍기', { ask: '마지막 손님을 다시 찍을까요?', off: !can?.retake })}
+          {opBtn('redcarpet', Camera, '레드카펫 바로 시작', { ask: '터치에서 고르지 않고 레드카펫을 바로 찍을까요?' })}
+          <button type="button" className="jrp-op" disabled={!stage || busy !== null} onClick={() => void send('idle', null, '부스를 대기 화면으로 돌릴까요?')}><House aria-hidden="true" />대기 화면으로</button>
+          {opBtn('camera', Video, '카메라 다시 연결', { warn: Boolean(stage && stage.camera !== 'ready') })}
+          {opBtn('cancel-next', UserX, '터치에서 고른 팀 지우기', { ask: '터치에서 고른 팀을 지울까요?', off: !can?.cancelNext })}
+          {s?.printAt === 'booth'
+            ? opBtn('reprint', Printer, '부스에서 1장 더', { off: !can?.reprint })
+            : opBtn('swap', ArrowLeftRight, '두 화면 서로 바꾸기', { ask: '부스 두 화면(무대 TV · 터치)을 서로 바꿀까요?', off: !can?.swap })}
+        </div>
+        <h3>화면 보기</h3>
+        <div className="jrp-shots">{peekShot('stage')}{peekShot('touch')}</div>
       </div>
-      {setOpen && view && (
-        <JimffSettingsPopup
-          onClose={() => { setSetOpen(false); touch() }}
-          remote={{
-            settings: view, onSet: sendSet, onTest: () => act('sound-test'), onLearn: () => act('learn'), learning: Boolean(can?.learning),
-            note: partial ? '부스 앱이 예전 판이라 일부만 보여요 — 부스를 업데이트하면 전부' : `${st?.name ?? '부스'} 로 바로 보내요 · 몇 초 뒤 부스 값으로 다시 보여요`,
-          }}
-        />
-      )}
-    </div>
+    ),
+  }
+  /** 앱 · 업데이트 */
+  const appTab: ShellTab = {
+    key: 'app', label: '앱 · 업데이트', icon: MonitorCog, group: '부스 앱',
+    sum: st ? `앱 ${st.appVersion}${st.newer ? ' · 새 버전 있음' : ''}` : '—',
+    body: () => (
+      <div className="jrp">
+        <dl className="jrp-facts">
+          <div><dt>앱 버전</dt><dd>{st?.appVersion ?? '—'}<small>{st?.uptimeSec ? `켠 지 ${uptime(st.uptimeSec)}` : ''}</small></dd></div>
+          <div><dt>화면 버전</dt><dd>{st ? buildLabel(st.build) : '—'}</dd></div>
+          <div><dt>최신</dt><dd>{st?.latest ? buildLabel(st.latest.build) : st?.checkedAt ? '—' : '확인 전'}<small>{st?.latest ? (st.newer ? '새 버전 있음' : '지금이 최신') : ''}</small></dd></div>
+        </dl>
+        {updating && p && (
+          <div className="jrp-progress">
+            <p>{p.phase === 'install' ? '부스가 까는 중…' : p.phase === 'check' ? '확인하는 중…' : `부스가 받는 중 ${p.done} / ${p.total}`}{p.fetched ? ` · 새 파일 ${p.fetched}개 ${(p.bytes / 1048576).toFixed(1)}MB` : ''}</p>
+            <span><i style={{ width: `${p.total ? Math.round((p.done / p.total) * 100) : 5}%` }} /></span>
+          </div>
+        )}
+        {((p?.phase === 'failed' && p.error) || st?.checkError) && <p className="jrp-note">{p?.phase === 'failed' ? `업데이트 실패 — ${p.error}` : st?.checkError}</p>}
+        {st && !st.canUpdate && <p className="jrp-note">부스 앱에 업데이트 주소가 없어요 — 부스 PC 에 새 설치 파일을 한 번 깔아 주세요.</p>}
+        <div className="jrp-ops">
+          <button type="button" className="jrp-op jrp-op--gold" disabled={!st?.canUpdate || busy !== null || updating} onClick={() => void send('update', null, '부스를 최신 버전으로 업데이트할까요?\n다 받아 두고, 손님이 끝나면 부스 앱이 저절로 다시 켜져요.')}><Download aria-hidden="true" />{updating ? '업데이트 중…' : '최신으로 업데이트'}</button>
+          <button type="button" className="jrp-op" disabled={!st?.canUpdate || busy !== null || updating} onClick={() => void send('check')}><Search aria-hidden="true" />{busy === 'check' ? '확인하는 중…' : '업데이트 확인'}</button>
+          <button type="button" className="jrp-op" disabled={!st || busy !== null} onClick={() => void send('reload', null, '부스 두 화면을 새로고침할까요?')}><RefreshCw aria-hidden="true" />화면 새로고침</button>
+          <button type="button" className="jrp-op" disabled={!st || busy !== null || updating} onClick={() => void send('restart', null, '부스 앱을 다시 켤까요?(20~40초)')}><RotateCcw aria-hidden="true" />앱 다시 시작</button>
+        </div>
+      </div>
+    ),
+  }
+  const tabs: ShellTab[] = [
+    boothTab,
+    ...(view ? settingsTabs({ settings: view, onSet: sendSet, onTest: () => act('sound-test'), onLearn: () => act('learn'), learnState: can?.learning ? 'on' : 'off', remote: true, group: '설정' }) : []),
+    appTab,
+  ]
+
+  return (
+    <SettingsShell
+      title="부스 원격" icon={Gamepad2} onClose={onClose} tabs={tabs}
+      banner={note ? <p className="jrp-banner">{note}</p> : partial ? <p className="jrp-banner">부스 앱이 예전 버전이라 설정이 일부만 보여요 — 「앱 · 업데이트」에서 업데이트해 주세요</p> : null}
+      side={<p><b>{st?.name ?? booth.name ?? '부스'}</b><br />바꾸면 바로 부스로 보내요</p>}
+    />
   )
 }

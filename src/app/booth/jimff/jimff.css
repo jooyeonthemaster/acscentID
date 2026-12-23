@@ -694,7 +694,6 @@
 .jc-setpop-side li b { font-size: 30px; font-weight: 700; }
 .jc-setpop-side li small { font-size: 19px; color: var(--jc-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .jc-setpop-side li button[data-on] small { color: rgba(58, 6, 16, 0.78); }
-.jc-setpop-side > p { margin: 14px 14px 0; font-size: 18px; line-height: 1.4; color: var(--jc-mute); }
 .jc-setpop-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 34px 44px 30px; }
 .jc-setpop-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-bottom: 20px; border-bottom: 1px solid rgba(239, 193, 99, 0.35); }
 .jc-setpop-head h2 { display: flex; align-items: center; gap: 16px; font-size: 48px; font-weight: 800; }
@@ -741,3 +740,51 @@
 .jc-setpop-side li b { font-size: 28px; }
 .jc-setpop-side li small { font-size: 18px; }
 .jc-setpop-box[data-shape='tall'] .jc-setpop-side li button { min-height: 84px; }
+
+/* 설정창 틀(SettingsShell) — 왼쪽 묶음 이름 · 아래 안내 · 오른쪽 위 알림 줄(2026-12-24 부스 원격도 이 틀) */
+.jc-setpop-group { margin: 14px 16px 4px; font-size: 18px; font-weight: 700; letter-spacing: 0.08em; color: var(--jc-gold); opacity: 0.8; }
+.jc-setpop-foot { margin: 10px 14px 0; font-size: 18px; line-height: 1.45; color: var(--jc-mute); }
+.jc-setpop-foot b { color: var(--jc-ink); font-size: 20px; }
+/* 부스 원격처럼 분류가 많으면 왼쪽 목록을 조금 줄여 한 화면에 */
+.jc-setpop-side[data-many] h2 { margin-bottom: 8px; font-size: 40px; }
+.jc-setpop-side[data-many] ul { gap: 2px; }
+.jc-setpop-side[data-many] li button { padding: 6px 14px; gap: 14px; }
+.jc-setpop-side[data-many] li i { width: 46px; height: 46px; }
+.jc-setpop-side[data-many] li i svg { width: 26px; height: 26px; }
+.jc-setpop-side[data-many] li b { font-size: 26px; }
+.jc-setpop-side[data-many] li small { font-size: 17px; }
+.jc-setpop-side[data-many] .jc-setpop-group { margin: 8px 16px 2px; font-size: 16px; }
+.jc-setpop-side[data-many] .jc-setpop-foot { margin-top: 6px; font-size: 17px; }
+.jrp-banner { margin: 14px 0 0; padding: 12px 18px; border-radius: 12px; background: rgba(239, 193, 99, 0.16); border: 1px solid rgba(239, 193, 99, 0.5); font-size: 24px; color: #f3d18b; }
+/* 부스 원격 — 지금 부스 · 앱 업데이트 칸 */
+.jrp { display: flex; flex-direction: column; gap: 18px; padding: 22px 0 10px; }
+.jrp h3 { margin: 12px 0 0; font-size: 26px; font-weight: 700; color: var(--jc-gold); }
+.jrp-state { display: flex; align-items: center; gap: 14px; margin: 0; font-size: 32px; font-weight: 700; color: #6fe09a; }
+.jrp-state i { width: 18px; height: 18px; border-radius: 50%; background: currentColor; }
+.jrp-state[data-bad] { color: #ff8a7d; }
+.jrp-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 0; }
+.jrp-facts div { padding: 16px 20px; border-radius: 14px; background: rgba(0, 0, 0, 0.26); }
+.jrp-facts dt { font-size: 21px; color: var(--jc-mute); }
+.jrp-facts dd { margin: 6px 0 0; font-size: 38px; font-weight: 800; color: var(--jc-gold); }
+.jrp-facts dd[data-bad] { color: #ff8a7d; }
+.jrp-facts dd small { display: block; margin-top: 4px; font-size: 19px; font-weight: 500; color: var(--jc-mute); }
+.jrp-ops { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.jrp-op { display: flex; align-items: center; gap: 16px; height: 88px; padding: 0 24px; border: 2px solid rgba(239, 193, 99, 0.5); border-radius: 14px; background: rgba(0, 0, 0, 0.2); font-size: 28px; font-weight: 700; text-align: left; }
+.jrp-op svg { width: 34px; height: 34px; color: var(--jc-gold); }
+.jrp-op:disabled { opacity: 0.35; cursor: default; }
+.jrp-op[data-warn] { border-color: #ff8a7d; color: #ffb3a8; }
+.jrp-op--gold { background: var(--jc-gold); border-color: var(--jc-gold); color: #3a0610; }
+.jrp-op--gold svg { color: #3a0610; }
+.jrp-shots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.jrp-shot { position: relative; height: 300px; margin: 0; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(239, 193, 99, 0.3); overflow: hidden; }
+.jrp-shot img { max-width: 100%; max-height: 100%; }
+.jrp-shot > span { font-size: 24px; color: var(--jc-mute); }
+.jrp-shot button { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 34px; border: 2px solid rgba(239, 193, 99, 0.6); border-radius: 14px; background: none; font-size: 28px; font-weight: 700; }
+.jrp-shot button svg { width: 38px; height: 38px; color: var(--jc-gold); }
+.jrp-shot button small { font-size: 18px; font-weight: 500; color: var(--jc-mute); }
+.jrp-shot figcaption { position: absolute; left: 12px; top: 10px; padding: 4px 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.6); font-size: 19px; }
+.jrp-progress p { font-size: 24px; }
+.jrp-progress span { display: block; height: 16px; margin-top: 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.4); overflow: hidden; }
+.jrp-progress i { display: block; height: 100%; background: var(--jc-gold); transition: width 0.4s; }
+.jrp-note { margin: 0; font-size: 24px; line-height: 1.45; color: #f3c98b; }
+.jc-setpop-side li button { padding: 8px 14px; }
