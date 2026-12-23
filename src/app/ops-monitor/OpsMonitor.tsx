@@ -291,7 +291,11 @@ const thumbSrc = (t: ThumbRef) => `/api/ops-monitor/thumb?f=${encodeURIComponent
 function Thumbs({ def, view, now, onZoom }: { def: TargetDef; view: TargetView | undefined; now: number; onZoom: (t: ThumbRef) => void }) {
   const list = view?.thumbs ?? []
   if (list.length === 0) {
-    return <div className="om-thumbs om-thumbs--none"><span>{def.type === 'signage' ? '트는 화면 그림 기다리는 중' : '화면 그림 기다리는 중 — 기기 화면을 새로 부르면 1~2분 안에 떠요'}</span></div>
+    // JIMFFLEX 기기 쪽 화면 보내기는 아직 배포 전(로컬 브랜치 ops-thumb-jimff, 사용자 확인 뒤 앱 채널로) — 「1~2분 안에」라고 하면 끝없이 기다리게 된다(2026-12-23)
+    const msg = def.type === 'signage' ? '트는 화면 그림 기다리는 중'
+      : def.type === 'jimff' ? '화면 그림 꺼짐 — JIMFFLEX 기기는 아직 화면을 보내지 않아요(기기 앱 업데이트 뒤부터)'
+      : '화면 그림 기다리는 중 — 체험기 앱이 화면을 새로 부르면 1~2분 안에 떠요'
+    return <div className="om-thumbs om-thumbs--none"><span>{msg}</span></div>
   }
   return (
     <div className={`om-thumbs om-thumbs--${list.length > 1 ? 'two' : 'one'}`}>
