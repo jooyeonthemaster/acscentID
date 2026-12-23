@@ -211,9 +211,9 @@ export function UpdateCard({ u }: { u: JimffUpdate }) {
       <p className="ja-update-head">
         {state === 'newer' ? <Download aria-hidden="true" /> : state === 'latest' || state === 'staged' ? <CircleCheck aria-hidden="true" /> : state === 'failed' || state === 'cannot' ? <TriangleAlert aria-hidden="true" /> : <RefreshCw aria-hidden="true" className="ja-spin" />}
         <b>{state === 'newer' ? '새 버전이 있어요' : state === 'staged' ? '다 받아 두었어요 · 손님이 끝나면 다시 켜요' : state === 'latest' ? '지금이 최신이에요' : state === 'updating' ? (p?.auto ? '손님이 없어 저절로 받는 중이에요' : '새 버전을 받는 중이에요') : state === 'checking' || state === 'loading' ? '새 버전을 확인하는 중…' : state === 'cannot' ? '이 설치본은 업데이트할 수 없어요' : '확인하지 못했어요'}</b>
-        {state === 'newer' && info?.latest && <small>{buildLabel(info.latest.build)} 판 · 지금 {info ? buildLabel(info.build) : ''}</small>}
+        {state === 'newer' && info?.latest && <small>새 버전 {info.latest.appVersion || buildLabel(info.latest.build)} · 지금 {info.appVersion}</small>}
         {state === 'staged' && staged && <small>{buildLabel(staged.build)} 판</small>}
-        {state === 'latest' && info && <small>{buildLabel(info.build)} 판</small>}
+        {state === 'latest' && info && <small>버전 {info.appVersion} · {buildLabel(info.build)} 판</small>}
       </p>
       {updating && (
         <div className="ja-progress">
@@ -276,7 +276,7 @@ function AppPanel({ label, onClose }: { label: string; onClose: () => void }) {
             <dl className="ja-facts">
               <div><dt>앱 버전</dt><dd>{info?.appVersion ?? '…'}</dd></div>
               <div><dt>화면 버전</dt><dd>{info ? buildLabel(info.build) : '…'}<small>{info?.build}</small></dd></div>
-              <div><dt>최신</dt><dd>{info?.latest ? buildLabel(info.latest.build) : info?.checkedAt ? '—' : '아직 확인 안 함'}{info?.latest && <small>{info.newer ? '새 버전 있음' : '지금이 최신'}</small>}</dd></div>
+              <div><dt>최신</dt><dd>{info?.latest ? `${info.latest.appVersion ? `${info.latest.appVersion} · ` : ''}${buildLabel(info.latest.build)}` : info?.checkedAt ? '—' : '아직 확인 안 함'}{info?.latest && <small>{info.newer ? '새 버전 있음' : '지금이 최신'}</small>}</dd></div>
             </dl>
           </>
         )}
