@@ -15,6 +15,8 @@ import { sendToErp, type AlertKind } from '@/lib/device-remote/alerts'
 import { ago, PRINTER_LABEL, withinHours, type AlertSettings } from '@/lib/device-remote/shared'
 import { kstDayOf, listFolderTimes, readActsDay, readAlertState, readControl, readEvents, readStats, readStatus, writeBytes } from '@/lib/device-remote/store'
 import { OPS_ROLE_LABEL, type OpsStatus } from '@/lib/booth/jimff/ops'
+import { RESULT_PHOTO_BUCKET, RESULT_PHOTO_EVENT_DIR, resultFileOf, resultTokenCreatedAt } from '@/lib/photobooth/result-photo'
+import { createServiceRoleClient } from '@/lib/supabase/service'
 import { probeAll, type JimffProbe, type SignageProbe } from './probe'
 import {
   appendLog, emptyMemory, readConfig, readInbox, readMemory, writeMemory, writeSnapshot,
@@ -128,7 +130,34 @@ function healthOf(problems: MonitorProblem[], live: boolean, warn: boolean, offl
 // ───────────── JIMFFLEX 현장 기기(무대 · 터치 · 데스크)
 
 
-export function judgeJimff(t: Tracker, cfg: AlertSettings, probe: JimffProbe, inbox: InboxItem[]): Pick<TargetView, 'health' | 'summary' | 'lastSeen'> {
+/** JIMFFLEX 오늘 손님 — 결과 저장소(행사 폴더)의 오늘 팀 · 사람 수 · 마지막 팀 시각. 세 기기 카드가 같이 쓴다(관리자 「결과 보기」와 같은 셈) */
+export interface JimffGuests { teams: number; people: number; lastAt: number | null }
+
+export async function readJimffGuests(now: number): Promise<JimffGuests | null> {
+  const sb = createServiceRoleClient()
+  // 토큰 앞 8글자가 만든 시각(36진수)이라 이름 거꾸로 = 최근 것부터. 하루 팀 · 결과지가 1000개를 넘을 일은 없다
+  const { data, error } = await sb.storage.from(RESULT_PHOTO_BUCKET).list(RESULT_PHOTO_EVENT_DIR, { limit: 1000, sortBy: { column: 'name', order: 'desc' } })
+  if (error || !data) return null
+  const today = KST_DAY(now)
+  const teams = new Map<string, number>()
+  let lastAt: number | null = null
+  for (const f of data) {
+    const r = resultFileOf(f.name)
+    if (!r) continue
+    const at = resultTokenCreatedAt(r.token)
+    if (at > now + 60_000) continue
+    if (lastAt === null || at > lastAt) lastAt = at
+    if (KST_DAY(at) !== today) continue
+    const n = r.part && /^[sf]\d$/.test(r.part) ? Number(r.part.slice(1)) : 1
+    teams.set(r.token, Math.max(teams.get(r.token) ?? 1, n))
+  }
+  return { teams: teams.size, people: [...teams.values()].reduce((a, b) => a + b, 0), lastAt }
+}
+
+/** 기기 카드 공통 줄 — 모든 기기가 같은 차례: 지금 · 오늘 · 마지막 손님 · (기기마다 장비) · 앱 (2026-12-23 사용자 「상태창 통일감」) */
+const lastGuestLine = (at: number | null | undefined, now: number) => (at ? `${hm(at)} (${ago(at, now)})` : '오늘 없음')
+
+export function judgeJimff(t: Tracker, cfg: AlertSettings, probe: JimffProbe, inbox: InboxItem[], guests: JimffGuests | null = null): Pick<TargetView, 'health' | 'summary' | 'lastSeen'> {
   const { def, mem, now, live } = t
   const role = def.role!
   if (!probe.ok) {
@@ -156,35 +185,48 @@ export function judgeJimff(t: Tracker, cfg: AlertSettings, probe: JimffProbe, in
   if (acts.length) mem.cursor = Math.max(mem.cursor ?? 0, ...acts.map((a) => a.at))
   let warn = false
   let summary = '정상'
+  // 오늘 · 마지막 손님 — 결과 저장소(못 읽으면 무대 TV 가 센 오늘 촬영 수)
+  const stage = probe.devices.find((d) => d.role === 'stage')
+  const todayTeams = guests?.teams ?? stage?.todayShots ?? pick.todayShots ?? 0
+  const todayLine = guests ? `${guests.teams}팀 · 손님 ${guests.people}명` : `${todayTeams}팀`
+  const lastAt = guests?.lastAt && KST_DAY(guests.lastAt) === KST_DAY(now) ? guests.lastAt : null
+  const common = (nowLabel: string, tone?: MonitorDetail['tone']) => {
+    t.detail('지금', nowLabel, tone)
+    t.detail('오늘', todayLine)
+    t.detail('마지막 손님', lastGuestLine(lastAt, now))
+  }
 
   if (role === 'stage') {
     const cam = pick.camera ?? ''
     t.check('camera', 'camera', cam !== 'ready', '카메라 문제',
       `무대 TV 카메라가 3분 넘게 ${cam === 'error' ? '오류 상태' : '준비되지 않은 상태'}예요. 손님이 촬영을 못 해요 — 카메라 전원 · USB 선을 확인하고, 통합 관리자 운영자 화면 「카메라 다시 연결」을 눌러 보세요.`)
-    t.detail('지금', PHASE_LABEL[pick.phase ?? ''] ?? pick.phase ?? '—')
+    const phase = PHASE_LABEL[pick.phase ?? ''] ?? pick.phase ?? '—'
+    common(pick.making && pick.phase === 'idle' ? `${phase} · AI 합성 중` : phase)
     t.detail('카메라', cam === 'ready' ? '연결됨' : cam === 'error' ? '오류' : cam === 'starting' ? '켜는 중' : '모름', cam === 'ready' ? 'ok' : 'bad')
-    t.detail('오늘 촬영', `${pick.todayShots ?? 0}팀`)
-    if (pick.making) t.detail('AI 합성', '만드는 중')
     if (pick.operator) { t.detail('운영자 화면', '열려 있음', 'warn'); warn = true }
-    summary = cam === 'ready' ? `${PHASE_LABEL[pick.phase ?? ''] ?? '켜져 있음'} · 오늘 ${pick.todayShots ?? 0}팀` : '카메라 확인 필요'
+    summary = cam === 'ready' ? `${phase} · 오늘 ${todayTeams}팀` : '카메라 확인 필요'
     // AI 합성 실패(부스가 원본으로 인화) — 15분 안에 세 번
     const fails = inbox.filter((e) => e.target === def.id && e.kind === 'api-fail' && now - e.at < 15 * 60_000)
     if (fails.length >= 3) t.burst('ai', 'api-fail', `AI 합성 실패 ${fails.length}번`, `최근 15분 동안 AI 합성을 ${fails.length}번 못 해 평상복 원본으로 인화했어요. 마지막: ${fails[fails.length - 1].detail.slice(0, 120)} — AI 서버 · 키 한도 · 현장 인터넷을 확인해 주세요.`, COOLDOWN_MS)
     else t.expire('ai', COOLDOWN_MS)
     const today = inbox.filter((e) => e.target === def.id && e.kind === 'api-fail' && KST_DAY(e.at) === KST_DAY(now)).length
-    if (today) t.detail('오늘 합성 실패', `${today}번`, 'warn')
+    t.detail('오늘 합성 실패', `${today}번`, today ? 'warn' : 'ok')
   } else {
     const linked = pick.linked !== false
     const what = role === 'touch' ? '터치 화면이 무대 TV 와' : '안내데스크가 부스와'
     t.check('link', 'screen', !linked, role === 'touch' ? '무대 TV 와 끊김' : '부스와 끊김',
       `${what} 3분 넘게 이어지지 않아요. ${role === 'touch' ? '손님이 접수를 못 해요' : '찍은 사진이 데스크에 안 와요'} — 두 기기 앱 · 와이파이를 확인하고, 통합 관리자에서 「새로고침」을 눌러 보세요.`)
-    t.detail(role === 'touch' ? '무대와' : '부스와', linked ? '이어짐' : '끊김', linked ? 'ok' : 'bad')
-    if (role === 'touch') { t.detail('화면', TOUCH_VIEW[pick.view ?? ''] ?? pick.view ?? '—'); summary = linked ? TOUCH_VIEW[pick.view ?? ''] ?? '켜져 있음' : '무대와 끊김' }
-    else {
-      t.detail('오늘 결과', `${pick.items ?? 0}장`)
-      t.detail('인화 기다림', `${pick.waiting ?? 0}장`, (pick.waiting ?? 0) >= 5 ? 'warn' : undefined)
-      if ((pick.waiting ?? 0) >= 5) warn = true
-      summary = linked ? `오늘 ${pick.items ?? 0}장 · 인화 기다림 ${pick.waiting ?? 0}` : '부스와 끊김'
+    if (role === 'touch') {
+      const view = TOUCH_VIEW[pick.view ?? ''] ?? pick.view ?? '—'
+      common(view)
+      t.detail('무대와', linked ? '이어짐' : '끊김', linked ? 'ok' : 'bad')
+      summary = linked ? `${view} · 오늘 ${todayTeams}팀` : '무대와 끊김'
+    } else {
+      const waiting = pick.waiting ?? 0
+      common(waiting ? `인화 기다림 ${waiting}장` : '손님 기다림', waiting >= 5 ? 'warn' : undefined)
+      t.detail('부스와', linked ? '이어짐' : '끊김', linked ? 'ok' : 'bad')
+      if (waiting >= 5) warn = true
+      summary = linked ? `${waiting ? `인화 기다림 ${waiting}장` : '인화 기다림 없음'} · 오늘 ${todayTeams}팀` : '부스와 끊김'
     }
   }
   if (pick.app) {
@@ -281,13 +323,13 @@ export function judgeSignage(t: Tracker, cfg: AlertSettings, code: string | unde
   mem.sig = sig
   t.detail('모니터', `${h.displays?.length ?? 0}대 연결`)
   t.detail('보관함', `${h.state.media?.length ?? 0}개`)
-  t.detail('앱', h.info?.version ?? '—')
   const r = h.info?.remote
   t.detail('원격 연결', r?.connected ? (r.via === 'http' ? '우회 연결(HTTPS)' : '실시간') : '끊김', r?.connected ? (r.via === 'http' ? 'warn' : 'ok') : 'warn')
   if (probe.via === 'mailbox') { t.detail('확인 길', '쪽지함(우회)', 'warn') }
   if (h.info?.update?.state === 'error') { t.detail('업데이트', `실패 — ${h.info.update.error ?? ''}`.slice(0, 80), 'warn'); warn = true }
   const skipped = h.info?.inboxSkipped?.length ?? 0
   if (skipped) { t.detail('넣기 폴더', `못 넣은 파일 ${skipped}개`, 'warn'); warn = true }
+  t.detail('앱', h.info?.version ?? '—')
   const problems = t.finish()
   return { health: healthOf(problems, live, warn, false), summary: problems.length ? problems[0].title : lines.join(' · ') || '켜져 있음', lastSeen: now }
 }
@@ -352,13 +394,13 @@ async function judgeFunground(t: Tracker, monitorOn: boolean): Promise<Pick<Targ
   let warn = false
   if (!status) return { health: 'unknown', summary: '아직 신호를 받은 적이 없어요', lastSeen: null, live, hours: hoursLabel(hours) }
   if (silent > 3 * 60_000 && !open.offline) { t.detail('신호', `${Math.floor(silent / 60_000)}분째 없음`, 'warn'); warn = true }
-  t.detail('화면', status.screen === 'start' ? '시작 화면' : status.screen === 'admin' ? '관리자 창' : status.screen.toUpperCase())
-  if (status.camera) t.detail('카메라', status.camera.connected ? status.camera.model ?? '연결됨' : '안 잡힘', status.camera.connected ? 'ok' : 'bad')
-  if (status.printerState) t.detail('프린터', PRINTER_LABEL[status.printerState], status.printerState === 'ok' ? 'ok' : 'bad')
   const today = stats.days[KST_DAY(now)] ?? {}
   const sum = (k: 'start' | 'print') => Object.values(today).reduce((s, c) => s + (c[k] ?? 0), 0)
-  t.detail('오늘', `체험 ${sum('start')} · 인쇄 ${sum('print')}`)
-  t.detail('마지막 손님', status.lastGuestAt ? `${hm(status.lastGuestAt)} (${ago(status.lastGuestAt, now)})` : '오늘 없음')
+  t.detail('지금', status.screen === 'start' ? '손님 기다림(시작 화면)' : status.screen === 'admin' ? '관리자 창' : `${status.screen.toUpperCase()} 체험 중`)
+  t.detail('오늘', `손님 ${sum('start')}명 · 인쇄 ${sum('print')}장`)
+  t.detail('마지막 손님', lastGuestLine(status.lastGuestAt && KST_DAY(status.lastGuestAt) === KST_DAY(now) ? status.lastGuestAt : null, now))
+  if (status.camera) t.detail('카메라', status.camera.connected ? status.camera.model ?? '연결됨' : '안 잡힘', status.camera.connected ? 'ok' : 'bad')
+  if (status.printerState) t.detail('프린터', PRINTER_LABEL[status.printerState], status.printerState === 'ok' ? 'ok' : 'bad')
   if (status.notice.active) { t.detail('운영 안내', status.notice.title || '띄워 둠', 'warn'); warn = true }
   if (status.fakeGuest) { t.detail('가상 손님 시험', '켜져 있음', 'warn'); warn = true }
   if (status.hidden.length) t.detail('내린 체험', status.hidden.join(' · ').toUpperCase())
@@ -381,7 +423,10 @@ export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: num
   for (const [id, s] of Object.entries(config.signage)) if (config.targets[id]?.enabled) signageCodes[id] = s.code
   // 상황판 썸네일 — 받아 둔 그림 목록(이름 → 올라온 때). 사이니지는 처음 보는 것만 PC 에 청한다
   const thumbTimes = await listFolderTimes(THUMB_DIR).catch(() => ({} as Record<string, number>))
-  const probes = await probeAll(signageCodes, (target, mediaId) => mediaThumbFile(target, mediaId) in thumbTimes)
+  const [probes, jimffGuests] = await Promise.all([
+    probeAll(signageCodes, (target, mediaId) => mediaThumbFile(target, mediaId) in thumbTimes),
+    readJimffGuests(Date.now()).catch(() => null),
+  ])
   const now = Date.now()
   for (const [target, pr] of Object.entries(probes.signage)) {
     for (const [mediaId, data] of Object.entries(pr.thumbs ?? {})) {
@@ -422,7 +467,7 @@ export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: num
       }
       const live = cfg.alerts.enabled && withinHours(cfg.alerts, now)
       const t = new Tracker(def, mem, now, live, logs, out)
-      const r = def.type === 'jimff' ? judgeJimff(t, cfg.alerts, probes.jimff, inbox) : judgeSignage(t, cfg.alerts, config.signage[def.id]?.code, probes.signage[def.id])
+      const r = def.type === 'jimff' ? judgeJimff(t, cfg.alerts, probes.jimff, inbox, jimffGuests) : judgeSignage(t, cfg.alerts, config.signage[def.id]?.code, probes.signage[def.id])
       views.push({ id: def.id, ...r, details: t.details, problems: Object.values(mem.open), live, hours: hoursLabel(cfg.alerts) })
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)
