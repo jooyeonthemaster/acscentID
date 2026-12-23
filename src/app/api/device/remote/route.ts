@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
       if (!body.settings || typeof body.settings !== 'object') return fail('바꿀 설정이 없어요.', 400)
       const value = cleanFgSettings(body.settings)
       control.settings = { id: now, value }
-      note = `촬영 · 인쇄 자동: 자동 촬영 ${value.autoShot ? '켬' : '끔'} · 자동 인쇄 ${value.autoPrint ? `${value.autoPrintSec}초` : '끔'} · 인쇄 뒤 처음으로 ${value.autoHome ? '켬' : '끔'}`
+      note = `촬영 · 인쇄 자동: 자동 촬영 ${value.autoShot ? '켬' : '끔'} · 자동 인쇄 ${value.autoPrint ? `${value.autoPrintSec}초` : '끔'} · 인쇄 뒤 처음으로 ${value.autoHome ? '켬' : '끔'} · 시작 화면 음악 ${value.lobbyBgm ? '켬' : '끔'}`
     } else if (action === 'reload') {
       control.reload = { id: now }
       note = '화면 다시 불러오기'

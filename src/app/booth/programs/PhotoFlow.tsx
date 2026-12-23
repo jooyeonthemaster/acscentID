@@ -31,6 +31,7 @@ import { HAND_STATE_TEXT, HandTrack, PalmGuide, type HandState } from './hand-tr
 import { FACE_STATE_TEXT, FaceTrack, type FaceState } from './face-track'
 import { robotVoice } from './robot-voice'
 import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { fgSay, useFgCountSound } from '@/components/funground/fg-sound'
 import { FgAutoPrintBar } from '@/components/funground/FgAutoPrint'
 import { FG_SHOT_COUNT_S, useFgAutoPrint, useFgHomeAfterPrint } from '@/lib/funground/device-settings'
 
@@ -332,6 +333,14 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
     }, 150)
     return () => window.clearInterval(id)
   }, [autoReady, autoFace, cue, robot, shoot])
+  // 펀그라운드(DREAM!) 소리(2026-12-22, fg-sound.ts) — 셋둘하나 · 찰칵, 찍은 사진이 뜨면 길잡이가 「이 사진으로 할까요?」(찰칵 뒤에)
+  useFgCountSound(fge ? count : null)
+  const askPhoto = Boolean(fge) && done
+  useEffect(() => {
+    if (!askPhoto) return
+    const t = window.setTimeout(() => fgSay('photo-ok'), 450)
+    return () => window.clearTimeout(t)
+  }, [askPhoto])
   // 펀그라운드(DREAM!) — 정면을 보면 자동으로 센다(2026-12-18, FgAutoShot.tsx). 촬영하기 단추와 같다
   const fgAuto = useFgAutoShot({
     armed: Boolean(fge) && !ctx.robot && !autoFace && count === null && !done && !phone && camera.state === 'ready' && consentOk,

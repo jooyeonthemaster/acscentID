@@ -3,7 +3,7 @@
 // 별내 촬영 자동 셔터(2026-12-18 사용자 지시: 화면 정면을 바라보면 자동으로 찍히게) — 6종(COLOR! · NEXT! · FORTUNE! · NEWS! · DREAM! · CHEESE!) 공통.
 // 카메라가 켜진 촬영 화면에서 미리보기를 초당 몇 번 MediaPipe 얼굴 모델(kx-vision 'faces', 기기 안)에 넣어, 가장 큰 얼굴이
 // 화면 가운데쯤에서 카메라를 정면으로 보고(고개 돌림 · 숙임 · 기울임이 작다) 1초 이어지면 촬영하기를 누른 것과 같이 5초(FG_SHOT_COUNT_S)를 세고 찍는다. 이 기기 설정 「자동 촬영」을 끄면 단추로만 찍는다(2026-12-21).
-// 카메라 칸이 보이기 시작한 뒤 1.2초는 기다린다(손님이 화면을 볼 틈 — 영상판은 길잡이가 도착해 카메라 칸이 드러난 뒤부터). 촬영하기 단추는 그대로 둔다 — 얼굴 모델을 못 불러와도 단추로 찍는다.
+// 카메라 칸이 보이기 시작한 뒤 4.2초는 기다린다(손님이 화면을 볼 틈 — 영상판은 길잡이가 도착해 카메라 칸이 드러난 뒤부터). 촬영하기 단추는 그대로 둔다 — 얼굴 모델을 못 불러와도 단추로 찍는다.
 // 관상(face-track.tsx)처럼 타원 · 표정까지 따지지 않는다 — 웃어도 · 여럿이어도 찍힌다.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -11,13 +11,14 @@ import type { FaceLandmarker } from '@mediapipe/tasks-vision'
 import { loadVision } from '@/app/kiosk/experience/kx-vision'
 import { poseOf, type Pt } from '@/lib/booth/programs/face-measure'
 import { useFgSettings } from '@/lib/funground/device-settings'
+import { fgSay } from './fg-sound'
 import './fg-auto-shot.css'
 import './fg-cta.css'
 
 export type FgAutoState = 'look' | 'ok'
 
-/** 카메라 칸이 보이기 시작한 뒤 이만큼은 찍지 않는다(손님이 화면을 볼 틈) */
-const WARMUP_MS = 1200
+/** 카메라 칸이 보이기 시작한 뒤 이만큼은 찍지 않는다(손님이 화면을 볼 틈) — 1.2초 → 4.2초(2026-12-23 사용자 지시 「시작이 너무 빠르다, 3초쯤 뒤에」) */
+const WARMUP_MS = 4200
 /** 정면이 이만큼 이어지면 찍는다 */
 const HOLD_MS = 1000
 /** 정면으로 보는 각도(도) — 찍은 뒤 다시 찍기를 권하는 기준(face-measure GATE 12 · 15 · 12)보다 조금 넉넉히 */
@@ -125,6 +126,16 @@ export function useFgAutoShot({ armed, source, onShoot }: {
     timer = window.setTimeout(tick, 0)
     return () => { alive = false; window.clearTimeout(timer); setState(null) }
   }, [live])
+
+  // 카메라 칸이 처음 드러나면 길잡이가 「정면을 바라보면 자동으로 찍혀요.」(2026-12-22 사용자 지시) — 자동 촬영이 켜져 있을 때만 · 한 손님에게 한 번 ·
+  // 하던 말(창가 안내 등)은 끊지 않고 끝난 뒤에. 소리를 켠 프로그램만(fg-sound)
+  const seen = live && state !== null
+  //   0.7초 뒤에 — 같은 때 도착 대사(CHEESE! 온유 자막 등)가 시작되면 그 말이 먼저 나오고 이 말은 줄을 서게
+  useEffect(() => {
+    if (!seen) return
+    const t = window.setTimeout(() => fgSay('auto-shot', { once: true, after: true }), 700)
+    return () => window.clearTimeout(t)
+  }, [seen])
 
   return live ? state : null
 }

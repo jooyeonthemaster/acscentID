@@ -19,6 +19,7 @@ import { Camera, CameraOff, Check, ChevronDown, Loader2, RefreshCw } from 'lucid
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { useCamera } from '@/app/booth/programs/use-camera'
 import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { fgSay, useFgCountSound } from '@/components/funground/fg-sound'
 import { FG_SHOT_COUNT_S } from '@/lib/funground/device-settings'
 import { fgDslrWanted } from '@/lib/funground/dslr-feed'
 import { FgResultButtons, type FgPrintable } from '@/components/funground/FgResultSheet'
@@ -260,6 +261,14 @@ export function FungroundSaju() {
     }, 1000)
     return () => window.clearTimeout(t)
   }, [count, capture])
+  // 소리(2026-12-22, fg-sound.ts) — 셋둘하나 · 찰칵, 찍은 사진이 뜨면 길잡이가 「이 사진으로 할까요?」(찰칵 뒤에)
+  useFgCountSound(count)
+  const askPhoto = step === 'photo' && shot
+  useEffect(() => {
+    if (!askPhoto) return
+    const t = window.setTimeout(() => fgSay('photo-ok'), 450)
+    return () => window.clearTimeout(t)
+  }, [askPhoto])
   // 정면을 보면 자동으로 5초를 센다(2026-12-18, FgAutoShot.tsx · 5초는 2026-12-21) — 촬영하기 단추와 같다
   const autoShot = useFgAutoShot({
     armed: step === 'photo' && !shot && camState === 'ready' && count === null && !taking,

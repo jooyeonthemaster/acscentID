@@ -1,4 +1,4 @@
-// 별내 체험기 「촬영 · 인쇄 자동」 설정 — 값 · 정리만(서버 · 기기 같이 쓴다). 저장 · 훅은 device-settings.ts
+// 별내 체험기 「촬영 · 인쇄 자동」 · 시작 화면 음악 설정 — 값 · 정리만(서버 · 기기 같이 쓴다). 저장 · 훅은 device-settings.ts
 
 /** 셔터 카운트다운 — 별내 6종 모두 5초(2026-12-21 사용자 지시 「자동촬영 타이머는 모두 5초로 통일」, 촬영하기 단추도 같게) */
 export const FG_SHOT_COUNT_S = 5
@@ -16,9 +16,11 @@ export interface FgDeviceSettings {
   autoPrintSec: number
   /** 인쇄를 보낸 뒤 시작 화면으로 */
   autoHome: boolean
+  /** 시작 화면(로비)에서 배경음악(2026-12-23 사용자 지시 — 관리자 창에서 켜고 끄기) */
+  lobbyBgm: boolean
 }
 
-export const FG_DEFAULT_SETTINGS: FgDeviceSettings = Object.freeze({ autoShot: true, autoPrint: true, autoPrintSec: 10, autoHome: true })
+export const FG_DEFAULT_SETTINGS: FgDeviceSettings = Object.freeze({ autoShot: true, autoPrint: true, autoPrintSec: 10, autoHome: true, lobbyBgm: true })
 
 export function cleanFgSettings(raw: unknown): FgDeviceSettings {
   const v = raw && typeof raw === 'object' ? raw as Partial<FgDeviceSettings> : {}
@@ -28,5 +30,6 @@ export function cleanFgSettings(raw: unknown): FgDeviceSettings {
     autoPrint: typeof v.autoPrint === 'boolean' ? v.autoPrint : FG_DEFAULT_SETTINGS.autoPrint,
     autoPrintSec: Number.isFinite(sec) && sec >= 3 && sec <= 120 ? sec : FG_DEFAULT_SETTINGS.autoPrintSec,
     autoHome: typeof v.autoHome === 'boolean' ? v.autoHome : FG_DEFAULT_SETTINGS.autoHome,
+    lobbyBgm: typeof v.lobbyBgm === 'boolean' ? v.lobbyBgm : FG_DEFAULT_SETTINGS.lobbyBgm,
   }
 }

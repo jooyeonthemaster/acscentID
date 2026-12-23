@@ -16,6 +16,7 @@ import { noteFgDeviceEvent } from '@/lib/funground/device-events'
 import { countFgStat } from '@/lib/funground/stats'
 import { useFgAutoPrint, useFgHomeAfterPrint } from '@/lib/funground/device-settings'
 import { FgAutoPrintBar } from './FgAutoPrint'
+import { fgSay, stopFgVoice } from './fg-sound'
 import { FG_H, FG_W, fgAccentVars, fgReturnToStart, useFgScale, type FgProgramKey } from './FgStage'
 
 export interface FgPrintable {
@@ -140,6 +141,9 @@ export function FgResultSheet({ printable, mode = 'print', onClose }: { printabl
     return () => { alive = false }
   }, [direct, printable, printTry])
   // 인쇄를 보낸 뒤 시작 화면으로(이 기기 설정 「인쇄 뒤 처음으로」, 2026-12-21) — iframe 밖 시작 화면이 없으면 창만 닫는다
+  // 인쇄하기 — 길잡이가 「사진을 인쇄 중이에요…」(2026-12-22 사용자 지시, 소리를 켠 프로그램만 · fg-sound). 설치 기기에서 보내기에 실패하면 말을 멈춘다
+  useEffect(() => { if (mode === 'print' && printable.printer === 'photo') fgSay('printing') }, [mode, printable.printer, printTry])
+  useEffect(() => { if (sending === 'failed') stopFgVoice() }, [sending])
   const homeAfter = useFgHomeAfterPrint(direct && sending === 'sent', () => { if (!fgReturnToStart()) onClose() })
   const heading = mode === 'qr' ? '휴대폰으로 받기' : direct ? '인쇄하기' : '인쇄 미리보기'
   const [share, setShare] = useState<KxShare | null>(null)

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { VideoStage, preloadVideoPlan, useLab, type Move, type VideoPlan } from '@/app/booth/programs/video-stage'
 import './fg-video.css'
 import '@/lib/funground/device-frame-audio'
+import { FG_COMMON_SAY, fgSfx, preloadFgVoice, setFgVoiceProgram, useFgActive, useFgTapSound, useFgVoice } from './fg-sound'
 
 export type FgVideoProgram = 'color' | 'next' | 'fortune' | 'news' | 'dream'
 
@@ -29,6 +30,8 @@ interface FgGuide {
   lines: Record<string, string>
   /** 단계마다 한 줄 — 같은 장면이라도 이 단계면 장면 대사 대신(분석 오류 등) */
   stepLines?: Record<string, string>
+  /** 소리(2026-12-22, fg-sound.ts) — 길잡이 목소리(public …/<프로그램>/voice) · 효과음. 배경음악은 plan.bgm */
+  sound?: boolean
 }
 
 const base = (p: FgVideoProgram) => `/assets/funground-video/${p}`
@@ -49,12 +52,14 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
     name: '서하', role: 'COLORIST',
     plan: {
       base: base('color'), start: 'door', firstFlow: 'window', idles: 2,
-      // KioskClassic data-program-step — 성별을 묻던 책상(desk)은 이제 머물지 않고 지나가기만 한다(2026-12-17 바로 촬영으로). 가운데 구간은 빠르게
-      via: { 'door>window': 'desk' },
+      // 산뜻한 일렉 피아노 · 마림바 라운지(design-review/funground-video/sound/bgm color)
+      bgm: 'bgm.m4a',
+      // KioskClassic data-program-step — 성별을 묻던 책상(desk)은 12/17 지나가기만 하다가 12/22 아예 뺐다(사용자: 「왜 있는 장면이야, 스킵」).
+      //   문 → 창가 이동 영상 move-door-window 를 새로 만듦(out 2.5 · in 5.7, 이음매 2.2~3.5). 옛 desk 조각은 public 에서 뺌(원본 design-review/funground-video/color/clips)
       // error — 분석 실패 상자(FgPcFrame 이 알린다): 드레이프 자리에 머물고 대사만 바꾼다
       steps: { attract: 'door', capture: 'window', analyzing: 'drape', error: 'drape', result: 'mirror' },
-      pics: pics(['door', 'desk', 'window', 'drape', 'mirror']),
-      moves: moves(['door', 'desk', 'window', 'drape', 'mirror'], { 'door>desk': [2.5, 8], 'desk>window': [0, 5], 'window>drape': [3, 5], 'drape>mirror': [3, 4.5], 'mirror>door': [3.5, 4.5], 'drape>window': [3, 4.5], 'mirror>window': [2.5, 5] }, [['drape', 'window'], ['mirror', 'window']]),
+      pics: pics(['door', 'window', 'drape', 'mirror']),
+      moves: moves(['door', 'window', 'drape', 'mirror'], { 'door>window': [2.5, 5.7], 'window>drape': [3, 5], 'drape>mirror': [3, 4.5], 'mirror>door': [3.5, 4.5], 'drape>window': [3, 4.5], 'mirror>window': [2.5, 5] }, [['drape', 'window'], ['mirror', 'window']]),
     },
     // 결과(mirror)는 왼쪽이 AI 화보 — 작은 창이 얼굴 · 옷을 가려서 사라지게(2026-12-17)
     pip: ['window', 'mirror'], leave: ['mirror'],
@@ -62,15 +67,19 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
     lines: {
       door: '어서 와요. 오늘 나한테 어울리는 색, 같이 찾아봐요.',
       window: '빛이 고른 창가예요. 정면을 보고 서 볼래요?',
-      drape: '천을 대 보면서 얼굴빛을 읽는 중이에요.',
-      mirror: '찾았어요. 이 색이 제일 잘 어울려요.',
+      drape: '여러 색을 대 보면서 얼굴빛을 읽는 중이에요.',
+      // 결과 장면 — 인쇄 안내를 덧붙인다(2026-12-22 사용자 지시, 6종 같은 말)
+      mirror: '찾았어요. 이 색이 제일 잘 어울려요. 인쇄하기를 눌러 사진으로 받아 보세요.',
     },
     stepLines: { error: '잠깐 연결이 끊겼어요. 다시 해 볼까요?' },
+    sound: true,
   },
   next: {
     name: '나래', role: 'CAREER EXPLORER',
     plan: {
       base: base('next'), start: 'gate', firstFlow: 'map', idles: 2,
+      // 피치카토 · 글로켄슈필 · 어쿠스틱 기타 탐험(design-review/funground-video/sound/bgm next)
+      bgm: 'bgm.m4a',
       // CareerMode data-page(없으면 시작)
       steps: { start: 'gate', 'career-ask': 'map', 'career-face': 'badge', 'career-ai': 'scope', 'career-result': 'doors' },
       pics: pics(['gate', 'map', 'badge', 'scope', 'doors']),
@@ -83,13 +92,17 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
       map: '질문 여덟 개, 끌리는 쪽으로 골라 봐요.',
       badge: '탐험대 사진 한 장 찍을게요.',
       scope: '답을 모아서 가 볼 만한 길을 찾는 중이에요.',
-      doors: '이 문들, 한 번 열어 볼 만해요.',
+      // 결과 장면 — 인쇄 안내를 덧붙인다(2026-12-22 사용자 지시, 6종 같은 말)
+      doors: '이 문들, 한 번 열어 볼 만해요. 인쇄하기를 눌러 사진으로 받아 보세요.',
     },
+    sound: true,
   },
   fortune: {
     name: '이루', role: 'STAR GUIDE',
     plan: {
       base: base('fortune'), start: 'dome', firstFlow: 'lens', idles: 2,
+      // 하프 · 첼레스타 · 오르골 별빛(sound/bgm fortune)
+      bgm: 'bgm.m4a',
       // FungroundSaju step
       steps: { intro: 'dome', photo: 'lens', date: 'dial', hour: 'dial', loading: 'sky', result: 'card' },
       pics: pics(['dome', 'lens', 'dial', 'sky', 'card']),
@@ -101,14 +114,18 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
       dome: '어서 와요. 오늘 밤하늘로 나를 읽어 봐요.',
       lens: '카드에 들어갈 사진 한 장, 렌즈를 봐요.',
       dial: '태어난 날을 별 달력에 맞춰 볼게요.',
-      sky: '별자리를 따라 풀이를 쓰는 중이에요.',
-      card: '다 됐어요. 재미로 보는 오늘의 풀이예요.',
+      sky: '반짝이는 별자리를 따라 풀이를 쓰는 중이에요.',
+      // 결과 장면 — 인쇄 안내를 덧붙인다(2026-12-22 사용자 지시, 6종 같은 말)
+      card: '다 됐어요. 재미로 보는 오늘의 풀이예요. 인쇄하기를 눌러 사진으로 받아 보세요.',
     },
+    sound: true,
   },
   news: {
     name: '미르', role: 'REPORTER · 2046',
     plan: {
       base: base('news'), start: 'lobby', firstFlow: 'studio', idles: 2,
+      // 플럭 신스 · 일렉 피아노 미래 뉴스룸(sound/bgm news)
+      bgm: 'bgm.m4a',
       // FungroundNews step
       steps: { intro: 'lobby', camera: 'studio', review: 'studio', dream: 'desk', like: 'desk', wish: 'desk', making: 'press', result: 'front' },
       pics: pics(['lobby', 'studio', 'desk', 'press', 'front']),
@@ -121,13 +138,17 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
       studio: '1면에 실릴 사진, 정면으로 한 장 갈게요.',
       desk: '인터뷰 시작할게요. 편하게 골라 줘요.',
       press: '기사 쓰는 중이에요. 곧 인쇄 들어가요.',
-      front: '나왔어요. 이번 호 1면이에요.',
+      // 결과 장면 — 인쇄 안내를 덧붙인다(2026-12-22 사용자 지시, 6종 같은 말)
+      front: '나왔어요. 이번 호 1면이에요. 인쇄하기를 눌러 사진으로 받아 보세요.',
     },
+    sound: true,
   },
   dream: {
     name: '하람', role: 'STYLIST',
     plan: {
       base: base('dream'), start: 'closet', firstFlow: 'camera', idles: 2,
+      // 어쿠스틱 기타 · 글로켄슈필 · 클라리넷 재즈팝(sound/bgm dream)
+      bgm: 'bgm.m4a',
       // PhotoFlow step(시작 화면은 start)
       steps: { start: 'closet', capture: 'camera', options: 'rack', generating: 'fitting', error: 'fitting', result: 'wall', save: 'wall' },
       pics: pics(['closet', 'camera', 'rack', 'fitting', 'wall']),
@@ -140,9 +161,11 @@ export const FG_GUIDES: Record<FgVideoProgram, FgGuide> = {
       camera: '옷을 맞추려면 사진부터 한 장 찍을게요.',
       rack: '어떤 일을 해 보고 싶어요? 하나 골라요.',
       fitting: '옷 맞추는 중이에요. 조금만 기다려요.',
-      wall: '다 됐어요. 꿈의 직업 포스터예요.',
+      // 결과 장면 — 인쇄 안내를 덧붙인다(2026-12-22 사용자 지시, 6종 같은 말)
+      wall: '다 됐어요. 꿈의 직업 포스터예요. 인쇄하기를 눌러 사진으로 받아 보세요.',
     },
     stepLines: { error: '이런, 옷이 잘 안 맞았어요. 오른쪽에서 골라 주세요.' },
+    sound: true,
   },
 }
 
@@ -250,11 +273,27 @@ export function FgVideo({ program, step, mode, top, match }: {
   }, [match, mode, here, waiting, step])
 
   const line = guide.stepLines?.[step] ?? guide.lines[scene]
+
+  // 소리(fg-sound.ts) — 손님이 있을 때만 배경음악 · 목소리. 도착해 대사판이 뜰 때 그 줄을 읽는다(작은 창으로 줄어도 끝까지)
+  const soundOn = Boolean(guide.sound)
+  const active = useFgActive(step)
+  useEffect(() => {
+    if (!soundOn) return
+    preloadFgVoice(program, [...Object.keys(guide.lines), ...Object.keys(guide.stepLines ?? {}).map((k) => `step-${k}`), ...FG_COMMON_SAY])
+    setFgVoiceProgram(program)
+    return () => setFgVoiceProgram(null)
+  }, [soundOn, program, guide])
+  const sayKey = soundOn && here ? (guide.stepLines?.[step] ? `step-${step}` : guide.lines[scene] ? scene : null) : null
+  useFgVoice(program, sayKey, active, scene === plan.start)
+  useFgTapSound(soundOn)
+  // 결과 장면에 도착 — 종소리 한 번
+  const doneKey = soundOn && here && /result$/.test(step) ? scene : null
+  useEffect(() => { if (doneKey) fgSfx('done') }, [doneKey])
   const style = { ...(mode === 'fixed' ? { top } : {}), ...(width ? { width } : {}), '--fg-accent': ACCENT[program][0], '--fg-on-accent': ACCENT[program][1] } as CSSProperties
   return (
     <div className="fgv" ref={rootRef} data-mode={mode} data-program={program} data-scene={scene} data-pip={(pip && !gone) || undefined} data-gone={gone || undefined} data-arrived={here || undefined} style={style} aria-hidden="true">
       <div className="fgv-win" ref={winRef}>
-        <VideoStage plan={plan} scene={scene} overlay={null} onArrive={onArrive} />
+        <VideoStage plan={plan} scene={scene} overlay={null} onArrive={onArrive} mute={soundOn && !active} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {lateFor === scene && <img className="fgv-late" src={`${plan.base}/${plan.pics[scene]}.webp`} alt="" draggable={false} />}
       </div>

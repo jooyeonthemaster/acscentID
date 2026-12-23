@@ -266,6 +266,10 @@ function Controls({ data, send }: { data: RemoteData; send: (b: Record<string, u
           <span>인쇄 뒤 처음으로<small>보내고 {FG_HOME_AFTER_PRINT_S}초 뒤 시작 화면</small></span>
           <OnOff on={auto.autoHome} disabled={busy !== ''} onChange={(autoHome) => setAuto({ autoHome })} />
         </div>
+        <div className="drm-auto-row">
+          <span>시작 화면 음악<small>체험 고르는 화면의 배경음악</small></span>
+          <OnOff on={auto.lobbyBgm !== false} disabled={busy !== ''} onChange={(lobbyBgm) => setAuto({ lobbyBgm })} />
+        </div>
         {s && !s.settings && <p className="drm-note">기기 화면이 예전 판이라 지금 값을 모르고 기본값을 보여 드려요. 화면을 다시 불러오면 보여요.</p>}
       </div>
 

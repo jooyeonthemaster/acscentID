@@ -2,11 +2,11 @@
 
 // 별내 체험기 관리자 창에 더한 것(2026-12-21 사용자 지시) — 이 기기에서 정한 것은 이 기기에만(다른 포토부스 · 키오스크와 따로).
 //   FgPinChange: 「이 기기 설정」 맨 아래 — 이 기기 전용 관리자 비밀번호(서버 device-config, 설치 기기 키로 묶임 · src/lib/screen-backgrounds/device-pin.ts)
-//   FgAutoSettings: 「이 기기 설정」 맨 위 — 자동 촬영 · 자동 인쇄(초) · 인쇄 뒤 처음으로(이 기기 localStorage · src/lib/funground/device-settings.ts, 원격 관리 화면에서도 바꾼다)
+//   FgAutoSettings: 「이 기기 설정」 맨 위 — 자동 촬영 · 자동 인쇄(초) · 인쇄 뒤 처음으로 · 시작 화면 음악(이 기기 localStorage · src/lib/funground/device-settings.ts, 원격 관리 화면에서도 바꾼다)
 //   FgStatsView: 「이 기기 통계」 — 6종 시작 · 결과 완성 · 인화 · QR(이 기기 localStorage · src/lib/funground/stats.ts)
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { BarChart3, Camera, Home as HomeIcon, KeyRound, Printer } from 'lucide-react'
+import { BarChart3, Camera, Home as HomeIcon, KeyRound, Music, Printer } from 'lucide-react'
 import { adminCall, errorText } from '@/components/kiosk-admin/admin-ui'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import type { FungroundProgram } from '@/lib/funground/demo'
@@ -51,6 +51,11 @@ export function FgAutoSettings() {
         <b><HomeIcon size={20} aria-hidden="true" /> 인쇄 뒤 처음으로</b>
         <div className="bad-common-opts">{onOff(v.autoHome, (autoHome) => saveFgSettings({ autoHome }))}</div>
         <span className="bad-note">프린터로 보내고 {FG_HOME_AFTER_PRINT_S}초 뒤 시작 화면으로 돌아가요(남은 초가 화면에 보여요). 인쇄가 실패하면 돌아가지 않아요.</span>
+      </section>
+      <section className="bad-common-row">
+        <b><Music size={20} aria-hidden="true" /> 시작 화면 음악</b>
+        <div className="bad-common-opts">{onOff(v.lobbyBgm, (lobbyBgm) => saveFgSettings({ lobbyBgm }))}</div>
+        <span className="bad-note">체험을 고르는 시작 화면에서 배경음악을 은은하게 틀어요. 체험에 들어가면 그 체험 음악으로 바뀌어요. 크기는 위의 「소리 크기」를 따라요.</span>
       </section>
     </>
   )

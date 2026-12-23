@@ -101,26 +101,41 @@ export function stageBgmState() {
 }
 if (typeof window !== 'undefined') (window as unknown as { __stageBgm?: typeof stageBgmState }).__stageBgm = stageBgmState
 
+/** 음악을 작게 하는 까닭들(talk: 말하는 조각 · 별내 길잡이 목소리 등) — 하나라도 있으면 작게 */
+const duckers = new Set<string>()
+let releaseT = 0
+function applyDuck() {
+  const duck = duckers.size > 0
+  const set = () => {
+    ducked = duck
+    if (!ac || !master) return
+    const t = ac.currentTime
+    master.gain.cancelScheduledValues(t)
+    // 내릴 때도 대사가 들어오는 빠르기(0.7초)에 맞춰 천천히 — 음악이 뚝 꺼지지 않게
+    master.gain.setTargetAtTime((duck ? DUCK : BASE) * level, t, duck ? 0.25 : 0.6)
+  }
+  window.clearTimeout(releaseT)
+  // 대사가 끝나고 바로 다음 대사가 올 때 음악이 들쭉날쭉하지 않게, 다시 키우는 것은 조금 기다렸다가
+  if (duck) set()
+  else releaseT = window.setTimeout(set, RELEASE_MS)
+}
+/** 음악 작게 하기 — why 마다 켜고 끈다(별내 길잡이 목소리가 말하는 동안 등, 2026-12-22) */
+export function duckStageBgm(why: string, on: boolean) {
+  if (typeof window === 'undefined') return
+  const had = duckers.has(why)
+  if (on === had) return
+  if (on) duckers.add(why)
+  else duckers.delete(why)
+  applyDuck()
+}
+
 /** 배경음악 — src 가 null 이면 끈다 · duck 이면(길잡이가 말하는 중) 작게 */
 export function useStageBgm(src: string | null, duck: boolean) {
   useEffect(() => {
     const off = new URLSearchParams(window.location.search).get('bgm') === '0'
     void play(off ? null : src)
   }, [src])
-  // 대사가 끝나고 바로 다음 대사가 올 때 음악이 들쭉날쭉하지 않게, 다시 키우는 것은 조금 기다렸다가
-  useEffect(() => {
-    const set = () => {
-      ducked = duck
-      if (!ac || !master) return
-      const t = ac.currentTime
-      master.gain.cancelScheduledValues(t)
-      // 내릴 때도 대사가 들어오는 빠르기(0.7초)에 맞춰 천천히 — 음악이 뚝 꺼지지 않게
-      master.gain.setTargetAtTime((duck ? DUCK : BASE) * level, t, duck ? 0.25 : 0.6)
-    }
-    if (duck) { set(); return }
-    const id = window.setTimeout(set, RELEASE_MS)
-    return () => window.clearTimeout(id)
-  }, [duck])
+  useEffect(() => duckStageBgm('talk', duck), [duck])
   // 화면을 떠나면 끈다
   useEffect(() => () => { void play(null) }, [])
 }

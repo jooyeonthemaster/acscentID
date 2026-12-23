@@ -22,6 +22,8 @@ import { logProgramShot, markProgramShot } from './save'
 import type { FlowCtx } from './flow'
 import { PhotoFlow } from './PhotoFlow'
 import { FgVideo, useFgVideoOn } from '@/components/funground/FgVideo'
+import { FG_COMMON_SAY, fgSfx, preloadFgVoice, resetFgCustomer, setFgVoiceProgram, useFgActive, useFgTapSound } from '@/components/funground/fg-sound'
+import CHEESE_VOICE from '@/components/funground/fg-voice-cheese.json'
 import { fgReturnToStart, useFgScale } from '@/components/funground/FgStage'
 import { FG_IDLE_CAPTURE_MS, FG_IDLE_RESULT_MS, FG_IDLE_SILENT_MS, FgIdleDialog } from '@/components/funground/FgDialogs'
 import { isFungroundSite } from '@/lib/funground/demo'
@@ -214,6 +216,20 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
     onStep: fgVideo ? setFgStep : undefined, robot: robotOn || undefined, cue: robotOn ? onCue : undefined,
   }), [program, demo, getTicket, home, requestHome, stay, onResult, markShot, plan, report, fgVideo, robotOn, onCue])
   const scene = !plan ? null : screen === 'flow' ? plan.steps[flowView.step] ?? plan.firstFlow : plan.start
+  // 펀그라운드 CHEESE! 소리(2026-12-22, fg-sound.ts) — 배경음악은 손님이 있을 때만(CHEESE_FG.bgm), 온유 목소리(CheeseFlow Say) · 단추 · 결과 종소리.
+  //   DREAM! 은 FgVideo 가 스스로 한다
+  const cheeseFg = cheese && fgSite
+  const fgActive = useFgActive(`${screen}:${flowView.step}`)
+  useEffect(() => {
+    if (!cheeseFg) return
+    preloadFgVoice('cheese', [...Object.keys(CHEESE_VOICE), ...FG_COMMON_SAY])
+    setFgVoiceProgram('cheese')
+    return () => setFgVoiceProgram(null)
+  }, [cheeseFg])
+  useFgTapSound(cheeseFg)
+  useEffect(() => { if (cheeseFg && screen === 'start') resetFgCustomer() }, [cheeseFg, screen])
+  const cheeseDone = cheeseFg && flowView.step === 'frame' && Boolean(scene) && arrived === scene
+  useEffect(() => { if (cheeseDone) fgSfx('done') }, [cheeseDone])
   // 영상이 끝내 도착을 못 알리면(영상을 못 받음 등) 화면이 갇히지 않게 — 가장 긴 이동(8초 영상 + 마저 틀기)보다 넉넉히 기다린 뒤 연다
   useEffect(() => {
     if (!scene || arrived === scene) return
@@ -272,7 +288,7 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
     <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-quiet={program.quiet ? '' : undefined} data-site={fge ? 'funground' : undefined} data-fgv={fgVideo ? '' : undefined} data-video={(plan && !later && !cheese && !tone) || robotOn ? '' : undefined} data-robot={robotOn ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-tone={tone ? '' : undefined} data-scene={(cheese || tone) && scene ? scene : undefined} data-arrived={(plan && scene && arrived === scene) || robotOn ? '' : undefined}>
       <div className="pg-stage" style={{ '--pg-scale': scale } as CSSProperties}>
         {robotOn && <RobotStage kind={ROBOT_KIND[program.id]!} step={screen === 'flow' ? flowView.step || 'start' : 'start'} mute={standby || admin} wakes={wakes} cue={cue} seen={passer.seen} />}
-        {plan && scene && <VideoStage plan={plan} scene={scene} overlay={flowView.overlay} onArrive={setArrived} mute={standby} wake={wakes} />}
+        {plan && scene && <VideoStage plan={plan} scene={scene} overlay={flowView.overlay} onArrive={setArrived} mute={standby || (cheeseFg && !fgActive)} wake={wakes} />}
         {fgVideo && <FgVideo mode="stage" program="dream" step={screen === 'flow' ? fgStep : 'start'} match=".pg-body :is(.pgf-split, .pg-split) > :first-child" />}
         {/* ANSAN(띠지 kind)은 축제 공식 웹사이트 디자인(AsvParts · asv.css) */}
         {program.kind === 'strip' && !later
@@ -284,8 +300,8 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
           {screen === 'pass' && <PassScreen onBack={home} onTicket={(t) => { ticketRef.current = t; setScreen('flow') }} />}
           {screen === 'flow' && (
             cheese ? <CheeseFlow key={session} ctx={ctx} />
-            : program.kind === 'photo' ? <PhotoFlow key={session} ctx={ctx} />
             : tone ? <ToneFlow key={session} ctx={ctx} place={arrived} />
+            : program.kind === 'photo' ? <PhotoFlow key={session} ctx={ctx} />
               : program.kind === 'mv' ? <MvFlow key={session} ctx={ctx} />
                 : later ? <LaterFlow key={session} ctx={ctx} />
                 : program.kind === 'strip' ? <StripFlow key={session} ctx={ctx} />

@@ -15,6 +15,8 @@ import {
 import { useFgHiddenPrograms, visibleFgPrograms } from '@/lib/funground/device-programs'
 import { countFgStat } from '@/lib/funground/stats'
 import { startFgBeat, watchFgFrame } from '@/lib/funground/device-beat'
+import { useFgSettings } from '@/lib/funground/device-settings'
+import { useStageBgm } from '@/app/booth/programs/stage-bgm'
 import { FgDeviceAdmin } from './FgDeviceAdmin'
 import './start.css'
 
@@ -33,6 +35,10 @@ function readQuery(search: string) {
   const device = Boolean(getBoothShell()) || q.get('device') === '1'
   return { plan, cleanKey: key, dslr: camera === 'dslr', device }
 }
+
+/** 시작 화면 배경음악(2026-12-23 사용자 지시) — ElevenLabs Music 한 곡을 이음매 없이 반복(원본 · 도구 design-review/funground-video/sound · tools/bgm-loop.sh).
+ *  체험을 열면 1.5초에 걸쳐 꺼지고 그 체험 음악이 이어받는다. 관리자 창 「시작 화면 음악」 · 원격 관리에서 끄고 켠다(lib/funground/device-settings), 주소 &bgm=0 도 끈다 */
+const LOBBY_BGM = '/assets/funground-video/lobby/bgm.m4a'
 
 /** 프로그램 → 에디토리얼 강조색 키(a-color → color …) */
 const fgKeyOf = (p: FungroundProgram): FgProgramKey => {
@@ -57,6 +63,8 @@ export function FungroundStart() {
   const state = useMemo(() => (mounted ? readQuery(search) : null), [mounted, search])
   const [opened, setOpened] = useState<Opened | null>(null)
   const scale = useFgScale()
+  const { lobbyBgm } = useFgSettings()
+  useStageBgm(state && lobbyBgm && !opened ? LOBBY_BGM : null, false)
 
   const close = useCallback(() => setOpened(null), [])
   // 띄운 화면에도 제 DEMO 워터마크가 있다 — 이 화면 것은 그동안 숨겨 두 겹으로 깔리지 않게(start.css body.fgs-open)

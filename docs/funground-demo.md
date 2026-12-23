@@ -214,6 +214,24 @@ QR 받기 업로드는 우리 서버 저장소라 AI 비용이 없다. COLOR! ·
   - 카메라: 시작 화면이 부스 앱 안이거나 주소에 `camera=dslr` 이 있으면 여는 프로그램마다 `camera=dslr` 을 붙인다(웹캠으로 시험하려면 `camera=webcam`). 웹캠만 알던 COLOR! · NEXT! 는 `src/lib/funground/dslr-feed.ts` 가 브리지 라이브뷰를 MediaStream 으로 바꿔 주고, 찍을 때는 셔터를 눌러 원본을 받는다. 브리지가 없으면 웹캠으로.
 - 남은 일: 실제 기기(32인치 포텐터치)에서 보기, 대사 문구 확인, 길잡이 목소리(지금은 글자만), 시작 화면 타일 그림을 길잡이 그림으로 바꿀지, 나래 얼굴이 온유와 닮은 점 · 남자 길잡이 셋 얼굴이 비슷한 점(사용자 확인 — 이대로).
 
+> 2026-12-22 COLOR! 책상(desk) 장면 뺌 — 문에서 창가로 바로 가는 이동 영상 move-door-window(시작 → 창가 6초).
+
+## 소리 — 배경음악 · 길잡이 목소리 · 효과음 (2026-12-22, 사용자 지시 「6종 모두 사운드, 입 모양 싱크는 안 맞춰도 됨」)
+
+- 세 겹, 코드 `src/components/funground/fg-sound.ts`. 프로그램마다 `FG_GUIDES.<프로그램>.sound: true` + `plan.bgm` 으로 켠다. **12/22 6종 모두 켬**(로컬, 미커밋). CHEESE! 는 FgVideo 가 아니라 온유 자막(CheeseFlow Say)을 그대로 읽는다 — 글 → 녹음 표 `src/components/funground/fg-voice-cheese.json`, 배경음악 `CHEESE_FG.bgm`, 켜고 끄기 ProgramApp.
+- 배경음악: ElevenLabs Music 90초 → 반복 파일(-20 LUFS) `public/assets/funground-video/<프로그램>/bgm.m4a`. 재생은 부스 영상판과 같은 `stage-bgm.ts`(끊김 없는 반복 · 말할 때 작게). **손님이 있을 때만** — 시작 화면에서 눌러 열었거나(from=start) 마지막 터치 · 단계 바뀜에서 2분 안. 아무도 없으면 끔.
+- 길잡이 목소리: 화면 대사판 글(lines · stepLines)을 그대로 읽은 녹음 `…/<프로그램>/voice/<장면 | step-단계>.m4a`(-16 LUFS). 장면에 도착해 대사판이 뜰 때 한 번, 말하는 동안 음악을 작게(`duckStageBgm`). 한 손님에게 같은 말은 한 번(첫 장면으로 돌아오면 새 손님). **대사 글을 고치면 녹음도 다시**: `node tools/voice.mjs <프로그램>`(design-review/funground-video, 글이 바뀐 줄만).
+- 목소리 배정(tools/voice.mjs VOICES): 서하 Yooni · 나래 JY · 이루 Sung-ho · 미르 Jaewon · 하람 Taek · 온유 Chaemong(eleven_v3).
+- 결과 장면 대사 끝에 6종 같은 말 「인쇄하기를 눌러 사진으로 받아 보세요.」(2026-12-22 사용자 지시). 설치 기기는 자동 인쇄(10초)가 기본이지만 단추를 누르면 바로 인쇄돼 말이 틀리지 않는다.
+- 인쇄하기를 누르면(자동 인쇄 포함, 4×6 사진만) 길잡이가 「사진을 인쇄 중이에요. 잠시만 기다렸다가, 사진이 나오면 받아 가 주세요.」(2026-12-22 사용자 지시) — `fgSay('printing')`, 녹음은 프로그램마다 `voice/printing.m4a`(tools/voice.mjs COMMON). 설치 기기에서 보내기에 실패하면 말을 멈춘다.
+- 찍은 사진이 뜨면(다시 찍기 · 다음 단추) 「이 사진으로 할까요?」(2026-12-22 사용자 지시) — `fgSay('photo-ok')`, 찰칵 0.45초 뒤. COLOR! 는 KioskClassic, 나머지는 각 화면의 사진 확인 단계에 같은 한 줄.
+- 촬영 화면에 카메라가 처음 드러나면 「정면을 바라보면 자동으로 찍혀요.」(2026-12-22 사용자 지시) — 기기 설정 「자동 촬영」이 켜져 있을 때만 · 한 손님에게 한 번 · 하던 말이 끝난 뒤(`fgSay('auto-shot', { once, after })`, FgAutoShot — 6종 공통 자리).
+- 「이 사진으로 할까요?」는 사진을 확인하는 단계가 있는 COLOR! · FORTUNE! · NEWS! · DREAM! 만(NEXT! 는 찍으면 바로 분석, CHEESE! 는 온유가 「네 컷 다 찍었어요…」).
+- TTS 가 잘못 읽는 줄은 읽는 글만 따로(tools/voice.mjs SAY — 2046 → 이천사십육 등). 받아쓰기로 모든 줄 확인(12/22). FORTUNE! sky 는 「별자리」가 계속 「열자리」로 들려 화면 글도 「반짝이는 별자리를…」로.
+- 효과음(파일 없음, Web Audio): 단추 「뽁」(화면 안 모든 단추) · 셋둘하나 「똑」 · 찰칵 · 결과 장면 도착 종소리.
+- 끄기: 주소 `&sound=0`(목소리 · 효과음) · `&bgm=0`(음악). 소리 크기는 별내 앱의 기기 설정이 모두에 곱한다.
+- 시작 화면(로비) 음악(2026-12-23 사용자 지시): `public/assets/funground-video/lobby/bgm.m4a`(밝은 라이트 팝, 76.8초 반복 · 원본 sound/bgm/lobby.mp3). 시작 화면에서 늘 돌고, 체험을 열면 1.5초에 걸쳐 꺼진 뒤 그 체험 음악이 이어받는다. 관리자 창 「이 기기 설정 → 시작 화면 음악」 · 원격 관리 「촬영 · 인쇄 자동」 칸에서 켜고 끈다(`lobbyBgm`, 기본 켬, `src/lib/funground/device-settings-core.ts`). 보통 브라우저(데모)는 화면을 한 번 눌러야 소리가 난다(자동재생 막힘) — 별내 앱은 켜자마자.
+
 ## 별내 전용 앱 (2026-12-18, 사용자 지시 「관리자 기능은 그대로, 별내 프로그램만 · cmd 하나로 설치 · 원격 업데이트」)
 - 윈도우 앱은 포토부스 · 키오스크와 **같은 앱 코드 · 같은 자동 업데이트**(tools/booth-app, latest.json 서명). 다른 것은 설치 위치 `C:\ACSCENT-Funground` · 실행 파일 `ACSCENT-Funground.exe` · config `appUrl` = `https://www.acscent.co.kr/booth-demo/funground/start?plan=a&demo=1&device=1` · 캐논 연결 켬뿐.
 - 설치 파일 `ACSCENT-Funground-Setup.cmd` 하나(캐논 EDSDK · koffi · DNP DS-RX1/DS620 드라이버 내장 → public 에 올리지 않고 USB 로). 앱 코드는 설치할 때 사이트에서 받아 서명 확인. 만드는 도구 `tools/booth-app/build-funground-setup.mjs` · `funground-setup-template.ps1` 은 마스터 설치 도구(build-master.mjs 와 같은 재료)와 함께 아직 저장소 밖(로컬).
@@ -223,7 +241,7 @@ QR 받기 업로드는 우리 서버 저장소라 AI 비용이 없다. COLOR! ·
   관리자 창을 열면 띄운 프로그램은 닫는다. 소리 크기는 iframe 프로그램에도 걸린다(`src/lib/funground/device-frame-audio.ts`, FgVideo 가 불러옴).
 - 12/18 사용자 지시 「데모 워터마크 없애고 상한 풀어」 → 시작 주소가 `demo=clean&k=dv-funground-byeollae.<서명>`(설치 기기 키, `src/lib/demo-clean-server.ts` issueDeviceKey · 기간 없음). 워터마크가 빠지고, 그 화면에서 온 AI 요청은 키오스크 하루 상한의 매장 몫(그림 400 · 분석 2000)으로, DREAM! 은 부스 데모 상한(1분 3장 · 하루 40장)을 안 센다. 비용은 펀그라운드 키 월 한도로만 묶인다. 키는 저장소에 두지 않고 설치 파일을 만들 때 `release/.funground-device-key` 에서 읽는다. 무르려면 Vercel `DEVICE_KEY_VERSION` 을 바꾸고 설치 파일을 다시 만든다.
 - `config.appUrl` 의 `demo=…` 이 바뀌면 설치 파일을 다시 돌려야 한다(설치 파일은 다시 돌리면 시작 주소를 늘 새로 쓴다).
-- 12/18 사용자 지시 「화면 정면 바라보면 자동으로 찍히게」 → 6종 촬영 화면 공통 `src/components/funground/FgAutoShot.tsx`(useFgAutoShot · FgAutoHint). 기기 안 MediaPipe 얼굴 모델로 가장 큰 얼굴이 가운데쯤 · 정면(고개 15° · 숙임 18° · 기울임 15° 안)이면 초록 「좋아요! 그대로 있으면 찍혀요」, 1초 이어지면 촬영하기를 누른 것과 같이 센다(CHEESE! 는 네 컷 시작). 카메라 칸이 실제로 보인 뒤 1.2초부터 — 길잡이 영상이 옮기는 중(`html[data-fgv-moving]`)이거나 길잡이 창이 카메라 칸을 30% 넘게 덮으면(NEXT! 은 작은 창으로 줄어야 카메라가 보인다) 세지 않는다. 촬영하기 단추는 그대로. 가짜 카메라(얼굴 사진)로 6종 모두 카메라가 보인 뒤에만 세기 시작 · 얼굴 없으면 안 찍힘 확인(실기 카메라 미확인).
+- 12/18 사용자 지시 「화면 정면 바라보면 자동으로 찍히게」 → 6종 촬영 화면 공통 `src/components/funground/FgAutoShot.tsx`(useFgAutoShot · FgAutoHint). 기기 안 MediaPipe 얼굴 모델로 가장 큰 얼굴이 가운데쯤 · 정면(고개 15° · 숙임 18° · 기울임 15° 안)이면 초록 「좋아요! 그대로 있으면 찍혀요」, 1초 이어지면 촬영하기를 누른 것과 같이 센다(CHEESE! 는 네 컷 시작). 카메라 칸이 실제로 보인 뒤 4.2초부터(12/23 1.2초 → 4.2초, 사용자 「시작이 너무 빠르다」) — 길잡이 영상이 옮기는 중(`html[data-fgv-moving]`)이거나 길잡이 창이 카메라 칸을 30% 넘게 덮으면(NEXT! 은 작은 창으로 줄어야 카메라가 보인다) 세지 않는다. 촬영하기 단추는 그대로. 가짜 카메라(얼굴 사진)로 6종 모두 카메라가 보인 뒤에만 세기 시작 · 얼굴 없으면 안 찍힘 확인(실기 카메라 미확인).
 - 12/18 「QR 생성에 실패하기도 했다」 → 원인: `/api/kiosk/share` 가 올린 뒤 24시간 지난 결과 정리(폴더마다 목록 · 지우기를 차례로, 하나에 약 1초 · 최대 40개)를 끝내고 답해, 손님이 뜸한 뒤 첫 QR 은 30~40초 걸려 화면의 기다림 상한 40초(`kx-share.ts`)에 걸렸다(실측 42 · 43 · 40 · 21초 → 정리 뒤 4초, 서버 기록은 모두 200). 정리를 답 뒤(`after`)로 · 목록은 한꺼번에 · 지우기는 한 번에.
 
 ## 문구 원칙

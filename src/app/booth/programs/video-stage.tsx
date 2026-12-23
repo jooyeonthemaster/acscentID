@@ -251,6 +251,8 @@ export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'nh-face': F
 export const CHEESE_FG: VideoPlan = {
   ...CHEESE,
   start: 'hall',
+  // 별내만 배경음악(2026-12-22) — 시티팝 일렉 피아노(design-review/funground-video/sound/bgm cheese). '/' 로 시작하면 base 밖 주소
+  bgm: '/assets/funground-video/cheese/bgm.m4a',
   pics: { ...CHEESE.pics, hall: 'hall' },
   moves: {
     ...CHEESE.moves,
@@ -301,6 +303,9 @@ function after(plan: VideoPlan, cur: Clip, target: string, pick: number, talk = 
   return talk && plan.talks?.includes(cur.at) ? greet(plan, cur.at, id) : idle(cur.at, pick, id)
 }
 
+/** 배경음악 주소 — '/' 로 시작하면 그대로, 아니면 base 안 */
+const bgmSrc = (plan: VideoPlan) => (plan.bgm!.startsWith('/') ? plan.bgm! : `${plan.base}/${plan.bgm}`)
+
 /** 그림 · 영상 이름(확장자 없이)이 있는 폴더 */
 const baseOf = (plan: VideoPlan, name: string) => plan.shared?.[name] ?? plan.base
 
@@ -314,7 +319,7 @@ export function preloadVideoPlan(plan: VideoPlan) {
   // 몸통까지 다 받고 나서 다음 것으로(머리만 받고 넘어가면 결국 다 같이 받는다)
   const lane = async () => { for (let v = names.shift(); v; v = names.shift()) await fetch(`${baseOf(plan, v)}/${v}.mp4`, { priority: 'low' }).then((r) => r.blob()).catch(() => undefined) }
   for (let i = 0; i < PRELOAD_LANES; i++) void lane()
-  if (plan.bgm) void fetch(`${plan.base}/${plan.bgm}`).catch(() => undefined)
+  if (plan.bgm) void fetch(bgmSrc(plan)).catch(() => undefined)
 }
 
 export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake = 0 }: {
@@ -330,7 +335,7 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
   const [st, setSt] = useState<{ prev: Clip | null; cur: Clip; pick: number; on: boolean; talk: boolean }>(() => ({ prev: null, cur: hi(scene, 0), pick: 0, on: false, talk: false }))
   const { prev, cur } = st
   // 배경음악 — 길잡이가 말하는 조각 동안 작게, 대기화면이 덮으면 끔
-  useStageBgm(plan.bgm && !mute ? `${plan.base}/${plan.bgm}` : null, Boolean(cur.sound))
+  useStageBgm(plan.bgm && !mute ? bgmSrc(plan) : null, Boolean(cur.sound))
   const next = after(plan, cur, scene, st.pick, st.talk)
   const ended = (id: number, n: Clip) => setSt((x) => (x.cur.id === id ? { prev: x.cur, cur: n, pick: Math.floor(Math.random() * plan.idles), on: false, talk: x.talk && !n.sound } : x))
   // 깨어남 — 다음 조각을 대사로(이미 말하는 중이면 그대로)

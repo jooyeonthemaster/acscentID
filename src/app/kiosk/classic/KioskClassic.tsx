@@ -85,6 +85,7 @@ import { usePerfumerSwitch } from '../perfumer/usePerfumerSwitch'
 import { requestScentStamp, wrapScentVideoReceipt } from '../perfumer/scent-receipt'
 import { perfumerText } from '@/lib/kiosk/perfumer-i18n'
 import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { fgSay, useFgCountSound } from '@/components/funground/fg-sound'
 import { FgAutoPrintBar } from '@/components/funground/FgAutoPrint'
 import { FG_SHOT_COUNT_S, useFgAutoPrint } from '@/lib/funground/device-settings'
 
@@ -678,6 +679,15 @@ export function KioskClassic({ pinnedMode, pc = false, design }: { pinnedMode?: 
       }
     }, 1000)
   }, [capturePhoto, program])
+  // 펀그라운드 COLOR! — 셋둘하나 · 찰칵 소리(2026-12-22, fg-sound.ts)
+  useFgCountSound(program === 'color' && isFungroundSite() ? countdown : null)
+  // 펀그라운드 COLOR! — 찍은 사진이 뜨면 길잡이가 「이 사진으로 할까요?」(2026-12-22 사용자 지시) — 찰칵 소리 뒤에
+  const fgAskPhoto = step === 'capture' && program === 'color' && isFungroundSite() && !!photo
+  useEffect(() => {
+    if (!fgAskPhoto) return
+    const t = window.setTimeout(() => fgSay('photo-ok'), 450)
+    return () => window.clearTimeout(t)
+  }, [fgAskPhoto, photo])
   // 펀그라운드 COLOR! — 정면을 보면 자동으로 5초를 센다(2026-12-18, FgAutoShot.tsx · 5초는 2026-12-21). 촬영하기 단추와 같다
   const fgAutoShot = useFgAutoShot({
     armed: step === 'capture' && program === 'color' && pc && isFungroundSite() && !photo && photoSource === 'camera' && camReady && !camError && countdown === null,

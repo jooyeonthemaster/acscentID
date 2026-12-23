@@ -23,6 +23,8 @@ import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
 import { FgAutoPrintBar } from '@/components/funground/FgAutoPrint'
 import { FG_SHOT_COUNT_S, useFgAutoPrint, useFgHomeAfterPrint } from '@/lib/funground/device-settings'
+import { fgSfx, useFgActive, useFgCountSound, useFgVoice, useStageArrived } from '@/components/funground/fg-sound'
+import CHEESE_VOICE from '@/components/funground/fg-voice-cheese.json'
 import './cheese.css'
 
 type Step = 'shoot' | 'frame' | 'save'
@@ -35,8 +37,21 @@ const FG_COUNT_S = FG_SHOT_COUNT_S
 const HOLD_MS = 900
 const COPIES = [1, 2, 3, 4]
 
+/** 자막 글 → 녹음 열쇠(펀그라운드 별내 — public/assets/funground-video/cheese/voice, design-review/funground-video/tools/voice.mjs) */
+const CHEESE_VOICE_KEY: Record<string, string> = Object.fromEntries(Object.entries(CHEESE_VOICE).map(([k, v]) => [v, k]))
+
+/** 온유 목소리(2026-12-22 사용자 지시 — 별내만): 자막이 바뀌고 영상이 그 장면에 도착하면 그 글을 읽는다. 녹음이 없는 글은 조용히 */
+function useOnyuVoice(text: string | undefined) {
+  const fgSite = useSyncExternalStore(subscribeNever, isFungroundSite, () => false)
+  const arrived = useStageArrived(fgSite)
+  const active = useFgActive(text)
+  const key = fgSite && arrived && text ? CHEESE_VOICE_KEY[text] ?? null : null
+  useFgVoice('cheese', key, active, false, true)
+}
+
 /** 온유의 말 — 영상 왼쪽 아래 자막 한 줄 */
 function Say({ children }: { children: ReactNode }) {
+  useOnyuVoice(typeof children === 'string' ? children : undefined)
   return (
     <p className="ch-say" aria-live="polite">
       <span className="ch-say-who">ONYU · 포토그래퍼</span>
@@ -138,6 +153,7 @@ function ShootStep({ ctx, shots, onShots, onNext }: { ctx: FlowCtx; shots: HTMLC
     for (let i = 1; i < n; i++) later(i * 1000, () => setRun({ cut, left: n - i }))
     later(n * 1000, async () => {
       setFlash(true); later(260, () => setFlash(false))
+      if (fgSite) fgSfx('shutter')
       try {
         const pic = crop34(await camera.still())
         const next = [...taken, pic]
@@ -159,6 +175,8 @@ function ShootStep({ ctx, shots, onShots, onNext }: { ctx: FlowCtx; shots: HTMLC
     setError(null); clear(); onShots([])
     shootCut(0, [])
   }
+  // 펀그라운드 — 셋둘하나 「똑」(찰칵은 위 shootCut, 2026-12-22)
+  useFgCountSound(fgSite && run && !hold ? run.left : null)
   // 펀그라운드 — 정면을 보면 네 컷 촬영을 저절로 시작한다(2026-12-18, FgAutoShot.tsx). 촬영하기 단추와 같다
   const autoShot = useFgAutoShot({
     armed: fgSite && !done && !run && !phone && camera.state === 'ready',
@@ -304,7 +322,7 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
     <>
     {/* 펀그라운드 — 모니터까지 옮기는 동안(약 10초) 멈춘 것처럼 보이지 않게 안내 · 진행 막대. 도착하면(data-arrived) 사라진다(2026-12-17 UX 점검 2차 #4) */}
     {fgSite && <p className="ch-fg-wait" role="status"><b>네 컷을 모니터에 펼치는 중이에요</b><span>잠시 뒤 프레임을 고를 수 있어요</span><i aria-hidden="true" /></p>}
-    <ScreenApp say="사진 진짜 잘 나왔어요! 마음에 드는 프레임을 골라 주세요.">
+    <ScreenApp say={fgSite ? '사진 진짜 잘 나왔어요! 프레임을 고르고 인쇄하기를 눌러 사진으로 받아 보세요.' : '사진 진짜 잘 나왔어요! 마음에 드는 프레임을 골라 주세요.'}>
       <div className="ch-app-body">
         <div className="ch-app-view">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -364,6 +382,7 @@ function FrameStep({ shots, frameId, onFrame, copies, onCopies, onRetake, onPrin
  * 위에 얇은 앱 제목줄(사진 편집 프로그램처럼), 그 아래에 온유의 말 한 줄.
  */
 function ScreenApp({ say, children }: { say: string; children: ReactNode }) {
+  useOnyuVoice(say)
   return (
     <div className="ch-screen">
       <div className="ch-app">

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { KX_IDLE, KxCamView, KxFoot, KxHome, KxLang, KxPage, KxReceiptSheet, KxSaveSheet, KxSpinner, KxStart, KxSteps, KxTop, useKx, useKxCamera, useKxScreen, type KxShareFile } from '../kx'
 import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { useFgCountSound } from '@/components/funground/fg-sound'
 import { FgAutoPrintBar } from '@/components/funground/FgAutoPrint'
 import { FG_SHOT_COUNT_S, useFgAutoPrint } from '@/lib/funground/device-settings'
 import type { KxReceipt } from '../kx-receipt'
@@ -401,6 +402,8 @@ export default function CareerMode() {
     }
   }, [analyze])
 
+  // 펀그라운드 NEXT! — 셋둘하나 · 찰칵 소리(2026-12-22, fg-sound.ts). 찍은 뒤 확인 없이 바로 넘어가 「이 사진으로 할까요?」는 없다
+  useFgCountSound(fgTheme ? cam.countdown : null)
   // 펀그라운드 — 정면을 보면 자동으로 5초를 센다(2026-12-18, FgAutoShot.tsx · 5초는 2026-12-21). 촬영하기 단추와 같다
   const autoShot = useFgAutoShot({
     armed: Boolean(fgTheme) && step === 'face' && !shot && cam.state === 'ready' && cam.countdown === null,
