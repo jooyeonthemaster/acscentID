@@ -15,12 +15,13 @@ export function stageApp(app) {
     path.join(here, 'app/main.js'), '--bundle', '--platform=node', '--target=node20', '--format=cjs',
     '--external:electron', `--outfile=${path.join(app, 'main.js')}`, '--log-level=warning',
   ], { stdio: 'inherit' })
-  for (const f of ['package.json', 'signage.ico', 'jimfflex-signage.ico']) fs.copyFileSync(path.join(here, 'app', f), path.join(app, f))
+  for (const f of ['package.json', 'signage.ico', 'jimfflex-signage.ico', 'bridge-preload.js']) fs.copyFileSync(path.join(here, 'app', f), path.join(app, f))
   fs.cpSync(path.join(here, 'app/web'), path.join(app, 'web'), { recursive: true })
+  buildSb(path.join(app, 'web/sb.js'))
   // 다른 와이파이에서 다루기 — 공개 키(anon)와 원격 페이지 주소만. 서비스 키는 넣지 않는다
   const env = readEnv()
   fs.writeFileSync(path.join(app, 'remote-config.json'), JSON.stringify({ url: env.url, anon: env.anon, page: REMOTE_PAGE }, null, 1))
-  for (const must of ['main.js', 'web/control.html', 'web/player.html', 'web/thumb.html']) {
+  for (const must of ['main.js', 'bridge-preload.js', 'web/control.html', 'web/player.html', 'web/thumb.html', 'web/bridge.html', 'web/sb.js']) {
     if (!fs.existsSync(path.join(app, must))) throw new Error('묶음에 빠졌습니다: ' + must)
   }
   const bundled = fs.readFileSync(path.join(app, 'main.js'), 'utf8')
@@ -29,6 +30,21 @@ export function stageApp(app) {
   execFileSync(process.execPath, ['--check', path.join(app, 'main.js')])
   return JSON.parse(fs.readFileSync(path.join(app, 'package.json'), 'utf8')).version
 }
+
+// 숨은 크롬 창(web/bridge.html)이 쓰는 supabase-js 브라우저판(window.supabase) — 원격 페이지 sb.js 와 같은 것 (2026-12-23)
+//   node tools/signage-app/stage-app.mjs --sb  →  app/web/sb.js (맥에서 앱을 바로 띄워 시험할 때)
+export function buildSb(out) {
+  const entry = path.join(path.dirname(out), '_sb-entry.js')
+  fs.writeFileSync(entry, "export { createClient } from '@supabase/supabase-js'\n")
+  try {
+    execFileSync(path.join(repo, 'node_modules/.bin/esbuild'), [
+      entry, '--bundle', '--minify', '--format=iife', '--global-name=supabase', '--platform=browser', '--target=es2020', `--outfile=${out}`, '--log-level=warning',
+    ], { stdio: 'inherit', cwd: repo, env: { ...process.env, NODE_PATH: path.join(repo, 'node_modules') } })
+  } finally {
+    fs.rmSync(entry, { force: true })
+  }
+}
+if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv.includes('--sb')) buildSb(path.join(here, 'app/web/sb.js'))
 
 /** 앱 폴더 안 파일 목록(상대 경로, / 구분) */
 export function listFiles(dir, base = dir) {

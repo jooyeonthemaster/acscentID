@@ -2,3 +2,4 @@ release/
 dev-data/
 remote-web/dist/
 remote-web/.vercel/
+app/web/sb.js

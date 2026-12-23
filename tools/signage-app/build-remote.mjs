@@ -46,6 +46,8 @@ fs.writeFileSync(path.join(dist, 'package.json'), JSON.stringify({ name: 'acscen
 fs.writeFileSync(
   path.join(dist, 'vercel.json'),
   JSON.stringify({
+    // 우회 연결 — PC 가 쪽지를 최대 20초 기다렸다 가져간다
+    functions: { 'api/relay.js': { maxDuration: 30 } },
     headers: [
       // 액자(iframe)는 같은 출처와 JIMFFLEX 관리자 페이지(jimfflex.vercel.app/admin, /signage/ 로 프록시)에서만
       { source: '/(.*)', headers: [{ key: 'Cache-Control', value: 'no-cache' }, { key: 'X-Frame-Options', value: 'SAMEORIGIN' }, { key: 'Content-Security-Policy', value: "frame-ancestors 'self' https://jimfflex.vercel.app" }, { key: 'Referrer-Policy', value: 'no-referrer' }] },

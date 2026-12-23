@@ -7,7 +7,7 @@
 //   · 업데이트(updater.js): 새벽 3~5시에 새 버전이면 스스로 깔고 다시 켠다(켤 때는 확인만) · 「최신 버전으로 업데이트」는 확인 뒤 바로
 // 설치하면 C:\ACSCENT-SIGNAGE (실행 파일 옆 config.json · userdata\ · 사진영상_넣기\).
 'use strict'
-const { app, BrowserWindow, screen, Tray, Menu, globalShortcut, powerSaveBlocker, dialog, session, nativeImage, shell } = require('electron')
+const { app, BrowserWindow, screen, Tray, Menu, globalShortcut, powerSaveBlocker, dialog, session, nativeImage, shell, ipcMain, net } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const QRCode = require('qrcode/lib/core/qrcode')
@@ -25,7 +25,65 @@ function remoteConf() {
   const url = process.env.SIGNAGE_SB_URL || c.url
   const anon = process.env.SIGNAGE_SB_ANON || c.anon
   const page = process.env.SIGNAGE_REMOTE_PAGE || c.page
-  return url && anon && page ? { url, anon, page, relay: page.replace(/\/$/, '') + '/api/relay' } : null
+  // relay 는 원격 페이지 본래 주소로 바로(jimfflex 프록시를 거치면 우회 연결의 20초 기다리기가 끊길 수 있어서)
+  const relay = process.env.SIGNAGE_RELAY || c.relay || 'https://acscent-signage.vercel.app/api/relay'
+  return url && anon && page ? { url, anon, page, relay } : null
+}
+
+// 주소 받기는 크롬 네트워크로 — 윈도우 프록시 · 회사 보안 인증서를 브라우저와 똑같이 탄다(Node 는 그걸 모른다) (2026-12-23)
+const netFetch = (url, opts) => net.fetch(url, { ...(opts || {}), bypassCustomProtocolHandlers: true })
+
+// 원격 실시간 연결을 하는 숨은 크롬 창(web/bridge.html) — remote.js 가 부른다
+function makeBridge() {
+  // 시험: 행사장처럼 웹소켓만 막기(SIGNAGE_TEST=1 SIGNAGE_TEST_BLOCK_WS=1)
+  if (process.env.SIGNAGE_TEST === '1' && process.env.SIGNAGE_TEST_BLOCK_WS === '1' && !makeBridge.blocked) {
+    makeBridge.blocked = true
+    session.defaultSession.webRequest.onBeforeRequest({ urls: ['wss://*/*', 'ws://*/*'] }, (_d, cb) => cb({ cancel: true }))
+  }
+  const win = new BrowserWindow({
+    show: false,
+    width: 200,
+    height: 200,
+    skipTaskbar: true,
+    webPreferences: { preload: path.join(__dirname, 'bridge-preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
+  })
+  let ready = false
+  let cb = () => {}
+  const queue = []
+  const flush = () => {
+    while (queue.length && !win.isDestroyed()) win.webContents.send('sg-bridge', queue.shift())
+  }
+  const onIpc = (e, m) => {
+    if (win.isDestroyed() || e.sender !== win.webContents || !m) return
+    if (m.ev === 'ready') {
+      clearTimeout(readyTimer)
+      ready = true
+      flush()
+    }
+    cb(m)
+  }
+  ipcMain.on('sg-bridge', onIpc)
+  const readyTimer = setTimeout(() => !ready && cb({ ev: 'ready', ok: false }), 15e3)
+  const destroy = () => {
+    clearTimeout(readyTimer)
+    ipcMain.removeListener('sg-bridge', onIpc)
+    if (!win.isDestroyed()) win.destroy()
+  }
+  win.webContents.on('render-process-gone', () => {
+    destroy()
+    setTimeout(() => remote && remote.bridgeGone(), 3000)
+  })
+  win.loadFile(path.join(__dirname, 'web', 'bridge.html')).catch(() => {})
+  return {
+    kind: 'chrome',
+    on: (f) => (cb = f),
+    post: (m) => {
+      if (win.isDestroyed()) return
+      queue.push(m)
+      if (ready) flush()
+    },
+    destroy,
+  }
 }
 
 const VERSION = require('./package.json').version
@@ -330,7 +388,8 @@ function autoUpdateLoop() {
   const tick = async () => {
     try {
       const r = await checkUpdate()
-      const hour = new Date().getHours()
+      // 한국 시간으로 — 행사 PC 시간대가 미국으로 되어 있으면 저녁 8~10시에 깔려 버린다(12/23 현장 PC)
+      const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', hour: 'numeric', hourCycle: 'h23' }).format(new Date()))
       if (r.state === 'available' && AUTO_UPDATE && hour >= 3 && hour < 5) await installUpdate(r.info, '새벽')
     } catch {}
   }
@@ -483,6 +542,7 @@ function restart() {
 
 async function start() {
   refreshShortcuts()
+  updater.setFetch(netFetch)
   // 소리 나갈 곳(HDMI 스피커) 이름을 읽게 · 다른 권한은 쓰지 않는다
   session.defaultSession.setPermissionCheckHandler((_wc, perm) => ['media', 'speaker-selection'].includes(perm))
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(['media', 'speaker-selection'].includes(perm)))
@@ -518,7 +578,7 @@ async function start() {
   }
   if (RCONF && config.remote !== false) {
     try {
-      remote = startRemote({ srv, conf: RCONF })
+      remote = startRemote({ srv, conf: RCONF, makeBridge: process.env.SIGNAGE_NODE_REMOTE === '1' ? null : makeBridge, netFetch, version: VERSION })
     } catch (e) {
       console.error('remote', e)
     }

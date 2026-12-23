@@ -319,6 +319,8 @@ function localT() {
 // 다른 와이파이에서 — Supabase 실시간 채널(사이니지 PC 의 remote.js 와 짝). 채널 이름은 원격 코드의 sha256
 function remoteT(R) {
   let client = null, ch = null, room = '', pcHere = false, code = ''
+  // 우회 연결(12/23) — PC 가 실시간에 못 붙으면 5초마다 「alive」만 방송하고, 이쪽 요청은 relay 쪽지함(mb-put)으로 받는다
+  let presPc = false, aliveAt = 0, viaHttp = false
   const pend = new Map()
   const thumbs = new Map() // id → data URL
   const asking = new Set()
@@ -331,7 +333,9 @@ function remoteT(R) {
       const p = { resolve, reject, onProgress, arm: () => { clearTimeout(p.t); p.t = setTimeout(() => { pend.delete(id); reject(httpErr(408, 'timeout')) }, timeout) } }
       p.arm()
       pend.set(id, p)
-      ch.send({ type: 'broadcast', event: 'm', payload: { type: 'req', id, path, body } })
+      const payload = { type: 'req', id, path, body }
+      if (viaHttp) relay('mb-put', { msg: payload }).catch(() => { clearTimeout(p.t); pend.delete(id); reject(httpErr(503, '우회 연결로 보내지 못했습니다 — 잠시 뒤 다시')) })
+      else ch.send({ type: 'broadcast', event: 'm', payload })
     })
   }
   async function hello() {
@@ -356,15 +360,12 @@ function remoteT(R) {
       } else if (m.type === 'progress') {
         const p = pend.get(m.id)
         if (p) { p.arm(); if (p.onProgress) p.onProgress(m.done) }
-      } else onMessage(m)
+      } else if (m.type === 'alive') { aliveAt = Date.now(); seePc() }
+      else onMessage(m)
     })
     ch.on('presence', { event: 'sync' }, () => {
-      const was = pcHere
-      pcHere = !!ch.presenceState().pc
-      setConn(pcHere, pcHere ? '원격 연결됨' : '사이니지 PC 안 보임')
-      if (pcHere) pcGone(false)
-      else if (!document.body.classList.contains('pcgone')) pcGone()
-      if (pcHere && !was && S.state) hello().catch(() => {}) // PC 가 다시 켜지면 처음부터 받기
+      presPc = !!ch.presenceState().pc
+      seePc()
     })
     await new Promise((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('인터넷 연결을 확인해 주세요')), 10000)
@@ -374,6 +375,18 @@ function remoteT(R) {
       })
     })
   }
+  function seePc() {
+    if (!ch) return
+    const was = pcHere
+    const alive = Date.now() - aliveAt < 16000
+    pcHere = presPc || alive
+    viaHttp = !presPc && alive
+    setConn(pcHere, pcHere ? (viaHttp ? '원격 연결됨(우회 · 조금 느림)' : '원격 연결됨') : '사이니지 PC 안 보임')
+    if (pcHere) pcGone(false)
+    else if (S.state && !document.body.classList.contains('pcgone')) pcGone()
+    if (pcHere && !was && S.state) hello().catch(() => {}) // PC 가 다시 켜지면 처음부터 받기
+  }
+  setInterval(seePc, 3000)
   async function relay(action, body) {
     const r = await fetch(R.relay, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, room, ...body }) })
     const j = await r.json().catch(() => ({}))
@@ -402,6 +415,8 @@ function remoteT(R) {
       if (c.length !== 8) throw new Error('코드 8자리를 넣어 주세요')
       c = c.slice(0, 4) + '-' + c.slice(4)
       await open(c)
+      // PC 가 실시간(바로) 또는 우회(5초마다 alive)로 보일 때까지 최대 12초
+      for (let i = 0; i < 40 && !pcHere; i++) await new Promise((ok) => setTimeout(ok, 300))
       try {
         await hello()
       } catch {
@@ -474,7 +489,7 @@ function showLogin() {
   setTimeout(() => $('#pin').focus(), 50)
 }
 $('#loginBtn').onclick = async () => {
-  $('#loginErr').textContent = T.remote ? '사이니지 PC 를 찾는 중…(최대 10초)' : ''
+  $('#loginErr').textContent = T.remote ? '사이니지 PC 를 찾는 중…(최대 15초)' : ''
   try {
     await T.login($('#pin').value)
   } catch (e) {
@@ -873,7 +888,7 @@ function renderSet() {
   const rm = S.info.remote || {}
   const link = rm.page ? `${rm.page.replace(/\/$/, '')}/#${rm.code}` : ''
   const others = T.remote ? Math.max(0, (rm.remotes || 0) - 1) : rm.remotes || 0
-  const rState = !rm.page ? '이 설치본에는 원격 기능이 없습니다' : !rm.on ? '꺼짐' : rm.connected ? `켜짐 · 인터넷 연결됨${others ? ` · 지금 ${T.remote ? '나 말고 ' : ''}${others}명 원격 접속 중` : ''}` : `켜짐 · ${rm.error || '인터넷 연결 기다리는 중'}`
+  const rState = !rm.page ? '이 설치본에는 원격 기능이 없습니다' : !rm.on ? '꺼짐' : rm.connected ? `켜짐 · 인터넷 연결됨${rm.via === 'http' ? '(우회 연결 — 행사장 망이 실시간 연결을 막아 조금 느림)' : ''}${others ? ` · 지금 ${T.remote ? '나 말고 ' : ''}${others}명 원격 접속 중` : ''}` : `켜짐 · ${rm.error || '인터넷 연결 기다리는 중'}`
   // 관리자 창은 손님이 보는 사이니지 위에 뜬다 — 원격 코드 · QR 은 「보기」를 눌러야 10초만
   const showCode = !ADMIN || Date.now() < (S.codeUntil || 0)
   const codeHtml = showCode

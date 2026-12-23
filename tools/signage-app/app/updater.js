@@ -35,7 +35,24 @@ function compareVersion(a, b) {
   return 0
 }
 
+// main 이 크롬 네트워크(net.fetch)를 넣어 주면 그걸로 — 회사 · 행사장 망의 프록시 · 보안 인증서를 브라우저처럼 탄다 (2026-12-23)
+let fetchImpl = null
+function setFetch(f) {
+  fetchImpl = f
+}
+async function getVia(url, timeoutMs) {
+  let r
+  try {
+    r = await fetchImpl(url, { headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache', 'User-Agent': 'acscent-signage-app' }, signal: AbortSignal.timeout(timeoutMs) })
+  } catch (e) {
+    throw new Error(e && e.name === 'TimeoutError' ? '업데이트 서버가 답이 없습니다(인터넷 확인)' : '업데이트 서버에 닿지 못했습니다(인터넷 확인)')
+  }
+  if (r.status !== 200) throw new Error(r.status === 404 ? '업데이트 파일을 찾지 못했습니다(잠시 뒤 다시)' : `업데이트 서버가 지금 답을 못 합니다(${r.status})`)
+  return Buffer.from(await r.arrayBuffer())
+}
+
 function get(url, timeoutMs, redirects = 3) {
+  if (fetchImpl) return getVia(url, timeoutMs)
   return new Promise((resolve, reject) => {
     const mod = url.startsWith('https:') ? https : http
     const req = mod.get(url, { headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache', 'User-Agent': 'acscent-signage-app' } }, (res) => {
@@ -140,4 +157,4 @@ function apply(update, appDir) {
   fs.rmSync(next, { recursive: true, force: true })
 }
 
-module.exports = { latest, download, apply, compareVersion, DEFAULT_UPDATE_URL, APP_ID }
+module.exports = { latest, download, apply, compareVersion, setFetch, DEFAULT_UPDATE_URL, APP_ID }

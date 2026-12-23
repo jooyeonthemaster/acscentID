@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>bridge</title></head>
+<body>
+<!-- 사이니지 원격 다리 (2026-12-23)
+     main 의 Node 대신 이 숨은 창(크롬)이 Supabase 실시간 채널에 붙는다 — 회사 · 행사장 망의 프록시 · 보안 인증서를 브라우저와 똑같이 탄다.
+     main → { op: 'connect', url, anon, topic } · { op: 'send', payload } · { op: 'close' }
+     main ← { ev: 'status', s, err } · { ev: 'presence', remotes } · { ev: 'm', payload } · { ev: 'ready', ok } -->
+<script src="sb.js"></script>
+<script>
+const B = window.sgBridge
+let client = null
+let ch = null
+let conf = null
+const post = (m) => B.post(m)
+async function close() {
+  if (ch && client) { try { await client.removeChannel(ch) } catch {} }
+  ch = null
+}
+async function connect(c) {
+  await close()
+  if (!client || !conf || conf.url !== c.url) client = window.supabase.createClient(c.url, c.anon, { auth: { persistSession: false }, realtime: { params: { eventsPerSecond: 20 } } })
+  conf = c
+  const my = client.channel(c.topic, { config: { broadcast: { self: false, ack: false }, presence: { key: 'pc' } } })
+  ch = my
+  my.on('presence', { event: 'sync' }, () => {
+    if (ch !== my) return
+    const st = my.presenceState()
+    post({ ev: 'presence', remotes: Object.keys(st).filter((k) => k !== 'pc').reduce((n, k) => n + st[k].length, 0) })
+  })
+  my.on('broadcast', { event: 'm' }, ({ payload }) => { if (ch === my) post({ ev: 'm', payload }) })
+  my.subscribe((s, err) => {
+    if (ch !== my) return
+    if (s === 'SUBSCRIBED') my.track({ role: 'pc', at: Date.now() }).catch(() => {})
+    post({ ev: 'status', s, err: err ? String(err.message || err) : '' })
+  })
+}
+B.on((m) => {
+  if (m.op === 'connect') connect(m).catch((e) => post({ ev: 'status', s: 'CHANNEL_ERROR', err: 'bridge: ' + e.message }))
+  else if (m.op === 'send' && ch) ch.send({ type: 'broadcast', event: 'm', payload: m.payload }).catch(() => {})
+  else if (m.op === 'close') close()
+})
+post({ ev: 'ready', ok: !!window.supabase })
+</script>
+</body></html>
