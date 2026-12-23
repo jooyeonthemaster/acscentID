@@ -17,7 +17,6 @@ const TABS: [Tab, string][] = [['devices', '기기'], ['stats', '통계'], ['res
 const PHASE: Record<string, string> = { idle: '기다리는 중', shoot: '촬영 중', review: '사진 확인', result: '결과 보는 중', leave: '내려가는 중' }
 const VIEW: Record<string, string> = { home: '첫 화면', count: '인원 고르기', births: '생년월일', saju: '사주 생년월일', face: '관상 주제', wait: '앞 팀 기다리는 중', 'wait-stage': '무대 화면 기다림', ready: '무대로 안내 중' }
 const CAMERA: Record<string, string> = { ready: '정상', starting: '켜는 중', error: '오류', none: '없음', denied: '권한 없음' }
-const PROGRAMS: [string, string][] = [['photo', '레드카펫(사주 · 관상 포함)'], ['saju', '사주만'], ['face', '관상만']]
 
 interface Stats {
   at: number
@@ -30,7 +29,7 @@ interface Stats {
     at: number; people: number; saju: number; face: number; thumb: string | null; page: string
     /** 촬영 끝 → 최종 인화본(ms, 부스 기록) — 2026-12-23 이전 팀 · 데모는 없다 */
     /** made = AI 가 실제로 입힌 컷(나머지는 합성된 다른 컷으로 채움 · 하나도 없으면 원본) */
-    time: { total: number; qr: number | null; ai: number | null; check: number | null; made: number; cuts: number } | null
+    time: { total: number; qr: number | null; ai: number | null; check: number | null; made: number; cuts: number; detail?: string[] } | null
   }[]
   ai: { usage: number | null; daily: number | null; weekly: number | null; monthly: number | null; limit: number | null; remaining: number | null } | null
 }
@@ -272,7 +271,6 @@ function StageSettings({ s, on, ask }: { s: OpsStatus; on: boolean; ask: (cmd: O
   const v = (k: string) => (k in draft ? draft[k] : cur[k])
   const set = (k: string, val: unknown) => setDraft((d) => (JSON.stringify(cur[k]) === JSON.stringify(val) ? Object.fromEntries(Object.entries(d).filter(([x]) => x !== k)) : { ...d, [k]: val }))
   const n = Object.keys(draft).length
-  const programs = (Array.isArray(v('programs')) ? v('programs') : []) as string[]
   const num = (k: string, lo: number, hi: number) => (
     <input type="number" min={lo} max={hi} value={Number(v(k) ?? lo)} onChange={(e) => set(k, Math.max(lo, Math.min(hi, Math.round(Number(e.target.value) || lo))))} />
   )
@@ -284,25 +282,12 @@ function StageSettings({ s, on, ask }: { s: OpsStatus; on: boolean; ask: (cmd: O
         <label>AI 레드카펫 사진<select value={String(v('ai'))} onChange={(e) => set('ai', e.target.value === 'true')}><option value="true">켜기</option><option value="false">끄기(찍은 사진 그대로)</option></select></label>
         <label>AI 화질<select value={String(v('aiModel'))} onChange={(e) => set('aiModel', e.target.value)}><option value="best">고급(GPT Image · 느림)</option><option value="mid">중간(기본)</option><option value="fast">빠름</option></select></label>
         <label>시즌<select value={String(v('season'))} onChange={(e) => set('season', e.target.value)}><option value="auto">날짜 따라(12/31까지 겨울)</option><option value="xmas">겨울 시상식</option><option value="newyear">신년 시상식</option></select></label>
-        <label>사주 · 관상 AI 초상<select value={String(v('readingAi'))} onChange={(e) => set('readingAi', e.target.value === 'true')}><option value="true">켜기</option><option value="false">끄기</option></select></label>
         <label>인화하는 곳<select value={String(v('printAt'))} onChange={(e) => set('printAt', e.target.value)}><option value="desk">안내데스크</option><option value="booth">부스</option></select></label>
-        <label>레드카펫 인화 매수{num('copies', 1, 4)}</label>
-        <label>사주 · 관상 인화 매수{num('readingCopies', 1, 4)}</label>
+        <label>인화 매수{num('copies', 1, 4)}</label>
         <label>인화지 남음{num('paperLeft', 0, 9999)}</label>
         <label>사진 방향<select value={String(v('orientation'))} onChange={(e) => set('orientation', e.target.value)}><option value="portrait">세로</option><option value="landscape">가로</option></select></label>
         <label>안내 소리<select value={String(v('sound'))} onChange={(e) => set('sound', e.target.value === 'true')}><option value="true">켜기</option><option value="false">끄기</option></select></label>
         <label>소리 크기(10~100){num('soundVol', 10, 100)}</label>
-        <fieldset>
-          <legend>터치 화면 프로그램</legend>
-          {PROGRAMS.map(([id, label]) => (
-            <label key={id} className="ja-check">
-              <input type="checkbox" checked={programs.includes(id)} onChange={(e) => {
-                const next = e.target.checked ? [...programs, id] : programs.filter((p) => p !== id)
-                if (next.length) set('programs', PROGRAMS.map(([p]) => p).filter((p) => next.includes(p)))
-              }} /> {label}
-            </label>
-          ))}
-        </fieldset>
       </div>
       <div className="ja-btns">
         <button type="button" disabled={!on || !n} onClick={() => { ask('set', `설정 ${n}개 바꾸기`, undefined, draft); setDraft({}) }}>보내기</button>
@@ -400,7 +385,7 @@ interface DayResults {
   summary: { teams: number; people: number; solo: number; group: number; sheets: number }
   items: {
     token: string; at: number; people: number; saju: number; face: number; thumb: string | null; page: string
-    time: { total: number; qr: number | null; made: number; cuts: number; detail?: string[] } | null
+    time: { total: number; qr: number | null; made: number; cuts: number } | null
   }[]
   next: number | null
 }
@@ -533,7 +518,7 @@ function Results({ onOut }: { onOut: () => void }) {
                     {r.thumb ? <img src={r.thumb} alt="" loading="lazy" /> : <div className="ja-noimg">사진 없음</div>}
                     <span>{clockOf(r.at)} · {r.people}명{r.saju + r.face ? ` · 결과지 ${r.saju + r.face}` : ''}</span>
                     {r.time && (
-                      <span className="ja-shot-time" data-slow={r.time.total > 90_000 ? '' : undefined} title={r.time.detail?.length ? r.time.detail.join('\n') : undefined}>
+                      <span className="ja-shot-time" data-slow={r.time.total > 90_000 ? '' : undefined}>
                         사진까지 {formatSeconds(r.time.total)}{r.time.qr ? ` · QR ${formatSeconds(r.time.qr)}` : ''}
                         {r.time.cuts > r.time.made ? <em> · {r.time.made ? `합성 실패 ${r.time.cuts - r.time.made}컷(다른 컷으로 채움)` : `합성 실패 · 원본 ${r.time.cuts}컷`}</em> : null}
                       </span>

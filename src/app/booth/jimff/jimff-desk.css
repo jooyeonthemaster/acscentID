@@ -292,3 +292,14 @@
 .jd-big-making-title { margin: 0; font-size: 44px; font-weight: 800; color: var(--jc-gold); }
 .jd-big-making-note { margin: 0; font-size: 28px; line-height: 1.6; color: var(--jc-ink, #f8efdd); }
 .jd-big-making-note b { color: var(--jc-gold); font-variant-numeric: tabular-nums; }
+
+/* 부스 원격 — 운영 단추(2열) · 「설정 전부」 큰 단추(2026-12-23 사용자 「데스크에서도 기기의 모든 것을」) */
+.jr-ops { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.jr-ops .jd-btn { height: 70px; font-size: 23px; justify-content: flex-start; padding: 0 20px; }
+.jr-ops .jd-btn[data-warn] { border-color: var(--jc-gold); color: var(--jc-gold); }
+.jd .jr-setbtn { display: flex; align-items: center; gap: 20px; width: 100%; min-height: 104px; padding: 14px 26px; border: 0; border-radius: 14px; background: var(--jc-gold); color: #3a0610; text-align: left; cursor: pointer; }
+.jd .jr-setbtn:disabled { opacity: 0.4; }
+.jr-setbtn svg { width: 44px; height: 44px; flex: none; }
+.jr-setbtn span { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.jr-setbtn b { font-size: 34px; font-weight: 900; }
+.jr-setbtn small { font-size: 20px; font-weight: 600; opacity: 0.85; }

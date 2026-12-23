@@ -178,7 +178,6 @@ export function normalizeJimffSettings(raw: unknown): JimffSettings {
   const learned = Array.isArray(remote.learned)
     ? [...new Set(remote.learned.filter((k): k is string => typeof k === 'string' && k.length > 0 && k.length <= 40))].slice(0, JIMFF_LIMITS.learned)
     : []
-  const programs = Array.isArray(r.programs) ? JIMFF_PROGRAMS.filter((p) => (r.programs as unknown[]).includes(p)) : []
   // 옛 흐름 판으로 저장된 기기 — 확인 화면 · 컷 사이 초를 새 기본으로 한 번 바꾼다(다른 값은 그대로)
   const oldFlow = r.flowRev !== FLOW_REV && raw !== null && raw !== undefined
   return {
@@ -207,7 +206,8 @@ export function normalizeJimffSettings(raw: unknown): JimffSettings {
       shutter: typeof remote.shutter === 'boolean' ? remote.shutter : d.remote.shutter,
       learned,
     },
-    programs: programs.length ? programs : [...d.programs],
+    // 2026-12-23 사용자 「고를 수 있는 프로그램은 옛날 버전의 잔재」 — 이제는 늘 레드카펫 한 체험(찍은 얼굴로 관상 · 생년월일로 사주). 켜고 끄기를 없애고 늘 전부
+    programs: [...JIMFF_PROGRAMS],
     readingZoom: int(r.readingZoom, JIMFF_LIMITS.readingZoom, d.readingZoom),
     readingY: int(r.readingY, JIMFF_LIMITS.readingY, d.readingY),
     readingSec: int(r.readingSec, JIMFF_LIMITS.readingSec, d.readingSec),
@@ -254,6 +254,22 @@ export function withCuts(s: JimffSettings, cuts: number): JimffSettings {
 /** 틀을 바꾸면 컷 수도 맞춘다 — A · C 는 한 컷, B 는 (지금 한 컷이면) 네 컷 */
 export function withFrame(s: JimffSettings, frame: JimffFrame): JimffSettings {
   return { ...s, frame, cuts: frame === 'B' ? (s.cuts === 1 ? 4 : s.cuts) : 1 }
+}
+
+/** 밖에서 바꿀 수 있는 설정 — 판 번호 · 프로그램(늘 전부)은 빼고 전부(2026-12-23 사용자 「데스크에서도 기기의 모든 것을」) */
+export const JIMFF_PATCH_KEYS = (Object.keys(DEFAULT_JIMFF_SETTINGS) as (keyof JimffSettings)[]).filter((k) => k !== 'aiRev' && k !== 'flowRev' && k !== 'programs')
+
+/** 설정 일부 바꾸기 — 운영자 화면 · 설정 팝업 · 데스크 원격 · 통합 관리자가 모두 이것으로.
+ *  컷 수 → 틀, 틀 → 컷 수를 같이 맞추고, 가로 카메라면 회전을 그대로 둔다. 모르는 칸은 버리고 값은 normalize 가 범위에 맞춘다 */
+export function patchJimffSettings(patch: Record<string, unknown>): JimffSettings {
+  const pick = Object.fromEntries(JIMFF_PATCH_KEYS.filter((k) => k in patch).map((k) => [k, patch[k]])) as Partial<JimffSettings>
+  return writeJimffSettings((prev) => {
+    let next = normalizeJimffSettings({ ...prev, ...pick })
+    if ('cuts' in pick) next = withCuts(next, Number(pick.cuts))
+    else if ('frame' in pick && next.frame) next = withFrame(next, next.frame)
+    if (pick.orientation === 'landscape') next = { ...next, rotation: 0 }
+    return next
+  })
 }
 
 /** n번째 컷(0부터)의 포즈 */

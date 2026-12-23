@@ -5,7 +5,7 @@
 
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import type { JimffProgram } from './link'
-import { kstToday } from './settings'
+import { kstToday, type JimffSettings } from './settings'
 import type { JimffAppInfo } from '@/lib/photobooth/booth-shell'
 
 export const GALLERY_PORT = 17880
@@ -335,7 +335,10 @@ export interface BoothStageStatus {
   /** 무대 화면이 마지막으로 알린 뒤 지난 초 — 크면 무대 화면이 멈췄거나 꺼진 것 */
   ageSec: number
   /** orientation · sound 는 2026-12-18 저녁 판부터(예전 부스는 없다) */
-  settings: { printAt: 'booth' | 'desk'; ai: boolean; aiModel: string; readingAi: boolean; season: string; programs: JimffProgram[]; copies: number; readingCopies: number; paperLeft: number; orientation?: 'portrait' | 'landscape'; sound?: boolean }
+  /** 2026-12-23 판부터 설정 전부(예전 부스는 일부만 — 없는 칸은 기본값으로 보인다) */
+  settings: Partial<JimffSettings> & { printAt: 'booth' | 'desk'; ai: boolean; aiModel: string; copies: number }
+  /** 데스크 운영 단추를 켜고 끌 상태(2026-12-23 판부터) */
+  can?: { retake?: boolean; reprint?: boolean; cancelNext?: boolean; learning?: boolean; swap?: boolean }
 }
 export interface BoothRemoteStatus extends JimffAppInfo {
   name: string
@@ -345,7 +348,9 @@ export interface BoothRemoteStatus extends JimffAppInfo {
   stage: BoothStageStatus | null
   gallery: { count: number; freeMb: number | null; error: string | null }
 }
-export type RemoteCommand = 'idle' | 'set' | 'operator' | 'reload' | 'restart' | 'check' | 'update'
+export type RemoteCommand = 'idle' | 'set' | 'act' | 'operator' | 'reload' | 'restart' | 'check' | 'update'
+/** act 로 보내는 운영 동작 */
+export type RemoteAct = 'retake' | 'redcarpet' | 'reprint' | 'camera' | 'cancel-next' | 'sound-test' | 'swap' | 'learn'
 
 async function remoteFetch(booth: DeskBooth, path: string, init?: RequestInit): Promise<Response> {
   let res: Response

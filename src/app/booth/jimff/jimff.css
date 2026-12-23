@@ -673,3 +673,24 @@
 .jc-leave .jc-leave-no > span { font-size: 52px; color: var(--jc-gold); }
 .jc-leave .jc-leave-no > small { font-size: 40px; line-height: 1.3; color: var(--jc-ink); }
 .jc-leave:has(.jc-leave-no) .jc-leave-where { margin-top: 36px; }
+
+/* ═════ 앱 관리 창 「설정」 팝업(JimffSettingsPopup, 2026-12-23 사용자 「팝업창 · 스크롤 없이」) ═════
+   운영자 화면 설정 장과 같은 줄들을 칸만 다시 나눠(가로 네 칸 · 세로 두 칸) 그리고, 다 그린 크기를 재서 화면 안에 통째로 줄여 넣는다 */
+.jc-setpop { z-index: 9200; background: rgba(16, 2, 5, 0.82); cursor: auto; }
+.jc-setpop::before { display: none; }
+.jc-setpop-box.jc-op { position: absolute; inset: auto; left: 50%; top: 50%; z-index: auto; transform-origin: center; padding: 40px 56px 44px;
+  background: #4d0710; border: 3px solid var(--jc-gold); border-radius: 28px; box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6); }
+.jc-setpop-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 26px; }
+.jc-setpop-head h2 { display: flex; align-items: baseline; gap: 16px; font-size: 46px; font-weight: 800; }
+.jc-setpop-head h2 svg { align-self: center; width: 46px; height: 46px; color: var(--jc-gold); }
+.jc-setpop-head h2 small { font-size: 22px; font-weight: 500; color: var(--jc-mute); }
+.jc-setpop-head button { display: inline-flex; align-items: center; gap: 10px; height: 68px; padding: 0 30px; border: 2px solid var(--jc-gold); border-radius: 12px; background: rgba(239, 193, 99, 0.14); font-size: 28px; font-weight: 700; }
+.jc-setpop-head button svg { width: 30px; height: 30px; }
+.jc-setpop .jc-op-set { position: static; overflow: visible; gap: 56px; }
+.jc-setpop .jc-op-set[data-layout='wide'] { grid-template-columns: repeat(4, 1fr); }
+.jc-setpop .jc-op-set[data-layout='tall'] { grid-template-columns: repeat(2, 1fr); }
+.jc-setpop .jc-op-col { min-width: 0; }
+.jc-setpop .jc-row { min-height: 70px; }
+/* 터치 화면(.jt) 안에서 열어도 제목은 운영자 글꼴 그대로 — 손님 화면 큰 글(검은고딕 입체)을 따라가지 않게 */
+.jc-setpop h2 { font-family: inherit; text-shadow: none; word-spacing: normal; }
+.jc-op-two .jc-op-desk { margin-top: 0; }

@@ -27,8 +27,8 @@ import { deskAdd, deskMakingUrl, deskReserve } from '@/lib/booth/jimff/desk'
 import type { JimffTimes } from '@/lib/booth/jimff/times'
 import { countBoothStat, setStatsMode } from '@/lib/booth/stats'
 import { useScreenBackgrounds } from '@/lib/screen-backgrounds/use-screen-backgrounds'
-import { addTodayShot, effectiveFrame, FRAME_LABELS, JIMFF_MODE, poseAt, readJimffSettings, useJimffSettings, useTodayShots, withCuts, writeJimffSettings, type JimffSettings } from '@/lib/booth/jimff/settings'
-import { useRemoteInput } from '@/lib/booth/jimff/remote'
+import { addTodayShot, effectiveFrame, FRAME_LABELS, JIMFF_MODE, patchJimffSettings, poseAt, readJimffSettings, useJimffSettings, useTodayShots, writeJimffSettings, type JimffSettings } from '@/lib/booth/jimff/settings'
+import { learnRemoteKey, useRemoteInput } from '@/lib/booth/jimff/remote'
 import { acceptTicket, BEAT_MS, LOST_MS, newerStage, newTicketId, openJimffLink, PROGRAM_INFO, RESERVE_IDLE_MS, ticketPeople, type JimffLink, type JimffProgram, type JimffTicket, type StageId, type StagePhase } from '@/lib/booth/jimff/link'
 import { preloadFaceScan, warmFaceScan } from '../programs/face-scan'
 import { logProgramShot, makeScreenQr, markProgramShot, savePart, savePhoto } from '../programs/save'
@@ -50,7 +50,6 @@ import './jimff.css'
 import './jimff-touch.css'
 
 /** 데스크 원격으로 바꿀 수 있는 설정 — 나머지(운영자 번호 · 리모컨 키 · 카메라 방향)는 부스에서만 */
-const REMOTE_SET_KEYS = ['printAt', 'ai', 'aiModel', 'readingAi', 'season', 'programs', 'copies', 'readingCopies', 'paperLeft', 'orientation', 'sound', 'soundVol'] as const
 
 const BASE_W = 1920
 const BASE_H = 1080
@@ -634,28 +633,28 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     setCurrent(null); setChart(null); setTold(null); setAiMiss(null); readingRef.current = null; portraitRef.current = null
   }, [])
 
+  /** 데스크 · 통합 관리자가 보낸 운영 동작(act) — 아래에서 startShoot · reprint 가 생긴 뒤 채운다 */
+  const actRef = useRef<(what: string) => boolean>(() => false)
+  const remoteLearnRef = useRef<{ cancel: () => void } | null>(null)
   /** 데스크 「부스 원격」 · 통합 관리자 명령 — 처음 화면 · 운영자 화면 · 설정 바꾸기. 모르는 명령이면 false */
   const applyRemote = useCallback((cmd: string, arg: unknown): boolean => {
     if (cmd === 'idle') { setOperator(false); goIdle(); return true }
     if (cmd === 'operator') { setOperator(true); return true }
-    if (cmd === 'set' && arg && typeof arg === 'object') {
-      const a = arg as Record<string, unknown>
-      const pick: Record<string, unknown> = Object.fromEntries(REMOTE_SET_KEYS.filter((k) => k in a).map((k) => [k, a[k]]))
-      // 가로로 바꾸면 회전은 그대로 둘 수 없다(운영자 화면과 같게)
-      if (pick.orientation === 'landscape') pick.rotation = 0
-      // 컷 수(2026-12-23 사용자 「촬영 횟수를 1 · 2 · 4회로 직원이」) — 틀도 같이 맞춘다(1컷 = A 한 컷 크게)
-      const cuts = [1, 2, 4].includes(Number(a.cuts)) ? Number(a.cuts) : null
-      writeJimffSettings((prev) => { const next = { ...prev, ...pick } as JimffSettings; return cuts ? withCuts(next, cuts) : next })
-      return true
-    }
+    // 설정 — 운영자 화면 설정 장의 모든 칸(2026-12-23 사용자 「데스크에서도 기기의 모든 것을」). 컷 수 ↔ 틀 · 가로 ↔ 회전은 patchJimffSettings 가 맞춘다
+    if (cmd === 'set' && arg && typeof arg === 'object') { patchJimffSettings(arg as Record<string, unknown>); return true }
+    // 운영 동작 — 운영자 화면 「운영」 · 「두 화면」 장의 단추들
+    if (cmd === 'act' && arg && typeof arg === 'object') return actRef.current(String((arg as { do?: unknown }).do ?? ''))
     return false
   }, [goIdle])
 
   // ───── 데스크 원격 조종(2026-12-18 사용자 「관리자용 프로그램에서 포토부스를 원격으로 조정」) ─────
   // 3초마다 앱(main.js)에 지금 상태를 알리고(데스크 「부스 원격」 창이 본다), 데스크가 보낸 명령을 받는다. 앱 밖(브라우저 · 데모)에서는 하지 않는다.
   const todayShots = useTodayShots()
-  const remoteRef = useRef({ phase, program, todayShots, making: false, operator, lastNo: null as number | null, camera: '', settings, reserved: false })
-  remoteRef.current = { phase, program, todayShots, making: Boolean(making) || bgJobs > 0, operator: operator || admin, lastNo: shownNo, camera: camera.state, settings, reserved: Boolean(next) }
+  const remoteRef = useRef({ phase, program, todayShots, making: false, operator, lastNo: null as number | null, camera: '', settings, reserved: false, can: {} as Record<string, boolean> })
+  remoteRef.current = {
+    phase, program, todayShots, making: Boolean(making) || bgJobs > 0, operator: operator || admin, lastNo: shownNo, camera: camera.state, settings, reserved: Boolean(next),
+    can: { retake: Boolean(lastRef.current), reprint: Boolean(job?.sheet) && job?.print !== 'sending', cancelNext: Boolean(next), learning: remoteLearnRef.current !== null, swap: Boolean(getBoothShell()?.swapScreens) },
+  }
   useEffect(() => {
     const j = getBoothShell()?.jimff
     if (!j || demo) return
@@ -664,7 +663,8 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
       j.status({
         // reserved: 터치 화면에서 고른 팀이 있다 — 앱이 이때는 저절로 업데이트하지 않는다
         phase: r.phase, program: r.program, todayShots: r.todayShots, making: r.making, operator: r.operator, lastNo: r.lastNo, camera: r.camera, reserved: r.reserved,
-        settings: { printAt: st.printAt, ai: st.ai, aiModel: st.aiModel, readingAi: st.readingAi, season: st.season, programs: st.programs, copies: st.copies, readingCopies: st.readingCopies, paperLeft: st.paperLeft, orientation: st.orientation, sound: st.sound, cuts: st.cuts },
+        // 설정은 전부(데스크 「설정」 팝업이 이 값을 그대로 띄운다) · 데스크 단추를 켜고 끌 상태
+        settings: st, can: r.can,
       })
     }
     send()
@@ -678,7 +678,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     const r = remoteRef.current, st = r.settings
     return {
       phase: r.phase, program: r.program, todayShots: r.todayShots, making: r.making, operator: r.operator, camera: r.camera,
-      settings: { printAt: st.printAt, ai: st.ai, aiModel: st.aiModel, readingAi: st.readingAi, season: st.season, programs: st.programs, copies: st.copies, readingCopies: st.readingCopies, paperLeft: st.paperLeft, orientation: st.orientation, sound: st.sound, soundVol: st.soundVol, cuts: st.cuts },
+      settings: { ...st },
     }
   }, (c) => (applyRemote(c.cmd, c.arg) ? { ok: true } : { ok: false, note: '무대가 모르는 명령' }))
 
@@ -1228,6 +1228,35 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
   }, [job, settings.printAt, deskOn, shownNo])
 
   useEffect(() => { reprintRef.current = () => void reprint() }, [reprint])
+
+  // ───── 데스크 「부스 원격」 · 통합 관리자의 운영 동작(2026-12-23 사용자 「데스크에서도 기기의 모든 것을」) — 운영자 화면 단추와 같은 일 ─────
+  useEffect(() => {
+    actRef.current = (what: string) => {
+      switch (what) {
+        case 'retake': setOperator(false); startShoot(lastRef.current, true); return true
+        case 'redcarpet': setOperator(false); startShoot(); return true
+        case 'reprint': void reprint(); return true
+        case 'camera': camera.retry(); return true
+        case 'cancel-next': setNext(null); return true
+        case 'sound-test': say('s-press'); return true
+        case 'swap': { const shell = getBoothShell(); if (!shell?.swapScreens) return false; void shell.swapScreens(); return true }
+        case 'learn': {
+          // 리모컨 키 배우기 — 부스에서 리모컨을 한 번 누르면 저장(30초 안). 다시 보내면 그만둔다
+          if (remoteLearnRef.current) { remoteLearnRef.current.cancel(); remoteLearnRef.current = null; return true }
+          const handle = learnRemoteKey()
+          remoteLearnRef.current = handle
+          const stop = window.setTimeout(() => handle.cancel(), 30_000)
+          void handle.promise.then((id) => {
+            window.clearTimeout(stop)
+            if (remoteLearnRef.current === handle) remoteLearnRef.current = null
+            if (id) writeJimffSettings((s) => ({ ...s, remote: { ...s.remote, learned: [...new Set([...s.remote.learned, id])] } }))
+          })
+          return true
+        }
+        default: return false
+      }
+    }
+  }, [startShoot, reprint, camera])
 
   const keyLabel = STAGE_KEY
   const run = phase === 'idle' ? settings : runShown

@@ -152,7 +152,8 @@ test('카메라 모양 · 안내 소리 · 무대 방향 — 아는 값만, 아�
 
 // ───────────── 두 화면판(2026-12-18) ─────────────
 test('두 화면판 — 프로그램 목록은 아는 것만, 다 빠지면 기본 셋', () => {
-  assert.deepEqual(normalizeJimffSettings({ programs: ['face', 'x', 'photo'] }).programs, ['photo', 'face'])
+  // 2026-12-23 — 프로그램 켜고 끄기를 없앴다: 저장된 값과 상관없이 늘 전부(레드카펫 한 체험)
+  assert.deepEqual(normalizeJimffSettings({ programs: ['face', 'x', 'photo'] }).programs, ['photo', 'saju', 'face'])
   assert.deepEqual(normalizeJimffSettings({ programs: [] }).programs, ['photo', 'saju', 'face'])
   assert.equal(normalizeJimffSettings({ readingZoom: 99 }).readingZoom, 40)
 })

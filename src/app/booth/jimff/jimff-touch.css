@@ -163,7 +163,7 @@
 .jc-pillars [data-el='none'] { border: 2px dashed var(--jc-faint); font-family: inherit; font-size: 22px; color: var(--jc-mute); }
 
 /* 운영자 — 두 화면 */
-.jc-op-two { position: absolute; left: 80px; right: 80px; top: 130px; bottom: 50px; display: grid; grid-template-columns: 500px 1fr 1fr; gap: 64px; }
+.jc-op-two { position: absolute; left: 80px; right: 80px; top: 130px; bottom: 50px; display: grid; grid-template-columns: 500px 1fr 1fr; gap: 64px; } /* 카메라 · 화면 · 데스크 PC 연결 */
 .jc-op-zoom { position: relative; width: 500px; height: 750px; border: 1px solid var(--jc-faint); background: #2a0409; }
 .jc-op-zoom canvas { display: block; width: 100%; height: 100%; }
 .jc-op-zoom i { position: absolute; border: 3px solid var(--jc-red); }

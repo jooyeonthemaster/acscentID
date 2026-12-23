@@ -5,8 +5,8 @@
 //   업데이트는 짐플렉스 전용 채널(tools/booth-app/app/jimff-update.js) — 다른 부스 · 키오스크에는 가지 않는다. 받아 두면 손님이 끝난 뒤 앱이 저절로 다시 켜진다(밤에는 누르지 않아도).
 //   부스의 운영자 화면(오른쪽 위 2초)과 다른 것 — 이 창은 앱 자체를 다룬다.
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { CircleCheck, Clock, Download, KeyRound, MonitorCog, Power, RefreshCw, RotateCcw, Search, TriangleAlert, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { CircleCheck, Clock, Download, KeyRound, MonitorCog, Power, RefreshCw, RotateCcw, Search, Settings2, TriangleAlert, X } from 'lucide-react'
 import { getBoothShell, type JimffAppInfo } from '@/lib/photobooth/booth-shell'
 import { pinLockLeft, pinRight, pinWrong } from './pin-lock'
 import './jimff-admin.css'
@@ -23,8 +23,9 @@ export function buildLabel(build: string): string {
   return m ? `${Number(m[2])}/${Number(m[3])} ${m[4]}:${m[5]}` : build || '—'
 }
 
-export function JimffAppAdmin({ pin, label }: { pin: () => string; label: string }) {
-  const [step, setStep] = useState<'none' | 'pin' | 'open'>('none')
+/** settings: 부스(무대 · 터치)만 — 창에 「설정」 단추를 두고 누르면 운영자 화면 설정 장 전부를 팝업으로(2026-12-23 사용자). 데스크는 없음 */
+export function JimffAppAdmin({ pin, label, settings }: { pin: () => string; label: string; settings?: (close: () => void) => ReactNode }) {
+  const [step, setStep] = useState<'none' | 'pin' | 'open' | 'settings'>('none')
   // 누르는 동안 손가락 둘레에 원이 차오른다(2026-12-22 사용자 「별내 포토부스처럼 원에 로딩이 차듯이」)
   const [hold, setHold] = useState<{ x: number; y: number; n: number } | null>(null)
   // 덮개 단추 없이 창 전체에서 오른쪽 아래 모서리 길게 누르기만 알아챈다 — 그 자리의 「인화」 같은 단추를 짧게 누르는 것은 그대로 된다.
@@ -67,7 +68,8 @@ export function JimffAppAdmin({ pin, label }: { pin: () => string; label: string
     <>
       {hold && step === 'none' && <HoldRing key={hold.n} x={hold.x} y={hold.y} ms={HOLD_MS} />}
       {step === 'pin' && <AdminPin title="앱 관리 번호" pin={pin} onClose={() => setStep('none')} onOk={() => setStep('open')} />}
-      {step === 'open' && <AppPanel label={label} onClose={() => setStep('none')} />}
+      {step === 'open' && <AppPanel label={label} onClose={() => setStep('none')} onSettings={settings ? () => setStep('settings') : undefined} />}
+      {step === 'settings' && settings?.(() => setStep('none'))}
     </>
   )
 }
@@ -249,7 +251,7 @@ export function UpdateCard({ u }: { u: JimffUpdate }) {
   )
 }
 
-function AppPanel({ label, onClose }: { label: string; onClose: () => void }) {
+function AppPanel({ label, onClose, onSettings }: { label: string; onClose: () => void; onSettings?: () => void }) {
   const shell = getBoothShell()
   const u = useJimffUpdate()
   const { jimff, info, updating } = u
@@ -279,6 +281,11 @@ function AppPanel({ label, onClose }: { label: string; onClose: () => void }) {
               <div><dt>최신</dt><dd>{info?.latest ? `${info.latest.appVersion ? `${info.latest.appVersion} · ` : ''}${buildLabel(info.latest.build)}` : info?.checkedAt ? '—' : '아직 확인 안 함'}{info?.latest && <small>{info.newer ? '새 버전 있음' : '지금이 최신'}</small>}</dd></div>
             </dl>
           </>
+        )}
+        {onSettings && (
+          <button type="button" className="ja-btn ja-btn--gold ja-settings" disabled={updating} onClick={onSettings}>
+            <Settings2 aria-hidden="true" /><span><b>설정</b><small>컷 수 · 시간 · 포즈 · 인화 · 카메라 · AI · 리모컨 · 소리 · 번호</small></span>
+          </button>
         )}
         <div className="ja-actions ja-actions--quiet">
           <button type="button" className="ja-btn ja-btn--quiet" disabled={updating} onClick={() => { if (jimff) void jimff.reload(); else window.location.reload() }}><RefreshCw aria-hidden="true" />화면 새로고침</button>

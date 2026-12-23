@@ -20,6 +20,7 @@ import { readJimffSettings, useJimffSettings, type JimffStageSide } from '@/lib/
 import { StageRunway } from './Cues'
 import { say, sfx, wakeJimffSound } from './jimff-sound'
 import { HoldRing, JimffAppAdmin, usePinLock } from './JimffAppAdmin'
+import { JimffSettingsPopup } from './JimffOperator'
 import { pinLockLeft, pinRight, pinWrong } from './pin-lock'
 import { useOps } from './use-ops'
 import { BEAT_MS, LOST_MS, newerStage, newTicketId, openJimffLink, PROGRAM_INFO, type JimffLink, type JimffProgram, type JimffTicket, type StageBeat, type StageId } from '@/lib/booth/jimff/link'
@@ -269,7 +270,7 @@ export function JimffTouch({ demo }: { demo: boolean }) {
       {/* 오른쪽 위 모서리 2초 + 운영자 번호 — 운영자 화면(F2 와 같은 것). 앱이면 연 동안 그 화면이 이 터치 모니터로 온다(2026-12-18 사용자) */}
       <StaffHold onOpen={() => linkRef.current?.send({ t: 'command', name: 'operator' })} />
       {/* 오른쪽 아래 모서리 2초 + 운영자 번호 — 앱 관리(버전 · 업데이트 · 다시 시작, 2026-12-18 사용자) */}
-      <JimffAppAdmin pin={() => readJimffSettings().operatorPin} label="포토부스 · 터치 화면" />
+      <JimffAppAdmin pin={() => readJimffSettings().operatorPin} label="포토부스 · 터치 화면" settings={(close) => <JimffSettingsPopup onClose={close} />} />
     </div>
   )
 }

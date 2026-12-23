@@ -681,7 +681,7 @@ function BoothSetup({ current, note, onClose, onDone }: { current: DeskBooth | n
         <h2>부스 번호 네 자리</h2>
         <ol className="jd-setup-how">
           <li>부스 <b>터치 화면 오른쪽 위 모서리</b>를 2초 누르고 운영자 번호를 넣어요</li>
-          <li>운영자 화면 「<b>두 화면 · 사주 · 관상</b>」 탭</li>
+          <li>운영자 화면 「<b>두 화면 · 데스크</b>」 탭</li>
           <li>「<b>데스크 PC 연결</b>」 칸의 <b className="jd-gold">금색 네 자리</b>를 여기에</li>
         </ol>
         <label className="jd-code" data-busy={busy || undefined} onClick={() => input.current?.focus()}>

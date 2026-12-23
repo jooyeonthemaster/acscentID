@@ -45,6 +45,7 @@ const JimffDeskGuest = dynamic(() => import('./jimff/JimffDesk').then(m => m.Jim
 })
 /** 짐플렉스 두 앱의 「앱 관리」(오른쪽 아래 2초 — 버전 · 업데이트, 2026-12-18) — 보통 관리자 창(BoothAdminLayer) 대신 */
 const JimffAppAdmin = dynamic(() => import('./jimff/JimffAppAdmin').then(m => m.JimffAppAdmin), { ssr: false })
+const JimffSettingsPopup = dynamic(() => import('./jimff/JimffOperator').then(m => m.JimffSettingsPopup), { ssr: false })
 const Program = dynamic(() => import('./programs/ProgramApp').then(m => m.ProgramApp), {
   ssr: false,
   loading: () => <div style={{ position: 'fixed', inset: 0, background: '#111' }} aria-busy="true" />,
@@ -63,7 +64,7 @@ export function BoothScreen() {
   }
   if (query?.get('screen') === 'touch') return <JimffTouch demo={query.has(BOOTH_DEMO_PARAM)} />
   // 짐플렉스 전용 앱(tools/booth-app/build-jimff.mjs) — 운영 모드와 상관없이 늘 짐플렉스 무대 화면
-  if (query?.get('app') === 'jimff') return <><Jimff demo={false} own /><JimffAppAdmin pin={() => readJimffSettings().operatorPin} label="포토부스 · 무대 화면" /></>
+  if (query?.get('app') === 'jimff') return <><Jimff demo={false} own /><JimffAppAdmin pin={() => readJimffSettings().operatorPin} label="포토부스 · 무대 화면" settings={(close) => <JimffSettingsPopup onClose={close} />} /></>
   if (query?.has(BOOTH_DEMO_PARAM)) {
     const mode = query.get('mode')
     if (isProgramId(mode)) return <Program id={mode} demo />
