@@ -47,6 +47,15 @@ const ATTEMPTS: Record<JimffAiModel, [ImageModelKey, number][]> = {
 
 
 /**
+ * 여러 컷이면 Nano Banana 3 를 1K 로(2026-12-23 사용자 「B 로 수정」 — 최근 손님 30팀 비교: 2K 와 품질 · 얼굴 확인 통과 같고 장당 $0.063 → $0.045).
+ * 여러 컷은 인화지 4분의 1 · 2분의 1 칸이라 832×1248 로 넉넉하다. 한 컷은 인화지 한 면이라 2K 그대로
+ */
+function attemptsFor(model: JimffAiModel, cuts: number): [ImageModelKey, number][] {
+  if (model === 'mid' && cuts >= 2) return [['nano-banana-3-1k', 75_000], ['flux-3', 80_000]]
+  return ATTEMPTS[model]
+}
+
+/**
  * 부스로 돌려보내는 그림은 JPEG — 모델이 준 PNG 네 장을 그대로 보내면 응답이 10MB 를 넘어
  * 함수 응답 한도(4.5MB) · 현장 와이파이에서 잘렸다(2026-12-22 15:44 서버는 4/4 완료 · 부스는 받지 못해 원본 인화). idol-generate 와 같은 방법.
  * 긴 변 · 품질은 컷 수로 — 한 컷은 인화지 한 면(1800 · 90), 여러 컷은 인화지 4분의 1 칸이라 1200 · 85(네 컷 2.2MB → 0.9MB).
@@ -68,7 +77,7 @@ export async function dressOne(photo: string, refs: string[], season: JimffSeaso
   try {
     const made = await generateWithModels({
       key: { value: key(), title: "AC'SCENT photobooth jimff" }, log: 'jimff-outfit',
-      attempts: ATTEMPTS[model],
+      attempts: attemptsFor(model, cuts),
       // 옷만 바꾸기(editPrompt, 2026-12-23) — 사진 1 · 얼굴 확대. 배경은 사진 1 그대로라 포토존 판(refs)은 보내지 않는다.
       //   비율은 찍은 컷과 같게(세로 2:3 · 가로 3:2) — 사람 자리가 그대로여야 기기에서 원본 얼굴을 제자리에 덮는다
       prompt: editPrompt(season, Boolean(face)), photos: face ? [photo, face] : [photo], label: face ? `${label} 옷 얼굴참고` : `${label} 옷`, aspect: wide ? '3:2' : '2:3',

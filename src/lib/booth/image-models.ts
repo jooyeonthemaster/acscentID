@@ -36,6 +36,8 @@ export const IMAGE_MODELS = {
   'gemini-2.5-flash-image': { id: 'google/gemini-2.5-flash-image', api: 'chat', usdPerImage: 0.039 },
   // 2026-12-13 JIMFFLEX 레드카펫 비교(가상 인물 4건 · 참고 그림 3장) — 값은 jimff/awards.ts 머리말
   'nano-banana-3': { id: 'google/gemini-nano-banana-3', api: 'images', usdPerImage: 0.073, params: { resolution: '2K' } },
+  // 2026-12-23 JIMFFLEX 옷만 바꾸기 — 손님 30팀 비교: 2K 와 품질 · 얼굴 확인 같고(30/30) 832×1248 · 장당 $0.045(2K $0.063) · 11.8초
+  'nano-banana-3-1k': { id: 'google/gemini-nano-banana-3', api: 'images', usdPerImage: 0.045, params: { resolution: '1K' } },
   'flux-3': { id: 'black-forest-labs/flux-3-image', api: 'images', usdPerImage: 0.07, params: { resolution: '1.5K' } },
 } as const satisfies Record<string, ImageModel>
 export type ImageModelKey = keyof typeof IMAGE_MODELS
