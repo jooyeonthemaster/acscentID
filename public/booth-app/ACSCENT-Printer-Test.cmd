@@ -113,7 +113,7 @@ public static class AcsReceiptTest {
 }
 '@
 
-Report "AC'SCENT 영수증 프린터 진단 (2026-12-21 01:58) · 실행 $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
+Report "AC'SCENT 영수증 프린터 진단 (2026-12-24 01:08) · 실행 $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
 
 # ── 1) 앱 · 설정 · booth.log
 Step '앱 · 영수증 설정'

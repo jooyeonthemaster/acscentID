@@ -57,7 +57,7 @@ function Probe($port, $baud) {
 function ComPorts { [IO.Ports.SerialPort]::GetPortNames() }
 
 Write-Host ''
-Report "AC'SCENT 영수증 프린터 속도 확인 (2026-12-21 01:58)"
+Report "AC'SCENT 영수증 프린터 속도 확인 (2026-12-24 01:08)"
 Report "PC $env:COMPUTERNAME · $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
 Write-Host '  영수증이 나오는 중이면 다 나온 뒤에 돌려 주세요. 10초쯤 걸립니다.' -ForegroundColor DarkGray
 
