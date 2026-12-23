@@ -348,7 +348,7 @@ function installUpdate(info, reason) {
   if (installing) return installing
   installing = (async () => {
     try {
-      if (!app.isPackaged && process.env.SIGNAGE_ALLOW_UPDATE !== '1') throw new Error('개발 실행에서는 깔지 않습니다')
+      if (!app.isPackaged && process.env.SIGNAGE_ALLOW_UPDATE !== '1') throw new Error('개발 실행에서는 설치하지 않아요')
       setUpd({ state: 'downloading', error: '' })
       const u = await updater.download(info, { updateUrl: UPDATE_URL })
       setUpd({ state: 'installing' })
@@ -436,9 +436,9 @@ async function runQueue() {
       srv.updateMedia(m.id, { w: r.w, h: r.h, dur: r.dur || 0, thumb: true, bad: null })
     } else {
       srv.updateMedia(m.id, {
-        bad: r && r.err === 'timeout' ? '읽는 데 너무 오래 걸립니다'
-          : m.type === 'video' ? '이 PC 에서 안 나오는 영상입니다 — 아이폰이면 설정 → 카메라 → 포맷 → 「높은 호환성」으로 다시 찍거나, mp4(H.264)로 바꿔 주세요'
-          : '이 PC 에서 열리지 않는 사진입니다 — jpg 로 바꿔 주세요',
+        bad: r && r.err === 'timeout' ? '불러오는 데 너무 오래 걸려요'
+          : m.type === 'video' ? '이 PC 에서 재생할 수 없는 영상이에요. 아이폰이면 설정 → 카메라 → 포맷 → 「높은 호환성」으로 다시 찍거나 mp4(H.264)로 바꿔 주세요.'
+          : '이 PC 에서 열리지 않는 사진이에요. jpg 로 바꿔 주세요.',
       })
     }
   }

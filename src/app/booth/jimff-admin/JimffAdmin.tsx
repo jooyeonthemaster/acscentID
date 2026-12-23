@@ -14,8 +14,8 @@ import './jimff-admin-page.css'
 type Tab = 'devices' | 'stats' | 'results' | 'signage'
 const TABS: [Tab, string][] = [['devices', '기기'], ['stats', '통계'], ['results', '결과 보기'], ['signage', '사이니지']]
 
-const PHASE: Record<string, string> = { idle: '기다리는 중', shoot: '촬영 중', review: '사진 확인', result: '결과 보는 중', leave: '내려가는 중' }
-const VIEW: Record<string, string> = { home: '첫 화면', count: '인원 고르기', births: '생년월일', saju: '사주 생년월일', face: '관상 주제', wait: '앞 팀 기다리는 중', 'wait-stage': '무대 화면 기다림', ready: '무대로 안내 중' }
+const PHASE: Record<string, string> = { idle: '대기 중', shoot: '촬영 중', review: '사진 확인', result: '결과 보는 중', leave: '내려가는 중' }
+const VIEW: Record<string, string> = { home: '시작 화면', count: '인원 고르기', births: '생년월일', saju: '사주 생년월일', face: '관상 주제', wait: '앞 팀 대기', 'wait-stage': '무대 대기', ready: '무대로 안내 중' }
 const CAMERA: Record<string, string> = { ready: '정상', starting: '켜는 중', error: '오류', none: '없음', denied: '권한 없음' }
 
 interface Stats {
@@ -71,7 +71,7 @@ function Login({ unset, onIn }: { unset: boolean; onIn: () => void }) {
         {unset ? <p className="ja-error">서버에 관리자 비밀번호가 아직 설정되지 않았어요.</p> : (
           <>
             <input type="password" inputMode="numeric" autoFocus autoComplete="current-password" placeholder="비밀번호" value={pw} onChange={(e) => setPw(e.target.value)} />
-            <button type="submit" disabled={busy || !pw}>{busy ? '확인 중…' : '들어가기'}</button>
+            <button type="submit" disabled={busy || !pw}>{busy ? '확인 중…' : '로그인'}</button>
             {error && <p className="ja-error">{error}</p>}
           </>
         )}
@@ -118,7 +118,7 @@ function Console({ onOut }: { onOut: () => void }) {
       ack: (a: OpsAck) => {
         const label = labelRef.current.get(a.id)
         if (!label) return
-        setNotes((n) => n.map((x) => (x.id === a.id ? { ...x, ok: a.ok, text: `${label} — ${a.ok ? '됐어요' : '안 됐어요'}${a.note ? ` (${a.note})` : ''}` } : x)))
+        setNotes((n) => n.map((x) => (x.id === a.id ? { ...x, ok: a.ok, text: `${label}: ${a.ok ? '완료' : '실패'}${a.note ? ` (${a.note})` : ''}` } : x)))
       },
     })
     opsRef.current = ops
@@ -130,12 +130,12 @@ function Console({ onOut }: { onOut: () => void }) {
     const r = await fetch('/api/jimff-admin/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dev, cmd, arg }) }).catch(() => null)
     const d = (await r?.json().catch(() => null)) as { id?: string; error?: string } | null
     if (r?.status === 401) { onOut(); return }
-    if (!r?.ok || !d?.id) { setNotes((n) => [{ id: `e${Date.now()}`, text: `${label} — 보내지 못했어요${d?.error ? ` (${d.error})` : ''}`, ok: false, at: Date.now() }, ...n].slice(0, 8)); return }
+    if (!r?.ok || !d?.id) { setNotes((n) => [{ id: `e${Date.now()}`, text: `${label}: 보내지 못했어요.${d?.error ? ` ${d.error}` : ''}`, ok: false, at: Date.now() }, ...n].slice(0, 8)); return }
     labelRef.current.set(d.id, label)
-    setNotes((n) => [{ id: d.id!, text: `${label} — 보냈어요, 기기 답을 기다려요`, ok: null, at: Date.now() }, ...n].slice(0, 8))
+    setNotes((n) => [{ id: d.id!, text: `${label}: 보냈어요. 기기 응답을 기다리고 있어요.`, ok: null, at: Date.now() }, ...n].slice(0, 8))
     opsRef.current?.send('bell', { id: d.id, dev })
     // 답이 없으면 알린다(기기가 꺼졌거나 옛 화면)
-    window.setTimeout(() => setNotes((n) => n.map((x) => (x.id === d.id && x.ok === null ? { ...x, ok: false, text: `${label} — 기기에서 답이 없어요(꺼졌거나 옛 화면일 수 있어요)` } : x))), 15_000)
+    window.setTimeout(() => setNotes((n) => n.map((x) => (x.id === d.id && x.ok === null ? { ...x, ok: false, text: `${label}: 기기가 응답하지 않아요. 기기가 꺼졌거나 화면이 옛 버전일 수 있어요.` } : x))), 15_000)
   }, [onOut])
 
   const logout = async () => { await fetch('/api/jimff-admin/login', { method: 'DELETE' }).catch(() => null); onOut() }
@@ -190,14 +190,14 @@ function Devices({ list, online, send, ping, forget }: { list: OpsStatus[]; onli
         <h2>현장 기기</h2>
         <div className="ja-row-side">
           {off > 0 && <label className="ja-check"><input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} /> 꺼진 기기도 보기({off})</label>}
-          <button type="button" className="ja-ghost" onClick={ping}>지금 상태 다시 받기</button>
+          <button type="button" className="ja-ghost" onClick={ping}>새로고침</button>
         </div>
       </div>
-      {gone.length > 0 && <p className="ja-gone">꺼진 현장 기기 {gone.length}대 — 전원 · 인터넷을 확인해 주세요({gone.map((s) => `${OPS_ROLE_LABEL[s.role as OpsRole] ?? s.role}(마지막 신호 ${ago(s.at)})`).join(' · ')})</p>}
+      {gone.length > 0 && <p className="ja-gone">현장 기기 {gone.length}대가 꺼져 있어요. 전원과 인터넷을 확인해 주세요.<br />{gone.map((s) => `${OPS_ROLE_LABEL[s.role as OpsRole] ?? s.role} 마지막 응답 ${ago(s.at)}`).join(' · ')}</p>}
       {!shown.length && (
         <div className="ja-empty">
           <p>켜진 기기가 없어요.</p>
-          <p className="ja-dim">무대 TV · 터치 화면 · 안내데스크가 켜져 인터넷에 이어지면 5초 안에 여기 나타나요. 기기 화면이 옛 판이면 한 번 업데이트해야 보여요.</p>
+          <p className="ja-dim">무대 TV · 터치 화면 · 안내데스크가 켜지고 인터넷에 연결되면 5초 안에 여기 나타나요. 기기 화면이 옛 버전이면 한 번 업데이트해야 보여요.</p>
         </div>
       )}
       <div className="ja-devs">
@@ -213,18 +213,18 @@ function Device({ s, on, send, forget }: { s: OpsStatus; on: boolean; send: Send
     if (confirmText && !window.confirm(confirmText)) return
     void send(s.dev, cmd, arg, `${name} ${label}`)
   }
-  const busy = s.app?.guest || (s.making ? 'AI 만드는 중' : s.phase && s.phase !== 'idle' ? PHASE[s.phase] : '')
+  const busy = s.app?.guest || (s.making ? 'AI 합성 중' : s.phase && s.phase !== 'idle' ? PHASE[s.phase] : '')
   return (
     <article className="ja-dev" data-on={on || undefined} data-gone={(!on && Boolean(s.app)) || undefined}>
       <header>
         <span className="ja-dot" />
         <h3>{name}</h3>
-        <small>{on ? '켜짐' : `꺼짐 · ${ago(s.at)}`}</small>
+        <small>{on ? '켜짐' : `꺼짐 · 마지막 응답 ${ago(s.at)}`}</small>
       </header>
       <dl className="ja-facts">
         {s.role === 'stage' && (
           <>
-            <div><dt>지금</dt><dd>{s.making ? `${PHASE[s.phase ?? ''] ?? s.phase} · AI 만드는 중` : PHASE[s.phase ?? ''] ?? s.phase ?? '—'}</dd></div>
+            <div><dt>지금</dt><dd>{s.making ? `${PHASE[s.phase ?? ''] ?? s.phase} · AI 합성 중` : PHASE[s.phase ?? ''] ?? s.phase ?? '—'}</dd></div>
             <div><dt>오늘 촬영</dt><dd>{s.todayShots ?? 0}팀</dd></div>
             <div><dt>카메라</dt><dd data-bad={s.camera && s.camera !== 'ready' ? '' : undefined}>{CAMERA[s.camera ?? ''] ?? s.camera ?? '—'}</dd></div>
             <div><dt>운영자 화면</dt><dd>{s.operator ? '열림' : '닫힘'}</dd></div>
@@ -234,28 +234,28 @@ function Device({ s, on, send, forget }: { s: OpsStatus; on: boolean; send: Send
         {s.role === 'touch' && (
           <>
             <div><dt>지금 화면</dt><dd>{VIEW[s.view ?? ''] ?? s.view ?? '—'}</dd></div>
-            <div><dt>무대와 연결</dt><dd data-bad={s.linked ? undefined : ''}>{s.linked ? '됨' : '안 됨'}</dd></div>
+            <div><dt>무대 TV</dt><dd data-bad={s.linked ? undefined : ''}>{s.linked ? '연결됨' : '연결 끊김'}</dd></div>
           </>
         )}
         {s.role === 'desk' && (
           <>
             <div><dt>결과 목록</dt><dd>{s.items ?? 0}건</dd></div>
             <div><dt>인화 대기</dt><dd data-bad={(s.waiting ?? 0) > 0 ? '' : undefined}>{s.waiting ?? 0}건</dd></div>
-            <div><dt>부스와 연결</dt><dd data-bad={s.linked ? undefined : ''}>{s.linked ? '됨' : '안 됨'}</dd></div>
+            <div><dt>부스</dt><dd data-bad={s.linked ? undefined : ''}>{s.linked ? '연결됨' : '연결 끊김'}</dd></div>
           </>
         )}
-        <div><dt>앱</dt><dd>{s.app ? `${s.app.version} · ${s.app.build || '개발판'}${s.app.staged ? ' · 새 판 받아 둠' : s.app.newer ? ' · 새 판 있음' : ''}` : '브라우저'}</dd></div>
-        <div><dt>켠 시각</dt><dd>{timeOf(s.since)}</dd></div>
+        <div><dt>앱</dt><dd>{s.app ? `${s.app.version} · ${s.app.build || '개발 버전'}${s.app.staged ? ' · 업데이트 대기' : s.app.newer ? ' · 새 버전 있음' : ''}` : '브라우저'}</dd></div>
+        <div><dt>실행 시각</dt><dd>{timeOf(s.since)}</dd></div>
       </dl>
       {busy && <p className="ja-busy">손님 진행 중: {busy}</p>}
       {s.app?.error && <p className="ja-error">앱: {s.app.error}</p>}
       <div className="ja-btns">
-        {s.role === 'stage' && <button type="button" disabled={!on} onClick={() => ask('idle', '처음 화면으로', busy ? `지금 ${busy}이에요. 지금 팀을 끝내고 처음 화면으로 갈까요?` : undefined)}>처음 화면으로</button>}
+        {s.role === 'stage' && <button type="button" disabled={!on} onClick={() => ask('idle', '시작 화면으로', busy ? `지금 ${busy}이에요. 지금 팀을 끝내고 시작 화면으로 갈까요?` : undefined)}>시작 화면으로</button>}
         {s.role === 'stage' && <button type="button" disabled={!on} onClick={() => ask('operator', '운영자 화면 열기')}>운영자 화면 열기</button>}
-        {s.role === 'touch' && <button type="button" disabled={!on} onClick={() => ask('idle', '첫 화면으로')}>첫 화면으로</button>}
-        <button type="button" disabled={!on} onClick={() => ask('reload', '새로고침', busy ? `지금 ${busy}이에요. 그래도 화면을 새로 열까요?` : '화면을 새로 열까요?')}>새로고침</button>
-        {s.app && <button type="button" disabled={!on} onClick={() => ask('update', '앱 업데이트 받기')}>업데이트 받기</button>}
-        {s.app && <button type="button" disabled={!on} className="ja-warn" onClick={() => ask('restart', '앱 다시 켜기', `${busy ? `지금 ${busy}이에요. 손님이 끝나면 ` : ''}앱을 다시 켤까요? 받아 둔 새 판이 있으면 그것으로 켜져요.`)}>앱 다시 켜기</button>}
+        {s.role === 'touch' && <button type="button" disabled={!on} onClick={() => ask('idle', '시작 화면으로')}>시작 화면으로</button>}
+        <button type="button" disabled={!on} onClick={() => ask('reload', '새로고침', busy ? `지금 ${busy}이에요. 그래도 새로고침할까요?` : '화면을 새로고침할까요?')}>새로고침</button>
+        {s.app && <button type="button" disabled={!on} onClick={() => ask('update', '앱 업데이트')}>업데이트</button>}
+        {s.app && <button type="button" disabled={!on} className="ja-warn" onClick={() => ask('restart', '앱 다시 시작', `${busy ? `지금 ${busy}이에요. 손님이 끝나면 ` : ''}앱을 다시 시작할까요? 업데이트 대기 중인 새 버전이 있으면 그 버전으로 시작해요.`)}>앱 다시 시작</button>}
         {/* 다시 설치 · 시험 PC 로 기기 id 가 바뀌면 옛 카드가 남는다 — 꺼진 것만 목록에서 뺄 수 있다 */}
         {!on && <button type="button" onClick={() => { if (window.confirm('이 기기를 목록에서 뺄까요? 다시 켜지면 다시 나타나요.')) forget(s.dev) }}>목록에서 빼기</button>}
       </div>
@@ -281,8 +281,8 @@ function StageSettings({ s, on, ask }: { s: OpsStatus; on: boolean; ask: (cmd: O
         <label>촬영 컷 수<select value={String(v('cuts') ?? 4)} onChange={(e) => set('cuts', Number(e.target.value))}><option value="1">1컷(한 장 크게 · 가장 빠름)</option><option value="2">2컷</option><option value="4">4컷(2×2)</option></select></label>
         <label>AI 레드카펫 사진<select value={String(v('ai'))} onChange={(e) => set('ai', e.target.value === 'true')}><option value="true">켜기</option><option value="false">끄기(찍은 사진 그대로)</option></select></label>
         <label>AI 화질<select value={String(v('aiModel'))} onChange={(e) => set('aiModel', e.target.value)}><option value="best">고급(GPT Image · 느림)</option><option value="mid">중간(기본)</option><option value="fast">빠름</option></select></label>
-        <label>시즌<select value={String(v('season'))} onChange={(e) => set('season', e.target.value)}><option value="auto">날짜 따라(12/31까지 겨울)</option><option value="xmas">겨울 시상식</option><option value="newyear">신년 시상식</option></select></label>
-        <label>인화하는 곳<select value={String(v('printAt'))} onChange={(e) => set('printAt', e.target.value)}><option value="desk">안내데스크</option><option value="booth">부스</option></select></label>
+        <label>시즌<select value={String(v('season'))} onChange={(e) => set('season', e.target.value)}><option value="auto">자동(12/31까지 겨울)</option><option value="xmas">겨울 시상식</option><option value="newyear">신년 시상식</option></select></label>
+        <label>인화 장소<select value={String(v('printAt'))} onChange={(e) => set('printAt', e.target.value)}><option value="desk">안내데스크</option><option value="booth">부스</option></select></label>
         <label>인화 매수{num('copies', 1, 4)}</label>
         <label>인화지 남음{num('paperLeft', 0, 9999)}</label>
         <label>사진 방향<select value={String(v('orientation'))} onChange={(e) => set('orientation', e.target.value)}><option value="portrait">세로</option><option value="landscape">가로</option></select></label>
@@ -290,7 +290,7 @@ function StageSettings({ s, on, ask }: { s: OpsStatus; on: boolean; ask: (cmd: O
         <label>소리 크기(10~100){num('soundVol', 10, 100)}</label>
       </div>
       <div className="ja-btns">
-        <button type="button" disabled={!on || !n} onClick={() => { ask('set', `설정 ${n}개 바꾸기`, undefined, draft); setDraft({}) }}>보내기</button>
+        <button type="button" disabled={!on || !n} onClick={() => { ask('set', `설정 ${n}개 변경`, undefined, draft); setDraft({}) }}>보내기</button>
         <button type="button" className="ja-ghost" disabled={!n} onClick={() => setDraft({})}>되돌리기</button>
       </div>
     </details>
@@ -323,7 +323,7 @@ function StatsView({ onOut }: { onOut: () => void }) {
     <section>
       <div className="ja-row-head">
         <h2>통계</h2>
-        <div className="ja-row-side"><span className="ja-dim">{timeOf(stats.at)} 기준</span><button type="button" className="ja-ghost" onClick={() => void load(true)}>새로 받기</button></div>
+        <div className="ja-row-side"><span className="ja-dim">{timeOf(stats.at)} 갱신</span><button type="button" className="ja-ghost" onClick={() => void load(true)}>새로고침</button></div>
       </div>
       <div className="ja-tiles">
         <Tile label="오늘 촬영 팀" value={t.teams} sub={`혼자 ${t.solo} · 여럿 ${t.group}`} />
@@ -366,7 +366,7 @@ function StatsView({ onOut }: { onOut: () => void }) {
               <div><dt>남은 한도</dt><dd data-bad={stats.ai.remaining != null && stats.ai.remaining < 20 ? '' : undefined}>{stats.ai.limit == null ? '한도 없음' : `${won(stats.ai.remaining)} / $${stats.ai.limit}`}</dd></div>
             </dl>
           )}
-          <p className="ja-dim ja-small">팀 · 결과지 수는 QR 로 받을 수 있게 저장된 결과로 셉니다(데모 · 시험 촬영 포함). 인화 매수는 기기 카드의 「인화지 남음」으로 봐 주세요.</p>
+          <p className="ja-dim ja-small">팀 · 결과지 수는 QR 로 받을 수 있게 저장된 결과 기준이고, 데모 · 시험 촬영도 들어가요. 인화 매수는 기기 카드의 「인화지 남음」에서 확인해 주세요.</p>
         </div>
       </div>
     </section>
@@ -485,9 +485,9 @@ function Results({ onOut }: { onOut: () => void }) {
       <div className="ja-row-head">
         <h2>결과 보기</h2>
         <div className="ja-row-side">
-          <span className="ja-dim">누르면 손님 휴대폰 화면</span>
+          <span className="ja-dim">누르면 손님 휴대폰 화면이 열려요</span>
           <button type="button" className="ja-ghost" onClick={() => setBig((b) => !b)}>{big ? '작게 보기' : '크게 보기'}</button>
-          <button type="button" className="ja-ghost" disabled={busy} onClick={() => void load(day, shown, true)}>새로 받기</button>
+          <button type="button" className="ja-ghost" disabled={busy} onClick={() => void load(day, shown, true)}>새로고침</button>
         </div>
       </div>
 
@@ -504,7 +504,7 @@ function Results({ onOut }: { onOut: () => void }) {
 
           <p className="ja-day-sum">
             <b>{dayLabel(data.day)}</b> {s.teams}팀 · 손님 {s.people}명 · 1인 {s.solo}팀 · 단체 {s.group}팀{s.sheets ? ` · 결과지 ${s.sheets}장` : ''}
-            {mid !== null && <span className="ja-dim"> — 사진까지 가운데값 {formatSeconds(mid)} · 가장 빠름 {formatSeconds(timed[0])} · 가장 느림 {formatSeconds(timed[timed.length - 1])}(보이는 {timed.length}팀)</span>}
+            {mid !== null && <span className="ja-dim"> · 사진까지 중앙값 {formatSeconds(mid)} · 가장 빠름 {formatSeconds(timed[0])} · 가장 느림 {formatSeconds(timed[timed.length - 1])} (보이는 {timed.length}팀 기준)</span>}
           </p>
           {error && <p className="ja-error">{error}</p>}
 
@@ -533,7 +533,7 @@ function Results({ onOut }: { onOut: () => void }) {
           <div ref={more} className="ja-more">
             {data.next !== null
               ? <button type="button" className="ja-ghost" disabled={busy} onClick={() => void loadMore()}>{busy ? '불러오는 중…' : `더 보기 (${data.items.length} / ${s.teams}팀)`}</button>
-              : data.items.length ? <span className="ja-dim">{dayLabel(data.day)} 결과 {s.teams}팀 모두 봤어요.</span> : null}
+              : data.items.length ? <span className="ja-dim">{dayLabel(data.day)} 결과 {s.teams}팀을 모두 불러왔어요.</span> : null}
           </div>
         </>
       )}
@@ -561,10 +561,10 @@ function Signage() {
         <form className="ja-row-side" onSubmit={(e) => { e.preventDefault(); save() }}>
           <input className="ja-code" placeholder="원격 코드 XXXX-XXXX" value={input} onChange={(e) => setInput(e.target.value)} />
           <button type="submit">연결</button>
-          <a className="ja-ghost" href={src} target="_blank" rel="noreferrer">새 창으로</a>
+          <a className="ja-ghost" href={src} target="_blank" rel="noreferrer">새 창에서 열기</a>
         </form>
       </div>
-      <p className="ja-dim ja-small">원격 코드(8자리)는 사이니지 화면 오른쪽 아래 2초 · 번호 2580 → 「설정」 탭에 있어요.</p>
+      <p className="ja-dim ja-small">원격 코드(8자리)는 사이니지 화면 오른쪽 아래를 2초 누르고 2580 을 넣으면 나오는 「설정」 탭에 있어요.</p>
       {/* 사이니지 원격 페이지는 jimfflex.vercel.app 안에서만 끼울 수 있다(사이니지 쪽 frame-ancestors) — 다른 주소로 열었으면 안내만 */}
       {window.location.host === JIMFFLEX_HOST ? <iframe key={src} src={src} title="사이니지 원격" className="ja-frame" allow="fullscreen" /> : (
         <div className="ja-empty"><p>사이니지 원격은 <a href={`https://${JIMFFLEX_HOST}/admin`}>{JIMFFLEX_HOST}/admin</a> 에서 열면 여기 바로 보여요.</p></div>

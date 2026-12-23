@@ -53,9 +53,9 @@ const kindOf = (name) => (IMAGE.has(extOf(name)) ? 'image' : VIDEO.has(extOf(nam
 /** 못 넣는 파일 — 직원이 할 수 있는 말로 */
 function whyNot(name) {
   const e = extOf(name)
-  if (e === '.heic' || e === '.heif') return '아이폰 HEIC 사진은 안 됩니다 — 아이폰 설정 → 카메라 → 포맷 → 「높은 호환성」으로 찍거나 jpg 로 바꿔 주세요'
-  if (['.avi', '.wmv', '.flv', '.mpg', '.mpeg', '.3gp', '.ts', '.mts', '.m2ts'].includes(e)) return `${e.slice(1)} 영상은 이 앱에서 안 나옵니다 — mp4(H.264)로 바꿔 주세요`
-  return '사진(jpg · png · webp · gif) · 영상(mp4 · mov · webm) 만 넣을 수 있습니다'
+  if (e === '.heic' || e === '.heif') return '아이폰 HEIC 사진은 올릴 수 없어요. 아이폰 설정 → 카메라 → 포맷 → 「높은 호환성」으로 찍거나 jpg 로 바꿔 주세요.'
+  if (['.avi', '.wmv', '.flv', '.mpg', '.mpeg', '.3gp', '.ts', '.mts', '.m2ts'].includes(e)) return `${e.slice(1)} 영상은 이 앱에서 재생할 수 없어요. mp4(H.264)로 바꿔 주세요.`
+  return '사진(jpg · png · webp · gif) · 영상(mp4 · mov · webm) 만 넣을 수 있어요'
 }
 
 function lanAddresses() {
@@ -308,7 +308,7 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
       req.on('data', (c) => {
         size += c.length
         if (size > 1e6) {
-          reject(new Error('너무 큽니다'))
+          reject(new Error('요청이 너무 커요'))
           req.destroy()
         } else chunks.push(c)
       })
@@ -316,7 +316,7 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
         try {
           resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {})
         } catch {
-          reject(new Error('JSON 이 아닙니다'))
+          reject(new Error('JSON 형식이 아니에요'))
         }
       })
       req.on('error', reject)
@@ -358,15 +358,15 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
   function checkPin(kind, pin) {
     const f = locks[kind]
     const wait = Math.ceil((f.until - Date.now()) / 1000)
-    if (wait > 0) return { code: 429, error: `여러 번 틀려서 잠겼습니다 — ${wait}초 뒤에 다시 넣어 주세요` }
+    if (wait > 0) return { code: 429, error: `여러 번 틀려서 잠겼어요. ${wait}초 뒤에 다시 넣어 주세요.` }
     if (String(pin || '') !== st.pin) {
       f.n++
       if (f.n >= 5) {
         f.n = 0
         f.until = Date.now() + 30e3
-        return { code: 429, error: '5번 틀려서 30초 동안 잠갔습니다' }
+        return { code: 429, error: '5번 틀려서 30초 동안 잠겼어요' }
       }
-      return { code: 401, error: `번호가 맞지 않습니다(남은 기회 ${5 - f.n}번)` }
+      return { code: 401, error: `접속 비밀번호가 맞지 않아요(남은 기회 ${5 - f.n}번)` }
     }
     f.n = 0
     return null
@@ -422,7 +422,7 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
       })
       out.on('error', (e) => {
         fs.rmSync(tmp, { force: true })
-        if (!res.headersSent) json(res, 500, { error: '저장하지 못했습니다: ' + e.message })
+        if (!res.headersSent) json(res, 500, { error: '저장하지 못했어요: ' + e.message })
       })
       return
     }
@@ -477,7 +477,7 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
       const on = (id) => ds.find((d) => (d.usedBy || []).includes(id))
       const a = on('A')
       const b = on('B')
-      if (!a || !b) throw bad(400, '두 화면이 모두 모니터에 있어야 바꿀 수 있습니다')
+      if (!a || !b) throw bad(400, '두 화면이 모두 모니터에 나와 있어야 바꿀 수 있어요')
       st.screens.A.display = { id: b.id, label: `모니터 ${b.index}` }
       st.screens.B.display = { id: a.id, label: `모니터 ${a.index}` }
       st.screens.A.rev++
@@ -510,11 +510,11 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
     },
     '/api/pin/show': (_body, ctx) => {
       // 사이니지 PC 안 제어판(트레이 · 관리자 창)에서만 — 번호를 잊었을 때
-      if (!ctx.local || ctx.remote) throw bad(403, '지금 번호는 사이니지 PC 에서만 볼 수 있습니다')
+      if (!ctx.local || ctx.remote) throw bad(403, '현재 접속 비밀번호는 사이니지 PC 에서만 볼 수 있어요')
       return { pin: st.pin }
     },
     '/api/pin': (body, ctx) => {
-      if (ctx.remote) throw bad(403, '들어가는 번호는 사이니지 PC 나 같은 와이파이에서 바꿉니다(현장 휴대폰이 잠기지 않게)')
+      if (ctx.remote) throw bad(403, '접속 비밀번호는 사이니지 PC 나 같은 와이파이에서만 바꿀 수 있어요')
       const pin = String(body.pin || '')
       if (!/^\d{4,8}$/.test(pin)) throw bad(400, '숫자 4~8자리')
       st.pin = pin
@@ -529,7 +529,7 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
     },
     '/api/remote': (body, ctx) => {
       // 원격 켬 · 끔 · 코드 새로 — 원격에서 부르면 스스로 끊기니 이 PC · 와이파이에서만
-      if (ctx.remote) throw bad(403, '원격 설정은 사이니지 PC 나 같은 와이파이에서 바꿉니다')
+      if (ctx.remote) throw bad(403, '원격 설정은 사이니지 PC 나 같은 와이파이에서만 바꿀 수 있어요')
       if (body.newCode) st.remoteCode = makeRemoteCode()
       if (typeof body.on === 'boolean') st.remoteOn = body.on
       store.saveNow()
@@ -554,7 +554,7 @@ function createServer({ dataDir, inboxDir, port, version, webDir, hooks }) {
     },
     '/api/app/quit': (_body, ctx) => {
       // 끄면 휴대폰 · 원격으로는 다시 켤 수 없다 → 사이니지 PC 안에서만
-      if (!ctx.local || ctx.remote) throw bad(403, '앱 끄기는 사이니지 PC 에서만 합니다(화면 오른쪽 아래 2초 → 관리자 창)')
+      if (!ctx.local || ctx.remote) throw bad(403, '앱 끄기는 사이니지 PC 의 관리자 창에서만 할 수 있어요')
       setTimeout(() => hooks.quit(), 400)
       return { ok: true }
     },
