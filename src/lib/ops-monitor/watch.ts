@@ -1,0 +1,398 @@
+// 사무실 상황판 — 1분마다 한 번 돌리는 판단(서버 전용). 크론 /api/cron/ops-watch 와 상황판 「지금 확인」이 부른다.
+//
+// 기기마다 확인한 값 → 문제를 연다 · 닫는다 → 노션(ERP)으로 알린다 → snapshot(상황판) · memory(다음 판단) · log(기록)를 저장.
+// 알리는 규칙(JIMFFLEX · 사이니지 — 별내는 원래 별내 원격 관리가 알리고 여기는 보여 주기만):
+//   꺼짐        답이 알림 설정의 offlineMin 분(기본 10분) 넘게 없다
+//   카메라      무대 TV 카메라가 3분 넘게 준비 안 됨(오류 · 켜는 중에 멈춤)
+//   화면 · 송출  터치 화면 · 안내데스크가 3분 넘게 무대와 안 이어짐 / 사이니지 화면 창이 3분 넘게 멈춤 · 모니터 빠짐 · 띄울 것 없음 · 못 트는 파일
+//   AI 합성     15분 안에 세 번 원본으로 인화(합성 실패)
+// 노션은 영업 시간 · 감시 켬일 때만, 같은 문제는 30분에 한 번. 영업 시간 밖에 열린 문제는 시간이 되면 그때 알린다. 알린 문제가 풀리면 「해결」도 보낸다.
+
+import { randomBytes } from 'node:crypto'
+import { sendToErp, type AlertKind } from '@/lib/device-remote/alerts'
+import { ago, PRINTER_LABEL, withinHours, type AlertSettings } from '@/lib/device-remote/shared'
+import { readAlertState, readControl, readEvents, readStats, readStatus } from '@/lib/device-remote/store'
+import { OPS_ROLE_LABEL, type OpsStatus } from '@/lib/booth/jimff/ops'
+import { probeAll, type JimffProbe, type SignageProbe } from './probe'
+import {
+  appendLog, emptyMemory, readConfig, readInbox, readLog, readMemory, writeMemory, writeSnapshot,
+  type InboxItem, type TargetMemory,
+} from './store'
+import {
+  hoursLabel, MONITOR_TARGETS,
+  type Health, type MonitorConfig, type MonitorDetail, type MonitorKind, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type TargetDef, type TargetView,
+} from './shared'
+
+const COOLDOWN_MS = 30 * 60_000
+const BAD_BEATS = 3
+const KST_DAY = (ts: number) => new Date(ts + 9 * 3600_000).toISOString().slice(0, 10)
+const hm = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts))
+const logId = () => Date.now().toString(36) + randomBytes(3).toString('hex')
+const fullName = (t: TargetDef) => `${t.group} ${t.label}`
+
+export interface Outgoing { def: TargetDef; kind: MonitorKind; state: 'problem' | 'resolved'; title: string; message: string; log: MonitorLogEntry }
+
+/** 기기 하나의 판단 — 문제 열기 · 닫기 · 알릴 것 고르기 */
+export class Tracker {
+  readonly details: MonitorDetail[] = []
+  /** 별내처럼 다른 곳이 연 문제(보여 주기만) */
+  external: MonitorProblem[] = []
+  private opened: MonitorProblem[] = []
+  constructor(
+    readonly def: TargetDef, readonly mem: TargetMemory, readonly now: number, readonly live: boolean,
+    private readonly logs: MonitorLogEntry[], private readonly out: Outgoing[],
+  ) {}
+
+  log(level: MonitorLogEntry['level'], kind: string, title: string, message: string, extra: Partial<MonitorLogEntry> = {}) {
+    const e: MonitorLogEntry = { id: logId(), at: this.now, target: this.def.id, level, kind, title, message, ...extra }
+    this.logs.push(e)
+    return e
+  }
+  detail(label: string, value: string, tone?: MonitorDetail['tone']) { this.details.push({ label, value, ...(tone ? { tone } : {}) }) }
+
+  /** 이번 확인에서 본 상태 — 나쁨이 beats 번 이어지면 문제를 연다, 좋아지면 닫는다 */
+  check(key: string, kind: MonitorKind, bad: boolean, title: string, message: string, beats = BAD_BEATS) {
+    const open = this.mem.open[key]
+    if (bad) {
+      this.mem.bad[key] = (this.mem.bad[key] ?? 0) + 1
+      if (open) { open.message = message; return }
+      if (this.mem.bad[key] >= beats) {
+        const p: MonitorProblem = { key, kind, title, message, since: this.now, alerted: false }
+        this.mem.open[key] = p
+        this.opened.push(p)
+      }
+      return
+    }
+    this.mem.bad[key] = 0
+    if (open) this.resolve(key, `${open.title} — 다시 정상`, `${hm(this.now)}에 다시 정상이에요(문제 ${hm(open.since)}부터 ${ago(open.since, this.now).replace(' 전', '')}).`)
+  }
+
+  /** 한 번 일어나고 저절로 사라지는 문제(합성 실패가 몰림) — ttl 지나면 닫는다 */
+  burst(key: string, kind: MonitorKind, title: string, message: string, ttlMs: number) {
+    const open = this.mem.open[key]
+    if (open && this.now - open.since < ttlMs) return
+    if (open) delete this.mem.open[key]
+    const p: MonitorProblem = { key, kind, title, message, since: this.now, alerted: false }
+    this.mem.open[key] = p
+    this.opened.push(p)
+  }
+  expire(key: string, ttlMs: number) {
+    const open = this.mem.open[key]
+    if (open && this.now - open.since >= ttlMs) delete this.mem.open[key]
+  }
+
+  resolve(key: string, title: string, message: string) {
+    const open = this.mem.open[key]
+    if (!open) return
+    delete this.mem.open[key]
+    const e = this.log('resolved', open.kind, title, message, { notion: open.alerted ? undefined : 'quiet' })
+    // 알렸던 문제만 「해결」을 보낸다(영업 시간 밖이어도 — 열린 걱정을 닫게)
+    if (open.alerted) this.out.push({ def: this.def, kind: open.kind, state: 'resolved', title: `${fullName(this.def)} ${title}`, message, log: e })
+  }
+
+  /** 끝 — 아직 안 알린 열린 문제를 (영업 시간이면) 알린다 */
+  finish(): MonitorProblem[] {
+    const fresh = new Set(this.opened)
+    for (const p of Object.values(this.mem.open)) {
+      const can = this.live && this.now - (this.mem.sent[p.key] ?? 0) > COOLDOWN_MS
+      if (fresh.has(p)) {
+        const e = this.log('problem', p.kind, p.title, p.message, { notion: can ? undefined : 'quiet' })
+        if (can) this.queue(p, e)
+      } else if (!p.alerted && can) {
+        const e = this.log('info', p.kind, `${p.title} — 이어지는 중이라 알림`, `${hm(p.since)}부터 이어지는 문제예요(그때는 영업 시간 밖이거나 막 알린 뒤였어요). ${p.message}`)
+        this.queue(p, e)
+      }
+    }
+    return Object.values(this.mem.open)
+  }
+  private queue(p: MonitorProblem, e: MonitorLogEntry) {
+    p.alerted = true
+    this.mem.sent[p.key] = this.now
+    this.out.push({ def: this.def, kind: p.kind, state: 'problem', title: `${fullName(this.def)} ${p.title}`, message: p.message, log: e })
+  }
+}
+
+function healthOf(problems: MonitorProblem[], live: boolean, warn: boolean, offline: boolean): Health {
+  if (offline && !live) return 'off'
+  if (problems.length) return live ? 'bad' : 'warn'
+  return warn ? 'warn' : 'ok'
+}
+
+// ───────────── JIMFFLEX 현장 기기(무대 · 터치 · 데스크)
+
+const PHASE_LABEL: Record<string, string> = { idle: '손님 기다림', shoot: '촬영 중', review: '찍은 사진 확인', making: 'AI 합성 중', result: '결과 보여 주는 중', leave: '앞 팀 내려가는 중', pick: '프로그램 고르는 중' }
+const TOUCH_VIEW: Record<string, string> = { home: '첫 화면', 'wait-stage': '무대 TV 기다림', wait: '앞 팀 촬영 중', ready: '다음 팀 접수됨' }
+
+export function judgeJimff(t: Tracker, cfg: AlertSettings, probe: JimffProbe, inbox: InboxItem[]): Pick<TargetView, 'health' | 'summary' | 'lastSeen'> {
+  const { def, mem, now, live } = t
+  const role = def.role!
+  if (!probe.ok) {
+    t.detail('확인', `이번 확인 실패 — ${probe.error ?? ''}`, 'warn')
+    return { health: mem.lastSeen ? 'warn' : 'unknown', summary: '서버가 이번에는 확인하지 못했어요', lastSeen: mem.lastSeen }
+  }
+  const mine = probe.devices.filter((d) => d.role === role)
+  // 앱으로 켠 기기를 먼저(브라우저로 연 시험 화면보다) · 같은 역할이 여럿이면 늦게 켠 것
+  const pick = [...mine].sort((a, b) => Number(Boolean(b.app)) - Number(Boolean(a.app)) || b.since - a.since)[0] as OpsStatus | undefined
+  const silentMin = mem.lastSeen ? Math.floor((now - mem.lastSeen) / 60_000) : null
+  if (!pick) {
+    const off = silentMin !== null && silentMin >= cfg.offlineMin
+    t.check('offline', 'offline', off, `${OPS_ROLE_LABEL[role]} 꺼짐`,
+      `${silentMin ?? '?'}분째 답이 없어요(마지막 ${mem.lastSeen ? hm(mem.lastSeen) : '기록 없음'}). 앱이 꺼졌거나 현장 인터넷이 끊겼을 수 있어요 — 현장에 앱 · 와이파이를 확인해 달라고 해 주세요.`, 1)
+    const problems = t.finish()
+    if (!mem.lastSeen) return { health: 'unknown', summary: '아직 이 기기 신호를 받은 적이 없어요', lastSeen: null }
+    t.detail('마지막 신호', `${hm(mem.lastSeen)} (${ago(mem.lastSeen, now)})`, off ? 'bad' : 'warn')
+    return { health: off ? healthOf(problems, live, true, true) : 'warn', summary: off ? `${silentMin}분째 신호 없음` : `${silentMin}분째 답이 없어요 — 조금 더 지켜봐요`, lastSeen: mem.lastSeen }
+  }
+  mem.lastSeen = now
+  t.check('offline', 'offline', false, '', '', 1)
+  let warn = false
+  let summary = '정상'
+
+  if (role === 'stage') {
+    const cam = pick.camera ?? ''
+    t.check('camera', 'camera', cam !== 'ready', '카메라 문제',
+      `무대 TV 카메라가 3분 넘게 ${cam === 'error' ? '오류 상태' : '준비되지 않은 상태'}예요. 손님이 촬영을 못 해요 — 카메라 전원 · USB 선을 확인하고, 통합 관리자 운영자 화면 「카메라 다시 연결」을 눌러 보세요.`)
+    t.detail('지금', PHASE_LABEL[pick.phase ?? ''] ?? pick.phase ?? '—')
+    t.detail('카메라', cam === 'ready' ? '연결됨' : cam === 'error' ? '오류' : cam === 'starting' ? '켜는 중' : '모름', cam === 'ready' ? 'ok' : 'bad')
+    t.detail('오늘 촬영', `${pick.todayShots ?? 0}팀`)
+    if (pick.making) t.detail('AI 합성', '만드는 중')
+    if (pick.operator) { t.detail('운영자 화면', '열려 있음', 'warn'); warn = true }
+    summary = cam === 'ready' ? `${PHASE_LABEL[pick.phase ?? ''] ?? '켜져 있음'} · 오늘 ${pick.todayShots ?? 0}팀` : '카메라 확인 필요'
+    // AI 합성 실패(부스가 원본으로 인화) — 15분 안에 세 번
+    const fails = inbox.filter((e) => e.target === def.id && e.kind === 'api-fail' && now - e.at < 15 * 60_000)
+    if (fails.length >= 3) t.burst('ai', 'api-fail', `AI 합성 실패 ${fails.length}번`, `최근 15분 동안 AI 합성을 ${fails.length}번 못 해 평상복 원본으로 인화했어요. 마지막: ${fails[fails.length - 1].detail.slice(0, 120)} — AI 서버 · 키 한도 · 현장 인터넷을 확인해 주세요.`, COOLDOWN_MS)
+    else t.expire('ai', COOLDOWN_MS)
+    const today = inbox.filter((e) => e.target === def.id && e.kind === 'api-fail' && KST_DAY(e.at) === KST_DAY(now)).length
+    if (today) t.detail('오늘 합성 실패', `${today}번`, 'warn')
+  } else {
+    const linked = pick.linked !== false
+    const what = role === 'touch' ? '터치 화면이 무대 TV 와' : '안내데스크가 부스와'
+    t.check('link', 'screen', !linked, role === 'touch' ? '무대 TV 와 끊김' : '부스와 끊김',
+      `${what} 3분 넘게 이어지지 않아요. ${role === 'touch' ? '손님이 접수를 못 해요' : '찍은 사진이 데스크에 안 와요'} — 두 기기 앱 · 와이파이를 확인하고, 통합 관리자에서 「새로고침」을 눌러 보세요.`)
+    t.detail(role === 'touch' ? '무대와' : '부스와', linked ? '이어짐' : '끊김', linked ? 'ok' : 'bad')
+    if (role === 'touch') { t.detail('화면', TOUCH_VIEW[pick.view ?? ''] ?? pick.view ?? '—'); summary = linked ? TOUCH_VIEW[pick.view ?? ''] ?? '켜져 있음' : '무대와 끊김' }
+    else {
+      t.detail('오늘 결과', `${pick.items ?? 0}장`)
+      t.detail('인화 기다림', `${pick.waiting ?? 0}장`, (pick.waiting ?? 0) >= 5 ? 'warn' : undefined)
+      if ((pick.waiting ?? 0) >= 5) warn = true
+      summary = linked ? `오늘 ${pick.items ?? 0}장 · 인화 기다림 ${pick.waiting ?? 0}` : '부스와 끊김'
+    }
+  }
+  if (pick.app) {
+    t.detail('앱', `${pick.app.version}${pick.app.staged ? ' · 새 판 받아 둠' : ''}`)
+    if (pick.app.error) { t.detail('앱 오류', pick.app.error.slice(0, 80), 'warn'); warn = true }
+  } else { t.detail('앱', '브라우저로 열림', 'warn'); warn = true }
+  if (mine.length > 1) { t.detail('같은 역할 기기', `${mine.length}대가 켜져 있어요`, 'warn'); warn = true }
+  const problems = t.finish()
+  return { health: healthOf(problems, live, warn, false), summary: problems.length ? problems[0].title : summary, lastSeen: now }
+}
+
+// ───────────── 사이니지 PC
+
+export function judgeSignage(t: Tracker, cfg: AlertSettings, code: string | undefined, probe: SignageProbe | undefined): Pick<TargetView, 'health' | 'summary' | 'lastSeen'> {
+  const { mem, now, live } = t
+  if (!code) { t.finish(); return { health: 'unknown', summary: '원격 코드를 설정해 주세요(상황판 설정)', lastSeen: null } }
+  if (!probe || !probe.ok || !probe.hello) {
+    // 우리 쪽(실시간 서버)이 문제면 꺼짐으로 세지 않는다
+    if (probe?.error?.startsWith('실시간 채널')) {
+      t.detail('확인', `이번 확인 실패 — ${probe.error}`, 'warn')
+      t.finish()
+      return { health: mem.lastSeen ? 'warn' : 'unknown', summary: '서버가 이번에는 확인하지 못했어요', lastSeen: mem.lastSeen }
+    }
+    const silentMin = mem.lastSeen ? Math.floor((now - mem.lastSeen) / 60_000) : null
+    const off = silentMin !== null && silentMin >= cfg.offlineMin
+    t.check('offline', 'offline', off, '사이니지 PC 응답 없음',
+      `${silentMin ?? '?'}분째 사이니지 PC 가 답하지 않아요(마지막 ${mem.lastSeen ? hm(mem.lastSeen) : '기록 없음'}). PC 가 꺼졌거나 앱이 멈췄거나 인터넷이 끊겼어요 — 애니데스크로 PC 를 보거나 현장에 확인해 달라고 해 주세요.`, 1)
+    const problems = t.finish()
+    if (!mem.lastSeen) return { health: 'unknown', summary: `아직 답을 받은 적이 없어요(${probe?.error ?? ''})`, lastSeen: null }
+    t.detail('마지막 답', `${hm(mem.lastSeen)} (${ago(mem.lastSeen, now)})`, off ? 'bad' : 'warn')
+    return { health: off ? healthOf(problems, live, true, true) : 'warn', summary: off ? `${silentMin}분째 응답 없음` : `${silentMin}분째 답이 없어요 — 조금 더 지켜봐요`, lastSeen: mem.lastSeen }
+  }
+  const h = probe.hello
+  mem.lastSeen = now
+  t.check('offline', 'offline', false, '', '', 1)
+  const prev = mem.prev ?? {}
+  // 화면 창은 10초마다 보고한다 — 지난 확인과 20초 넘게 떨어져 있을 때만 「멈춤」을 잰다(시계는 PC 것이라 서로 비교만).
+  // 간격이 좁은 확인(「지금 확인」을 잇달아 누름)은 지난 값을 그대로 두고 멈춤을 세지 않는다
+  const spaced = now - (prev._probe ?? 0) > 20_000
+  const next: Record<string, number> = spaced ? { _probe: now } : { ...prev }
+  let warn = false
+  const lines: string[] = []
+  for (const x of ['A', 'B']) {
+    const sc = h.state.screens?.[x]
+    if (!sc || sc.display === 'off') { t.detail(`화면 ${x}`, '안 씀'); continue }
+    const st = h.status?.[x] ?? null
+    if (spaced && st) next[x] = st.at
+    const frozen = Boolean(spaced && st && prev[x] !== undefined && st.at === prev[x])
+    const onMonitor = h.displays?.some((d) => d.usedBy?.includes(x))
+    const empty = (sc.list?.length ?? 0) === 0 && !sc.pinned
+    const cantPlay = sc.mode === 'play' && !empty && Boolean(st) && !st?.mediaId
+    const why = !st ? '화면 창이 보고를 안 해요(창이 안 떠 있음)'
+      : frozen ? '화면 창이 멈췄어요(1분 넘게 보고 없음)'
+      : !onMonitor ? '모니터에 안 나가요(모니터 · HDMI 연결 확인)'
+      : empty ? '띄울 사진 · 영상 목록이 비었어요'
+      : cantPlay ? '목록 파일을 못 틀고 있어요(안 나오는 형식?)'
+      : ''
+    if (spaced || why) t.check(`screen-${x}`, 'screen', Boolean(why), `화면 ${x} 송출 문제`, `사이니지 화면 ${x}: ${why} — 사이니지 원격 · 애니데스크로 확인해 주세요.`)
+    const manual = sc.mode === 'black' ? '검은 화면(직접 켬)' : sc.mode === 'pause' ? '멈춤(직접 누름)' : ''
+    if (manual) warn = true
+    const playing = st?.mediaId ? `재생 중 ${Math.max(1, (st.index ?? 0) + 1)}/${st.count}` : '—'
+    t.detail(`화면 ${x}`, why || manual || (sc.pinned ? '고정 1개 반복' : playing), why ? 'bad' : manual ? 'warn' : 'ok')
+    lines.push(`${x} ${why ? '문제' : manual ? manual.split('(')[0] : '재생 중'}`)
+  }
+  mem.prev = next
+  t.detail('모니터', `${h.displays?.length ?? 0}대 연결`)
+  t.detail('보관함', `${h.state.media?.length ?? 0}개`)
+  t.detail('앱', h.info?.version ?? '—')
+  const r = h.info?.remote
+  t.detail('원격 연결', r?.connected ? (r.via === 'http' ? '우회 연결(HTTPS)' : '실시간') : '끊김', r?.connected ? (r.via === 'http' ? 'warn' : 'ok') : 'warn')
+  if (probe.via === 'mailbox') { t.detail('확인 길', '쪽지함(우회)', 'warn') }
+  if (h.info?.update?.state === 'error') { t.detail('업데이트', `실패 — ${h.info.update.error ?? ''}`.slice(0, 80), 'warn'); warn = true }
+  const skipped = h.info?.inboxSkipped?.length ?? 0
+  if (skipped) { t.detail('넣기 폴더', `못 넣은 파일 ${skipped}개`, 'warn'); warn = true }
+  const problems = t.finish()
+  return { health: healthOf(problems, live, warn, false), summary: problems.length ? problems[0].title : lines.join(' · ') || '켜져 있음', lastSeen: now }
+}
+
+// ───────────── 별내 체험기(보여 주기만 — 알림은 별내 원격 관리 lib/device-remote)
+
+const FG_OPEN_TITLE: Record<string, string> = { offline: '꺼짐(신호 없음)', camera: '카메라 문제', printer: '프린터 문제' }
+const FG_SENT_TITLE: Record<string, string> = { 'print-fail': '인쇄 실패가 이어짐', 'api-fail': '결과 만들기 실패가 이어짐' }
+const FG_EVENT_TITLE: Record<string, string> = { 'print-fail': '인쇄 실패', 'api-fail': '서버 · AI 실패', error: '화면 오류', camera: '카메라', boot: '켜짐 · 다시 불러옴', remote: '원격 명령' }
+
+async function judgeFunground(t: Tracker, monitorOn: boolean): Promise<Pick<TargetView, 'health' | 'summary' | 'lastSeen' | 'live' | 'hours'>> {
+  const { def, mem, now } = t
+  const [status, state, events, control, stats] = await Promise.all([readStatus(def.id), readAlertState(def.id), readEvents(def.id), readControl(def.id), readStats(def.id)])
+  const hours = control.alerts
+  const live = monitorOn && hours.enabled && withinHours(hours, now)
+  const problems: MonitorProblem[] = []
+  // 열린 문제(꺼짐 · 카메라 · 프린터) — 별내 원격 관리가 노션으로 이미 알렸다
+  const open: Record<string, MonitorProblem> = {}
+  for (const [k, since] of Object.entries(state.open)) {
+    const p: MonitorProblem = { key: k, kind: (k as MonitorKind), title: FG_OPEN_TITLE[k] ?? k, message: '', since, alerted: true, external: true }
+    p.message = k === 'offline' ? `${ago(status?.receivedAt, now).replace(' 전', '')}째 신호가 없어요 — 기기 전원 · 인터넷 · 앱을 매장에 확인해 달라고 해 주세요.`
+      : k === 'camera' ? `캐논 카메라가 안 잡혀요${status?.camera?.error ? `(${status.camera.error.slice(0, 80)})` : ''} — 카메라 전원 · USB · 렌즈 캡을 확인해 주세요.`
+      : `사진 프린터가 ${status?.printerState ? PRINTER_LABEL[status.printerState] : '문제'}예요 — 전원 · USB · 용지를 확인해 주세요.`
+    open[k] = p
+    problems.push(p)
+  }
+  for (const [k, at] of Object.entries(state.sent)) {
+    if (!FG_SENT_TITLE[k] || now - at > COOLDOWN_MS) continue
+    const recent = events.filter((e) => e.kind === k && now - e.at < 20 * 60_000)
+    problems.push({ key: k, kind: k as MonitorKind, title: FG_SENT_TITLE[k], message: recent.length ? `최근 ${recent.length}번 — 마지막: ${recent[recent.length - 1].detail.slice(0, 120)}` : '최근 실패가 이어졌어요.', since: at, alerted: true, external: true })
+  }
+  // 기록 — 열림 · 닫힘 · 새 알림 · 새 문제 기록
+  const before = mem.open
+  for (const [k, p] of Object.entries(open)) if (!before[k] || before[k].since !== p.since) t.log('problem', p.kind, p.title, p.message, { notion: 'external' })
+  for (const [k, p] of Object.entries(before)) if (!open[k]) t.log('resolved', p.kind, `${p.title} — 다시 정상`, `${hm(now)} 확인 때 풀려 있어요.`, { notion: 'external' })
+  for (const [k, at] of Object.entries(state.sent)) if (FG_SENT_TITLE[k] && at > (mem.sent[k] ?? 0) && mem.cursor) t.log('problem', k, FG_SENT_TITLE[k], problems.find((p) => p.key === k)?.message ?? '', { notion: 'external' })
+  mem.open = open
+  mem.sent = { ...state.sent }
+  const cursor = mem.cursor ?? now - 2 * 3600_000
+  for (const e of events.filter((x) => x.at > cursor)) {
+    t.log(e.kind === 'boot' || e.kind === 'remote' ? 'info' : 'event', e.kind, `${FG_EVENT_TITLE[e.kind] ?? e.kind}${e.program ? ` · ${e.program.toUpperCase()}` : ''}`, e.detail, { at: e.at })
+  }
+  mem.cursor = Math.max(cursor, ...events.map((e) => e.at))
+
+  const lastSeen = status?.receivedAt ?? null
+  mem.lastSeen = lastSeen
+  const silent = lastSeen ? now - lastSeen : Infinity
+  let warn = false
+  if (!status) return { health: 'unknown', summary: '아직 신호를 받은 적이 없어요', lastSeen: null, live, hours: hoursLabel(hours) }
+  if (silent > 3 * 60_000 && !open.offline) { t.detail('신호', `${Math.floor(silent / 60_000)}분째 없음`, 'warn'); warn = true }
+  t.detail('화면', status.screen === 'start' ? '시작 화면' : status.screen === 'admin' ? '관리자 창' : status.screen.toUpperCase())
+  if (status.camera) t.detail('카메라', status.camera.connected ? status.camera.model ?? '연결됨' : '안 잡힘', status.camera.connected ? 'ok' : 'bad')
+  if (status.printerState) t.detail('프린터', PRINTER_LABEL[status.printerState], status.printerState === 'ok' ? 'ok' : 'bad')
+  const today = stats.days[KST_DAY(now)] ?? {}
+  const sum = (k: 'start' | 'print') => Object.values(today).reduce((s, c) => s + (c[k] ?? 0), 0)
+  t.detail('오늘', `체험 ${sum('start')} · 인쇄 ${sum('print')}`)
+  t.detail('마지막 손님', status.lastGuestAt ? `${hm(status.lastGuestAt)} (${ago(status.lastGuestAt, now)})` : '오늘 없음')
+  if (status.notice.active) { t.detail('운영 안내', status.notice.title || '띄워 둠', 'warn'); warn = true }
+  if (status.fakeGuest) { t.detail('가상 손님 시험', '켜져 있음', 'warn'); warn = true }
+  if (status.hidden.length) t.detail('내린 체험', status.hidden.join(' · ').toUpperCase())
+  t.detail('앱', status.app ?? '앱 밖')
+  const health: Health = open.offline && !live ? 'off' : problems.length ? (live ? 'bad' : 'warn') : warn ? 'warn' : 'ok'
+  const summary = problems.length ? problems[0].title : warn && silent > 3 * 60_000 ? `${Math.floor(silent / 60_000)}분째 신호 없음` : `${status.screen === 'start' ? '손님 기다림' : `${status.screen.toUpperCase()} 체험 중`} · 오늘 ${sum('start')}명`
+  // 별내 문제는 Tracker 의 열린 문제가 아니다 — 보여 주기용으로 따로 돌려준다
+  t.external = problems
+  return { health, summary, lastSeen, live, hours: hoursLabel(hours) }
+}
+
+// ───────────── 한 번 돌리기
+
+export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: number; failed: number }> {
+  const t0 = Date.now()
+  const [config, memory, oldLog, inbox] = await Promise.all([readConfig(), readMemory(), readLog(), readInbox()])
+  const signageCodes: Record<string, string> = {}
+  for (const [id, s] of Object.entries(config.signage)) if (config.targets[id]?.enabled) signageCodes[id] = s.code
+  const probes = await probeAll(signageCodes)
+  const now = Date.now()
+  const logs: MonitorLogEntry[] = []
+  const out: Outgoing[] = []
+  const errors: string[] = []
+  if (!probes.jimff.ok) errors.push(`JIMFFLEX 확인 실패: ${probes.jimff.error}`)
+
+  // 상자(다른 API 가 남긴 일) → 기록
+  const inboxCursor = memory.targets._inbox?.cursor ?? 0
+  for (const e of inbox.filter((x) => x.at > inboxCursor)) {
+    logs.push({ id: logId(), at: e.at, target: e.target, level: 'event', kind: e.kind, title: e.kind === 'api-fail' ? 'AI 합성 실패 → 원본 인화' : e.kind === 'print-fail' ? '인쇄 실패' : 'AI 합성 일부만 · 다시 시도', message: e.detail })
+  }
+  memory.targets._inbox = { ...emptyMemory(), cursor: Math.max(inboxCursor, ...inbox.map((e) => e.at)) }
+
+  const views: TargetView[] = []
+  for (const def of MONITOR_TARGETS) {
+    const cfg = config.targets[def.id]
+    const mem: TargetMemory = { ...emptyMemory(), ...(memory.targets[def.id] ?? {}) }
+    memory.targets[def.id] = mem
+    try {
+      if (def.type === 'funground') {
+        const t = new Tracker(def, mem, now, false, logs, out)
+        const r = await judgeFunground(t, cfg.enabled)
+        views.push({ id: def.id, ...r, health: cfg.enabled ? r.health : 'paused', details: t.details, problems: t.external })
+        continue
+      }
+      if (!cfg.enabled) {
+        views.push({ id: def.id, health: 'paused', summary: '상황판 감시를 꺼 두었어요', lastSeen: mem.lastSeen, details: [], problems: [], live: false, hours: hoursLabel(cfg.alerts) })
+        continue
+      }
+      const live = cfg.alerts.enabled && withinHours(cfg.alerts, now)
+      const t = new Tracker(def, mem, now, live, logs, out)
+      const r = def.type === 'jimff' ? judgeJimff(t, cfg.alerts, probes.jimff, inbox) : judgeSignage(t, cfg.alerts, config.signage[def.id]?.code, probes.signage[def.id])
+      views.push({ id: def.id, ...r, details: t.details, problems: Object.values(mem.open), live, hours: hoursLabel(cfg.alerts) })
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      errors.push(`${fullName(def)}: ${msg}`)
+      views.push({ id: def.id, health: 'unknown', summary: `확인 중 오류 — ${msg}`, lastSeen: mem.lastSeen, details: [], problems: Object.values(mem.open), live: false, hours: hoursLabel(cfg.alerts) })
+    }
+  }
+
+  // 노션(ERP)으로 — 기록에 보냈는지 남긴다
+  let sent = 0, failed = 0
+  for (const o of out) {
+    const alert = { device: o.def.id, kind: o.kind as AlertKind, state: o.state, title: o.title, message: o.message, at: now }
+    let r = await sendToErp(alert, { label: fullName(o.def), link: o.def.link })
+    // ERP 가 아직 화면 · 송출(screen)을 모르면 꺼짐 칸으로라도(제목에 내용이 있다)
+    if (!r.ok && o.kind === 'screen' && /^ERP 400/.test(r.error ?? '')) r = await sendToErp({ ...alert, kind: 'offline' }, { label: fullName(o.def), link: o.def.link })
+    o.log.notion = r.ok ? 'sent' : 'failed'
+    if (!r.ok) { o.log.error = r.error?.slice(0, 200); failed++; console.error('[ops-watch] 알림 못 보냄', o.def.id, o.kind, r.error) } else sent++
+  }
+
+  const snapshot: MonitorSnapshot = { at: now, took: Date.now() - t0, targets: views, errors }
+  memory.at = now
+  await Promise.all([writeSnapshot(snapshot), writeMemory(memory), appendLog(oldLog, logs)])
+  return { snapshot, sent, failed }
+}
+
+/** 상황판 「노션 알림 시험」 */
+export async function sendTestAlert(): Promise<{ ok: boolean; error?: string }> {
+  const now = Date.now()
+  const r = await sendToErp(
+    { device: 'ops-monitor', kind: 'test', state: 'problem', at: now, title: '사무실 상황판 알림 시험', message: '사무실 상황판(/ops-monitor)에서 보낸 시험 알림이에요. 현장 기기에 문제가 생기면 이렇게 와요.' },
+    { label: '사무실 상황판', link: 'https://www.acscent.co.kr/ops-monitor' },
+  )
+  const log = await readLog()
+  await appendLog(log, [{ id: logId(), at: now, target: 'ops-monitor', level: 'info', kind: 'test', title: '노션 알림 시험', message: r.ok ? '보냈어요 — 노션 「기기알림」을 확인해 주세요.' : `못 보냈어요: ${r.error}`, notion: r.ok ? 'sent' : 'failed' }])
+  return r
+}
+
+export type { MonitorConfig }

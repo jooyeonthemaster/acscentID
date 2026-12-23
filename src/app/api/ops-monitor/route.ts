@@ -1,0 +1,82 @@
+import { NextResponse, type NextRequest } from 'next/server'
+import { cleanAlerts } from '@/lib/device-remote/shared'
+import { hasMonitor, monitorConfigured, setMonitorCookie, tryMonitorPassword } from '@/lib/ops-monitor/auth'
+import { MONITOR_TARGETS, SIGNAGE_CODE, type MonitorConfig } from '@/lib/ops-monitor/shared'
+import { readConfig, readLog, readSnapshot, writeConfig } from '@/lib/ops-monitor/store'
+import { runWatch, sendTestAlert } from '@/lib/ops-monitor/watch'
+
+// 사무실 상황판(/ops-monitor) API — 2026-12-23
+//   GET  → { snapshot(1분마다 크론이 만든 지금 상태), log(최근 기록), config(감시 켬 · 알림 시간 · 원격 코드는 앞 4자리만) }
+//   POST { action: 'login', password } · { action: 'logout' } · { action: 'check' }(지금 확인) · { action: 'config', config } · { action: 'test' }(노션 시험)
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
+
+const NO_STORE = { 'Cache-Control': 'no-store' }
+
+function publicConfig(c: MonitorConfig) {
+  return {
+    targets: c.targets,
+    signage: Object.fromEntries(Object.entries(c.signage).map(([id, s]) => [id, { code: `${s.code.slice(0, 4)}-····` }])),
+  }
+}
+
+export async function GET(request: NextRequest) {
+  if (!hasMonitor(request)) return NextResponse.json({ in: false, ready: monitorConfigured() }, { status: 401, headers: NO_STORE })
+  try {
+    const [snapshot, log, config] = await Promise.all([readSnapshot(), readLog(), readConfig()])
+    return NextResponse.json({ in: true, now: Date.now(), targets: MONITOR_TARGETS, snapshot, log: log.slice(-300), config: publicConfig(config) }, { headers: NO_STORE })
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : '읽지 못했어요.' }, { status: 503, headers: NO_STORE })
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
+  const action = body?.action
+  if (action === 'login') {
+    const r = await tryMonitorPassword(body?.password)
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status, headers: NO_STORE })
+    const res = NextResponse.json({ ok: true }, { headers: NO_STORE })
+    setMonitorCookie(res, true)
+    return res
+  }
+  if (action === 'logout') {
+    const res = NextResponse.json({ ok: true }, { headers: NO_STORE })
+    setMonitorCookie(res, false)
+    return res
+  }
+  if (!hasMonitor(request)) return NextResponse.json({ error: '로그인이 필요해요.' }, { status: 401, headers: NO_STORE })
+
+  try {
+    if (action === 'check') {
+      const r = await runWatch()
+      return NextResponse.json({ ok: true, sent: r.sent, failed: r.failed, snapshot: r.snapshot }, { headers: NO_STORE })
+    }
+    if (action === 'test') {
+      const r = await sendTestAlert()
+      return NextResponse.json(r, { status: r.ok ? 200 : 502, headers: NO_STORE })
+    }
+    if (action === 'config') {
+      const want = (body?.config ?? {}) as Partial<MonitorConfig>
+      const config = await readConfig()
+      for (const t of MONITOR_TARGETS) {
+        const c = want.targets?.[t.id]
+        if (c) config.targets[t.id] = { enabled: c.enabled !== false, alerts: cleanAlerts(c.alerts) }
+      }
+      // 원격 코드는 새로 넣을 때만(화면에는 가린 값만 보낸다)
+      for (const t of MONITOR_TARGETS.filter((x) => x.type === 'signage')) {
+        const code = String(want.signage?.[t.id]?.code ?? '').trim().toUpperCase()
+        if (SIGNAGE_CODE.test(code)) config.signage[t.id] = { code }
+        else if (code && !code.includes('·')) return NextResponse.json({ error: '원격 코드는 사이니지 앱 설정 탭의 8자리(예: ABCD-EF23)예요.' }, { status: 400, headers: NO_STORE })
+      }
+      await writeConfig(config)
+      return NextResponse.json({ ok: true, config: publicConfig(config) }, { headers: NO_STORE })
+    }
+    return NextResponse.json({ error: '모르는 일이에요.' }, { status: 400, headers: NO_STORE })
+  } catch (error) {
+    console.error('[ops-monitor]', action, error instanceof Error ? error.message : error)
+    return NextResponse.json({ error: error instanceof Error ? error.message : '실패했어요.' }, { status: 503, headers: NO_STORE })
+  }
+}

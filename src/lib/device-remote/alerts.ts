@@ -12,7 +12,8 @@
 import { deviceLabel, withinHours, type AlertSettings, type DeviceEvent, type StoredStatus } from './shared'
 import type { AlertState } from './store'
 
-export type AlertKind = 'offline' | 'camera' | 'printer' | 'print-fail' | 'api-fail' | 'test'
+/** screen = 화면 · 송출(사무실 상황판의 사이니지 · 터치 화면 — 2026-12-23 ERP 에 더함) */
+export type AlertKind = 'offline' | 'camera' | 'printer' | 'print-fail' | 'api-fail' | 'screen' | 'test'
 export interface DeviceAlert {
   device: string
   kind: AlertKind
@@ -28,8 +29,11 @@ const BAD_BEATS = 3
 
 export const remoteUrl = (device: string) => `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.acscent.co.kr').replace(/\/+$/, '')}/device-remote?d=${encodeURIComponent(device)}`
 
-/** ERP 로 보낸다 — 설정이 없으면 보내지 않고 이유를 돌려준다. 던지지 않는다 */
-export async function sendToErp(alert: DeviceAlert): Promise<{ ok: boolean; error?: string }> {
+/**
+ * ERP 로 보낸다 — 설정이 없으면 보내지 않고 이유를 돌려준다. 던지지 않는다.
+ * via: 별내 원격 관리 밖의 기기(사무실 상황판 — JIMFFLEX · 사이니지)는 노션에 보일 이름 · 손댈 곳 주소를 따로 준다
+ */
+export async function sendToErp(alert: DeviceAlert, via?: { label?: string; link?: string }): Promise<{ ok: boolean; error?: string }> {
   const url = process.env.ERP_DEVICE_ALERT_URL?.trim()
   const token = process.env.ERP_DEVICE_ALERT_TOKEN?.trim()
   if (!url || !token) return { ok: false, error: 'ERP 알림 설정(ERP_DEVICE_ALERT_URL · ERP_DEVICE_ALERT_TOKEN)이 없습니다.' }
@@ -37,7 +41,7 @@ export async function sendToErp(alert: DeviceAlert): Promise<{ ok: boolean; erro
     const res = await fetch(url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...alert, deviceLabel: deviceLabel(alert.device), link: remoteUrl(alert.device) }),
+      body: JSON.stringify({ ...alert, deviceLabel: via?.label ?? deviceLabel(alert.device), link: via?.link ?? remoteUrl(alert.device) }),
       signal: AbortSignal.timeout(20_000),
     })
     if (!res.ok) return { ok: false, error: `ERP ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}` }
