@@ -57,15 +57,19 @@ export interface DeviceStatus {
   screenSize?: string
   /** 촬영 · 인쇄 자동 설정(예전 화면은 없음) */
   settings?: FgDeviceSettings | null
+  /** 화면이 닫히며 보낸 마지막 신호(2026-12-23) — 관리자 창 「앱 종료」면 그 말, 아니면 화면 닫힘(앱 종료 · 윈도우 끄기 · 다시 불러오기).
+   *  다시 불러오기면 몇 초 뒤 새 화면의 신호가 덮어 없어진다 — 1분 넘게 남아 있으면 진짜로 꺼진 것 */
+  closing?: { at: number; reason: string } | null
 }
 export interface StoredStatus extends DeviceStatus { receivedAt: number }
 
-/** network = 인터넷 끊김(시작 · 끝 · 어디가 끊겼나 — lib/funground/net-watch, 2026-12-23) */
-export type DeviceEventKind = 'print-fail' | 'api-fail' | 'error' | 'camera' | 'boot' | 'remote' | 'network'
+/** network = 인터넷 끊김(시작 · 끝 · 어디가 끊겼나 — lib/funground/net-watch, 2026-12-23)
+ *  off = 꺼져 있던 시간(앱이 꺼졌다 다시 켜지면 서버가 적는다 — /api/device/beat, 2026-12-23) */
+export type DeviceEventKind = 'print-fail' | 'api-fail' | 'error' | 'camera' | 'boot' | 'remote' | 'network' | 'off'
 export interface DeviceEvent { at: number; kind: DeviceEventKind; program: string | null; detail: string }
-export const EVENT_KINDS: readonly DeviceEventKind[] = ['print-fail', 'api-fail', 'error', 'camera', 'boot', 'remote', 'network']
+export const EVENT_KINDS: readonly DeviceEventKind[] = ['print-fail', 'api-fail', 'error', 'camera', 'boot', 'remote', 'network', 'off']
 export const EVENT_LABEL: Record<DeviceEventKind, string> = {
-  'print-fail': '인쇄 실패', 'api-fail': '서버 · AI 실패', error: '화면 오류', camera: '카메라', boot: '켜짐 · 다시 불러옴', remote: '원격 명령', network: '인터넷 끊김',
+  'print-fail': '인쇄 실패', 'api-fail': '서버 · AI 실패', error: '화면 오류', camera: '카메라', boot: '켜짐 · 다시 불러옴', remote: '원격 명령', network: '인터넷 끊김', off: '앱 꺼져 있었음',
 }
 
 export interface NoticeCommand { active: boolean; kind: string; title: string; message: string; resumeAt: number | null; autoResume: boolean }

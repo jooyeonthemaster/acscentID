@@ -55,6 +55,14 @@ function writeActsSent(at: number) {
   try { if (at > readActsSent()) window.localStorage.setItem(ACTS_SENT_KEY, String(at)) } catch { /* 없음 */ }
 }
 
+/** 화면이 닫힐 때 마지막 신호(2026-12-23 「앱 종료가 되었으면 그것도 기록에」) — 켜진 신호가 맡는다 */
+let closingHook: ((reason: string, wait: boolean) => Promise<void>) | null = null
+/** 관리자 창 「앱 종료」 — 끄기 전에 「앱 종료」를 서버에 먼저 알린다(최대 3초, 인터넷이 끊겼으면 그냥 끈다) */
+export async function fgBeforeQuit(reason = '관리자 창에서 앱 종료'): Promise<void> {
+  if (!closingHook) return
+  await Promise.race([closingHook(reason, true).catch(() => {}), new Promise((r) => window.setTimeout(r, 3000))])
+}
+
 export function startFgBeat(opts: FgBeatOptions): () => void {
   const bootAt = Date.now()
   const web = deployIdOf(document.documentElement.outerHTML)
@@ -73,6 +81,22 @@ export function startFgBeat(opts: FgBeatOptions): () => void {
   window.addEventListener('keydown', onTouch, true)
 
   const idle = () => opts.screen() === 'start' && !boothAdminOpenNow() && Date.now() - lastTouch > IDLE_TOUCH_MS
+
+  let lastStatus: DeviceStatus | null = null
+  let closedSent = 0
+
+  /** 닫히며 보내는 신호 — 지난 상태에 closing 만 붙인다(문제 기록 · 기기 일은 다음에 켜졌을 때 보낸다: 두 번 들어가지 않게).
+   *  다시 불러오기면 몇 초 뒤 새 화면의 신호가 덮는다. wait = 관리자 창 종료(기다려 보냄), 아니면 화면이 닫히는 중이라 sendBeacon */
+  async function sendClosing(reason: string, wait: boolean) {
+    if (!lastStatus || Date.now() - closedSent < 10_000) return
+    closedSent = Date.now()
+    const body = JSON.stringify({ key: opts.deviceKey, status: { ...lastStatus, at: Date.now(), closing: { at: Date.now(), reason } } })
+    if (!wait && navigator.sendBeacon?.('/api/device/beat', new Blob([body], { type: 'application/json' }))) return
+    await fetch('/api/device/beat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true, signal: AbortSignal.timeout(3000), cache: 'no-store' })
+  }
+  closingHook = sendClosing
+  const onPageHide = () => { void sendClosing('화면 닫힘 — 앱 끄기 · 윈도우 끄기', false).catch(() => {}) }
+  window.addEventListener('pagehide', onPageHide)
 
   async function status(): Promise<DeviceStatus> {
     const shell = getBoothShell()
@@ -186,9 +210,11 @@ export function startFgBeat(opts: FgBeatOptions): () => void {
       const events = readFgDeviceEvents()
       // 상황판 기록 — 서버가 받았다고 한 데까지 다음 것부터(한 번에 150개)
       const acts = actsAfter('fg', readActsSent(), 150)
+      const current = await status()
+      lastStatus = current
       const body = {
         key: opts.deviceKey,
-        status: await status(),
+        status: current,
         ...(statsText !== sentStats ? { stats } : {}),
         ...(Object.keys(stats.days).length === 0 ? { needStats: true } : {}),
         ...(events.length ? { events } : {}),
@@ -227,6 +253,8 @@ export function startFgBeat(opts: FgBeatOptions): () => void {
 
   return () => {
     stopped = true
+    if (closingHook === sendClosing) closingHook = null
+    window.removeEventListener('pagehide', onPageHide)
     stopNet()
     stopThumb()
     window.clearTimeout(timer); window.clearTimeout(soon); window.clearInterval(idleTimer)

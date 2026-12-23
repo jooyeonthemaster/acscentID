@@ -57,6 +57,8 @@ export interface TargetMemory {
   sig?: Record<string, string>
   /** 사이니지 — 지난번 썸네일(PC 가 답하지 않을 때 그대로 보인다) */
   thumbs?: ThumbRef[]
+  /** 별내 — 「앱 꺼짐」을 기록에 적은 그 꺼짐(closing.at) — 한 번만 적게 */
+  closedLogged?: number
 }
 export interface MonitorMemory { at: number; targets: Record<string, TargetMemory> }
 export const emptyMemory = (): TargetMemory => ({ lastSeen: null, bad: {}, open: {}, sent: {} })

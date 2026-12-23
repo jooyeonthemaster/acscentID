@@ -339,7 +339,7 @@ export function judgeSignage(t: Tracker, cfg: AlertSettings, code: string | unde
 
 const FG_OPEN_TITLE: Record<string, string> = { offline: '꺼짐(신호 없음)', camera: '카메라 문제', printer: '프린터 문제' }
 const FG_SENT_TITLE: Record<string, string> = { 'print-fail': '인쇄 실패가 이어짐', 'api-fail': '결과 만들기 실패가 이어짐' }
-const FG_EVENT_TITLE: Record<string, string> = { 'print-fail': '인쇄 실패', 'api-fail': '서버 · AI 실패', error: '화면 오류', camera: '카메라', boot: '켜짐 · 다시 불러옴', remote: '원격 명령', network: '인터넷 끊김' }
+const FG_EVENT_TITLE: Record<string, string> = { 'print-fail': '인쇄 실패', 'api-fail': '서버 · AI 실패', error: '화면 오류', camera: '카메라', boot: '켜짐 · 다시 불러옴', remote: '원격 명령', network: '인터넷 끊김', off: '앱 꺼져 있었음' }
 
 /** 별내 기기 일 — 지난번 읽은 뒤 것(어제 · 오늘 파일). on = 이 기기가 기기 일을 보내기 시작했나(그 전 앱 화면은 문제 기록만) */
 async function readFgActs(device: string, mem: TargetMemory, now: number): Promise<{ on: boolean; list: DeviceAct[] }> {
@@ -361,7 +361,9 @@ async function judgeFunground(t: Tracker, monitorOn: boolean): Promise<Pick<Targ
   const open: Record<string, MonitorProblem> = {}
   for (const [k, since] of Object.entries(state.open)) {
     const p: MonitorProblem = { key: k, kind: (k as MonitorKind), title: FG_OPEN_TITLE[k] ?? k, message: '', since, alerted: true, external: true }
-    p.message = k === 'offline' ? `${ago(status?.receivedAt, now).replace(' 전', '')}째 신호가 없어요 — 기기 전원 · 인터넷 · 앱을 매장에 확인해 달라고 해 주세요.`
+    if (k === 'offline' && status?.closing) p.title = '앱 꺼짐'
+    p.message = k === 'offline' && status?.closing ? `${hm(status.closing.at)}에 앱이 꺼졌어요(${status.closing.reason}) — 일부러 끈 게 아니면 매장에 앱을 다시 켜 달라고 해 주세요.`
+      : k === 'offline' ? `${ago(status?.receivedAt, now).replace(' 전', '')}째 신호가 없어요 — 기기 전원 · 인터넷 · 앱을 매장에 확인해 달라고 해 주세요.`
       : k === 'camera' ? `캐논 카메라가 안 잡혀요${status?.camera?.error ? `(${status.camera.error.slice(0, 80)})` : ''} — 카메라 전원 · USB · 렌즈 캡을 확인해 주세요.`
       : `사진 프린터가 ${status?.printerState ? PRINTER_LABEL[status.printerState] : '문제'}예요 — 전원 · USB · 용지를 확인해 주세요.`
     open[k] = p
@@ -394,7 +396,11 @@ async function judgeFunground(t: Tracker, monitorOn: boolean): Promise<Pick<Targ
   const silent = lastSeen ? now - lastSeen : Infinity
   let warn = false
   if (!status) return { health: 'unknown', summary: '아직 신호를 받은 적이 없어요', lastSeen: null, live, hours: hoursLabel(hours) }
-  if (silent > 3 * 60_000 && !open.offline) { t.detail('신호', `${Math.floor(silent / 60_000)}분째 없음`, 'warn'); warn = true }
+  // 앱이 꺼졌다(닫히며 보낸 마지막 신호 뒤 1분 넘게 조용 — 다시 불러오기면 몇 초 안에 새 신호가 덮는다). 기록엔 한 번만
+  const closed = status.closing && silent > 90_000 ? status.closing : null
+  if (closed && mem.closedLogged !== closed.at) { t.log('event', 'off', '앱 꺼짐', `${hm(closed.at)} · ${closed.reason}`, { at: status.receivedAt }); mem.closedLogged = closed.at }
+  if (closed) { t.detail('앱 꺼짐', `${hm(closed.at)} · ${closed.reason}`, 'warn'); warn = true }
+  else if (silent > 3 * 60_000 && !open.offline) { t.detail('신호', `${Math.floor(silent / 60_000)}분째 없음`, 'warn'); warn = true }
   const today = stats.days[KST_DAY(now)] ?? {}
   const sum = (k: 'start' | 'print') => Object.values(today).reduce((s, c) => s + (c[k] ?? 0), 0)
   t.detail('지금', status.screen === 'start' ? '손님 기다림(시작 화면)' : status.screen === 'admin' ? '관리자 창' : `${status.screen.toUpperCase()} 체험 중`)
@@ -408,8 +414,8 @@ async function judgeFunground(t: Tracker, monitorOn: boolean): Promise<Pick<Targ
   const nets = events.filter((e) => e.kind === 'network' && KST_DAY(e.at) === KST_DAY(now))
   if (nets.length) { t.detail('오늘 인터넷 끊김', `${nets.length}번 · 마지막 ${nets[nets.length - 1].detail.split(' 끊김')[0]}`, 'warn') }
   t.detail('앱', status.app ?? '앱 밖')
-  const health: Health = open.offline && !live ? 'off' : problems.length ? (live ? 'bad' : 'warn') : warn ? 'warn' : 'ok'
-  const summary = problems.length ? problems[0].title : warn && silent > 3 * 60_000 ? `${Math.floor(silent / 60_000)}분째 신호 없음` : `${status.screen === 'start' ? '손님 기다림' : `${status.screen.toUpperCase()} 체험 중`} · 오늘 ${sum('start')}명`
+  const health: Health = (open.offline || closed) && !live ? 'off' : problems.length ? (live ? 'bad' : 'warn') : warn ? 'warn' : 'ok'
+  const summary = problems.length ? problems[0].title : closed ? `앱 꺼짐 · ${hm(closed.at)}` : warn && silent > 3 * 60_000 ? `${Math.floor(silent / 60_000)}분째 신호 없음` : `${status.screen === 'start' ? '손님 기다림' : `${status.screen.toUpperCase()} 체험 중`} · 오늘 ${sum('start')}명`
   // 별내 문제는 Tracker 의 열린 문제가 아니다 — 보여 주기용으로 따로 돌려준다
   t.external = problems
   return { health, summary, lastSeen, live, hours: hoursLabel(hours) }

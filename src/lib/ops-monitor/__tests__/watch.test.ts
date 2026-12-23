@@ -206,3 +206,22 @@ test('썸네일 — 기기 화면은 올라온 것만, 사이니지는 화면마
   assert.deepEqual(thumbsOf(sg, mem, { ok: false, error: 'x', hello: null, via: null, ms: 0 }, times, now + MIN), got)
   assert.equal(THUMB_FILE.test('../snapshot.json'), false)
 })
+
+// 별내 앱 꺼짐(2026-12-23 「앱 종료가 되었으면 그것도 기록에」) — 다시 켜진 첫 신호에서 꺼져 있던 시간 한 줄
+test('별내 — 꺼졌다 켜지면 「앱 꺼져 있었음」, 다시 불러오기(몇 초)는 안 적음', async () => {
+  const { offSpanEvent } = await import('@/lib/device-remote/alerts')
+  const base = { at: 0, bootAt: 0, app: '1.2.8', web: null, inApp: true, screen: 'start', notice: { active: false, kind: '', title: '', resumeAt: null }, hidden: [], camera: null, printer: null, printerState: null, printerDetail: null, fakeGuest: false, lastGuestAt: null, lastPrintAt: null, applied: {} }
+  const closedAt = NIGHT - 30 * MIN
+  const prev = { ...base, bootAt: 1, receivedAt: closedAt, closing: { at: closedAt, reason: '관리자 창에서 앱 종료' } }
+  const morning = NIGHT + 11 * 60 * MIN
+  const off = offSpanEvent(prev, { ...base, bootAt: 1000, at: 4000 }, morning)
+  assert.ok(off)
+  assert.equal(off.kind, 'off')
+  assert.match(off.detail, /^20:30 ~ 07:59 \(11시간 30분\) · 관리자 창에서 앱 종료$/)
+  // 닫힌다는 신호 없이 끊김(전원)
+  assert.match(offSpanEvent({ ...prev, closing: null }, { ...base, bootAt: 1000, at: 4000 }, morning)!.detail, /닫힌다는 신호 없이/)
+  // 다시 불러오기 — 지난 신호가 몇 초 전
+  assert.equal(offSpanEvent({ ...prev, receivedAt: morning - 10_000 }, { ...base, bootAt: 1000, at: 4000 }, morning), null)
+  // 같은 화면(켜짐 기록이 늦게 간 것)
+  assert.equal(offSpanEvent(prev, { ...base, bootAt: 1, at: 4000 }, morning), null)
+})

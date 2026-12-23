@@ -9,7 +9,7 @@
 //   AI · 서버  15분 안에 세 번(체험 결과를 못 만들거나 QR 을 못 만듦)
 // 같은 종류는 30분에 한 번만(열린 문제는 해결될 때까지 다시 안 알린다).
 
-import { deviceLabel, withinHours, type AlertSettings, type DeviceEvent, type StoredStatus } from './shared'
+import { deviceLabel, withinHours, type AlertSettings, type DeviceEvent, type DeviceStatus, type StoredStatus } from './shared'
 import type { AlertState } from './store'
 
 /** screen = 화면 · 송출(사무실 상황판의 사이니지 · 터치 화면 — 2026-12-23 ERP 에 더함) */
@@ -117,6 +117,24 @@ export function judgeBeat(input: {
   return { alerts, state, changed: JSON.stringify(state) !== before }
 }
 
+const hm24 = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts))
+function spanText(ms: number): string {
+  const min = Math.max(1, Math.round(ms / 60_000))
+  return min < 60 ? `${min}분` : `${Math.floor(min / 60)}시간${min % 60 ? ` ${min % 60}분` : ''}`
+}
+/** 앱이 꺼졌다 다시 켜진 것을 알아챈다(2026-12-23 「앱 종료가 되었으면 그것도 기록에」) — 새 화면의 첫 신호(켜짐 기록을 실은 것)를 받을 때.
+ *  지난 신호가 3분 넘게 전이고 다른 화면이었으면 「앱 꺼져 있었음」 한 줄. 다시 불러오기(몇 초)는 적지 않는다.
+ *  인터넷만 끊긴 것은 화면이 살아 있어 새로 켜지지 않는다 — 그건 net-watch 의 「인터넷 끊김」이 적는다 */
+export function offSpanEvent(prev: StoredStatus | null, status: DeviceStatus, now: number): DeviceEvent | null {
+  if (!prev || !status.bootAt || prev.bootAt === status.bootAt) return null
+  // 새 화면이 켜진 때(서버 시계로) — 기기 시계는 틀릴 수 있어 「켜진 지 얼마나」만 쓴다
+  const bootedAt = now - Math.min(10 * 60_000, Math.max(0, status.at - status.bootAt))
+  const gap = bootedAt - prev.receivedAt
+  if (gap < 3 * 60_000) return null
+  const why = prev.closing?.reason ?? '닫힌다는 신호 없이 끊김 — 전원 · PC 꺼짐 · 앱 멈춤'
+  return { at: bootedAt - 1, kind: 'off', program: null, detail: `${hm24(prev.receivedAt)} ~ ${hm24(bootedAt)} (${spanText(gap)}) · ${why}` }
+}
+
 /** 5분마다 — 신호가 끊긴 기기(꺼짐) */
 export function judgeOffline(input: { device: string; status: StoredStatus | null; settings: AlertSettings; state: AlertState; now: number }): DeviceAlert | null {
   const { device, status, settings, state, now } = input
@@ -128,6 +146,8 @@ export function judgeOffline(input: { device: string; status: StoredStatus | nul
   return {
     device, kind: 'offline', state: 'problem', at: now,
     title: `${deviceLabel(device)} 꺼짐`,
-    message: `${Math.round(silent / 60_000)}분째 신호가 없어요(마지막 신호 ${hm(status.receivedAt)}). 기기 전원 · 인터넷이 꺼졌거나 앱이 멈췄을 수 있어요 — 매장에 확인해 달라고 해 주세요.`,
+    message: status.closing
+      ? `${hm(status.closing.at)}에 앱이 꺼졌어요(${status.closing.reason}) — ${Math.round(silent / 60_000)}분째 신호가 없어요. 일부러 끈 게 아니면 매장에 앱을 다시 켜 달라고 해 주세요.`
+      : `${Math.round(silent / 60_000)}분째 신호가 없어요(마지막 신호 ${hm(status.receivedAt)}). 기기 전원 · 인터넷이 꺼졌거나 앱이 멈췄을 수 있어요 — 매장에 확인해 달라고 해 주세요.`,
   }
 }

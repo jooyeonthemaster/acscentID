@@ -2,16 +2,17 @@ import { after, NextResponse, type NextRequest } from 'next/server'
 import { readDeviceKey } from '@/lib/demo-clean-server'
 import { normalizeFgStats } from '@/lib/funground/stats-core'
 import { cleanFgSettings } from '@/lib/funground/device-settings-core'
-import { judgeBeat, sendToErp } from '@/lib/device-remote/alerts'
+import { judgeBeat, offSpanEvent, sendToErp } from '@/lib/device-remote/alerts'
 import { EVENT_KINDS, mergeFgStats, type DeviceEvent, type DeviceStatus, type StoredStatus } from '@/lib/device-remote/shared'
 import { cleanActs } from '@/lib/ops-monitor/shared'
 import {
-  appendActs, appendEvents, readAlertState, readControl, readEvents, readStats, writeAlertState, writeStats, writeStatus,
+  appendActs, appendEvents, readAlertState, readControl, readEvents, readStats, readStatus, writeAlertState, writeStats, writeStatus,
 } from '@/lib/device-remote/store'
 
 // 매장 기기 신호(2026-12-21) — 별내 체험기 시작 화면이 1분마다(그리고 문제가 생긴 때 바로) 보낸다(lib/funground/device-beat.ts).
 //   POST { key: 설치 기기 키(dv-…), status, stats?(이 기기 통계 전부 — 바뀐 때만), events?(아직 안 보낸 문제 기록), needStats?(기기 통계가 비었음),
 //          acts?(상황판 기록 — 기기가 한 일, 성공 · 실패 모두, 2026-12-23) }
+//   화면이 닫힐 때 마지막 신호는 status.closing { at, reason } 을 싣는다(관리자 창 「앱 종료」 · 화면 닫힘 — 2026-12-23)
 //   → { now, control(맡겨 둔 원격 명령), web(지금 운영 배포 번호), stats?(서버에 모아 둔 통계 — needStats 일 때), ackActs?(받아 둔 마지막 일의 at) }
 // 설치 기기 키가 맞아야 한다(키 없이 꾸밀 수 없다). 알림 판단 · ERP 보내기는 답한 뒤에(after).
 
@@ -28,6 +29,7 @@ function cleanStatus(raw: unknown): DeviceStatus | null {
   const s = raw as Record<string, unknown>
   const cam = s.camera && typeof s.camera === 'object' ? s.camera as Record<string, unknown> : null
   const notice = s.notice && typeof s.notice === 'object' ? s.notice as Record<string, unknown> : {}
+  const closing = s.closing && typeof s.closing === 'object' ? s.closing as Record<string, unknown> : null
   const applied: Record<string, number> = {}
   if (s.applied && typeof s.applied === 'object') for (const [k, v] of Object.entries(s.applied)) if (/^[a-z]{2,12}$/.test(k) && num(v) !== null) applied[k] = v as number
   return {
@@ -49,6 +51,7 @@ function cleanStatus(raw: unknown): DeviceStatus | null {
     applied,
     screenSize: str(s.screenSize, 20) || undefined,
     settings: s.settings && typeof s.settings === 'object' ? cleanFgSettings(s.settings) : null,
+    closing: closing && num(closing.at) ? { at: num(closing.at)!, reason: str(closing.reason, 80) || '화면 닫힘' } : null,
   }
 }
 
@@ -77,6 +80,12 @@ export async function POST(request: NextRequest) {
   try {
     const stored: StoredStatus = { ...status, receivedAt: now }
     const events = cleanEvents(body.events, now)
+    const sentByDevice = events.length
+    // 새 화면의 첫 신호(켜짐 기록) — 그 전에 앱이 꺼져 있었으면 「앱 꺼져 있었음」 한 줄(2026-12-23)
+    if (events.some((e) => e.kind === 'boot')) {
+      const off = offSpanEvent(await readStatus(device).catch(() => null), status, now)
+      if (off) events.unshift(off)
+    }
     const [control] = await Promise.all([
       readControl(device),
       writeStatus(device, stored),
@@ -112,7 +121,7 @@ export async function POST(request: NextRequest) {
       control: commands,
       web: process.env.VERCEL_DEPLOYMENT_ID ?? null,
       ...(body.needStats && merged ? { stats: merged } : {}),
-      ...(events.length ? { ackEvents: events.length } : {}),
+      ...(sentByDevice ? { ackEvents: sentByDevice } : {}),
       ...(ackActs ? { ackActs } : {}),
     })
   } catch (error) {

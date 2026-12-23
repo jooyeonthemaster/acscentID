@@ -23,6 +23,7 @@ import { installDeviceAudio } from '@/lib/booth/device-audio'
 import { useDevicePrefs } from '@/lib/booth/device-prefs'
 import { useBoothNotice } from '@/lib/booth/notice'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
+import { fgBeforeQuit } from '@/lib/funground/device-beat'
 import { setFgProgramShown, useFgHiddenPrograms } from '@/lib/funground/device-programs'
 import type { FungroundProgram } from '@/lib/funground/demo'
 import { FAKE_GUEST_MINUTES, setFakeGuest, useFakeGuestLeft } from '@/lib/funground/fake-guest'
@@ -59,7 +60,8 @@ export function FgDeviceAdmin({ programs, deviceKey, onOpen }: {
 }
 
 const isApp = () => Boolean(getBoothShell())
-const quitApp = () => getBoothShell()?.quit()
+// 끄기 전에 「관리자 창에서 앱 종료」를 서버에 알린다 — 상황판 · 원격 관리에 「신호 없음」 대신 「앱 꺼짐」으로 남게(2026-12-23)
+const quitApp = async () => { await fgBeforeQuit(); return getBoothShell()?.quit() }
 const checkPinOnDevice = async (pin: string) => (await getBoothShell()?.checkPin?.(pin)) ?? null
 
 /** 비밀번호 확인(서버) — 이 기기 전용 비밀번호를 정했으면 그것으로만(설치 기기 키를 같이 보낸다), 아니면 포토부스와 같은 공통 비밀번호.
