@@ -13,7 +13,7 @@
 import { randomBytes } from 'node:crypto'
 import { sendToErp, type AlertKind } from '@/lib/device-remote/alerts'
 import { ago, PRINTER_LABEL, withinHours, type AlertSettings } from '@/lib/device-remote/shared'
-import { kstDayOf, readActsDay, readAlertState, readControl, readEvents, readStats, readStatus } from '@/lib/device-remote/store'
+import { kstDayOf, listFolderTimes, readActsDay, readAlertState, readControl, readEvents, readStats, readStatus, writeBytes } from '@/lib/device-remote/store'
 import { OPS_ROLE_LABEL, type OpsStatus } from '@/lib/booth/jimff/ops'
 import { probeAll, type JimffProbe, type SignageProbe } from './probe'
 import {
@@ -21,8 +21,8 @@ import {
   type InboxItem, type TargetMemory,
 } from './store'
 import {
-  actLine, hoursLabel, MONITOR_TARGETS, PHASE_LABEL, TOUCH_VIEW,
-  type DeviceAct, type Health, type MonitorConfig, type MonitorDetail, type MonitorKind, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type TargetDef, type TargetView,
+  actLine, hoursLabel, mediaThumbFile, MONITOR_TARGETS, PHASE_LABEL, screenThumbFile, THUMB_DIR, TOUCH_VIEW,
+  type DeviceAct, type ThumbRef, type Health, type MonitorConfig, type MonitorDetail, type MonitorKind, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type TargetDef, type TargetView,
 } from './shared'
 
 const COOLDOWN_MS = 30 * 60_000
@@ -379,8 +379,19 @@ export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: num
   const [config, memory, inbox] = await Promise.all([readConfig(), readMemory(), readInbox()])
   const signageCodes: Record<string, string> = {}
   for (const [id, s] of Object.entries(config.signage)) if (config.targets[id]?.enabled) signageCodes[id] = s.code
-  const probes = await probeAll(signageCodes)
+  // 상황판 썸네일 — 받아 둔 그림 목록(이름 → 올라온 때). 사이니지는 처음 보는 것만 PC 에 청한다
+  const thumbTimes = await listFolderTimes(THUMB_DIR).catch(() => ({} as Record<string, number>))
+  const probes = await probeAll(signageCodes, (target, mediaId) => mediaThumbFile(target, mediaId) in thumbTimes)
   const now = Date.now()
+  for (const [target, pr] of Object.entries(probes.signage)) {
+    for (const [mediaId, data] of Object.entries(pr.thumbs ?? {})) {
+      const file = mediaThumbFile(target, mediaId)
+      try {
+        await writeBytes(`${THUMB_DIR}/${file}`, Buffer.from(data.split(',')[1] ?? '', 'base64'), 'image/jpeg')
+        thumbTimes[file] = now
+      } catch { /* 다음 확인 때 다시 */ }
+    }
+  }
   const logs: MonitorLogEntry[] = []
   const out: Outgoing[] = []
   const errors: string[] = []
@@ -420,6 +431,12 @@ export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: num
     }
   }
 
+  for (const v of views) {
+    const def = MONITOR_TARGETS.find((d) => d.id === v.id)
+    const mem = memory.targets[v.id]
+    if (def && mem) v.thumbs = thumbsOf(def, mem, probes.signage[def.id], thumbTimes, now)
+  }
+
   // 노션(ERP)으로 — 기록에 보냈는지 남긴다
   let sent = 0, failed = 0
   for (const o of out) {
@@ -435,6 +452,35 @@ export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: num
   memory.at = now
   await Promise.all([writeSnapshot(snapshot), writeMemory(memory), appendLog(logs)])
   return { snapshot, sent, failed }
+}
+
+/**
+ * 기기 카드 썸네일 — 별내 · JIMFFLEX 는 기기가 올린 지금 화면, 사이니지는 화면 A · B 가 지금 트는 것.
+ * 사이니지 PC 가 답하지 않으면 지난번 것을 그대로(올라온 때가 오래돼 상황판이 흐리게 보인다)
+ */
+export function thumbsOf(def: TargetDef, mem: TargetMemory, probe: SignageProbe | undefined, times: Record<string, number>, now: number): ThumbRef[] {
+  if (def.type !== 'signage') {
+    const file = screenThumbFile(def.id)
+    return times[file] ? [{ file, at: times[file], kind: 'screen', caption: '지금 화면' }] : []
+  }
+  const h = probe?.ok ? probe.hello : null
+  if (!h) return mem.thumbs ?? []
+  const names = new Map<string, string>()
+  for (const m of h.state?.media ?? []) {
+    const x = m as { id?: unknown; name?: unknown }
+    if (typeof x.id === 'string') names.set(x.id, typeof x.name === 'string' ? x.name : '')
+  }
+  const out: ThumbRef[] = []
+  for (const x of ['A', 'B']) {
+    const sc = h.state?.screens?.[x]
+    const id = h.status?.[x]?.mediaId
+    if (!sc || sc.display === 'off' || !id) continue
+    const file = mediaThumbFile(def.id, id)
+    if (!times[file]) continue
+    out.push({ file, at: now, kind: 'media', caption: `화면 ${x}${names.get(id) ? ` · ${names.get(id)!.replace(/\.[a-z0-9]{2,5}$/i, '')}` : ''}` })
+  }
+  mem.thumbs = out
+  return out
 }
 
 /** 상황판 「노션 알림 시험」 */

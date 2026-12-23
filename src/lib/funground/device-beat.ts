@@ -18,6 +18,7 @@ import { BEAT_MS, type DeviceControl, type DeviceStatus, type PrinterState } fro
 import { readFgHiddenPrograms, setFgHiddenPrograms } from './device-programs'
 import { dropFgDeviceEvents, FG_EVENTS_KEY, noteFgDeviceEvent, readFgDeviceEvents } from './device-events'
 import { actsAfter, noteAct, noteFetchAct } from '@/lib/ops-monitor/acts-client'
+import { startScreenThumb, thumbSender } from '@/lib/ops-monitor/screen-thumb'
 import { fakeGuestOn } from './fake-guest'
 import { startFgNetWatch } from './net-watch'
 import { readFgLast, readFgStats, restoreFgStats } from './stats'
@@ -220,11 +221,14 @@ export function startFgBeat(opts: FgBeatOptions): () => void {
   noteFgDeviceEvent('boot', `화면 켜짐${getBoothShell() ? '(앱)' : ''}`, null)
   // 인터넷 끊김 시간 · 어디가 끊겼나를 문제 기록으로(2026-12-23)
   const stopNet = startFgNetWatch()
+  // 사무실 상황판 썸네일 — 앱 안에서만 1분마다 지금 화면을 작게(2026-12-23)
+  const stopThumb = getBoothShell() ? startScreenThumb(thumbSender({ key: opts.deviceKey })) : () => {}
   timer = window.setTimeout(loop, 3000)
 
   return () => {
     stopped = true
     stopNet()
+    stopThumb()
     window.clearTimeout(timer); window.clearTimeout(soon); window.clearInterval(idleTimer)
     window.removeEventListener('pointerdown', onTouch, true)
     window.removeEventListener('keydown', onTouch, true)

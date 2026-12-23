@@ -3,11 +3,11 @@
 // 사무실 상황판 화면 — 사무실 모니터에 늘 켜 두는 한 장(1920×1080 기준, 노트북도 됨).
 //   15초마다 서버가 만든 지금 상태(snapshot)와 기록(log)을 읽는다. 영업 시간 안의 새 문제가 있으면 화면 가득 경고 + 관련 기록 + 경고음,
 //   「확인했어요」를 누를 때까지(이 브라우저에 기억). 노션 알림은 서버가 따로 보낸다 — 이 화면이 꺼져 있어도 간다.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ago, DEFAULT_ALERTS, type AlertSettings } from '@/lib/device-remote/shared'
 import {
-  DAY_NAMES, HEALTH_LABEL, problemAckKey,
-  type Health, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type MonitorTargetConfig, type TargetDef, type TargetView,
+  DAY_NAMES, HEALTH_LABEL, problemAckKey, THUMB_STALE_MS,
+  type Health, type ThumbRef, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type MonitorTargetConfig, type TargetDef, type TargetView,
 } from '@/lib/ops-monitor/shared'
 import './ops-monitor.css'
 
@@ -108,6 +108,7 @@ export function OpsMonitor() {
   const queryRef = useRef('')
   queryRef.current = `?${logDay ? `day=${logDay}&` : ''}${logFull ? 'full=1' : ''}`
   const [toast, setToast] = useState('')
+  const [zoom, setZoom] = useState<{ t: ThumbRef; name: string } | null>(null)
   const alarm = useAlarm()
   useWakeLock(phase === 'ready')
 
@@ -225,12 +226,13 @@ export function OpsMonitor() {
       <main className="om-main">
         <section className="om-boards" aria-label="기기">
           {groups.map((g) => (
-            <div key={g} className="om-group">
+            // 기기 한 대짜리 묶음(별내 · 사이니지)은 한 줄에 같이 — 썸네일이 들어가도 1920×1080 한 화면에
+            <div key={g} className="om-group" style={{ '--span': Math.min(3, data.targets.filter((t) => t.group === g).length) } as CSSProperties}>
               <h2>{g}</h2>
               <div className="om-cards">
                 {data.targets.filter((t) => t.group === g).map((t) => {
                   const v = views.find((x) => x.id === t.id)
-                  return <Card key={t.id} def={t} view={v} now={now} acked={acked} />
+                  return <Card key={t.id} def={t} view={v} now={now} acked={acked} onZoom={(th) => setZoom({ t: th, name: `${t.group} ${t.label}` })} />
                 })}
               </div>
             </div>
@@ -244,6 +246,15 @@ export function OpsMonitor() {
 
       {alerts.length > 0 && <AlarmOverlay alerts={alerts} log={data.logDay === kstDay(now) ? data.log : []} defs={defs} now={now} onAck={ackAll} soundReady={alarm.ready && sound} />}
       {settings && <Settings data={data} onClose={() => setSettings(false)} onSaved={(msg) => { setToast(msg); void load() }} onLogout={async () => { await api({ action: 'logout' }); setSettings(false); setPhase('login') }} />}
+      {zoom && (
+        <div className="om-zoom" role="dialog" aria-label={`${zoom.name} 화면`} onClick={() => setZoom(null)}>
+          <figure>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 로그인 쿠키로 받는 그림(next/image 최적화를 거치지 않는다) */}
+            <img src={thumbSrc(zoom.t)} alt={zoom.t.caption} />
+            <figcaption>{zoom.name} · {zoom.t.caption}{zoom.t.kind === 'screen' ? ` · ${ago(zoom.t.at, now)}` : ''} <span>(누르면 닫혀요)</span></figcaption>
+          </figure>
+        </div>
+      )}
       {toast && <p className="om-toast" role="status">{toast}</p>}
     </div>
   )
@@ -274,7 +285,31 @@ function Login({ onDone }: { onDone: () => void }) {
   )
 }
 
-function Card({ def, view, now, acked }: { def: TargetDef; view: TargetView | undefined; now: number; acked: Record<string, number> }) {
+const thumbSrc = (t: ThumbRef) => `/api/ops-monitor/thumb?f=${encodeURIComponent(t.file)}&v=${t.kind === 'screen' ? t.at : 0}`
+
+/** 기기 화면 그림 — 별내 · JIMFFLEX 는 1분마다 찍어 올린 지금 화면, 사이니지는 화면 A · B 가 지금 트는 것 */
+function Thumbs({ def, view, now, onZoom }: { def: TargetDef; view: TargetView | undefined; now: number; onZoom: (t: ThumbRef) => void }) {
+  const list = view?.thumbs ?? []
+  if (list.length === 0) {
+    return <div className="om-thumbs om-thumbs--none"><span>{def.type === 'signage' ? '트는 화면 그림 기다리는 중' : '화면 그림 기다리는 중 — 기기 화면을 새로 부르면 1~2분 안에 떠요'}</span></div>
+  }
+  return (
+    <div className={`om-thumbs om-thumbs--${list.length > 1 ? 'two' : 'one'}`}>
+      {list.map((t) => {
+        const old = t.kind === 'screen' && now - t.at > THUMB_STALE_MS
+        return (
+          <button key={t.file} type="button" className={`om-thumb${old ? ' om-thumb--old' : ''}`} onClick={() => onZoom(t)} aria-label={`${t.caption} 크게 보기`}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 로그인 쿠키로 받는 그림 */}
+            <img src={thumbSrc(t)} alt="" loading="lazy" decoding="async" />
+            <span className="om-thumb-cap">{t.caption}{t.kind === 'screen' ? ` · ${old ? `${ago(t.at, now)} 화면` : ago(t.at, now)}` : ''}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function Card({ def, view, now, acked, onZoom }: { def: TargetDef; view: TargetView | undefined; now: number; acked: Record<string, number>; onZoom: (t: ThumbRef) => void }) {
   const health: Health = view?.health ?? 'unknown'
   return (
     <article className={`om-card om-card--${health}`}>
@@ -286,6 +321,7 @@ function Card({ def, view, now, acked }: { def: TargetDef; view: TargetView | un
         </div>
         <span className={`om-chip om-chip--${health}`}>{HEALTH_LABEL[health]}</span>
       </header>
+      <Thumbs def={def} view={view} now={now} onZoom={onZoom} />
       <p className="om-summary">{view?.summary ?? '아직 확인 전이에요'}</p>
       {view && view.problems.length > 0 && (
         <ul className="om-problems">

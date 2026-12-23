@@ -70,7 +70,11 @@ export interface SignageHello {
   displays: { id: number; index: number; w: number; h: number; primary: boolean; usedBy: string[] }[]
   info: { version: string; remote?: { connected?: boolean; via?: string; error?: string }; update?: { state?: string; error?: string } | null; inboxSkipped?: { name: string; why: string }[] }
 }
-export interface SignageProbe { ok: boolean; error?: string; hello: SignageHello | null; via: 'ws' | 'mailbox' | null; ms: number }
+export interface SignageProbe {
+  ok: boolean; error?: string; hello: SignageHello | null; via: 'ws' | 'mailbox' | null; ms: number
+  /** 지금 트는 것 중 아직 받아 두지 않았던 작은 그림(mediaId → JPEG data URL) — 상황판 썸네일 */
+  thumbs?: Record<string, string>
+}
 
 const roomOf = (code: string) => createHash('sha256').update('acscent-signage:' + code.toUpperCase()).digest('hex')
 
@@ -87,7 +91,7 @@ async function putMailbox(room: string, msg: unknown) {
   }).catch(() => {})
 }
 
-async function probeSignage(sb: RealtimeClient, code: string): Promise<SignageProbe> {
+async function probeSignage(sb: RealtimeClient, code: string, has: (mediaId: string) => boolean): Promise<SignageProbe> {
   const t0 = Date.now()
   try {
     const room = roomOf(code)
@@ -95,8 +99,16 @@ async function probeSignage(sb: RealtimeClient, code: string): Promise<SignagePr
     const id = 'mon' + randomBytes(6).toString('hex')
     let hello: SignageHello | null = null
     let failed = ''
+    const thumbs: Record<string, string> = {}
+    const thumbReq = new Map<string, string>()
     ch.on('broadcast', { event: 'm' }, ({ payload }) => {
       const m = payload as { type?: string; id?: string; code?: number; body?: unknown } | null
+      if (m?.type === 'res' && m.id && thumbReq.has(m.id)) {
+        const b = m.body as { data?: unknown } | null
+        if (m.code === 200 && typeof b?.data === 'string' && b.data.startsWith('data:image/jpeg;base64,')) thumbs[thumbReq.get(m.id)!] = b.data
+        thumbReq.delete(m.id)
+        return
+      }
       if (!m || m.type !== 'res' || m.id !== id) return
       if (m.code === 200 && m.body && typeof m.body === 'object') hello = m.body as SignageHello
       else failed = `PC 답 ${m.code}`
@@ -113,8 +125,24 @@ async function probeSignage(sb: RealtimeClient, code: string): Promise<SignagePr
       await putMailbox(room, req)
       await until(14_000)()
     }
+    if (hello) {
+      // 상황판 썸네일 — 화면 A · B 가 지금 트는 것의 작은 그림(PC 가 원격 제어판용으로 만들어 둔 것)을 처음 보는 것만 받는다
+      const h = hello as SignageHello
+      const want = [...new Set(Object.entries(h.status ?? {})
+        .filter(([x, st]) => st?.mediaId && h.state?.screens?.[x]?.display !== 'off')
+        .map(([, st]) => String(st!.mediaId)))].filter((m) => !has(m)).slice(0, 4)
+      for (const mediaId of want) {
+        const rid = 'mon' + randomBytes(6).toString('hex')
+        thumbReq.set(rid, mediaId)
+        const req = { type: 'req', id: rid, path: '/api/thumb', body: { id: mediaId } }
+        await ch.send({ type: 'broadcast', event: 'm', payload: req })
+        if (via === 'mailbox') await putMailbox(room, req)
+      }
+      const end = Date.now() + (via === 'mailbox' ? 8000 : 4000)
+      while (thumbReq.size && Date.now() < end) await sleep(150)
+    }
     void ch.unsubscribe()
-    if (hello) return { ok: true, hello, via, ms: Date.now() - t0 }
+    if (hello) return { ok: true, hello, via, ms: Date.now() - t0, thumbs }
     return { ok: false, error: failed || 'PC 가 답하지 않아요', hello: null, via: null, ms: Date.now() - t0 }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error), hello: null, via: null, ms: Date.now() - t0 }
@@ -122,14 +150,14 @@ async function probeSignage(sb: RealtimeClient, code: string): Promise<SignagePr
 }
 
 /** 한 번에 — 실시간 연결 하나로 JIMFFLEX · 사이니지 여러 대를 같이 */
-export async function probeAll(signage: Record<string, string>): Promise<{ jimff: JimffProbe; signage: Record<string, SignageProbe> }> {
+export async function probeAll(signage: Record<string, string>, hasThumb: (target: string, mediaId: string) => boolean = () => true): Promise<{ jimff: JimffProbe; signage: Record<string, SignageProbe> }> {
   let sb: RealtimeClient | null = null
   try {
     sb = await client()
     const s = sb
     const [jimff, ...sg] = await Promise.all([
       probeJimff(s),
-      ...Object.values(signage).map((code) => probeSignage(s, code)),
+      ...Object.entries(signage).map(([id, code]) => probeSignage(s, code, (m) => hasThumb(id, m))),
     ])
     const ids = Object.keys(signage)
     return { jimff, signage: Object.fromEntries(ids.map((id, i) => [id, sg[i]])) }

@@ -1,9 +1,9 @@
 // 사무실 상황판 판단 규칙 — 1분마다 같은 기억(memory)으로 이어 돌렸을 때 문제를 열고 · 알리고 · 닫는지
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { judgeJimff, judgeSignage, Tracker, type Outgoing } from '../watch'
+import { judgeJimff, judgeSignage, thumbsOf, Tracker, type Outgoing } from '../watch'
 import { emptyMemory, type TargetMemory } from '../store'
-import { MONITOR_TARGETS, type MonitorLogEntry } from '../shared'
+import { MONITOR_TARGETS, mediaThumbFile, screenThumbFile, THUMB_FILE, type MonitorLogEntry } from '../shared'
 import type { OpsStatus } from '@/lib/booth/jimff/ops'
 import type { SignageHello, SignageProbe } from '../probe'
 import { DEFAULT_ALERTS } from '@/lib/device-remote/shared'
@@ -185,4 +185,24 @@ test('statusActs — 무대 단계 · 팀 촬영 · 데스크 결과 · 끊김',
   const now = DAY
   const got = cleanActs([{ at: now - 1000, src: 'fg', kind: 'api', ok: false, detail: 'x', ms: 12.4 }, { at: now - 1000, src: 'stage', kind: 'api', ok: true, detail: 'y' }, { at: now + 7200_000, src: 'fg', kind: 'api', ok: true, detail: 'z' }, { at: now, src: 'fg', kind: 'BAD KIND', ok: true, detail: 'w' }], now, 'fg')
   assert.deepEqual(got, [{ at: now - 1000, src: 'fg', kind: 'api', ok: false, detail: 'x', ms: 12 }])
+})
+
+test('썸네일 — 기기 화면은 올라온 것만, 사이니지는 화면마다 트는 것 · PC 가 답 없으면 지난 것', () => {
+  const now = DAY
+  const fg = def('funground-byeollae')
+  assert.deepEqual(thumbsOf(fg, emptyMemory(), undefined, {}, now), [])
+  const shot = { [screenThumbFile(fg.id)]: now - 30_000 }
+  assert.deepEqual(thumbsOf(fg, emptyMemory(), undefined, shot, now), [{ file: 'screen-funground-byeollae.jpg', at: now - 30_000, kind: 'screen', caption: '지금 화면' }])
+
+  const sg = def('jimff-signage'), mem = emptyMemory()
+  const pr = hello()
+  pr.hello!.state.media = [{ id: 'm', name: '레드카펫 영상.mp4' }]
+  const times = { [mediaThumbFile(sg.id, 'm')]: now - 5 * MIN }
+  const got = thumbsOf(sg, mem, pr, times, now)
+  assert.deepEqual(got.map((t) => t.caption), ['화면 A · 레드카펫 영상', '화면 B · 레드카펫 영상'])
+  assert.ok(got.every((t) => THUMB_FILE.test(t.file)))
+  // 그림이 아직 없으면 빼고, PC 가 답하지 않으면 지난번 것
+  assert.deepEqual(thumbsOf(sg, emptyMemory(), pr, {}, now), [])
+  assert.deepEqual(thumbsOf(sg, mem, { ok: false, error: 'x', hello: null, via: null, ms: 0 }, times, now + MIN), got)
+  assert.equal(THUMB_FILE.test('../snapshot.json'), false)
 })

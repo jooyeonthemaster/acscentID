@@ -9,7 +9,7 @@ import { cleanAlerts } from '@/lib/device-remote/shared'
 import { readJson, writeJson } from '@/lib/device-remote/store'
 import {
   DEFAULT_TARGET_CONFIG, MONITOR_TARGETS, SIGNAGE_CODE,
-  type MonitorConfig, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot,
+  type MonitorConfig, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type ThumbRef,
 } from './shared'
 
 const DIR = 'ops-monitor'
@@ -55,6 +55,8 @@ export interface TargetMemory {
   actCursor?: number
   /** 사이니지 — 지난 확인 때의 상태(바뀐 것만 기록) */
   sig?: Record<string, string>
+  /** 사이니지 — 지난번 썸네일(PC 가 답하지 않을 때 그대로 보인다) */
+  thumbs?: ThumbRef[]
 }
 export interface MonitorMemory { at: number; targets: Record<string, TargetMemory> }
 export const emptyMemory = (): TargetMemory => ({ lastSeen: null, bad: {}, open: {}, sent: {} })

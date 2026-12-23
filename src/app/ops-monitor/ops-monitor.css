@@ -68,7 +68,9 @@
 
 /* 본문 — 왼쪽 기기 · 오른쪽 기록 */
 .om-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 30%); gap: 18px; }
-.om-boards { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.om-boards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row dense; align-content: start; gap: 16px 12px; min-width: 0; }
+.om-group { grid-column: span var(--span, 3); min-width: 0; }
+.om-group .om-cards { grid-template-columns: repeat(var(--span, 3), minmax(0, 1fr)); }
 .om-group h2 { font-size: 15px; font-weight: 700; color: var(--om-soft); letter-spacing: .04em; margin-bottom: 8px; }
 .om-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
 
@@ -97,6 +99,30 @@
 .om-chip--off { background: var(--om-off); color: #fff; }
 .om-chip--unknown { background: var(--om-unknown); }
 .om-chip--paused { background: var(--om-paused); color: #fff; }
+/* 기기 화면 그림(썸네일) — 높이는 화면 높이에 맞춰(1080 에서 약 170px), 세로 화면(터치 · 사이니지)은 가운데에 맞춰 넣는다 */
+.om-thumbs { --om-thumb-h: clamp(110px, 16vh, 240px); display: grid; gap: 6px; }
+.om-thumbs--two { grid-template-columns: 1fr 1fr; }
+.om-thumbs--none { place-items: center; border-radius: 10px; border: 1px dashed var(--om-line); background: var(--om-panel-2); padding: 12px; text-align: center; }
+.om-thumbs--none span { font-size: 13px; color: var(--om-soft); line-height: 1.4; }
+.om-thumbs--none { height: var(--om-thumb-h); aspect-ratio: auto; }
+.om-thumb {
+  position: relative; display: block; width: 100%; height: var(--om-thumb-h); padding: 0; overflow: hidden; cursor: zoom-in;
+  border-radius: 10px; border: 1px solid var(--om-line); background: #05070a; color: inherit; font: inherit;
+}
+.om-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.om-thumb-cap {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 8px 5px; font-size: 12px; font-weight: 700; text-align: left;
+  color: #e9eef5; background: linear-gradient(transparent, rgba(0, 0, 0, .78)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.om-thumb--old img { opacity: .38; filter: grayscale(1); }
+.om-thumb--old .om-thumb-cap { color: #ffdca3; }
+.om-thumb:focus-visible { outline: 3px solid var(--tone); outline-offset: 2px; }
+.om-zoom { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 40px; background: rgba(3, 5, 8, .86); cursor: zoom-out; }
+.om-zoom figure { display: flex; flex-direction: column; gap: 10px; max-width: min(1400px, 92vw); max-height: 88vh; }
+.om-zoom img { width: min(1280px, 90vw); height: auto; max-height: calc(88vh - 40px); object-fit: contain; border-radius: 12px; background: #05070a; }
+.om-zoom figcaption { font-size: 16px; font-weight: 700; color: #e9eef5; text-align: center; }
+.om-zoom figcaption span { color: var(--om-soft); font-weight: 500; }
+
 .om-summary { font-size: 22px; font-weight: 800; line-height: 1.3; }
 .om-card--ok .om-summary { color: #d9f5e5; }
 
@@ -221,3 +247,10 @@
 .om-log-more { display: flex; gap: 8px; justify-content: center; padding: 10px 14px 14px; }
 .om-log > header { flex-wrap: wrap; }
 .om-log-line { grid-template-columns: 62px 64px minmax(0, 1fr); }
+
+/* 좁은 화면(휴대폰 · 작은 노트북 창) — 기기 카드를 한 줄에 하나씩 */
+@media (max-width: 900px) {
+  .om-boards { grid-template-columns: minmax(0, 1fr); }
+  .om-group { grid-column: auto; }
+  .om-group .om-cards { grid-template-columns: minmax(0, 1fr); }
+}

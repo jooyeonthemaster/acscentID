@@ -68,7 +68,28 @@ export interface TargetView {
   /** 지금 영업 시간 · 감시 켬 — 이때만 상황판이 소리 · 경고 창을 띄우고 노션으로 알린다 */
   live: boolean
   hours: string
+  /** 화면 그림(2026-12-23) — 기기가 1분마다 찍어 올린 지금 화면 · 사이니지는 화면마다 지금 트는 것 */
+  thumbs?: ThumbRef[]
 }
+
+/** 상황판 기기 썸네일 — 그림은 저장소 ops-monitor/thumb/<file>, 상황판은 /api/ops-monitor/thumb?f=<file> 로 받는다 */
+export interface ThumbRef {
+  file: string
+  /** 올라온 때 */
+  at: number
+  /** screen 기기 화면을 찍은 것 · media 사이니지가 트는 사진 · 영상의 작은 그림 */
+  kind: 'screen' | 'media'
+  caption: string
+}
+export const THUMB_DIR = 'ops-monitor/thumb'
+export const THUMB_FILE = /^(screen-[a-z0-9-]{2,24}|sg-[a-z0-9-]{2,24}-[A-Za-z0-9_-]{1,40})\.jpg$/
+export const screenThumbFile = (target: string) => `screen-${target}.jpg`
+export const mediaThumbFile = (target: string, mediaId: string) => `sg-${target}-${mediaId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40)}.jpg`
+/** 기기가 화면을 찍어 올리는 간격 · 이보다 오래되면 상황판이 흐리게 「n분 전 화면」 */
+export const THUMB_EVERY_MS = 60_000
+export const THUMB_STALE_MS = 5 * 60_000
+/** 올리는 그림 한 장 한도 */
+export const THUMB_MAX_BYTES = 220 * 1024
 
 export interface MonitorSnapshot { at: number; took: number; targets: TargetView[]; errors: string[] }
 

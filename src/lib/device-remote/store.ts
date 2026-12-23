@@ -141,3 +141,40 @@ export async function appendActs(device: string, acts: DeviceAct[]): Promise<num
   }
   return Math.max(...acts.map((a) => a.at))
 }
+
+// ───────────── 그림 파일(상황판 기기 썸네일, 2026-12-23) — JSON 이 아닌 바이트 그대로
+
+export async function writeBytes(path: string, bytes: Buffer, contentType: string) {
+  await ensureBucket()
+  const { error } = await bucket().upload(path, bytes, { contentType, upsert: true, cacheControl: '0' })
+  if (error) throw new DeviceStoreError('그림을 저장하지 못했어요.')
+}
+/** 없는 파일이면 null — readJson 처럼 캐시 없는 직접 읽기 */
+export async function readBytes(path: string): Promise<Buffer | null> {
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!base || !key) throw new DeviceStoreError('기기 저장소 설정이 없어요.')
+  const res = await fetch(`${base}/storage/v1/object/authenticated/${DEVICE_CONFIG_BUCKET}/${path}?n=${Date.now()}${Math.random().toString(36).slice(2, 8)}`, {
+    headers: { Authorization: `Bearer ${key}`, apikey: key },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => null)
+  if (!res) throw new DeviceStoreError('그림을 읽지 못했어요.')
+  if (!res.ok) {
+    if (res.status === 404 || res.status === 400) return null
+    throw new DeviceStoreError('그림을 읽지 못했어요.')
+  }
+  return Buffer.from(await res.arrayBuffer())
+}
+/** 폴더 안 파일 이름 → 마지막으로 바뀐 때(ms) */
+export async function listFolderTimes(folder: string): Promise<Record<string, number>> {
+  const { data, error } = await bucket().list(folder, { limit: 500 })
+  if (error) throw new DeviceStoreError('그림 목록을 읽지 못했어요.')
+  const out: Record<string, number> = {}
+  for (const d of data ?? []) {
+    if (!d.id) continue
+    const t = Date.parse(d.updated_at || d.created_at || '')
+    out[d.name] = Number.isFinite(t) ? t : 0
+  }
+  return out
+}
