@@ -36,7 +36,7 @@ export const remoteUrl = (device: string) => `${(process.env.NEXT_PUBLIC_SITE_UR
 export async function sendToErp(alert: DeviceAlert, via?: { label?: string; link?: string }): Promise<{ ok: boolean; error?: string }> {
   const url = process.env.ERP_DEVICE_ALERT_URL?.trim()
   const token = process.env.ERP_DEVICE_ALERT_TOKEN?.trim()
-  if (!url || !token) return { ok: false, error: 'ERP 알림 설정(ERP_DEVICE_ALERT_URL · ERP_DEVICE_ALERT_TOKEN)이 없습니다.' }
+  if (!url || !token) return { ok: false, error: 'ERP 알림 설정이 없어요. 서버에 ERP_DEVICE_ALERT_URL · ERP_DEVICE_ALERT_TOKEN 을 넣어 주세요.' }
   try {
     const res = await fetch(url, {
       method: 'POST',
@@ -70,7 +70,7 @@ export function judgeBeat(input: {
   if (state.open.offline) {
     const since = state.open.offline
     delete state.open.offline
-    if (settings.enabled) push('offline', 'resolved', `${name} 다시 켜짐`, `${hm(now)}에 신호가 다시 왔어요(꺼짐 알림 ${hm(since)}). 원격 관리 화면에서 상태를 확인해 주세요.`)
+    if (settings.enabled) push('offline', 'resolved', `${name} 연결 복구`, `${hm(since)}에 응답 없음 알림을 보냈고, ${hm(now)}에 다시 연결됐어요. 원격 관리 화면에서 상태를 확인해 주세요.`)
   }
 
   // 오래 열린 상태가 이어지는지(카메라 · 프린터) — 앱 안 · 가상 손님 시험이 아닐 때만
@@ -81,36 +81,36 @@ export function judgeBeat(input: {
       if (state.bad[kind] >= BAD_BEATS && !state.open[kind] && live && now - (state.sent[kind] ?? 0) > COOLDOWN_MS) {
         state.open[kind] = now
         state.sent[kind] = now
-        push(kind, 'problem', `${name} ${kind === 'camera' ? '카메라' : '프린터'} 문제`, problem)
+        push(kind, 'problem', `${name} ${kind === 'camera' ? '카메라' : '프린터'} 장애`, problem)
       }
     } else {
       state.bad[kind] = 0
       if (state.open[kind]) {
         delete state.open[kind]
-        if (settings.enabled) push(kind, 'resolved', `${name} ${kind === 'camera' ? '카메라' : '프린터'} 다시 됨`, fixed)
+        if (settings.enabled) push(kind, 'resolved', `${name} ${kind === 'camera' ? '카메라' : '프린터'} 복구`, fixed)
       }
     }
   }
   const cam = status.camera
   watch('camera', !!cam && !cam.connected,
-    `캐논 카메라가 3분 넘게 안 잡혀요${cam?.error ? `(${cam.error.slice(0, 80)})` : cam && !cam.reachable ? '(카메라 연결 프로그램이 응답하지 않아요)' : ''}. 손님이 사진을 못 찍어요 — 카메라 전원 · USB 선 · 렌즈 캡을 매장에 확인해 달라고 해 주세요.`,
-    `캐논 카메라가 다시 잡혀요${cam?.model ? `(${cam.model})` : ''}.`)
+    `${cam && !cam.error && !cam.reachable ? '카메라 연결 프로그램이' : '캐논 카메라가'} 3분 넘게 ${cam && !cam.error && !cam.reachable ? '응답하지 않아' : '연결되지 않아'} 손님이 사진을 찍지 못해요. 매장에 카메라 전원 · USB 선 · 렌즈 캡을 확인해 달라고 해 주세요.${cam?.error ? ` 오류 내용: ${cam.error.slice(0, 80)}` : ''}`,
+    `캐논 카메라가 다시 연결됐어요${cam?.model ? `(${cam.model})` : ''}.`)
   // 프린터 상태는 앱 1.2.8 부터 온다(null = 모름 → 알리지 않음)
   watch('printer', !!status.printerState && status.printerState !== 'ok',
-    `사진 프린터가 3분 넘게 ${status.printerState === 'missing' ? '보이지 않아요' : status.printerState === 'offline' ? '꺼져 있거나 연결이 끊겼어요' : '오류 상태예요'}${status.printerDetail ? `(${status.printerDetail.slice(0, 80)})` : ''}. 인쇄가 안 돼요 — 프린터 전원 · USB 선 · 용지를 매장에 확인해 달라고 해 주세요.`,
-    `사진 프린터를 다시 찾았어요(${status.printer ?? ''}).`)
+    `사진 프린터가 3분 넘게 ${status.printerState === 'missing' ? '보이지 않아' : status.printerState === 'offline' ? '연결이 끊겨' : '오류 상태라'} 인쇄할 수 없어요. 매장에 프린터 전원 · USB 선 · 용지를 확인해 달라고 해 주세요.${status.printerDetail ? ` 오류 내용: ${status.printerDetail.slice(0, 80)}` : ''}`,
+    `사진 프린터가 다시 연결됐어요${status.printer ? `(${status.printer})` : ''}.`)
 
   if (live) {
     const fails = recent(events, 'print-fail', 20 * 60_000, now)
     if (fails.length >= 2 && now - (state.sent['print-fail'] ?? 0) > COOLDOWN_MS) {
       state.sent['print-fail'] = now
-      push('print-fail', 'problem', `${name} 인쇄 실패 ${fails.length}번`, `최근 20분 동안 인쇄가 ${fails.length}번 실패했어요. 마지막: ${fails[fails.length - 1].detail.slice(0, 120)} — 용지 · 리본 · 프린터 전원을 매장에 확인해 달라고 해 주세요.`)
+      push('print-fail', 'problem', `${name} 인쇄 실패 ${fails.length}번`, `최근 20분 동안 인쇄가 ${fails.length}번 실패했어요. 매장에 용지 · 리본 · 프린터 전원을 확인해 달라고 해 주세요. 마지막 오류: ${fails[fails.length - 1].detail.slice(0, 120)}`)
     }
     const api = recent(events, 'api-fail', 15 * 60_000, now)
     if (api.length >= 3 && now - (state.sent['api-fail'] ?? 0) > COOLDOWN_MS) {
       state.sent['api-fail'] = now
       const programs = [...new Set(api.map((e) => e.program).filter(Boolean))].join(' · ') || '체험'
-      push('api-fail', 'problem', `${name} 결과 만들기 실패 ${api.length}번`, `최근 15분 동안 ${programs}에서 서버 · AI 요청이 ${api.length}번 실패했어요. 마지막: ${api[api.length - 1].detail.slice(0, 120)} — 인터넷이나 AI 서버 문제일 수 있어요.`)
+      push('api-fail', 'problem', `${name} 결과 생성 실패 ${api.length}번`, `최근 15분 동안 ${programs}에서 서버 · AI 요청이 ${api.length}번 실패했어요. 인터넷이나 AI 서버 문제일 수 있어요. 마지막 오류: ${api[api.length - 1].detail.slice(0, 120)}`)
     }
   }
 
@@ -131,7 +131,7 @@ export function offSpanEvent(prev: StoredStatus | null, status: DeviceStatus, no
   const bootedAt = now - Math.min(10 * 60_000, Math.max(0, status.at - status.bootAt))
   const gap = bootedAt - prev.receivedAt
   if (gap < 3 * 60_000) return null
-  const why = prev.closing?.reason ?? (prev.screen === 'admin' ? '관리자 창이 열린 채 끊김 — 관리자 창에서 앱을 끈 것으로 보여요' : '닫힌다는 신호 없이 끊김 — 전원 · PC 꺼짐 · 앱 멈춤')
+  const why = prev.closing?.reason ?? (prev.screen === 'admin' ? '관리자 창이 열린 채 연결이 끊겼어요. 관리자 창에서 앱을 끈 것으로 보여요' : '닫힌다는 신호 없이 응답이 끊겼어요. PC 전원이 꺼졌거나 앱이 멈췄을 수 있어요')
   return { at: bootedAt - 1, kind: 'off', program: null, detail: `${hm24(prev.receivedAt)} ~ ${hm24(bootedAt)} (${spanText(gap)}) · ${why}` }
 }
 
@@ -147,9 +147,9 @@ export function judgeOffline(input: { device: string; status: StoredStatus | nul
   state.sent.offline = now
   return {
     device, kind: 'offline', state: 'problem', at: now,
-    title: `${deviceLabel(device)} 꺼짐`,
+    title: `${deviceLabel(device)} ${status.closing ? '연결 끊김' : '응답 없음'}`,
     message: status.closing
-      ? `${hm(status.closing.at)}에 앱이 꺼졌어요(${status.closing.reason}) — ${Math.round(silent / 60_000)}분째 신호가 없어요. 일부러 끈 게 아니면 매장에 앱을 다시 켜 달라고 해 주세요.`
-      : `${Math.round(silent / 60_000)}분째 신호가 없어요(마지막 신호 ${hm(status.receivedAt)}). 기기 전원 · 인터넷이 꺼졌거나 앱이 멈췄을 수 있어요 — 매장에 확인해 달라고 해 주세요.`,
+      ? `${hm(status.closing.at)}에 앱이 꺼진 뒤 ${Math.round(silent / 60_000)}분째 응답이 없어요. 일부러 끈 게 아니면 매장에 앱을 다시 실행해 달라고 해 주세요. 꺼진 이유: ${status.closing.reason}`
+      : `${hm(status.receivedAt)} 뒤로 ${Math.round(silent / 60_000)}분째 응답이 없어요. 매장에 기기 전원과 인터넷, 앱이 멈췄는지 확인해 달라고 해 주세요.`,
   }
 }

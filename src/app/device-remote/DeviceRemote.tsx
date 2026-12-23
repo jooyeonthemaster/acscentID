@@ -33,7 +33,7 @@ const NOTICE_PRESETS = [
 ] as const
 const DAYS = ['일', '월', '화', '수', '목', '금', '토']
 const RANGES: { id: StatRange; label: string }[] = [{ id: 'today', label: '오늘' }, { id: 'yesterday', label: '어제' }, { id: '7d', label: '7일' }, { id: '30d', label: '30일' }]
-const SCREEN_NAME: Record<string, string> = { start: '시작 화면(손님 기다림)', admin: '관리자 창 열림', color: 'COLOR! 체험 중', next: 'NEXT! 체험 중', fortune: 'FORTUNE! 체험 중', news: 'FUTURE NEWS! 체험 중', dream: 'DREAM! 체험 중', cheese: 'CHEESE! 체험 중' }
+const SCREEN_NAME: Record<string, string> = { start: '시작 화면 · 대기 중', admin: '관리자 창 열림', color: 'COLOR! 체험 중', next: 'NEXT! 체험 중', fortune: 'FORTUNE! 체험 중', news: 'FUTURE NEWS! 체험 중', dream: 'DREAM! 체험 중', cheese: 'CHEESE! 체험 중' }
 const ONLINE_MS = BEAT_MS * 3
 const hm = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(ts))
 
@@ -84,13 +84,13 @@ export function DeviceRemote() {
   return (
     <main className="drm">
       <Header data={data} loadedAt={loadedAt} onRefresh={load} onLogout={async () => { await send({ action: 'logout' }).catch(() => undefined); setNeedPin(data.label) }} />
-      {error && <p className="drm-error" role="alert">{error} — 15초 뒤 다시 읽어요.</p>}
+      {error && <p className="drm-error" role="alert">{error} 15초 뒤에 다시 시도해요.</p>}
       <StatusCard data={data} />
       <Controls data={data} send={send} />
       <Stats data={data} />
       <Events data={data} />
       <AlertsCard data={data} send={send} />
-      <footer className="drm-foot">기기는 1분마다 신호를 보내요 · 이 화면은 15초마다 새로 읽어요 · 파섹은 이 화면으로 안 될 때만</footer>
+      <footer className="drm-foot">기기는 1분마다 응답을 보내고, 이 화면은 15초마다 새로고침돼요. 파섹은 이 화면으로 안 될 때만 써 주세요.</footer>
     </main>
   )
 }
@@ -101,7 +101,7 @@ function PinGate({ label, device, onOk }: { label: string; device: string; onOk:
   const [error, setError] = useState('')
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!/^\d{6}$/.test(pin)) { setError('숫자 6자리예요.'); return }
+    if (!/^\d{6}$/.test(pin)) { setError('비밀번호는 숫자 6자리예요.'); return }
     setBusy(true); setError('')
     try { await call('POST', device, { action: 'unlock', pin }); setPin(''); onOk() } catch (err) { setError((err as Error).message) } finally { setBusy(false) }
   }
@@ -110,7 +110,7 @@ function PinGate({ label, device, onOk }: { label: string; device: string; onOk:
       <form className="drm-gate" onSubmit={submit}>
         <MonitorSmartphone size={40} aria-hidden="true" />
         <h1>{label}</h1>
-        <p>원격 관리 — 이 기기 관리자 비밀번호 6자리</p>
+        <p>원격 관리를 열려면 이 기기의 관리자 비밀번호 6자리를 넣어 주세요.</p>
         <input
           inputMode="numeric" autoComplete="one-time-code" type="password" maxLength={6} value={pin} autoFocus aria-label="관리자 비밀번호"
           onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -134,11 +134,11 @@ function Header({ data, loadedAt, onRefresh, onLogout }: { data: RemoteData; loa
       </div>
       <div className="drm-state" data-on={online || undefined}>
         {online ? <Wifi size={18} aria-hidden="true" /> : <WifiOff size={18} aria-hidden="true" />}
-        <b>{!s ? '아직 신호 없음' : online ? '켜짐' : s.closing?.admin ? '앱 종료됨 · 관리자 창에서 끔' : s.closing ? '꺼짐 · 앱 닫힘' : '꺼짐 · 신호 끊김'}</b>
-        <span>{s ? `마지막 신호 ${ago(s.receivedAt, data.now)}` : '새 화면이 기기에 들어가면 1분마다 와요'}</span>
+        <b>{!s ? '아직 응답 없음' : online ? '연결됨' : s.closing?.admin ? '앱 종료됨(관리자 창)' : s.closing ? '연결 끊김' : '응답 없음'}</b>
+        <span>{s ? `마지막 응답 ${ago(s.receivedAt, data.now)}` : '기기 화면이 업데이트되면 1분마다 응답이 와요'}</span>
       </div>
       <div className="drm-head-btns">
-        <button type="button" className="drm-btn drm-btn--ghost" onClick={onRefresh}><RefreshCw size={16} aria-hidden="true" /> {loadedAt ? `${ago(loadedAt)} 읽음` : '새로 읽기'}</button>
+        <button type="button" className="drm-btn drm-btn--ghost" onClick={onRefresh}><RefreshCw size={16} aria-hidden="true" /> {loadedAt ? `${ago(loadedAt)} 갱신` : '새로고침'}</button>
         <button type="button" className="drm-btn drm-btn--ghost" onClick={onLogout}><LogOut size={16} aria-hidden="true" /> 잠그기</button>
       </div>
     </header>
@@ -157,7 +157,7 @@ function Row({ icon, label, children, tone }: { icon: ReactNode; label: string; 
 
 function StatusCard({ data }: { data: RemoteData }) {
   const s = data.status
-  if (!s) return <section className="drm-card"><h2>지금 상태</h2><p className="drm-note">아직 기기가 신호를 보낸 적이 없어요. 기기가 새 화면을 받으면(손님이 없을 때 저절로, 늦어도 10분 안) 여기에 나타나요.</p></section>
+  if (!s) return <section className="drm-card"><h2>지금 상태</h2><p className="drm-note">아직 기기 응답이 없어요. 손님이 없을 때 기기 화면이 자동으로 업데이트되면(늦어도 10분 안) 여기에 나타나요.</p></section>
   const online = data.now - s.receivedAt < ONLINE_MS
   const cam = s.camera
   const appNew = s.app && data.latestApp ? compareVersion(data.latestApp, s.app) > 0 : false
@@ -167,24 +167,24 @@ function StatusCard({ data }: { data: RemoteData }) {
     <section className="drm-card">
       <h2>지금 상태 {!online && <em className="drm-tag drm-tag--bad">마지막으로 받은 상태</em>}</h2>
       {open.length > 0 && (
-        <p className="drm-banner"><AlertTriangle size={18} aria-hidden="true" /> 알림 보낸 문제: {open.map((k) => ({ offline: '꺼짐', camera: '카메라', printer: '프린터' }[k] ?? k)).join(' · ')}</p>
+        <p className="drm-banner"><AlertTriangle size={18} aria-hidden="true" /> 알림 보낸 장애: {open.map((k) => ({ offline: '응답 없음', camera: '카메라', printer: '프린터' }[k] ?? k)).join(' · ')}</p>
       )}
-      {s.fakeGuest && <p className="drm-banner drm-banner--warn"><AlertTriangle size={18} aria-hidden="true" /> 가상 손님 시험이 켜져 있어요 — 카메라 대신 가상 인물이에요(30분 뒤 저절로 꺼짐)</p>}
+      {s.fakeGuest && <p className="drm-banner drm-banner--warn"><AlertTriangle size={18} aria-hidden="true" /> 가상 손님 시험이 켜져 있어요. 카메라 대신 가상 인물을 쓰고, 30분 뒤 자동으로 꺼져요.</p>}
       <Row icon={<MonitorSmartphone size={18} />} label="화면">{SCREEN_NAME[s.screen] ?? s.screen}</Row>
       <Row icon={<Clock size={18} />} label="마지막 손님">{s.lastGuestAt ? `${ago(s.lastGuestAt, data.now)} (${hm(s.lastGuestAt)})` : '기록 없음'}</Row>
       <Row icon={<Camera size={18} />} label="카메라" tone={!s.inApp ? undefined : cam?.connected ? 'ok' : 'bad'}>
-        {!s.inApp ? '앱 밖(브라우저)' : cam?.connected ? `연결됨 · ${cam.model ?? '캐논'}` : cam?.reachable ? `안 잡힘${cam.error ? ` · ${cam.error}` : ''}` : '카메라 연결 프로그램 응답 없음'}
+        {!s.inApp ? '앱 밖(브라우저)' : cam?.connected ? `연결됨 · ${cam.model ?? '캐논'}` : cam?.reachable ? `연결 끊김${cam.error ? ` · ${cam.error}` : ''}` : '카메라 연결 프로그램 응답 없음'}
       </Row>
       <Row icon={<Printer size={18} />} label="프린터" tone={s.printerState === 'ok' ? 'ok' : s.printerState ? 'bad' : undefined}>
-        {s.printerState ? `${PRINTER_LABEL[s.printerState]}${s.printerDetail ? ` · ${s.printerDetail}` : ''}` : `${s.printer ?? '윈도우 기본 프린터'}${s.inApp ? ' · 연결 상태는 앱 1.2.8 부터' : ''}`}
+        {s.printerState ? `${PRINTER_LABEL[s.printerState]}${s.printerDetail ? ` · ${s.printerDetail}` : ''}` : `${s.printer ?? '윈도우 기본 프린터'}${s.inApp ? ' · 연결 상태는 앱 1.2.8 이상' : ''}`}
         {s.lastPrintAt ? <small>마지막 인쇄 {ago(s.lastPrintAt, data.now)}</small> : null}
       </Row>
       <Row icon={<Megaphone size={18} />} label="운영 안내" tone={s.notice.active ? 'warn' : undefined}>
-        {s.notice.active ? `띄우는 중 · 「${s.notice.title}」${s.notice.resumeAt ? ` · ${hm(s.notice.resumeAt)} 재개` : ''}` : '안 띄움(손님 받는 중)'}
+        {s.notice.active ? `표시 중 · 「${s.notice.title}」${s.notice.resumeAt ? ` · ${hm(s.notice.resumeAt)} 재개` : ''}` : '없음 · 운영 중'}
       </Row>
-      <Row icon={<Power size={18} />} label="켜진 때">{s.bootAt ? `${hm(s.bootAt)} (${ago(s.bootAt, data.now)})` : '—'}</Row>
+      <Row icon={<Power size={18} />} label="실행 시각">{s.bootAt ? `${hm(s.bootAt)} (${ago(s.bootAt, data.now)})` : '—'}</Row>
       <Row icon={<Rocket size={18} />} label="버전" tone={appNew || webNew ? 'warn' : undefined}>
-        앱 {s.app ?? '—'}{appNew ? ` → ${data.latestApp} 받을 수 있음` : ''} · 화면 {webNew ? '새 배포 있음(손님 없을 때 저절로)' : '최신'}
+        앱 {s.app ?? '—'}{appNew ? ` · 새 버전 ${data.latestApp} 있음` : ''} · 화면 {webNew ? '업데이트 대기' : '최신'}
       </Row>
     </section>
   )
@@ -216,7 +216,7 @@ function Controls({ data, send }: { data: RemoteData; send: (b: Record<string, u
   const pending = (kind: 'programs' | 'notice' | 'reload' | 'update' | 'settings') => !!c[kind] && (c[kind]!.id > (applied[kind] ?? 0))
   // 촬영 · 인쇄 자동 — 기기가 아직 안 받은 것이 있으면 그 값, 아니면 기기가 알린 값(예전 화면은 기본값)
   const auto = pending('settings') ? c.settings!.value : s?.settings ?? FG_DEFAULT_SETTINGS
-  const setAuto = (patch: Partial<FgDeviceSettings>) => void run('settings', { action: 'settings', settings: { ...auto, ...patch } }, '기기에 전했어요(1분 안에 바뀌어요).')
+  const setAuto = (patch: Partial<FgDeviceSettings>) => void run('settings', { action: 'settings', settings: { ...auto, ...patch } }, '기기로 보냈어요. 1분 안에 적용돼요.')
   const hidden = pending('programs') ? c.programs!.hidden : s?.hidden ?? []
   const { busy, msg, run } = useAction(send)
   const [kind, setKind] = useState<string>('break')
@@ -226,14 +226,14 @@ function Controls({ data, send }: { data: RemoteData; send: (b: Record<string, u
 
   const toggle = (key: string) => {
     const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key]
-    void run(`p-${key}`, { action: 'programs', hidden: next }, '기기에 전했어요(1분 안에 바뀌어요).')
+    void run(`p-${key}`, { action: 'programs', hidden: next }, '기기로 보냈어요. 1분 안에 적용돼요.')
   }
   return (
     <section className="drm-card">
       <h2>원격 조작</h2>
-      {!s && <p className="drm-note">기기가 신호를 보내기 시작하면 바로 전해져요.</p>}
+      {!s && <p className="drm-note">기기가 응답하기 시작하면 바로 보내요.</p>}
 
-      <h3>체험 켜고 끄기 {pending('programs') && <em className="drm-tag">기기에 전하는 중</em>}</h3>
+      <h3>체험 켜고 끄기 {pending('programs') && <em className="drm-tag">보내는 중</em>}</h3>
       <div className="drm-programs">
         {data.programs.map((p) => {
           const on = !hidden.includes(p.key)
@@ -245,10 +245,10 @@ function Controls({ data, send }: { data: RemoteData; send: (b: Record<string, u
         })}
       </div>
 
-      <h3>촬영 · 인쇄 자동 {pending('settings') && <em className="drm-tag">기기에 전하는 중</em>}</h3>
+      <h3>촬영 · 인쇄 자동 {pending('settings') && <em className="drm-tag">보내는 중</em>}</h3>
       <div className="drm-auto">
         <div className="drm-auto-row">
-          <span>자동 촬영<small>정면을 보면 {FG_SHOT_COUNT_S}초 세고 찍기</small></span>
+          <span>자동 촬영<small>정면을 보면 {FG_SHOT_COUNT_S}초 뒤 촬영</small></span>
           <OnOff on={auto.autoShot} disabled={busy !== ''} onChange={(autoShot) => setAuto({ autoShot })} />
         </div>
         <div className="drm-auto-row">
@@ -263,7 +263,7 @@ function Controls({ data, send }: { data: RemoteData; send: (b: Record<string, u
           </div>
         )}
         <div className="drm-auto-row">
-          <span>인쇄 뒤 처음으로<small>보내고 {FG_HOME_AFTER_PRINT_S}초 뒤 시작 화면</small></span>
+          <span>인쇄 뒤 시작 화면으로<small>인쇄하고 {FG_HOME_AFTER_PRINT_S}초 뒤</small></span>
           <OnOff on={auto.autoHome} disabled={busy !== ''} onChange={(autoHome) => setAuto({ autoHome })} />
         </div>
         <div className="drm-auto-row">
@@ -282,14 +282,14 @@ function Controls({ data, send }: { data: RemoteData; send: (b: Record<string, u
             <button key={lv} type="button" className="drm-chip" aria-pressed={(auto.voiceLevel ?? 1) === lv} disabled={busy !== ''} onClick={() => setAuto({ voiceLevel: lv })}>{lv === 0 ? '끔' : `${Math.round(lv * 100)}%`}</button>
           ))}
         </div>
-        {s && !s.settings && <p className="drm-note">기기 화면이 예전 판이라 지금 값을 모르고 기본값을 보여 드려요. 화면을 다시 불러오면 보여요.</p>}
+        {s && !s.settings && <p className="drm-note">기기 화면이 예전 버전이라 기본값을 보여 드려요. 화면을 새로고침하면 실제 값이 보여요.</p>}
       </div>
 
-      <h3>운영 안내 화면 {pending('notice') && <em className="drm-tag">{c.notice!.notice.active && s?.screen !== 'start' ? '손님이 체험을 마치면 띄워요' : '기기에 전하는 중'}</em>}</h3>
+      <h3>운영 안내 화면 {pending('notice') && <em className="drm-tag">{c.notice!.notice.active && s?.screen !== 'start' ? '체험이 끝나면 표시돼요' : '보내는 중'}</em>}</h3>
       {noticeOn ? (
         <div className="drm-notice-on">
-          <p>손님 화면에 「{pending('notice') ? c.notice!.notice.title : s?.notice.title}」 안내를 띄우는 중이에요.</p>
-          <button type="button" className="drm-btn drm-btn--primary" disabled={busy !== ''} onClick={() => void run('notice', { action: 'notice', notice: { active: false } }, '안내를 내렸어요(1분 안에).')}>안내 내리고 손님 받기</button>
+          <p>손님 화면에 「{pending('notice') ? c.notice!.notice.title : s?.notice.title}」 안내를 표시하고 있어요.</p>
+          <button type="button" className="drm-btn drm-btn--primary" disabled={busy !== ''} onClick={() => void run('notice', { action: 'notice', notice: { active: false } }, '안내를 껐어요. 1분 안에 적용돼요.')}>안내 끄고 운영 다시 시작</button>
         </div>
       ) : (
         <div className="drm-notice">
@@ -299,8 +299,8 @@ function Controls({ data, send }: { data: RemoteData; send: (b: Record<string, u
           {kind !== 'closed' && (
             <label className="drm-select">다시 시작
               <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
-                <option value={0}>시간 안 보임</option>
-                {[10, 20, 30, 60, 90].map((m) => <option key={m} value={m}>{m}분 뒤(저절로 내림)</option>)}
+                <option value={0}>시간 표시 안 함</option>
+                {[10, 20, 30, 60, 90].map((m) => <option key={m} value={m}>{m}분 뒤 자동 종료</option>)}
               </select>
             </label>
           )}
@@ -309,21 +309,21 @@ function Controls({ data, send }: { data: RemoteData; send: (b: Record<string, u
             onClick={() => void run('notice', {
               action: 'notice',
               notice: { active: true, kind: preset.kind, title: preset.title, message: preset.message, resumeAt: kind !== 'closed' && minutes ? Date.now() + minutes * 60_000 : null, autoResume: true },
-            }, '안내를 띄웠어요(1분 안에).')}
-          >「{preset.label}」 안내 띄우기</button>
+            }, '안내를 표시했어요. 1분 안에 적용돼요.')}
+          >「{preset.label}」 안내 표시</button>
         </div>
       )}
 
       <h3>화면 · 앱</h3>
       <div className="drm-actions">
-        <button type="button" className="drm-btn" disabled={busy !== ''} onClick={() => void run('reload', { action: 'reload' }, '손님이 없을 때 다시 불러와요.')}>
-          <RefreshCw size={16} aria-hidden="true" /> 화면 다시 불러오기 {pending('reload') && <em className="drm-tag">기다리는 중</em>}
+        <button type="button" className="drm-btn" disabled={busy !== ''} onClick={() => void run('reload', { action: 'reload' }, '손님이 없을 때 새로고침해요.')}>
+          <RefreshCw size={16} aria-hidden="true" /> 화면 새로고침 {pending('reload') && <em className="drm-tag">대기 중</em>}
         </button>
-        <button type="button" className="drm-btn" disabled={busy !== ''} onClick={() => void run('update', { action: 'update' }, '손님이 없을 때 업데이트하고 다시 켜요.')}>
-          <Rocket size={16} aria-hidden="true" /> 앱 업데이트 · 다시 켜기 {pending('update') && <em className="drm-tag">기다리는 중</em>}
+        <button type="button" className="drm-btn" disabled={busy !== ''} onClick={() => void run('update', { action: 'update' }, '손님이 없을 때 업데이트하고 다시 시작해요.')}>
+          <Rocket size={16} aria-hidden="true" /> 앱 업데이트 · 다시 시작 {pending('update') && <em className="drm-tag">대기 중</em>}
         </button>
       </div>
-      <p className="drm-note">다시 불러오기 · 업데이트는 손님이 없을 때(시작 화면에서 30초 동안 손대지 않음) 해요. 화면이 멈췄으면 다시 불러오기를 눌러 보세요.</p>
+      <p className="drm-note">새로고침과 업데이트는 시작 화면에서 30초 동안 손님이 없으면 실행돼요. 화면이 멈췄으면 새로고침을 눌러 보세요.</p>
       {msg && <p className={msg.tone === 'ok' ? 'drm-ok' : 'drm-error'} role={msg.tone === 'bad' ? 'alert' : 'status'}>{msg.text}</p>}
     </section>
   )
@@ -372,7 +372,7 @@ function Stats({ data }: { data: RemoteData }) {
           })}
         </tbody>
       </table>
-      <p className="drm-note">기기에서 센 수를 서버에 모아 둬요(앱을 다시 깔아도 남아요). 가상 손님 시험 · 데모 링크는 세지 않아요.</p>
+      <p className="drm-note">기기에서 센 수를 서버에 모아 두어 앱을 다시 설치해도 남아요. 가상 손님 시험과 데모 링크는 세지 않아요.</p>
     </section>
   )
 }
@@ -383,9 +383,9 @@ function Events({ data }: { data: RemoteData }) {
   const shown = list.slice(0, all ? 120 : 20)
   return (
     <section className="drm-card">
-      <h2>문제 · 기록</h2>
-      <label className="drm-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> 켜짐 기록도 보기</label>
-      {shown.length === 0 ? <p className="drm-note">최근 14일 동안 기록된 문제가 없어요.</p> : (
+      <h2>장애 · 기록</h2>
+      <label className="drm-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> 실행 기록도 보기</label>
+      {shown.length === 0 ? <p className="drm-note">최근 14일 동안 기록된 장애가 없어요.</p> : (
         <ul className="drm-events">
           {shown.map((e, i) => (
             <li key={`${e.at}-${i}`} data-kind={e.kind}>
@@ -407,14 +407,14 @@ function AlertsCard({ data, send }: { data: RemoteData; send: (b: Record<string,
   return (
     <section className="drm-card">
       <h2><BellRing size={20} aria-hidden="true" /> 알림(노션)</h2>
-      {!data.erp && <p className="drm-error">서버에 ERP 알림 설정이 아직 없어요 — 알림이 가지 않아요.</p>}
-      <p className="drm-note">문제가 생기면 ERP 가 노션 「기기알림」 표에 한 줄을 쓰고 받는 사람을 @멘션해요(노션 앱 알림). 꺼짐 · 카메라 · 프린터 · 인쇄 실패(20분 두 번) · 결과 만들기 실패(15분 세 번) — 같은 문제는 30분에 한 번.</p>
+      {!data.erp && <p className="drm-error">서버에 ERP 알림 설정이 없어서 알림이 가지 않아요.</p>}
+      <p className="drm-note">장애가 생기면 ERP 가 노션 「기기알림」 표에 한 줄을 쓰고 받는 사람을 @멘션해 노션 앱으로 알려요. 응답 없음 · 카메라 · 프린터 · 인쇄 실패(20분에 2번) · 결과 생성 실패(15분에 3번)를 알리고, 같은 장애는 30분에 한 번만 보내요.</p>
       <label className="drm-check"><input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} /> 알림 켜기</label>
       <div className="drm-form">
         <label>영업 시작<input type="time" value={form.open} onChange={(e) => setForm({ ...form, open: e.target.value })} /></label>
-        <label>영업 끝<input type="time" value={form.close} onChange={(e) => setForm({ ...form, close: e.target.value })} /></label>
-        <label>꺼짐 알림<select value={form.offlineMin} onChange={(e) => setForm({ ...form, offlineMin: Number(e.target.value) })}>
-          {[10, 15, 20, 30, 60].map((m) => <option key={m} value={m}>{m}분 끊기면</option>)}
+        <label>영업 종료<input type="time" value={form.close} onChange={(e) => setForm({ ...form, close: e.target.value })} /></label>
+        <label>응답 없음 알림<select value={form.offlineMin} onChange={(e) => setForm({ ...form, offlineMin: Number(e.target.value) })}>
+          {[10, 15, 20, 30, 60].map((m) => <option key={m} value={m}>{m}분 동안 응답 없으면</option>)}
         </select></label>
       </div>
       <div className="drm-days" role="group" aria-label="쉬는 요일">
@@ -423,7 +423,7 @@ function AlertsCard({ data, send }: { data: RemoteData; send: (b: Record<string,
           <button key={d} type="button" className="drm-chip" aria-pressed={form.closedDays.includes(i)} onClick={() => setForm({ ...form, closedDays: form.closedDays.includes(i) ? form.closedDays.filter((x) => x !== i) : [...form.closedDays, i].sort() })}>{d}</button>
         ))}
       </div>
-      <p className="drm-note">영업 시간 · 쉬는 날에만 알려요(밤에 기기를 꺼 두어도 알림이 오지 않게).</p>
+      <p className="drm-note">영업 시간에만 알리고 쉬는 날에는 알리지 않아요. 밤에 기기를 꺼 둬도 알림이 오지 않아요.</p>
       <div className="drm-actions">
         <button type="button" className="drm-btn drm-btn--primary" disabled={!dirty || busy !== ''} onClick={() => void run('alerts', { action: 'alerts', alerts: form }, '알림 설정을 저장했어요.')}>저장</button>
         <button type="button" className="drm-btn" disabled={busy !== '' || !data.erp} onClick={() => void run('test', { action: 'test-alert' }, '시험 알림을 보냈어요. 노션 앱을 확인해 주세요.')}>시험 알림 보내기</button>

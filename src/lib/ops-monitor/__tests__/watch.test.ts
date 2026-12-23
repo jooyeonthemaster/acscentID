@@ -135,7 +135,7 @@ test('사이니지 — 모니터 하나 빠짐 · 목록 빔은 문제, 검은 �
 test('사이니지 — PC 가 답 없으면 offlineMin 뒤 꺼짐', () => {
   const mem = emptyMemory()
   run('jimff-signage', mem, DAY, true, (t) => judgeSignage(t, cfg, 'ABCD-EFGH', hello()))
-  const none: SignageProbe = { ok: false, error: 'PC 가 답하지 않아요', hello: null, via: null, ms: 19000 }
+  const none: SignageProbe = { ok: false, error: 'PC 가 응답하지 않아요', hello: null, via: null, ms: 19000 }
   assert.equal(run('jimff-signage', mem, DAY + 9 * MIN, true, (t) => judgeSignage(t, cfg, 'ABCD-EFGH', none)).out.length, 0)
   const r = run('jimff-signage', mem, DAY + 10 * MIN, true, (t) => judgeSignage(t, cfg, 'ABCD-EFGH', none))
   assert.equal(r.out.length, 1)
@@ -174,13 +174,23 @@ test('사이니지 — 처음엔 기억만, 재생 방식 · 모니터가 바뀌
   assert.equal(same.logs.filter((e) => e.level === 'action').length, 0)
 })
 
+test('사이니지 — 옛 문구로 기억한 상태(문구 통일 전)는 비교하지 않고 지금 값만 기억', () => {
+  const mem = emptyMemory()
+  mem.sig = { monitors: '2', media: '2', app: '1.2.3', remote: '실시간', update: '', 'A.on': '씀', 'A.mode': '재생', 'A.pinned': '목록 차례로', 'A.list': '5', 'A.monitor': '모니터에 나감' }
+  const r = run('jimff-signage', mem, DAY, true, (t) => judgeSignage(t, cfg, 'ABCD-EFGH', hello()))
+  assert.equal(r.logs.filter((e) => e.level === 'action').length, 0)
+  const off = run('jimff-signage', mem, DAY + MIN, true, (t) => judgeSignage(t, cfg, 'ABCD-EFGH', hello({ displays: 1, atA: 2, atB: 2 })))
+  const acts = off.logs.filter((e) => e.level === 'action')
+  assert.ok(acts.some((e) => e.ok === false && /화면 B 모니터 연결됨 → 신호 없음/.test(e.message)), JSON.stringify(acts))
+})
+
 test('statusActs — 무대 단계 · 팀 촬영 · 데스크 결과 · 끊김', async () => {
   const { statusActs, cleanActs } = await import('../shared')
   assert.deepEqual(statusActs('stage', null, { phase: 'shoot' }), [])
   const s = statusActs('stage', { phase: 'idle', todayShots: 3, camera: 'ready' }, { phase: 'shoot', todayShots: 4, camera: 'error', program: 'saju' })
-  assert.deepEqual(s.map((a) => [a.kind, a.ok, a.detail]), [['step', true, '촬영 중'], ['shot', true, '팀 촬영 끝 · 오늘 4팀'], ['state', false, '카메라 오류']])
+  assert.deepEqual(s.map((a) => [a.kind, a.ok, a.detail]), [['step', true, '촬영 중'], ['shot', true, '팀 촬영 완료 · 오늘 4팀'], ['state', false, '카메라 오류']])
   const d = statusActs('desk', { items: 2, waiting: 0, linked: true }, { items: 3, waiting: 1, linked: false })
-  assert.deepEqual(d.map((a) => a.detail), ['결과 도착 · 오늘 3장', '인화 기다림 0 → 1장', '부스와 끊김'])
+  assert.deepEqual(d.map((a) => a.detail), ['결과 도착 · 오늘 3장', '인화 대기 0 → 1장', '부스 연결 끊김'])
   // 서버가 받는 목록 — src 가 다르거나 시각이 이상한 것은 버린다
   const now = DAY
   const got = cleanActs([{ at: now - 1000, src: 'fg', kind: 'api', ok: false, detail: 'x', ms: 12.4 }, { at: now - 1000, src: 'stage', kind: 'api', ok: true, detail: 'y' }, { at: now + 7200_000, src: 'fg', kind: 'api', ok: true, detail: 'z' }, { at: now, src: 'fg', kind: 'BAD KIND', ok: true, detail: 'w' }], now, 'fg')
@@ -192,7 +202,7 @@ test('썸네일 — 기기 화면은 올라온 것만, 사이니지는 화면마
   const fg = def('funground-byeollae')
   assert.deepEqual(thumbsOf(fg, emptyMemory(), undefined, {}, now), [])
   const shot = { [screenThumbFile(fg.id)]: now - 30_000 }
-  assert.deepEqual(thumbsOf(fg, emptyMemory(), undefined, shot, now), [{ file: 'screen-funground-byeollae.jpg', at: now - 30_000, kind: 'screen', caption: '지금 화면' }])
+  assert.deepEqual(thumbsOf(fg, emptyMemory(), undefined, shot, now), [{ file: 'screen-funground-byeollae.jpg', at: now - 30_000, kind: 'screen', caption: '현재 화면' }])
 
   const sg = def('jimff-signage'), mem = emptyMemory()
   const pr = hello()

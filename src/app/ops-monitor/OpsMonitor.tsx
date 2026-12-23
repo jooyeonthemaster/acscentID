@@ -162,7 +162,7 @@ export function OpsMonitor() {
     return () => window.clearInterval(t)
   }, [alerts.length, sound])
   useEffect(() => {
-    document.title = alerts.length ? `🚨 문제 ${alerts.length}건 · 현장 기기 상황판` : openCount ? `⚠ ${openCount}건 · 현장 기기 상황판` : '현장 기기 상황판'
+    document.title = alerts.length ? `🚨 장애 ${alerts.length}건 · 현장 기기 상황판` : openCount ? `⚠ ${openCount}건 · 현장 기기 상황판` : '현장 기기 상황판'
   }, [alerts.length, openCount])
 
   const ackAll = () => {
@@ -183,8 +183,8 @@ export function OpsMonitor() {
       const { status, json } = await api({ action: 'check' })
       if (status !== 200) throw new Error(String(json.error ?? status))
       await load()
-      setToast(`지금 확인했어요${Number(json.sent) ? ` · 노션 ${json.sent}건 보냄` : ''}`)
-    } catch (error) { setToast(`확인 실패 — ${error instanceof Error ? error.message : ''}`) } finally { setChecking(false) }
+      setToast(`확인했어요.${Number(json.sent) ? ` 노션 알림 ${json.sent}건을 보냈어요.` : ''}`)
+    } catch (error) { setToast(`확인하지 못했어요: ${error instanceof Error ? error.message : ''}`) } finally { setChecking(false) }
   }
 
   if (phase === 'loading') return <div className="om om--center"><p className="om-soft">불러오는 중…</p></div>
@@ -199,27 +199,27 @@ export function OpsMonitor() {
       <header className="om-top">
         <div className="om-brand">
           <h1>현장 기기 상황판</h1>
-          <p>포토부스 · 체험기 · 사이니지 — 서버가 1분마다 현장 기기에 직접 확인</p>
+          <p>포토부스 · 체험기 · 사이니지 상태를 서버가 1분마다 확인해요</p>
         </div>
         <div className={`om-overall om-overall--${overall}`}>
           <span className="om-dot" />
-          {overall === 'ok' ? '모두 정상' : overall === 'bad' ? `문제 ${Math.max(openCount, alerts.length)}건` : stale ? '감시 확인 필요' : `확인 필요 ${warnCount}`}
+          {overall === 'ok' ? '모두 정상' : overall === 'bad' ? `장애 ${Math.max(openCount, alerts.length)}건` : stale ? '감시 확인 필요' : `확인 필요 ${warnCount}`}
         </div>
         <div className="om-clock">
           <strong>{hms(now)}</strong>
-          <span>{dayLabel(now)} · 마지막 확인 {data.snapshot ? ago(data.snapshot.at, now) : '없음'}{data.snapshot ? ` · ${(data.snapshot.took / 1000).toFixed(1)}초` : ''}</span>
+          <span>{dayLabel(now)} · {data.snapshot ? `${ago(data.snapshot.at, now)} 갱신 · ${(data.snapshot.took / 1000).toFixed(1)}초` : '갱신 기록 없음'}</span>
         </div>
         <div className="om-tools">
           <button type="button" className="om-btn" onClick={checkNow} disabled={checking}>{checking ? '확인 중…' : '지금 확인'}</button>
-          <button type="button" className={`om-btn${sound ? '' : ' om-btn--off'}`} onClick={toggleSound} aria-pressed={sound}>{sound ? (alarm.ready ? '🔔 소리 켬' : '🔈 눌러서 소리') : '🔕 소리 끔'}</button>
+          <button type="button" className={`om-btn${sound ? '' : ' om-btn--off'}`} onClick={toggleSound} aria-pressed={sound}>{sound ? (alarm.ready ? '🔔 소리 켜짐' : '🔈 눌러서 소리 켜기') : '🔕 소리 꺼짐'}</button>
           <button type="button" className="om-btn" onClick={() => setSettings(true)}>설정</button>
         </div>
       </header>
 
       {(stale || fails >= 2 || (data.snapshot?.errors.length ?? 0) > 0) && (
         <div className="om-banners">
-          {fails >= 2 && <p className="om-banner om-banner--bad">이 화면이 서버에 {fails}번 연달아 못 붙었어요 — 사무실 인터넷을 확인해 주세요(현장 알림은 서버가 따로 보내요).</p>}
-          {stale && <p className="om-banner om-banner--warn">감시 서버의 마지막 확인이 {data.snapshot ? ago(data.snapshot.at, now) : '없어요'} — 1분마다 도는 확인(크론)이 멈췄을 수 있어요. 「지금 확인」을 눌러 보세요.</p>}
+          {fails >= 2 && <p className="om-banner om-banner--bad">이 화면이 서버에 {fails}번 연달아 연결하지 못했어요. 현장 알림은 서버가 따로 보내니 사무실 인터넷만 확인해 주세요.</p>}
+          {stale && <p className="om-banner om-banner--warn">{data.snapshot ? `감시 서버가 ${ago(data.snapshot.at, now)}부터 확인하지 않았어요.` : '감시 서버의 확인 기록이 없어요.'} 1분마다 도는 확인(크론)이 멈췄을 수 있으니 「지금 확인」을 눌러 주세요.</p>}
           {data.snapshot?.errors.map((e) => <p key={e} className="om-banner om-banner--warn">{e}</p>)}
         </div>
       )}
@@ -269,7 +269,7 @@ function Login({ onDone }: { onDone: () => void }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setBusy(true); setError('')
-    const { status, json } = await api({ action: 'login', password: pw }).catch(() => ({ status: 0, json: { error: '서버에 못 붙었어요.' } as Record<string, unknown> }))
+    const { status, json } = await api({ action: 'login', password: pw }).catch(() => ({ status: 0, json: { error: '서버에 연결하지 못했어요.' } as Record<string, unknown> }))
     setBusy(false)
     if (status === 200) onDone()
     else { setError(String(json.error ?? '로그인하지 못했어요.')); setPw('') }
@@ -278,10 +278,10 @@ function Login({ onDone }: { onDone: () => void }) {
     <div className="om om--center">
       <form className="om-login" onSubmit={submit}>
         <h1>현장 기기 상황판</h1>
-        <p className="om-soft">사무실 모니터용 — 한 번 열면 30일 동안 그대로예요.</p>
+        <p className="om-soft">사무실 모니터용이에요. 한 번 로그인하면 30일 동안 유지돼요.</p>
         <input type="password" inputMode="numeric" autoComplete="current-password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} placeholder="비밀번호" aria-label="비밀번호" />
         {error && <p className="om-error" role="alert">{error}</p>}
-        <button type="submit" className="om-btn om-btn--primary" disabled={busy || pw.length < 4}>{busy ? '여는 중…' : '열기'}</button>
+        <button type="submit" className="om-btn om-btn--primary" disabled={busy || pw.length < 4}>{busy ? '로그인 중…' : '로그인'}</button>
       </form>
     </div>
   )
@@ -294,9 +294,9 @@ function Thumbs({ def, view, now, onZoom }: { def: TargetDef; view: TargetView |
   const list = view?.thumbs ?? []
   if (list.length === 0) {
     // JIMFFLEX 기기 쪽 화면 보내기는 아직 배포 전(로컬 브랜치 ops-thumb-jimff, 사용자 확인 뒤 앱 채널로) — 「1~2분 안에」라고 하면 끝없이 기다리게 된다(2026-12-23)
-    const msg = def.type === 'signage' ? '트는 화면 그림 기다리는 중'
-      : def.type === 'jimff' ? '화면 그림 꺼짐 — JIMFFLEX 기기는 아직 화면을 보내지 않아요(기기 앱 업데이트 뒤부터)'
-      : '화면 그림 기다리는 중 — 체험기 앱이 화면을 새로 부르면 1~2분 안에 떠요'
+    const msg = def.type === 'signage' ? '화면 미리보기 대기 중'
+      : def.type === 'jimff' ? '화면 미리보기 없음. JIMFFLEX 기기는 앱 업데이트 뒤부터 화면을 보내요.'
+      : '화면 미리보기 대기 중. 체험기 앱을 새로고침하면 1~2분 안에 나와요.'
     return <div className="om-thumbs om-thumbs--none"><span>{msg}</span></div>
   }
   return (
@@ -337,7 +337,7 @@ function Card({ def, view, now, acked, onZoom, onResults }: { def: TargetDef; vi
           {view.problems.map((p) => (
             <li key={p.key}>
               <strong>{p.title}</strong>
-              <span>{hm(p.since)}부터 · {p.external ? '별내 원격 관리가 노션 알림' : p.alerted ? '노션 알림 보냄' : view.live ? '알림 대기' : '영업 시간 밖(시간 되면 알림)'}{acked[problemAckKey(view.id, p)] ? ' · 확인함' : ''}</span>
+              <span>{hm(p.since)}부터 · {p.external ? '별내 원격 관리가 노션 알림 보냄' : p.alerted ? '노션 알림 보냄' : view.live ? '알림 대기 중' : '영업 시간 밖 · 영업 시간에 알림'}{acked[problemAckKey(view.id, p)] ? ' · 확인함' : ''}</span>
               {p.message && <em>{p.message}</em>}
             </li>
           ))}
@@ -354,8 +354,8 @@ function Card({ def, view, now, acked, onZoom, onResults }: { def: TargetDef; vi
         </dl>
       )}
       <footer>
-        <span>{view?.lastSeen ? `마지막 신호 ${ago(view.lastSeen, now)}` : '신호 기록 없음'}</span>
-        <span>알림 {view?.hours ?? '—'}</span>
+        <span>{view?.lastSeen ? `마지막 응답 ${ago(view.lastSeen, now)}` : '응답 기록 없음'}</span>
+        <span>알림 시간 {view?.hours ?? '—'}</span>
         {onResults && <button type="button" className="om-card-results" onClick={onResults}>결과물 보기</button>}
         <a href={def.link} target="_blank" rel="noreferrer">{def.linkLabel} ↗</a>
       </footer>
@@ -363,7 +363,7 @@ function Card({ def, view, now, acked, onZoom, onResults }: { def: TargetDef; vi
   )
 }
 
-const NOTION_LABEL: Record<NonNullable<MonitorLogEntry['notion']>, string> = { sent: '노션 보냄', failed: '노션 못 보냄', quiet: '영업 시간 밖', external: '별내가 노션 보냄' }
+const NOTION_LABEL: Record<NonNullable<MonitorLogEntry['notion']>, string> = { sent: '노션 보냄', failed: '노션 보내기 실패', quiet: '영업 시간 밖 · 안 보냄', external: '별내 원격 관리가 노션 보냄' }
 
 function shortName(defs: Map<string, TargetDef>, id: string) {
   const d = defs.get(id)
@@ -416,16 +416,16 @@ function LogPanel({ data, defs, filter, setFilter, now, who, setWho, setDay, ful
           <button type="button" className="om-btn om-btn--sm" onClick={() => setDay(shiftDay(data.logDay, 1))} disabled={data.logDay >= today} aria-label="다음 날">▶</button>
         </div>
         <div className="om-seg" role="group" aria-label="기록 거르기">
-          <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>전부</button>
-          <button type="button" aria-pressed={filter === 'action'} onClick={() => setFilter('action')}>기기 행동</button>
-          <button type="button" aria-pressed={filter === 'problem'} onClick={() => setFilter('problem')}>문제 · 해결만</button>
+          <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>전체</button>
+          <button type="button" aria-pressed={filter === 'action'} onClick={() => setFilter('action')}>기기 기록</button>
+          <button type="button" aria-pressed={filter === 'problem'} onClick={() => setFilter('problem')}>장애 · 복구</button>
         </div>
         <select className="om-log-who-pick" value={who} onChange={(e) => setWho(e.target.value)} aria-label="기기">
           <option value="">모든 기기</option>
           {data.targets.map((t) => <option key={t.id} value={t.id}>{t.type === 'funground' ? '별내 체험기' : t.type === 'signage' ? '사이니지' : `JIMFFLEX ${t.label.split(' · ')[0]}`}</option>)}
         </select>
       </header>
-      <p className="om-log-sum">기기 행동 {acts.length}건{hidden > 0 ? '+' : ''} · 실패 <b className={fails ? 'om-tone-bad' : undefined}>{fails}</b>건{hidden > 0 ? ` · 앞의 ${hidden}줄은 아직 안 불러옴` : ''}</p>
+      <p className="om-log-sum">기기 기록 {acts.length}건{hidden > 0 ? '+' : ''} · 실패 <b className={fails ? 'om-tone-bad' : undefined}>{fails}</b>건{hidden > 0 ? ` · 앞의 ${hidden}줄은 불러오지 않음` : ''}</p>
       {list.length === 0 ? <p className="om-soft om-log-empty">{data.logDay === today ? '아직 기록이 없어요.' : '이 날 기록이 없어요.'}</p> : (
         <ol>
           {list.map((e, i) => {
@@ -438,7 +438,7 @@ function LogPanel({ data, defs, filter, setFilter, now, who, setWho, setDay, ful
       {(all.length > rows || (hidden > 0 && !full)) && (
         <div className="om-log-more">
           {all.length > rows && <button type="button" className="om-btn om-btn--sm" onClick={() => setRows((n) => n + LOG_ROWS)}>{Math.min(LOG_ROWS, all.length - rows)}줄 더 보기</button>}
-          {hidden > 0 && !full && <button type="button" className="om-btn om-btn--sm" onClick={onFull}>이 날 전부 불러오기({data.logTotal}줄)</button>}
+          {hidden > 0 && !full && <button type="button" className="om-btn om-btn--sm" onClick={onFull}>이 날 전체 불러오기({data.logTotal}줄)</button>}
         </div>
       )}
     </aside>
@@ -454,7 +454,7 @@ function AlarmOverlay({ alerts, log, defs, now, onAck, soundReady }: { alerts: {
         <header>
           <span className="om-alarm-icon" aria-hidden>!</span>
           <div>
-            <h2 id="om-alarm-title">현장 기기 문제 {alerts.length}건</h2>
+            <h2 id="om-alarm-title">현장 기기 장애 {alerts.length}건</h2>
             <p>{hms(now)} · 노션 「기기알림」으로도 보냈어요{soundReady ? '' : ' · 소리를 들으려면 화면을 한 번 눌러 주세요'}</p>
           </div>
         </header>
@@ -478,7 +478,7 @@ function AlarmOverlay({ alerts, log, defs, now, onAck, soundReady }: { alerts: {
           </div>
         )}
         <button type="button" className="om-btn om-btn--primary om-alarm-ack" onClick={onAck} autoFocus>확인했어요 · 경고 끄기</button>
-        <p className="om-soft om-alarm-note">문제가 풀릴 때까지 카드는 빨간색으로 남아요. 같은 문제가 다시 생기면 또 울려요.</p>
+        <p className="om-soft om-alarm-note">복구될 때까지 카드는 빨간색으로 남아요. 같은 장애가 다시 생기면 또 울려요.</p>
       </div>
     </div>
   )
@@ -496,14 +496,14 @@ function Settings({ data, onClose, onSaved, onLogout }: { data: Data; onClose: (
     const { status, json } = await api({ action: 'config', config: { targets, signage } })
     setBusy('')
     if (status !== 200) { setError(String(json.error ?? '저장하지 못했어요.')); return }
-    onSaved('설정을 저장했어요 — 다음 확인(1분 안)부터 적용돼요.')
+    onSaved('설정을 저장했어요. 1분 안에 다음 확인부터 적용돼요.')
     onClose()
   }
   const test = async () => {
     setBusy('test'); setError('')
     const { status, json } = await api({ action: 'test' })
     setBusy('')
-    if (status !== 200) setError(`노션 시험 실패 — ${String(json.error ?? status)}`)
+    if (status !== 200) setError(`노션 시험 알림을 보내지 못했어요: ${String(json.error ?? status)}`)
     else onSaved('노션 「기기알림」으로 시험 알림을 보냈어요.')
   }
   return (
@@ -513,7 +513,7 @@ function Settings({ data, onClose, onSaved, onLogout }: { data: Data; onClose: (
           <h2 id="om-set-title">상황판 설정</h2>
           <button type="button" className="om-btn" onClick={onClose}>닫기</button>
         </header>
-        <p className="om-soft">노션 알림은 「알림 시간」 안에만 가요(밖에서 생긴 문제는 시간이 되면 그때). 꺼짐은 답이 「꺼짐 판단」 분 넘게 없을 때예요.</p>
+        <p className="om-soft">노션 알림은 「알림 시간」 안에만 보내요. 알림 시간 밖에 생긴 장애는 알림 시간이 되면 보내요.</p>
         <div className="om-set-list">
           {data.targets.map((t) => {
             const c = targets[t.id]
@@ -531,7 +531,7 @@ function Settings({ data, onClose, onSaved, onLogout }: { data: Data; onClose: (
                   <div className="om-set-row">
                     <label className="om-switch"><input type="checkbox" checked={c.alerts.enabled} onChange={(e) => setAlerts(t.id, { enabled: e.target.checked })} /> 노션 알림</label>
                     <label>알림 시간 <input type="time" value={c.alerts.open} onChange={(e) => setAlerts(t.id, { open: e.target.value })} /> ~ <input type="time" value={c.alerts.close} onChange={(e) => setAlerts(t.id, { close: e.target.value })} /></label>
-                    <label>꺼짐 판단 <input type="number" min={5} max={180} value={c.alerts.offlineMin} onChange={(e) => setAlerts(t.id, { offlineMin: Number(e.target.value) })} />분</label>
+                    <label><input type="number" min={5} max={180} value={c.alerts.offlineMin} onChange={(e) => setAlerts(t.id, { offlineMin: Number(e.target.value) })} aria-label="꺼짐으로 표시할 응답 없음 시간(분)" />분 동안 응답 없으면 꺼짐으로 표시</label>
                     <span className="om-days" role="group" aria-label="쉬는 요일">
                       쉬는 날
                       {DAY_NAMES.map((d, i) => (
@@ -541,7 +541,7 @@ function Settings({ data, onClose, onSaved, onLogout }: { data: Data; onClose: (
                   </div>
                 )}
                 {t.type === 'signage' && (
-                  <label className="om-set-code">원격 코드 <input value={codes[t.id] ?? ''} onChange={(e) => setCodes((x) => ({ ...x, [t.id]: e.target.value.toUpperCase() }))} placeholder={data.config.signage[t.id]?.code ?? '사이니지 앱 설정 탭의 8자리'} maxLength={9} /> <span className="om-soft">{data.config.signage[t.id] ? '바꿀 때만 넣어요' : '아직 없어요'}</span></label>
+                  <label className="om-set-code">원격 코드 <input value={codes[t.id] ?? ''} onChange={(e) => setCodes((x) => ({ ...x, [t.id]: e.target.value.toUpperCase() }))} placeholder={data.config.signage[t.id]?.code ?? '사이니지 앱 설정 탭의 8자리'} maxLength={9} /> <span className="om-soft">{data.config.signage[t.id] ? '바꿀 때만 입력해요' : '아직 없어요'}</span></label>
                 )}
               </section>
             )
@@ -629,7 +629,7 @@ function ResultsDialog({ def, onClose }: { def: TargetDef; onClose: () => void }
           setZip(`${++done} / ${files.length}`)
         }))
       }
-      setZip('묶는 중…')
+      setZip('압축하는 중…')
       const blob = await z.generateAsync({ type: 'blob' })
       const href = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -674,7 +674,7 @@ function ResultsDialog({ def, onClose }: { def: TargetDef; onClose: () => void }
               <li key={it.id} className="om-res-item">
                 <button type="button" className="om-res-main" onClick={() => setView({ item: i, file: 0 })} aria-label={`${hm(it.at)} ${it.title} 크게 보기`}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- 서명 주소 그림 */}
-                  {it.files[0] ? <img src={it.files[0].url} alt="" loading="lazy" decoding="async" /> : <span>그림 없음</span>}
+                  {it.files[0] ? <img src={it.files[0].url} alt="" loading="lazy" decoding="async" /> : <span>미리보기 없음</span>}
                 </button>
                 {it.files.length > 1 && (
                   <div className="om-res-subs">

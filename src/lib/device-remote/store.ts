@@ -147,7 +147,7 @@ export async function appendActs(device: string, acts: DeviceAct[]): Promise<num
 export async function writeBytes(path: string, bytes: Buffer, contentType: string) {
   await ensureBucket()
   const { error } = await bucket().upload(path, bytes, { contentType, upsert: true, cacheControl: '0' })
-  if (error) throw new DeviceStoreError('그림을 저장하지 못했어요.')
+  if (error) throw new DeviceStoreError('화면 미리보기를 저장하지 못했어요.')
 }
 /** 없는 파일이면 null — readJson 처럼 캐시 없는 직접 읽기 */
 export async function readBytes(path: string): Promise<Buffer | null> {
@@ -159,17 +159,17 @@ export async function readBytes(path: string): Promise<Buffer | null> {
     cache: 'no-store',
     signal: AbortSignal.timeout(10_000),
   }).catch(() => null)
-  if (!res) throw new DeviceStoreError('그림을 읽지 못했어요.')
+  if (!res) throw new DeviceStoreError('화면 미리보기를 읽지 못했어요.')
   if (!res.ok) {
     if (res.status === 404 || res.status === 400) return null
-    throw new DeviceStoreError('그림을 읽지 못했어요.')
+    throw new DeviceStoreError('화면 미리보기를 읽지 못했어요.')
   }
   return Buffer.from(await res.arrayBuffer())
 }
 /** 폴더 안 파일 이름 → 마지막으로 바뀐 때(ms) */
 export async function listFolderTimes(folder: string): Promise<Record<string, number>> {
   const { data, error } = await bucket().list(folder, { limit: 500 })
-  if (error) throw new DeviceStoreError('그림 목록을 읽지 못했어요.')
+  if (error) throw new DeviceStoreError('화면 미리보기 목록을 읽지 못했어요.')
   const out: Record<string, number> = {}
   for (const d of data ?? []) {
     if (!d.id) continue

@@ -32,7 +32,7 @@ async function client(): Promise<RealtimeClient> {
 function join(sb: RealtimeClient, topic: string, timeoutMs = 8000) {
   const ch = sb.channel(topic, { config: { broadcast: { self: false, ack: false } } })
   const ready = new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`실시간 채널에 못 붙었어요(${topic.slice(0, 12)})`)), timeoutMs)
+    const timer = setTimeout(() => reject(new Error(`실시간 채널에 연결하지 못했어요(${topic.slice(0, 12)})`)), timeoutMs)
     ch.subscribe((s, err) => {
       if (s === 'SUBSCRIBED') { clearTimeout(timer); resolve() }
       else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') { clearTimeout(timer); reject(new Error(`실시간 채널 ${s}${err ? `: ${err.message}` : ''}`)) }
@@ -111,7 +111,7 @@ async function probeSignage(sb: RealtimeClient, code: string, has: (mediaId: str
       }
       if (!m || m.type !== 'res' || m.id !== id) return
       if (m.code === 200 && m.body && typeof m.body === 'object') hello = m.body as SignageHello
-      else failed = `PC 답 ${m.code}`
+      else failed = `PC 응답 ${m.code}`
     })
     await ready
     const req = { type: 'req', id, path: '/api/hello' }
@@ -143,7 +143,7 @@ async function probeSignage(sb: RealtimeClient, code: string, has: (mediaId: str
     }
     void ch.unsubscribe()
     if (hello) return { ok: true, hello, via, ms: Date.now() - t0, thumbs }
-    return { ok: false, error: failed || 'PC 가 답하지 않아요', hello: null, via: null, ms: Date.now() - t0 }
+    return { ok: false, error: failed || 'PC 가 응답하지 않아요', hello: null, via: null, ms: Date.now() - t0 }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error), hello: null, via: null, ms: Date.now() - t0 }
   }

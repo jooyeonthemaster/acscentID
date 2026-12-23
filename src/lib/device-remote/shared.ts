@@ -20,7 +20,7 @@ export const remoteDeviceKnown = (device: string) => Boolean(REMOTE_DEVICES[devi
 export const BEAT_MS = 60_000
 
 export type PrinterState = 'ok' | 'offline' | 'missing' | 'error'
-export const PRINTER_LABEL: Record<PrinterState, string> = { ok: '연결됨', offline: '꺼짐 · 연결 끊김', missing: '못 찾음', error: '오류' }
+export const PRINTER_LABEL: Record<PrinterState, string> = { ok: '연결됨', offline: '연결 끊김', missing: '못 찾음', error: '오류' }
 export interface DeviceCamera { reachable: boolean; connected: boolean; model?: string | null; error?: string | null }
 export interface DeviceNoticeState { active: boolean; kind: string; title: string; resumeAt: number | null }
 
@@ -69,7 +69,7 @@ export type DeviceEventKind = 'print-fail' | 'api-fail' | 'error' | 'camera' | '
 export interface DeviceEvent { at: number; kind: DeviceEventKind; program: string | null; detail: string }
 export const EVENT_KINDS: readonly DeviceEventKind[] = ['print-fail', 'api-fail', 'error', 'camera', 'boot', 'remote', 'network', 'off']
 export const EVENT_LABEL: Record<DeviceEventKind, string> = {
-  'print-fail': '인쇄 실패', 'api-fail': '서버 · AI 실패', error: '화면 오류', camera: '카메라', boot: '켜짐 · 다시 불러옴', remote: '원격 명령', network: '인터넷 끊김', off: '앱 꺼져 있었음',
+  'print-fail': '인쇄 실패', 'api-fail': '서버 · AI 실패', error: '화면 오류', camera: '카메라', boot: '실행 · 새로고침', remote: '원격 명령', network: '인터넷 끊김', off: '앱 꺼져 있었음',
 }
 
 export interface NoticeCommand { active: boolean; kind: string; title: string; message: string; resumeAt: number | null; autoResume: boolean }

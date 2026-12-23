@@ -37,11 +37,11 @@ export const targetDef = (id: string) => MONITOR_TARGETS.find((t) => t.id === id
 
 /** ok 정상 · warn 살펴볼 것(알림 없음) · bad 문제 · off 영업 시간 밖이라 꺼져 있음 · unknown 아직 모름 · paused 감시 끔 · quit 관리자가 스스로 앱을 끔(문제 아님) */
 export type Health = 'ok' | 'warn' | 'bad' | 'off' | 'unknown' | 'paused' | 'quit'
-export const HEALTH_LABEL: Record<Health, string> = { ok: '정상', warn: '확인 필요', bad: '문제', off: '영업 시간 밖', unknown: '신호 기다림', paused: '감시 끔', quit: '앱 종료됨' }
+export const HEALTH_LABEL: Record<Health, string> = { ok: '정상', warn: '확인 필요', bad: '장애', off: '영업 시간 밖', unknown: '응답 대기 중', paused: '감시 꺼짐', quit: '앱 종료됨' }
 
 /** ERP(노션)가 받는 종류 — screen 은 화면 · 송출(ERP 2026-12-23 더함) */
 export type MonitorKind = 'offline' | 'camera' | 'printer' | 'print-fail' | 'api-fail' | 'screen' | 'test'
-export const KIND_LABEL: Record<MonitorKind, string> = { offline: '꺼짐', camera: '카메라', printer: '프린터', 'print-fail': '인쇄 실패', 'api-fail': '결과 만들기 실패', screen: '화면 · 송출', test: '시험' }
+export const KIND_LABEL: Record<MonitorKind, string> = { offline: '꺼짐', camera: '카메라', printer: '프린터', 'print-fail': '인쇄 실패', 'api-fail': '결과물 생성 실패', screen: '화면 · 재생', test: '시험' }
 
 export interface MonitorProblem {
   /** 기기 안에서 같은 문제를 가리키는 이름(camera · screen-A …) */
@@ -137,7 +137,7 @@ export const problemAckKey = (target: string, p: Pick<MonitorProblem, 'key' | 's
 export interface DeviceAct { at: number; src: string; kind: string; ok: boolean; detail: string; program?: string; ms?: number }
 
 export const ACT_KIND_LABEL: Record<string, string> = {
-  api: '서버 요청', shot: '촬영', print: '인화', start: '체험 시작', end: '체험 끝', step: '화면', remote: '원격 명령', state: '상태',
+  api: '서버 요청', shot: '촬영', print: '인화', start: '체험 시작', end: '체험 종료', step: '화면', remote: '원격 명령', state: '상태',
 }
 
 /** 기록할 만하지 않은 반복 요청(몇 초마다 묻는 것 · 기기 신호 · 관리 채널) */
@@ -149,16 +149,16 @@ export function isNoisyApi(method: string, path: string): boolean {
 
 /** 서버 요청 경로 → 사람이 읽는 이름(모르는 경로는 경로 그대로) */
 const API_LABELS: [string, string][] = [
-  ['/api/photobooth/program', 'AI 그림 만들기'], ['/api/photobooth/jimff/note', '합성 실패 알림'], ['/api/photobooth/jimff', 'AI 합성'],
-  ['/api/photobooth/idol/ticket', '생성 표 받기'], ['/api/photobooth/demo/ticket', '생성 표 받기'], ['/api/photobooth/idol', 'AI 사진'],
+  ['/api/photobooth/program', 'AI 그림 생성'], ['/api/photobooth/jimff/note', '합성 실패 알림'], ['/api/photobooth/jimff', 'AI 합성'],
+  ['/api/photobooth/idol/ticket', '생성 티켓 받기'], ['/api/photobooth/demo/ticket', '생성 티켓 받기'], ['/api/photobooth/idol', 'AI 사진'],
   ['/api/photobooth/result', '결과 저장(QR)'], ['/api/photobooth/shot', '촬영 기록'], ['/api/photobooth/album', '사진 받기'],
   ['/api/photobooth/session', '손님 시작'], ['/api/photobooth/pass', '이용권 확인'], ['/api/photobooth/portrait', 'AI 초상'],
   ['/api/photobooth/reading', '풀이 글'], ['/api/photobooth/card', '카드'], ['/api/photobooth/media', '사진 올리기'],
   ['/api/photobooth/timecapsule', '시대여행'], ['/api/photobooth/tone', '퍼스널 컬러'],
   ['/api/funground/avatar', '아바타'], ['/api/funground/color-portrait', 'COLOR 화보'], ['/api/funground/career-look', '직업 사진'],
   ['/api/funground/fortune-look', '운세 사진'], ['/api/funground/fortune', '운세 글'], ['/api/funground/news-photo', '뉴스 사진'], ['/api/funground/news', '뉴스 기사'],
-  ['/api/kiosk/share', 'QR 만들기'], ['/api/kiosk/experience/career', '진로 풀이'], ['/api/kiosk/analyze/color', '컬러 진단'], ['/api/kiosk/analyze', '분석'],
-  ['/api/screen-backgrounds/unlock', '관리자 열기'], ['/api/screen-backgrounds/device-pin', '관리자 비밀번호'], ['/api/screen-backgrounds', '화면 설정'],
+  ['/api/kiosk/share', 'QR 생성'], ['/api/kiosk/experience/career', '진로 풀이'], ['/api/kiosk/analyze/color', '컬러 진단'], ['/api/kiosk/analyze', '분석'],
+  ['/api/screen-backgrounds/unlock', '관리자 창 열기'], ['/api/screen-backgrounds/device-pin', '관리자 비밀번호'], ['/api/screen-backgrounds', '화면 설정'],
   ['/api/booth/screen-rec', '화면 녹화'],
 ]
 export function apiLabel(path: string): string {
@@ -166,8 +166,8 @@ export function apiLabel(path: string): string {
 }
 
 /** JIMFFLEX 무대 단계 · 터치 화면 이름 */
-export const PHASE_LABEL: Record<string, string> = { idle: '손님 기다림', shoot: '촬영 중', review: '찍은 사진 확인', making: 'AI 합성 중', result: '결과 보여 주는 중', leave: '앞 팀 내려가는 중', pick: '프로그램 고르는 중' }
-export const TOUCH_VIEW: Record<string, string> = { home: '첫 화면', 'wait-stage': '무대 TV 기다림', wait: '앞 팀 촬영 중', ready: '다음 팀 접수됨' }
+export const PHASE_LABEL: Record<string, string> = { idle: '대기 중', shoot: '촬영 중', review: '찍은 사진 확인 중', making: 'AI 합성 중', result: '결과 표시 중', leave: '앞 팀 퇴장 중', pick: '프로그램 선택 중' }
+export const TOUCH_VIEW: Record<string, string> = { home: '시작 화면', 'wait-stage': '무대 TV 대기', wait: '앞 팀 촬영 중', ready: '다음 팀 접수됨' }
 
 type ActStatus = { phase?: string; program?: string | null; todayShots?: number; camera?: string; operator?: boolean; view?: string; linked?: boolean; items?: number; waiting?: number }
 /**
@@ -180,16 +180,16 @@ export function statusActs(role: string, prev: ActStatus | null, next: ActStatus
   const add = (ok: boolean, detail: string, kind = 'step') => out.push({ kind, ok, detail, ...(next.program ? { program: next.program } : {}) })
   if (role === 'stage') {
     if (next.phase && next.phase !== prev.phase) add(true, PHASE_LABEL[next.phase] ?? next.phase)
-    if ((next.todayShots ?? 0) > (prev.todayShots ?? 0)) add(true, `팀 촬영 끝 · 오늘 ${next.todayShots}팀`, 'shot')
+    if ((next.todayShots ?? 0) > (prev.todayShots ?? 0)) add(true, `팀 촬영 완료 · 오늘 ${next.todayShots}팀`, 'shot')
     if (next.camera !== prev.camera && next.camera) add(next.camera === 'ready', next.camera === 'ready' ? '카메라 연결됨' : next.camera === 'error' ? '카메라 오류' : '카메라 켜는 중', 'state')
     if (Boolean(next.operator) !== Boolean(prev.operator)) add(true, next.operator ? '운영자 화면 열림' : '운영자 화면 닫힘', 'state')
   }
   if (role === 'touch' && next.view && next.view !== prev.view) add(true, TOUCH_VIEW[next.view] ?? next.view)
   if (role === 'desk') {
     if ((next.items ?? 0) > (prev.items ?? 0)) add(true, `결과 도착 · 오늘 ${next.items}장`)
-    if ((next.waiting ?? 0) !== (prev.waiting ?? 0)) add(true, `인화 기다림 ${prev.waiting ?? 0} → ${next.waiting ?? 0}장`)
+    if ((next.waiting ?? 0) !== (prev.waiting ?? 0)) add(true, `인화 대기 ${prev.waiting ?? 0} → ${next.waiting ?? 0}장`)
   }
-  if (role !== 'stage' && next.linked !== undefined && prev.linked !== undefined && next.linked !== prev.linked) add(next.linked, next.linked ? (role === 'touch' ? '무대와 이어짐' : '부스와 이어짐') : (role === 'touch' ? '무대와 끊김' : '부스와 끊김'), 'state')
+  if (role !== 'stage' && next.linked !== undefined && prev.linked !== undefined && next.linked !== prev.linked) add(next.linked, next.linked ? (role === 'touch' ? '무대 TV 연결됨' : '부스 연결됨') : (role === 'touch' ? '무대 TV 연결 끊김' : '부스 연결 끊김'), 'state')
   return out
 }
 
