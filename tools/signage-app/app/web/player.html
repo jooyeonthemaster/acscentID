@@ -62,12 +62,12 @@
 <div id="stage"></div>
 <div id="black"></div>
 <div id="rot">
-<div id="idle" class="card"><div class="big"></div><div class="txt"><b>띄울 사진 · 영상이 없습니다</b><span>휴대폰을 같은 와이파이에 연결하고 아래 주소를 여세요</span><span class="url"></span><small></small></div><div class="qr"><img alt=""></div></div>
+<div id="idle" class="card"><div class="big"></div><div class="txt"><b>재생할 사진 · 영상이 없어요</b><span>휴대폰을 같은 와이파이에 연결하고 아래 주소를 열어 주세요</span><span class="url"></span><small></small></div><div class="qr"><img alt=""></div></div>
 <div id="corner"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="28"/><circle class="fg" cx="32" cy="32" r="28"/></svg></div>
-<div id="pad"><div class="box"><div class="hd"><h3>관리자</h3><button class="x" data-k="close">닫기 ✕</button></div><p>번호를 넣어 주세요 · 이 모니터에 관리자 창이 열립니다</p>
+<div id="pad"><div class="box"><div class="hd"><h3>관리자</h3><button class="x" data-k="close">닫기 ✕</button></div><p>접속 비밀번호를 넣어 주세요. 이 모니터에 관리자 창이 열려요.</p>
   <div class="dots"></div><div class="err"></div>
   <div class="keys"></div></div></div>
-<div id="ident" class="card"><div class="big"></div><div class="txt"><b></b><span>제어 주소</span><span class="url"></span><small></small></div><div class="qr"><img alt=""></div></div>
+<div id="ident" class="card"><div class="big"></div><div class="txt"><b></b><span>휴대폰 접속 주소</span><span class="url"></span><small></small></div><div class="qr"><img alt=""></div></div>
 </div>
 <script>
 'use strict'
@@ -175,7 +175,7 @@ function idle() {
 }
 function fillCard(el) {
   el.querySelector('.big').textContent = SCREEN
-  el.querySelector('.url').textContent = info.urls[0] || '와이파이 · 랜선 연결이 없습니다'
+  el.querySelector('.url').textContent = info.urls[0] || '와이파이 · 랜선 연결이 없어요'
   el.querySelector('small').textContent = info.urls.length > 1 ? '다른 주소: ' + info.urls.slice(1).join(' · ') : ''
   const img = el.querySelector('.qr img')
   const want = '/qr.svg?t=' + encodeURIComponent(info.urls[0] || '')
@@ -376,7 +376,7 @@ const pad = $('#pad')
 let pin = ''
 let padTimer = null
 pad.querySelector('.keys').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok']
-  .map((k) => `<button data-k="${k}" class="${k === 'del' ? 'sm' : k === 'ok' ? 'ok sm' : ''}">${k === 'del' ? '지움' : k === 'ok' ? '확인' : k}</button>`).join('')
+  .map((k) => `<button data-k="${k}" class="${k === 'del' ? 'sm' : k === 'ok' ? 'ok sm' : ''}">${k === 'del' ? '지우기' : k === 'ok' ? '확인' : k}</button>`).join('')
 function drawPin() {
   const n = Math.max(4, pin.length)
   pad.querySelector('.dots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < pin.length ? 'f' : ''}"></i>`).join('')
@@ -397,7 +397,7 @@ async function submitPin() {
   if (r && r.ok) return closePad()
   pin = ''
   drawPin()
-  pad.querySelector('.err').textContent = (r && j.error) || '앱과 연결이 안 됩니다'
+  pad.querySelector('.err').textContent = (r && j.error) || '앱과 연결이 끊겼어요. 잠시 뒤 다시 해 주세요.'
   const box = pad.querySelector('.box')
   box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake')
 }

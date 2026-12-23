@@ -106,7 +106,7 @@ function apply(update, appDir) {
       windowsHide: true,
       timeout: 20000,
     })
-    if (r.status !== 0) throw new Error(`새 ${name} 문법 오류: ${String(r.stderr || r.error || '').slice(0, 200)}`)
+    if (r.status !== 0) throw new Error(`새 버전 ${name} 문법 오류: ${String(r.stderr || r.error || '').slice(0, 200)}`)
   }
   JSON.parse(update.files['package.json'].toString('utf8'))
 

@@ -103,7 +103,7 @@ function startRemote({ srv, conf, makeBridge, netFetch, version = '' }) {
   // 원격에서 올린 조각들을 받아 하나로 — 다 받으면 보관함에, 저장소에서는 지운다
   async function importParts(body, rm, progress) {
     const parts = [].concat(body.parts || []).map(String)
-    if (!parts.length || parts.some((p) => !p.startsWith(`in/${rm}/`))) throw Object.assign(new Error('조각 경로가 맞지 않습니다'), { code: 400 })
+    if (!parts.length || parts.some((p) => !p.startsWith(`in/${rm}/`))) throw Object.assign(new Error('조각 경로가 맞지 않아요'), { code: 400 })
     const tmp = srv.tmpPath()
     const out = fs.createWriteStream(tmp)
     try {
@@ -153,7 +153,7 @@ function startRemote({ srv, conf, makeBridge, netFetch, version = '' }) {
     const on = srv.st.remoteOn && !stopped
     const connected = on && (wsUp || (httpOn && httpOk))
     const via = wsUp ? 'ws' : connected ? 'http' : ''
-    const error = !on || connected ? '' : httpOn && httpErr ? '인터넷 연결을 다시 잡는 중 — 실시간 · 우회 연결 둘 다 안 됨' : '인터넷 연결을 다시 잡는 중'
+    const error = !on || connected ? '' : httpOn && httpErr ? '인터넷 다시 연결 중 · 실시간 · 우회 연결 모두 실패' : '인터넷 다시 연결 중'
     const s = JSON.stringify([connected, via, error, remotes()])
     if (s === lastShown) return
     lastShown = s

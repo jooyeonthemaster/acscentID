@@ -348,7 +348,7 @@ function installUpdate(info, reason) {
   if (installing) return installing
   installing = (async () => {
     try {
-      if (!app.isPackaged && process.env.SIGNAGE_ALLOW_UPDATE !== '1') throw new Error('개발 실행에서는 설치하지 않아요')
+      if (!app.isPackaged && process.env.SIGNAGE_ALLOW_UPDATE !== '1') throw new Error('개발 버전에서는 설치하지 않아요')
       setUpd({ state: 'downloading', error: '' })
       const u = await updater.download(info, { updateUrl: UPDATE_URL })
       setUpd({ state: 'installing' })
@@ -485,15 +485,15 @@ function buildTray() {
   const menu = () =>
     Menu.buildFromTemplate([
       { label: `ACSCENT 사이니지 ${VERSION}`, enabled: false },
-      { label: `휴대폰으로: ${srv.info().urls[0] || '(인터넷 · 와이파이 연결 없음)'}`, enabled: false },
+      { label: `휴대폰으로: ${srv.info().urls[0] || '와이파이 · 랜선 연결 없음'}`, enabled: false },
       { type: 'separator' },
       { label: '제어판 열기', click: openControl },
       { label: '화면 번호 보이기', click: () => srv.identify() },
       { label: '화면 다시 맞추기', click: () => placeWindows(true) },
       { label: '관리자 창 열기', click: () => openAdmin('cursor') },
       { type: 'separator' },
-      { label: '다시 시작', click: () => askThen('사이니지 앱을 다시 시작할까요?', '10초쯤 두 화면이 꺼졌다 켜집니다.', '다시 시작', restart) },
-      { label: '끄기', click: () => askQuit() },
+      { label: '앱 다시 시작', click: () => askThen('사이니지 앱을 다시 시작할까요?', '10초쯤 화면이 꺼졌다 켜져요.', '다시 시작', restart) },
+      { label: '앱 끄기', click: () => askQuit() },
     ])
   tray.setContextMenu(menu())
   tray.on('click', openControl)
@@ -530,7 +530,7 @@ async function askThen(message, detail, okLabel, fn) {
     asking = false
   }
 }
-const askQuit = () => askThen('사이니지 앱을 끌까요?', '두 모니터 화면이 꺼집니다. 다시 켜려면 바탕화면 「ACSCENT 사이니지」를 누르세요.', '끄기', () => app.exit(0))
+const askQuit = () => askThen('사이니지 앱을 끌까요?', '두 모니터 화면이 꺼져요. 다시 켜려면 바탕화면 「ACSCENT 사이니지」를 눌러 주세요.', '앱 끄기', () => app.exit(0))
 
 function restart() {
   try {
@@ -572,7 +572,7 @@ async function start() {
   try {
     await srv.listen()
   } catch (e) {
-    dialog.showErrorBox('ACSCENT 사이니지', `제어 서버를 열지 못했습니다(포트 ${PORT}).\n이미 켜져 있거나 다른 프로그램이 쓰고 있습니다.\n\n${e.message}`)
+    dialog.showErrorBox('ACSCENT 사이니지', `제어 서버를 열지 못했어요(포트 ${PORT}).\n앱이 이미 실행 중이거나 다른 프로그램이 이 포트를 쓰고 있어요.\n\n${e.message}`)
     app.exit(1)
     return
   }

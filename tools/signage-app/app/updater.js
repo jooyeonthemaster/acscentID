@@ -45,9 +45,9 @@ async function getVia(url, timeoutMs) {
   try {
     r = await fetchImpl(url, { headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache', 'User-Agent': 'acscent-signage-app' }, signal: AbortSignal.timeout(timeoutMs) })
   } catch (e) {
-    throw new Error(e && e.name === 'TimeoutError' ? '업데이트 서버가 답이 없습니다(인터넷 확인)' : '업데이트 서버에 닿지 못했습니다(인터넷 확인)')
+    throw new Error(e && e.name === 'TimeoutError' ? '업데이트 서버가 응답하지 않아요' : '업데이트 서버에 연결하지 못했어요')
   }
-  if (r.status !== 200) throw new Error(r.status === 404 ? '업데이트 파일을 찾지 못했습니다(잠시 뒤 다시)' : `업데이트 서버가 지금 답을 못 합니다(${r.status})`)
+  if (r.status !== 200) throw new Error(r.status === 404 ? '업데이트 파일을 찾지 못했어요' : `업데이트 서버가 지금 응답하지 못해요(오류 ${r.status})`)
   return Buffer.from(await r.arrayBuffer())
 }
 
@@ -63,7 +63,7 @@ function get(url, timeoutMs, redirects = 3) {
       }
       if (res.statusCode !== 200) {
         res.resume()
-        reject(new Error(res.statusCode === 404 ? '업데이트 파일을 찾지 못했습니다(잠시 뒤 다시)' : `업데이트 서버가 지금 답을 못 합니다(${res.statusCode})`))
+        reject(new Error(res.statusCode === 404 ? '업데이트 파일을 찾지 못했어요' : `업데이트 서버가 지금 응답하지 못해요(오류 ${res.statusCode})`))
         return
       }
       const chunks = []
@@ -71,11 +71,11 @@ function get(url, timeoutMs, redirects = 3) {
       res.on('end', () => resolve(Buffer.concat(chunks)))
       res.on('error', reject)
     })
-    req.setTimeout(timeoutMs, () => req.destroy(new Error('업데이트 서버가 답이 없습니다(인터넷 확인)')))
+    req.setTimeout(timeoutMs, () => req.destroy(new Error('업데이트 서버가 응답하지 않아요')))
     req.on('error', (e) =>
       reject(
-        ['ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH'].includes(e.code) ? new Error('인터넷에 연결되어 있지 않습니다')
-        : ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EPIPE'].includes(e.code) ? new Error('업데이트 서버에 닿지 못했습니다(잠시 뒤 다시)')
+        ['ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH'].includes(e.code) ? new Error('인터넷에 연결되어 있지 않아요')
+        : ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EPIPE'].includes(e.code) ? new Error('업데이트 서버에 연결하지 못했어요')
         : e,
       ),
     )
@@ -88,14 +88,14 @@ async function latest({ updateUrl = DEFAULT_UPDATE_URL, timeoutMs = 8000 } = {})
   try {
     j = JSON.parse((await get(updateUrl + (updateUrl.includes('?') ? '&' : '?') + 't=' + Date.now(), timeoutMs)).toString('utf8'))
   } catch (e) {
-    if (e instanceof SyntaxError) throw new Error('업데이트 정보를 읽지 못했습니다(인터넷 로그인 화면에 걸렸을 수 있어요)')
+    if (e instanceof SyntaxError) throw new Error('업데이트 정보를 읽지 못했어요. 와이파이 로그인 화면에 막혔을 수 있어요')
     throw e
   }
-  if (typeof j.payload !== 'string' || typeof j.signature !== 'string') throw new Error('업데이트 정보 형식이 다릅니다')
+  if (typeof j.payload !== 'string' || typeof j.signature !== 'string') throw new Error('업데이트 정보 형식이 달라요')
   const ok = crypto.verify(null, Buffer.from(j.payload, 'utf8'), crypto.createPublicKey(PUBLIC_KEY), Buffer.from(j.signature, 'base64'))
-  if (!ok) throw new Error('업데이트 서명이 맞지 않아 받지 않습니다')
+  if (!ok) throw new Error('업데이트 서명이 맞지 않아 설치하지 않았어요')
   const info = JSON.parse(j.payload)
-  if (info.app !== APP_ID) throw new Error('다른 앱의 업데이트입니다')
+  if (info.app !== APP_ID) throw new Error('다른 앱의 업데이트예요')
   return info
 }
 
@@ -103,21 +103,21 @@ async function latest({ updateUrl = DEFAULT_UPDATE_URL, timeoutMs = 8000 } = {})
 async function download(info, { updateUrl = DEFAULT_UPDATE_URL, timeoutMs = 60000 } = {}) {
   const buf = await get(new URL(info.bundle, updateUrl).toString(), timeoutMs)
   const sha = crypto.createHash('sha256').update(buf).digest('hex')
-  if (sha !== info.sha256) throw new Error('받은 파일이 깨졌습니다(다시 해 보세요)')
+  if (sha !== info.sha256) throw new Error('받은 업데이트 파일이 손상됐어요')
   let bundle
   try {
     bundle = JSON.parse(buf.toString('utf8'))
   } catch {
-    throw new Error('받은 파일을 읽지 못했습니다(다시 해 보세요)')
+    throw new Error('받은 업데이트 파일을 읽지 못했어요')
   }
-  if (bundle.app !== APP_ID || bundle.version !== info.version || !bundle.files || typeof bundle.files !== 'object') throw new Error('묶음 내용이 다릅니다')
+  if (bundle.app !== APP_ID || bundle.version !== info.version || !bundle.files || typeof bundle.files !== 'object') throw new Error('업데이트 파일 내용이 달라요')
   const files = {}
   for (const [name, b64] of Object.entries(bundle.files)) {
-    if (!SAFE_NAME.test(name)) throw new Error(`이상한 파일 이름: ${name}`)
+    if (!SAFE_NAME.test(name)) throw new Error(`업데이트 파일에 잘못된 파일 이름이 있어요(${name})`)
     files[name] = Buffer.from(b64, 'base64')
   }
-  for (const must of ['main.js', 'package.json', 'web/player.html', 'web/control.html']) if (!files[must]) throw new Error(`묶음에 ${must} 이 없습니다`)
-  if (JSON.parse(files['package.json'].toString('utf8')).version !== info.version) throw new Error('묶음 버전이 다릅니다')
+  for (const must of ['main.js', 'package.json', 'web/player.html', 'web/control.html']) if (!files[must]) throw new Error(`업데이트 파일에 ${must} 이 빠져 있어요`)
+  if (JSON.parse(files['package.json'].toString('utf8')).version !== info.version) throw new Error('업데이트 파일 버전이 달라요')
   return { version: info.version, files }
 }
 

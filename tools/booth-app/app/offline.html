@@ -105,7 +105,7 @@
   <body>
     <div class="spin"></div>
     <h1>화면을 준비하고 있어요</h1>
-    <p>인터넷 연결을 확인하고 있어요. 연결되면 저절로 시작합니다.</p>
+    <p>인터넷 연결을 확인하고 있어요. 연결되면 저절로 시작해요.</p>
     <button type="button" class="pill" id="retry">지금 다시 시도</button>
     <small id="detail"></small>
     <button type="button" id="admin" tabindex="-1" aria-label="관리자"></button>
@@ -131,7 +131,7 @@
           </div>
           <div class="note"><span><b>인터넷이 끊겨 있어요</b>흐린 칸은 인터넷이 연결되면 쓸 수 있어요.</span><button type="button" class="btn" id="again">다시 연결</button></div>
           <div class="grid">
-            <section class="now"><em id="now-k"></em><div>연결 안 됨</div><b>인터넷 연결을 확인해 주세요</b><p id="now-d"></p></section>
+            <section class="now"><em id="now-k"></em><div>연결 끊김</div><b>인터넷 연결을 확인해 주세요</b><p id="now-d"></p></section>
             <section class="tiles" id="tiles"></section>
           </div>
         </div>
@@ -139,7 +139,7 @@
       <div id="quit" hidden>
         <div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="quit-t">
           <h2 id="quit-t">앱을 종료할까요?</h2>
-          <p>종료하면 손님이 이용할 수 없어요. 다시 켜려면 바탕화면의 바로가기를 눌러 주세요.</p>
+          <p>종료하면 손님이 이용할 수 없어요. 다시 시작하려면 바탕화면의 바로가기를 눌러 주세요.</p>
           <div class="acts">
             <button type="button" id="no">취소</button>
             <button type="button" id="yes" class="danger">앱 종료</button>
@@ -264,7 +264,7 @@
         tile.append(Object.assign(document.createElement('b'), { textContent: name }), Object.assign(document.createElement('span'), { textContent: '인터넷이 연결되면 쓸 수 있어요' }))
         $('tiles').append(tile)
       }
-      shell?.info?.().then((info) => { $('ver').textContent = info?.version ? `앱 ${info.version}` : '' }).catch(() => {})
+      shell?.info?.().then((info) => { $('ver').textContent = info?.version ? `앱 버전 ${info.version}` : '' }).catch(() => {})
       async function openAdmin() {
         clearTimeout(hold)
         touch()
@@ -294,7 +294,7 @@
         b.textContent = '확인하는 중…'
         const r = await shell.offlineRetry().catch(() => null)
         if (r?.ok) { close(); void shell.offlineRetry(); return }
-        b.textContent = '아직 안 돼요'
+        b.textContent = '연결 실패'
         setTimeout(() => { b.disabled = false; b.textContent = '다시 연결' }, 2000)
       }
       $('yes').onclick = () => { $('yes').disabled = true; $('yes').textContent = '종료하는 중…'; shell.quit() }

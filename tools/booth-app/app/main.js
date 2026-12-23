@@ -556,7 +556,7 @@ function printerStatus() {
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { windowsHide: true, timeout: 20000 }, (error, stdout) => {
       const out = String(stdout || '').trim().split(/\r?\n/).pop() || ''
       let value
-      if (error && !out) value = { state: 'error', name: want || null, detail: `상태를 읽지 못함: ${error.message}`.slice(0, 120) }
+      if (error && !out) value = { state: 'error', name: want || null, detail: `상태 확인 실패: ${error.message}`.slice(0, 120) }
       else if (out === 'missing') value = { state: 'missing', name: want || null, detail: want ? `윈도우에 「${want}」 프린터가 없음` : '윈도우 기본 프린터가 없음' }
       else {
         const [name, workOffline, status, extended, detected] = out.split('|')
@@ -753,7 +753,7 @@ ipcMain.handle('booth:reload', () => {
  * 새 앱이 있으면 설치 · 다시 켜기(화면도 새로 받는다), 없으면 화면만 새로. 인쇄 중이면 마저 뽑고 한다(최대 20초).
  */
 ipcMain.handle('booth:update', async () => {
-  if (updating || quitting) return { ok: false, error: '이미 업데이트하는 중' }
+  if (updating || quitting) return { ok: false, error: '이미 업데이트하는 중이에요' }
   updating = true
   try {
     // 받아 둔 새 버전이 있어도 그 사이 더 새것이 나왔는지 본다 — 못 물어보면 받아 둔 것으로
@@ -775,7 +775,7 @@ ipcMain.handle('booth:update', async () => {
     return { ok: true }
   } catch (e) {
     log('관리자 업데이트 실패:', e.message)
-    return { ok: false, error: '새 버전을 받지 못했어요(인터넷 확인)' }
+    return { ok: false, error: '새 버전을 받지 못했어요. 인터넷 연결을 확인해 주세요' }
   } finally {
     updating = false
   }
@@ -1072,7 +1072,7 @@ async function writeUsb(devPath, bytes) {
   fs.unlink(file, () => {})
   if (/^sent\|/m.test(out)) return
   const fail = out.match(/^fail\|(\d+)\|(.*)$/m)
-  const e = new Error(fail ? fail[2].trim() : (err || (error && error.message) || 'USB 대답 없음').trim().slice(0, 300))
+  const e = new Error(fail ? fail[2].trim() : (err || (error && error.message) || 'USB 응답 없음').trim().slice(0, 300))
   if (fail) e.written = Number(fail[1])
   throw e
 }
@@ -1140,8 +1140,8 @@ function sendSerial(segs) {
 let printQueue = Promise.resolve()
 ipcMain.handle('kiosk:print', (_e, data) => {
   const b64 = String((data && data.receiptImageBase64) || '').replace(/^data:image\/\w+;base64,/, '')
-  if (!receipt) return { success: false, error: '영수증 프린터가 없습니다' }
-  if (!b64) return { success: false, error: '영수증 그림이 없습니다' }
+  if (!receipt) return { success: false, error: '영수증 프린터가 없어요' }
+  if (!b64) return { success: false, error: '영수증 그림이 없어요' }
   const ticket = data && /^\d{4,}$/.test(String(data.ticket || '')) ? String(data.ticket) : nextTicket()
   // 시리얼은 한 장에 10초 넘게 걸릴 수 있다 — 화면은 PRINT_ANSWER_MS 뒤 먼저 넘기고 인쇄는 뒤에서 마저 한다(결과는 booth.log)
   const PRINT_ANSWER_MS = 7000
