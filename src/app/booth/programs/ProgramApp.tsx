@@ -22,7 +22,7 @@ import { logProgramShot, markProgramShot } from './save'
 import type { FlowCtx } from './flow'
 import { PhotoFlow } from './PhotoFlow'
 import { FgVideo, useFgVideoOn } from '@/components/funground/FgVideo'
-import { FG_COMMON_SAY, fgSfx, preloadFgVoice, resetFgCustomer, setFgVoiceProgram, useFgActive, useFgTapSound } from '@/components/funground/fg-sound'
+import { FG_COMMON_SAY, fgSfx, preloadFgVoice, resetFgCustomer, setFgVoiceProgram, useFgActive, useFgBgmLevel, useFgTapSound } from '@/components/funground/fg-sound'
 import CHEESE_VOICE from '@/components/funground/fg-voice-cheese.json'
 import { fgReturnToStart, useFgScale } from '@/components/funground/FgStage'
 import { FG_IDLE_CAPTURE_MS, FG_IDLE_RESULT_MS, FG_IDLE_SILENT_MS, FgIdleDialog } from '@/components/funground/FgDialogs'
@@ -227,6 +227,7 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
     return () => setFgVoiceProgram(null)
   }, [cheeseFg])
   useFgTapSound(cheeseFg)
+  useFgBgmLevel(cheeseFg)
   useEffect(() => { if (cheeseFg && screen === 'start') resetFgCustomer() }, [cheeseFg, screen])
   const cheeseDone = cheeseFg && flowView.step === 'frame' && Boolean(scene) && arrived === scene
   useEffect(() => { if (cheeseDone) fgSfx('done') }, [cheeseDone])

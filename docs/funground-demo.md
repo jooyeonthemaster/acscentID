@@ -231,6 +231,7 @@ QR 받기 업로드는 우리 서버 저장소라 AI 비용이 없다. COLOR! ·
 - 효과음(파일 없음, Web Audio): 단추 「뽁」(화면 안 모든 단추) · 셋둘하나 「똑」 · 찰칵 · 결과 장면 도착 종소리.
 - 끄기: 주소 `&sound=0`(목소리 · 효과음) · `&bgm=0`(음악). 소리 크기는 별내 앱의 기기 설정이 모두에 곱한다.
 - 시작 화면(로비) 음악(2026-12-23 사용자 지시): `public/assets/funground-video/lobby/bgm.m4a`(밝은 라이트 팝, 76.8초 반복 · 원본 sound/bgm/lobby.mp3). 시작 화면에서 늘 돌고, 체험을 열면 1.5초에 걸쳐 꺼진 뒤 그 체험 음악이 이어받는다. 관리자 창 「이 기기 설정 → 시작 화면 음악」 · 원격 관리 「촬영 · 인쇄 자동」 칸에서 켜고 끈다(`lobbyBgm`, 기본 켬, `src/lib/funground/device-settings-core.ts`). 보통 브라우저(데모)는 화면을 한 번 눌러야 소리가 난다(자동재생 막힘) — 별내 앱은 켜자마자.
+- 음악 · 목소리 크기(2026-12-23 사용자 지시 「시스템 설정에서 배경음악 · 목소리 음량」): 관리자 창 「이 기기 설정 → 배경음악 크기(끔 · 25~200%) · 목소리 크기(끔 · 25~100%)」, 원격 관리 같은 칸에도. `bgmLevel` · `voiceLevel`(기본 1). 음악은 `useFgBgmLevel` → `setStageBgmLevel`(시작 화면 · FgVideo · CHEESE ProgramApp 각자), 목소리는 fg-sound playVoice 의 volume(끔이면 틀지 않음). 기기 「소리 크기」가 그 위에 또 곱한다. 목소리 크기를 고르면 서하 「이 사진으로 할까요?」로 한마디 들려준다.
 
 ## 별내 전용 앱 (2026-12-18, 사용자 지시 「관리자 기능은 그대로, 별내 프로그램만 · cmd 하나로 설치 · 원격 업데이트」)
 - 윈도우 앱은 포토부스 · 키오스크와 **같은 앱 코드 · 같은 자동 업데이트**(tools/booth-app, latest.json 서명). 다른 것은 설치 위치 `C:\ACSCENT-Funground` · 실행 파일 `ACSCENT-Funground.exe` · config `appUrl` = `https://www.acscent.co.kr/booth-demo/funground/start?plan=a&demo=1&device=1` · 캐논 연결 켬뿐.

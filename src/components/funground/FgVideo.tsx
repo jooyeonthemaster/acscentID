@@ -12,7 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { VideoStage, preloadVideoPlan, useLab, type Move, type VideoPlan } from '@/app/booth/programs/video-stage'
 import './fg-video.css'
 import '@/lib/funground/device-frame-audio'
-import { FG_COMMON_SAY, fgSfx, preloadFgVoice, setFgVoiceProgram, useFgActive, useFgTapSound, useFgVoice } from './fg-sound'
+import { FG_COMMON_SAY, fgSfx, preloadFgVoice, setFgVoiceProgram, useFgActive, useFgBgmLevel, useFgTapSound, useFgVoice } from './fg-sound'
 
 export type FgVideoProgram = 'color' | 'next' | 'fortune' | 'news' | 'dream'
 
@@ -286,6 +286,7 @@ export function FgVideo({ program, step, mode, top, match }: {
   const sayKey = soundOn && here ? (guide.stepLines?.[step] ? `step-${step}` : guide.lines[scene] ? scene : null) : null
   useFgVoice(program, sayKey, active, scene === plan.start)
   useFgTapSound(soundOn)
+  useFgBgmLevel(soundOn)
   // 결과 장면에 도착 — 종소리 한 번
   const doneKey = soundOn && here && /result$/.test(step) ? scene : null
   useEffect(() => { if (doneKey) fgSfx('done') }, [doneKey])

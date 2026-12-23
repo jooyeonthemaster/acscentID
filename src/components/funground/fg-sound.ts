@@ -9,7 +9,8 @@
 // 소리 크기는 기기 설정(device-audio — 시작 화면 앱 안에서만 건다)이 모든 소리에 곱한다. 끄기: 주소 &sound=0(셋 다) · &bgm=0(음악만).
 
 import { useEffect, useRef, useState } from 'react'
-import { duckStageBgm } from '@/app/booth/programs/stage-bgm'
+import { duckStageBgm, setStageBgmLevel } from '@/app/booth/programs/stage-bgm'
+import { readFgSettings, useFgSettings } from '@/lib/funground/device-settings'
 
 /** 손님이 있다고 보는 시간 — 마지막 터치 · 단계 바뀜 뒤 */
 export const FG_ACTIVE_MS = 120_000
@@ -86,6 +87,9 @@ const stopVoice = stopFgVoice
 function playVoice(program: string, key: string) {
   const id = `${program}/${key}`
   stopVoice()
+  // 관리자 창 「목소리 크기」(이 기기 설정 — 기기 「소리 크기」가 그 위에 또 곱한다). 끔이면 틀지 않는다(음악도 작아지지 않게)
+  const level = readFgSettings().voiceLevel
+  if (level <= 0) return
   const a = (voice ??= new Audio())
   a.preload = 'auto'
   a.src = `/assets/funground-video/${program}/voice/${key}.m4a`
@@ -98,8 +102,15 @@ function playVoice(program: string, key: string) {
   }
   a.onended = done
   a.onerror = done
+  a.volume = level
   duckStageBgm('fg-voice', true)
   a.play().catch(done)
+}
+
+/** 관리자 창 「배경음악 크기」를 이 화면의 배경음악에(시작 화면 · 6종 화면 각각 — iframe 마다 음악이 따로 돈다) */
+export function useFgBgmLevel(on: boolean) {
+  const { bgmLevel } = useFgSettings()
+  useEffect(() => { if (on) setStageBgmLevel(bgmLevel) }, [on, bgmLevel])
 }
 
 /** 이 화면의 길잡이를 알린다(FgVideo — 소리를 켠 프로그램만) */

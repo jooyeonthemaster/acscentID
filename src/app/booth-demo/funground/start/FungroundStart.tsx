@@ -17,6 +17,7 @@ import { countFgStat } from '@/lib/funground/stats'
 import { startFgBeat, watchFgFrame } from '@/lib/funground/device-beat'
 import { useFgSettings } from '@/lib/funground/device-settings'
 import { useStageBgm } from '@/app/booth/programs/stage-bgm'
+import { useFgBgmLevel } from '@/components/funground/fg-sound'
 import { FgDeviceAdmin } from './FgDeviceAdmin'
 import './start.css'
 
@@ -65,6 +66,7 @@ export function FungroundStart() {
   const scale = useFgScale()
   const { lobbyBgm } = useFgSettings()
   useStageBgm(state && lobbyBgm && !opened ? LOBBY_BGM : null, false)
+  useFgBgmLevel(true)
 
   const close = useCallback(() => setOpened(null), [])
   // 띄운 화면에도 제 DEMO 워터마크가 있다 — 이 화면 것은 그동안 숨겨 두 겹으로 깔리지 않게(start.css body.fgs-open)

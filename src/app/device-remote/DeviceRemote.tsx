@@ -14,7 +14,7 @@ import { compareVersion } from '@/lib/device-update'
 import {
   ago, BEAT_MS, EVENT_LABEL, PRINTER_LABEL, type AlertSettings, type DeviceControl, type DeviceEvent, type StoredStatus,
 } from '@/lib/device-remote/shared'
-import { FG_AUTO_PRINT_CHOICES, FG_DEFAULT_SETTINGS, FG_HOME_AFTER_PRINT_S, FG_SHOT_COUNT_S, type FgDeviceSettings } from '@/lib/funground/device-settings-core'
+import { FG_AUTO_PRINT_CHOICES, FG_BGM_LEVELS, FG_DEFAULT_SETTINGS, FG_HOME_AFTER_PRINT_S, FG_SHOT_COUNT_S, FG_VOICE_LEVELS, type FgDeviceSettings } from '@/lib/funground/device-settings-core'
 import './device-remote.css'
 
 interface RemoteData {
@@ -269,6 +269,18 @@ function Controls({ data, send }: { data: RemoteData; send: (b: Record<string, u
         <div className="drm-auto-row">
           <span>시작 화면 음악<small>체험 고르는 화면의 배경음악</small></span>
           <OnOff on={auto.lobbyBgm !== false} disabled={busy !== ''} onChange={(lobbyBgm) => setAuto({ lobbyBgm })} />
+        </div>
+        <div className="drm-auto-row"><span>배경음악 크기<small>시작 화면 · 6종 체험</small></span></div>
+        <div className="drm-chips drm-auto-sec" role="group" aria-label="배경음악 크기">
+          {FG_BGM_LEVELS.map((lv) => (
+            <button key={lv} type="button" className="drm-chip" aria-pressed={(auto.bgmLevel ?? 1) === lv} disabled={busy !== ''} onClick={() => setAuto({ bgmLevel: lv })}>{lv === 0 ? '끔' : `${Math.round(lv * 100)}%`}</button>
+          ))}
+        </div>
+        <div className="drm-auto-row"><span>목소리 크기<small>6종 길잡이 목소리</small></span></div>
+        <div className="drm-chips drm-auto-sec" role="group" aria-label="목소리 크기">
+          {FG_VOICE_LEVELS.map((lv) => (
+            <button key={lv} type="button" className="drm-chip" aria-pressed={(auto.voiceLevel ?? 1) === lv} disabled={busy !== ''} onClick={() => setAuto({ voiceLevel: lv })}>{lv === 0 ? '끔' : `${Math.round(lv * 100)}%`}</button>
+          ))}
         </div>
         {s && !s.settings && <p className="drm-note">기기 화면이 예전 판이라 지금 값을 모르고 기본값을 보여 드려요. 화면을 다시 불러오면 보여요.</p>}
       </div>

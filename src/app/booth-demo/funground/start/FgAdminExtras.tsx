@@ -6,19 +6,32 @@
 //   FgStatsView: 「이 기기 통계」 — 6종 시작 · 결과 완성 · 인화 · QR(이 기기 localStorage · src/lib/funground/stats.ts)
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { BarChart3, Camera, Home as HomeIcon, KeyRound, Music, Printer } from 'lucide-react'
+import { BarChart3, Camera, Home as HomeIcon, KeyRound, Mic, Music, Printer } from 'lucide-react'
 import { adminCall, errorText } from '@/components/kiosk-admin/admin-ui'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import type { FungroundProgram } from '@/lib/funground/demo'
 import { FG_STAT_PROGRAMS, rangeDays, summarizeFg, useFgStats, type StatRange } from '@/lib/funground/stats'
 import { BarChart, type Bar } from '@/app/booth/admin/StatsView'
-import { FG_AUTO_PRINT_CHOICES, FG_HOME_AFTER_PRINT_S, FG_SHOT_COUNT_S, saveFgSettings, useFgSettings } from '@/lib/funground/device-settings'
+import { FG_AUTO_PRINT_CHOICES, FG_BGM_LEVELS, FG_HOME_AFTER_PRINT_S, FG_SHOT_COUNT_S, FG_VOICE_LEVELS, saveFgSettings, useFgSettings } from '@/lib/funground/device-settings'
 
 const PIN_LENGTH = 6
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '지우기', '0', '취소'] as const
 type PinStep = 'current' | 'next' | 'again'
 const STEP_TEXT: Record<PinStep, string> = { current: '지금 비밀번호 6자리', next: '새 비밀번호 6자리', again: '새 비밀번호를 한 번 더' }
 const when = (at: number) => new Intl.DateTimeFormat('ko', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(at))
+
+/** 크기 칸 글 — 0 은 끔, 1 은 기본 */
+const levelText = (v: number) => (v === 0 ? '끔' : v === 1 ? '100%(기본)' : `${Math.round(v * 100)}%`)
+/** 목소리 크기를 고르면 그 크기로 한마디(COLOR! 서하 「이 사진으로 할까요?」) — 들어 보고 고르게 */
+const VOICE_SAMPLE = '/assets/funground-video/color/voice/photo-ok.m4a'
+let sample: HTMLAudioElement | null = null
+function playVoiceSample(level: number) {
+  if (typeof Audio === 'undefined' || level <= 0) return
+  sample?.pause()
+  sample = new Audio(VOICE_SAMPLE)
+  sample.volume = level
+  void sample.play().catch(() => undefined)
+}
 
 /** 촬영 · 인쇄 자동 — 누르는 대로 바로 적용(다음 손님부터가 아니라 지금 화면부터) */
 export function FgAutoSettings() {
@@ -56,6 +69,24 @@ export function FgAutoSettings() {
         <b><Music size={20} aria-hidden="true" /> 시작 화면 음악</b>
         <div className="bad-common-opts">{onOff(v.lobbyBgm, (lobbyBgm) => saveFgSettings({ lobbyBgm }))}</div>
         <span className="bad-note">체험을 고르는 시작 화면에서 배경음악을 은은하게 틀어요. 체험에 들어가면 그 체험 음악으로 바뀌어요. 크기는 위의 「소리 크기」를 따라요.</span>
+      </section>
+      <section className="bad-common-row bad-common-row--wide">
+        <b><Music size={20} aria-hidden="true" /> 배경음악 크기</b>
+        <div className="bad-common-opts bad-common-opts--wrap">
+          {FG_BGM_LEVELS.map((lv) => (
+            <button key={lv} type="button" className="rt-choice" aria-pressed={v.bgmLevel === lv} onClick={() => saveFgSettings({ bgmLevel: lv })}>{levelText(lv)}</button>
+          ))}
+        </div>
+        <span className="bad-note">시작 화면 · 6종 체험의 배경음악만 커지고 작아져요(지금 시작 화면 음악으로 바로 들어 볼 수 있어요). 길잡이가 말할 때는 음악이 저절로 작아져요.</span>
+      </section>
+      <section className="bad-common-row bad-common-row--wide">
+        <b><Mic size={20} aria-hidden="true" /> 목소리 크기</b>
+        <div className="bad-common-opts bad-common-opts--wrap">
+          {FG_VOICE_LEVELS.map((lv) => (
+            <button key={lv} type="button" className="rt-choice" aria-pressed={v.voiceLevel === lv} onClick={() => { saveFgSettings({ voiceLevel: lv }); playVoiceSample(lv) }}>{levelText(lv)}</button>
+          ))}
+        </div>
+        <span className="bad-note">6종 길잡이 목소리(안내 · 인쇄 중 · 자동 촬영 안내)만 바뀌어요. 누르면 그 크기로 한마디 들려 드려요. 100%가 녹음 그대로 가장 큰 소리예요. 단추 · 셔터 효과음과 모든 소리는 위의 「소리 크기」가 함께 줄여요.</span>
       </section>
     </>
   )
