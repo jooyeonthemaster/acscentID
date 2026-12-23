@@ -18,6 +18,7 @@ import { BEAT_MS, type DeviceControl, type DeviceStatus, type PrinterState } fro
 import { readFgHiddenPrograms, setFgHiddenPrograms } from './device-programs'
 import { dropFgDeviceEvents, FG_EVENTS_KEY, noteFgDeviceEvent, readFgDeviceEvents } from './device-events'
 import { fakeGuestOn } from './fake-guest'
+import { startFgNetWatch } from './net-watch'
 import { readFgLast, readFgStats, restoreFgStats } from './stats'
 
 const APPLIED_KEY = 'acscent-fg-remote-applied-v1'
@@ -203,10 +204,13 @@ export function startFgBeat(opts: FgBeatOptions): () => void {
   // 손님이 없을 때 맡겨 둔 일 — 15초마다 본다
   const idleTimer = window.setInterval(runPending, 15_000)
   noteFgDeviceEvent('boot', `화면 켜짐${getBoothShell() ? '(앱)' : ''}`, null)
+  // 인터넷 끊김 시간 · 어디가 끊겼나를 문제 기록으로(2026-12-23)
+  const stopNet = startFgNetWatch()
   timer = window.setTimeout(loop, 3000)
 
   return () => {
     stopped = true
+    stopNet()
     window.clearTimeout(timer); window.clearTimeout(soon); window.clearInterval(idleTimer)
     window.removeEventListener('pointerdown', onTouch, true)
     window.removeEventListener('keydown', onTouch, true)

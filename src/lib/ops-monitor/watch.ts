@@ -258,7 +258,7 @@ export function judgeSignage(t: Tracker, cfg: AlertSettings, code: string | unde
 
 const FG_OPEN_TITLE: Record<string, string> = { offline: '꺼짐(신호 없음)', camera: '카메라 문제', printer: '프린터 문제' }
 const FG_SENT_TITLE: Record<string, string> = { 'print-fail': '인쇄 실패가 이어짐', 'api-fail': '결과 만들기 실패가 이어짐' }
-const FG_EVENT_TITLE: Record<string, string> = { 'print-fail': '인쇄 실패', 'api-fail': '서버 · AI 실패', error: '화면 오류', camera: '카메라', boot: '켜짐 · 다시 불러옴', remote: '원격 명령' }
+const FG_EVENT_TITLE: Record<string, string> = { 'print-fail': '인쇄 실패', 'api-fail': '서버 · AI 실패', error: '화면 오류', camera: '카메라', boot: '켜짐 · 다시 불러옴', remote: '원격 명령', network: '인터넷 끊김' }
 
 async function judgeFunground(t: Tracker, monitorOn: boolean): Promise<Pick<TargetView, 'health' | 'summary' | 'lastSeen' | 'live' | 'hours'>> {
   const { def, mem, now } = t
@@ -310,6 +310,8 @@ async function judgeFunground(t: Tracker, monitorOn: boolean): Promise<Pick<Targ
   if (status.notice.active) { t.detail('운영 안내', status.notice.title || '띄워 둠', 'warn'); warn = true }
   if (status.fakeGuest) { t.detail('가상 손님 시험', '켜져 있음', 'warn'); warn = true }
   if (status.hidden.length) t.detail('내린 체험', status.hidden.join(' · ').toUpperCase())
+  const nets = events.filter((e) => e.kind === 'network' && KST_DAY(e.at) === KST_DAY(now))
+  if (nets.length) { t.detail('오늘 인터넷 끊김', `${nets.length}번 · 마지막 ${nets[nets.length - 1].detail.split(' 끊김')[0]}`, 'warn') }
   t.detail('앱', status.app ?? '앱 밖')
   const health: Health = open.offline && !live ? 'off' : problems.length ? (live ? 'bad' : 'warn') : warn ? 'warn' : 'ok'
   const summary = problems.length ? problems[0].title : warn && silent > 3 * 60_000 ? `${Math.floor(silent / 60_000)}분째 신호 없음` : `${status.screen === 'start' ? '손님 기다림' : `${status.screen.toUpperCase()} 체험 중`} · 오늘 ${sum('start')}명`

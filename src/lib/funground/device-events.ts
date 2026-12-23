@@ -37,13 +37,14 @@ export function dropFgDeviceEvents(sent: readonly DeviceEvent[]) {
   try { window.localStorage.setItem(FG_EVENTS_KEY, JSON.stringify(readFgDeviceEvents().filter((e) => !gone.has(`${e.at}|${e.kind}|${e.detail}`)))) } catch { /* 없음 */ }
 }
 
-export function noteFgDeviceEvent(kind: DeviceEventKind, detail: string, program: string | null = fgProgramHere()) {
+/** at: 일어난 때(기본 지금 — 인터넷 끊김은 끊긴 때를 다시 이어진 뒤에 적는다) */
+export function noteFgDeviceEvent(kind: DeviceEventKind, detail: string, program: string | null = fgProgramHere(), at?: number) {
   if (!fgInstalledHere()) return
   const now = Date.now()
   const m = Math.floor(now / 60_000)
   if (m !== minute) { minute = m; inMinute = 0 }
   if (++inMinute > PER_MINUTE) return
-  const event: DeviceEvent = { at: now, kind, program, detail: detail.replace(/\s+/g, ' ').trim().slice(0, 300) }
+  const event: DeviceEvent = { at: at ?? now, kind, program, detail: detail.replace(/\s+/g, ' ').trim().slice(0, 300) }
   try { window.localStorage.setItem(FG_EVENTS_KEY, JSON.stringify([...readFgDeviceEvents(), event].slice(-MAX))) } catch { /* 저장 공간 없음 */ }
   // 같은 창(시작 화면)에서 적은 것은 storage 이벤트가 안 온다 — 신호에게 바로 알린다
   window.dispatchEvent(new CustomEvent('fg-device-event', { detail: event }))

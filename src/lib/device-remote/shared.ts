@@ -60,11 +60,12 @@ export interface DeviceStatus {
 }
 export interface StoredStatus extends DeviceStatus { receivedAt: number }
 
-export type DeviceEventKind = 'print-fail' | 'api-fail' | 'error' | 'camera' | 'boot' | 'remote'
+/** network = 인터넷 끊김(시작 · 끝 · 어디가 끊겼나 — lib/funground/net-watch, 2026-12-23) */
+export type DeviceEventKind = 'print-fail' | 'api-fail' | 'error' | 'camera' | 'boot' | 'remote' | 'network'
 export interface DeviceEvent { at: number; kind: DeviceEventKind; program: string | null; detail: string }
-export const EVENT_KINDS: readonly DeviceEventKind[] = ['print-fail', 'api-fail', 'error', 'camera', 'boot', 'remote']
+export const EVENT_KINDS: readonly DeviceEventKind[] = ['print-fail', 'api-fail', 'error', 'camera', 'boot', 'remote', 'network']
 export const EVENT_LABEL: Record<DeviceEventKind, string> = {
-  'print-fail': '인쇄 실패', 'api-fail': '서버 · AI 실패', error: '화면 오류', camera: '카메라', boot: '켜짐 · 다시 불러옴', remote: '원격 명령',
+  'print-fail': '인쇄 실패', 'api-fail': '서버 · AI 실패', error: '화면 오류', camera: '카메라', boot: '켜짐 · 다시 불러옴', remote: '원격 명령', network: '인터넷 끊김',
 }
 
 export interface NoticeCommand { active: boolean; kind: string; title: string; message: string; resumeAt: number | null; autoResume: boolean }
