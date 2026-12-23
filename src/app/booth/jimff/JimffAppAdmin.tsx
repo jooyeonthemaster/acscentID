@@ -251,6 +251,28 @@ export function UpdateCard({ u }: { u: JimffUpdate }) {
   )
 }
 
+/**
+ * 창이 화면보다 크면 통째로 줄인다 — 스크롤 없이(2026-12-24 사용자 「팝업으로 뜨면 스크롤 없이」). 가로로 눕힌 터치 화면처럼 낮은 화면에서 넘치던 것.
+ * transform 은 자리(레이아웃)를 바꾸지 않으므로 offsetHeight 는 원래 크기 — 내용이 바뀌어도(업데이트 진행 등) 다시 잰다
+ */
+function useFitScale() {
+  const [el, setEl] = useState<HTMLDivElement | null>(null)
+  const [scale, setScale] = useState(1)
+  useEffect(() => {
+    if (!el) return
+    const measure = () => {
+      const next = Math.min(1, (window.innerHeight * 0.95) / el.offsetHeight, (window.innerWidth * 0.96) / el.offsetWidth)
+      setScale((prev) => (Math.abs(prev - next) < 0.003 ? prev : next))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    window.addEventListener('resize', measure)
+    return () => { ro.disconnect(); window.removeEventListener('resize', measure) }
+  }, [el])
+  return { ref: setEl, scale }
+}
+
 function AppPanel({ label, onClose, onSettings }: { label: string; onClose: () => void; onSettings?: () => void }) {
   const shell = getBoothShell()
   const u = useJimffUpdate()
@@ -263,9 +285,10 @@ function AppPanel({ label, onClose, onSettings }: { label: string; onClose: () =
     return () => window.clearTimeout(t)
   }, [touched, updating, onClose])
 
+  const { ref: fitRef, scale: fitScale } = useFitScale()
   return (
     <div className="ja-veil" role="dialog" aria-label="앱 관리" onPointerDown={() => setTouched((n) => n + 1)}>
-      <div className="ja-panel">
+      <div className="ja-panel" ref={fitRef} style={{ transform: `scale(${fitScale})` }}>
         <header>
           <h2><MonitorCog aria-hidden="true" />앱 관리 <small>{label}</small></h2>
           {!updating && <button type="button" className="ja-btn ja-btn--quiet" onClick={onClose}><X aria-hidden="true" />닫기</button>}

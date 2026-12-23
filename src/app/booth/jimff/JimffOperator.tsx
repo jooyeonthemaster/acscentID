@@ -235,7 +235,20 @@ function useLearnKey() {
  * 가로 화면은 네 칸, 세로(터치) 화면은 두 칸으로 나눠 그린 뒤, 다 그린 크기를 재서 화면 안에 통째로 들어가게 줄인다(스크롤 없음).
  * Esc · 닫기 · 3분 손 안 대면 닫힌다.
  */
-const POP_W = { wide: 2240, tall: 1240 } as const
+/** 팝업 바탕 크기(설계 px) — 이 크기로 그린 뒤 화면에 맞춰 통째로 줄인다(팝업 자체는 스크롤 없음, 오른쪽 칸만 스크롤) */
+const POP = { wide: { w: 1600, h: 960 }, tall: { w: 1040, h: 1640 } } as const
+/** 왼쪽 분류 — 아이패드 설정처럼 누르면 오른쪽에 그 설정만 크게(2026-12-24 사용자) */
+const SET_TABS: { key: keyof SettingsGroups; label: string; icon: LucideIcon; sum: (s: JimffSettings) => string }[] = [
+  { key: 'shoot', label: '촬영', icon: Timer, sum: (s) => `${s.cuts}컷 · 첫 컷 ${s.firstSec}초 · 결과 ${s.resultSec}초` },
+  { key: 'pin', label: '운영자 번호', icon: KeyRound, sum: () => '터치 화면 오른쪽 위 2초' },
+  { key: 'print', label: '인화', icon: Printer, sum: (s) => `${s.printAt === 'desk' ? '안내데스크' : '이 부스'} · ${s.copies}장 · ${FRAME_SHORT[s.frame]}` },
+  { key: 'ai', label: 'AI 레드카펫', icon: Sparkles, sum: (s) => (s.ai ? `켬 · ${({ best: '고급', mid: '중간', fast: '빠름' } as Record<string, string>)[s.aiModel] ?? s.aiModel}` : '끔') },
+  { key: 'camera', label: '카메라', icon: Camera, sum: (s) => `${s.orientation === 'landscape' ? '가로' : '세로'} · ${s.rotation ? `${s.rotation === 90 ? '시계' : '반시계'} 90°` : '회전 없음'}` },
+  { key: 'remote', label: '리모컨 키', icon: Gamepad2, sum: (s) => `${[s.remote.space, s.remote.clicker, s.remote.shutter].filter(Boolean).length + s.remote.learned.length}개 켬` },
+  { key: 'sound', label: '안내 소리', icon: Volume2, sum: (s) => (s.sound ? `켬 · 크기 ${s.soundVol}` : '끔') },
+  { key: 'arrows', label: '화살표 방향', icon: MoveHorizontal, sum: (s) => `무대 ${s.stageSide === 'left' ? '왼쪽' : '오른쪽'} · 데스크 ${s.deskSide === 'none' ? '없음' : s.deskSide === 'left' ? '왼쪽' : '오른쪽'}` },
+]
+const FRAME_SHORT: Record<string, string> = { A: 'A 한 컷', B: 'B 네 컷', C: 'C 와인' }
 export interface RemoteSettings {
   /** 부스가 알려 온 설정(보낸 뒤 아직 안 바뀐 칸은 덮어서) */
   settings: JimffSettings
@@ -251,28 +264,20 @@ export function JimffSettingsPopup({ onClose, remote }: { onClose: () => void; r
   const { learning, learnState: localLearn, learn } = useLearnKey()
   const settings = remote?.settings ?? local
   const learnState = remote ? (remote.learning ? 'on' : 'off') : localLearn
-  const boxRef = useRef<HTMLDivElement>(null)
-  const [fit, setFit] = useState<{ layout: 'wide' | 'tall'; scale: number } | null>(null)
+  const [tab, setTab] = useState<keyof SettingsGroups>('shoot')
+  const [fit, setFit] = useState<{ shape: 'wide' | 'tall'; scale: number } | null>(null)
   const [touched, setTouched] = useState(0)
   useEffect(() => {
     const measure = () => {
       const vw = window.innerWidth
       const vh = window.innerHeight
-      const layout = vh > vw ? 'tall' : 'wide'
-      const box = boxRef.current
-      // 칸 나누기가 바뀌면 한 번 그린 뒤 다시 잰다
-      setFit((prev) => {
-        if (!box || prev?.layout !== layout) return { layout, scale: prev?.scale ?? 0.5 }
-        const scale = Math.min((vw * 0.97) / box.offsetWidth, (vh * 0.96) / box.offsetHeight)
-        return Math.abs(scale - prev.scale) < 0.002 ? prev : { layout, scale }
-      })
+      const shape = vh > vw ? 'tall' : 'wide'
+      setFit({ shape, scale: Math.min((vw * 0.96) / POP[shape].w, (vh * 0.94) / POP[shape].h) })
     }
     measure()
-    const ro = new ResizeObserver(measure)
-    if (boxRef.current) ro.observe(boxRef.current)
     window.addEventListener('resize', measure)
-    return () => { ro.disconnect(); window.removeEventListener('resize', measure) }
-  }, [fit?.layout])
+    return () => window.removeEventListener('resize', measure)
+  }, [])
   const closeRef = useRef(onClose)
   useEffect(() => { closeRef.current = onClose }, [onClose])
   useEffect(() => {
@@ -288,20 +293,41 @@ export function JimffSettingsPopup({ onClose, remote }: { onClose: () => void; r
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [learning])
-  const layout = fit?.layout ?? 'wide'
+  const shape = fit?.shape ?? 'wide'
+  const cur = SET_TABS.find((t) => t.key === tab) ?? SET_TABS[0]
+  const paneRef = useRef<HTMLDivElement>(null)
+  const pick = (key: keyof SettingsGroups) => { setTab(key); paneRef.current?.scrollTo({ top: 0 }) }
   // body 로 내보낸다 — 데스크처럼 화면 전체를 줄이고 키우는(transform) 틀 안에서 열어도 화면 기준으로 자리 잡게
   return createPortal(
     <div className="jc jc-setpop" role="dialog" aria-label="설정" onPointerDownCapture={() => setTouched((n) => n + 1)}>
-      <div ref={boxRef} className="jc-op jc-setpop-box" data-layout={layout}
-        style={{ width: POP_W[layout], transform: `translate(-50%, -50%) scale(${fit?.scale ?? 0.5})`, visibility: fit ? undefined : 'hidden' }}>
-        <header className="jc-setpop-head">
-          <h2><Settings2 aria-hidden="true" />설정<small>{remote ? remote.note : '바꾸면 바로 저장돼요 · 무대 · 터치 화면 같이'}</small></h2>
-          <button type="button" onClick={onClose}><X aria-hidden="true" />닫기</button>
-        </header>
-        <Settings
-          settings={settings} layout={layout} learnState={learnState} remote={Boolean(remote)}
-          onSet={remote ? remote.onSet : patchJimffSettings} onTest={remote ? remote.onTest : () => say('s-press')} onLearn={remote ? remote.onLearn : () => void learn()}
-        />
+      <div className="jc-op jc-setpop-box" data-shape={shape}
+        style={{ width: POP[shape].w, height: POP[shape].h, transform: `translate(-50%, -50%) scale(${fit?.scale ?? 0.5})`, visibility: fit ? undefined : 'hidden' }}>
+        <nav className="jc-setpop-side" aria-label="설정 분류">
+          <h2><Settings2 aria-hidden="true" />설정</h2>
+          <ul>
+            {SET_TABS.map(({ key, label, icon: Icon, sum }) => (
+              <li key={key}>
+                <button type="button" data-on={key === tab || undefined} onClick={() => pick(key)}>
+                  <i><Icon aria-hidden="true" /></i>
+                  <span><b>{label}</b><small>{sum(settings)}</small></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p>{remote ? remote.note : '바꾸면 바로 저장돼요 · 무대 · 터치 화면 같이'}</p>
+        </nav>
+        <section className="jc-setpop-main">
+          <header className="jc-setpop-head">
+            <h2><cur.icon aria-hidden="true" />{cur.label}</h2>
+            <button type="button" onClick={onClose}><X aria-hidden="true" />닫기</button>
+          </header>
+          <div className="jc-setpop-pane" ref={paneRef}>
+            <Settings
+              settings={settings} layout="pane" pick={tab} learnState={learnState} remote={Boolean(remote)}
+              onSet={remote ? remote.onSet : patchJimffSettings} onTest={remote ? remote.onTest : () => say('s-press')} onLearn={remote ? remote.onLearn : () => void learn()}
+            />
+          </div>
+        </section>
       </div>
     </div>,
     document.body,
@@ -332,17 +358,13 @@ function Seg<T extends string | number>({ value, options, onChange }: { value: T
 }
 
 /** 설정 묶음을 칸에 어떻게 나누나 — op: 운영자 화면 세 칸(예전 그대로) · wide: 팝업 네 칸 · tall: 세로 터치 화면 팝업 두 칸 */
-type SettingsLayout = 'op' | 'wide' | 'tall'
-const SETTINGS_COLS: Record<SettingsLayout, (keyof SettingsGroups)[][]> = {
-  op: [['shoot'], ['print', 'camera', 'ai'], ['remote', 'sound', 'arrows', 'pin']],
-  wide: [['shoot', 'pin'], ['print', 'ai'], ['camera', 'remote'], ['sound', 'arrows']],
-  tall: [['shoot', 'pin', 'print', 'ai'], ['camera', 'remote', 'sound', 'arrows']],
-}
+type SettingsLayout = 'op' | 'pane'
+const SETTINGS_COLS: (keyof SettingsGroups)[][] = [['shoot'], ['print', 'camera', 'ai'], ['remote', 'sound', 'arrows', 'pin']]
 interface SettingsGroups { shoot: ReactNode; print: ReactNode; camera: ReactNode; ai: ReactNode; remote: ReactNode; sound: ReactNode; arrows: ReactNode; pin: ReactNode }
 
 /** 설정 장 — 값은 settings 로 받고, 바꾸면 onSet(바뀐 칸만). 이 부스에서는 patchJimffSettings, 데스크 원격에서는 부스로 보내기(2026-12-23).
  *  onTest: 소리 들어 보기 · onLearn: 리모컨 키 배우기(원격이면 부스에서 누른다) */
-function Settings({ settings: s, onSet: set, onTest, learnState, onLearn, layout = 'op', remote = false }: { settings: JimffSettings; onSet: (patch: Partial<JimffSettings>) => void; onTest: () => void; learnState: 'off' | 'on'; onLearn: () => void; layout?: SettingsLayout; remote?: boolean }) {
+function Settings({ settings: s, onSet: set, onTest, learnState, onLearn, layout = 'op', pick = 'shoot', remote = false }: { settings: JimffSettings; onSet: (patch: Partial<JimffSettings>) => void; onTest: () => void; learnState: 'off' | 'on'; onLearn: () => void; layout?: SettingsLayout; pick?: keyof SettingsGroups; remote?: boolean }) {
   const [poses, setPoses] = useState(s.poses.join('\n'))
   /** 인화 남음 — 고치는 동안만 따로 들고, 아니면 저장된 값 */
   const [paperDraft, setPaper] = useState<string | null>(null)
@@ -436,7 +458,7 @@ function Settings({ settings: s, onSet: set, onTest, learnState, onLearn, layout
 
   return (
     <section className="jc-op-set" data-layout={layout}>
-      {SETTINGS_COLS[layout].map((col) => (
+      {(layout === 'pane' ? [[pick]] : SETTINGS_COLS).map((col) => (
         <div className="jc-op-col" key={col.join()}>{col.map((g) => <Fragment key={g}>{groups[g]}</Fragment>)}</div>
       ))}
     </section>

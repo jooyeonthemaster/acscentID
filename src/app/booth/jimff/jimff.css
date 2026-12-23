@@ -678,19 +678,66 @@
    운영자 화면 설정 장과 같은 줄들을 칸만 다시 나눠(가로 네 칸 · 세로 두 칸) 그리고, 다 그린 크기를 재서 화면 안에 통째로 줄여 넣는다 */
 .jc-setpop { z-index: 9200; background: rgba(16, 2, 5, 0.82); cursor: auto; }
 .jc-setpop::before { display: none; }
-.jc-setpop-box.jc-op { position: absolute; inset: auto; left: 50%; top: 50%; z-index: auto; transform-origin: center; padding: 40px 56px 44px;
+/* 2026-12-24 사용자 「아이패드 설정창처럼」 — 왼쪽 분류(세로) · 오른쪽 그 분류 설정만 크게(오른쪽 칸만 스크롤). 팝업은 고정 크기로 그려 화면에 맞춰 줄인다 */
+.jc-setpop-box.jc-op { position: absolute; inset: auto; left: 50%; top: 50%; z-index: auto; transform-origin: center; display: flex; overflow: hidden;
   background: #4d0710; border: 3px solid var(--jc-gold); border-radius: 28px; box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6); }
-.jc-setpop-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 26px; }
-.jc-setpop-head h2 { display: flex; align-items: baseline; gap: 16px; font-size: 46px; font-weight: 800; }
-.jc-setpop-head h2 svg { align-self: center; width: 46px; height: 46px; color: var(--jc-gold); }
-.jc-setpop-head h2 small { font-size: 22px; font-weight: 500; color: var(--jc-mute); }
-.jc-setpop-head button { display: inline-flex; align-items: center; gap: 10px; height: 68px; padding: 0 30px; border: 2px solid var(--jc-gold); border-radius: 12px; background: rgba(239, 193, 99, 0.14); font-size: 28px; font-weight: 700; }
-.jc-setpop-head button svg { width: 30px; height: 30px; }
-.jc-setpop .jc-op-set { position: static; overflow: visible; gap: 56px; }
-.jc-setpop .jc-op-set[data-layout='wide'] { grid-template-columns: repeat(4, 1fr); }
-.jc-setpop .jc-op-set[data-layout='tall'] { grid-template-columns: repeat(2, 1fr); }
-.jc-setpop .jc-op-col { min-width: 0; }
-.jc-setpop .jc-row { min-height: 70px; }
+.jc-setpop-side { flex: 0 0 440px; display: flex; flex-direction: column; padding: 34px 22px 26px; background: rgba(0, 0, 0, 0.28); border-right: 1px solid rgba(239, 193, 99, 0.3); }
+.jc-setpop-side h2 { display: flex; align-items: center; gap: 14px; margin: 0 14px 22px; font-size: 46px; font-weight: 800; }
+.jc-setpop-side h2 svg { width: 44px; height: 44px; color: var(--jc-gold); }
+.jc-setpop-side ul { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.jc-setpop-side li button { display: flex; align-items: center; gap: 18px; width: 100%; min-height: 84px; padding: 10px 16px; border: 0; border-radius: 16px; background: transparent; text-align: left; }
+.jc-setpop-side li button[data-on] { background: var(--jc-gold); color: #3a0610; }
+.jc-setpop-side li i { flex: none; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 14px; background: rgba(239, 193, 99, 0.16); color: var(--jc-gold); }
+.jc-setpop-side li button[data-on] i { background: #3a0610; }
+.jc-setpop-side li i svg { width: 30px; height: 30px; }
+.jc-setpop-side li span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.jc-setpop-side li b { font-size: 30px; font-weight: 700; }
+.jc-setpop-side li small { font-size: 19px; color: var(--jc-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jc-setpop-side li button[data-on] small { color: rgba(58, 6, 16, 0.78); }
+.jc-setpop-side > p { margin: 14px 14px 0; font-size: 18px; line-height: 1.4; color: var(--jc-mute); }
+.jc-setpop-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 34px 44px 30px; }
+.jc-setpop-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-bottom: 20px; border-bottom: 1px solid rgba(239, 193, 99, 0.35); }
+.jc-setpop-head h2 { display: flex; align-items: center; gap: 16px; font-size: 48px; font-weight: 800; }
+.jc-setpop-head h2 svg { width: 48px; height: 48px; color: var(--jc-gold); }
+.jc-setpop-head button { display: inline-flex; align-items: center; gap: 10px; height: 72px; padding: 0 32px; border: 2px solid var(--jc-gold); border-radius: 14px; background: rgba(239, 193, 99, 0.14); font-size: 30px; font-weight: 700; }
+.jc-setpop-head button svg { width: 32px; height: 32px; }
+.jc-setpop-pane { flex: 1; min-height: 0; overflow-y: auto; padding-right: 8px; overscroll-behavior: contain; touch-action: pan-y; }
+/* 오른쪽 — 한 분류만, 크게 */
+.jc-setpop .jc-op-set { position: static; overflow: visible; display: block; }
+.jc-setpop .jc-op-col > h2:first-child { display: none; }
+.jc-setpop .jc-op-col > h2 { margin: 30px 0 4px; font-size: 32px; }
+.jc-setpop .jc-row { min-height: 118px; padding: 16px 0; gap: 28px; }
+.jc-setpop .jc-row > span:first-child { font-size: 36px; }
+.jc-setpop .jc-row small { margin-top: 8px; font-size: 23px; line-height: 1.4; }
+.jc-setpop .jc-seg { border-radius: 14px; }
+.jc-setpop .jc-seg button { min-width: 96px; height: 76px; padding: 0 24px; font-size: 30px; }
+.jc-setpop .jc-seg button svg { width: 28px; height: 28px; }
+.jc-setpop .jc-step { gap: 14px; }
+.jc-setpop .jc-step button { width: 76px; height: 76px; border-radius: 14px; font-size: 38px; }
+.jc-setpop .jc-step b { min-width: 120px; font-size: 40px; }
+.jc-setpop .jc-paper input, .jc-setpop .jc-op-poses textarea { font-size: 32px; }
+.jc-setpop .jc-paper input { width: 180px; height: 76px; }
+.jc-setpop .jc-paper button { height: 76px; padding: 0 22px; font-size: 28px; }
+.jc-setpop .jc-icon-btn { width: 76px; height: 76px; }
+.jc-setpop .jc-op-poses textarea { width: 360px; }
+.jc-setpop .jc-op-learn > span { font-size: 36px; }
+.jc-setpop .jc-op-learn kbd { font-size: 28px; }
+.jc-setpop .jc-btn--sm { height: 80px; font-size: 30px; }
+.jc-setpop .jc-muted, .jc-setpop .jc-op-warn { font-size: 24px; }
+/* 세로 터치 화면 — 왼쪽 칸을 좁게 */
+.jc-setpop-box[data-shape='tall'] .jc-setpop-side { flex-basis: 330px; }
+.jc-setpop-box[data-shape='tall'] .jc-setpop-side li small { display: none; }
+.jc-setpop-box[data-shape='tall'] .jc-setpop-main { padding: 34px 30px 30px; }
+.jc-setpop-box[data-shape='tall'] .jc-row { flex-wrap: wrap; }
 /* 터치 화면(.jt) 안에서 열어도 제목은 운영자 글꼴 그대로 — 손님 화면 큰 글(검은고딕 입체)을 따라가지 않게 */
 .jc-setpop h2 { font-family: inherit; text-shadow: none; word-spacing: normal; }
 .jc-op-two .jc-op-desk { margin-top: 0; }
+/* 왼쪽 분류 여덟 개가 스크롤 없이 다 보이게 — 한 칸 높이를 줄인다 */
+.jc-setpop-side { padding-top: 28px; }
+.jc-setpop-side h2 { margin-bottom: 14px; font-size: 42px; }
+.jc-setpop-side ul { gap: 4px; }
+.jc-setpop-side li button { min-height: 0; padding: 9px 14px; gap: 16px; }
+.jc-setpop-side li i { width: 50px; height: 50px; }
+.jc-setpop-side li b { font-size: 28px; }
+.jc-setpop-side li small { font-size: 18px; }
+.jc-setpop-box[data-shape='tall'] .jc-setpop-side li button { min-height: 84px; }
