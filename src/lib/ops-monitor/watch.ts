@@ -223,10 +223,11 @@ export function judgeJimff(t: Tracker, cfg: AlertSettings, probe: JimffProbe, in
       summary = linked ? `${view} · 오늘 ${todayTeams}팀` : '무대와 끊김'
     } else {
       const waiting = pick.waiting ?? 0
-      common(waiting ? `인화 기다림 ${waiting}장` : '손님 기다림', waiting >= 5 ? 'warn' : undefined)
+      const nowLabel = waiting ? `인화 기다림 ${waiting}장` : '손님 기다림'
+      common(nowLabel, waiting >= 5 ? 'warn' : undefined)
       t.detail('부스와', linked ? '이어짐' : '끊김', linked ? 'ok' : 'bad')
       if (waiting >= 5) warn = true
-      summary = linked ? `${waiting ? `인화 기다림 ${waiting}장` : '인화 기다림 없음'} · 오늘 ${todayTeams}팀` : '부스와 끊김'
+      summary = linked ? `${nowLabel} · 오늘 ${todayTeams}팀` : '부스와 끊김'
     }
   }
   if (pick.app) {
