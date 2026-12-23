@@ -85,6 +85,9 @@ export function stopFgVoice() {
 }
 const stopVoice = stopFgVoice
 
+/** 녹음 파일 주소 — program 이 '/' 로 시작하면 그 폴더 아래 voice/(부스 TONE! · SKIN! · IDOL! 영상판, booth-voice.ts), 아니면 별내 funground-video/<프로그램> */
+const voiceSrc = (program: string, key: string) => `${program.startsWith('/') ? program : `/assets/funground-video/${program}`}/voice/${key}.m4a`
+
 /** 녹음 하나를 지금 — 말하던 것은 끊는다 */
 function playVoice(program: string, key: string) {
   const id = `${program}/${key}`
@@ -94,7 +97,7 @@ function playVoice(program: string, key: string) {
   if (level <= 0) return
   const a = (voice ??= new Audio())
   a.preload = 'auto'
-  a.src = `/assets/funground-video/${program}/voice/${key}.m4a`
+  a.src = voiceSrc(program, key)
   speaking = id
   const done = () => {
     if (speaking !== id) return
@@ -176,7 +179,7 @@ export function useStageArrived(on: boolean): boolean {
 /** 첫 손님이 기다리지 않게 목소리 녹음을 미리 받아 둔다 */
 export function preloadFgVoice(program: string, keys: string[]) {
   if (soundOff()) return
-  for (const k of keys) void fetch(`/assets/funground-video/${program}/voice/${k}.m4a`, { priority: 'low' }).catch(() => undefined)
+  for (const k of keys) void fetch(voiceSrc(program, k), { priority: 'low' }).catch(() => undefined)
 }
 
 // ── 효과음 ─────────────────────────────────────────────────

@@ -194,6 +194,8 @@ const CHEESE: VideoPlan = {
  */
 const TONE: VideoPlan = {
   base: '/assets/booth-programs/tone-video',
+  // 실내악 팝 — 일렉 피아노 · 피치카토 · 하프(2026-12-23, design-review/booth-sound tone). 동결된 tone-video 폴더 대신 tone-sound
+  bgm: '/assets/booth-programs/tone-sound/bgm.m4a',
   start: 'hall', firstFlow: 'set',
   steps: { shoot: 'set', analyze: 'silk', spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'winter' },
   pics: { hall: 'hall', set: 'set', silk: 'silk', spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'winter' },
@@ -242,7 +244,56 @@ const COLOR: VideoPlan = {
   shared: Object.fromEntries(['hall', 'hi-hall', 'idle-hall-1', 'idle-hall-2', ...SEASONS.flatMap((s) => [s, `hi-${s}`, `idle-${s}-1`, `idle-${s}-2`, `move-${s}-hall`])].map((n) => [n, TONE_BASE])),
 }
 
-export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'nh-face': FACE, 'nh-saju': SAJU, 'nh-palm': PALM, later: LATER, cheese: CHEESE, tone: TONE, color: COLOR }
+/**
+ * SKIN! AI 스킨케어 분석(2026-12-23) — 스킨케어 연구원 이슬의 밝은 식물 연구소. 원본 design-review/skin-art(그림 · spec skin-clips.json · clips).
+ * 연구소 입구(lab) → 상담 테이블(consult · 질문) → 둥근 조명 거울(mirror · 촬영) → 분석 책상(scan · 분석) → 제품 카운터(routine · 결과 · 받기)
+ */
+const SKIN: VideoPlan = {
+  base: '/assets/booth-programs/skin-video',
+  // 맑은 로파이 — 펠트 피아노 · 하프 · 나일론 기타 · 물방울 마림바(2026-12-23, design-review/booth-sound skin)
+  bgm: 'bgm.m4a',
+  start: 'lab', firstFlow: 'consult',
+  steps: { ask: 'consult', shoot: 'mirror', analyze: 'scan', result: 'routine', save: 'routine' },
+  pics: { lab: 'lab', consult: 'consult', mirror: 'mirror', scan: 'scan', routine: 'routine' },
+  idles: 2,
+  moves: {
+    'lab>consult': { src: 'move-lab-consult', out: 3, in: 5, len: 8 },
+    'consult>mirror': { src: 'move-consult-mirror', out: 4, in: 5.5, len: 8 },
+    'mirror>scan': { src: 'move-mirror-scan', out: 3, in: 5, len: 8 },
+    'scan>mirror': { src: 'move-scan-mirror', out: 3.5, in: 5.5, len: 8 },
+    'scan>routine': { src: 'move-scan-routine', out: 4, in: 5, len: 8 },
+    'routine>mirror': { src: 'move-routine-mirror', out: 3, in: 5.5, len: 8 },
+    'routine>lab': { src: 'move-routine-lab', out: 2.5, in: 5.5, len: 8 },
+  },
+}
+
+/**
+ * IDOL! 아이돌 메이크업 영상판(2026-12-23) — 메이크업 디렉터 수아의 무대 뒤. 화면은 PhotoFlow 그대로(단계 capture · options · generating · result · save).
+ * 백스테이지 복도(lobby) → 조명 거울 화장대(vanity · 촬영) → 의상 · 콘셉트 보드(board · 고르기) → 무대 옆 날개(wing · 만드는 중) → 무대(stage · 결과 · 받기).
+ * 결과에서 다시 찍기는 보드를 거쳐 화장대로. 원본 design-review/idol-art(그림 · spec idol-clips.json · clips)
+ */
+const IDOL: VideoPlan = {
+  base: '/assets/booth-programs/idol-video',
+  // 반짝이는 K팝풍 댄스 팝(드럼 없이) — 신스 코드 · 아르페지오 · 종소리(2026-12-23, design-review/booth-sound idol)
+  bgm: 'bgm.m4a',
+  start: 'lobby', firstFlow: 'vanity',
+  steps: { capture: 'vanity', options: 'board', generating: 'wing', result: 'stage', save: 'stage' },
+  pics: { lobby: 'lobby', vanity: 'vanity', board: 'board', wing: 'wing', stage: 'stage' },
+  idles: 2,
+  moves: {
+    'lobby>vanity': { src: 'move-lobby-vanity', out: 2, in: 5, len: 8 },
+    'vanity>board': { src: 'move-vanity-board', out: 3, in: 5.5, len: 8 },
+    'board>vanity': { src: 'move-board-vanity', out: 3, in: 5, len: 8 },
+    'board>wing': { src: 'move-board-wing', out: 3.5, in: 5, len: 8 },
+    'wing>board': { src: 'move-wing-board', out: 3, in: 5.5, len: 8 },
+    'wing>stage': { src: 'move-wing-stage', out: 2.5, in: 5.5, len: 8 },
+    'stage>board': { src: 'move-stage-board', out: 2.5, in: 4.5, len: 8 },
+    'stage>lobby': { src: 'move-stage-lobby', out: 3.5, in: 5, len: 8 },
+  },
+  via: { 'stage>vanity': 'board' },
+}
+
+export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'nh-face': FACE, 'nh-saju': SAJU, 'nh-palm': PALM, later: LATER, cheese: CHEESE, tone: TONE, color: COLOR, skin: SKIN, 'idol-makeup': IDOL }
 
 /**
  * CHEESE! 펀그라운드 별내판(주소 site=funground, 2026-12-05) — 온유 조각은 그대로, 처음 장면만 펀그라운드 건물 복도의 스튜디오 문 앞(hall)으로.

@@ -179,6 +179,70 @@
 - 확인: 개발 서버 없이 여덟 유형 × 세로 · 가로를 Chrome 으로 그리는 도구 `design-review/tone-event-art/tools/card.cjs <사진> <폴더> [qr] [nocut]`, 전체 흐름 `tools/walk.cjs <폴더> <y4m>`(PICK=2 가로 · FAIL_SAVE=1 저장 실패). 가을 뮤트 세로 · 겨울 브라이트 가로 + 저장 실패 모두 통과(진단 약 12.5초).
 - 남은 것: 실제 프린터 색 · 가장자리 잘림 · 가로 회전.
 
+## SKIN! AI 스킨케어 분석 — 일반 포토부스 · 영상판 (2026-12-23, 초안)
+
+사용자 지시: 「그냥 기본으로 쓸 수 있는(특정 행사의 커스텀 없이) 스킨케어 분석 · 아이돌 메이크업 영상판」, 「포토부스용」. 키오스크 SKIN!(`studio-skin`, 설문 · 세로)과 따로 논다 — 이쪽은 한 컷을 찍어 AI 가 사진을 보고 4×6 결과지를 뽑는다. R&D 키로 그림 · 영상을 만들었다.
+
+- 프로그램 `skin`(catalog, 새 kind `skin`). 주소 `/booth?mode=skin&demo=1` — `&lab` 없이 늘 영상판. 관리자 목록 · 데모 랜딩에 프로그램으로 저절로(데모 카드 견본은 첫 장면 그림 `lab.webp`).
+- 길잡이 스킨케어 연구원 「이슬」(흰 가운 · 세이지 니트 · 낮은 머리 묶음)의 밝은 식물 연구소. 장면(video-stage.tsx `SKIN`): `lab`(입구, 시작) → `consult`(상담 테이블, 질문) → `mirror`(둥근 조명 거울, 촬영) → `scan`(분석 책상) → `routine`(제품 카운터, 결과 · 받기) → `lab`. 얼굴이 안 보이면 `scan → mirror`, 결과에서 다시 찍기는 `routine → mirror`.
+- 흐름 `SkinFlow.tsx` · `skin.css`(data-skin): 질문 두 개(세안 10분 뒤 느낌 4 중 하나 · 요즘 고민 6 중 두 개까지) → 3초 카운트 한 컷(3:4, 휴대폰 사진도 됨) → 분석(분석 책상에 **도착한 뒤** 6초 이상 — 걸어가는 8초 동안 끝나 분석 화면을 못 보는 일이 없게, 도착을 14초까지만 기다림) → 결과(점수 고리 · 다섯 항목 막대 · 아침/저녁 루틴, 4×6 결과지 미리보기가 이슬과 패널 사이에) → 인화 · QR. 이슬의 말은 왼쪽 아래 자막.
+- 분석 `/api/photobooth/skin`(기본 `google/gemini-3-flash-preview`, env `BOOTH_SKIN_MODEL`, 사이트 키 `OPENROUTER_API_KEY` — TONE! 과 같다). 이용권(`spendIdolTicket`) · 분당 20 · 하루 1,500. 얼굴이 없으면 422 → 촬영으로 돌아와 「얼굴이 잘 보이지 않았어요」. 늦거나(26초) 실패하면 답으로 만든 결과(`fallbackReport` — 결과지 아래 문구가 「답으로 정리한…」으로 바뀐다).
+- 점수는 AI 와 답 규칙(`ruleScores`)을 반씩 — 「당겨요」라 답했는데 수분 90점처럼 어긋나지 않게. 루틴은 단계 이름 10개 안에서만, 아침은 세안으로 시작해 자외선 차단으로 끝, 저녁엔 자외선 차단 없음, 3~5단계(어기면 규칙 루틴). 글은 해요체 · 의학 용어 · 진단 금지(`skin-analysis.ts`).
+- 결과지 `skin-print.ts`(1200×1800, 기기 안에서 그림): 사진 · 점수 · 피부 타입 · 한 줄 · 두 문장 · 다섯 항목 · 아침/저녁 루틴 · 「오늘부터」 · 「의학적 진단이 아니에요」 · QR(인쇄본만).
+- 시험: `npm run test:skin`(규칙 · 응답 읽기 7개), `design-review/skin-art/tools/walk.cjs`(실제 Chrome + 가짜 카메라, 분석 · 저장 가로채기 — `--noface` · `--fail`): 시작 → 저장 → 처음으로, 얼굴 없음 → 다시 찍기 모두 통과, 빈 프레임 0.
+
+## IDOL! 아이돌 메이크업 — 영상판 (2026-12-23, 초안)
+
+같은 지시로 기존 IDOL!(`idol-makeup`, kind photo)에 영상판을 붙였다. 화면 흐름 · AI 사진 · 인화 디자인 둘은 **기본판 그대로**(PhotoFlow), 뒤에 영상과 모양만 바뀐다.
+
+- 길잡이 메이크업 디렉터 「수아」(높은 포니테일 · 베이비핑크 블레이저 · 브러시 벨트 · 헤드셋)의 무대 뒤. 장면(video-stage.tsx `IDOL`): `lobby`(백스테이지 복도, 시작) → `vanity`(조명 거울 화장대, 촬영) → `board`(의상 · 콘셉트 보드, 고르기) → `wing`(무대 옆 날개, 만드는 중) → `stage`(무대, 결과 · 받기) → `lobby`. 결과에서 다시 촬영은 `stage → board → vanity`(via), 스타일 변경은 `stage → board`.
+- PhotoFlow 가 단계마다 `ctx.report(step)` 를 알린다(영상 계획이 있을 때만 — 다른 사진 프로그램은 그대로). ProgramApp 은 `data-idol`(관상 · 사주의 옛 책 패널 `data-video` 는 끈다), 모양은 `idol.css`(자줏빛 유리 패널 · 핑크 단추 · 콘셉트 타일 2×2 · 결과 4×6 미리보기를 수아와 패널 사이에), 수아의 말 자막은 `IdolSay.tsx`. AI 사진이라 촬영 동의 줄은 남겼다.
+- 주소: 데모는 `/booth?mode=idol-makeup&demo=1&lab=video`(데모 랜딩에 「IDOL! · 영상판」 카드, 준비 중 카드는 뺌). **설치 기기(데모 아님)는 2026-12-02 규칙대로 영상 계획이 있으면 늘 영상판** — IDOL! 을 돌리는 기기는 이 배포부터 영상판이 된다. 기본판이 필요하면 주소에 `&lab=basic`.
+- 시험: `design-review/idol-art/tools/walk.cjs`(AI 사진 가로채기 — `--retake`): 시작 → 촬영 → 콘셉트 → 만드는 중 → 결과 → 다시 촬영 → … → 저장 → 처음으로, 빈 프레임 0, 콘솔 오류 없음.
+
+### 두 영상판 공통 — 그림 · 영상
+
+- 그림 Gemini 3 Pro Image(인물 시트 → 장면 5장씩, 시트는 CHEESE! 온유 시트의 렌더 화풍만 참고) 약 $3.2, 영상 Wan 3.0 1080p(장면마다 hi 4초 · idle 4초 둘, 이동 8초) IDOL! 23조각 $14.88 · SKIN! 22조각 $13.92(시험 조각 포함). 합계 약 $32.
+- 동시 요청이 많으면 오픈라우터 402(in_flight_budget) — 두 spec 을 동시에 `--jobs 3` 로 돌리다 9개가 떨어져, 하나씩 다시 받았다(키 한도는 남아 있었다).
+- 화면용 `public/assets/booth-programs/idol-video`(44MB) · `skin-video`(40MB), 원본 · spec · 도구는 저장소 밖 `design-review/idol-art` · `skin-art`(`tools/encode-booth.sh` — 끝 0.4초를 장면 그림으로 녹임).
+- 이음매 120쌍(장면 안 60 · 이동 앞뒤 60) 모두 5 미만, 가장 큰 값 2.7. 이동 영상 out · in 은 0.5초 밀착 인화로 잰 값.
+- 남은 것: 실제 부스 카메라 · 조명에서 피부 분석 품질(가상 손님 한 명으로만 봄), 실제 프린터 인화 색, 목소리 · 배경음악 없음, 장면 중간 「처음으로」는 컷.
+
+## TONE! · SKIN! · IDOL! 영상판 공통 — 스티커 말투 화면 · 자동 촬영 (2026-12-23)
+
+- 사용자 「수원 행사 UI UX 가 마음에 든다 — 로고는 빼고 배경색 · 글자색만 바꿔서」 — 수원 COLOR! 배너 말투(검정 외곽선 4px + 검정 그림자 · Bagel Fat One 제목 · 강조색 알약 단추 · 흰 보조 단추 · 검정 말풍선에 강조색 이름표 · 귀퉁이 반짝이 별 · 알약 위 막대)를 세 프로그램에 그대로. 행사명 · 1999 로고는 없다.
+- 파일 `src/app/booth/programs/sticker.css` 하나(ProgramApp 이 맨 끝에 불러옴). `.pg[data-sticker]` 아래에서만 — ProgramApp 이 TONE!(id tone) · SKIN! · IDOL! 영상판에만 붙인다. **COLOR!(id color)는 붙이지 않는다** — tone.css 의 COLOR! 규칙 그대로.
+- 프로그램마다 다른 것은 두 색뿐: 창 바탕 `--st-panel` · 강조 `--st-hi`. TONE! 라벤더 #b9a7ff · 코랄 #ff9471 / SKIN! 민트 #94dcbc · 분홍 #ffc4d6 / IDOL! 분홍 #ff7cc0 · 라임 #d6ff4f. 글자는 검정.
+- 인화물(결과지 · 사진)은 그대로 — 화면만 바꿨다.
+- 자동 촬영(사용자 「전부 자동 촬영 기능도 넣어」): 세 프로그램 모두 별내와 같은 `useFgAutoShot` + `FgAutoHint`(src/components/funground/FgAutoShot.tsx). 촬영 장면에 도착(data-arrived)한 뒤 4.2초 지나 정면이 1초 이어지면 셋둘하나(TONE! 은 네 컷 차례로). 촬영 단추 · 휴대폰 사진은 그대로. 기기 설정 「자동 촬영」(localStorage, 기본 켬)을 끄면 단추로만.
+  - IDOL! 영상판은 동의 체크 상자 대신 안내 한 줄(「정면을 보고 찍히거나 촬영하기를 누르면 … 동의」). SKIN! · TONE! 동의 문구도 같은 말로.
+  - FgAutoShot 의 「아직 도착 전」 검사에 data-tone · data-skin · data-idol 을 더했다.
+- 시험: 가짜 카메라(design-review/tone-art/test/guest.y4m)로 단추를 누르지 않고 기다리면 세 프로그램 모두 저절로 셋둘하나(5~12초). 걸어 보기(walk.cjs) 세 개 모두 빈 프레임 0.
+- 수원 COLOR! 배포 동결은 2026-12-23 사용자 「수원 동결을 풀고 전부 배포」로 풀었다 — TONE! 은 관리자 목록 · 데모 카드에 다시 실린다.
+
+### 어사이드 UI/UX 1차 점검 반영 (2026-12-23 · design-review/skin-idol-review/round-1/APPLIED.md)
+
+- **한 명만**: TONE! · SKIN! 자동 촬영은 화면 앞에 얼굴이 둘 이상이면 빨간 안내 「한 명만 화면 앞에 서 주세요」만 띄우고 찍지 않는다(`useFgAutoShot({ solo: true })`, 가장 큰 얼굴의 0.55배보다 작은 뒤쪽 얼굴은 안 센다). IDOL! 은 그대로.
+- **SKIN! 얼굴 먼저 확인**: 찍은 사진을 이 기기에서 먼저 보고(`countPeople` — 얼굴 모델) 얼굴이 없거나 둘이면 서버 · AI 에 보내지 않고 바로 다시 찍게. AI 가 faceFound:false(422)이면 분석 연출을 기다리지 않고 바로 촬영으로, 그 뒤에는 자동 촬영을 멈춘다(단추로만 — AI 를 8초마다 부르지 않게). 시간 초과 · 답 깨짐은 503(답으로 만든 결과).
+- **TONE!**: 첫 컷에서 얼굴이 없거나 둘이면 네 컷을 다 찍기 전에 바로 알림. 옷 색 모델 미리 받기를 네 컷 뒤로(자동 촬영 도착 뒤 8~26초 → 5.8초). 「가을 딥이에요」 조사(korean.ts josa). 촬영 뒤 단추 「컬러 진단하기」 · 촬영 단추 「네 컷 촬영하기」.
+- **IDOL!**: 결과 「이 디자인으로 인화하기」가 바로 인화(부스 앱에서만 저절로 — 브라우저 데모는 인쇄 창을 띄우지 않음), 저장 화면 「QR로 받기」 · 「사진 1장 인화」. 「다시 찍기」 · 「콘셉트 바꾸기」. 수아 대사 9줄(촬영 뒤 사진 확인 · 만들기 실패 · 단추로 찍기 갈래 더함) — 글은 `voice-lines/idol-makeup.json` 하나를 IdolSay 가 그대로 읽는다. 시작 단추 창 너비 가득 + 소개 한 줄.
+- **공통**: 「처음으로」 확인 창은 「계속 체험하기」가 강조, 무입력 창도 「계속 체험하기」. 손님이 2분 없으면(fgActive 꺼짐) 배경음악 끔. &sound=0 은 음악도 끈다. 도움말 첫 줄이 자동 촬영을 말한다. 보조 글자 14px 이상.
+- **관리자 창 「이 기기 설정」에 「자동 촬영」 켜기/끄기**(DeviceCommon `auto` 줄 — 별내와 같은 값 acscent-fg-device-settings-v1).
+- 소리: SKIN! 모두 다시 녹음(끝 0.06초 줄임 + 0.2초 빈소리 — 끝이 잘린 듯 들리던 것), 셋둘하나는 「그대로, 움직이지 마세요!」 1.7초. 배경음악 반복 SKIN! 14~74초 · TONE! 20~80초 · IDOL! 새 곡 79초(옛 곡 32초).
+- 관리자 · 데모 카드 썸네일: SKIN! · TONE! 시작 화면 캡처(`/assets/booth-demo/program-{skin,tone}.webp`).
+
+### 소리 — 배경음악 · 길잡이 목소리 (2026-12-23)
+
+- 사용자 「3개 다 사운드도 넣자. 배경음악과 대사 넣어」. 별내 6종과 같은 방식(fg-sound.ts · stage-bgm.ts), 입 모양은 맞추지 않는다.
+- 배경음악: VIDEO_PLANS 의 `bgm`(TONE! `/assets/booth-programs/tone-sound/bgm.m4a` · SKIN! · IDOL! 각 폴더 bgm.m4a). 화면이 떠 있는 동안 돌고, 길잡이가 말하는 동안 작게(0.3 → 0.1). 끄기 &bgm=0.
+- 목소리: `booth-voice.ts` 의 `useBoothVoice` — ProgramApp 이 화면 자막(.tn-say · .sk-say · .id-say)을 지켜보다가, 영상이 장면에 도착하고 글이 0.25초 그대로면 그 글을 읽은 녹음을 한 번. 글 → 열쇠는 `voice-lines/<프로그램>.json`.
+  **자막 글을 고치면 이 JSON 도 같이 고치고 녹음을 다시**(design-review/booth-sound/tools/voice.mjs). 글이 다르면 조용하다. 같은 말은 한 손님에게 세 번까지, 시작 화면이면 새 손님. 끄기 &sound=0.
+  - TONE! 은 흐름 파일(ToneFlow.tsx, 동결)을 건드리지 않고 자막만 보고 말한다. 결과 줄은 여덟 유형 모두 녹음.
+  - SKIN! 결과 자막은 AI 머리말 대신 「결과가 나왔어요! ○○부터 챙겨 볼까요?」(다섯 가지)로 바꿨다 — 미리 녹음하려고. 셋둘하나 자막은 「그대로, 움직이지 마세요!」(12/23 점검 — 「하나, 둘!」이 셔터 뒤에 들렸다).
+  - 촬영 화면 대사는 기기 설정 「자동 촬영」을 따른다(켜면 「정면을 보면 자동으로…」).
+- 녹음 · 음악 원본과 도구: design-review/booth-sound(README).
+- 시험: 걸어 보기(walk.cjs)가 튼 목소리를 찍는다 — TONE! start → shoot-auto → cut-1~4 → shoot-done → analyze → result-○ → style → print → save → start, SKIN! · IDOL! 도 모든 단계. 하나씩 돌리면 빈 프레임 0.
+
 ## DRAW! 캐리커처 (2026-11-11)
 
 키오스크 체험 모드의 캐리커처(DRAW!, `src/app/kiosk/experience/draw`, docs/kiosk-experiences.md)를 포토부스 프로그램으로 옮겼다. 컨셉(버터 옐로 · 코럴 아티스트 스케치북, 스타일 3 × 과장 정도 2, 같은 그림 규칙)은 그대로 두고, 세로 키오스크 → 가로 부스, 영수증 → 4×6 인화지로 바꿨다. 데모 `/booth?mode=caricature&demo=1`(랜딩 `/booth-demo` 'AI 사진' 묶음).

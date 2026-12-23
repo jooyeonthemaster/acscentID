@@ -12,6 +12,7 @@ import {
 import { playTestTone } from '@/lib/booth/device-audio'
 import { UpdateCheckButton } from '@/components/screen/UpdateCheck'
 import { needsReinstall } from '@/lib/device-update'
+import { saveFgSettings, useFgSettings } from '@/lib/funground/device-settings'
 
 /** 부스 앱 화면 배율 선택지 — 큰 모니터일수록 키운다 (매장 1920x1080 모니터는 150%) */
 const SCREEN_ZOOM_OPTIONS = [1, 1.25, 1.5, 1.75] as const
@@ -116,7 +117,7 @@ function NameRow() {
 }
 
 /** 「이 기기 설정」의 줄 — 펀그라운드 별내 체험기처럼 일부만 쓰는 기기가 고른다(2026-12-18) */
-export type DeviceRow = 'name' | 'volume' | 'camera' | 'idle' | 'standby' | 'zoom' | 'diag' | 'update' | 'reload'
+export type DeviceRow = 'name' | 'volume' | 'camera' | 'auto' | 'idle' | 'standby' | 'zoom' | 'diag' | 'update' | 'reload'
 
 export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, rows, diagBack, children }: {
   screenZoom: number | null
@@ -134,6 +135,7 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, 
   const prefs = useDevicePrefs()
   const set = (patch: Parameters<typeof writeDevicePrefs>[0]) => { try { writeDevicePrefs(patch) } catch { /* 저장 공간 없음 */ } }
   const show = (row: DeviceRow) => !rows || rows.includes(row)
+  const fg = useFgSettings()
   return (
     <div className="bad-common rt-scroll">
       {show('name') && <NameRow />}
@@ -150,6 +152,15 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, 
         <span className="bad-note">길잡이 대사 · 배경음악 · 효과음 모두. 바로 적용돼요.</span>
       </section>}
       {show('camera') && <CameraRow />}
+      {/* 자동 촬영 — 별내 체험기와 같은 값(acscent-fg-device-settings-v1). TONE! · SKIN! · IDOL! · CHEESE! 등이 따른다(2026-12-23 사용자 결정 D4) */}
+      {show('auto') && <section className="bad-common-row">
+        <b><Camera size={20} aria-hidden="true" /> 자동 촬영</b>
+        <div className="bad-common-opts">
+          <button type="button" className="rt-choice" aria-pressed={fg.autoShot} onClick={() => saveFgSettings({ autoShot: true })}>켜기</button>
+          <button type="button" className="rt-choice" aria-pressed={!fg.autoShot} onClick={() => saveFgSettings({ autoShot: false })}>끄기</button>
+        </div>
+        <span className="bad-note">켜면 손님이 화면을 똑바로 보면 저절로 셋을 세고 찍어요(TONE! · SKIN! 은 두 사람이 서면 안 찍어요). 끄면 「촬영하기」 단추로만 찍어요. 바로 적용돼요.</span>
+      </section>}
       {show('idle') && <section className="bad-common-row">
         <b>손님이 멈추면 안내까지</b>
         <div className="bad-common-opts">

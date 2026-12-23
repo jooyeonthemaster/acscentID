@@ -30,6 +30,7 @@
     "test:funground-news": "esbuild src/lib/funground/__tests__/news-template.test.ts --bundle --platform=node --format=cjs --packages=external --outfile=.test-build/funground-news/news-template.test.cjs --log-level=warning && node --test .test-build/funground-news/news-template.test.cjs",
     "test:robot-show": "esbuild src/lib/booth/robot-show/__tests__/reading.test.ts --bundle --platform=node --format=cjs --outfile=.test-build/robot-show/reading.test.cjs --log-level=warning && node --test .test-build/robot-show/reading.test.cjs",
     "test:tone": "esbuild src/lib/booth/programs/__tests__/tone.test.ts --bundle --platform=node --format=cjs --packages=external --outfile=.test-build/tone/tone.test.cjs --log-level=warning && node --test .test-build/tone/tone.test.cjs",
+    "test:skin": "esbuild src/lib/booth/programs/__tests__/skin.test.ts --bundle --platform=node --format=cjs --packages=external --outfile=.test-build/skin/skin.test.cjs --log-level=warning && node --test .test-build/skin/skin.test.cjs",
     "test:jimff": "esbuild src/lib/booth/jimff/__tests__/jimff.test.ts --bundle --platform=node --format=cjs --packages=external --outfile=.test-build/jimff/jimff.test.cjs --log-level=warning && node --test .test-build/jimff/jimff.test.cjs"
   },
   "dependencies": {

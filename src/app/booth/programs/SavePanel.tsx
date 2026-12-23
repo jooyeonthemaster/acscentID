@@ -120,9 +120,11 @@ export function usePrint(image: string | null, onPrinted: () => void, options?: 
   return { state, error, print, browser: !getBoothShell() }
 }
 
-export function PrintCard({ printer, label = '사진 1장 인쇄', note = '4×6 사진 한 장 · 화면과 같은 디자인', preparing = false }: {
+export function PrintCard({ printer, label = '사진 1장 인쇄', action = '인쇄하기', note = '4×6 사진 한 장 · 화면과 같은 디자인', preparing = false }: {
   printer: ReturnType<typeof usePrint>
   label?: string
+  /** 단추 글(기본 「인쇄하기」 — IDOL! 영상판은 「인화하기」) */
+  action?: string
   note?: string
   /** 인쇄본을 아직 만드는 중(ANSAN — 폰 저장 QR 을 넣는 중) */
   preparing?: boolean
@@ -145,7 +147,7 @@ export function PrintCard({ printer, label = '사진 1장 인쇄', note = '4×6 
         (waiting || !plain) ? <p>{waiting ? '사진에 휴대폰 저장 QR을 넣는 중이에요…' : note}</p> : null
       )}
       <button type="button" className="pg-btn pg-btn--line" onClick={() => void print()} disabled={waiting || state === 'sending' || state === 'sent' || state === 'failed'}>
-        {waiting ? <><Loader2 className="pg-spin" size={18} />준비 중…</> : state === 'sending' ? <><Loader2 className="pg-spin" size={18} />보내는 중…</> : state === 'sent' ? '인쇄 요청 보냄' : '인쇄하기'}
+        {waiting ? <><Loader2 className="pg-spin" size={18} />준비 중…</> : state === 'sending' ? <><Loader2 className="pg-spin" size={18} />보내는 중…</> : state === 'sent' ? '인쇄 요청 보냄' : action}
       </button>
     </section>
   )

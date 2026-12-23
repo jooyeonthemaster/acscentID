@@ -28,6 +28,9 @@ import { makeStripQr, type StripQr } from './strip-print'
 import { crop34, cutTone, isLandscape, renderTone, TONE_DESIGNS, TONE_EVENT_DESIGNS, type ToneCut, type ToneDesign, type ToneLook } from './tone-print'
 import { loadToneEventArt } from './tone-card-print'
 import { useCamera } from './use-camera'
+import { countPeople, FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { josa } from '@/lib/kiosk/expansion/korean'
+import { useFgSettings } from '@/lib/funground/device-settings'
 import './tone.css'
 
 type Step = 'shoot' | 'analyze' | 'result' | 'print' | 'save'
@@ -176,7 +179,8 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
   const [error, setError] = useState<string | null>(null)
   const timers = useRef<number[]>([])
   useEffect(() => () => { timers.current.forEach((t) => window.clearTimeout(t)) }, [])
-  useEffect(() => { warmGarmentEngine() }, [done])
+  // 옷 색 모델 미리 받기 — TONE!(기본)은 네 컷을 다 찍은 뒤에(2026-12-23 어사이드 점검 B6 — 촬영 중 얼굴 인식과 같이 돌아 자동 촬영이 8~26초 늦었다). COLOR! 는 그대로
+  useEffect(() => { if (event || done) warmGarmentEngine() }, [done, event])
   const { setBusy } = ctx
   useEffect(() => { setBusy(run !== null); return () => setBusy(false) }, [run, setBusy])
   const thumbs = useMemo(() => shots.map((s) => s.toDataURL('image/jpeg', 0.8)), [shots])
@@ -189,6 +193,15 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
       setFlash(true); later(260, () => setFlash(false))
       try {
         const pic = crop34(await camera.still()), next = [...taken, pic]
+        // TONE!(기본) 첫 컷에서 얼굴이 없거나 둘 이상이면 네 컷을 다 찍기 전에 바로 알린다(2026-12-23 어사이드 점검 B17 · 사용자 결정 D8)
+        if (!event && cut === 0) {
+          const people = await countPeople(pic)
+          if (people === 0 || (people !== null && people > 1)) {
+            onShots([]); setRun(null)
+            setError(people === 0 ? '얼굴이 보이지 않아요. 화면 가운데 얼굴을 맞추고 다시 찍어 주세요.' : '두 사람 이상이 보여요. 한 명만 화면 앞에 서 주세요.')
+            return
+          }
+        }
         onShots(next); setHold(pic.toDataURL('image/jpeg', 0.8))
         later(HOLD_MS, () => { setHold(null); if (next.length < need) shootCut(cut + 1, next); else setRun(null) })
       } catch (cause) {
@@ -215,6 +228,10 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
     return () => window.clearTimeout(t)
   }, [watching, face])
   const camSource = useCallback(() => (camera.source === 'dslr' ? camera.liveRef.current : camera.videoRef.current), [camera.source, camera.liveRef, camera.videoRef])
+  // TONE!(기본) 자동 촬영(2026-12-23 사용자 「전부 자동 촬영 기능도 넣어」) — 촬영 장면에 도착한 뒤 정면을 1초 보면 네 컷을 차례로 찍는다(FgAutoShot · 기기 설정 「자동 촬영」을 끄면 단추로만).
+  //   COLOR!(행사)는 위 거울 전구(FaceTrack) 그대로
+  const autoShotOn = useFgSettings().autoShot
+  const autoShot = useFgAutoShot({ armed: !event && !done && !off && !run && !phone && camera.state === 'ready', source: camSource, onShoot: () => startRef.current(), solo: true })
   // COLOR! — 찍고 나서 AUTO_GO_S 초 동안 아무 입력(누름 · 키)이 없으면 저절로 「내 컬러 찾기」(2026-12-17 사용자). 누를 때마다 처음부터 다시 센다
   const autoOn = event && done && !run
   const auto = useAutoGo(autoOn, AUTO_GO_S, onNext)
@@ -267,7 +284,7 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
   const say = off ? '카메라가 잠깐 쉬고 있네요.\n연결을 한 번만 확인해 주세요.'
     : done ? '네 컷 모두 잘 나왔어요.\n이제 색을 대 볼게요.'
       : run ? (run.cut === 0 ? '얼굴빛을 볼 거예요.\n정면을 봐 주세요.' : `좋아요!\n${POSES[run.cut]}`)
-        : '안경과 모자는 벗고, 머리는 귀 뒤로.\n혼자 찍을 때 가장 정확해요.'
+        : autoShotOn ? '안경과 모자는 벗고, 머리는 귀 뒤로.\n정면을 보면 자동으로 네 컷을 찍어요.' : '안경과 모자는 벗고, 머리는 귀 뒤로.\n혼자 찍을 때 가장 정확해요.'
   return (
     <>
     <Panel
@@ -275,14 +292,14 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
       actions={done ? (
         <>
           <button type="button" className="pg-btn tn-line" onClick={() => onShots([])}><RotateCcw size={20} />다시 찍기</button>
-          <button type="button" className="pg-btn tn-go" onClick={onNext}><span>내 컬러 찾기</span><ArrowRight size={22} aria-hidden="true" /></button>
+          <button type="button" className="pg-btn tn-go" onClick={onNext}><span>컬러 진단하기</span><ArrowRight size={22} aria-hidden="true" /></button>
         </>
       ) : (
         <>
           <button type="button" className="pg-btn tn-line" onClick={() => setPhone(true)} disabled={!!run}><ImagePlus size={20} />휴대폰 사진</button>
           {off
             ? <button type="button" className="pg-btn tn-go" onClick={camera.retry}><RefreshCw size={20} /><span>다시 연결하기</span></button>
-            : <button type="button" className="pg-btn tn-go" onClick={start} disabled={!!run || camera.state !== 'ready'}><Camera size={22} /><span>{run ? `${run.cut + 1}번째 컷 촬영 중` : '네 컷 촬영 시작'}</span></button>}
+            : <button type="button" className="pg-btn tn-go" onClick={start} disabled={!!run || camera.state !== 'ready'}><Camera size={22} /><span>{run ? `${run.cut + 1}번째 컷 촬영 중` : '네 컷 촬영하기'}</span></button>}
         </>
       )}
     >
@@ -297,6 +314,7 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
                 {camera.state === 'starting' && <p className="tn-cam-note">카메라를 켜는 중…</p>}
                 {run && !hold && <b key={`${run.cut}-${run.left}`} className="tn-count" aria-live="assertive">{run.left}</b>}
                 {hold && <img className="tn-hold" src={hold} alt="방금 찍은 컷" />}
+                {!run && <FgAutoHint state={autoShot} />}
               </>
             )}
         {flash && <div className="pg-flash" aria-hidden="true" />}
@@ -306,7 +324,7 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
           {POSES.map((p, i) => <li key={p} data-state={run?.cut === i ? 'now' : shots[i] ? 'done' : undefined}><b>{shots[i] ? <Check size={16} strokeWidth={3} /> : i + 1}</b><span>{p}</span></li>)}
         </ol>
         {error && <p className="tn-warn" role="alert">{error}</p>}
-        {!done && !run && <p className="tn-consent"><b>촬영 버튼을 누르면 동의한 것으로 봐요.</b> 얼굴 사진 한 장은 풀이 글을 쓰려고 OpenRouter(미국)를 거쳐 Google Gemini로 보내고, 저희는 따로 저장하지 않아요. 완성 사진만 휴대폰 저장용으로 {photoKeepLabel()} 보관해요. 만 14세 미만은 보호자와 함께해 주세요.</p>}
+        {!done && !run && <p className="tn-consent"><b>정면을 보고 찍히거나 촬영 버튼을 누르면 동의한 것으로 봐요.</b> 얼굴 사진 한 장은 풀이 글을 쓰려고 OpenRouter(미국)를 거쳐 Google Gemini로 보내고, 저희는 따로 저장하지 않아요. 완성 사진만 휴대폰 저장용으로 {photoKeepLabel()} 보관해요. 만 14세 미만은 보호자와 함께해 주세요.</p>}
       </div>
     </Panel>
     {phone && <PhoneSheet ctx={ctx} need={SHOTS} onClose={() => setPhone(false)} onPhotos={(pics) => { setPhone(false); if (pics.length >= SHOTS) onShots(pics.slice(0, SHOTS).map(crop34)) }} />}
@@ -538,7 +556,7 @@ function ResultStep({ event, look, cuts, main, onMain, onNext }: { event: boolea
   return (
     <Panel
       wide className="tn-result" mark={`나의 계절 · ${SEASON_KO[t.season]}`}
-      say={page === 0 ? `찾았어요! 당신은 ${t.ko}예요.\n색을 눌러 배경을 바꿔 보세요.` : '오늘부터 바로 써 볼 수 있어요.\n사진으로도 남겨 드릴게요.'}
+      say={page === 0 ? `찾았어요! 당신은 ${josa(t.ko, '이에요/예요')}.\n색을 눌러 배경을 바꿔 보세요.` : '오늘부터 바로 써 볼 수 있어요.\n사진으로도 남겨 드릴게요.'}
       actions={page === 0 ? (
         <button type="button" className="pg-btn tn-go" onClick={() => { setPick({ bad: false, i: pick.bad ? t.four[0] : pick.i }); setPage(1) }}><span>스타일 안내 보기</span><ArrowRight size={22} aria-hidden="true" /></button>
       ) : (
@@ -596,7 +614,7 @@ function PrintStep({ event, look, cuts, main, onMain, design, onDesign, copies, 
   return (
     <Panel
       wide className={`tn-print${event ? ' tn-print-event' : ''}`} mark={event ? `나의 결과지 · ${TONE_TYPES[look.typeId].ko}` : '사진 고르기'}
-      say={event ? `찾았어요! 당신은 ${TONE_TYPES[look.typeId].ko}예요.\n결과지를 세로 · 가로 중에 골라 뽑아 가세요.` : '어떤 사진으로 가져가실래요?\n배경은 모두 당신의 색이에요.'}
+      say={event ? `찾았어요! 당신은 ${josa(TONE_TYPES[look.typeId].ko, '이에요/예요')}.\n결과지를 세로 · 가로 중에 골라 뽑아 가세요.` : '어떤 사진으로 가져가실래요?\n배경은 모두 당신의 색이에요.'}
       actions={<>
         {!event && <button type="button" className="pg-btn tn-line" onClick={onBack}><ArrowLeft size={20} />결과 보기</button>}
         <button type="button" className="pg-btn tn-go" disabled={!sheet} onClick={() => sheet && onPrint(sheet)}><Printer size={20} /><span>{event ? '인화하기' : `${copies}장 인화하기`}</span></button>

@@ -5,7 +5,7 @@
 //   Web Audio 로 이음매 없이 돈다(<audio loop> 는 돌 때 틈이 난다 — 하린 루트 harin-bgm.ts 와 같은 방식).
 //   길잡이가 말하는 동안(talk 조각)은 작게(0.7초쯤에 걸쳐 내리고 끝나면 1.5초쯤에 걸쳐 올림), 대기화면(한복 로봇)이 덮으면 1.5초에 걸쳐 끄고 깨면 다시 켠다.
 //   부스 앱은 소리 자동재생이 허용돼 켜자마자 나오고, 보통 브라우저(데모)는 손님의 첫 터치에서 소리 장치를 깨운다.
-//   끄기: 주소에 &bgm=0
+//   끄기: 주소에 &bgm=0(음악만) · &sound=0(소리 모두)
 
 import { useEffect } from 'react'
 
@@ -132,7 +132,9 @@ export function duckStageBgm(why: string, on: boolean) {
 /** 배경음악 — src 가 null 이면 끈다 · duck 이면(길잡이가 말하는 중) 작게 */
 export function useStageBgm(src: string | null, duck: boolean) {
   useEffect(() => {
-    const off = new URLSearchParams(window.location.search).get('bgm') === '0'
+    // &bgm=0 음악만 · &sound=0 소리 모두(목소리 · 효과음과 같이 — 2026-12-23 어사이드 점검 B21)
+    const q = new URLSearchParams(window.location.search)
+    const off = q.get('bgm') === '0' || q.get('sound') === '0'
     void play(off ? null : src)
   }, [src])
   useEffect(() => duckStageBgm('talk', duck), [duck])

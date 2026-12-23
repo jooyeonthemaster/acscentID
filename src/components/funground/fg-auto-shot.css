@@ -11,6 +11,7 @@
 :is(.fg-stage, .kx-root, .ksk-root, .pg) .fg-auto { padding: .55em 1.05em; }
 .fg-auto > i { width: .62em; height: .62em; border-radius: 50%; background: #ffffff; opacity: .8; flex: none; }
 .fg-auto[data-state='ok'] { background: rgba(22, 150, 84, .94); }
+.fg-auto[data-state='many'] { background: rgba(214, 48, 49, .95); }
 .fg-auto[data-state='ok'] > i { opacity: 1; animation: fg-auto-pulse .6s ease-in-out infinite alternate; }
 @keyframes fg-auto-pulse { from { transform: scale(.75); } to { transform: scale(1.15); } }
 /* 키오스크 세로 액자(NEXT! · COLOR! 노트북판)는 칸이 작다 */

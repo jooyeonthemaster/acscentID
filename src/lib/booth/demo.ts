@@ -66,7 +66,8 @@ const BOOTH_BASE: BoothDemo[] = [
   { id: 'idol-mv-still', mode: 'kwave-2026', concept: 'mv-still', tag: 'MV', name: '뮤비 스틸', desc: '네온이 가득한 뮤직비디오의 한 장면처럼, 강한 컬러 조명과 액세서리.', needs: ['camera', 'ai', 'print'], group: 'idol', color: '#1f8a9a', screen: shot('idol-mv-still'), print: shot('print-mv-still') },
   // 포토부스 프로그램 14종 — 화면 견본은 실제 시작 화면 캡처(/assets/booth-demo/program-<id>.webp).
   // 행사 전용(event)과 특정 고객 전용(site — 펀그라운드)은 아래 「행사 · 고객 맞춤」 묶음에 따로 싣는다
-  ...PROGRAMS.filter((p) => !p.event && !p.site && p.id !== 'tone').map((p): BoothDemo => ({
+  //   TONE! 은 수원 COLOR! 배포 동결 동안 뺐다가 다시 싣는다(2026-12-23 사용자 「수원 동결을 풀고 전부 배포」)
+  ...PROGRAMS.filter((p) => !p.event && !p.site).map((p): BoothDemo => ({
     id: `program-${p.id}`,
     mode: p.id,
     tag: p.card.tag,
@@ -74,7 +75,7 @@ const BOOTH_BASE: BoothDemo[] = [
     desc: p.card.desc,
     needs: p.kind === 'photo'
       ? ['camera', 'ai', ...(p.capture.people > 1 ? ['two' as const] : []), 'print']
-      : p.kind === 'mv' ? ['camera', 'mic', 'video', 'qr'] : p.kind === 'reading' ? ['camera', 'print', 'qr'] : p.kind === 'strip' ? ['camera', 'ai', 'video', 'print', 'qr'] : p.kind === 'tone' ? ['camera', 'ai', 'print', 'qr'] : p.kind === 'studio' ? ['camera', 'print', 'qr'] : ['phone', 'video', 'qr'],
+      : p.kind === 'mv' ? ['camera', 'mic', 'video', 'qr'] : p.kind === 'reading' ? ['camera', 'print', 'qr'] : p.kind === 'strip' ? ['camera', 'ai', 'video', 'print', 'qr'] : p.kind === 'tone' || p.kind === 'skin' ? ['camera', 'ai', 'print', 'qr'] : p.kind === 'studio' ? ['camera', 'print', 'qr'] : ['phone', 'video', 'qr'],
     badges: p.card.badges,
     // 주거복지대전 제안서(2026-10-26) 묶음: 입주 기념사진 · 2046 미래 도시 주민 · 과거로의 여행(TIME!)
     group: ['housing-movein', 'housing-2046', 'history'].includes(p.id) ? 'housing' : p.kind === 'photo' ? 'photo' : 'video',
@@ -84,6 +85,8 @@ const BOOTH_BASE: BoothDemo[] = [
     print: HOUSING_SHOT[p.id]?.print,
     href: HOUSING_SHOT[p.id] ? (cleanKey) => `${boothDemoHref({ mode: p.id }, cleanKey)}&camera=webcam` : undefined,
   })),
+  // IDOL! 영상판(2026-12-23) — 메이크업 디렉터 수아의 무대 뒤(video-stage.tsx VIDEO_PLANS['idol-makeup']). 기본판 옆에 나란히(&lab=video)
+  idolVideoDemo(),
   // 주거복지대전(2026-12-16) 행사 전용 셋 — 주거복지 데모(/booth-demo/housing)와 같은 주소 · 같은 견본(2026-12-08 사용자 지시: 데모 사이트에 모두).
   // HOME FIT! 는 로봇 부스를 토정비결로 바꾸며 행사 랜딩에서 뺐지만 화면이 살아 있어 함께 싣는다
   { ...eventDemo('housing-tojeong', { screen: shot('housing/tojeong'), print: shot('housing/print-tojeong'), webcam: true }), group: 'housing' },
@@ -139,6 +142,16 @@ export const BOOTH_DEMOS: BoothDemo[] = [
 ]
 
 /** 행사 전용 프로그램 카드(catalog 의 event) — 문구는 프로그램 카드에서 */
+function idolVideoDemo(): BoothDemo {
+  const p = PROGRAMS.find((x) => x.id === 'idol-makeup')!
+  return {
+    id: 'program-idol-makeup-video', variantOf: 'program-idol-makeup', mode: p.id, tag: `${p.card.tag} · 영상판`, name: `${p.name} — 메이크업 디렉터 수아`,
+    desc: '메이크업 디렉터 수아가 무대 뒤 복도에서 맞이해 조명 거울 앞에서 한 컷 찍고, 콘셉트 보드에서 무대를 고른 뒤 무대 옆에서 메이크업을 올려 무대 위에서 결과를 보여 줘요.',
+    needs: ['camera', 'ai', 'print'], badges: p.card.badges, group: 'photo', color: p.card.color,
+    screen: '/assets/booth-programs/idol-video/lobby.webp', href: (cleanKey) => `${boothDemoHref({ mode: p.id }, cleanKey)}&lab=video`,
+  }
+}
+
 function eventDemo(id: string, o: { screen: string; print?: string; desc?: string; webcam?: boolean }): BoothDemo {
   const p = findProgram(id)!
   return {

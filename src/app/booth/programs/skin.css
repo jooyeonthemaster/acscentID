@@ -1,0 +1,152 @@
+/* SKIN! AI 스킨케어 분석(SkinFlow.tsx) — 늘 영상판. 무대(1280×720) 뒤에 영상(video-stage.tsx · .vs), 위에 제목줄 · 오른쪽 패널 하나 · 왼쪽 아래 자막.
+   톤: 밝은 식물 연구소 — 흰 반투명 유리 패널 · 짙은 초록 글자 · 세이지 버튼. 영상 속 이슬은 화면 왼쪽 45% 안이라 패널은 오른쪽(기본 472px, 질문 · 결과는 600px).
+   결과 · 받기에서는 4×6 결과지 미리보기가 이슬과 패널 사이(루틴 카운터 위 빈 벽)에 뜬다(sk-sheet-float).
+   data-skin 아래에서만. 패널 · 자막 · 결과지는 영상이 장면에 도착한 뒤(data-arrived) 나타난다. */
+
+.pg[data-skin] {
+  --sk-ink: #1f2a24;
+  --sk-muted: #6d7a72;
+  --sk-sage: #4f7a62;
+  --sk-light: #e3ece5;
+  --sk-line: rgba(31, 42, 36, 0.12);
+  --sk-glass: rgba(255, 255, 255, 0.86);
+  --pg-ink: var(--sk-ink);
+  --pg-muted: var(--sk-muted);
+  --pg-accent: var(--sk-sage);
+  --pg-on-accent: #ffffff;
+  --pg-surface: rgba(31, 42, 36, 0.03);
+  --pg-line: var(--sk-line);
+  --pg-radius: 12px;
+  --pg-bg: #f4f3ee;
+  color: var(--sk-ink);
+}
+.pg[data-skin] .pg-stage { background: #f4f3ee; }
+.pg[data-skin] .pg-stage::before { z-index: 3; }
+.pg[data-skin] .pg-top, .pg[data-skin] .pg-body { z-index: 1; }
+.pg[data-skin] .pg-top { background: linear-gradient(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0)); color: var(--sk-ink); }
+.pg[data-skin] .pg-top .pg-wordmark { color: var(--sk-sage); font-size: 24px; }
+.pg[data-skin] .pg-top .pg-top-name { color: var(--sk-muted); font-weight: 600; }
+.pg[data-skin] .pg-icon-btn { color: var(--sk-ink); font-weight: 600; }
+.pg[data-skin] .pg-dots li[data-state='active'] { background: var(--sk-sage); color: #fff; }
+
+.pg[data-skin] .pg-body { pointer-events: none; }
+.pg[data-skin][data-arrived] .pg-body { pointer-events: auto; }
+
+/* ── 패널 ── */
+.sk-layout { --sk-w: 472px; position: absolute; inset: 0; display: flex; justify-content: flex-end; padding: 4px 26px 22px; }
+.sk-layout[data-wide] { --sk-w: 600px; }
+.sk-panel {
+  position: relative; display: flex; flex-direction: column; gap: 14px; width: var(--sk-w); height: 100%; min-height: 0; padding: 18px 22px 20px;
+  border-radius: 20px; background: var(--sk-glass); border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 24px 60px rgba(30, 50, 40, 0.16), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  backdrop-filter: blur(18px) saturate(1.1); -webkit-backdrop-filter: blur(18px) saturate(1.1);
+}
+.sk-mark { margin: 0; display: flex; align-items: center; gap: 12px; flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.2em; color: var(--sk-sage); }
+.sk-mark::after { content: ''; flex: 1; height: 1px; background: var(--sk-line); }
+.pg[data-skin]:not([data-arrived]) .sk-panel { opacity: 0; transform: translateX(24px); }
+.pg[data-skin][data-arrived] .sk-panel { opacity: 1; transform: none; transition: opacity 0.5s ease 0.1s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s; }
+.sk-content { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.sk-actions { display: flex; gap: 10px; justify-content: flex-end; flex: none; }
+.sk-actions .pg-btn { min-height: 60px; height: 60px; font-size: 18px; font-weight: 700; border-radius: 14px; }
+.pg[data-skin] .sk-go { flex: 0 0 56%; background: var(--sk-sage); color: #fff; border: 0; }
+.pg[data-skin] .sk-go:disabled { opacity: 0.45; }
+.pg[data-skin] .sk-line { flex: 1 1 0; min-width: 0; padding: 0 12px; font-size: 16px; background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(31, 42, 36, 0.16); color: var(--sk-ink); }
+.sk-actions .sk-go:only-child { flex: 1 1 auto; }
+.sk-result .sk-actions .sk-go { flex-basis: 42%; }
+
+/* 이슬의 말 — 왼쪽 영상 아래 가운데, 영화 자막처럼 */
+.sk-say { position: absolute; left: 40px; bottom: 30px; width: calc(100% - var(--sk-w) - 26px - 80px); margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; pointer-events: none; z-index: 2; }
+.sk-say span { padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.9); font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: var(--sk-sage); }
+.sk-say b { max-width: 100%; padding: 9px 18px 10px; border-radius: 12px; background: rgba(31, 42, 36, 0.74); color: #fff; font-size: 22px; font-weight: 600; line-height: 1.42; letter-spacing: -0.015em; word-break: keep-all; white-space: pre-line; text-wrap: balance; animation: sk-say-in 0.5s ease both; }
+@keyframes sk-say-in { from { opacity: 0; transform: translateY(6px); } }
+.pg[data-skin]:not([data-arrived]) .sk-say { opacity: 0; }
+.pg[data-skin][data-arrived] .sk-say { opacity: 1; transition: opacity 0.4s ease 0.25s; }
+
+/* ── 시작 ── */
+.sk-start .sk-content { justify-content: center; gap: 16px; }
+.sk-wordmark { font-family: var(--pg-f-bricolage), 'Pretendard', sans-serif; font-weight: 800; font-stretch: 80%; font-size: 92px; line-height: 0.9; letter-spacing: -0.02em; color: var(--sk-sage); }
+.sk-headline { margin: 0; display: grid; font-size: 30px; font-weight: 700; line-height: 1.32; letter-spacing: -0.03em; }
+.sk-lead { margin: 0; font-size: 15px; line-height: 1.55; color: var(--sk-muted); word-break: keep-all; }
+.sk-steps { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.sk-steps li { display: flex; align-items: baseline; gap: 12px; padding-top: 8px; border-top: 1px solid var(--sk-line); font-size: 17px; font-weight: 600; }
+.sk-steps b { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; color: var(--sk-muted); font-variant-numeric: tabular-nums; }
+
+/* ── 질문 ── */
+.sk-q { margin: 0; padding: 0; border: 0; display: grid; gap: 10px; }
+.sk-q legend { padding: 0; margin-bottom: 10px; font-size: 19px; font-weight: 800; }
+.sk-q legend small { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--sk-muted); }
+.sk-feels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sk-feels button { position: relative; display: grid; gap: 4px; min-height: 84px; padding: 14px 16px; text-align: left; border-radius: 14px; border: 1px solid rgba(31, 42, 36, 0.14); background: rgba(255, 255, 255, 0.72); color: var(--sk-ink); cursor: pointer; }
+.sk-feels button b { font-size: 19px; font-weight: 700; }
+.sk-feels button span { font-size: 14px; color: var(--sk-muted); }
+.sk-feels button svg { position: absolute; right: 12px; top: 12px; color: var(--sk-sage); }
+.sk-feels button[data-on] { border: 2px solid var(--sk-sage); background: var(--sk-light); padding: 13px 15px; }
+.sk-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sk-chips button { min-height: 56px; padding: 0 8px; border-radius: 999px; border: 1px solid rgba(31, 42, 36, 0.16); background: rgba(255, 255, 255, 0.72); font-size: 16px; font-weight: 700; color: var(--sk-ink); cursor: pointer; }
+.sk-chips button[data-on] { background: var(--sk-sage); border-color: var(--sk-sage); color: #fff; }
+
+/* ── 촬영 — 3:4 거울 카메라 ── */
+.sk-shoot .sk-content { align-items: center; gap: 10px; }
+.sk-cam { position: relative; flex: 1 1 0; min-height: 0; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 50% / 38%; background: #1d2420; display: grid; place-items: center; box-shadow: 0 0 0 6px #fff, 0 0 0 7px var(--sk-line), 0 0 40px rgba(255, 255, 255, 0.9); }
+.sk-cam .pg-cam-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sk-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sk-guide ellipse { fill: none; stroke: rgba(255, 255, 255, 0.85); stroke-width: 2; stroke-dasharray: 7 7; }
+.sk-cam-note { position: absolute; margin: 0; color: rgba(255, 255, 255, 0.8); font-size: 15px; font-weight: 600; }
+.sk-cam--off { flex: 1; border-radius: 16px; gap: 8px; align-content: center; color: #bdbdbd; font-size: 16px; font-weight: 600; text-align: center; padding: 0 24px; }
+.sk-cam--off p { margin: 0; }
+.sk-count { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); border: 2px solid rgba(255, 255, 255, 0.9); backdrop-filter: blur(4px); font-weight: 300; font-size: 70px; line-height: 1; color: #fff; animation: sk-tick 1s ease-out both; }
+@keyframes sk-tick { from { transform: scale(1.14); opacity: 0.4; } 30% { transform: none; opacity: 1; } }
+.sk-warn { margin: 0; align-self: stretch; padding: 9px 12px; border-radius: 10px; background: #fff3e0; color: #8a4b00; font-size: 14px; font-weight: 600; line-height: 1.45; word-break: keep-all; }
+.sk-consent { margin: 0; align-self: stretch; font-size: 11.5px; line-height: 1.5; color: var(--sk-muted); word-break: keep-all; }
+.sk-consent b { color: var(--sk-ink); font-weight: 600; }
+.sk-phone { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; background: none; font-size: 13px; font-weight: 700; color: var(--sk-sage); cursor: pointer; }
+
+/* ── 분석 ── */
+.sk-analyze .sk-content { align-items: center; justify-content: center; gap: 18px; }
+.sk-scan { position: relative; height: 54%; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 18px; box-shadow: 0 10px 30px rgba(30, 50, 40, 0.18); }
+.sk-scan img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sk-scan i { position: absolute; left: 0; right: 0; height: 30%; background: linear-gradient(rgba(120, 220, 190, 0), rgba(120, 220, 190, 0.45), rgba(120, 220, 190, 0)); animation: sk-scan 2.2s ease-in-out infinite alternate; }
+@keyframes sk-scan { from { top: -30%; } to { top: 100%; } }
+.sk-stages { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; align-self: stretch; }
+.sk-stages li { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; color: var(--sk-muted); }
+.sk-stages li i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; }
+.sk-stages li[data-state='now'] { color: var(--sk-ink); }
+.sk-stages li[data-state='now'] i { border-color: var(--sk-sage); border-top-color: transparent; animation: sk-spin 0.9s linear infinite; }
+.sk-stages li[data-state='done'] { color: var(--sk-sage); }
+@keyframes sk-spin { to { transform: rotate(360deg); } }
+
+/* ── 결과 ── */
+.sk-result .sk-content { gap: 12px; }
+.sk-head { display: flex; gap: 16px; align-items: center; }
+.sk-score { --v: 70; position: relative; flex: none; width: 104px; height: 104px; border-radius: 50%; display: grid; place-content: center; text-align: center;
+  background: radial-gradient(closest-side, #fff 78%, transparent 80% 100%), conic-gradient(var(--sk-sage) calc(var(--v) * 1%), var(--sk-light) 0); }
+.sk-score b { font-size: 36px; font-weight: 800; line-height: 1; }
+.sk-score span { font-size: 9px; font-weight: 700; letter-spacing: 0.14em; color: var(--sk-muted); }
+.sk-type { margin: 0 0 4px; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+.sk-summary { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--sk-ink); word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.sk-bars { margin: 0; padding: 10px 0 0; list-style: none; display: grid; gap: 7px; border-top: 1px solid var(--sk-line); }
+.sk-bars li { display: grid; grid-template-columns: 104px 1fr 32px 96px; align-items: center; gap: 10px; font-size: 15px; }
+.sk-bars span { font-weight: 700; }
+.sk-bars i { position: relative; height: 9px; border-radius: 9px; background: var(--sk-light); overflow: hidden; }
+.sk-bars i::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--v); border-radius: 9px; background: var(--sk-sage); animation: sk-bar 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.6s both; }
+@keyframes sk-bar { from { width: 0; } }
+.sk-bars b { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.sk-bars em { font-style: normal; font-size: 13px; color: var(--sk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sk-routine { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 10px; border-top: 1px solid var(--sk-line); }
+.sk-routine p { margin: 0 0 6px; font-size: 13px; font-weight: 800; letter-spacing: 0.06em; color: var(--sk-sage); }
+.sk-routine ol { margin: 0; padding: 0 0 0 20px; display: grid; gap: 3px; font-size: 15px; font-weight: 600; }
+.sk-tip { margin: auto 0 0; display: flex; gap: 10px; align-items: baseline; padding: 10px 14px; border-radius: 12px; background: var(--sk-light); font-size: 15px; font-weight: 600; line-height: 1.4; word-break: keep-all; }
+.sk-tip b { flex: none; font-size: 13px; font-weight: 800; color: var(--sk-sage); }
+
+/* 결과지 미리보기 — 이슬(왼쪽)과 패널(472px, x 782 부터) 사이 빈 벽에(1280 기준 x 396~769) */
+.sk-sheet-float { position: absolute; left: 396px; top: 70px; height: 560px; aspect-ratio: 2 / 3; margin: 0; pointer-events: none; transform: rotate(-2deg); }
+.sk-sheet-float img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 6px; box-shadow: 0 24px 50px rgba(30, 50, 40, 0.28), 0 0 0 1px rgba(31, 42, 36, 0.08); }
+.pg[data-skin]:not([data-arrived]) .sk-sheet-float { opacity: 0; transform: rotate(-2deg) translateY(20px); }
+.pg[data-skin][data-arrived] .sk-sheet-float { opacity: 1; transform: rotate(-2deg); transition: opacity 0.6s ease 0.5s, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s; }
+/* 결과 · 받기에서는 자막이 결과지 아래를 가리지 않게 이슬 쪽(왼쪽 30%)에만 */
+.pg[data-skin] :is(.sk-result, .sk-save) .sk-say { width: 330px; left: 30px; }
+.pg[data-skin] :is(.sk-result, .sk-save) .sk-say b { font-size: 18px; }
+
+/* ── 받기 ── */
+.sk-save .sk-content { gap: 12px; }
+.pg[data-skin] .sk-save .pg-card { border: 1px solid var(--sk-line); background: rgba(255, 255, 255, 0.7); border-radius: 14px; }

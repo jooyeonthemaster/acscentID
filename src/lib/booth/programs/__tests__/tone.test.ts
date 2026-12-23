@@ -40,7 +40,7 @@ test('AI 글이 칸보다 길거나 비면 그 칸만 미리 쓴 문장', () => 
   assert.equal(n.summary, base.summary); assert.equal(n.title, '물빛')
 })
 test('프로그램 · 운영 모드 · 영상판 목록에 등록', () => {
-  assert.equal(findProgram('tone')?.kind, 'tone'); assert.ok(!BOOTH_MODE_IDS.includes('tone'), 'TONE! 은 아직 초안 — 목록에 없다'); assert.ok(BOOTH_VIDEO_MODE_IDS.includes('tone'))
+  assert.equal(findProgram('tone')?.kind, 'tone'); assert.ok(BOOTH_MODE_IDS.includes('tone'), 'TONE! 은 운영 목록에 있다(12/23)'); assert.ok(BOOTH_VIDEO_MODE_IDS.includes('tone'))
   assert.equal(personalColorType('winter-deep').season, 'winter')
 })
 

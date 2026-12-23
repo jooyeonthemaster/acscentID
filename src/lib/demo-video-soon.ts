@@ -35,7 +35,6 @@ export const VIDEO_SOON_GUIDE: Record<string, string> = {
   'idol-mv-still': 'MV 감독 네온',
   'program-runway': '런웨이 디렉터 마리',
   'program-fashion-time': '패션 타임 스타일리스트 레트',
-  'program-idol-makeup': '메이크업 디렉터 수아',
   'program-fan-card': '포토카드 디자이너 봄',
   'program-graduation': '졸업 사진가 선우',
   'program-history': '기록관 사관 한빛',

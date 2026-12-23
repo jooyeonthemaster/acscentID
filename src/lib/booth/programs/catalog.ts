@@ -20,6 +20,8 @@ export const PROGRAM_IDS = [
   'tone',
   // COLOR!(2026-12-16) — 「스무살까지 0.01, 가능성은 무한대 · 1999」(경기도) AI 퍼스널 컬러 진단: TONE! 흐름 그대로, 인화는 행사 결과지 세로 · 가로(tone-event.ts · tone-card-print.ts)
   'color',
+  // SKIN! AI 스킨케어 분석(2026-12-23) — 스킨케어 연구원 「이슬」의 식물 연구소: 질문 둘 → 얼굴 한 장 → AI 가 다섯 항목 · 아침 / 저녁 루틴 → 4×6 결과지(SkinFlow.tsx, 늘 영상판)
+  'skin',
   // 펀그라운드 별내(9~19세 공공시설) 상설 체험기 견적 A안의 새 프로그램(2026-11-14) — 펀그라운드 데모(/booth-demo/funground)에서만 연다(site)
   'quest', 'mvp',
   // 펀그라운드 A안 DREAM! 꿈의 직업 포토(2026-11-14) — 옷 · 배경만 바꾸는 사진형이라 Seedream($0.018)
@@ -41,11 +43,12 @@ export type ProgramId = (typeof PROGRAM_IDS)[number]
  * reading: 한 컷(+ 생년월일) → AI 가 새해 이야기 글 → 찍은 사진 + 글을 기기 안에서 4×6 으로 합성(그림 생성 없음) — 연말 시상식 관상 · 사주 · 손금
  * studio: 네 컷 연속 촬영 → 프레임 고르기 → 4×6 세로 한 장에 2×2(AI 없음, 기기 안 합성) — CHEESE! 스튜디오
  * tone: 네 컷 연속 촬영 → 퍼스널 컬러 8유형 진단(색은 기기가 재고 AI 는 풀이 글만) → 베스트 컬러 배경 4×6 세 가지 중 하나 — TONE!
+ * skin: 질문 둘(세안 뒤 느낌 · 고민) → 얼굴 한 컷 → AI 가 사진 · 답으로 피부 다섯 항목 점수 · 아침 / 저녁 루틴 → 4×6 결과지 · QR(기기 안 합성) — SKIN!
  * policy: 문항 4개 → 한 컷 → 「미래의 내 집」 합성 사진 + 규칙이 고른 주거복지 정책 처방전(AI 는 글 두 줄) → 4×6 · QR(정책별 공식 안내) — 주거복지대전 HOME FIT!
  * family: 1~4명 한 컷 → 10년 뒤 우리 집 가족사진 한 장(나이 들기 엔진 /api/photobooth/timecapsule years [10]) → 4×6 · QR — 주거복지대전 미래가족 상상
  * tojeong: 문항 5개(띠 · 나이대 · 가구 · 고민 · 명당 터) → 한 컷 → 「명당 우리 집」 합성 사진 + 괘사 · 집 운 · 새해 덕담(AI 글) + 띠 그림 → 4×6 · QR(사진 저장) — 주거복지대전 주거복지 AI 토정비결(정책 없음, 2026-12-07)
  */
-export type ProgramKind = 'photo' | 'mv' | 'movie' | 'strip' | 'reading' | 'studio' | 'tone' | 'policy' | 'family' | 'tojeong'
+export type ProgramKind = 'photo' | 'mv' | 'movie' | 'strip' | 'reading' | 'studio' | 'tone' | 'skin' | 'policy' | 'family' | 'tojeong'
 
 export interface ProgramOption {
   id: string
@@ -689,6 +692,20 @@ export const PROGRAMS: ProgramDef[] = [
     save: { title: '결과지를 가져가세요', sub: '아래 출구로 결과지가 나와요 · 휴대폰에도 저장할 수 있어요' },
     intro: '/assets/booth-programs/tone-video/hall.webp', script: 'Find your tone!', designs: ['결과지 세로', '결과지 가로'],
     card: { tag: 'COLOR!', desc: '「스무살까지 0.01, 가능성은 무한대」 행사 AI 퍼스널 컬러 진단. 메이크업숍 거울 앞에서 한 장을 찍으면 유채가 천을 대 보며 퍼스널 컬러 8유형을 진단하고, AI 화보 · 측정 눈금 · 어울리는 색 · 스타일 가이드가 담긴 결과지를 4×6으로 뽑아요.', color: '#33a6d7', badges: ['영상판', '퍼스널 컬러 8유형', '행사 결과지', '4×6 인화'] },
+  },
+  // SKIN! AI 스킨케어 분석 — 늘 영상판(스킨케어 연구원 이슬: 연구소 입구 → 상담 탁자 질문 둘 → 둥근 조명 거울 한 장 → 분석 책상 → 루틴 카운터에서 결과 · 결과지).
+  // AI 는 사진 · 답으로 점수 · 루틴(/api/photobooth/skin, 늦거나 실패하면 답으로 만든 결과 — skin.ts). 화면 SkinFlow.tsx · skin.css, 인화 skin-print.ts, 영상 public/assets/booth-programs/skin-video
+  {
+    id: 'skin', kind: 'skin', name: 'AI 스킨케어 분석', wordmark: 'SKIN!',
+    headline: '사진 한 장으로\n내 피부를 읽어요', lead: '질문 두 개에 답하고 얼굴을 한 장 찍으면, 피부 컨디션 다섯 가지와 나에게 맞는 아침 · 저녁 루틴을 4×6 결과지로 뽑아 드려요',
+    steps: ['질문 · 촬영', '피부 분석', '결과지 인화'], startCta: '내 피부 보기',
+    capture: { title: '조명을 정면으로 보고\n서 주세요', hint: '앞머리는 살짝 넘기고, 혼자 찍을 때 가장 정확해요', people: 1, shots: 1 },
+    options: { title: '', sub: '', cta: '', groups: [] },
+    generating: { title: '', sub: '', stages: ['', '', ''] },
+    result: { title: '나의 피부를\n읽었어요', sub: '루틴을 결과지로 가져가세요' },
+    save: { title: '결과지를 가져가세요', sub: '아래 출구로 결과지가 나와요 · 휴대폰에도 저장할 수 있어요' },
+    intro: '/assets/booth-programs/skin-video/lab.webp', script: 'Read your skin!', designs: ['결과지', '결과지'],
+    card: { tag: 'SKIN!', desc: '스킨케어 연구원 이슬의 식물 연구소에서 질문 두 개에 답하고 얼굴을 한 장 찍으면, AI 가 수분 · 유분 · 피부결 · 톤 · 진정 다섯 가지를 보고 아침 · 저녁 루틴이 든 4×6 결과지를 뽑아요.', color: '#4f7a62', badges: ['영상판', '피부 다섯 항목', '아침 · 저녁 루틴', '4×6 결과지'] },
   },
   // ───── 펀그라운드 별내(9~19세) 견적 A안 새 프로그램 — 얼굴은 그대로, 옷 · 배경만. 1~4명. 생성은 Seedream 5.0 Flash 먼저(image-models.ts) ─────
   {
