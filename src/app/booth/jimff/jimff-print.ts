@@ -27,7 +27,28 @@ export const DISPLAY = `'JIMFF Display', '${JIMFF_FONT}', Pretendard, sans-serif
 export const LATIN = `'JIMFF Cinzel', '${JIMFF_FONT}', serif`
 const RF = '/assets/booth-programs/jimff/redfilm/'
 /** 받아 둔 그림 — 종이 질감 · 금빛 불꽃 */
-const art: { grain?: HTMLImageElement; burst?: HTMLImageElement } = {}
+const art: { grain?: HTMLImageElement; burst?: HTMLImageElement; paper?: HTMLImageElement } = {}
+/** 폰 결과지(영화 티켓) 종이 타일 — loadJimffFonts 뒤에 있다 */
+export const ticketPaper = () => art.paper
+
+/** 폰 결과지(영화 티켓, 2026-12-23) 글꼴 — 본문 마루부리 · 제목 검은고딕 · 여덟 글자 한자. CSS 없이 캔버스에 바로 붙인다(한 번만) */
+const TICKET_FONTS: [string, string, string, string?][] = [
+  ['JIMFF Maru', '/fonts/housing/maruburi-regular.woff2', '400'],
+  ['JIMFF Maru', '/fonts/housing/maruburi-semibold.woff2', '600'],
+  ['JIMFF Maru', '/fonts/housing/maruburi-bold.woff2', '700'],
+  ['JIMFF Ticket', '/fonts/black-han-sans/BlackHanSans-Regular.woff2', '400'],
+  ['JIMFF Hanja', '/fonts/hanja/wenkai-tc-700.woff2', '700', 'U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF'],
+]
+let ticketFonts: Promise<unknown> | null = null
+function loadTicketFonts() {
+  if (ticketFonts) return ticketFonts
+  ticketFonts = Promise.all(TICKET_FONTS.map(async ([family, url, weight, unicodeRange]) => {
+    const face = new FontFace(family, `url(${url}) format('woff2')`, { weight, display: 'block', ...(unicodeRange ? { unicodeRange } : {}) })
+    document.fonts.add(face)
+    await face.load().catch((cause) => console.warn('[jimff-print] 티켓 글꼴 못 받음:', family, weight, cause))
+  }))
+  return ticketFonts
+}
 
 const SIDE = 48
 const TOP = 48
@@ -60,7 +81,8 @@ export async function loadJimffFonts() {
     ...['400', '500', '600', '700'].map((w) => document.fonts.load(`${w} 40px '${JIMFF_FONT}'`).catch(() => undefined)),
     document.fonts.load(`800 40px 'JIMFF Display'`, 'JIMFFLEX AWARDS').catch(() => undefined),
     document.fonts.load(`600 40px 'JIMFF Cinzel'`, 'JECHEON 2026').catch(() => undefined),
-    pic('grain', 'grain.png'), pic('burst', 'burst-b.webp'),
+    pic('grain', 'grain.png'), pic('burst', 'burst-b.webp'), pic('paper', 'ticket-paper.jpg'),
+    loadTicketFonts(),
   ])
 }
 

@@ -61,17 +61,44 @@ function Saveable({ item, tall }: { item: Item; tall: boolean }) {
   )
 }
 
-/** 관상 감정서(1080px 폭) 맨 위 얼굴 사진 자리 — jimff-phone.ts renderFacePhone(가운데 440×587, 머리 330 + 56 · 2026-12-22 큰 글씨판) */
-const FACE_BOX = { sheetW: 1080, x: 320, y: 386, w: 440, h: 587 }
+/**
+ * 관상 결과지(1080px 폭)에서 얼굴 자리 — 바로가기는 결과지 그림을 이 자리만 보이게 오린다(따로 올린 그림 없이).
+ * 2026-12-23 영화 티켓 결과지(jimff-phone.ts FACE_PHOTO: 880×900 사진, 얼굴은 가운데 위쪽)부터 자리가 바뀌었다.
+ * 예전 결과지(붉은 벨벳, 가운데 440×587 사진)도 남아 있어 왼쪽 가장자리 색으로 가른다 — 티켓은 검정, 예전은 빨강
+ */
+const FACE_BOX = { sheetW: 1080, x: 290, y: 278, w: 500, h: 667 }
+const FACE_BOX_OLD = { sheetW: 1080, x: 320, y: 386, w: 440, h: 587 }
 const THUMB_W = 88
 
-/** 얼굴 바로가기 하나 — 결과지 그림에서 얼굴 자리만 보인다(따로 올린 그림 없이) */
+function useFaceBox(src: string) {
+  const [box, setBox] = useState<typeof FACE_BOX | null>(null)
+  useEffect(() => {
+    let stop = false
+    const img = new Image()
+    img.onload = () => {
+      if (stop) return
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 1
+        const ctx = c.getContext('2d')!
+        ctx.drawImage(img, 8 * img.width / 1080, 120 * img.width / 1080, 1, 1, 0, 0, 1, 1)
+        setBox(ctx.getImageData(0, 0, 1, 1).data[0] < 40 ? FACE_BOX : FACE_BOX_OLD)
+      } catch { setBox(FACE_BOX) }
+    }
+    img.onerror = () => { if (!stop) setBox(FACE_BOX) }
+    img.src = src
+    return () => { stop = true }
+  }, [src])
+  return box
+}
+
+/** 얼굴 바로가기 하나 */
 function FaceJump({ src, anchor, no }: { src: string; anchor: string; no: number }) {
-  const k = THUMB_W / FACE_BOX.w
+  const box = useFaceBox(src) ?? FACE_BOX
+  const k = THUMB_W / box.w
   return (
     <a href={`#${anchor}`} className="flex flex-col items-center gap-1" aria-label={`관상 ${no}번째 분`}>
       <span className="block rounded-xl border-2 border-[#efc163] bg-white/10 bg-no-repeat shadow-lg"
-        style={{ width: THUMB_W, height: Math.round(FACE_BOX.h * k), backgroundImage: `url('${src}')`, backgroundSize: `${FACE_BOX.sheetW * k}px auto`, backgroundPosition: `${-FACE_BOX.x * k}px ${-FACE_BOX.y * k}px` }} />
+        style={{ width: THUMB_W, height: Math.round(box.h * k), backgroundImage: `url('${src}')`, backgroundSize: `${box.sheetW * k}px auto`, backgroundPosition: `${-box.x * k}px ${-box.y * k}px` }} />
       <span className="text-sm font-bold text-[#efc163]">{no}</span>
     </a>
   )

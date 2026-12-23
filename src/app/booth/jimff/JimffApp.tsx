@@ -469,6 +469,8 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
   const operatorOnTouch = useRef(false)
   const [onTouch, setOnTouch] = useState(false)
   const staffOpen = operator || admin
+  // 결과지 글꼴 · 종이는 켜자마자 받아 둔다 — 첫 손님 결과지가 글꼴을 기다리지 않게(2026-12-23 영화 티켓 결과지)
+  useEffect(() => { void loadJimffFonts() }, [])
   useEffect(() => {
     if (!operatorOnTouch.current) return
     void getBoothShell()?.stageOnTouch?.(staffOpen)
