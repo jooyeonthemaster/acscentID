@@ -4,7 +4,7 @@
 // 모든 기능을 원격으로 제어 및 통계」).
 //   기기   — 무대 TV · 터치 화면 · 안내데스크가 5초마다 알리는 상태(src/lib/booth/jimff/ops.ts), 명령(처음 화면 · 운영자 화면 · 설정 · 새로고침 · 업데이트 · 다시 켜기)
 //   통계   — 저장소 행사 폴더의 결과(팀 · 사람 · 사주 · 관상, 날짜 · 시간별) · AI 사용료(행사 키)
-//   결과   — 최근 인화본 24팀
+//   결과 보기 — 날짜별 그날 손님 팀 인화본 모두(시간대별, 2026-12-23 「최근 결과」에서 바꿈)
 //   사이니지 — 사이니지 원격 페이지(/signage/#코드)를 그대로 끼운다(사이니지 앱 1.2.2 부터 이 주소)
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { OPS_GONE_MS, OPS_ROLE_LABEL, openOps, type OpsAck, type OpsCmd, type OpsRole, type OpsStatus } from '@/lib/booth/jimff/ops'
@@ -12,7 +12,7 @@ import { formatSeconds } from '@/lib/booth/jimff/times'
 import './jimff-admin-page.css'
 
 type Tab = 'devices' | 'stats' | 'results' | 'signage'
-const TABS: [Tab, string][] = [['devices', '기기'], ['stats', '통계'], ['results', '최근 결과'], ['signage', '사이니지']]
+const TABS: [Tab, string][] = [['devices', '기기'], ['stats', '통계'], ['results', '결과 보기'], ['signage', '사이니지']]
 
 const PHASE: Record<string, string> = { idle: '기다리는 중', shoot: '촬영 중', review: '사진 확인', result: '결과 보는 중', leave: '내려가는 중' }
 const VIEW: Record<string, string> = { home: '첫 화면', count: '인원 고르기', births: '생년월일', saju: '사주 생년월일', face: '관상 주제', wait: '앞 팀 기다리는 중', 'wait-stage': '무대 화면 기다림', ready: '무대로 안내 중' }
@@ -391,34 +391,165 @@ function Tile({ label, value, sub }: { label: string; value: number; sub: string
   return <div className="ja-tile"><span>{label}</span><b>{value.toLocaleString()}</b><small>{sub}</small></div>
 }
 
+interface DayResults {
+  at: number
+  today: string
+  days: { day: string; teams: number; people: number }[]
+  day: string
+  summary: { teams: number; people: number; solo: number; group: number; sheets: number }
+  items: {
+    token: string; at: number; people: number; saju: number; face: number; thumb: string | null; page: string
+    time: { total: number; qr: number | null; made: number; cuts: number } | null
+  }[]
+  next: number | null
+}
+
+const WEEK = ['일', '월', '화', '수', '목', '금', '토']
+/** 2026-12-23 → 「12월 23일 (수)」 */
+const dayLabel = (d: string) => { const [y, m, dd] = d.split('-').map(Number); return `${m}월 ${dd}일 (${WEEK[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]})` }
+const kstHour = (ms: number) => new Date(ms + 9 * 3600_000).getUTCHours()
+const hourLabel = (h: number) => `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시`
+const clockOf = (ms: number) => new Date(ms).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' })
+
+/**
+ * 「결과 보기」 — 날짜를 고르면 그날 손님 팀 결과를 시간대별로 모두(48팀씩 이어 받기).
+ * 2026-12-23 사용자 「최근 결과만이 아니라 탭 자체를 결과 보기로 해서 일자별로 결과물을 몰아서 볼 수 있게」
+ */
 function Results({ onOut }: { onOut: () => void }) {
-  const { stats, error, load } = useStats(onOut)
-  if (error) return <p className="ja-error">{error}</p>
-  if (!stats) return <p className="ja-dim">불러오는 중…</p>
-  const timed = stats.recent.flatMap((r) => (r.time ? [r.time.total] : [])).sort((a, b) => a - b)
+  const [data, setData] = useState<DayResults | null>(null)
+  const [day, setDay] = useState<string | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [big, setBig] = useState(false)
+  const more = useRef<HTMLDivElement>(null)
+  const seq = useRef(0)
+
+  /** 고른 날 처음부터 count 팀(새로 받기 · 자동 새로 고침은 지금 보이는 만큼 다시) */
+  const load = useCallback(async (d: string | null, count = 48, fresh = false) => {
+    const my = ++seq.current
+    setBusy(true)
+    const qs = new URLSearchParams({ limit: String(Math.min(200, Math.max(48, count))) })
+    if (d) qs.set('day', d)
+    if (fresh) qs.set('fresh', '1')
+    const r = await fetch(`/api/jimff-admin/results?${qs}`, { cache: 'no-store' }).catch(() => null)
+    if (my !== seq.current) return
+    setBusy(false)
+    if (r?.status === 401) { onOut(); return }
+    if (!r?.ok) { setError('결과를 불러오지 못했어요.'); return }
+    const body = (await r.json()) as DayResults
+    setError(''); setData(body); setDay(body.day)
+  }, [onOut])
+
+  const loadMore = useCallback(async () => {
+    if (!data || data.next === null || busy) return
+    const my = ++seq.current
+    setBusy(true)
+    const r = await fetch(`/api/jimff-admin/results?${new URLSearchParams({ day: data.day, offset: String(data.next), limit: '48' })}`, { cache: 'no-store' }).catch(() => null)
+    if (my !== seq.current) return
+    setBusy(false)
+    if (r?.status === 401) { onOut(); return }
+    if (!r?.ok) { setError('결과를 더 불러오지 못했어요.'); return }
+    const body = (await r.json()) as DayResults
+    setData((prev) => prev && prev.day === body.day ? { ...body, items: [...prev.items, ...body.items.filter((x) => !prev.items.some((p) => p.token === x.token))] } : body)
+  }, [data, busy, onOut])
+
+  useEffect(() => {
+    const first = window.setTimeout(() => void load(null), 0)
+    return () => window.clearTimeout(first)
+  }, [load])
+
+  // 오늘을 보고 있으면 1분마다 보이는 만큼 다시(새 팀이 위에 붙는다)
+  const shown = data?.items.length ?? 0
+  const isToday = !!data && data.day === data.today
+  useEffect(() => {
+    if (!isToday) return
+    const t = window.setInterval(() => { if (document.visibilityState === 'visible') void load(day, shown) }, 60_000)
+    return () => window.clearInterval(t)
+  }, [isToday, day, shown, load])
+
+  // 맨 아래 닿으면 이어 받기
+  useEffect(() => {
+    const el = more.current
+    if (!el) return
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) void loadMore() }, { rootMargin: '600px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [loadMore])
+
+  const groups = useMemo(() => {
+    const out: { hour: number; items: DayResults['items'] }[] = []
+    for (const it of data?.items ?? []) {
+      const h = kstHour(it.at)
+      const last = out[out.length - 1]
+      if (last && last.hour === h) last.items.push(it)
+      else out.push({ hour: h, items: [it] })
+    }
+    return out
+  }, [data])
+
+  if (error && !data) return <p className="ja-error">{error}</p>
+  if (!data) return <p className="ja-dim">불러오는 중…</p>
+  const timed = data.items.flatMap((r) => (r.time ? [r.time.total] : [])).sort((a, b) => a - b)
   const mid = timed.length ? timed[Math.floor(timed.length / 2)] : null
+  const s = data.summary
+  const pick = (d: string) => { if (d === (day ?? data.day)) return; setDay(d); void load(d) }
+
   return (
     <section>
       <div className="ja-row-head">
-        <h2>최근 결과</h2>
-        <div className="ja-row-side"><span className="ja-dim">최근 24팀 · 누르면 손님 휴대폰 화면</span><button type="button" className="ja-ghost" onClick={() => void load(true)}>새로 받기</button></div>
-      </div>
-      {mid !== null && <p className="ja-dim ja-small">「사진까지」는 촬영이 끝나고 합성된 인화본이 데스크로 가기까지 걸린 시간이에요(데스크 「AI 합성 중」 카드가 사진으로 바뀌는 때). 보이는 {timed.length}팀 가운데값 {formatSeconds(mid)} · 가장 빠름 {formatSeconds(timed[0])} · 가장 느림 {formatSeconds(timed[timed.length - 1])}</p>}
-      {!stats.recent.length ? <p className="ja-dim">아직 결과가 없어요.</p> : (
-        <div className="ja-shots">
-          {stats.recent.map((r) => (
-            <a key={r.page} href={r.page} target="_blank" rel="noreferrer" className="ja-shot">
-              {r.thumb ? <img src={r.thumb} alt="" loading="lazy" /> : <div className="ja-noimg">사진 없음</div>}
-              <span>{timeOf(r.at)} · {r.people}명{r.saju + r.face ? ` · 결과지 ${r.saju + r.face}` : ''}</span>
-              {r.time && (
-                <span className="ja-shot-time" data-slow={r.time.total > 90_000 ? '' : undefined}>
-                  사진까지 {formatSeconds(r.time.total)}{r.time.qr ? ` · QR ${formatSeconds(r.time.qr)}` : ''}
-                  {r.time.cuts > r.time.made ? <em> · {r.time.made ? `합성 실패 ${r.time.cuts - r.time.made}컷(다른 컷으로 채움)` : `합성 실패 · 원본 ${r.time.cuts}컷`}</em> : null}
-                </span>
-              )}
-            </a>
-          ))}
+        <h2>결과 보기</h2>
+        <div className="ja-row-side">
+          <span className="ja-dim">누르면 손님 휴대폰 화면</span>
+          <button type="button" className="ja-ghost" onClick={() => setBig((b) => !b)}>{big ? '작게 보기' : '크게 보기'}</button>
+          <button type="button" className="ja-ghost" disabled={busy} onClick={() => void load(day, shown, true)}>새로 받기</button>
         </div>
+      </div>
+
+      {!data.days.length ? <p className="ja-dim">아직 결과가 없어요.</p> : (
+        <>
+          <div className="ja-days" role="tablist" aria-label="날짜">
+            {data.days.map((d) => (
+              <button key={d.day} type="button" role="tab" aria-selected={d.day === (day ?? data.day)} data-on={d.day === (day ?? data.day) || undefined} onClick={() => pick(d.day)}>
+                <b>{dayLabel(d.day)}{d.day === data.today ? ' · 오늘' : ''}</b>
+                <small>{d.teams}팀 · {d.people}명</small>
+              </button>
+            ))}
+          </div>
+
+          <p className="ja-day-sum">
+            <b>{dayLabel(data.day)}</b> {s.teams}팀 · 손님 {s.people}명 · 1인 {s.solo}팀 · 단체 {s.group}팀{s.sheets ? ` · 결과지 ${s.sheets}장` : ''}
+            {mid !== null && <span className="ja-dim"> — 사진까지 가운데값 {formatSeconds(mid)} · 가장 빠름 {formatSeconds(timed[0])} · 가장 느림 {formatSeconds(timed[timed.length - 1])}(보이는 {timed.length}팀)</span>}
+          </p>
+          {error && <p className="ja-error">{error}</p>}
+
+          <div style={busy && day !== data.day ? { opacity: 0.45 } : undefined}>
+          {groups.map((g) => (
+            <div key={`${g.hour}-${g.items[0].token}`} className="ja-hour">
+              <h3>{hourLabel(g.hour)} <span className="ja-dim">{g.items.length}팀</span></h3>
+              <div className="ja-shots" data-big={big || undefined}>
+                {g.items.map((r) => (
+                  <a key={r.token} href={r.page} target="_blank" rel="noreferrer" className="ja-shot">
+                    {r.thumb ? <img src={r.thumb} alt="" loading="lazy" /> : <div className="ja-noimg">사진 없음</div>}
+                    <span>{clockOf(r.at)} · {r.people}명{r.saju + r.face ? ` · 결과지 ${r.saju + r.face}` : ''}</span>
+                    {r.time && (
+                      <span className="ja-shot-time" data-slow={r.time.total > 90_000 ? '' : undefined}>
+                        사진까지 {formatSeconds(r.time.total)}{r.time.qr ? ` · QR ${formatSeconds(r.time.qr)}` : ''}
+                        {r.time.cuts > r.time.made ? <em> · {r.time.made ? `합성 실패 ${r.time.cuts - r.time.made}컷(다른 컷으로 채움)` : `합성 실패 · 원본 ${r.time.cuts}컷`}</em> : null}
+                      </span>
+                    )}
+                  </a>
+                ))}
+              </div>
+            </div>
+          ))}
+          </div>
+
+          <div ref={more} className="ja-more">
+            {data.next !== null
+              ? <button type="button" className="ja-ghost" disabled={busy} onClick={() => void loadMore()}>{busy ? '불러오는 중…' : `더 보기 (${data.items.length} / ${s.teams}팀)`}</button>
+              : data.items.length ? <span className="ja-dim">{dayLabel(data.day)} 결과 {s.teams}팀 모두 봤어요.</span> : null}
+          </div>
+        </>
       )}
     </section>
   )

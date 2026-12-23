@@ -112,3 +112,14 @@
 .ja-dev[data-gone]{opacity:1;border:2px solid #ff6b5e;background:rgba(179,38,30,.28)}
 .ja-dev[data-gone] .ja-dot{background:#ff6b5e;box-shadow:0 0 8px #ff6b5e}
 .ja-dev[data-gone] h3+small{color:#ffd2cc;font-weight:700}
+/* 결과 보기 — 날짜 띠 · 시간대 묶음(2026-12-23) */
+.ja-days{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;margin:4px 0 6px;scrollbar-width:thin}
+.ja-page .ja-days button{flex:none;flex-direction:column;align-items:flex-start;gap:2px;background:transparent;color:var(--cream);border-color:var(--line);font-weight:500;padding:8px 14px}
+.ja-page .ja-days button[data-on]{background:var(--gold);color:#2a070d;border-color:var(--gold)}
+.ja-days b{font-size:14px}
+.ja-days small{font-size:12px;opacity:.75;font-variant-numeric:tabular-nums}
+.ja-day-sum{margin:6px 0 14px;font-size:14px}
+.ja-hour{margin-bottom:22px}
+.ja-hour h3{font-size:15px;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);font-weight:700}
+.ja-shots[data-big]{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.ja-more{display:flex;justify-content:center;padding:8px 0 30px;min-height:40px}
