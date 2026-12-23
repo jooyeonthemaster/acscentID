@@ -131,7 +131,7 @@ export function offSpanEvent(prev: StoredStatus | null, status: DeviceStatus, no
   const bootedAt = now - Math.min(10 * 60_000, Math.max(0, status.at - status.bootAt))
   const gap = bootedAt - prev.receivedAt
   if (gap < 3 * 60_000) return null
-  const why = prev.closing?.reason ?? '닫힌다는 신호 없이 끊김 — 전원 · PC 꺼짐 · 앱 멈춤'
+  const why = prev.closing?.reason ?? (prev.screen === 'admin' ? '관리자 창이 열린 채 끊김 — 관리자 창에서 앱을 끈 것으로 보여요' : '닫힌다는 신호 없이 끊김 — 전원 · PC 꺼짐 · 앱 멈춤')
   return { at: bootedAt - 1, kind: 'off', program: null, detail: `${hm24(prev.receivedAt)} ~ ${hm24(bootedAt)} (${spanText(gap)}) · ${why}` }
 }
 

@@ -220,6 +220,8 @@ test('별내 — 꺼졌다 켜지면 「앱 꺼져 있었음」, 다시 불러�
   assert.match(off.detail, /^20:30 ~ 07:59 \(11시간 30분\) · 관리자 창에서 앱 종료$/)
   // 닫힌다는 신호 없이 끊김(전원)
   assert.match(offSpanEvent({ ...prev, closing: null }, { ...base, bootAt: 1000, at: 4000 }, morning)!.detail, /닫힌다는 신호 없이/)
+  // 예전 화면(닫힘 신호 없음)인데 관리자 창이 마지막 화면
+  assert.match(offSpanEvent({ ...prev, closing: null, screen: 'admin' }, { ...base, bootAt: 1000, at: 4000 }, morning)!.detail, /관리자 창에서 앱을 끈 것으로/)
   // 다시 불러오기 — 지난 신호가 몇 초 전
   assert.equal(offSpanEvent({ ...prev, receivedAt: morning - 10_000 }, { ...base, bootAt: 1000, at: 4000 }, morning), null)
   // 같은 화면(켜짐 기록이 늦게 간 것)
