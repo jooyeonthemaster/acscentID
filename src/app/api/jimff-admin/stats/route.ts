@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { hasJimffAdmin } from '@/lib/booth/jimff/admin-auth'
 import { RESULT_PHOTO_BUCKET, RESULT_PHOTO_EVENT_DIR, resultFileOf, resultPhotoPagePath, resultTokenCreatedAt } from '@/lib/photobooth/result-photo'
 import { createServiceRoleClient } from '@/lib/supabase/service'
+import { readJson } from '@/lib/device-remote/store'
+import { jimffTimesPath, type JimffTimes } from '@/lib/booth/jimff/times'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -11,7 +13,8 @@ export const maxDuration = 60
 const kst = (ms: number) => new Date(ms + 9 * 3600_000)
 const dayOf = (ms: number) => kst(ms).toISOString().slice(0, 10)
 
-interface Team { token: string; at: number; people: number; saju: number; face: number }
+/** photo: 합성 인화본(-r)이 따로 있다 — 사주 · 관상 먼저 올린 팀은 대표 사진(<token>.jpg)이 찍은 첫 컷 원본이다(2026-12-23) */
+interface Team { token: string; at: number; people: number; saju: number; face: number; photo: boolean }
 
 let cache: { at: number; body: unknown } | null = null
 
@@ -48,8 +51,9 @@ export async function GET(request: NextRequest) {
   for (const f of files) {
     const r = resultFileOf(f.name)
     if (!r) continue
-    const t = teams.get(r.token) ?? { token: r.token, at: resultTokenCreatedAt(r.token), people: 0, saju: 0, face: 0 }
-    if (r.part) {
+    const t = teams.get(r.token) ?? { token: r.token, at: resultTokenCreatedAt(r.token), people: 0, saju: 0, face: 0, photo: false }
+    if (r.part === 'r') t.photo = true
+    else if (r.part) {
       const n = Number(r.part.slice(1))
       if (r.part[0] === 's') t.saju++
       if (r.part[0] === 'f') t.face++
@@ -72,10 +76,16 @@ export async function GET(request: NextRequest) {
   const today = dayOf(Date.now())
   const sum = (k: 'teams' | 'people' | 'saju' | 'face') => [...days.values()].reduce((s, r) => s + r[k], 0)
 
-  // 최근 결과 24팀 — 인화본 미리보기(10분짜리 서명 주소) · 폰 결과 페이지
+  // 최근 결과 24팀 — 인화본 미리보기(10분짜리 서명 주소 · 합성본이 따로 있으면 그것) · 폰 결과 페이지 · 촬영 끝부터 최종 인화본까지 걸린 시간(부스 기록)
   const recent = await Promise.all(list.slice(0, 24).map(async (t) => {
-    const { data } = await sb.storage.from(RESULT_PHOTO_BUCKET).createSignedUrl(`${RESULT_PHOTO_EVENT_DIR}/${t.token}.jpg`, 600)
-    return { at: t.at, people: Math.max(1, t.people), saju: t.saju, face: t.face, thumb: data?.signedUrl ?? null, page: resultPhotoPagePath(t.token) }
+    const [{ data }, times] = await Promise.all([
+      sb.storage.from(RESULT_PHOTO_BUCKET).createSignedUrl(`${RESULT_PHOTO_EVENT_DIR}/${t.token}${t.photo ? '-r' : ''}.jpg`, 600),
+      readJson<JimffTimes>(jimffTimesPath(t.token)).catch(() => null),
+    ])
+    return {
+      at: t.at, people: Math.max(1, t.people), saju: t.saju, face: t.face, thumb: data?.signedUrl ?? null, page: resultPhotoPagePath(t.token),
+      time: times && typeof times.total === 'number' ? { total: times.total, qr: times.qr ?? null, ai: times.ai ?? null, check: times.check ?? null, made: times.made ?? 0, cuts: times.cuts ?? 0 } : null,
+    }
   }))
 
   const body = {

@@ -100,6 +100,9 @@
 .ja-shot img,.ja-noimg{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#00000055}
 .ja-noimg{display:grid;place-items:center;color:var(--dim)}
 .ja-shot:hover img{border-color:var(--gold)}
+.ja-shot-time{margin-top:-2px;color:var(--gold);font-variant-numeric:tabular-nums}
+.ja-shot-time[data-slow]{color:#ff9a8a}
+.ja-shot-time em{font-style:normal;color:#ff9a8a}
 
 .ja-code{width:190px;letter-spacing:.08em;text-transform:uppercase}
 .ja-frame{width:100%;height:calc(100dvh - 210px);min-height:560px;border:1px solid var(--line);border-radius:16px;background:#111}

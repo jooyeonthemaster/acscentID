@@ -8,6 +8,7 @@
 //   사이니지 — 사이니지 원격 페이지(/signage/#코드)를 그대로 끼운다(사이니지 앱 1.2.2 부터 이 주소)
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { OPS_GONE_MS, OPS_ROLE_LABEL, openOps, type OpsAck, type OpsCmd, type OpsRole, type OpsStatus } from '@/lib/booth/jimff/ops'
+import { formatSeconds } from '@/lib/booth/jimff/times'
 import './jimff-admin-page.css'
 
 type Tab = 'devices' | 'stats' | 'results' | 'signage'
@@ -25,7 +26,11 @@ interface Stats {
   todayRow: { teams: number; people: number; saju: number; face: number; solo: number; group: number }
   days: { day: string; teams: number; people: number; saju: number; face: number; solo: number; group: number }[]
   hours: number[]
-  recent: { at: number; people: number; saju: number; face: number; thumb: string | null; page: string }[]
+  recent: {
+    at: number; people: number; saju: number; face: number; thumb: string | null; page: string
+    /** 촬영 끝 → 최종 인화본(ms, 부스 기록) — 2026-12-23 이전 팀 · 데모는 없다 */
+    time: { total: number; qr: number | null; ai: number | null; check: number | null; made: number; cuts: number } | null
+  }[]
   ai: { usage: number | null; daily: number | null; weekly: number | null; monthly: number | null; limit: number | null; remaining: number | null } | null
 }
 
@@ -389,18 +394,27 @@ function Results({ onOut }: { onOut: () => void }) {
   const { stats, error, load } = useStats(onOut)
   if (error) return <p className="ja-error">{error}</p>
   if (!stats) return <p className="ja-dim">불러오는 중…</p>
+  const timed = stats.recent.flatMap((r) => (r.time ? [r.time.total] : [])).sort((a, b) => a - b)
+  const mid = timed.length ? timed[Math.floor(timed.length / 2)] : null
   return (
     <section>
       <div className="ja-row-head">
         <h2>최근 결과</h2>
         <div className="ja-row-side"><span className="ja-dim">최근 24팀 · 누르면 손님 휴대폰 화면</span><button type="button" className="ja-ghost" onClick={() => void load(true)}>새로 받기</button></div>
       </div>
+      {mid !== null && <p className="ja-dim ja-small">「사진까지」는 촬영이 끝나고 합성된 인화본이 데스크로 가기까지 걸린 시간이에요(데스크 「AI 합성 중」 카드가 사진으로 바뀌는 때). 보이는 {timed.length}팀 가운데값 {formatSeconds(mid)} · 가장 빠름 {formatSeconds(timed[0])} · 가장 느림 {formatSeconds(timed[timed.length - 1])}</p>}
       {!stats.recent.length ? <p className="ja-dim">아직 결과가 없어요.</p> : (
         <div className="ja-shots">
           {stats.recent.map((r) => (
             <a key={r.page} href={r.page} target="_blank" rel="noreferrer" className="ja-shot">
               {r.thumb ? <img src={r.thumb} alt="" loading="lazy" /> : <div className="ja-noimg">사진 없음</div>}
               <span>{timeOf(r.at)} · {r.people}명{r.saju + r.face ? ` · 결과지 ${r.saju + r.face}` : ''}</span>
+              {r.time && (
+                <span className="ja-shot-time" data-slow={r.time.total > 90_000 ? '' : undefined}>
+                  사진까지 {formatSeconds(r.time.total)}{r.time.qr ? ` · QR ${formatSeconds(r.time.qr)}` : ''}
+                  {r.time.cuts > r.time.made ? <em> · 원본 {r.time.cuts - r.time.made}컷</em> : null}
+                </span>
+              )}
             </a>
           ))}
         </div>
