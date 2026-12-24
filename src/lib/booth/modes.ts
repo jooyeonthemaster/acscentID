@@ -62,6 +62,10 @@ export interface BoothMode {
 /** SBS 로봇 쇼 모드 id — 프로그램 넷을 로비에서 고른다(src/app/booth/robot-show/RobotShowApp.tsx) */
 export const ROBOT_SHOW_MODE = 'robot-show'
 
+/** 셋 중 고르기 — 부스 한 대에서 손님이 첫 화면에서 고른다(src/app/booth/programs/PickApp.tsx, 2026-12-24 재능대 상상플랫폼 팝업) */
+export const PICK_MODE = 'pick-beauty'
+export const PICK_PROGRAMS: readonly ProgramId[] = ['tone', 'skin', 'idol-makeup']
+
 /** 로봇판이 있는 프로그램(사주 로봇 포토부스) */
 const ROBOT_PROGRAM_IDS: readonly ProgramId[] = ['nh-saju', 'nh-face', 'nh-palm']
 
@@ -142,6 +146,13 @@ export const BOOTH_MODES: BoothMode[] = [
     brandLine: 'ROBOT SHOW',
     storeEvents: false,
   },
+  {
+    id: PICK_MODE,
+    label: 'TONE! · SKIN! · IDOL! 고르기',
+    note: '첫 화면에서 손님이 셋 중 고름 · 4×6 인화 · QR',
+    brandLine: 'AI BEAUTY PHOTOBOOTH',
+    storeEvents: false,
+  },
   // 제천국제음악영화제(JIMFF) 겨울 홍보부스 「JIMFFLEX」(2026-12-23 ~ 2027-01-30 · 제천) — 무대 포토부스: 리모컨 버튼 하나로 네 컷 자동 촬영 · 4×6 인화 · QR.
   // AI 없음. BoothScreen 이 따로 싣는다(src/app/booth/jimff/JimffApp.tsx). 설정은 그 화면의 운영자 화면(F2)
   {
@@ -175,7 +186,7 @@ export const BOOTH_MODES: BoothMode[] = [
 
 /** 기기에서 영상판(길잡이 인물 영상 위에서 도는 화면)으로 도는 모드 — 관리자 목록에 「영상판」 배지.
  *  src/app/booth/programs/video-stage.tsx 의 VIDEO_PLANS 와 같은 목록(그 파일은 화면 전용이라 여기서 싣지 않는다) */
-export const BOOTH_VIDEO_MODE_IDS: readonly string[] = ['nh-face', 'nh-saju', 'nh-palm', 'later', 'cheese', 'tone', 'color', 'skin', 'idol-makeup']
+export const BOOTH_VIDEO_MODE_IDS: readonly string[] = ['nh-face', 'nh-saju', 'nh-palm', 'later', 'cheese', 'tone', 'color', 'skin', 'idol-makeup', PICK_MODE]
 
 export const DEFAULT_BOOTH_MODE = BOOTH_MODES[0]
 

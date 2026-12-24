@@ -13,6 +13,8 @@ export interface IdolConcept {
   tag: string
   /** 생성 프롬프트 조각(영어) — 서버가 id 로 찾아 쓴다(화면에서 온 문장은 쓰지 않는다) */
   prompt: {
+    /** 한 사람 프롬프트에 쓸 콘셉트 이름 — 화면 이름(name.en)이 모델에게 엉뚱한 것을 떠올리게 할 때만 */
+    title?: string
     scene: string
     /**
      * 여럿이 찍었을 때의 장면 — 배경·조명·분위기만 적고 자세·구도·시선은 적지 않는다.
@@ -43,14 +45,17 @@ export const IDOL_CONCEPTS: IdolConcept[] = [
     name: { ko: '음방 엔딩요정', en: 'Ending Fairy' },
     desc: { ko: '음악방송 무대가 끝난 순간, 카메라를 바라보는 엔딩 클로즈업', en: 'The music-show ending close-up, right after the stage' },
     prompt: {
-      scene: "the famous 'ending fairy' close-up at the very end of a K-pop music show performance, framed from the chest up: slightly breathless, gazing straight into the lens, wearing a thin skin-tone headset microphone along the cheek and an in-ear monitor; if a hand is visible, a cute idol gesture near the face (finger heart, V-sign or hand on the cheek); bright high-key broadcast lighting with colored rim lights; behind, a blurred LED wall glowing in saturated pastel pink, sky blue and violet with abstract shapes, a little stage haze and a few pieces of confetti; a soft dewy glow on the skin (no visible sweat or oily shine) and a few loose strands of hair; clean bright Korean live-broadcast look",
+      // 'music show · live broadcast' 라고 적으면 오른쪽 아래에 지어낸 방송 로고가 자주 찍혔다(2026-12-24, 18장 중 10장) — 콘서트로 적고, IDOL! 은 아래를 조금 잘라 낸다(prompts.ts)
+      title: 'Stage Finale Close-up',
+      scene: "a close-up at the very end of a K-pop concert performance, framed from the chest up: slightly breathless, gazing straight into the lens, wearing a thin skin-tone headset microphone along the cheek and an in-ear monitor; if a hand is visible, a cute idol gesture near the face (finger heart, V-sign or hand on the cheek); bright high-key broadcast lighting with colored rim lights; behind, a blurred LED wall glowing in saturated pastel pink, sky blue and violet with abstract shapes, a little stage haze and a few pieces of confetti; a soft dewy glow on the skin (no visible sweat or oily shine) and a few loose strands of hair; clean bright look",
       groupScene: "the group 'ending fairy' moment at the very end of a K-pop music show performance: all members together in one single camera shot, each with a thin skin-tone headset microphone along the cheek, bright high-key broadcast lighting with colored rim lights, a blurred LED wall glowing in pastel pink, sky blue and violet with abstract shapes behind, a little stage haze and confetti, a soft dewy glow on the skin (no visible sweat or oily shine), clean bright Korean live-broadcast look",
       hair: 'freshly styled stage hair with a little natural movement',
       makeup: 'shimmering pearl glitter eyeshadow in lilac and soft gold, fine eyeliner, dewy radiant skin, soft rosy-pink lip',
-      outfit: 'trendy music-show stage styling in bright colors — such as a cropped jacket, a preppy school-uniform look or a sparkly embellished top',
+      outfit: 'trendy music-show stage styling in bright colors — such as a pink, sky-blue or lavender sparkly embellished jacket over a white blouse, or a preppy pastel blazer over a buttoned shirt and tie',
       makeupMen: 'natural clean skin, softly groomed brows, a thin subtle brown eyeliner, no colored eyeshadow, a natural tinted lip',
       outfitMen: "men's music-show stage styling — such as a sharp school-uniform blazer with a tie, a cropped varsity or denim jacket, or a dark jacket with silver details",
-      camera: 'live TV studio camera on a long zoom lens, bright clean broadcast video look with a slight soft diffusion',
+      camera: 'long telephoto lens, bright clean look with a slight soft diffusion',
+      groupCamera: 'live TV studio camera on a long zoom lens, bright clean broadcast video look with a slight soft diffusion',
     },
   },
   {
@@ -80,7 +85,7 @@ export const IDOL_CONCEPTS: IdolConcept[] = [
       groupScene: 'a K-pop group stage fancam still taken from right in front of the stage: the members together on stage, each with a thin skin-tone headset microphone along the cheek (no handheld microphones); behind, a large LED screen with abstract graphic visuals, crisp white, cold blue or red beam lights cutting through haze, dark stage, energetic girl-crush or hip-hop performance mood (not a ballad or trot concert)',
       hair: 'voluminous performance hair styling',
       makeup: 'sharp black winged eyeliner, smoky warm-brown eyeshadow, bold cherry-red lip',
-      outfit: 'a trendy K-pop dance-performance stage outfit — such as a cropped jacket over a crop top with cargo or leather pants, or a mini skirt with combat boots, with chains and belts (no gowns, frills or lace dresses)',
+      outfit: 'a trendy K-pop dance-performance stage outfit — a long utility or leather stage jacket zipped closed over a turtleneck, its hem falling below the belt and covering the hips, with cargo or leather pants and combat boots, silver chains across the jacket (no gowns, frills or lace dresses)',
       makeupMen: 'natural clean skin, a thin smoky brown eyeliner, no colored eyeshadow, a natural lip',
       outfitMen: "a trendy men's K-pop dance-performance stage outfit — such as an oversized cropped jacket with a harness, layered streetwear, or a black outfit with silver chains",
       camera: 'vertical fan-cam style shot with a telephoto lens from just below the stage, fast shutter freezing the dance move, slight high-ISO grain, high contrast with deep blacks and crisp stage-light colors',
@@ -167,7 +172,7 @@ export function buildIdolPrompt(concept: IdolConcept, people: number, faceRefs =
       : [`- Keep the same number of people (${people}), the same left-to-right order, and a similar pose.`]),
     '',
     'WHAT YOU MAY CHANGE: background, lighting, outfit, hair finish and makeup only.',
-    `CONCEPT — ${concept.name.en}${many ? ' (group version: all members in one shot)' : ''}: ${many ? p.groupScene : p.scene}.`,
+    `CONCEPT — ${many ? concept.name.en : p.title ?? concept.name.en}${many ? ' (group version: all members in one shot)' : ''}: ${many ? p.groupScene : p.scene}.`,
     '',
     'IDOL STYLING (applied on top of them, never reshaping them):',
     `- Hair: keep ${many ? "each person's" : 'their'} own hairstyle — same cut, length, parting, bangs and exact hair color (brown stays brown, blond stays blond, never turned black) — only neatly styled with ${p.hair}.`,
@@ -182,7 +187,10 @@ export function buildIdolPrompt(concept: IdolConcept, people: number, faceRefs =
     // 현장(2026-10-01): 얼굴은 근접 사진 크기 그대로인데 허리 위까지 넓게 그려 어깨·몸통이 왜소해 보였다
     many
       ? `BODY PROPORTIONS: keep each person's own body size and proportions as in IMAGE 1 (a child stays a child). Never shrink a body or make a head look oversized.`
-      : `BODY PROPORTIONS: realistic adult head-to-body proportions — shoulders about 2.5 to 3 head-widths wide for men and about 2 to 2.5 for women, a natural neck and torso in proportion to the head. Never shrink the body or make the head look oversized.`,
+      : `BODY PROPORTIONS: a child or teenager keeps the natural body of that exact age. An adult has realistic adult head-to-body proportions — shoulders about 2.5 to 3 head-widths wide for men and about 2 to 2.5 for women, a natural neck and torso in proportion to the head. Never shrink the body or make the head look oversized.`,
+    '',
+    // 배가 보이는 짧은 상의를 자꾸 입혔다(2026-12-24 사용자: crop top 제거) — 금지어만으로는 안 들어서 옷의 모양을 적는다
+    'WARDROBE COVERAGE (strict, overrides the outfit above): the torso is covered by continuous opaque fabric from the chest down past the waistband. The top or jacket is long and overlaps the waistband all the way around — front, sides and back — in every pose, including raised arms and dance moves, so no skin shows between the top and the pants or skirt. No cut-outs, no high-cut sides.',
     '',
     'DO NOT add any text, captions, logos, watermarks, group names or signatures, and no readable letters, numbers or symbols anywhere in the scene — including neon signs, LED screens, banners and clothing (keep any signs abstract and blurred). Do not make anyone resemble a real celebrity or existing idol. Do not change body shape.',
   ].join('\n')

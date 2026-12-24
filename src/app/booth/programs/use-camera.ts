@@ -19,9 +19,15 @@ export interface CameraHandle {
   source: 'webcam' | 'dslr' | null
   stream: MediaStream | null
   retry: () => void
-  /** 지금 장면을 캔버스로 — 웹캠 · DSLR 모두 미리보기처럼 거울 방향(손님이 본 그대로) */
-  still: () => Promise<HTMLCanvasElement>
+  /** 지금 장면을 캔버스로 — 웹캠 · DSLR 모두 미리보기처럼 거울 방향(손님이 본 그대로). edge 는 캐논 사진의 긴 변(잘라 쓸 때는 크게) */
+  still: (edge?: number) => Promise<HTMLCanvasElement>
 }
+
+/** 찍은 사진에서 한 명을 당겨 자르는 프로그램(TONE! · SKIN! · IDOL!) — 당겨도 또렷하게 캐논 사진을 크게 받는다 */
+export const CANON_EDGE = 3600
+
+/** 캐논 화면이 이만큼 새로 안 오면 끊긴 것으로 — 브리지가 5초마다 스스로 다시 붙이고, 라이브뷰는 켜지는 데 1~2초 걸린다 */
+const DSLR_LOST_MS = 8000
 
 const errorText = (error: unknown, audio = false) => {
   const name = error instanceof DOMException ? error.name : ''
@@ -46,6 +52,7 @@ export function useCamera({ enabled, audio = false, allowDslr = true }: { enable
     let alive = true
     let media: MediaStream | null = null
     let raf = 0
+    let watch = 0
     const video = videoRef.current
     ;(async () => {
       await Promise.resolve()
@@ -56,9 +63,20 @@ export function useCamera({ enabled, audio = false, allowDslr = true }: { enable
         if (!alive) return
         if (health.connected) {
           setSource('dslr'); setState('ready')
+          // 캐논이 도중에 끊기면(전원 · USB) 까만 화면에 「얼굴이 다 보이게 서 주세요」만 떴다(2026-12-24) — 오류 안내를 띄우고, 화면이 다시 오면 저절로 돌아온다
+          let seenAt = Date.now(), lost = false
+          watch = window.setInterval(() => {
+            if (lost || Date.now() - seenAt < DSLR_LOST_MS) return
+            lost = true
+            setError('카메라 연결이 끊겼어요.'); setState('error')
+          }, 1000)
           const loop = async () => {
             if (!alive) return
             const frame = await fetchDslrFrame().catch(() => null)
+            if (frame && alive) {
+              seenAt = Date.now()
+              if (lost) { lost = false; setError(null); setState('ready') }
+            }
             const canvas = liveRef.current
             if (frame && canvas && alive) {
               // 라이브뷰도 거울처럼(2026-12-03 사용자 지시) — 웹캠 미리보기 · 매장 기본 화면(BoothClient bth-mirror)과 같은 방향
@@ -95,6 +113,7 @@ export function useCamera({ enabled, audio = false, allowDslr = true }: { enable
     return () => {
       alive = false
       window.clearTimeout(raf)
+      window.clearInterval(watch)
       media?.getTracks().forEach((t) => t.stop())
       setStream(null)
       if (video) video.srcObject = null
@@ -121,10 +140,10 @@ export function useCamera({ enabled, audio = false, allowDslr = true }: { enable
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
 
-  const still = useCallback(async () => {
+  const still = useCallback(async (edge = 2400) => {
     const canvas = document.createElement('canvas')
     if (source === 'dslr') {
-      const bitmap = await captureDslrStill(2400)
+      const bitmap = await captureDslrStill(edge)
       canvas.width = bitmap.width; canvas.height = bitmap.height
       // 찍힌 사진도 라이브뷰와 같은 거울 방향 — 매장 기본 화면(BoothClient mirroredJpeg)과 같다
       const ctx = canvas.getContext('2d')!

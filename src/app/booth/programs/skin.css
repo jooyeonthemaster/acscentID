@@ -89,8 +89,6 @@
 .sk-shoot .sk-content { align-items: center; gap: 10px; }
 .sk-cam { position: relative; flex: 1 1 0; min-height: 0; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 50% / 38%; background: #1d2420; display: grid; place-items: center; box-shadow: 0 0 0 6px #fff, 0 0 0 7px var(--sk-line), 0 0 40px rgba(255, 255, 255, 0.9); }
 .sk-cam .pg-cam-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.sk-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.sk-guide ellipse { fill: none; stroke: rgba(255, 255, 255, 0.85); stroke-width: 2; stroke-dasharray: 7 7; }
 .sk-cam-note { position: absolute; margin: 0; color: rgba(255, 255, 255, 0.8); font-size: 15px; font-weight: 600; }
 .sk-cam--off { flex: 1; border-radius: 16px; gap: 8px; align-content: center; color: #bdbdbd; font-size: 16px; font-weight: 600; text-align: center; padding: 0 24px; }
 .sk-cam--off p { margin: 0; }

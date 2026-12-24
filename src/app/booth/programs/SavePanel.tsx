@@ -5,8 +5,10 @@
 // 인쇄는 '요청을 보냈다'까지만 말한다(프린터가 실제로 뽑았는지는 부스가 알 수 없다). 한 번 보내면 버튼을 잠근다.
 
 import { AlertTriangle, Clock, Loader2, Printer, QrCode, RotateCcw, Smartphone } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { stopFgVoice } from '@/components/funground/fg-sound'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
+import { PRINTER_OFF, printerTrouble } from '@/lib/photobooth/printer-check'
 import { formatResultKeep, resultTokenTtlHours } from '@/lib/photobooth/result-photo'
 import { friendlyError, linkAlive, type SavedLink } from './save'
 import { useCountdown } from './flow'
@@ -93,15 +95,34 @@ export function QrCard({ state, label = '휴대폰으로 저장', progress }: {
 }
 
 /** 인쇄 — 부스 앱이면 프린터로 바로, 브라우저면 인쇄 창(미리보기).
- *  options(부스 앱만): cut '2inch' = 사진 두 장으로 자르기(ANSAN), copies = 장수(4×6 기준) */
-export function usePrint(image: string | null, onPrinted: () => void, options?: { cut?: '2inch'; copies?: number }) {
+ *  options(부스 앱만): cut '2inch' = 사진 두 장으로 자르기(ANSAN), copies = 장수(4×6 기준),
+ *  check = 받기 화면에 들어올 때 프린터부터 확인 — 인화지가 없거나 꺼져 있으면 보내지 않고 바로 QR 로 안내(TONE! · SKIN! · IDOL!, 2026-12-24) */
+export function usePrint(image: string | null, onPrinted: () => void, options?: { cut?: '2inch'; copies?: number; check?: boolean }) {
   const cut = options?.cut
   const copies = options?.copies ?? 1
   const [state, setState] = useState<PrintState>('idle')
   const [error, setError] = useState<string | null>(null)
-  const print = useCallback(async () => {
-    if (!image || state === 'sending' || state === 'sent') return
+  const check = Boolean(options?.check)
+  const looked = useRef<Promise<string | null> | null>(null)
+  /** 확인에서 걸려 아직 보내지 않았다 — 「다시 인쇄하기」를 누를 수 있다(보낸 뒤의 실패는 두 장이 나올 수 있어 잠근 채로) */
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    if (!check) return
+    let alive = true
+    looked.current = printerTrouble()
+    void looked.current.then((why) => { if (alive && why) { setState('failed'); setError(why); setHeld(true) } })
+    return () => { alive = false }
+  }, [check])
+  /** byHand = 손님이 단추를 눌렀다 — 확인에서 걸린 뒤 다시 보내는 건 이때만(받기 화면의 자동 인쇄는 걸리면 그대로 멈춘다) */
+  const print = useCallback(async (byHand = false) => {
+    const again = held && byHand
+    if (!image || state === 'sending' || state === 'sent' || (check && state === 'failed' && !again)) return
     setState('sending'); setError(null)
+    if (check) {
+      const why = await (again ? printerTrouble() : looked.current)
+      if (why && !(again && why === PRINTER_OFF)) { setState('failed'); setError(why); setHeld(true); return }
+      setHeld(false)
+    }
     onPrinted()
     const shell = getBoothShell()
     if (!shell) {
@@ -116,8 +137,23 @@ export function usePrint(image: string | null, onPrinted: () => void, options?: 
     } catch (cause) {
       setState('failed'); setError(friendlyError(cause, '프린터가 응답하지 않아요.'))
     }
-  }, [image, state, onPrinted, cut, copies])
-  return { state, error, print, browser: !getBoothShell() }
+  }, [image, state, onPrinted, cut, copies, check, held])
+  return { state, error, print, held: held && state === 'failed', browser: !getBoothShell() }
+}
+
+/** 받기 화면의 「완료 · 처음으로」 — 화면이 뜬 뒤 0.8초 동안은 받지 않는다. 「인화하기」를 두 번 누르면 둘째가 같은 자리에 뜬 이 단추를 눌러
+ *  「체험을 마칠까요?」가 떴다(TONE! · SKIN! · IDOL!, 2026-12-24) */
+export function useDonePress(done: () => void): () => void {
+  const shownAt = useRef(Infinity)
+  useEffect(() => { shownAt.current = Date.now() }, [])
+  return () => { if (Date.now() - shownAt.current >= 800) done() }
+}
+
+/** 인쇄가 안 됐을 때 길잡이가 「나오고 있어요」라고 하지 않게 — 하던 말을 멈추고 true(TONE! · SKIN! · IDOL! 영상판이 말풍선도 거둔다, 2026-12-23) */
+export function usePrintFailed(state: PrintState): boolean {
+  const failed = state === 'failed'
+  useEffect(() => { if (failed) stopFgVoice() }, [failed])
+  return failed
 }
 
 export function PrintCard({ printer, label = '사진 1장 인쇄', action = '인쇄하기', note = '4×6 사진 한 장 · 화면과 같은 디자인', preparing = false }: {
@@ -129,7 +165,7 @@ export function PrintCard({ printer, label = '사진 1장 인쇄', action = '인
   /** 인쇄본을 아직 만드는 중(ANSAN — 폰 저장 QR 을 넣는 중) */
   preparing?: boolean
 }) {
-  const { state, error, print, browser } = printer
+  const { state, error, print, held, browser } = printer
   const waiting = preparing && state === 'idle'
   const plain = usePlain()
   return (
@@ -146,8 +182,8 @@ export function PrintCard({ printer, label = '사진 1장 인쇄', action = '인
       ) : (
         (waiting || !plain) ? <p>{waiting ? '사진에 휴대폰 저장 QR을 넣는 중이에요…' : note}</p> : null
       )}
-      <button type="button" className="pg-btn pg-btn--line" onClick={() => void print()} disabled={waiting || state === 'sending' || state === 'sent' || state === 'failed'}>
-        {waiting ? <><Loader2 className="pg-spin" size={18} />준비 중…</> : state === 'sending' ? <><Loader2 className="pg-spin" size={18} />보내는 중…</> : state === 'sent' ? '인쇄 요청 보냄' : action}
+      <button type="button" className="pg-btn pg-btn--line" onClick={() => void print(true)} disabled={waiting || state === 'sending' || state === 'sent' || (state === 'failed' && !held)}>
+        {waiting ? <><Loader2 className="pg-spin" size={18} />준비 중…</> : state === 'sending' ? <><Loader2 className="pg-spin" size={18} />보내는 중…</> : state === 'sent' ? '인쇄 요청 보냄' : held ? '다시 인쇄하기' : action}
       </button>
     </section>
   )

@@ -45,6 +45,7 @@ export async function requestFreeIdolTicket(): Promise<string | null> {
     const res = await fetch('/api/photobooth/idol/ticket', {
       method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ deviceMode: readDeviceBoothToken() }),
+      signal: AbortSignal.timeout(10_000), // 끊기지도 않고 멈춘 인터넷에서 「만드는 중」에 갇히지 않게
     })
     if (!res.ok) return null
     const data = (await res.json()) as { idolTicket?: unknown }

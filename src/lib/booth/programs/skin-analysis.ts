@@ -3,7 +3,7 @@
 
 import { extractJsonObject, requireText } from '@/lib/kiosk/program-core'
 import {
-  SKIN_CONCERNS, SKIN_FEELS, SKIN_METRICS, SKIN_STEP_IDS, SKIN_STEPS, ruleRoutine, ruleScores, skinTip,
+  SKIN_CONCERNS, SKIN_FEELS, SKIN_METRICS, SKIN_STEP_IDS, SKIN_STEPS, inStepOrder, ruleRoutine, ruleScores, skinTip,
   type SkinConcern, type SkinFeel, type SkinReport, type SkinRoutineStep, type SkinStepId,
 } from './skin'
 
@@ -63,8 +63,8 @@ function readSteps(v: unknown, when: 'am' | 'pm'): SkinRoutineStep[] | null {
   }
   if (out.length < 3 || out[0].id !== 'cleanse') return null
   if (when === 'am' && out[out.length - 1].id !== 'sunscreen') return null
-  // 다섯 단계까지 — 아침은 자외선 차단(끝)을 남기고 가운데를 줄인다
-  return out.length <= 5 ? out : when === 'am' ? [...out.slice(0, 4), out[out.length - 1]] : out.slice(0, 5)
+  // 다섯 단계까지 — 아침은 자외선 차단(끝)을 남기고 가운데를 줄인다. 고른 단계는 바르는 차례로(AI 가 크림 뒤에 에센스를 적어도 번호가 맞게)
+  return inStepOrder(out.length <= 5 ? out : when === 'am' ? [...out.slice(0, 4), out[out.length - 1]] : out.slice(0, 5))
 }
 
 /** 응답 읽기 — 얼굴이 없으면 null, 꼭 필요한 칸이 비면 오류(generateParsed 가 다시 받는다) */

@@ -36,6 +36,8 @@
   font: 400 24px/1.1 var(--st-fat); font-style: normal; letter-spacing: 0;
 }
 .pg[data-sticker] .pg-top .pg-top-name { padding: 4px 12px; border: 2.5px solid #000; border-radius: 999px; background: #fff; color: #000; font-weight: 800; }
+/* 이름 알약 — 워드마크와 글자 밑줄이 아니라 가운데를 맞춘다(알약이 4.5px 처져 보였다) */
+.pg[data-sticker] .pg-top-mid { align-items: center; }
 .pg[data-sticker] .pg-icon-btn { min-height: 44px; padding: 0 14px; border: 2.5px solid #000; border-radius: 999px; background: #fff; box-shadow: 3px 3px 0 #000; color: #000; font-weight: 800; }
 .pg[data-sticker] .pg-dots { gap: 8px; }
 .pg[data-sticker] .pg-dots li { height: 36px; padding: 0 14px 0 6px; border: 2.5px solid #000; border-radius: 999px; background: #fff; color: #000; font-weight: 800; font-size: 15px; }
@@ -49,14 +51,25 @@
 .pg[data-sticker] .pg-modal-card h3 { font: 400 30px/1.2 var(--st-fat); }
 .pg[data-sticker] .pg-modal-card .pg-btn { border: 3.5px solid #000; border-radius: 999px; box-shadow: 4px 4px 0 #000; font-weight: 800; color: #000; background: #fff; }
 .pg[data-sticker] .pg-modal-card .pg-btn--accent { background: var(--st-hi); }
+.pg[data-sticker] .pg-modal-card .pg-actions .pg-btn { flex: 1 1 0; }
+.pg[data-sticker] :is(.pg-modal-card p, .pg-help li, .pg-card p, .pg-muted, .pg-consent--note, .pg-error-text) { word-break: keep-all; overflow-wrap: anywhere; }
 
 /* ── 받기 카드(인쇄 · QR) — 흰 스티커 ── */
 .pg[data-sticker] .pg-card { border: 3.5px solid #000; border-radius: 20px; background: #fff; box-shadow: 5px 5px 0 #000; color: #000; }
 .pg[data-sticker] .pg-print .pg-btn { border: 3px solid #000; border-radius: 999px; background: #fff; color: #000; font-weight: 800; box-shadow: 3px 3px 0 #000; }
 .pg[data-sticker] :is(.pg-print b, .pg-qr-text b) { font-family: var(--st-fat); font-weight: 400; }
+/* 인쇄하지 않고 QR 만 받을 때 — 아래 글이 없어 「결과지 1장 인쇄」가 위로 붙었다 */
+.pg[data-sticker] .pg-print:not(:has(p)) > svg { grid-area: 1 / 1 / span 2 / auto; }
+.pg[data-sticker] .pg-print:not(:has(p)) > b { grid-area: 1 / 2 / span 2 / auto; }
 
 /* ── 자동 촬영 안내(FgAutoShot) — 빨강 / 초록 알약에 검정 외곽선 ── */
 .pg[data-sticker] .fg-auto { border: 3px solid #000; box-shadow: 3px 3px 0 #000; font-size: 19px; bottom: 5%; }
+/* 한 걸음 뒤로 · 가운데로 — 1m 떨어져서도 읽히게 크게(2026-12-23) */
+.pg[data-sticker] .fg-auto.fg-auto.fg-auto:is([data-state='back'], [data-state='side']) { font-size: 24px; }
+.pg[data-sticker] .sk-cam .fg-auto.fg-auto.fg-auto:is([data-state='back'], [data-state='side']) { font-size: 20px; }
+/* 셋을 센 뒤 사진을 기다리는 동안 — 웹캠처럼 바로 오면 깜빡이지 않게 조금 늦게 뜬다 */
+.pg[data-sticker] .fg-auto[data-state='wait'] { background: #000; color: var(--st-hi); animation: st-wait .2s .4s both; }
+@keyframes st-wait { from { opacity: 0; } to { opacity: 1; } }
 
 /* ══ TONE!(tn-*) — 수원 COLOR! 와 같은 자리, 색만 다르게 ══ */
 .pg[data-sticker][data-tone] { --tn-ink: #000; --tn-sub: var(--st-sub); --tn-line: rgba(0, 0, 0, 0.2); --tn-accent: #000; }
@@ -71,6 +84,14 @@
 .pg[data-sticker] :is(.tn-text, .tn-style dd) { color: #000; }
 .pg[data-sticker] .tn-style dt { color: #000; font: 400 15px/1.2 var(--st-fat); }
 .pg[data-sticker] .tn-style div { border-top: 3px solid rgba(0, 0, 0, 0.2); }
+/* AI 글이 길 때(ToneFlow styleLength) — 네 칸이 모두 단추 위에 보이게 촘촘히 */
+.pg[data-sticker] .tn-style[data-long] div { padding-top: 6px; }
+.pg[data-sticker] .tn-style[data-long] dd { margin-top: 1px; line-height: 1.36; }
+.pg[data-sticker] .tn-style[data-long='2'] div { padding-top: 4px; border-top-width: 2px; }
+.pg[data-sticker] .tn-style[data-long='2'] dd { font-size: 14px; line-height: 1.3; }
+.pg[data-sticker] .tn-result :is(.tn-seg, .tn-swatches, .tn-name) { flex: none; }
+.pg[data-sticker] .tn-result .tn-text[data-long] { font-size: 15px; line-height: 1.42; }
+.pg[data-sticker] .tn-result .tn-side:has(> .tn-text[data-long]) { gap: 11px; }
 /* 시작 — 큰 표지 글자도 Bagel, 네 계절은 결과지 색 동그라미처럼 겹친 색 점 + 글자(누르는 단추처럼 안 보이게) */
 .pg[data-sticker] .tn-wordmark { font: 400 104px/0.95 var(--st-fat); font-style: normal; color: #000; -webkit-text-stroke: 0; }
 .pg[data-sticker] .tn-headline { font: 400 32px/1.3 var(--st-fat); }
@@ -92,7 +113,6 @@
 .pg[data-sticker] .tn-say b { padding: 24px 30px 18px; border: 3px solid #000; border-radius: 34px; background: #000; color: #fff; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.28); font-size: 22px; font-weight: 800; }
 /* 촬영 — 카메라 칸 검정 테, 셋둘하나는 강조색 굵은 숫자, 컷 차례 동그라미 */
 .pg[data-sticker] :is(.tn-cam, .tn-drape, .tn-portrait) { border: 4px solid #000; border-radius: 20px; }
-.pg[data-sticker] .tn-guide { border: 3px dashed rgba(255, 255, 255, 0.9); }
 .pg[data-sticker] .tn-count { right: 22px; bottom: 10px; color: var(--st-hi); font: 400 150px/1 var(--st-fat); -webkit-text-stroke: 7px #000; paint-order: stroke fill; text-shadow: 7px 7px 0 #000; }
 .pg[data-sticker] .tn-poses li { border-bottom: 3px solid rgba(0, 0, 0, 0.15); color: var(--st-sub); font-weight: 800; }
 .pg[data-sticker] .tn-poses li b { width: 28px; height: 28px; border: 2.5px solid #000; background: #fff; color: #000; font: 400 13px/1 var(--st-fat); }
@@ -128,6 +148,11 @@
 .pg[data-sticker] .tn-designs button[aria-checked='true'] { border-color: #000; background: var(--st-hi); box-shadow: 5px 5px 0 #000; }
 .pg[data-sticker] .tn-save .pg-card { border: 3.5px solid #000; border-radius: 20px; box-shadow: 5px 5px 0 #000; }
 .pg[data-sticker] .tn-save .pg-print p { color: #000; }
+/* 인쇄가 안 됐을 때는 안내가 두 줄 늘어난다 — 그림과 제목을 한 줄로 붙여 아래 QR 칸이 「완료」 단추에 깔리지 않게 */
+.pg[data-sticker][data-tone] .tn-save .pg-print:has(.pg-error-text) { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; }
+.pg[data-sticker] .tn-save .pg-print:has(.pg-error-text) > svg { grid-area: 1 / 1; width: 30px; height: 30px; }
+.pg[data-sticker] .tn-save .pg-print:has(.pg-error-text) > b { grid-area: 1 / 2; }
+.pg[data-sticker] .tn-save .pg-print:has(.pg-error-text) > :is(p, .pg-btn) { grid-column: 1 / -1; grid-row: auto; }
 .pg[data-sticker] .tn-cam .fg-auto { font-size: 17px; }
 @media (prefers-reduced-motion: reduce) { .pg[data-sticker] :is(.tn-go, .tn-line) { transition: none; } }
 
@@ -152,6 +177,11 @@
 .pg[data-sticker][data-idol] .pg-panel .pg-btn--accent { background: var(--st-hi); font: 400 22px/1 var(--st-fat); }
 .pg[data-sticker][data-idol] .pg-panel .pg-btn:active:not(:disabled) { transform: translate(4px, 4px); box-shadow: 1px 1px 0 #000; }
 .pg[data-sticker][data-idol] .pg-panel .pg-btn:disabled { opacity: 1; color: rgba(0, 0, 0, 0.45); background: #fff; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.4); }
+/* 맨 아래 단추 — idol.css 의 바닥색 번짐(스크롤 판용)이 스티커 그림자를 덮고 위 단추까지 뿌옇게 했다. 스티커 판은 스크롤이 없다 */
+.pg[data-sticker][data-idol][data-kind] .pg-split > .pg-panel > :is(.pg-btn--shoot, .pg-btn--wide):last-child { box-shadow: 5px 5px 0 #000; }
+.pg[data-sticker][data-idol][data-kind] .pg-split > .pg-panel > :is(.pg-btn--shoot, .pg-btn--wide):last-child:active:not(:disabled) { box-shadow: 1px 1px 0 #000; }
+.pg[data-sticker][data-idol][data-kind] .pg-split > .pg-panel > :is(.pg-btn--shoot, .pg-btn--wide):last-child:disabled { box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.4); }
+.pg[data-sticker][data-idol][data-kind] .pg-split > .pg-panel > .pg-actions:last-child { background: none; box-shadow: none; }
 /* 콘셉트 · 강도 · 디자인 고르기 — 흰 스티커, 고른 것은 강조색 */
 .pg[data-sticker][data-idol][data-kind] .pg-opt { border: 3.5px solid #000; border-radius: 18px; background: #fff; box-shadow: 4px 4px 0 #000; color: #000; }
 .pg[data-sticker][data-idol][data-kind] .pg-opt[aria-checked='true'] { border-color: #000; background: var(--st-hi); }
@@ -164,11 +194,16 @@
 .pg[data-sticker][data-idol] .pg-design i { background: #000; color: var(--st-hi); }
 /* 촬영 — 카메라 칸 검정 테 */
 .pg[data-sticker][data-idol][data-kind] .pg-capture-step--panel .pg-cam { border: 4px solid #000; border-radius: 20px; box-shadow: none; }
+/* 인쇄 상태 · 실패 · 직원 안내는 꼭 보인다 — idol.css 가 작은 설명 글과 함께 감췄다(2026-12-23) */
+.pg[data-sticker][data-idol][data-kind] .pg-body .pg-print > p { display: block; color: #000; font-weight: 600; }
+.pg[data-sticker][data-idol][data-kind] .pg-body .pg-capture-step .pg-stack > .pg-muted { display: block; margin: 4px 0 0; color: #000; font-size: 15px; font-weight: 600; text-align: center; }
 .pg[data-sticker][data-idol] .pg-consent--note { color: #000; font-weight: 600; font-size: 14px; background: none; border: 0; padding: 0; }
 .pg[data-sticker][data-idol] .pg-count { color: var(--st-hi); font: 400 150px/1 var(--st-fat); -webkit-text-stroke: 7px #000; paint-order: stroke fill; text-shadow: 7px 7px 0 #000; opacity: 1; }
 .pg[data-sticker][data-idol] .pg-cam-ready, .pg[data-sticker][data-idol] .pg-face-state { border: 2.5px solid #000; color: #000; background: #fff; }
 /* 만드는 중 · 오류 */
 .pg[data-sticker][data-idol] :is(.pg-error-text, .pg-warn) { color: #000; }
+.pg[data-sticker][data-idol] .pg-stages li { font-size: 14px; }
+.pg[data-sticker][data-idol] .pg-stages li[data-state='done'] i { background: #000; color: var(--st-hi); }
 /* 결과 · 받기 미리보기 — 검정 외곽선 + 그림자(분홍 빛 대신) */
 .pg[data-sticker][data-idol] :is(.pg-result, .pg-save) .pg-print-preview img { border-radius: 6px; box-shadow: 0 0 0 4px #000, 10px 10px 0 4px #000; }
 /* 수아의 말 — 강조색 이름표 + 검정 말풍선 */
@@ -221,7 +256,12 @@
 .pg[data-sticker] .sk-consent { color: #000; font-weight: 600; font-size: 14.5px; }
 .pg[data-sticker] .sk-phone { color: #000; text-decoration: underline; text-underline-offset: 3px; }
 /* 둥근 거울 안 — 곡선에 양 끝이 걸려 잘리지 않게 작게 · 위로(2026-12-23 어사이드 점검 B12) */
-.pg[data-sticker] .sk-cam .fg-auto { font-size: 15px; bottom: 13%; max-width: 78%; white-space: nowrap; }
+/* 한 줄로는 가장 긴 안내(208px)가 알약(210px) 밖으로 넘쳤다 — 두 줄로 가운데에(2026-12-23) */
+.pg[data-sticker] .sk-cam .fg-auto { font-size: 15px; line-height: 1.25; bottom: 15%; max-width: 80%; padding: 6px 10px 7px; border-radius: 18px; white-space: normal; word-break: keep-all; text-wrap: balance; text-align: center; }
+.pg[data-sticker] .sk-cam .fg-auto > i { display: none; }
+/* 거울 테(14px)가 위 제목 · 아래 동의 글에 닿지 않게 */
+.pg[data-sticker] .sk-cam:not(.sk-cam--off) { margin: 6px 0 14px; }
+.pg[data-sticker] .sk-cam--off { margin: 8px 0 14px; } /* 테두리(14px)가 아래 단추에 붙지 않게 */
 /* 분석 */
 .pg[data-sticker] .sk-scan { border: 4px solid #000; box-shadow: 6px 6px 0 #000; }
 .pg[data-sticker] .sk-stages li { color: rgba(0, 0, 0, 0.45); font-weight: 800; }
@@ -241,7 +281,19 @@
 .pg[data-sticker] .sk-bars em { color: rgba(0, 0, 0, 0.66); font-weight: 600; }
 .pg[data-sticker] .sk-routine { border-top: 3px solid rgba(0, 0, 0, 0.18); }
 .pg[data-sticker] .sk-routine p { color: #000; font: 400 14px/1.2 var(--st-fat); letter-spacing: 0; }
-.pg[data-sticker] .sk-tip { border: 3px solid #000; border-radius: 16px; background: #fff; box-shadow: 4px 4px 0 #000; margin-bottom: 14px; }
+.pg[data-sticker] .sk-tip { border: 3px solid #000; border-radius: 16px; background: #fff; box-shadow: 4px 4px 0 #000; margin-bottom: 4px; padding: 7px 14px; line-height: 1.32; }
+/* 다섯 단계 + 두 줄 「오늘부터」도 단추 위에 다 보이게 촘촘히(2026-12-23) */
+.pg[data-sticker] .sk-result .sk-panel { gap: 11px; }
+.pg[data-sticker] .sk-result .sk-content { gap: 8px; }
+.pg[data-sticker] .sk-result .sk-type { margin-bottom: 2px; }
+.pg[data-sticker] .sk-result .sk-summary { line-height: 1.45; }
+.pg[data-sticker] .sk-result .sk-bars { padding-top: 8px; gap: 4px; }
+.pg[data-sticker] .sk-routine { padding-top: 8px; }
+/* 바르는 차례 번호 — 결과지와 같은 1, 2, 3 */
+.pg[data-sticker] .sk-routine ol { gap: 2px; padding: 0; list-style: none; counter-reset: sk-step; }
+.pg[data-sticker] .sk-routine p { margin-bottom: 4px; }
+.pg[data-sticker] .sk-routine li { display: flex; align-items: center; gap: 8px; line-height: 20px; counter-increment: sk-step; }
+.pg[data-sticker] .sk-routine li::before { content: counter(sk-step); flex: none; width: 20px; height: 20px; border-radius: 50%; background: #000; color: var(--st-hi); font: 400 14px/19px var(--st-fat); text-align: center; }
 .pg[data-sticker] .sk-tip b { color: #000; font: 400 14px/1.2 var(--st-fat); }
 /* 결과지 미리보기 · 받기 */
 .pg[data-sticker] .sk-sheet-float img { border-radius: 4px; box-shadow: 0 0 0 4px #000, 10px 10px 0 4px #000; }

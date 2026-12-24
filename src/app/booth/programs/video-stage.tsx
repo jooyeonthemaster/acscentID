@@ -362,15 +362,22 @@ const baseOf = (plan: VideoPlan, name: string) => plan.shared?.[name] ?? plan.ba
 
 /** 한 번에 미리 받는 영상 수 */
 const PRELOAD_LANES = 2
-/** 첫 손님이 기다리지 않게 그림 · 영상을 미리 받아 둔다 */
-export function preloadVideoPlan(plan: VideoPlan) {
+/** 이미 받아 둔(받는 중인) 계획 — 손님마다 다시 받지 않는다. 받다가 하나라도 실패하면 빼서 다음에 다시 받는다 */
+const loadedPlans = new Map<VideoPlan, Promise<void>>()
+/** 첫 손님이 기다리지 않게 그림 · 영상을 미리 받아 둔다. 다 받으면 끝난다(셋을 차례로 받는 PickApp 이 기다린다) */
+export function preloadVideoPlan(plan: VideoPlan): Promise<void> {
+  const before = loadedPlans.get(plan)
+  if (before) return before
+  let missed = false
   for (const p of Object.values(plan.pics)) { const i = new Image(); i.src = `${baseOf(plan, p)}/${p}.webp` }
   const names = [...Object.values(plan.moves).map((m) => m.src), ...(plan.talks ?? []).map((s) => `talk-${s}`), ...Object.keys(plan.pics).flatMap((s) => [`hi-${s}`, ...Array.from({ length: plan.idles }, (_, i) => `idle-${s}-${i + 1}`)])]
   // 한 번에 PRELOAD_LANES 개씩만 — 다 같이 받으면 바로 틀 다음 조각이 브라우저 연결 한도(주소마다 6개)에 밀려 멈췄다(2026-12-14 TONE! 조각 31개에서 실측).
   // 몸통까지 다 받고 나서 다음 것으로(머리만 받고 넘어가면 결국 다 같이 받는다)
-  const lane = async () => { for (let v = names.shift(); v; v = names.shift()) await fetch(`${baseOf(plan, v)}/${v}.mp4`, { priority: 'low' }).then((r) => r.blob()).catch(() => undefined) }
-  for (let i = 0; i < PRELOAD_LANES; i++) void lane()
+  const lane = async () => { for (let v = names.shift(); v; v = names.shift()) await fetch(`${baseOf(plan, v)}/${v}.mp4`, { priority: 'low' }).then((r) => { if (!r.ok) missed = true; return r.blob() }).catch(() => { missed = true }) }
   if (plan.bgm) void fetch(bgmSrc(plan)).catch(() => undefined)
+  const all = Promise.all(Array.from({ length: PRELOAD_LANES }, lane)).then(() => { if (missed) loadedPlans.delete(plan) })
+  loadedPlans.set(plan, all)
+  return all
 }
 
 export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake = 0 }: {

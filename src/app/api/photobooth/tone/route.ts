@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { eventKey } from '@/lib/booth/event-key'
 import { IdolError, spendIdolTicket } from '@/lib/booth/idol-generate'
 import { storyFrom } from '@/lib/booth/programs/tone'
 import { TONE_EVENT_ID } from '@/lib/booth/programs/tone-event'
@@ -24,7 +25,7 @@ let minuteStart = 0, minuteCount = 0, dayStart = 0, dayCount = 0
  * photo 는 기기가 옷 · 배경을 회색으로 지운 얼굴 사진(focused) — 못 만들었을 때만 찍은 사진. 이 요청에만 쓰고 저장 · 기록하지 않는다.
  * 실패하면 오류로 답하고, 화면이 미리 쓴 문장(tone.ts)으로 잇는다.
  * 키: COLOR!(program 'color' — 에이프로 광교 행사 PJ-2612-21)는 그 행사 전용 OPENROUTER_APRO_API_KEY(B2B_APRO_PROD_DONGJU)만 — 없으면 503(다른 키를 빌리지 않는다).
- *   TONE! 은 사이트 기본 키(OPENROUTER_API_KEY).
+ *   TONE! 은 사이트 기본 키(OPENROUTER_API_KEY), 셋 중 고르기 행사(body.show)는 그 행사 전용 키만(event-key.ts).
  */
 export async function POST(request: NextRequest) {
   const requestId = `BOOTH-TONE-${Date.now().toString(36)}`
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
     const now = Date.now()
     if (now - minuteStart > 60_000) { minuteStart = now; minuteCount = 0 }
     if (now - dayStart > 86_400_000) { dayStart = now; dayCount = 0 }
-    const apiKey = body?.program === TONE_EVENT_ID ? process.env.OPENROUTER_APRO_API_KEY || '' : process.env.OPENROUTER_API_KEY || ''
+    const apiKey = body?.program === TONE_EVENT_ID ? process.env.OPENROUTER_APRO_API_KEY || '' : eventKey(body?.show) ?? (process.env.OPENROUTER_API_KEY || '')
     if (!apiKey || minuteCount >= PER_MINUTE || dayCount >= PER_DAY) return NextResponse.json({ error: '지금은 풀이를 쓸 수 없어요.' }, { status: 503 })
     minuteCount++; dayCount++
 

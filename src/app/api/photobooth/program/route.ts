@@ -3,6 +3,7 @@ import { findProgram, validChoices } from '@/lib/booth/programs/catalog'
 import { buildProgramPrompt, programImageOptions, fungroundRules } from '@/lib/booth/programs/prompts'
 import sharp from 'sharp'
 import { FUNGROUND_PRIMARY, generateFungroundImage } from '@/lib/booth/image-models'
+import { eventKey } from '@/lib/booth/event-key'
 import { generateBoothImage, IdolError, spendIdolTicket } from '@/lib/booth/idol-generate'
 import { DEMO_TICKET_OWNER, takeDemoGeneration } from '@/lib/booth/demo-server'
 import { deviceOfReferer } from '@/lib/demo-clean-server'
@@ -54,6 +55,9 @@ export async function POST(request: NextRequest) {
     // 설치 기기 키를 단 화면(펀그라운드 별내 체험기, 2026-12-18)은 데모 상한(1분 3장 · 하루 40장)을 세지 않는다 — 키의 월 한도로만 묶인다.
     //   손님 한 명(생성 표 하나)이 만들 수 있는 수도 2장 대신 FG_DEVICE_MAKES(10장, 2026-12-23 사용자 결정)
     const device = deviceOfReferer(request)
+    // 셋 중 고르기 행사(body.show)는 그 행사 전용 키만 — 없으면 부스 전용 키를 빌리지 않고 503(event-key.ts)
+    const ownKey = eventKey(body?.show)
+    if (ownKey === '') throw new IdolError('지금은 AI 사진을 만들 수 없어요.', 503)
     const owner = spendIdolTicket(body?.ticket, device ? FG_DEVICE_MAKES : undefined)
     const demo = owner === DEMO_TICKET_OWNER
     if (program.site && !demo) return NextResponse.json({ error: '데모에서만 쓰는 프로그램이에요.' }, { status: 403 })
@@ -83,8 +87,8 @@ export async function POST(request: NextRequest) {
       }
     } else {
       // SBS 로봇 쇼(2026-12-12, body.show='robot') — 키가 따로 있으면 그 키로(로컬은 R&D 키). 없으면 부스 전용 키
-      const showKey = body?.show === 'robot' ? process.env.OPENROUTER_ROBOT_SHOW_API_KEY : undefined
-      image = await generateBoothImage(buildProgramPrompt(program, choices, photos.length, people), photos[0], photos.slice(1), { ...programImageOptions(program, people), ...(showKey ? { key: showKey } : {}) })
+      const showKey = ownKey ?? (body?.show === 'robot' ? process.env.OPENROUTER_ROBOT_SHOW_API_KEY : undefined)
+      image = await generateBoothImage(buildProgramPrompt(program, choices, photos.length, people), photos[0], photos.slice(1), { ...programImageOptions(program, people, choices), ...(showKey ? { key: showKey } : {}) })
     }
     const comment = hasComment(program) ? await writeComment(program, choices, image) : undefined
     return NextResponse.json({ image, ...(comment ? { comment } : {}) }, { headers: { 'Cache-Control': 'no-store' } })

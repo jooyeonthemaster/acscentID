@@ -17,7 +17,9 @@ const isGroupShot = (faces: number | undefined) => typeof faces === 'number' && 
  * 프로그램별 생성 모양 — 기본은 인화 원판(세로 2:3, 첫 모델 60초 → 빠른 예비 모델).
  * DRAW! 를 여럿이 찍으면 가로 3:2 로 그리고, AI 아이돌 단체처럼 같은 모델로 한 번 더(작은 모델은 여러 얼굴을 한꺼번에 지키기 어렵다)
  */
-export function programImageOptions(program: ProgramDef, faces?: number): BoothImageOptions {
+export function programImageOptions(program: ProgramDef, faces?: number, choices: Record<string, string> = {}): BoothImageOptions {
+  // IDOL! 엔딩 콘셉트 — 지어낸 방송 로고가 늘 아래 4.5% 안에 찍힌다(2026-12-24, 11장 모두 같은 자리)
+  if (program.id === 'idol-makeup' && choices.concept === 'ending-fairy') return { trimBottom: 0.05 }
   if (program.id === 'caricature' && isGroupShot(faces)) return { aspectRatio: '3:2', retryModel: 'primary', timeouts: [60_000, 50_000] }
   return {}
 }
@@ -65,6 +67,8 @@ export const FUNGROUND_RULES = `AGE RULE (overrides anything above): many guests
  * 아이 얼굴 유사도를 우선해(메모 booth-ai-photo-quality-over-cost) 이 규칙을 그대로 둔다.
  */
 const FUNGROUND_AGING_RULES = `AGE RULE (overrides anything above): many guests are children or teenagers. Age each person by exactly the requested number of years from their real current age (a 12-year-old in 10 years looks about 22), naturally and kindly, keeping them clearly recognizable. Clothing is modest and appropriate.\n${GLASSES_RULE}`
+/** IDOL! — 아이 · 청소년 손님을 어른처럼 만들지 않게(2026-12-24, 크리스마스 팝업엔 가족 손님도 온다). 별내 규칙과 같은 뜻 */
+const IDOL_AGE_RULE = 'AGE RULE (overrides the makeup and outfit above): a child or teenager stays exactly their real age, with the face and natural body of that age — never older, taller or more mature — wears only light, youthful makeup, and is dressed in ordinary covered clothes in the colors of the concept. An adult stays the age they are.'
 /** 펀그라운드 생성에 붙이는 규칙 — 프로그램에 맞게 */
 export const fungroundRules = (programId: string) => (programId === 'timecapsule' ? FUNGROUND_AGING_RULES : FUNGROUND_RULES)
 
@@ -82,7 +86,7 @@ export function buildProgramPrompt(program: ProgramDef, choices: Record<string, 
     case 'idol-makeup': {
       const concept = findIdolConcept(choices.concept)
       if (!concept) throw new Error('unknown idol concept')
-      return `${buildIdolPrompt(concept, 1, 0)}\n\nMAKEUP INTENSITY: ${c('intensity')}`
+      return `${buildIdolPrompt(concept, 1, 0)}\n\nMAKEUP INTENSITY: ${c('intensity')}\n\n${IDOL_AGE_RULE}\n${GLASSES_RULE}`
     }
     case 'runway':
       return [

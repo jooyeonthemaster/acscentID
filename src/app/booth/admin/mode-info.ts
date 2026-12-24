@@ -1,7 +1,7 @@
 // 관리자 창에 보일 운영 모드 정보 — 이름 · 워드마크 · 견본 그림 · 묶음(탭).
 // 견본 그림은 데모 랜딩 카드(src/lib/booth/demo.ts)의 화면 견본을 빌려 쓴다. 기기에서 영상판으로 도는 모드(BOOTH_VIDEO_MODE_IDS)는 영상판 견본.
 
-import { BOOTH_MODES, BOOTH_VIDEO_MODE_IDS, findBoothMode, ROBOT_SHOW_MODE, type BoothMode } from '@/lib/booth/modes'
+import { BOOTH_MODES, BOOTH_VIDEO_MODE_IDS, findBoothMode, PICK_MODE, ROBOT_SHOW_MODE, type BoothMode } from '@/lib/booth/modes'
 import { BOOTH_DEMOS } from '@/lib/booth/demo'
 import { findProgram } from '@/lib/booth/programs/catalog'
 
@@ -31,6 +31,7 @@ export interface ModeInfo {
 /** 프로그램 목록(catalog) · 데모 카드에 없는 모드 — 이름 · 그림 · 묶음을 여기서 정한다 */
 const OWN: Record<string, Pick<ModeInfo, 'wordmark' | 'name' | 'group' | 'thumb' | 'color'>> = {
   [ROBOT_SHOW_MODE]: { wordmark: 'ROBOT SHOW', name: 'SBS 로봇 쇼', group: 'robotshow', thumb: '/assets/booth-programs/robot-show/og.jpg', color: '#17110d' },
+  [PICK_MODE]: { wordmark: 'PICK!', name: 'TONE! · SKIN! · IDOL! 고르기', group: 'store', thumb: '/assets/booth-programs/tone-video/hall.webp', color: '#b9a7ff' },
 }
 
 const HOUSING = new Set(['policy', 'family', 'tojeong'])

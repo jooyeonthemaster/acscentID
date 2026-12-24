@@ -1,0 +1,25 @@
+/* 셋 중 고르기(PickApp.tsx, 2026-12-24) — TONE! · SKIN! · IDOL! 와 같은 스티커 말투(sticker.css): 검정 외곽선 · 검정 그림자 · Bagel Fat One.
+   카드 색은 그 프로그램 창 바탕색 · 강조색과 같다 — 고른 뒤 같은 색 화면이 이어진다 */
+.pk { position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden; background: #fff3d6; color: #000; font-family: 'Pretendard', system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.pk-stage { position: relative; flex: none; width: 1280px; height: 720px; transform: scale(var(--pk-scale, 1)); display: flex; flex-direction: column; align-items: center; padding: 34px 48px 0; box-sizing: border-box; }
+.pk-head { text-align: center; }
+.pk-head h1 { margin: 0; font: 400 54px/1.1 var(--pg-f-bagel), 'Pretendard', sans-serif; letter-spacing: -.01em; }
+.pk-head p { margin: 8px 0 0; font-size: 22px; font-weight: 700; }
+.pk-cards { display: grid; grid-template-columns: repeat(3, 372px); gap: 28px; margin-top: 24px; }
+.pk-card { position: relative; display: flex; flex-direction: column; align-items: center; height: 500px; padding: 0 20px 20px; border: 4px solid #000; border-radius: 30px; background: var(--pk-panel); box-shadow: 8px 8px 0 #000; color: #000; font-family: inherit; text-align: center; cursor: pointer; overflow: hidden; transition: transform .12s ease, box-shadow .12s ease; }
+.pk-card:active { transform: translate(6px, 6px); box-shadow: 2px 2px 0 #000; }
+.pk-card:focus-visible { outline: 5px solid #1a5cff; outline-offset: 4px; }
+.pk-card[data-program='tone'] { --pk-panel: #b9a7ff; --pk-hi: #ff9471; }
+.pk-card[data-program='skin'] { --pk-panel: #94dcbc; --pk-hi: #ffc4d6; }
+.pk-card[data-program='idol-makeup'] { --pk-panel: #ff7cc0; --pk-hi: #d6ff4f; }
+.pk-pic { position: relative; align-self: stretch; flex: none; height: 262px; margin: 0 -20px; overflow: hidden; border-bottom: 4px solid #000; }
+/* 1920×1080 장면에서 길잡이 윗몸만 — 크기 · 자리는 그림마다 */
+.pk-pic img { position: absolute; width: var(--w); left: var(--x); top: var(--y); max-width: none; }
+.pk-card[data-program='tone'] .pk-pic { --w: 930px; --x: -103px; --y: -78px; }
+.pk-card[data-program='skin'] .pk-pic { --w: 1010px; --x: -63px; --y: -44px; }
+.pk-card[data-program='idol-makeup'] .pk-pic { --w: 860px; --x: -120px; --y: -36px; }
+.pk-mark { position: relative; margin-top: -30px; padding: 5px 24px 8px; border: 4px solid #000; border-radius: 999px; background: var(--pk-hi); box-shadow: 4px 4px 0 #000; font: 400 36px/1.1 var(--pg-f-bagel), 'Pretendard', sans-serif; }
+.pk-card strong { margin-top: 14px; font: 400 25px/1.2 var(--pg-f-bagel), 'Pretendard', sans-serif; }
+.pk-line { margin-top: 6px; font-size: 18px; line-height: 1.35; font-weight: 700; word-break: keep-all; }
+.pk-go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; align-self: stretch; margin-top: auto; min-height: 64px; border: 4px solid #000; border-radius: 999px; background: #fff; box-shadow: 4px 4px 0 #000; font: 400 25px/1 var(--pg-f-bagel), 'Pretendard', sans-serif; }
+.pk-trouble { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 20px; border-radius: 999px; background: #000; color: #fff; font-size: 18px; font-weight: 700; white-space: nowrap; }

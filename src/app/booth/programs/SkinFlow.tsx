@@ -18,12 +18,12 @@ import { loadCanvasFonts } from './fonts'
 import { toRequestJpeg, type FlowCtx } from './flow'
 import { PhoneSheet } from './PhotoFlow'
 import { friendlyError, photoKeepLabel, savePhoto } from './save'
-import { PrintCard, QrCard, usePrint, useSavedLink } from './SavePanel'
+import { PrintCard, QrCard, useDonePress, usePrint, usePrintFailed, useSavedLink } from './SavePanel'
 import { makeStripQr } from './strip-print'
 import { renderSkin } from './skin-print'
 import { crop34 } from './tone-print'
-import { useCamera } from './use-camera'
-import { countPeople, FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { CANON_EDGE, useCamera } from './use-camera'
+import { FgAutoHint, framePerson, useFgAutoShot } from '@/components/funground/FgAutoShot'
 import { useFgSettings } from '@/lib/funground/device-settings'
 import './skin.css'
 
@@ -165,10 +165,10 @@ function ShootStep({ ctx, warn, onBack, onShot }: { ctx: FlowCtx; warn: string |
     setError(null); setCheck(null); setLeft(COUNT_S)
     for (let i = 1; i < COUNT_S; i++) later(i * 1000, () => setLeft(COUNT_S - i))
     later(COUNT_S * 1000, async () => {
+      setLeft(0) // 사진을 기다리는 동안 — 숫자 대신 「찰칵!」
       setFlash(true); later(260, () => setFlash(false))
       try {
-        const pic = crop34(await camera.still())
-        const people = await countPeople(pic)
+        const { pic, people } = await framePerson(await camera.still(CANON_EDGE), { aspect: 3 / 4, head: 0.55 })
         setLeft(null)
         if (people === 0) { setCheck('noface'); return }
         if (people !== null && people > 1) { setCheck('many'); return }
@@ -181,7 +181,7 @@ function ShootStep({ ctx, warn, onBack, onShot }: { ctx: FlowCtx; warn: string |
   /** 기기 설정 「자동 촬영」 — 대사는 이것으로(얼굴을 보기 시작한 때가 아니라 — 도착하자마자 말이 바뀌어 목소리가 끊기지 않게) */
   const autoOn = useFgSettings().autoShot
   // AI 가 「얼굴 없음」(422)이라고 한 뒤(warn)에는 저절로 다시 찍지 않는다 — 정면 얼굴인데 AI 만 못 본 경우 8초마다 찍어 AI 를 거듭 부르게 된다. 단추로 다시
-  const auto = useFgAutoShot({ armed: left === null && !phone && !warn && camera.state === 'ready', source: camSource, onShoot: start, solo: true })
+  const auto = useFgAutoShot({ armed: left === null && !phone && !warn && camera.state === 'ready', source: camSource, onShoot: start, solo: true, cell: true })
   const phoneSheet = phone && <PhoneSheet ctx={ctx} need={1} onClose={() => setPhone(false)} onPhotos={(pics) => { setPhone(false); if (pics[0]) onShot(crop34(pics[0])) }} />
 
   if (camera.state === 'error') {
@@ -210,10 +210,9 @@ function ShootStep({ ctx, warn, onBack, onShot }: { ctx: FlowCtx; warn: string |
       <div className="sk-cam" data-live>
         <video ref={camera.videoRef} muted playsInline autoPlay className="pg-cam-video" hidden={camera.source === 'dslr'} />
         <canvas ref={camera.liveRef} className="pg-cam-video" hidden={camera.source !== 'dslr'} />
-        <svg className="sk-guide" viewBox="0 0 300 400" aria-hidden="true"><ellipse cx="150" cy="172" rx="88" ry="118" /></svg>
         {camera.state === 'starting' && <p className="sk-cam-note">카메라를 켜는 중…</p>}
-        {left !== null && <b key={left} className="sk-count" aria-live="assertive">{left}</b>}
-        {left === null && <FgAutoHint state={auto} />}
+        {left !== null && left > 0 && <b key={left} className="sk-count" aria-live="assertive">{left}</b>}
+        <FgAutoHint state={left === 0 ? 'wait' : left === null ? auto : null} />
         {flash && <div className="pg-flash" aria-hidden="true" />}
       </div>
       {(warn || error || check) && <p className="sk-warn" role="alert">{error ?? (check === 'many' ? '두 사람 이상이 찍혔어요. 한 명씩 찍어야 피부를 정확히 볼 수 있어요.' : check === 'noface' ? '얼굴이 잘 보이지 않았어요. 거울 조명을 정면으로 보고 다시 찍어 볼까요?' : warn)}</p>}
@@ -260,7 +259,7 @@ function AnalyzeStep({ ctx, photo, feel, concerns, here, onDone, onNoFace }: {
         const ticket = await ctx.getTicket()
         const res = await fetch('/api/photobooth/skin', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abort.signal,
-          body: JSON.stringify({ ticket, photo: toRequestJpeg(photo, 1024), feel, concerns }),
+          body: JSON.stringify({ ticket, photo: toRequestJpeg(photo, 1024), feel, concerns, show: ctx.show }),
         })
         // 얼굴 없음은 기다리지 않고 바로 촬영으로(2026-12-23 어사이드 점검 B4 — 분석 연출 7초를 다 보고서야 「안 보였어요」가 나왔다)
         if (res.status === 422) { if (!gone) noFace.current(); return }
@@ -350,9 +349,11 @@ function SaveStep({ ctx, photo, report, sheet, printNow }: { ctx: FlowCtx; photo
     const timer = window.setTimeout(() => { decided.current = true; setPrinted(sheet) }, PRINT_QR_WAIT_MS)
     return () => window.clearTimeout(timer)
   }, [link, failed, sheet, photo, report])
-  const printer = usePrint(printed, () => markShot({ printed: true }))
+  const printer = usePrint(printed, () => markShot({ printed: true }), { check: true })
+  const printFailed = usePrintFailed(printer.state)
   const sent = useRef(false)
   const { print } = printer
+  const donePress = useDonePress(ctx.requestHome)
   useEffect(() => {
     if (sent.current || !printed || !printNow) return
     sent.current = true
@@ -363,8 +364,8 @@ function SaveStep({ ctx, photo, report, sheet, printNow }: { ctx: FlowCtx; photo
     <>
       <figure className="sk-sheet-float"><img src={printed ?? sheet} alt="인화될 결과지" /></figure>
       <Panel
-        className="sk-save" mark="05 · 받기" say={printNow ? '결과지가 나오고 있어요.\n오늘 루틴, 꼭 해 보세요!' : 'QR을 찍으면 휴대폰으로 받을 수 있어요.\n오늘 루틴, 꼭 해 보세요!'}
-        actions={<button type="button" className="pg-btn sk-go" onClick={ctx.requestHome}><Home size={20} /><span>완료 · 처음으로</span></button>}
+        className="sk-save" mark="05 · 받기" say={printFailed ? undefined : printNow ? '결과지가 나오고 있어요.\n오늘 루틴, 꼭 해 보세요!' : 'QR을 찍으면 휴대폰으로 받을 수 있어요.\n오늘 루틴, 꼭 해 보세요!'}
+        actions={<button type="button" className="pg-btn sk-go" onClick={donePress}><Home size={20} /><span>완료 · 처음으로</span></button>}
       >
         <PrintCard printer={printer} label="결과지 1장 인쇄" note="4×6 결과지 · 루틴 · 점수" preparing={!printed} />
         <QrCard state={saved} />

@@ -82,7 +82,7 @@ function standbyMs() {
 
 type Screen = 'start' | 'pass' | 'flow'
 
-function useStageScale() {
+export function useStageScale() {
   const [scale, setScale] = useState(1)
   useEffect(() => {
     const fit = () => setScale(Math.min(window.innerWidth / BASE_W, window.innerHeight / BASE_H))
@@ -114,7 +114,11 @@ const ROBOT_HELP: Partial<Record<ProgramId, [typeof Camera, string][]>> = {
   ],
 }
 
-export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: boolean; /** 사주 로봇 포토부스 로봇판(관리자 모드 nh-*-robot) */ robot?: boolean }) {
+export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
+  id: ProgramId; demo: boolean; /** 사주 로봇 포토부스 로봇판(관리자 모드 nh-*-robot) */ robot?: boolean
+  /** 이 화면을 띄운 운영 모드가 프로그램 id 와 다를 때(셋 중 고르기 PickApp) */ modeId?: string
+  /** 처음으로 · 완료 · 무입력이면 시작 화면 대신 부른다(PickApp 고르는 화면으로) */ leave?: () => void
+}) {
   const program = findProgram(id)!
   const scale = useStageScale()
   // 펀그라운드 데모(주소 site=funground)의 DREAM! — 「FUN GROUND Editorial」 테마(funground-editorial.tsx · .css). 그 밖에는 null 이라 예전 화면 그대로
@@ -139,7 +143,7 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   const [fgStep, setFgStep] = useState('capture')
   // 로봇판(사주 로봇 포토부스, 2026-12-09) — 관리자 모드 nh-*-robot 또는 데모 주소 &lab=robot. 영상 대신 로봇 얼굴(robot-stage.tsx), 흐름 화면은 영상판 것을 쓴다(report · 한지 책 · 족자)
   const robotOn = Boolean(ROBOT_KIND[program.id]) && (robot || lab === 'robot')
-  const plan = robotOn ? undefined : later || cheese || tone || skin || lab === 'video' || (!demo && lab !== 'basic') ? (cheese && fgSite ? CHEESE_FG : VIDEO_PLANS[program.id]) : undefined
+  const plan = robotOn ? undefined : later || cheese || tone || skin || leave || lab === 'video' || (!demo && lab !== 'basic') ? (cheese && fgSite ? CHEESE_FG : VIDEO_PLANS[program.id]) : undefined
   // IDOL! 영상판(2026-12-23) — 화면은 PhotoFlow 그대로, 모양만 idol.css(data-idol: 자줏빛 유리 패널 · 수아 자막). 관상 · 사주의 옛 책 패널(data-video)은 쓰지 않는다
   const idolVideo = program.id === 'idol-makeup' && Boolean(plan)
   /** 스티커 말투 · 길잡이 목소리를 쓰는 셋(TONE! · SKIN! · IDOL! 영상판, 2026-12-23) — COLOR!(행사)는 아니다 */
@@ -183,7 +187,10 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   }, [program])
 
   /** 다음 손님 — 흐름을 새로 싣고 표·기록을 버린다 */
+  const leaveRef = useRef(leave)
+  useEffect(() => { leaveRef.current = leave })
   const home = useCallback(() => {
+    if (leaveRef.current) { leaveRef.current(); return }
     setScreen('start'); setSession((n) => n + 1); setStep(1); setFlowView({ step: '', overlay: null })
     setBusy(false); setDirty(false); setConfirmExit(false); setIdlePrompt(false); setHelp(false)
     ticketRef.current = null; shotRef.current = null
@@ -201,8 +208,8 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
   useEffect(() => {
     if (demo || !synced || screen !== 'start' || admin) return
     // 로봇판은 모드 이름이 nh-*-robot(프로그램 id 와 다르다)
-    if ((baseSettings.mode ?? null) !== (robot ? `${id}-robot` : id)) window.location.reload()
-  }, [demo, synced, screen, admin, baseSettings.mode, id, robot])
+    if ((baseSettings.mode ?? null) !== (modeId ?? (robot ? `${id}-robot` : id))) window.location.reload()
+  }, [demo, synced, screen, admin, baseSettings.mode, id, robot, modeId])
 
   /** 생성·저장 표 — 데모는 데모 표, 매장은 이용권 확인 때 받은 표, 이용권 없는 모드는 무료 표 */
   const getTicket = useCallback(async () => {
@@ -225,9 +232,9 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
 
   const stay = useCallback(() => { lastInput.current = Date.now() }, [])
   const ctx = useMemo<FlowCtx>(() => ({
-    program, demo, getTicket, home, requestHome, stay, setBusy, setDirty, setStep, onResult, markShot, report: plan || robotOn ? report : undefined,
+    program, demo, show: modeId, getTicket, home, requestHome, stay, setBusy, setDirty, setStep, onResult, markShot, report: plan || robotOn ? report : undefined,
     onStep: fgVideo ? setFgStep : undefined, robot: robotOn || undefined, cue: robotOn ? onCue : undefined,
-  }), [program, demo, getTicket, home, requestHome, stay, onResult, markShot, plan, report, fgVideo, robotOn, onCue])
+  }), [program, demo, modeId, getTicket, home, requestHome, stay, onResult, markShot, plan, report, fgVideo, robotOn, onCue])
   const scene = !plan ? null : screen === 'flow' ? plan.steps[flowView.step] ?? plan.firstFlow : plan.start
   // 펀그라운드 CHEESE! 소리(2026-12-22, fg-sound.ts) — 배경음악은 손님이 있을 때만(CHEESE_FG.bgm), 온유 목소리(CheeseFlow Say) · 단추 · 결과 종소리.
   //   DREAM! 은 FgVideo 가 스스로 한다
@@ -278,6 +285,15 @@ export function ProgramApp({ id, demo, robot = false }: { id: ProgramId; demo: b
     }, 1000)
     return () => window.clearInterval(timer)
   }, [screen, busy, idlePrompt, admin, idleMs, robotOn, onCue])
+
+  // 셋 중 고르기에서 들어왔는데 시작 화면에 두고 가면 — 묻지 않고 고르는 화면으로(다음 손님이 남이 고른 화면부터 보지 않게)
+  const canLeave = Boolean(leave)
+  useEffect(() => {
+    if (!canLeave || screen !== 'start' || admin) return // 도움말을 열어 둔 채 가도 돌아간다
+    lastInput.current = Date.now()
+    const timer = window.setInterval(() => { if (Date.now() - lastInput.current > idleMs) home() }, 1000)
+    return () => window.clearInterval(timer)
+  }, [canLeave, screen, admin, idleMs, home])
 
   // 대기화면 — 첫 화면에서 손이 없으면(관리자 · 안내창이 떠 있으면 빼고)
   useEffect(() => {

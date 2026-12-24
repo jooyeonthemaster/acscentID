@@ -39,6 +39,7 @@ export async function savePhoto(ticket: string, jpeg: string, site?: 'jimff'): P
   const res = await fetch('/api/photobooth/result', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ticket, imageBase64: jpeg, ...(site ? { site } : isFungroundSite() ? { site: FUNGROUND_SITE } : {}) }),
+    signal: AbortSignal.timeout(45_000),
   })
   if (!res.ok) throw await readError(res, '사진을 올리지 못했어요.')
   const data = await res.json()
@@ -115,7 +116,7 @@ export function markProgramShot(id: string | null, patch: { printed?: boolean; d
  * 서버가 준 한국어 문구는 그대로(2026-12-08 펀그라운드 UX 점검 #6)
  */
 export function friendlyError(cause: unknown, fallback: string): string {
-  if (cause instanceof TypeError || (cause instanceof DOMException && cause.name === 'AbortError')) return '인터넷 연결이 잠깐 끊겼어요. 다시 해 볼까요?'
+  if (cause instanceof TypeError || (cause instanceof DOMException && ['AbortError', 'TimeoutError'].includes(cause.name))) return '인터넷 연결이 잠깐 끊겼어요. 다시 해 볼까요?'
   if (cause instanceof Error && cause.message && /[가-힣]/.test(cause.message)) return cause.message
   return fallback
 }

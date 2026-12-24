@@ -100,6 +100,8 @@ export interface BoothImageOptions {
   timeouts?: [number, number]
   /** 단체 사진은 여러 사람의 얼굴 유지를 위해 같은 모델로 재시도한다. 기본은 빠른 예비 모델. */
   retryModel?: 'fast' | 'primary'
+  /** 그림 아래에서 잘라 낼 비율(0~0.2) — 모델이 아래 귀퉁이에 지어내는 방송 로고를 뺀다. 비율이 그대로이게 양옆도 반씩 자른다 */
+  trimBottom?: number
   /** 이 호출만 다른 키로(LATER! 일반판 — timecapsule-server.ts stripKey). 없으면 부스 전용 키 */
   key?: string
 }
@@ -257,7 +259,13 @@ async function generateImage(content: Part[], label: string, options: BoothImage
   }
   if (!url) throw new IdolError('AI 사진을 만들지 못했어요.', 502)
   // 응답 크기(4.5MB 제한)와 부스 전송을 줄이려 JPEG 로 — 긴 변 1800 이하
-  const jpeg = await sharp(Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'))
+  const source = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')
+  const { width = 0, height = 0 } = options.trimBottom ? await sharp(source).metadata() : {}
+  const keep = 1 - (options.trimBottom ?? 0)
+  const image = width && height
+    ? sharp(source).extract({ left: Math.round(width * (1 - keep) / 2), top: 0, width: Math.floor(width * keep), height: Math.floor(height * keep) })
+    : sharp(source)
+  const jpeg = await image
     .resize({ width: 1800, height: 1800, fit: 'inside', withoutEnlargement: true })
     .jpeg({ quality: 90 })
     .toBuffer()

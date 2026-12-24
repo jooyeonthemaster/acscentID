@@ -39,6 +39,9 @@ export const SKIN_STEPS: Record<SkinStepId, string> = {
   soothe: '진정 케어', exfoliate: '각질 케어', mask: '시트 마스크', eye: '아이 케어', lip: '립 밤',
 }
 export const SKIN_STEP_IDS = Object.keys(SKIN_STEPS) as SkinStepId[]
+/** 바르는 차례 — 화면 · 결과지가 1, 2, 3 번호로 보여 주므로 AI 가 고른 단계도 이 차례로 세운다(ruleRoutine 과 같은 차례) */
+const STEP_ORDER: SkinStepId[] = ['cleanse', 'toner', 'exfoliate', 'mask', 'soothe', 'essence', 'eye', 'moisturize', 'lip', 'sunscreen']
+export const inStepOrder = <T extends { id: SkinStepId }>(steps: T[]): T[] => [...steps].sort((a, b) => STEP_ORDER.indexOf(a.id) - STEP_ORDER.indexOf(b.id))
 
 export interface SkinRoutineStep { id: SkinStepId; tip: string }
 export interface SkinReport {
@@ -118,7 +121,7 @@ export function fallbackReport(feel: SkinFeel, concerns: SkinConcern[]): SkinRep
     skinType: TYPE[feel],
     summary: `세안 뒤 느낌과 고민을 보면 ${low.label}${hasBatchim(low.label) ? '을' : '를'} 먼저 챙기면 좋아요. 아래 순서대로 가볍게 시작해 보세요.`,
     score: Math.round(Object.values(s).reduce((a, b) => a + b, 0) / 5),
-    metrics: Object.fromEntries(SKIN_METRICS.map((m) => [m.id, { score: s[m.id], note: s[m.id] >= 75 ? '좋아요' : s[m.id] >= 60 ? '조금 신경 써요' : '먼저 챙겨요' }])) as SkinReport['metrics'],
+    metrics: Object.fromEntries(SKIN_METRICS.map((m) => [m.id, { score: s[m.id], note: scoreWord(s[m.id]) }])) as SkinReport['metrics'],
     am: r.am.map((id) => ({ id, tip: TIPS[id] })),
     pm: r.pm.map((id) => ({ id, tip: TIPS[id] })),
     tip: feel === 'tight' || concerns.includes('dry') ? '세안 뒤 3분 안에 보습까지 마쳐 보세요.' : feel === 'oily' ? '번들거려도 보습은 꼭, 가볍게 얇게 발라요.' : '자외선 차단만 꾸준히 해도 피부가 달라져요.',
@@ -126,5 +129,5 @@ export function fallbackReport(feel: SkinFeel, concerns: SkinConcern[]): SkinRep
   }
 }
 
-/** 점수 → 한 단어(결과지 · 화면 막대 옆) */
+/** 점수 → 한 단어(결과지 · 화면 막대 옆 · 답으로만 만든 결과) — 기준은 여기 하나만 둔다(2026-12-23 같은 70점이 화면은 「조금 신경 써요」, 결과지는 「좋아요」였다) */
 export const scoreWord = (n: number) => (n >= 80 ? '아주 좋아요' : n >= 68 ? '좋아요' : n >= 56 ? '조금 신경 써요' : '먼저 챙겨요')

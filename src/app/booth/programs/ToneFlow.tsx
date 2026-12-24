@@ -23,12 +23,13 @@ import { loadCanvasFonts } from './fonts'
 import type { FlowCtx } from './flow'
 import { PhoneSheet } from './PhotoFlow'
 import { friendlyError, photoKeepLabel, savePhoto } from './save'
-import { PrintCard, QrCard, usePrint, useSavedLink } from './SavePanel'
+import { PrintCard, QrCard, useDonePress, usePrint, usePrintFailed, useSavedLink } from './SavePanel'
 import { makeStripQr, type StripQr } from './strip-print'
+import type { Frame } from '@/lib/booth/programs/face-fit'
 import { crop34, cutTone, isLandscape, renderTone, TONE_DESIGNS, TONE_EVENT_DESIGNS, type ToneCut, type ToneDesign, type ToneLook } from './tone-print'
 import { loadToneEventArt } from './tone-card-print'
-import { useCamera } from './use-camera'
-import { countPeople, FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { CANON_EDGE, useCamera } from './use-camera'
+import { FgAutoHint, framePerson, useFgAutoShot } from '@/components/funground/FgAutoShot'
 import { josa } from '@/lib/kiosk/expansion/korean'
 import { useFgSettings } from '@/lib/funground/device-settings'
 import './tone.css'
@@ -49,7 +50,6 @@ const PRINT_QR_WAIT_MS = 15_000
 const PORTRAIT_WAIT_MS = 45_000
 /** 사람 오리기 — 한 컷을 이만큼까지 기다린다 */
 const CUT_WAIT_MS = 20_000
-const COPIES = [1, 2, 3, 4]
 /** 컷마다 포즈 — 첫 컷은 색을 재기 좋게 정면 */
 const POSES = ['정면을 보고 편하게', '활짝 웃어 보세요', '손으로 포즈를 더해요', '마지막은 마음대로!']
 
@@ -102,7 +102,6 @@ export function ToneFlow({ ctx, place }: { ctx: FlowCtx; /** 영상이 도착해
   const [main, setMain] = useState(1)
   const event = ctx.program.id === TONE_EVENT_ID
   const [design, setDesign] = useState<ToneDesign>(event ? 'sheet-v' : 'four')
-  const [copies, setCopies] = useState(1)
   const [order, setOrder] = useState<string | null>(null)
   const { setStep: showStep, setDirty, report, onResult } = ctx
 
@@ -123,10 +122,10 @@ export function ToneFlow({ ctx, place }: { ctx: FlowCtx; /** 영상이 도착해
       {step === 'analyze' && <AnalyzeStep ctx={ctx} arrived={place === (event ? 'drape' : 'silk')} place={place} shots={shots} onRetake={retake} onDone={(r) => { setDone(event ? { ...r, look: { ...r.look, serial: nextSerial() } } : r); setStep(event ? 'print' : 'result'); onResult() }} />}
       {step === 'result' && done && <ResultStep {...done} event={event} main={main} onMain={setMain} onNext={() => setStep('print')} />}
       {step === 'print' && done && (
-        <PrintStep {...done} event={event} main={main} onMain={setMain} design={design} onDesign={setDesign} copies={copies} onCopies={setCopies}
+        <PrintStep {...done} event={event} main={main} onMain={setMain} design={design} onDesign={setDesign}
           onBack={() => setStep('result')} onPrint={(sheet) => { setOrder(sheet); setStep('save') }} />
       )}
-      {step === 'save' && done && order && <SaveStep ctx={ctx} {...done} main={main} design={design} copies={event ? 1 : copies} sheet={order} />}
+      {step === 'save' && done && order && <SaveStep ctx={ctx} {...done} main={main} design={design} sheet={order} />}
     </div>
   )
 }
@@ -177,6 +176,8 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
   const [flash, setFlash] = useState(false)
   const [phone, setPhone] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** 앞 컷에서 자른 자리 — 손으로 얼굴을 가린 컷은 이 자리로 */
+  const frame = useRef<Frame | undefined>(undefined)
   const timers = useRef<number[]>([])
   useEffect(() => () => { timers.current.forEach((t) => window.clearTimeout(t)) }, [])
   // 옷 색 모델 미리 받기 — TONE!(기본)은 네 컷을 다 찍은 뒤에(2026-12-23 어사이드 점검 B6 — 촬영 중 얼굴 인식과 같이 돌아 자동 촬영이 8~26초 늦었다). COLOR! 는 그대로
@@ -190,15 +191,19 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
     setRun({ cut, left: COUNT_S })
     for (let i = 1; i < COUNT_S; i++) later(i * 1000, () => setRun({ cut, left: COUNT_S - i }))
     later(COUNT_S * 1000, async () => {
+      if (!event) setRun({ cut, left: 0 }) // 사진을 기다리는 동안 — 숫자 대신 「찰칵!」
       setFlash(true); later(260, () => setFlash(false))
       try {
-        const pic = crop34(await camera.still()), next = [...taken, pic]
+        // TONE!(기본) — 그 한 명을 찾아 크기를 맞춘다. 셋째 컷 손 포즈가 잘리지 않게 넉넉히(0.42)
+        const shot = event ? null : await framePerson(await camera.still(CANON_EDGE), { aspect: 3 / 4, head: 0.42, last: cut ? frame.current : undefined })
+        if (shot) frame.current = shot.frame
+        const pic = shot ? shot.pic : crop34(await camera.still()), next = [...taken, pic]
         // TONE!(기본) 첫 컷에서 얼굴이 없거나 둘 이상이면 네 컷을 다 찍기 전에 바로 알린다(2026-12-23 어사이드 점검 B17 · 사용자 결정 D8)
-        if (!event && cut === 0) {
-          const people = await countPeople(pic)
+        if (shot && cut === 0) {
+          const { people } = shot
           if (people === 0 || (people !== null && people > 1)) {
             onShots([]); setRun(null)
-            setError(people === 0 ? '얼굴이 보이지 않아요. 화면 가운데 얼굴을 맞추고 다시 찍어 주세요.' : '두 사람 이상이 보여요. 한 명만 화면 앞에 서 주세요.')
+            setError(people === 0 ? '얼굴이 보이지 않아요. 한 걸음 뒤에서 화면을 보고 다시 찍어 주세요.' : '두 사람 이상이 보여요. 한 명만 화면 앞에 서 주세요.')
             return
           }
         }
@@ -231,7 +236,7 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
   // TONE!(기본) 자동 촬영(2026-12-23 사용자 「전부 자동 촬영 기능도 넣어」) — 촬영 장면에 도착한 뒤 정면을 1초 보면 네 컷을 차례로 찍는다(FgAutoShot · 기기 설정 「자동 촬영」을 끄면 단추로만).
   //   COLOR!(행사)는 위 거울 전구(FaceTrack) 그대로
   const autoShotOn = useFgSettings().autoShot
-  const autoShot = useFgAutoShot({ armed: !event && !done && !off && !run && !phone && camera.state === 'ready', source: camSource, onShoot: () => startRef.current(), solo: true })
+  const autoShot = useFgAutoShot({ armed: !event && !done && !off && !run && !phone && camera.state === 'ready', source: camSource, onShoot: () => startRef.current(), solo: true, cell: true })
   // COLOR! — 찍고 나서 AUTO_GO_S 초 동안 아무 입력(누름 · 키)이 없으면 저절로 「내 컬러 찾기」(2026-12-17 사용자). 누를 때마다 처음부터 다시 센다
   const autoOn = event && done && !run
   const auto = useAutoGo(autoOn, AUTO_GO_S, onNext)
@@ -310,11 +315,10 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
               <>
                 <video ref={camera.videoRef} muted playsInline autoPlay className="pg-cam-video" hidden={camera.source === 'dslr'} />
                 <canvas ref={camera.liveRef} className="pg-cam-video" hidden={camera.source !== 'dslr'} />
-                {!hold && <i className="tn-guide" aria-hidden="true" />}
                 {camera.state === 'starting' && <p className="tn-cam-note">카메라를 켜는 중…</p>}
-                {run && !hold && <b key={`${run.cut}-${run.left}`} className="tn-count" aria-live="assertive">{run.left}</b>}
+                {run && !hold && run.left > 0 && <b key={`${run.cut}-${run.left}`} className="tn-count" aria-live="assertive">{run.left}</b>}
                 {hold && <img className="tn-hold" src={hold} alt="방금 찍은 컷" />}
-                {!run && <FgAutoHint state={autoShot} />}
+                <FgAutoHint state={!run ? autoShot : run.left === 0 && !hold ? 'wait' : null} />
               </>
             )}
         {flash && <div className="pg-flash" aria-hidden="true" />}
@@ -327,7 +331,7 @@ function ShootStep({ ctx, place, shots, onShots, onNext }: { ctx: FlowCtx; place
         {!done && !run && <p className="tn-consent"><b>정면을 보고 찍히거나 촬영 버튼을 누르면 동의한 것으로 봐요.</b> 얼굴 사진 한 장은 풀이 글을 쓰려고 OpenRouter(미국)를 거쳐 Google Gemini로 보내고, 저희는 따로 저장하지 않아요. 완성 사진만 휴대폰 저장용으로 {photoKeepLabel()} 보관해요. 만 14세 미만은 보호자와 함께해 주세요.</p>}
       </div>
     </Panel>
-    {phone && <PhoneSheet ctx={ctx} need={SHOTS} onClose={() => setPhone(false)} onPhotos={(pics) => { setPhone(false); if (pics.length >= SHOTS) onShots(pics.slice(0, SHOTS).map(crop34)) }} />}
+    {phone && <PhoneSheet ctx={ctx} need={SHOTS} onClose={() => setPhone(false)} onPhotos={(pics) => { setPhone(false); if (pics.length >= SHOTS) { setError(null); onShots(pics.slice(0, SHOTS).map(crop34)) } }} />}
     </>
   )
 }
@@ -387,7 +391,7 @@ function AnalyzeStep({ ctx, arrived, place, shots, onRetake, onDone }: { ctx: Fl
   const [measure, setMeasure] = useState<ColorMeasure | null>(null)
   const [error, setError] = useState<{ kind: 'face' | 'net' } | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const { setBusy, getTicket } = ctx
+  const { setBusy, getTicket, show } = ctx
   const programId = ctx.program.id
   const event = programId === TONE_EVENT_ID
   const stages = event ? [...STAGES, 'AI 화보 찍기'] : STAGES
@@ -447,7 +451,7 @@ function AnalyzeStep({ ctx, arrived, place, shots, onRetake, onDone }: { ctx: Fl
       const story = (async () => {
         const ticket = await getTicket().catch(() => null)
         if (!ticket) return null
-        return askStory({ ticket, program: programId, photo: focus?.image ?? jpegs[0], focused: Boolean(focus), measure: merged, reference, recent }, abort.signal)
+        return askStory({ ticket, program: programId, show, photo: focus?.image ?? jpegs[0], focused: Boolean(focus), measure: merged, reference, recent }, abort.signal)
       })()
       const answer = Promise.race([story, wait(measured?.typeId ? STORY_WAIT_MS : 24_000).then(() => null)])
       // COLOR! — 유형을 알면 바로 화보를 맡긴다(잰 유형이 없으면 풀이 글이 고른 유형으로). 결과지는 화보까지 넣어 한 번에 보인다
@@ -483,7 +487,7 @@ function AnalyzeStep({ ctx, arrived, place, shots, onRetake, onDone }: { ctx: Fl
       doneRef.current({ look: { typeId, story: got?.typeId === typeId ? got.story : TONE_TYPES[typeId], scores: cardScores(measured, typeId), basis: event && measured?.typeId === typeId ? basisLine(measured) : null, portrait }, cuts })
     })().catch((cause) => { if (alive()) { console.error('[tone] 진단 실패:', cause); setError({ kind: 'net' }); setBusy(false) } })
     return () => { abort.abort(); setBusy(false); if (!handed) urls.forEach((u) => URL.revokeObjectURL(u)) }
-  }, [shots, attempt, setBusy, getTicket, programId, event])
+  }, [shots, attempt, setBusy, getTicket, show, programId, event])
 
   if (error) {
     return (
@@ -547,6 +551,9 @@ function Portrait({ cut, hex }: { cut: ToneCut; hex: string }) {
   )
 }
 
+/** 스타일 네 칸 글 길이 — 1: 조금 김 · 2: 많이 김(칸마다 72자까지 온다, tone.ts storyFrom) */
+const styleLength = (s: ToneStory) => { const n = s.makeup.length + s.hair.length + s.fashion.length + s.accessory.length; return n > 232 ? 2 : n > 132 ? 1 : undefined }
+
 function ResultStep({ event, look, cuts, main, onMain, onNext }: { event: boolean; look: ToneLook; cuts: ToneCut[]; main: number; onMain: (n: number) => void; onNext: () => void }) {
   const t = TONE_TYPES[look.typeId], color = personalColorType(look.typeId), s = look.story
   const [page, setPage] = useState<0 | 1>(0)
@@ -574,7 +581,7 @@ function ResultStep({ event, look, cuts, main, onMain, onNext }: { event: boolea
         <header className="tn-type"><em>{event ? TONE_CARD[look.typeId].en.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : t.en}</em><h2>{t.ko}</h2><p>{s.title}</p></header>
         {page === 0 ? (
           <>
-            <p className="tn-text">{s.summary}</p>
+            <p className="tn-text" data-long={s.summary.length > 100 || undefined}>{s.summary}</p>
             <div className="tn-seg" role="radiogroup" aria-label="색 보기">
               <button type="button" role="radio" aria-checked={!pick.bad} onClick={() => setPick({ bad: false, i: t.four[0] })}>잘 어울리는 색</button>
               <button type="button" role="radio" aria-checked={pick.bad} onClick={() => setPick({ bad: true, i: 0 })}>피하면 좋은 색</button>
@@ -585,7 +592,8 @@ function ResultStep({ event, look, cuts, main, onMain, onNext }: { event: boolea
             <p className="tn-name"><i style={{ background: hex }} />{names[pick.i]}</p>
           </>
         ) : (
-          <dl className="tn-style">
+          // AI 글이 길면 줄 사이를 좁힌다 — 마지막 칸이 아래 단추에 가리지 않게(sticker.css data-long, 2026-12-23)
+          <dl className="tn-style" data-long={styleLength(s)}>
             <div><dt>메이크업</dt><dd>{s.makeup}</dd></div>
             <div><dt>헤어</dt><dd>{s.hair}</dd></div>
             <div><dt>패션</dt><dd>{s.fashion}</dd></div>
@@ -599,9 +607,9 @@ function ResultStep({ event, look, cuts, main, onMain, onNext }: { event: boolea
 
 // ───────────────────────── 인화 고르기 ─────────────────────────
 
-function PrintStep({ event, look, cuts, main, onMain, design, onDesign, copies, onCopies, onBack, onPrint }: {
+function PrintStep({ event, look, cuts, main, onMain, design, onDesign, onBack, onPrint }: {
   event: boolean; look: ToneLook; cuts: ToneCut[]; main: number; onMain: (n: number) => void; design: ToneDesign; onDesign: (d: ToneDesign) => void
-  copies: number; onCopies: (n: number) => void; onBack: () => void; onPrint: (sheet: string) => void
+  onBack: () => void; onPrint: (sheet: string) => void
 }) {
   const designs = event ? TONE_EVENT_DESIGNS : TONE_DESIGNS
   const [sheets, setSheets] = useState<Partial<Record<ToneDesign, string>>>({})
@@ -617,7 +625,7 @@ function PrintStep({ event, look, cuts, main, onMain, design, onDesign, copies, 
       say={event ? `찾았어요! 당신은 ${josa(TONE_TYPES[look.typeId].ko, '이에요/예요')}.\n결과지를 세로 · 가로 중에 골라 뽑아 가세요.` : '어떤 사진으로 가져가실래요?\n배경은 모두 당신의 색이에요.'}
       actions={<>
         {!event && <button type="button" className="pg-btn tn-line" onClick={onBack}><ArrowLeft size={20} />결과 보기</button>}
-        <button type="button" className="pg-btn tn-go" disabled={!sheet} onClick={() => sheet && onPrint(sheet)}><Printer size={20} /><span>{event ? '인화하기' : `${copies}장 인화하기`}</span></button>
+        <button type="button" className="pg-btn tn-go" disabled={!sheet} onClick={() => sheet && onPrint(sheet)}><Printer size={20} /><span>인화하기</span></button>
       </>}
     >
       <div className="tn-sheet" data-land={isLandscape(design) || undefined}>{sheet ? <img src={sheet} alt={`${designs.find((d) => d.id === design)?.name} 미리보기`} /> : <i aria-hidden="true" />}</div>
@@ -630,11 +638,6 @@ function PrintStep({ event, look, cuts, main, onMain, design, onDesign, copies, 
           <h3>대표 컷</h3>
           <div className="tn-mains" role="radiogroup" aria-label="대표 컷">{cuts.map((c, i) => <button key={i} type="button" role="radio" aria-checked={i === main} disabled={design === 'four'} aria-label={`${i + 1}번째 컷`} onClick={() => onMain(i)}><img src={c.shotUrl} alt="" /></button>)}</div>
         </div>}
-        {/* COLOR! 는 인화 장수를 고르지 않는다 — 늘 한 장(2026-12-17 사용자) */}
-        {!event && <div className="tn-field">
-          <h3>인화 장수</h3>
-          <div className="tn-seg" role="radiogroup" aria-label="인화 장수">{COPIES.map((n) => <button key={n} type="button" role="radio" aria-checked={copies === n} onClick={() => onCopies(n)}>{n}장</button>)}</div>
-        </div>}
       </div>
     </Panel>
   )
@@ -642,7 +645,7 @@ function PrintStep({ event, look, cuts, main, onMain, design, onDesign, copies, 
 
 // ───────────────────────── 인화 · 저장 ─────────────────────────
 
-function SaveStep({ ctx, look, cuts, main, design, copies, sheet }: { ctx: FlowCtx; look: ToneLook; cuts: ToneCut[]; main: number; design: ToneDesign; copies: number; sheet: string }) {
+function SaveStep({ ctx, look, cuts, main, design, sheet }: { ctx: FlowCtx; look: ToneLook; cuts: ToneCut[]; main: number; design: ToneDesign; sheet: string }) {
   const { markShot, setDirty } = ctx
   const event = ctx.program.id === TONE_EVENT_ID
   const make = useCallback(async () => savePhoto(await ctx.getTicket(), sheet), [ctx, sheet])
@@ -667,8 +670,10 @@ function SaveStep({ ctx, look, cuts, main, design, copies, sheet }: { ctx: FlowC
     const timer = window.setTimeout(() => { decided.current = true; setPrinted(bare()) }, PRINT_QR_WAIT_MS)
     return () => window.clearTimeout(timer)
   }, [link, failed, sheet, design, look, cuts, main])
-  const printer = usePrint(printed, () => markShot({ printed: true }), { copies })
+  const printer = usePrint(printed, () => markShot({ printed: true }), { check: !event }) // 늘 한 장(COLOR! 12/17 · TONE! 12/24 사용자 — 인화지 700장을 고르게)
+  const printFailed = usePrintFailed(event ? 'idle' : printer.state) // COLOR!(수원)는 예전 그대로
   const { print } = printer
+  const donePress = useDonePress(ctx.requestHome)
   const sent = useRef(false)
   useEffect(() => { if (!sent.current && printed) { sent.current = true; void print() } }, [print, printed])
   useEffect(() => { if (link) { markShot({ downloaded: true }); setDirty(false) } }, [link, markShot, setDirty])
@@ -678,12 +683,12 @@ function SaveStep({ ctx, look, cuts, main, design, copies, sheet }: { ctx: FlowC
   const auto = useAutoGo(autoOn, AUTO_HOME_S, ctx.home, ctx.stay)
   return (
     <Panel
-      wide className="tn-save" mark="인화 · 저장" say={`${event ? '결과지가' : '사진이'} 나오고 있어요.\n오늘 찾은 색, 꼭 입어 보세요!`}
-      actions={<button type="button" className={`pg-btn tn-go${event ? ' cm-auto-go' : ''}`} onClick={ctx.requestHome}><Home size={20} /><span>완료 · 처음으로</span>{autoOn && <AutoRing {...auto} seconds={AUTO_HOME_S} label="처음 화면으로 돌아가요" />}</button>}
+      wide className="tn-save" mark="인화 · 저장" say={printFailed ? undefined : `${event ? '결과지가' : '사진이'} 나오고 있어요.\n오늘 찾은 색, 꼭 입어 보세요!`}
+      actions={<button type="button" className={`pg-btn tn-go${event ? ' cm-auto-go' : ''}`} onClick={event ? ctx.requestHome : donePress}><Home size={20} /><span>완료 · 처음으로</span>{autoOn && <AutoRing {...auto} seconds={AUTO_HOME_S} label="처음 화면으로 돌아가요" />}</button>}
     >
       <div className="tn-sheet" data-land={isLandscape(design) || undefined}><img src={printed ?? sheet} alt="인화될 사진" /></div>
       <div className="tn-side">
-        <PrintCard printer={printer} label={`${event ? '결과지' : '사진'} ${copies}장 인쇄`} note="4×6 사진" preparing={!printed} />
+        <PrintCard printer={printer} label={`${event ? '결과지' : '사진'} 1장 인쇄`} note="4×6 사진" preparing={!printed} />
         <QrCard state={saved} />
       </div>
       <div className="pg-print-area" aria-hidden="true"><img src={printed ?? sheet} alt="" /></div>

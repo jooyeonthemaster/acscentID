@@ -5,9 +5,10 @@
 
 import { AlertTriangle, Camera, CameraOff, Check, Download, ImagePlus, Loader2, Printer, RefreshCw, RotateCcw, Smartphone, Sparkles, Timer, UserRound, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { defaultChoices, optionOf, type ProgramId } from '@/lib/booth/programs/catalog'
 import { countFaces } from '@/lib/booth/face-detect'
-import { useCamera } from './use-camera'
+import { CANON_EDGE, useCamera } from './use-camera'
 import { toRequestJpeg, useAlbum, type FlowCtx } from './flow'
 import { loadCanvasFonts } from './fonts'
 import { loadPrintArt, renderProgramPrint, type PrintInput } from './print-designs'
@@ -18,7 +19,7 @@ import { friendlyError, photoKeepLabel, savePhoto, type SavedLink } from './save
 import { composeMoveIn, preloadMoveIn } from './movein-composite'
 import { finishMoveIn } from './movein-blend'
 import { POLICY_CONSENT } from '@/lib/booth/programs/housing-policy'
-import { PrintCard, QrCard, usePrint, useSavedLink } from './SavePanel'
+import { PrintCard, QrCard, useDonePress, usePrint, useSavedLink } from './SavePanel'
 import { Creative, Modal, OptionGroups, PanelHead, Progress, Split, Stages, useElapsed, usePlain } from './ui'
 import { loadImage } from './video'
 import { FUNGROUND_SITE, fungroundWebcamOnly, isFungroundSite } from '@/lib/funground/demo'
@@ -31,7 +32,7 @@ import { HousingAsk, HousingCapture, HousingMaking, HousingResult, HousingSave }
 import { HAND_STATE_TEXT, HandTrack, PalmGuide, type HandState } from './hand-track'
 import { FACE_STATE_TEXT, FaceTrack, type FaceState } from './face-track'
 import { robotVoice } from './robot-voice'
-import { FgAutoHint, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { FgAutoHint, framePerson, useFgAutoShot } from '@/components/funground/FgAutoShot'
 import { fgSay, useFgCountSound } from '@/components/funground/fg-sound'
 import { FgAutoPrintBar } from '@/components/funground/FgAutoPrint'
 import { FG_SHOT_COUNT_S, useFgAutoPrint, useFgHomeAfterPrint } from '@/lib/funground/device-settings'
@@ -44,6 +45,9 @@ const countFacesSoon = (shot: Shot) => Promise.race([countFaces(shot), new Promi
 const groupWarning = (faces: number) => faces === 0 ? '얼굴이 보이지 않아요. 모두 화면에 들어오게 다시 찍는 걸 권해요.' : faces > 4 ? `얼굴이 ${faces}명 보여요. 4명까지 가장 잘 나와요.` : null
 
 const shotUrl = (shot: Shot) => (shot instanceof HTMLCanvasElement ? shot.toDataURL('image/jpeg', 0.85) : shot.src)
+
+/** IDOL! 영상판 손님 한 명이 만들 수 있는 수 — 서버의 IDOL_TICKET_USES(idol-generate.ts)와 같게 */
+const IDOL_MAKES = 2
 
 export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
   const { program } = ctx
@@ -79,7 +83,9 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
   /** 별내 설치 기기 — 이 손님이 AI 그림을 만들려 한 수(성공 · 실패 모두). FG_DEVICE_MAKES(10) 를 다 쓰면 다시 만들기 · 스타일 변경 · 다시 찍기를 숨긴다(2026-12-23) */
   const [made, setMade] = useState(0)
   const deviceMakes = useMemo(() => (fgInstalledHere() ? FG_DEVICE_MAKES : null), [])
-  const canMakeMore = deviceMakes === null || made < deviceMakes
+  /** IDOL! 영상판 — 표 하나로 두 번까지 만든다(idol-generate.ts IDOL_TICKET_USES). 다 쓴 뒤에 더 누르면 오류만 나와서 단추를 숨긴다(2026-12-24) */
+  const makes = deviceMakes ?? (idolVideo ? IDOL_MAKES : null)
+  const canMakeMore = makes === null || made < makes
   /** 에디토리얼 결과 화면의 「인쇄하기」로 저장 화면에 왔는가 — 오자마자 인쇄(펀그라운드 브라우저는 인쇄 미리보기 창) */
   const [printNow, setPrintNow] = useState(false)
 
@@ -147,7 +153,8 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
           onDone={(r) => { setResult(r); setDesign(0); setStep('result'); ctx.onResult() }}
           onStyle={() => setStep('options')}
           fge={fge} onStart={() => setMade((n) => n + 1)} onFail={() => setFails((n) => n + 1)}
-          canRetry={!fge || (deviceMakes === null ? fails <= FG_RETRY_MAX : canMakeMore)}
+          canRetry={idolVideo ? canMakeMore : !fge || (deviceMakes === null ? fails <= FG_RETRY_MAX : canMakeMore)}
+          onBack={idolVideo && result ? () => setStep('result') : undefined}
         />
       )}
       {step === 'result' && result && fge && <FgAutoPrintBar left={fgAutoPrint.left} onNow={fgAutoPrint.now} onStop={fgAutoPrint.stop} />}
@@ -193,8 +200,9 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
           </div>
           <Creative text={program.creative} />
           <div className="pg-actions">
-            <button type="button" className="pg-btn pg-btn--line" onClick={() => { setResult(null); shots.forEach((_, i) => setShot(i, null)); setStep('capture') }}><Camera size={20} />{idolVideo ? '다시 찍기' : '다시 촬영'}</button>
-            {!program.quiet && <button type="button" className="pg-btn pg-btn--line" onClick={() => setStep('options')}><Sparkles size={20} />{idolVideo ? '콘셉트 바꾸기' : '스타일 변경'}</button>}
+            {/* IDOL! — 다시 만들기가 실패하면 돌아올 수 있게 만든 사진은 남겨 둔다 */}
+            {(!idolVideo || canMakeMore) && <button type="button" className="pg-btn pg-btn--line" onClick={() => { if (!idolVideo) setResult(null); shots.forEach((_, i) => setShot(i, null)); setStep('capture') }}><Camera size={20} />{idolVideo ? '다시 찍기' : '다시 촬영'}</button>}
+            {!program.quiet && (!idolVideo || canMakeMore) && <button type="button" className="pg-btn pg-btn--line" onClick={() => setStep('options')}><Sparkles size={20} />{idolVideo ? '콘셉트 바꾸기' : '스타일 변경'}</button>}
             {program.quiet && <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>}
           </div>
           {!program.quiet && <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setStep('save')}>{idolVideo ? <><Printer size={20} aria-hidden="true" />이 디자인으로 인화하기</> : '저장하고 인쇄하기'}<span aria-hidden="true">→</span></button>}
@@ -295,7 +303,9 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
       setFlash(true)
       timers.current.push(window.setTimeout(() => setFlash(false), 260))
       try {
-        const still = await camera.still()
+        // IDOL! 영상판 — 그 한 명을 찾아 크기를 맞춘다. 화면에 보인 만큼만 쓴다(칸 밖에 선 일행이 AI 메이크업 사진에 같이 들어가지 않게, 2026-12-23)
+        const seen = idolAuto ? handSource()?.getBoundingClientRect() : null
+        const still = seen ? (await framePerson(await camera.still(CANON_EDGE), { aspect: seen.width / seen.height, head: 0.5 })).pic : await camera.still()
         setShot(active, still)
         // 펀그라운드 — 얼굴 세기를 기다리지 않고 바로 확인 화면으로. 기다리면 모델이 늦을 때 단추가 숨은 채 멈추고 무입력 복귀도 안 된다(2026-12-17). 안내는 뒤에 붙인다
         if (fge) {
@@ -322,7 +332,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
         setCount(null)
       }
     }, n * 1000 + 50))
-  }, [count, camera, consentOk, done, delay, active, setShot, program.capture.people, program.capture.group, need, fge])
+  }, [count, camera, consentOk, done, delay, active, setShot, program.capture.people, program.capture.group, need, fge, idolAuto, handSource])
 
   // 로봇판 자동 촬영(2026-12-09 사용자 지시: 얼굴이 제대로 들어오면 자동으로, 음성으로도 안내) — 얼굴 · 손 상태가 「좋아요」로 1초 이어지면
   // 로봇이 「좋아요, 바로 찍을게요」 하고 3초를 센다(촬영하기를 누른 것과 같다). 로봇이 안내 · 띠 이야기를 하는 동안은 기다렸다가 말이 끝난 뒤부터 1초를 잰다
@@ -359,6 +369,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
     armed: (Boolean(fge) || idolAuto) && !ctx.robot && !autoFace && count === null && !done && !phone && camera.state === 'ready' && consentOk,
     source: handSource,
     onShoot: shoot,
+    solo: idolAuto,
+    cell: idolAuto,
   })
 
   const retake = (i: number) => { faceCheck.current += 1; setShot(i, null); setFaceWarning(null) }
@@ -396,11 +408,11 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
           <canvas ref={camera.liveRef} className="pg-cam-video" hidden={camera.source !== 'dslr'} />
           {track === 'hand' && camera.state === 'ready' && <HandTrack source={handSource} mirrored={camera.source !== 'dslr'} onState={setHandState} />}
           {track === 'face' && camera.state === 'ready' && <FaceTrack source={handSource} mirrored={camera.source !== 'dslr'} onState={setFaceState} />}
-          {track === 'hand' ? <PalmGuide /> : <div className={`pg-guide pg-guide--${program.capture.group ? 'group' : program.capture.people === 2 && need === 1 ? 2 : 1}`} aria-hidden="true"><i /><i /></div>}
+          {track === 'hand' ? <PalmGuide /> : !idolAuto && <div className={`pg-guide pg-guide--${program.capture.group ? 'group' : program.capture.people === 2 && need === 1 ? 2 : 1}`} aria-hidden="true"><i /><i /></div>}
           {camera.state === 'starting' && <p className="pg-cam-note">카메라를 켜는 중…</p>}
           {/* 영상판 사주는 카메라가 둥근 구리거울 안에 떠서, 이 표시가 거울 속 버튼처럼 보였다 — 그리지 않는다(2026-11-18 사용자 지시) */}
           {camera.state === 'ready' && !camInRound && !(track === 'face' && faceState) && !((fge || idolAuto) && (fgAuto || count !== null)) && <p className="pg-cam-ready"><i />카메라 준비 완료</p>}
-          <FgAutoHint state={fgAuto} />
+          <FgAutoHint state={idolAuto && count === 0 ? 'wait' : fgAuto} />
           {track === 'face' && camera.state === 'ready' && faceState && count === null && <p className="pg-face-state" data-state={faceState} role="status"><i aria-hidden="true" />{FACE_STATE_TEXT[faceState]}</p>}
           {need > 1 && <p className="pg-cam-turn">{active === 0 ? '첫 번째 사람' : '두 번째 사람'} · 촬영 중</p>}
           {count !== null && count > 0 && <b className="pg-count" aria-live="assertive">{count}</b>}
@@ -534,7 +546,9 @@ export function PhoneSheet({ ctx, need, onClose, onPhotos }: { ctx: FlowCtx; nee
       setLoading(false)
     }
   }
-  return (
+  // 스티커 셋(TONE! · SKIN! · IDOL! 영상판)은 도움말 창처럼 무대 전체를 덮는다 — 패널 안에 그리면 어두운 막이 패널 네모만큼만 깔렸다(2026-12-23)
+  const stage = document.querySelector('.pg[data-sticker] .pg-stage')
+  const sheet = (
     <Modal label="휴대폰 사진 가져오기" onClose={onClose}>
       <h3>휴대폰 사진 가져오기</h3>
       <p>휴대폰 카메라로 QR을 찍고 사진 {need}장을 올려 주세요.</p>
@@ -556,6 +570,7 @@ export function PhoneSheet({ ctx, need, onClose, onPhotos }: { ctx: FlowCtx; nee
       </div>
     </Modal>
   )
+  return stage ? createPortal(sheet, stage) : sheet
 }
 
 // ───────────────────────── 생성 ─────────────────────────
@@ -563,7 +578,7 @@ export function PhoneSheet({ ctx, need, onClose, onPhotos }: { ctx: FlowCtx; nee
 /** 펀그라운드 — 실패했을 때 「다시 만들기」를 할 수 있는 횟수 */
 const FG_RETRY_MAX = 2
 
-function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge, onStart, onFail, canRetry = true }: {
+function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge, onStart, onFail, canRetry = true, onBack }: {
   ctx: FlowCtx
   shots: Shot[]
   shotUrls: string[]
@@ -577,6 +592,8 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge,
   onStart?: () => void
   onFail?: () => void
   canRetry?: boolean
+  /** 앞서 만든 사진이 있으면 — 실패 화면에서 그 사진으로 돌아가기 */
+  onBack?: () => void
 }) {
   const { program } = ctx
   const [stage, setStage] = useState(0)
@@ -595,11 +612,17 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge,
 
   useEffect(() => {
     const abort = new AbortController()
-    startRef.current?.()
+    // IDOL! 은 표를 받은 뒤에 센다 — 인터넷이 끊겨 서버까지 못 간 시도는 두 번에 넣지 않는다
+    const countLater = program.id === 'idol-makeup' && !fge
+    if (!countLater) startRef.current?.()
     ctx.setBusy(true)
     setError(null); setStage(0)
     // 펀그라운드 — 만드는 화면을 일부러 최소 10초(2026-12-08 사용자 지시: 6종 모두, 너무 빨리 끝나면 제대로 만들었는지 미덥다)
     const started = Date.now()
+    // 서버는 120초 안에 답한다 — 그보다 오래 아무 답이 없으면(멈춘 인터넷) 오류 화면으로
+    const late = new AbortController()
+    let lateTimer = 0
+    abort.signal.addEventListener('abort', () => late.abort())
     ;(async () => {
       try {
         // MOVE IN!(2026-12-07 사용자 결정 1안) — AI 가 사람을 다시 그리지 않게, 찍은 사진에서 사람만 오려 고른 집 배경에 얹은 사진을 보낸다.
@@ -614,11 +637,13 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge,
         const people = program.capture.group ? await (isFungroundSite() ? countFacesSoon(shots[0]) : countFaces(shots[0])) : undefined
         setStage(1)
         const ticket = await ctx.getTicket()
+        if (countLater && !abort.signal.aborted) startRef.current?.()
+        lateTimer = window.setTimeout(() => late.abort(), 135_000)
         const res = await fetch('/api/photobooth/program', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abort.signal,
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: late.signal,
           // 펀그라운드 데모(주소 site=funground)면 표시를 같이 보낸다 — 서버가 펀그라운드 모델 표(Seedream 먼저)로 만든다(src/lib/booth/image-models.ts)
           // MOVE IN!(2026-12-09) — 찍은 원본도 보낸다: 서버가 합성을 AI 로 「그 자리에서 찍은 사진」처럼 다시 찍는다(blend)
-          body: JSON.stringify({ ticket, program: program.id, choices, photos, people, ...(program.id === 'housing-movein' ? { webcam: toRequestJpeg(shots[0], 1280) } : {}), ...(isFungroundSite() ? { site: FUNGROUND_SITE } : {}) }),
+          body: JSON.stringify({ ticket, program: program.id, choices, photos, people, show: ctx.show, ...(program.id === 'housing-movein' ? { webcam: toRequestJpeg(shots[0], 1280) } : {}), ...(isFungroundSite() ? { site: FUNGROUND_SITE } : {}) }),
         })
         const data = await res.json().catch(() => ({}))
         if (!res.ok || typeof data.image !== 'string') throw new Error(data.error || `AI 사진을 만들지 못했어요 (${res.status}).`)
@@ -645,6 +670,7 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge,
         setError(friendlyError(cause, 'AI 사진을 만들지 못했어요.'))
         failRef.current?.()
       } finally {
+        window.clearTimeout(lateTimer)
         // 취소된 요청은 건드리지 않는다 — 뒤늦게 끝나면서 새 요청의 「만드는 중」을 꺼, 무입력으로 처음 화면에 돌아갔다(2026-12-17, 개발 서버에서)
         if (!abort.signal.aborted) ctx.setBusy(false)
       }
@@ -664,15 +690,18 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge,
     )
   }
   if (error) {
+    // IDOL! 영상판 — 두 번을 다 썼고 받을 사진도 없다. 처음부터 하면 표를 새로 받는다(작은 설명은 영상판에서 안 보여서 글로 따로)
+    const over = !canRetry && !onBack && program.id === 'idol-makeup' && !fge
     return (
-      <Split className="pg-generating pg-generating--error" visual={<ShotsVisual urls={shotUrls} program={program.id} />}>
+      <Split className={`pg-generating pg-generating--error${onBack ? ' pg-generating--keep' : ''}`} visual={<ShotsVisual urls={shotUrls} program={program.id} />}>
         <div className="pg-error-icon" aria-hidden="true"><AlertTriangle size={44} /></div>
         <PanelHead title="잠시 문제가 생겼어요" sub={canRetry ? '촬영한 사진과 선택한 스타일은 그대로예요' : '지금은 사진을 만들 수 없어요. 직원에게 알려 주세요'} />
-        <p className="pg-error-text" role="alert">{error}</p>
+        <p className="pg-error-text" role="alert">{error}{over && <><br />처음부터 하면 다시 만들 수 있어요. 계속 안 되면 직원에게 알려 주세요.</>}</p>
         <div className="pg-stack">
-          {canRetry && <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setAttempt((n) => n + 1)}><RefreshCw size={20} />다시 만들기</button>}
+          {onBack && <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={onBack}><Check size={20} />앞서 만든 사진 받기</button>}
+          {canRetry && <button type="button" className={`pg-btn ${onBack ? 'pg-btn--line' : 'pg-btn--accent'} pg-btn--wide`} onClick={() => setAttempt((n) => n + 1)}><RefreshCw size={20} />다시 만들기</button>}
           {canRetry && <button type="button" className="pg-btn pg-btn--line pg-btn--wide" onClick={onStyle}><Sparkles size={20} />{program.id === 'idol-makeup' ? '콘셉트 바꾸기' : '스타일 바꾸기'}</button>}
-          <button type="button" className="pg-btn pg-btn--line pg-btn--wide" onClick={ctx.home}>체험 마치기</button>
+          <button type="button" className={`pg-btn ${over ? 'pg-btn--accent' : 'pg-btn--line'} pg-btn--wide`} onClick={ctx.home}>{over ? '처음부터 다시 하기' : '체험 마치기'}</button>
         </div>
       </Split>
     )
@@ -722,7 +751,8 @@ export function SaveStep({ ctx, image, printNow = false, link, printWithQr }: {
   }, [printWithQr, savedLink, image])
   // QR 판을 기다리는 동안은 인쇄하지 않는다(저장 주소를 못 받으면 QR 없이)
   const printImage = !printWithQr ? image : qrPrint && qrPrint.of === savedLink?.url ? qrPrint.image : saved.error ? image : null
-  const printer = usePrint(printImage, () => ctx.markShot({ printed: true }))
+  const printer = usePrint(printImage, () => ctx.markShot({ printed: true }), { check: idolPlain })
+  const donePress = useDonePress(ctx.requestHome)
   const { markShot, setDirty } = ctx
   useEffect(() => { if (saved.link) { markShot({ downloaded: true }); setDirty(false) } }, [saved.link, markShot, setDirty])
   // 펀그라운드 데모를 노트북 · 폰 브라우저로 열면(프린터 없음) 인쇄하기 = 인쇄 미리보기 창 + 같은 QR(인쇄 창 대신, 2026-11-14 사용자 지시)
@@ -760,7 +790,7 @@ export function SaveStep({ ctx, image, printNow = false, link, printWithQr }: {
         )}
       </div>
       {/* 다 끝낸 손님에게 「저장하지 않은 결과…」 경고를 띄우지 않는다(펀그라운드, UX 점검 #15) */}
-      <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={isFungroundSite() ? ctx.home : ctx.requestHome}>완료 · 처음으로{homeAfter.left !== null ? ` (${homeAfter.left})` : ''}</button>
+      <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={isFungroundSite() ? ctx.home : idolPlain ? donePress : ctx.requestHome}>완료 · 처음으로{homeAfter.left !== null ? ` (${homeAfter.left})` : ''}</button>
       {preview && (
         <Modal label="인쇄 미리보기" onClose={() => setPreview(false)}>
           <div className="pg-fg-sheet">

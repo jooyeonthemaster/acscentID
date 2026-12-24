@@ -6,7 +6,7 @@ import { ScreenDesignContext } from '@/components/mac/design-context'
 import { BOOTH_DEMO_PARAM } from '@/lib/booth/demo'
 import { isProgramId } from '@/lib/booth/programs/catalog'
 import { readDeviceBoothMode } from '@/lib/booth/device-mode'
-import { ROBOT_SHOW_MODE, robotProgramOf } from '@/lib/booth/modes'
+import { PICK_MODE, ROBOT_SHOW_MODE, robotProgramOf } from '@/lib/booth/modes'
 import { JIMFF_MODE } from '@/lib/booth/jimff/mode'
 import { BoothAdminLayer } from './BoothAdminLayer'
 
@@ -48,6 +48,12 @@ const Program = dynamic(() => import('./programs/ProgramApp').then(m => m.Progra
   loading: () => <div style={{ position: 'fixed', inset: 0, background: '#111' }} aria-busy="true" />,
 })
 
+/** TONE! · SKIN! · IDOL! 셋 중 고르기(2026-12-24) */
+const Pick = dynamic(() => import('./programs/PickApp').then(m => m.PickApp), {
+  ssr: false,
+  loading: () => <div style={{ position: 'fixed', inset: 0, background: '#fff3d6' }} aria-busy="true" />,
+})
+
 export function BoothScreen() {
   useAutoUpdate()
   // 영업용 데모(?demo=1)는 주소의 모드로 — 기기 설정(화면 디자인·운영 모드)을 따르지 않는다.
@@ -66,6 +72,7 @@ export function BoothScreen() {
     const mode = query.get('mode')
     if (isProgramId(mode)) return <Program id={mode} demo />
     if (mode === ROBOT_SHOW_MODE) return <RobotShow demo />
+    if (mode === PICK_MODE) return <Pick demo />
     if (mode === JIMFF_MODE) return <Jimff demo />
     // 로봇판(사주 로봇 포토부스) — ?mode=nh-saju-robot&demo=1
     const robotOf = robotProgramOf(mode)
@@ -86,6 +93,7 @@ export function BoothScreen() {
         special={(mode) => {
           const current = readDeviceBoothMode() ?? mode
           if (current === ROBOT_SHOW_MODE) return <RobotShow demo={false} />
+          if (current === PICK_MODE) return <Pick demo={false} />
           if (current === JIMFF_MODE) return <Jimff demo={false} />
           const robotOf = robotProgramOf(current)
           if (robotOf) return <Program id={robotOf} demo={false} robot />

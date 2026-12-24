@@ -10,13 +10,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FaceLandmarker } from '@mediapipe/tasks-vision'
 import { loadVision } from '@/app/kiosk/experience/kx-vision'
 import { poseOf, type Pt } from '@/lib/booth/programs/face-measure'
+import { faceShare, frameHead, FULL, headFit, visibleBox, type Frame } from '@/lib/booth/programs/face-fit'
 import { useFgSettings } from '@/lib/funground/device-settings'
 import { fgSay } from './fg-sound'
 import './fg-auto-shot.css'
 import './fg-cta.css'
 
-/** look: 정면을 기다림 · ok: 정면(곧 찍힘) · many: 둘 이상이 섬(solo 일 때 — 안 찍음) */
-export type FgAutoState = 'look' | 'ok' | 'many'
+/** look: 정면을 기다림 · ok: 정면(곧 찍힘) · many: 둘 이상이 섬(solo 일 때 — 안 찍음) · back: 뒤로 · side: 가운데로 · none: 얼굴이 안 보임(뒤 셋은 cell 일 때만 — 안 찍음) */
+export type FgAutoState = 'look' | 'ok' | 'many' | 'back' | 'side' | 'none'
 
 /** 카메라 칸이 보이기 시작한 뒤 이만큼은 찍지 않는다(손님이 화면을 볼 틈) — 1.2초 → 4.2초(2026-12-23 사용자 지시 「시작이 너무 빠르다, 3초쯤 뒤에」) */
 const WARMUP_MS = 4200
@@ -29,15 +30,22 @@ const MIN_FACE = 0.06
 /** 얼굴 가운데가 화면 가로 이 안에 — 미리보기 칸은 가운데를 잘라 보여 준다 */
 const CENTER = [0.18, 0.82] as const
 
+interface Rule { pitch: number; minFace: number; center: readonly [number, number] }
+const WHOLE: Rule = { pitch: LIMIT.pitch, minFace: MIN_FACE, center: CENTER }
+/** 보이는 칸 안에서만 볼 때(cell) — 화면이 카메라 바로 아래라 고개 숙임은 넉넉히. 칸에서 이보다 작은 얼굴(2m 쯤 뒤)은 지나가는 사람. 좌우는 headFit 이 본다 */
+const CELL: Rule = { pitch: 24, minFace: 0.11, center: [0, 1] }
+/** 칸 높이에서 얼굴이 이보다 크면 화면을 누르던 자리에 붙어 서 있는 것(약 80cm 안) — 찍기 전 기다리는 동안 「한 걸음 뒤로」 */
+const CLOSE = 0.28
+
 /** 얼굴 점(0~1 비율)과 자세 행렬로 「정면」인지 — 시험(__tests__/fg-auto-shot.test.ts)과 같이 쓴다 */
-export function isFrontal(marks: Pt[], frame: { w: number; h: number }, matrix: ArrayLike<number> | null): boolean {
+export function isFrontal(marks: Pt[], frame: { w: number; h: number }, matrix: ArrayLike<number> | null, rule: Rule = WHOLE): boolean {
   const px = marks.map((q) => ({ x: q.x * frame.w, y: q.y * frame.h, z: (q.z ?? 0) * frame.w }))
   const faceW = Math.hypot(px[454].x - px[234].x, px[454].y - px[234].y)
-  if (faceW < frame.w * MIN_FACE) return false
+  if (faceW < frame.w * rule.minFace) return false
   const cx = (px[234].x + px[454].x) / 2 / frame.w
-  if (cx < CENTER[0] || cx > CENTER[1]) return false
+  if (cx < rule.center[0] || cx > rule.center[1]) return false
   const pose = poseOf(px, matrix)
-  return Math.abs(pose.yaw) <= LIMIT.yaw && Math.abs(pose.pitch) <= LIMIT.pitch && Math.abs(pose.roll) <= LIMIT.roll
+  return Math.abs(pose.yaw) <= LIMIT.yaw && Math.abs(pose.pitch) <= rule.pitch && Math.abs(pose.roll) <= LIMIT.roll
 }
 
 /** 같이 선 사람으로 치는 얼굴 — 가장 큰 얼굴 너비의 이만큼 이상(뒤로 지나가는 사람은 빼고) */
@@ -50,22 +58,41 @@ function peopleOf(faces: { x: number }[][], w: number): number {
   return sizes.filter((s) => s >= big * PEER).length
 }
 
+/** framePerson 이 돌려주는 가장 큰 높이 — 화면 · 인화 · AI 에 넉넉하다(tone-print crop34 와 같음) */
+const FRAME_H = 1440
+/** 얼굴 모델을 이만큼까지만 기다린다 — 첫 손님 때 내려받기가 멈추면 「찰칵! 사진을 받고 있어요」에서 못 나왔다 */
+const MODEL_WAIT_MS = 6000
+/** 잘라 낸 사진의 높이가 이보다 작아지게는 당기지 않는다 · 가장 크게 2배 */
+const FRAME_MIN_H = 640
+
 /**
- * 찍은 사진 속 사람 수(2026-12-23 어사이드 점검 D9 · B17 — SKIN! 은 서버에 보내기 전에, TONE! 은 첫 컷에서 얼굴이 없으면 바로 알리려고).
- * 얼굴 모델을 못 불러오면 null(그때는 막지 않는다)
+ * 찍은 사진에서 가장 큰 얼굴 한 명을 찾아 알맞은 크기로 자른다(2026-12-23 사용자 지시 「한 명을 따라가게」) — TONE! · SKIN! · IDOL!.
+ * 손님은 한 걸음 뒤(약 1m)에 서서 얼굴이 작게 찍히고, 키에 따라 위아래로 치우친다. 캐논은 셔터가 늦어서 미리보기가 아니라 찍은 사진에서 다시 찾는다.
+ * aspect: 손님이 본 칸의 너비 ÷ 높이(그 밖은 버린다) · head: 머리가 차지할 높이 · last: 얼굴을 못 찾으면(손으로 가림) 쓸 앞 컷의 자리.
+ * people 은 칸 안에 선 사람 수(2026-12-23 어사이드 점검 D9 · B17) — 얼굴 모델을 못 불러오면 null(그때는 막지 않고 칸 그대로)
  */
-export async function countPeople(pic: HTMLCanvasElement): Promise<number | null> {
+export async function framePerson(still: HTMLCanvasElement, { aspect, head, last = FULL }: { aspect: number; head: number; last?: Frame }): Promise<{ pic: HTMLCanvasElement; people: number | null; frame: Frame }> {
+  const seen = visibleBox(still.width, still.height, aspect)
+  const cut = (f: Frame, maxH: number) => {
+    const w = seen.w * f.s, h = seen.h * f.s, k = Math.min(1, maxH / h)
+    const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k)
+    const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'
+    g.drawImage(still, seen.x + seen.w * f.x, seen.y + seen.h * f.y, w, h, 0, 0, c.width, c.height)
+    return c
+  }
+  let frame = last, people: number | null = null
   try {
-    const engine = await loadVision('faces')
-    const work = document.createElement('canvas')
-    const k = Math.min(1, 640 / Math.max(pic.width, pic.height))
-    work.width = Math.round(pic.width * k); work.height = Math.round(pic.height * k)
-    work.getContext('2d')!.drawImage(pic, 0, 0, work.width, work.height)
-    return peopleOf(engine.detect(work).faceLandmarks, work.width)
+    const engine = await Promise.race([loadVision('faces'), new Promise<never>((_, reject) => { window.setTimeout(() => reject(new Error('얼굴 모델을 아직 못 받았어요')), MODEL_WAIT_MS) })])
+    const work = cut(FULL, 640)
+    const faces = engine.detect(work).faceLandmarks
+    people = peopleOf(faces, work.width)
+    const width = (m: Pt[]) => Math.abs(m[454].x - m[234].x)
+    const main = faces.reduce<Pt[] | null>((best, m) => (!best || width(m) > width(best) ? m : best), null)
+    if (main && people) frame = frameHead(main, head, Math.max(1, Math.min(2, seen.h / FRAME_MIN_H)))
   } catch (cause) {
     console.warn('[booth] 얼굴 확인을 못 했어요(그대로 진행):', cause)
-    return null
   }
+  return { pic: cut(frame, FRAME_H), people, frame }
 }
 
 /**
@@ -92,7 +119,7 @@ function onScreen(src: HTMLElement): boolean {
  * armed 인 동안 얼굴을 보다가 정면이 이어지면 onShoot 을 한 번 부른다. 다시 부르려면 armed 가 꺼졌다 켜져야 한다
  * (셋을 세는 동안 · 찍은 사진을 보는 동안 꺼진다). 돌려주는 값은 안내 글(FgAutoHint)용 — 꺼져 있으면 null
  */
-export function useFgAutoShot({ armed, source, onShoot, solo = false }: {
+export function useFgAutoShot({ armed, source, onShoot, solo = false, cell = false }: {
   /** 카메라가 켜져 있고, 세는 중 · 찍는 중이 아니고, 손님이 촬영 화면을 보고 있을 때 */
   armed: boolean
   /** 지금 미리보기 — 웹캠 video 또는 캐논 라이브뷰 canvas */
@@ -100,6 +127,9 @@ export function useFgAutoShot({ armed, source, onShoot, solo = false }: {
   onShoot: () => void
   /** 혼자 찍어야 정확한 프로그램(TONE! · SKIN!) — 둘 이상이 서 있으면 「한 명만」 안내만 하고 찍지 않는다(2026-12-23 사용자 결정 D8) */
   solo?: boolean
+  /** TONE! · SKIN! · IDOL!(2026-12-23 사용자 지시) — 손님에게 보이는 칸 안에서만 얼굴을 찾는다(칸 밖 일행은 무시 · 멀리서도 찾음).
+   *  처음에는 「한 걸음 뒤로」를 띄우고, 머리나 턱이 잘리면 찍지 않는다. 끄면 예전 그대로(별내) */
+  cell?: boolean
 }): FgAutoState | null {
   // 이 기기 설정 「자동 촬영」이 꺼져 있으면 얼굴을 보지 않는다 — 안내 줄도 없다(촬영하기 단추로만)
   const on = useFgSettings().autoShot
@@ -125,22 +155,34 @@ export function useFgAutoShot({ armed, source, onShoot, solo = false }: {
       if (engine && src && w && h && !(src instanceof HTMLVideoElement && src.readyState < 2)) {
         const t0 = performance.now()
         let frontal = false, many = false
+        let marks: Pt[] | null = null
         try {
           // 긴 변 480 으로 줄여서 본다(관상 face-track 과 같음)
-          const k = 480 / Math.max(w, h)
-          work.width = Math.round(w * k); work.height = Math.round(h * k)
-          work.getContext('2d')!.drawImage(src, 0, 0, work.width, work.height)
+          const box = src.getBoundingClientRect()
+          const part = cell ? visibleBox(w, h, box.width / box.height) : { x: 0, y: 0, w, h }
+          const k = 480 / Math.max(part.w, part.h)
+          work.width = Math.round(part.w * k); work.height = Math.round(part.h * k)
+          work.getContext('2d')!.drawImage(src, part.x, part.y, part.w, part.h, 0, 0, work.width, work.height)
           const found = engine.detect(work)
           let pick = -1, best = 0
           found.faceLandmarks.forEach((f, i) => { const s = Math.abs(f[454].x - f[234].x); if (s > best) { best = s; pick = i } })
           many = solo && peopleOf(found.faceLandmarks, work.width) > 1
-          if (pick >= 0 && !many) frontal = isFrontal(found.faceLandmarks[pick], { w: work.width, h: work.height }, found.facialTransformationMatrixes?.[pick]?.data ?? null)
+          if (pick >= 0 && !many) frontal = isFrontal(found.faceLandmarks[pick], { w: work.width, h: work.height }, found.facialTransformationMatrixes?.[pick]?.data ?? null, cell ? CELL : WHOLE)
+          if (pick >= 0) marks = found.faceLandmarks[pick]
         } catch { /* 한 번 놓쳐도 다음에 */ }
         const now = performance.now()
         // 손님이 카메라 칸을 못 보는 동안(길잡이 창이 덮음 · 장면 이동 중)은 안내도 숨긴다 — 덮인 채 「좋아요! 그대로 있으면 찍혀요」가
         // 떠서 가려진 채로 세는 것처럼 보였다(2026-12-20 별내 실기 NEXT!). 세기는 칸이 드러난 뒤부터라 그대로
         const visible = onScreen(src)
-        setState(!visible ? null : many ? 'many' : frontal ? 'ok' : 'look')
+        let next: FgAutoState = many ? 'many' : frontal ? 'ok' : 'look'
+        if (cell && !many) {
+          const fit = marks ? headFit(marks) : 'ok'
+          if (fit !== 'ok') { next = fit; frontal = false }
+          // 방금 화면을 누른 손님은 붙어 서 있다 — 찍기 전 기다리는 동안 물러나게
+          else if ((!shownAt || now - shownAt < WARMUP_MS) && (!marks || faceShare(marks) > CLOSE)) next = 'back'
+          else if (!marks) next = 'none'
+        }
+        setState(!visible ? null : next)
         if (visible) shownAt ||= now
         else shownAt = 0
         if (!frontal || !shownAt || now - shownAt < WARMUP_MS) since = 0
@@ -157,7 +199,7 @@ export function useFgAutoShot({ armed, source, onShoot, solo = false }: {
     }
     timer = window.setTimeout(tick, 0)
     return () => { alive = false; window.clearTimeout(timer); setState(null) }
-  }, [live, solo])
+  }, [live, solo, cell])
 
   // 카메라 칸이 처음 드러나면 길잡이가 「정면을 바라보면 자동으로 찍혀요.」(2026-12-22 사용자 지시) — 자동 촬영이 켜져 있을 때만 · 한 손님에게 한 번 ·
   // 하던 말(창가 안내 등)은 끊지 않고 끝난 뒤에. 소리를 켠 프로그램만(fg-sound)
@@ -172,6 +214,17 @@ export function useFgAutoShot({ armed, source, onShoot, solo = false }: {
   return live ? state : null
 }
 
+/** wait: 셋을 다 세고 사진을 기다리는 동안 — 캐논은 셔터를 누르고 사진이 오기까지 4초쯤이라 숫자 1 이 멈춘 듯 보였다(2026-12-23) */
+const HINT: Record<FgAutoState | 'wait', string> = {
+  look: '화면을 똑바로 보면 자동으로 찍혀요',
+  ok: '좋아요! 그대로 있으면 찍혀요',
+  many: '한 명만 화면 앞에 서 주세요',
+  back: '한 걸음 뒤로 서 주세요',
+  side: '화면 가운데로 와 주세요',
+  none: '화면에 얼굴이 다 보이게 서 주세요',
+  wait: '찰칵! 사진을 받고 있어요',
+}
+
 /** 안내 줄과 길잡이 작은 창 사이 틈(px) */
 const LIFT_GAP = 14
 
@@ -179,7 +232,7 @@ const LIFT_GAP = 14
  * 카메라 칸 아래쪽 가운데 안내 한 줄 — 정면이면 초록, 아니면 빨강(2026-12-20 사용자 지시: 아래로 옮기고 색으로 좋은 구도를 알려 주기).
  * 위쪽에 두면 얼굴 · 머리 자리를 가려서 아래로 옮겼다. 아래 왼쪽에는 길잡이 작은 창(.fgv-win)이 있어, 겹치면 그 창 바로 위까지 올린다(--fg-auto-lift)
  */
-export function FgAutoHint({ state }: { state: FgAutoState | null }) {
+export function FgAutoHint({ state }: { state: FgAutoState | 'wait' | null }) {
   const ref = useRef<HTMLParagraphElement>(null)
   const shown = Boolean(state)
   useLayoutEffect(() => {
@@ -212,7 +265,7 @@ export function FgAutoHint({ state }: { state: FgAutoState | null }) {
   return (
     <p ref={ref} className="fg-auto" data-state={state} aria-live="polite">
       <i aria-hidden="true" />
-      {state === 'ok' ? '좋아요! 그대로 있으면 찍혀요' : state === 'many' ? '한 명만 화면 앞에 서 주세요' : '화면을 똑바로 보면 자동으로 찍혀요'}
+      {HINT[state]}
     </p>
   )
 }

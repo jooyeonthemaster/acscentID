@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { eventKey } from '@/lib/booth/event-key'
 import { IdolError, spendIdolTicket } from '@/lib/booth/idol-generate'
 import { SKIN_CONCERNS, SKIN_CONCERN_MAX, SKIN_FEELS, type SkinConcern, type SkinFeel } from '@/lib/booth/programs/skin'
 import { buildSkinPrompt, parseSkinResponse } from '@/lib/booth/programs/skin-analysis'
@@ -19,7 +20,8 @@ let minuteStart = 0, minuteCount = 0, dayStart = 0, dayCount = 0
 /**
  * 포토부스 SKIN! AI 스킨케어 분석(2026-12-23) — POST /api/photobooth/skin { ticket, photo, feel, concerns } → { report } · 얼굴이 없으면 422
  * photo 는 찍은 얼굴 사진(세로 3:4 JPEG). 이 요청에만 쓰고 저장 · 기록하지 않는다.
- * 실패하면 오류로 답하고, 화면이 답으로 만든 결과(skin.ts fallbackReport)로 잇는다. 키는 사이트 기본 키(OPENROUTER_API_KEY — TONE! 과 같게).
+ * 실패하면 오류로 답하고, 화면이 답으로 만든 결과(skin.ts fallbackReport)로 잇는다. 키는 사이트 기본 키(OPENROUTER_API_KEY — TONE! 과 같게),
+ * 셋 중 고르기 행사(body.show)는 그 행사 전용 키만(event-key.ts).
  */
 export async function POST(request: NextRequest) {
   const requestId = `BOOTH-SKIN-${Date.now().toString(36)}`
@@ -34,7 +36,7 @@ export async function POST(request: NextRequest) {
     const now = Date.now()
     if (now - minuteStart > 60_000) { minuteStart = now; minuteCount = 0 }
     if (now - dayStart > 86_400_000) { dayStart = now; dayCount = 0 }
-    const apiKey = process.env.OPENROUTER_API_KEY || ''
+    const apiKey = eventKey(body?.show) ?? (process.env.OPENROUTER_API_KEY || '')
     if (!apiKey || minuteCount >= PER_MINUTE || dayCount >= PER_DAY) return NextResponse.json({ error: '지금은 분석할 수 없어요.' }, { status: 503 })
     minuteCount++; dayCount++
 

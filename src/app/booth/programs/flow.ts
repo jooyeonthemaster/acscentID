@@ -9,6 +9,8 @@ import { makeScreenQr } from './save'
 export interface FlowCtx {
   program: ProgramDef
   demo: boolean
+  /** 행사 화면에서 골라 들어왔으면 그 운영 모드(셋 중 고르기 PICK_MODE) — AI 요청에 show 로 보내 행사 전용 키를 쓴다(event-key.ts) */
+  show?: string
   /** 이번 손님의 생성·저장 표 — 못 받으면 Error(안내 문구) */
   getTicket: () => Promise<string>
   /** 확인 없이 처음으로 */
