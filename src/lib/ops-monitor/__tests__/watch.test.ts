@@ -1,9 +1,9 @@
 // 사무실 상황판 판단 규칙 — 1분마다 같은 기억(memory)으로 이어 돌렸을 때 문제를 열고 · 알리고 · 닫는지
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { judgeJimff, judgeSignage, thumbsOf, Tracker, type Outgoing } from '../watch'
+import { judgeBooth, judgeJimff, judgeSignage, thumbsOf, Tracker, type Outgoing } from '../watch'
 import { emptyMemory, type TargetMemory } from '../store'
-import { MONITOR_TARGETS, mediaThumbFile, screenThumbFile, THUMB_FILE, type MonitorLogEntry } from '../shared'
+import { MONITOR_TARGETS, mediaThumbFile, screenThumbFile, THUMB_FILE, type BoothBeatFile, type BoothBeatStatus, type DeviceAct, type MonitorLogEntry } from '../shared'
 import type { OpsStatus } from '@/lib/booth/jimff/ops'
 import type { SignageHello, SignageProbe } from '../probe'
 import { DEFAULT_ALERTS } from '@/lib/device-remote/shared'
@@ -249,4 +249,71 @@ test('별내 — 관리자 창 「앱 종료」는 꺼짐 알림 없음', async 
   // 화면만 닫힌 것(관리자 창 아님)은 그대로 알린다
   const shut = { ...quitStatus, closing: { at: DAY - 30 * MIN, reason: '화면 닫힘' } }
   assert.ok(judgeOffline({ device: 'funground-byeollae', status: shut, settings, state: st(), now: DAY }))
+})
+
+// ───────────── 일반 포토부스(재능대 고르기 부스, 2026-12-25)
+
+const boothStatus = (now: number, over: Partial<BoothBeatStatus> = {}): BoothBeatStatus => ({
+  at: now, bootAt: now - 3600_000, app: '1.2.9', web: 'w', inApp: true, screen: 'pick',
+  camera: { reachable: true, connected: true, model: 'Canon EOS 200D', error: null, seen: true },
+  printer: 'DS620', printerState: 'ok', printerDetail: null,
+  today: { day: new Date(now + 9 * 3600_000).toISOString().slice(0, 10), starts: { tone: 2, skin: 1 }, prints: 3, printFails: 0 },
+  lastGuestAt: now - 5 * MIN, lastPrintAt: now - 4 * MIN, ...over,
+})
+const boothFile = (receivedAt: number, over: Partial<BoothBeatStatus> = {}, unit = 'abc123def'): BoothBeatFile => ({ units: { [unit]: { status: boothStatus(receivedAt, over), receivedAt } } })
+const noActs = { fresh: [] as DeviceAct[], recent: [] as DeviceAct[] }
+
+test('부스 — 정상이면 오늘 손님 · 인화 · 카메라 · 프린터, 응답 없으면 offlineMin 뒤 꺼짐 알림', () => {
+  const mem = emptyMemory()
+  const ok = run('jeiu-pick', mem, DAY, true, (t) => judgeBooth(t, cfg, boothFile(DAY), noActs))
+  assert.equal(ok.health, 'ok')
+  assert.equal(ok.summary, '대기 중 · 오늘 3명')
+  const r5 = run('jeiu-pick', mem, DAY + 5 * MIN, true, (t) => judgeBooth(t, cfg, boothFile(DAY), noActs))
+  assert.equal(r5.out.length, 0)
+  assert.equal(r5.health, 'warn')
+  const r11 = run('jeiu-pick', mem, DAY + 11 * MIN, true, (t) => judgeBooth(t, cfg, boothFile(DAY), noActs))
+  assert.equal(r11.out.length, 1)
+  assert.equal(r11.out[0].kind, 'offline')
+  assert.equal(r11.health, 'bad')
+  const back = run('jeiu-pick', mem, DAY + 12 * MIN, true, (t) => judgeBooth(t, cfg, boothFile(DAY + 12 * MIN), noActs))
+  assert.equal(back.out[0]?.state, 'resolved')
+})
+
+test('부스 — 캐논 끊김 3분이면 카메라 장애, 웹캠 부스(브리지 못 봄)는 안 셈', () => {
+  const mem = emptyMemory()
+  const cam = { reachable: true, connected: false, model: null, error: 'no camera', seen: true }
+  for (let i = 0; i < 2; i++) assert.equal(run('jeiu-pick', mem, DAY + i * MIN, true, (t) => judgeBooth(t, cfg, boothFile(DAY + i * MIN, { camera: cam }), noActs)).out.length, 0)
+  const r3 = run('jeiu-pick', mem, DAY + 2 * MIN, true, (t) => judgeBooth(t, cfg, boothFile(DAY + 2 * MIN, { camera: cam }), noActs))
+  assert.equal(r3.out[0]?.kind, 'camera')
+  const web = emptyMemory()
+  for (let i = 0; i < 4; i++) {
+    const r = run('jeiu-pick', web, DAY + i * MIN, true, (t) => judgeBooth(t, cfg, boothFile(DAY + i * MIN, { camera: { reachable: false, connected: false, model: null, error: null, seen: false } }), noActs))
+    assert.equal(r.out.length, 0)
+    assert.equal(r.health, 'ok')
+  }
+})
+
+test('부스 — 기기 일은 한 번만 기록, AI 실패 15분에 세 번이면 알림 · 인화 실패 두 번이면 알림', () => {
+  const mem = emptyMemory()
+  const fail = (i: number): DeviceAct => ({ at: DAY - i * MIN, src: 'booth', kind: 'api', ok: false, detail: '스킨 분석 (/api/photobooth/skin) 503', program: 'skin' })
+  const acts = [fail(3), fail(2), fail(1)]
+  const r = run('jeiu-pick', mem, DAY, true, (t) => judgeBooth(t, cfg, boothFile(DAY), { fresh: acts, recent: acts }))
+  assert.equal(r.logs.filter((e) => e.level === 'action').length, 3)
+  assert.equal(r.out.length, 1)
+  assert.equal(r.out[0].kind, 'api-fail')
+  const p = [{ at: DAY - MIN, src: 'booth', kind: 'print', ok: false, detail: '인화 실패 — 용지 없음' }, { at: DAY - 30_000, src: 'booth', kind: 'print', ok: false, detail: '인화 실패 — 용지 없음' }]
+  const r2 = run('jeiu-pick', emptyMemory(), DAY, true, (t) => judgeBooth(t, cfg, boothFile(DAY), { fresh: [], recent: p }))
+  assert.equal(r2.out[0]?.kind, 'print-fail')
+})
+
+test('부스 — 화면이 닫히며 보낸 신호는 「화면 닫힘」, 앱이 있는 화면을 브라우저 시험 화면보다 먼저', () => {
+  const mem = emptyMemory()
+  const closed = boothFile(DAY, { closing: { at: DAY, reason: '화면 닫힘' } })
+  const r = run('jeiu-pick', mem, DAY + 2 * MIN, true, (t) => judgeBooth(t, cfg, closed, noActs))
+  assert.match(r.summary, /화면 닫힘/)
+  assert.equal(r.logs.filter((e) => e.title === '부스 화면 닫힘').length, 1)
+  const two: BoothBeatFile = { units: { ...boothFile(DAY, { screen: 'tone' }, 'appunit1').units, ...boothFile(DAY + 30_000, { inApp: false, app: null }, 'browser1').units } }
+  const r2 = run('jeiu-pick', emptyMemory(), DAY + MIN, true, (t) => judgeBooth(t, cfg, two, noActs))
+  assert.match(r2.summary, /TONE! 체험 중/)
+  assert.equal(r2.health, 'warn')
 })

@@ -4,7 +4,7 @@
 // 운영 모드 PICK_MODE. 고르면 그 프로그램 화면(ProgramApp)이 그대로 뜨고, 처음으로 · 완료 · 무입력이면 여기로 돌아온다(leave).
 
 import { ArrowRight, Printer } from 'lucide-react'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { loadVision } from '@/app/kiosk/experience/kx-vision'
 import { useBoothAdminRequest } from '@/lib/booth/admin-bus'
 import { PICK_MODE, PICK_PROGRAMS } from '@/lib/booth/modes'
@@ -12,6 +12,9 @@ import { findProgram, type ProgramId } from '@/lib/booth/programs/catalog'
 import { preloadGarmentModel } from '@/lib/kiosk/garment-recolor'
 import { printerTrouble } from '@/lib/photobooth/printer-check'
 import { useScreenBackgrounds } from '@/lib/screen-backgrounds/use-screen-backgrounds'
+import { noteAct } from '@/lib/ops-monitor/acts-client'
+import { startBoothBeat } from '@/lib/ops-monitor/booth-beat'
+import { BOOTH_TARGET_OF_MODE, BOOTH_TEST_TARGET } from '@/lib/ops-monitor/shared'
 import { BoothWatermark } from '@/components/photobooth/BoothWatermark'
 import { BoothAdminDialog } from '../BoothAdminDialog'
 import { FONT_VARS } from './fonts'
@@ -25,8 +28,26 @@ let preloaded = false
 
 export function PickApp({ demo }: { demo: boolean }) {
   const [picked, setPicked] = useState<ProgramId | null>(null)
-  if (picked) return <ProgramApp key={picked} id={picked} demo={demo} modeId={PICK_MODE} leave={() => setPicked(null)} />
-  return <PickScreen demo={demo} onPick={setPicked} />
+  // 사무실 상황판(/ops-monitor) 신호 — 운영 화면에서만 1분마다 지금 화면 · 카메라 · 프린터 · 오늘 손님 · 기기가 한 일(2026-12-25)
+  const screenRef = useRef<{ id: ProgramId | null; since: number }>({ id: null, since: 0 })
+  useEffect(() => {
+    const target = process.env.NODE_ENV === 'production' ? BOOTH_TARGET_OF_MODE[PICK_MODE] : BOOTH_TEST_TARGET
+    if (demo || !target) return
+    return startBoothBeat({ target, screen: () => screenRef.current.id ?? 'pick' })
+  }, [demo])
+  const open = (id: ProgramId) => {
+    screenRef.current = { id, since: Date.now() }
+    noteAct('start', true, '고르는 화면에서 고름', { program: id })
+    setPicked(id)
+  }
+  const leave = () => {
+    const { id, since } = screenRef.current
+    if (id) noteAct('end', true, `고르는 화면으로 돌아옴 · ${Math.max(1, Math.round((Date.now() - since) / 1000))}초 머묾`, { program: id })
+    screenRef.current = { id: null, since: 0 }
+    setPicked(null)
+  }
+  if (picked) return <ProgramApp key={picked} id={picked} demo={demo} modeId={PICK_MODE} leave={leave} />
+  return <PickScreen demo={demo} onPick={open} />
 }
 
 function PickScreen({ demo, onPick }: { demo: boolean; onPick: (id: ProgramId) => void }) {

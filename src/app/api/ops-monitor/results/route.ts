@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   if (!def || def.type === 'signage') return NextResponse.json({ error: '결과물이 없는 기기예요.' }, { status: 400 })
   const want = /^\d{4}-\d{2}-\d{2}$/.test(q.get('day') ?? '') ? q.get('day') : null
   try {
-    const body = def.type === 'jimff' ? await jimffResults(want) : await devicePickupResults(def.id, want)
+    const body = def.type === 'jimff' ? await jimffResults(want) : await devicePickupResults(def.id, want, def.type === 'booth')
     return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : '결과를 읽지 못했어요.' }, { status: 500 })

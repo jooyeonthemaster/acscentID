@@ -39,6 +39,8 @@ function fgProgramHere(): string | null {
 }
 
 const KEY = 'acscent-device-acts-v1'
+/** 적을 때마다 이 창에 알린다(detail = 적은 일) — 일반 포토부스 신호(booth-beat)가 오늘 손님 · 인화를 센다 */
+export const ACT_EVENT = 'ops-act'
 const MAX = 600
 const KEEP_MS = 2 * 86400_000
 /** 한 창에서 1분에 이보다 많이는 안 적는다(무언가 쏟아질 때) */
@@ -98,6 +100,7 @@ export function noteAct(kind: string, ok: boolean, detail: string, extra: { prog
       ...(extra.ms !== undefined && Number.isFinite(extra.ms) ? { ms: Math.round(extra.ms) } : {}),
     }
     window.localStorage.setItem(KEY, JSON.stringify([...list, act].slice(-MAX)))
+    window.dispatchEvent(new CustomEvent(ACT_EVENT, { detail: act }))
   } catch { /* 저장 공간 없음 */ }
 }
 

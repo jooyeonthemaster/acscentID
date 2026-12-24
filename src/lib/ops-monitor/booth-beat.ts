@@ -1,0 +1,193 @@
+'use client'
+
+// 일반 포토부스 → 사무실 상황판 신호(2026-12-25 재능대 상상플랫폼 팝업 — 사용자 「현장 기기 상황판에도 추가」).
+// 상황판에 실린 운영 모드(shared BOOTH_TARGET_OF_MODE)로 도는 부스 화면이 1분마다 /api/ops-monitor/booth-beat 로 지금 상태를 보낸다:
+//   지금 화면(고르는 화면 · 프로그램 · 관리자 창) · 캐논 카메라(브리지) · 프린터(앱 1.2.8~) · 오늘 손님 · 인화 · 앱 버전,
+//   기기가 한 일(서버 요청 · 촬영 · 인화, 성공 · 실패 — acts-client), 손님이 QR 로 받은 결과(상황판 「결과물」), 화면 미리보기(앱 안에서만).
+// 별내와 달리 원격 명령은 받지 않는다(보여 주기만). 데모 화면(?demo=1)에서는 켜지 않는다.
+
+import { boothAdminOpenNow } from '@/lib/booth/admin-bus'
+import { getBoothShell } from '@/lib/photobooth/booth-shell'
+import { probeDslrBridge } from '@/lib/photobooth/dslr-bridge'
+import { deployIdOf } from '@/lib/device-update'
+import { BEAT_MS } from '@/lib/device-remote/shared'
+import { actsAfter, noteAct, noteFetchAct, setActSource, ACT_EVENT } from './acts-client'
+import { startScreenThumb, thumbSender } from './screen-thumb'
+import type { BoothBeatStatus, DeviceAct } from './shared'
+
+const SRC = 'booth'
+const TODAY_KEY = 'acscent-ops-booth-today-v1'
+const ACTS_SENT_KEY = 'acscent-device-acts-sent-booth'
+const PRINTER_EVERY_MS = 2 * 60_000
+const kstDay = (ts: number) => new Date(ts + 9 * 3600_000).toISOString().slice(0, 10)
+
+interface Today { day: string; starts: Record<string, number>; prints: number; printFails: number; lastGuestAt: number | null; lastPrintAt: number | null }
+
+function readToday(): Today {
+  const day = kstDay(Date.now())
+  let v: Partial<Today> = {}
+  try { v = JSON.parse(window.localStorage.getItem(TODAY_KEY) || '{}') as Partial<Today> } catch { /* 없음 */ }
+  const last = { lastGuestAt: v.lastGuestAt ?? null, lastPrintAt: v.lastPrintAt ?? null }
+  return v.day === day ? { day, starts: v.starts ?? {}, prints: v.prints ?? 0, printFails: v.printFails ?? 0, ...last } : { day, starts: {}, prints: 0, printFails: 0, ...last }
+}
+function saveToday(t: Today) {
+  try { window.localStorage.setItem(TODAY_KEY, JSON.stringify(t)) } catch { /* 없음 */ }
+}
+/** 기기가 한 일 하나 → 오늘 수 */
+function countAct(a: DeviceAct) {
+  if (a.kind !== 'start' && a.kind !== 'print') return
+  const t = readToday()
+  if (a.kind === 'start' && a.program) { t.starts[a.program] = (t.starts[a.program] ?? 0) + 1; t.lastGuestAt = a.at }
+  if (a.kind === 'print') { if (a.ok) { t.prints++; t.lastPrintAt = a.at } else t.printFails++ }
+  saveToday(t)
+}
+
+function readActsSent(): number {
+  try { return Number(window.localStorage.getItem(ACTS_SENT_KEY)) || 0 } catch { return 0 }
+}
+function writeActsSent(at: number) {
+  try { if (at > readActsSent()) window.localStorage.setItem(ACTS_SENT_KEY, String(at)) } catch { /* 없음 */ }
+}
+
+const RESULT_PATHS: Record<string, 'photo' | 'share'> = { '/api/photobooth/result': 'photo', '/api/kiosk/share': 'share' }
+
+type Watched = Window & { __opsFetchWatched?: boolean }
+
+export interface BoothBeatOptions {
+  /** 상황판 기기(jeiu-pick …) */
+  target: string
+  /** 지금 화면 — 'pick' 또는 연 프로그램 id */
+  screen: () => string
+}
+
+/** 신호를 켠다 — 끄는 함수를 돌려준다 */
+export function startBoothBeat(opts: BoothBeatOptions): () => void {
+  const unit = Math.random().toString(36).slice(2, 12).padEnd(8, '0')
+  const bootAt = Date.now()
+  const web = deployIdOf(document.documentElement.outerHTML)
+  let printer: { at: number; state: BoothBeatStatus['printerState']; detail: string | null } = { at: 0, state: null, detail: null }
+  let cameraSeen = false
+  let results: { kind: 'photo' | 'share'; token: string }[] = []
+  let lastStatus: BoothBeatStatus | null = null
+  let closedSent = 0
+  let timer = 0
+  let soon = 0
+  let busy = false
+  let stopped = false
+
+  setActSource(SRC)
+  /** 지금 연 프로그램(고르는 화면 · 관리자 창이면 없음) — 기록 줄에 붙인다 */
+  const programNow = () => { const s = opts.screen(); return s === 'pick' || s === 'admin' ? null : s }
+  const onAct = (e: Event) => {
+    const a = (e as CustomEvent<DeviceAct>).detail
+    if (!a || a.src !== SRC) return
+    countAct(a)
+    if (!a.ok) beatSoon()
+  }
+  window.addEventListener(ACT_EVENT, onAct)
+
+  // 서버 요청 하나하나를 기록에 · QR 로 받은 결과는 상황판 「결과물」에(이 창의 fetch 를 한 번만 감싼다)
+  const w = window as Watched
+  let restore: (() => void) | null = null
+  if (!w.__opsFetchWatched) {
+    w.__opsFetchWatched = true
+    const original = window.fetch
+    const bound = original.bind(window)
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const started = Date.now()
+      const prog = programNow()
+      try {
+        const res = await bound(input, init)
+        noteFetchAct(window, input, init, started, res.status, null, prog)
+        let path = ''
+        try { path = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, window.location.href).pathname } catch { /* 없음 */ }
+        const kind = RESULT_PATHS[path]
+        if (kind && res.ok && (init?.method ?? 'GET').toUpperCase() === 'POST') {
+          void res.clone().json().then((d: { token?: unknown; part?: unknown }) => {
+            if (typeof d?.token === 'string' && !d.part) results = [...results, { kind, token: d.token }].slice(-20)
+          }).catch(() => {})
+        }
+        return res
+      } catch (error) {
+        const name = error instanceof Error ? error.name : ''
+        if (name !== 'AbortError') noteFetchAct(window, input, init, started, null, name === 'TimeoutError' ? '시간 초과' : '연결 실패', prog)
+        throw error
+      }
+    }
+    restore = () => { window.fetch = original; w.__opsFetchWatched = false }
+  }
+
+  async function status(): Promise<BoothBeatStatus> {
+    const shell = getBoothShell()
+    const info = shell ? await shell.info().catch(() => null) : null
+    let camera: BoothBeatStatus['camera'] = null
+    if (shell) {
+      const h = await probeDslrBridge(1500)
+      if (h.reachable) cameraSeen = true
+      camera = { reachable: h.reachable, connected: h.connected, model: h.model ?? null, error: h.error ?? null, seen: cameraSeen }
+      if (shell.printerStatus && Date.now() - printer.at > PRINTER_EVERY_MS) {
+        const r = await shell.printerStatus().catch(() => null)
+        printer = { at: Date.now(), state: r?.state ?? null, detail: r?.detail ?? null }
+      }
+    }
+    const t = readToday()
+    return {
+      at: Date.now(), bootAt, app: info?.version ?? null, web, inApp: Boolean(shell),
+      screen: boothAdminOpenNow() ? 'admin' : opts.screen(),
+      camera,
+      printer: info?.printerName ?? null,
+      printerState: printer.state,
+      printerDetail: printer.detail,
+      today: { day: t.day, starts: t.starts, prints: t.prints, printFails: t.printFails },
+      lastGuestAt: t.lastGuestAt,
+      lastPrintAt: t.lastPrintAt,
+      screenSize: `${window.screen.width}x${window.screen.height}`,
+    }
+  }
+
+  async function beat() {
+    if (busy || stopped) return
+    busy = true
+    try {
+      const acts = actsAfter(SRC, readActsSent(), 150)
+      const current = await status()
+      lastStatus = current
+      const sending = results
+      const body = { target: opts.target, unit, status: current, ...(acts.length ? { acts } : {}), ...(sending.length ? { results: sending } : {}) }
+      const res = await fetch('/api/ops-monitor/booth-beat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000), cache: 'no-store' })
+      if (!res.ok) return
+      const out = await res.json() as { ackActs?: number; ackResults?: number }
+      if (typeof out.ackActs === 'number') writeActsSent(out.ackActs)
+      if (out.ackResults) results = results.filter((r) => !sending.includes(r))
+    } catch { /* 인터넷이 끊김 — 다음 신호에 */ } finally {
+      busy = false
+    }
+  }
+
+  /** 닫히며 보내는 신호 — 지난 상태에 closing 만 붙인다. 다시 불러오기면 몇 초 뒤 새 화면의 신호가 덮는다 */
+  const onPageHide = () => {
+    if (!lastStatus || Date.now() - closedSent < 10_000) return
+    closedSent = Date.now()
+    const body = JSON.stringify({ target: opts.target, unit, status: { ...lastStatus, at: Date.now(), closing: { at: Date.now(), reason: '화면 닫힘 — 앱 끄기 · 윈도우 끄기 · 새로고침' } } })
+    try { navigator.sendBeacon?.('/api/ops-monitor/booth-beat', new Blob([body], { type: 'application/json' })) } catch { /* 없음 */ }
+  }
+  window.addEventListener('pagehide', onPageHide)
+
+  const loop = () => { if (!stopped) { void beat(); timer = window.setTimeout(loop, BEAT_MS) } }
+  /** 실패가 생기면 5초 뒤 한 번 더(1분을 기다리지 않게) */
+  function beatSoon() { window.clearTimeout(soon); soon = window.setTimeout(() => void beat(), 5000) }
+  noteAct('state', true, `화면 켜짐${getBoothShell() ? '(앱)' : '(브라우저)'}`)
+  // 상황판 화면 미리보기 — 앱 안에서만 1분마다 지금 화면을 작게
+  const stopThumb = getBoothShell() ? startScreenThumb(thumbSender({ booth: opts.target, unit })) : () => {}
+  timer = window.setTimeout(loop, 3000)
+
+  return () => {
+    stopped = true
+    stopThumb()
+    restore?.()
+    setActSource(null)
+    window.clearTimeout(timer); window.clearTimeout(soon)
+    window.removeEventListener(ACT_EVENT, onAct)
+    window.removeEventListener('pagehide', onPageHide)
+  }
+}

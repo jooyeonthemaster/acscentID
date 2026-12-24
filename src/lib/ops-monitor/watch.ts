@@ -13,7 +13,7 @@
 import { randomBytes } from 'node:crypto'
 import { sendToErp, type AlertKind } from '@/lib/device-remote/alerts'
 import { ago, PRINTER_LABEL, withinHours, type AlertSettings } from '@/lib/device-remote/shared'
-import { kstDayOf, listFolderTimes, readActsDay, readAlertState, readControl, readEvents, readStats, readStatus, writeBytes } from '@/lib/device-remote/store'
+import { kstDayOf, listFolderTimes, readActsDay, readAlertState, readControl, readEvents, readJson, readStats, readStatus, writeBytes } from '@/lib/device-remote/store'
 import { OPS_ROLE_LABEL, type OpsStatus } from '@/lib/booth/jimff/ops'
 import { RESULT_PHOTO_BUCKET, RESULT_PHOTO_EVENT_DIR, resultFileOf, resultTokenCreatedAt } from '@/lib/photobooth/result-photo'
 import { createServiceRoleClient } from '@/lib/supabase/service'
@@ -23,14 +23,14 @@ import {
   type InboxItem, type TargetMemory,
 } from './store'
 import {
-  actLine, hoursLabel, mediaThumbFile, MONITOR_TARGETS, PHASE_LABEL, screenThumbFile, THUMB_DIR, TOUCH_VIEW,
-  type DeviceAct, type ThumbRef, type Health, type MonitorConfig, type MonitorDetail, type MonitorKind, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type TargetDef, type TargetView,
+  actLine, boothBeatPath, hoursLabel, mediaThumbFile, MONITOR_TARGETS, PHASE_LABEL, screenThumbFile, THUMB_DIR, TOUCH_VIEW,
+  type BoothBeatFile, type DeviceAct, type ThumbRef, type Health, type MonitorConfig, type MonitorDetail, type MonitorKind, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type TargetDef, type TargetView,
 } from './shared'
 
 const COOLDOWN_MS = 30 * 60_000
 const BAD_BEATS = 3
 const KST_DAY = (ts: number) => new Date(ts + 9 * 3600_000).toISOString().slice(0, 10)
-const hm = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts))
+const hm = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ts))
 const logId = () => Date.now().toString(36) + randomBytes(3).toString('hex')
 const fullName = (t: TargetDef) => `${t.group} ${t.label}`
 
@@ -433,6 +433,89 @@ async function judgeFunground(t: Tracker, monitorOn: boolean): Promise<Pick<Targ
   return { health, summary, lastSeen, live, hours: hoursLabel(hours) }
 }
 
+// ───────────── 일반 포토부스(재능대 고르기 부스 등, 2026-12-25) — 부스 화면이 1분마다 보낸 상태(lib/ops-monitor/booth-beat.ts)
+
+const BOOTH_PROGRAM: Record<string, string> = { tone: 'TONE!', skin: 'SKIN!', 'idol-makeup': 'IDOL!' }
+const boothProgram = (id: string) => BOOTH_PROGRAM[id] ?? id.toUpperCase()
+/** 신호가 이보다 오래되면 카메라 · 프린터는 이번에 판단하지 않는다(지난 값으로 장애를 세지 않게) */
+const BOOTH_FRESH_MS = 150_000
+const BOOTH_BURST_MS = 15 * 60_000
+/** AI · 저장 요청(실패가 몰리면 알릴 것) */
+const BOOTH_AI_API = /\/api\/photobooth\/(skin|tone|idol|program|result)|\/api\/kiosk\/share/
+
+/** 부스 기기 일 — 지난번 읽은 뒤 것(기록에 옮길 것)과 최근 15분 것(실패가 몰렸나) */
+async function readBoothActs(device: string, mem: TargetMemory, now: number): Promise<{ fresh: DeviceAct[]; recent: DeviceAct[] }> {
+  const after = mem.actCursor ?? now - 2 * 3600_000
+  const days = [...new Set([kstDayOf(Math.min(after, now - BOOTH_BURST_MS)), kstDayOf(now)])].slice(-2)
+  const all = (await Promise.all(days.map((d) => readActsDay(device, d)))).flat()
+  const fresh = all.filter((a) => a.at > after)
+  if (fresh.length) mem.actCursor = Math.max(...fresh.map((a) => a.at))
+  return { fresh, recent: all.filter((a) => now - a.at < BOOTH_BURST_MS) }
+}
+
+export function judgeBooth(t: Tracker, cfg: AlertSettings, file: BoothBeatFile | null, acts: { fresh: DeviceAct[]; recent: DeviceAct[] }): Pick<TargetView, 'health' | 'summary' | 'lastSeen'> {
+  const { mem, now, live } = t
+  for (const a of acts.fresh) t.act(a)
+  const units = Object.values(file?.units ?? {})
+  // 앱으로 켠 화면을 먼저(브라우저로 연 시험 화면보다) · 그다음 늦게 받은 것
+  const pick = [...units].sort((a, b) => Number(b.status.inApp) - Number(a.status.inApp) || b.receivedAt - a.receivedAt)[0]
+  if (!pick) {
+    t.finish()
+    return { health: 'unknown', summary: '아직 이 부스에서 응답이 없어요. 부스 화면이 새 배포를 받으면 1~2분 안에 와요.', lastSeen: null }
+  }
+  const st = pick.status
+  const seen = pick.receivedAt
+  mem.lastSeen = seen
+  const silent = now - seen
+  const silentMin = Math.floor(silent / 60_000)
+  const closed = st.closing && silent > 90_000 ? st.closing : null
+  const off = silentMin >= cfg.offlineMin
+  t.check('offline', 'offline', off, closed ? '부스 화면 닫힘' : '부스 응답 없음',
+    closed ? `${hm(closed.at)}에 부스 화면이 닫혔어요(${closed.reason}). 일부러 끈 게 아니면 현장에 부스 앱을 다시 켜 달라고 해 주세요.`
+      : `${silentMin}분째 응답이 없어요(마지막 응답 ${hm(seen)}). 현장에 부스 PC 전원 · 앱 · 인터넷을 확인해 달라고 해 주세요.`, 1)
+  if (closed && mem.closedLogged !== closed.at) { t.log('event', 'off', '부스 화면 닫힘', `${hm(closed.at)} · ${closed.reason}`, { at: closed.at }); mem.closedLogged = closed.at }
+
+  let warn = false
+  const fresh = silent < BOOTH_FRESH_MS
+  const cam = st.camera
+  if (fresh && cam?.seen) {
+    const bad = !cam.reachable || !cam.connected
+    t.check('camera', 'camera', bad, '카메라 장애',
+      !cam.reachable ? '캐논 카메라 연결 프로그램이 3분 넘게 응답하지 않아 손님이 촬영할 수 없어요. 현장에 부스 앱을 다시 켜 달라고 해 주세요.'
+        : `캐논 카메라가 3분 넘게 연결되지 않아요${cam.error ? `(${cam.error.slice(0, 80)})` : ''}. 카메라 전원, USB 선, 렌즈 캡을 확인해 주세요.`)
+  }
+  if (fresh && st.printerState) {
+    t.check('printer', 'printer', st.printerState !== 'ok', '프린터 장애',
+      `사진 프린터가 3분 넘게 ${PRINTER_LABEL[st.printerState]} 상태예요${st.printerDetail ? `(${st.printerDetail.slice(0, 80)})` : ''}. 전원, USB 선, 용지 · 리본을 확인해 주세요. 그동안 손님은 QR 로만 받아요.`)
+  }
+  // 실패가 몰림 — 인화 15분에 두 번 · AI · 저장 요청 15분에 세 번
+  const printFails = acts.recent.filter((a) => a.kind === 'print' && !a.ok)
+  if (printFails.length >= 2) t.burst('print-fail', 'print-fail', `인화 실패 ${printFails.length}번`, `최근 15분 동안 인화가 ${printFails.length}번 실패했어요(마지막: ${printFails[printFails.length - 1].detail.slice(0, 120)}). 프린터 용지 · 리본 · 전원을 확인해 주세요.`, COOLDOWN_MS)
+  else t.expire('print-fail', COOLDOWN_MS)
+  const apiFails = acts.recent.filter((a) => a.kind === 'api' && !a.ok && BOOTH_AI_API.test(a.detail))
+  if (apiFails.length >= 3) t.burst('api-fail', 'api-fail', `AI · 저장 실패 ${apiFails.length}번`, `최근 15분 동안 AI · 결과 저장 요청이 ${apiFails.length}번 실패했어요(마지막: ${apiFails[apiFails.length - 1].detail.slice(0, 120)}). 행사 키(B2B_JEIU_PROD_DONGJU) 한도와 현장 인터넷을 확인해 주세요.`, COOLDOWN_MS)
+  else t.expire('api-fail', COOLDOWN_MS)
+
+  const today = st.today.day === KST_DAY(now) ? st.today : { starts: {} as Record<string, number>, prints: 0, printFails: 0 }
+  const guests = Object.values(today.starts).reduce((a, b) => a + b, 0)
+  const per = Object.entries(today.starts).filter(([, n]) => n > 0).map(([id, n]) => `${boothProgram(id)} ${n}`).join(' · ')
+  const nowLabel = closed ? '화면 닫힘' : st.screen === 'pick' ? '대기 중(고르는 화면)' : st.screen === 'admin' ? '관리자 창' : `${boothProgram(st.screen)} 체험 중`
+  t.detail('지금', nowLabel, closed ? 'warn' : st.screen === 'admin' ? 'warn' : undefined)
+  t.detail('오늘', `손님 ${guests}명${per ? `(${per})` : ''} · 인화 ${today.prints}장${today.printFails ? ` · 인화 실패 ${today.printFails}번` : ''}`, today.printFails ? 'warn' : undefined)
+  t.detail('마지막 손님', lastGuestLine(st.lastGuestAt && KST_DAY(st.lastGuestAt) === KST_DAY(now) ? st.lastGuestAt : null, now))
+  if (cam) t.detail('카메라', !cam.seen ? '웹캠(캐논 연결 프로그램 없음)' : cam.connected ? cam.model ?? '캐논 연결됨' : !cam.reachable ? '연결 프로그램 응답 없음' : '캐논 연결 끊김', !cam.seen ? undefined : cam.connected ? 'ok' : 'bad')
+  if (st.printerState) t.detail('프린터', `${PRINTER_LABEL[st.printerState]}${st.printer ? ` · ${st.printer}` : ''}`, st.printerState === 'ok' ? 'ok' : 'bad')
+  if (!off && silent > 3 * 60_000) { t.detail('응답', `${silentMin}분째 없음`, 'warn'); warn = true }
+  if (st.screen === 'admin') warn = true
+  t.detail('앱', st.app ?? '브라우저로 열림', st.inApp ? undefined : 'warn')
+  if (!st.inApp) warn = true
+  const others = units.filter((u) => u !== pick && now - u.receivedAt < 5 * 60_000)
+  if (others.length) { t.detail('같은 모드 화면', `${others.length + 1}곳에서 실행 중`, 'warn'); warn = true }
+  const problems = t.finish()
+  const summary = problems.length ? problems[0].title : closed ? `화면 닫힘 · ${hm(closed.at)}` : warn && silent > 3 * 60_000 ? `${silentMin}분째 응답 없음` : `${st.screen === 'pick' ? '대기 중' : nowLabel} · 오늘 ${guests}명`
+  return { health: healthOf(problems, live, warn, off), summary, lastSeen: seen }
+}
+
 // ───────────── 한 번 돌리기
 
 export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: number; failed: number }> {
@@ -486,7 +569,9 @@ export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: num
       }
       const live = cfg.alerts.enabled && withinHours(cfg.alerts, now)
       const t = new Tracker(def, mem, now, live, logs, out)
-      const r = def.type === 'jimff' ? judgeJimff(t, cfg.alerts, probes.jimff, inbox, jimffGuests) : judgeSignage(t, cfg.alerts, config.signage[def.id]?.code, probes.signage[def.id])
+      const r = def.type === 'jimff' ? judgeJimff(t, cfg.alerts, probes.jimff, inbox, jimffGuests)
+        : def.type === 'booth' ? judgeBooth(t, cfg.alerts, await readJson<BoothBeatFile>(boothBeatPath(def.id)), await readBoothActs(def.id, mem, now))
+        : judgeSignage(t, cfg.alerts, config.signage[def.id]?.code, probes.signage[def.id])
       views.push({ id: def.id, ...r, details: t.details, problems: Object.values(mem.open), live, hours: hoursLabel(cfg.alerts) })
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)

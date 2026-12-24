@@ -5,11 +5,12 @@
 //   별내 체험기     기기가 1분마다 보내 두는 신호(device-config/funground-byeollae/) 를 읽는다 — 알림은 원래대로 별내 원격 관리가 보낸다
 //   JIMFFLEX 기기   실시간 채널 jimff-ops-v1 에 「지금 상태」(ping)를 보내 무대 TV · 터치 · 안내데스크 답을 받는다
 //   사이니지 PC     원격 채널(sg-<원격 코드 sha256>)로 /api/hello 를 물어 화면 A · B 송출 상태를 받는다
+//   일반 포토부스   부스 화면이 1분마다 보내 두는 신호(ops-monitor/booth/<기기>.json, lib/ops-monitor/booth-beat.ts)를 읽는다 — 재능대 고르기 부스(2026-12-25)
 // 판단한 결과(snapshot)와 기록(log)을 저장소 device-config/ops-monitor/ 에 두고, 상황판은 15초마다 읽는다.
 
 import { DEFAULT_ALERTS, type AlertSettings } from '@/lib/device-remote/shared'
 
-export type TargetType = 'funground' | 'jimff' | 'signage'
+export type TargetType = 'funground' | 'jimff' | 'signage' | 'booth'
 export type JimffRole = 'stage' | 'touch' | 'desk'
 
 export interface TargetDef {
@@ -32,8 +33,47 @@ export const MONITOR_TARGETS: TargetDef[] = [
   { id: 'jimff-touch', type: 'jimff', role: 'touch', group: 'JIMFFLEX 포토부스', label: '터치 화면 · 접수', place: '제천 JIMFFLEX 홍보부스', link: 'https://jimfflex.vercel.app/admin', linkLabel: 'JIMFFLEX 통합 관리자' },
   { id: 'jimff-desk', type: 'jimff', role: 'desk', group: 'JIMFFLEX 포토부스', label: '안내데스크 · 인화', place: '제천 JIMFFLEX 홍보부스', link: 'https://jimfflex.vercel.app/admin', linkLabel: 'JIMFFLEX 통합 관리자' },
   { id: 'jimff-signage', type: 'signage', group: 'JIMFFLEX 사이니지', label: '사이니지 PC · 화면 2대', place: '제천 JIMFFLEX 홍보부스', link: 'https://jimfflex.vercel.app/signage/', linkLabel: '사이니지 원격' },
+  { id: 'jeiu-pick', type: 'booth', group: '재능대 상상플랫폼 팝업', label: '뷰티 포토부스', place: '인천 재능대 · TONE! SKIN! IDOL! 고르기 · 12/25~27', link: 'https://www.acscent.co.kr/booth?mode=pick-beauty&demo=1', linkLabel: '고르기 화면 데모' },
 ]
 export const targetDef = (id: string) => MONITOR_TARGETS.find((t) => t.id === id) ?? null
+
+/** 일반 포토부스 — 운영 모드 → 상황판 기기(이 모드로 도는 부스 화면만 신호를 보낸다). 행사가 끝나면 상황판 설정에서 감시를 끄거나 여기서 뺀다 */
+export const BOOTH_TARGET_OF_MODE: Record<string, string> = { 'pick-beauty': 'jeiu-pick' }
+/** 개발 서버의 시험 부스 — 운영 기기 기록과 섞이지 않게 로컬 화면은 이 이름으로 보낸다 */
+export const BOOTH_TEST_TARGET = 'zz-booth-test'
+export const isBoothTarget = (id: string) => MONITOR_TARGETS.some((t) => t.id === id && t.type === 'booth') || (process.env.NODE_ENV !== 'production' && id === BOOTH_TEST_TARGET)
+/** 부스 화면 하나(탭 · 앱 창)의 이름 — 켤 때마다 새로. 같은 모드를 두 곳에서 열어도 섞이지 않게 */
+export const BOOTH_UNIT = /^[a-z0-9]{6,16}$/
+
+/** 일반 포토부스가 1분마다 보내는 지금 상태(2026-12-25) */
+export interface BoothBeatStatus {
+  /** 기기 시계 */
+  at: number
+  /** 이 화면을 연 때(앱이 켜지거나 다시 불러온 때) */
+  bootAt: number
+  /** 윈도우 부스 앱 버전(앱 밖이면 null) */
+  app: string | null
+  /** 화면(웹) 배포 번호 */
+  web: string | null
+  inApp: boolean
+  /** pick(고르는 화면) · admin(관리자 창) · 프로그램 id(tone · skin · idol-makeup …) */
+  screen: string
+  /** 캐논 카메라 브리지 — 앱 밖이면 null. seen = 이번에 켠 뒤 브리지가 한 번이라도 답했나(웹캠 부스는 늘 false) */
+  camera: { reachable: boolean; connected: boolean; model: string | null; error: string | null; seen: boolean } | null
+  printer: string | null
+  printerState: 'ok' | 'offline' | 'missing' | 'error' | null
+  printerDetail: string | null
+  /** 오늘(한국 날짜) 이 기기에서 — 프로그램마다 시작한 손님 · 인화 장수 */
+  today: { day: string; starts: Record<string, number>; prints: number; printFails: number }
+  lastGuestAt: number | null
+  lastPrintAt: number | null
+  screenSize?: string
+  /** 화면이 닫히며 보낸 마지막 신호 */
+  closing?: { at: number; reason: string } | null
+}
+/** 저장 — 부스 화면마다 마지막 상태(서버가 받은 때) */
+export const boothBeatPath = (target: string) => `ops-monitor/booth/${target}.json`
+export interface BoothBeatFile { units: Record<string, { status: BoothBeatStatus; receivedAt: number }> }
 
 /** ok 정상 · warn 살펴볼 것(알림 없음) · bad 문제 · off 영업 시간 밖이라 꺼져 있음 · unknown 아직 모름 · paused 감시 끔 · quit 관리자가 스스로 앱을 끔(문제 아님) */
 export type Health = 'ok' | 'warn' | 'bad' | 'off' | 'unknown' | 'paused' | 'quit'
@@ -154,7 +194,7 @@ const API_LABELS: [string, string][] = [
   ['/api/photobooth/result', '결과 저장(QR)'], ['/api/photobooth/shot', '촬영 기록'], ['/api/photobooth/album', '사진 받기'],
   ['/api/photobooth/session', '손님 시작'], ['/api/photobooth/pass', '이용권 확인'], ['/api/photobooth/portrait', 'AI 초상'],
   ['/api/photobooth/reading', '풀이 글'], ['/api/photobooth/card', '카드'], ['/api/photobooth/media', '사진 올리기'],
-  ['/api/photobooth/timecapsule', '시대여행'], ['/api/photobooth/tone', '퍼스널 컬러'],
+  ['/api/photobooth/timecapsule', '시대여행'], ['/api/photobooth/tone', '퍼스널 컬러'], ['/api/photobooth/skin', '스킨 분석'],
   ['/api/funground/avatar', '아바타'], ['/api/funground/color-portrait', 'COLOR 화보'], ['/api/funground/career-look', '직업 사진'],
   ['/api/funground/fortune-look', '운세 사진'], ['/api/funground/fortune', '운세 글'], ['/api/funground/news-photo', '뉴스 사진'], ['/api/funground/news', '뉴스 기사'],
   ['/api/kiosk/share', 'QR 생성'], ['/api/kiosk/experience/career', '진로 풀이'], ['/api/kiosk/analyze/color', '컬러 진단'], ['/api/kiosk/analyze', '분석'],

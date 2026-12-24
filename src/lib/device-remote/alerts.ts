@@ -117,7 +117,7 @@ export function judgeBeat(input: {
   return { alerts, state, changed: JSON.stringify(state) !== before }
 }
 
-const hm24 = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts))
+const hm24 = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ts))
 function spanText(ms: number): string {
   const min = Math.max(1, Math.round(ms / 60_000))
   return min < 60 ? `${min}분` : `${Math.floor(min / 60)}시간${min % 60 ? ` ${min % 60}분` : ''}`

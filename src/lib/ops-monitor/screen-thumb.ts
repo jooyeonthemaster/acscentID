@@ -107,8 +107,8 @@ export function startScreenThumb(send: ThumbSend): () => void {
   return () => { stopped = true; window.clearTimeout(first); drop() }
 }
 
-/** 올리기 — 별내는 설치 기기 키, JIMFFLEX 는 역할 · 기기 이름 */
-export function thumbSender(who: { key: string } | { role: string; dev: string }): ThumbSend {
+/** 올리기 — 별내는 설치 기기 키, JIMFFLEX 는 역할 · 기기 이름, 일반 포토부스는 상황판 기기 · 화면 이름 */
+export function thumbSender(who: { key: string } | { role: string; dev: string } | { booth: string; unit: string }): ThumbSend {
   return async (img) => {
     await fetch('/api/ops-monitor/thumb', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...who, img }),

@@ -29,8 +29,8 @@ const ACK_KEY = 'ops-monitor-acked-v1'
 const SOUND_KEY = 'ops-monitor-sound-v1'
 const ALARM_EVERY_MS = 15_000
 
-const hm = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts))
-const hms = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date(ts))
+const hm = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ts))
+const hms = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date(ts))
 const dayLabel = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short' }).format(new Date(ts))
 const kstDay = (ts: number) => new Date(ts + 9 * 3600_000).toISOString().slice(0, 10)
 
@@ -296,6 +296,7 @@ function Thumbs({ def, view, now, onZoom }: { def: TargetDef; view: TargetView |
     // JIMFFLEX 기기 쪽 화면 보내기는 아직 배포 전(로컬 브랜치 ops-thumb-jimff, 사용자 확인 뒤 앱 채널로) — 「1~2분 안에」라고 하면 끝없이 기다리게 된다(2026-12-23)
     const msg = def.type === 'signage' ? '화면 미리보기 대기 중'
       : def.type === 'jimff' ? '화면 미리보기 없음. JIMFFLEX 기기는 앱 업데이트 뒤부터 화면을 보내요.'
+      : def.type === 'booth' ? '화면 미리보기 대기 중. 부스 앱 안에서만 나와요(브라우저로 열면 없음).'
       : '화면 미리보기 대기 중. 체험기 앱을 새로고침하면 1~2분 안에 나와요.'
     return <div className="om-thumbs om-thumbs--none"><span>{msg}</span></div>
   }
@@ -368,7 +369,7 @@ const NOTION_LABEL: Record<NonNullable<MonitorLogEntry['notion']>, string> = { s
 function shortName(defs: Map<string, TargetDef>, id: string) {
   const d = defs.get(id)
   if (!d) return id === 'ops-monitor' ? '상황판' : id
-  return d.type === 'funground' ? '별내' : d.type === 'signage' ? '사이니지' : d.label.split(' · ')[0]
+  return d.type === 'funground' ? '별내' : d.type === 'signage' ? '사이니지' : d.type === 'booth' ? d.group.split(' ')[0] : d.label.split(' · ')[0]
 }
 
 function LogLine({ e, defs }: { e: MonitorLogEntry; defs: Map<string, TargetDef> }) {
@@ -422,7 +423,7 @@ function LogPanel({ data, defs, filter, setFilter, now, who, setWho, setDay, ful
         </div>
         <select className="om-log-who-pick" value={who} onChange={(e) => setWho(e.target.value)} aria-label="기기">
           <option value="">모든 기기</option>
-          {data.targets.map((t) => <option key={t.id} value={t.id}>{t.type === 'funground' ? '별내 체험기' : t.type === 'signage' ? '사이니지' : `JIMFFLEX ${t.label.split(' · ')[0]}`}</option>)}
+          {data.targets.map((t) => <option key={t.id} value={t.id}>{t.type === 'funground' ? '별내 체험기' : t.type === 'signage' ? '사이니지' : t.type === 'booth' ? `${t.group.split(' ')[0]} 포토부스` : `JIMFFLEX ${t.label.split(' · ')[0]}`}</option>)}
         </select>
       </header>
       <p className="om-log-sum">기기 기록 {acts.length}건{hidden > 0 ? '+' : ''} · 실패 <b className={fails ? 'om-tone-bad' : undefined}>{fails}</b>건{hidden > 0 ? ` · 앞의 ${hidden}줄은 불러오지 않음` : ''}</p>

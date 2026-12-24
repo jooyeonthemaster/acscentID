@@ -85,8 +85,9 @@ export async function jimffResults(want: string | null): Promise<ResultsBody> {
   return { days, day, items, note: '팀마다 인화본(AI 합성) · 사주 · 관상 결과지예요. 2027년 3월 1일까지 보관돼요.' }
 }
 
-/** 별내 — 손님이 QR 로 받은 결과(24시간) */
-export async function devicePickupResults(device: string, want: string | null): Promise<ResultsBody> {
+/** 별내 — 손님이 QR 로 받은 결과(24시간). 일반 포토부스(재능대 등, 2026-12-25)도 같은 표시로 — 파일 이름 앞 · 안내 글만 다르다 */
+export async function devicePickupResults(device: string, want: string | null, booth = false): Promise<ResultsBody> {
+  const prefix = booth ? device : 'funground'
   const marks = await listFolderTimes(`${MARK_DIR}/${device}`).catch(() => ({} as Record<string, number>))
   const now = Date.now()
   const live: { kind: MarkKind; token: string; at: number }[] = []
@@ -108,17 +109,19 @@ export async function devicePickupResults(device: string, want: string | null): 
     if (x.kind === 'photo') {
       const { data } = await sb.storage.from(RESULT_PHOTO_BUCKET).createSignedUrl(`${RESULT_PHOTO_DIR}/${x.token}.jpg`, 3600)
       if (!data?.signedUrl) return null
-      return { id: x.token, at: x.at, title: '사진', page: resultPhotoPagePath(x.token), files: [{ label: '사진', url: data.signedUrl, name: `funground-${stamp(x.at)}-${x.token.slice(-4)}.jpg` }] }
+      return { id: x.token, at: x.at, title: '사진', page: resultPhotoPagePath(x.token), files: [{ label: '사진', url: data.signedUrl, name: `${prefix}-${stamp(x.at)}-${x.token.slice(-4)}.jpg` }] }
     }
     const meta = parseShareMeta(await getShareMeta(sb, x.token).catch(() => null))
     if (!meta) return null
     return {
       id: x.token, at: x.at, title: shareKindMeta(meta.kind).tag, page: sharePagePath(x.token),
-      files: meta.files.map((f) => ({ label: f.label || f.name, url: shareFileUrl(x.token, f.name), name: `funground-${stamp(x.at)}-${x.token.slice(-4)}-${f.name}` })),
+      files: meta.files.map((f) => ({ label: f.label || f.name, url: shareFileUrl(x.token, f.name), name: `${prefix}-${stamp(x.at)}-${x.token.slice(-4)}-${f.name}` })),
     }
   }))
   return {
     days, day, items: items.filter((x): x is ResultItem => Boolean(x)),
-    note: '손님이 「QR로 받기」를 누른 결과만 24시간 보여요(인쇄만 한 결과는 저장되지 않아요). 2026-12-23 밤부터 쌓여요.',
+    note: booth
+      ? '손님이 QR 로 받은 결과예요(보관 기간이 지나면 사라져요). 상황판에 붙인 뒤(2026-12-25)부터 쌓여요.'
+      : '손님이 「QR로 받기」를 누른 결과만 24시간 보여요(인쇄만 한 결과는 저장되지 않아요). 2026-12-23 밤부터 쌓여요.',
   }
 }
