@@ -177,7 +177,7 @@ export const problemAckKey = (target: string, p: Pick<MonitorProblem, 'key' | 's
 export interface DeviceAct { at: number; src: string; kind: string; ok: boolean; detail: string; program?: string; ms?: number }
 
 export const ACT_KIND_LABEL: Record<string, string> = {
-  api: '서버 요청', shot: '촬영', print: '인화', start: '체험 시작', end: '체험 종료', step: '화면', remote: '원격 명령', state: '상태',
+  api: '서버 요청', shot: '촬영', print: '인화', paper: '인화지', start: '체험 시작', end: '체험 종료', step: '화면', remote: '원격 명령', state: '상태',
 }
 
 /** 기록할 만하지 않은 반복 요청(몇 초마다 묻는 것 · 기기 신호 · 관리 채널) */

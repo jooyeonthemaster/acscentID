@@ -162,7 +162,7 @@ export function JimffPanel({ live, label, note, onClose, onAdmin }: {
             {settings.printAt === 'desk'
               ? <div><dt>인화하는 곳</dt><dd>안내데스크<small>인화지도 데스크에 넣어요.</small></dd></div>
               : paperLive !== null
-                ? <div><dt>인화 가능</dt><dd data-bad={paperLive <= PAPER_LOW || undefined}>{paperLive}장<small>프린터가 알려 준 남은 장수예요.</small></dd></div>
+                ? <div><dt>인화 가능</dt><dd data-bad={paperLive <= PAPER_LOW || undefined}>{paperLive}장<small>4x6 사진으로 더 뽑을 수 있는 장수예요(6x8 롤 한 칸에 두 장).</small></dd></div>
                 : <div><dt>인화 남음</dt><dd data-bad={settings.paperLeft <= 20 || undefined}>{settings.paperLeft}<small>인화지를 넣으면 「인화」에서 남은 장수를 고쳐 주세요.</small></dd></div>}
           </dl>
           {deskFails > 0 && <p className="jrp-note">데스크 PC 로 보내지 못한 결과가 {deskFails}장 있어요. 「두 화면 · 데스크」에서 데스크 연결을 확인해 주세요.</p>}

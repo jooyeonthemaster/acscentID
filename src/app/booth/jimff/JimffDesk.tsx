@@ -442,7 +442,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
             </button>
             {paperInfo && (
               <span className="jd-paper-info" role="status">
-                {paperLeft !== null ? '프린터에 남은 인화 장수예요. 1분마다 다시 확인해요.' : <><b>장수를 확인하지 못했어요</b>{paper.why ?? '확인 중'}</>}
+                {paperLeft !== null ? '4x6 사진으로 더 뽑을 수 있는 장수예요. 6x8 롤 한 칸에 두 장씩 나와요. 1분마다 다시 확인해요.' : <><b>장수를 확인하지 못했어요</b>{paper.why ?? '확인 중'}</>}
               </span>
             )}
           </span>
