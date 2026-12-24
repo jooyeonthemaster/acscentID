@@ -80,7 +80,7 @@
 .tn-seasons u { display: block; height: 32px; text-decoration: none; }
 .tn-seasons b { grid-column: 1 / -1; padding: 8px 0 0; background: #fff; font-size: 15px; font-weight: 700; text-align: center; }
 
-/* ── 네 컷 촬영 ── */
+/* ── 촬영 ── */
 .tn-cam { position: relative; height: 100%; aspect-ratio: 3 / 4; flex: none; overflow: hidden; border-radius: 6px; background: #1c1c20; display: grid; place-items: center; }
 .tn-hold { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tn-guide { position: absolute; left: 25%; top: 14%; width: 50%; height: 50%; border: 2px dashed rgba(255, 255, 255, 0.75); border-radius: 50%; pointer-events: none; }
@@ -89,9 +89,7 @@
 .tn-cam-off p { margin: 0; }
 .tn-count { position: absolute; right: 18px; bottom: 6px; font: italic 900 150px/1 var(--pg-f-playfair), serif; color: #fff; text-shadow: 0 4px 26px rgba(0, 0, 0, 0.4); font-variant-numeric: lining-nums; animation: tn-tick 1s ease-out both; }
 @keyframes tn-tick { from { transform: scale(1.16); opacity: 0.2; } 25% { transform: none; opacity: 1; } }
-.tn-four { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 4px; background: #fff; }
-.tn-four span { position: relative; overflow: hidden; border-radius: 4px; }
-.tn-four img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tn-confirm { display: grid; gap: 12px; }
 .tn-poses { margin: 0; padding: 0; list-style: none; display: grid; }
 .tn-poses li { display: flex; align-items: center; gap: 10px; min-height: 46px; border-bottom: 1px solid var(--tn-line); font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--tn-sub); }
 .tn-poses li b { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--tn-line); font-size: 13px; font-weight: 700; }
@@ -105,7 +103,7 @@
 /* ── 진단 — 내 사진 뒤로 색 천이 번갈아 내려온다 ── */
 .tn-drape, .tn-portrait { position: relative; overflow: hidden; border-radius: 6px; aspect-ratio: 3 / 4; flex: none; background: var(--c); transition: background-color 0.35s ease; }
 .tn-drape { height: 100%; transition-delay: 0.3s; }
-.tn-portrait img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.2)); }
+.tn-portrait :is(img, canvas) { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
 .tn-portrait[data-plain] { border: 14px solid var(--c); transition: border-color 0.35s ease; }
 .tn-chips { margin-top: auto; display: flex; flex-wrap: wrap; gap: 12px; animation: tn-up 0.5s ease both; }
 .tn-chips span { flex: 1; display: grid; gap: 6px; font-size: 14px; font-weight: 700; }
@@ -113,12 +111,8 @@
 .tn-chips p { width: 100%; margin: 0; font-size: 13px; color: var(--tn-sub); }
 
 /* ── 결과 ── */
-.tn-pcol { flex: none; width: 312px; height: 100%; display: flex; flex-direction: column; gap: 10px; }
+.tn-pcol { flex: none; width: 328px; height: 100%; display: flex; flex-direction: column; gap: 10px; }
 .tn-portrait { width: 100%; }
-.tn-mains { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: none; }
-.tn-mains button { position: relative; height: 56px; padding: 0; overflow: hidden; border: 0; border-radius: 4px; background: #ddd; opacity: 0.62; cursor: pointer; }
-.tn-mains img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
-.tn-mains button[aria-checked='true'] { opacity: 1; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--tn-accent); }
 .tn-type { display: grid; gap: 4px; }
 .tn-type em { font: italic 900 27px/1.1 var(--pg-f-playfair), serif; color: var(--tn-accent); }
 .tn-type h2 { margin: 0; font-size: 34px; font-weight: 800; line-height: 1.15; letter-spacing: -0.04em; }
@@ -151,10 +145,11 @@
 .tn-designs b { align-self: end; font-size: 17px; font-weight: 800; }
 .tn-designs small { font-size: 13px; font-weight: 500; color: var(--tn-sub); }
 .tn-designs button[aria-checked='true'] { border-color: var(--tn-accent); box-shadow: 0 0 0 1px var(--tn-accent) inset; }
-.tn-field h3 { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--tn-sub); }
-.tn-field[data-off] { opacity: 0.35; }
-.tn-field + .tn-field { margin-top: auto; }
 .tn-print .tn-side { gap: 10px; }
+/* TONE! 인화 두 가지 — 미리보기를 크게(COLOR! 는 .tn-print-event 규칙 그대로) */
+.tn-print:not(.tn-print-event) .tn-designs { flex: 1; min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.tn-print:not(.tn-print-event) .tn-designs button { grid-template-columns: 122px 1fr; gap: 4px 16px; padding: 12px; }
+.tn-print:not(.tn-print-event) .tn-designs button span { width: 122px; height: 183px; align-self: center; }
 .tn-save .tn-side { gap: 10px; }
 .pg[data-tone] .tn-save .pg-card { border: 1px solid var(--tn-line); border-radius: 8px; background: #fff; }
 .pg[data-tone] .tn-save .pg-print { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; }
@@ -345,7 +340,6 @@
 
 /* 결과지 · 저장 — 미리보기는 검정 외곽선, 고르기 칸은 흰 스티커(고른 것은 노랑) */
 .pg[data-program='color'] .tn-sheet img { outline: 4px solid #000; box-shadow: 8px 8px 0 #000; }
-.pg[data-program='color'] .tn-field h3 { color: #000; font: 400 16px/1.2 var(--cb-fat); }
 .pg[data-program='color'] .tn-designs { gap: 12px; }
 .pg[data-program='color'] .tn-designs button { border: 3.5px solid #000; border-radius: 18px; box-shadow: 5px 5px 0 #000; color: #000; }
 .pg[data-program='color'] .tn-designs button span { border-radius: 4px; box-shadow: 0 0 0 2px #000; }

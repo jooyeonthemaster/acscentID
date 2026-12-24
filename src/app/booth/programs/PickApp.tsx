@@ -9,7 +9,8 @@ import { loadVision } from '@/app/kiosk/experience/kx-vision'
 import { useBoothAdminRequest } from '@/lib/booth/admin-bus'
 import { PICK_MODE, PICK_PROGRAMS } from '@/lib/booth/modes'
 import { findProgram, type ProgramId } from '@/lib/booth/programs/catalog'
-import { preloadGarmentModel } from '@/lib/kiosk/garment-recolor'
+import { preloadGarmentModel, setGarmentDownloadFast, warmGarmentEngine } from '@/lib/kiosk/garment-recolor'
+import { warmupWebcamCutout } from '@/lib/funground/cutout'
 import { printerTrouble } from '@/lib/photobooth/printer-check'
 import { useScreenBackgrounds } from '@/lib/screen-backgrounds/use-screen-backgrounds'
 import { noteAct } from '@/lib/ops-monitor/acts-client'
@@ -17,7 +18,8 @@ import { startBoothBeat } from '@/lib/ops-monitor/booth-beat'
 import { BOOTH_TARGET_OF_MODE, BOOTH_TEST_TARGET } from '@/lib/ops-monitor/shared'
 import { BoothWatermark } from '@/components/photobooth/BoothWatermark'
 import { BoothAdminDialog } from '../BoothAdminDialog'
-import { FONT_VARS } from './fonts'
+import { FONT_VARS, loadCanvasFonts } from './fonts'
+import { loadSheetFonts } from './sheet-kit'
 import { ProgramApp, useStageScale } from './ProgramApp'
 import { preloadVideoPlan, VIDEO_PLANS } from './video-stage'
 import './pick.css'
@@ -67,8 +69,20 @@ function PickScreen({ demo, onPick }: { demo: boolean; onPick: (id: ProgramId) =
     preloaded = true
     // 자동 촬영(얼굴) · TONE!(머리카락 · 피부) 모델 — 여기서 받아 두지 않으면 첫 손님이 카메라 앞에서 30MB 를 기다린다
     void loadVision('faces').catch(() => undefined)
+    setGarmentDownloadFast(true)
     preloadGarmentModel()
-    void (async () => { for (const id of PICK_PROGRAMS) { const plan = VIDEO_PLANS[id]; if (plan) await preloadVideoPlan(plan) } })()
+    void (async () => {
+      for (const id of PICK_PROGRAMS) { const plan = VIDEO_PLANS[id]; if (plan) await preloadVideoPlan(plan) }
+      // 인터넷이 끊겨도 TONE! · SKIN! 은 인화까지 간다 — 사람 오리기 모델과 인화물 글꼴도 받아 둔다(2026-12-25 연결을 끊고 시험)
+      await Promise.all([warmupWebcamCutout(), loadCanvasFonts(), loadSheetFonts()])
+    })()
+  }, [])
+  // TONE! 색 재는 엔진도 여기서 켜 둔다 — 첫 TONE! 손님이 찍은 뒤에야 받던 것이라, 그 전에 인터넷이 끊기면 「얼굴을 찾지 못했어요」로 끝났다
+  useEffect(() => {
+    const warm = () => { preloadGarmentModel(); warmGarmentEngine() }
+    warm()
+    const timer = window.setInterval(warm, 3_000)
+    return () => window.clearInterval(timer)
   }, [])
   const [trouble, setTrouble] = useState<string | null>(null)
   useEffect(() => {
@@ -115,7 +129,7 @@ const PICTURE: Partial<Record<ProgramId, string>> = {
 }
 /** 카드 한 줄 — 무엇을 하고 무엇을 받는지 */
 const LINE: Partial<Record<ProgramId, string>> = {
-  tone: '네 컷 찍고 나에게 어울리는 색을 찾아요',
+  tone: '사진 한 장으로 나에게 어울리는 색을 찾아요',
   skin: '얼굴 한 장으로 피부 결과지를 받아요',
   'idol-makeup': '아이돌 메이크업을 한 내 사진을 받아요',
 }

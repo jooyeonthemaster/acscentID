@@ -21,7 +21,7 @@ const made = new Map<string, number>()
 
 /**
  * COLOR!(에이프로 광교 행사 PJ-2612-21) AI 「베스트 컬러 화보」 — POST /api/photobooth/tone/portrait { ticket, typeId, photo(세로 3:4 JPEG) } → { image }
- * 찍은 첫 컷의 나를 그 유형의 옷 · 배경 · 조명으로 다시 찍은 사진(tone-event.ts tonePortraitPrompt). 결과지 아치 사진이 된다.
+ * 찍은 사진의 나를 그 유형의 옷 · 배경 · 조명으로 다시 찍은 사진(tone-event.ts tonePortraitPrompt). 결과지 아치 사진이 된다.
  * Seedream 5.0 Flash 먼저(2026-12-16 시험 17초 · $0.018 · 얼굴 그대로), 실패 · 시간 초과면 GPT Image 2.6(17초 · $0.03~0.05).
  * 키: 이 행사 전용 OPENROUTER_APRO_API_KEY(B2B_APRO_PROD_DONGJU)만 — 없으면 503, 화면은 찍은 사진으로 결과지를 만든다.
  * 데모 표는 데모 하루 상한을 한 번 쓴다. 손님 사진은 생성에만 쓰고 저장 · 기록하지 않는다.

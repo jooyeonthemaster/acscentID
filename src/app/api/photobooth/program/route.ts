@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import { FUNGROUND_PRIMARY, generateFungroundImage } from '@/lib/booth/image-models'
 import { eventKey } from '@/lib/booth/event-key'
 import { generateBoothImage, IdolError, spendIdolTicket } from '@/lib/booth/idol-generate'
+import { generateIdolEvent } from '@/lib/booth/programs/idol-event'
 import { DEMO_TICKET_OWNER, takeDemoGeneration } from '@/lib/booth/demo-server'
 import { deviceOfReferer } from '@/lib/demo-clean-server'
 import { FG_DEVICE_MAKES } from '@/lib/funground/demo'
@@ -38,6 +39,8 @@ const isJpegLike = (v: string) => /^data:image\/(jpeg|png|webp);base64,/.test(v)
  * (src/lib/booth/image-models.ts FUNGROUND_PRIMARY)에 있는 프로그램이면 Seedream 5.0 Flash → Gemini 2.5 Flash Image 로, 펀그라운드 키로 만들고
  * 나이 · 안경 규칙(fungroundRules — 타임캡슐은 나이 들기용)을 붙인다. 펀그라운드 전용 프로그램(QUEST! · MVP!, catalog 의 site)은 데모 표로만 만든다.
  * 그 밖의 요청은 예전 그대로다.
+ *
+ * 셋 중 고르기 행사(body.show=PICK_MODE)의 IDOL! 은 손님이 고른 나이(body.adult)와 얼굴의 가로 자리(body.faceX)도 같이 온다 — idol-event.ts
  */
 export async function POST(request: NextRequest) {
   try {
@@ -85,6 +88,9 @@ export async function POST(request: NextRequest) {
         ])
         return NextResponse.json({ image, ...(blend ? { blend: blend.image } : {}), ...(comment ? { comment } : {}) }, { headers: { 'Cache-Control': 'no-store' } })
       }
+    } else if (program.id === 'idol-makeup' && ownKey) {
+      // 셋 중 고르기 행사 IDOL! — 얼굴 보정 · 메이크업을 살린 행사 전용 지시문, 19세 미만은 배경 · 조명만(idol-event.ts)
+      image = await generateIdolEvent(program, choices, photos[0], { adult: body?.adult === true, faceX: body?.faceX }, ownKey)
     } else {
       // SBS 로봇 쇼(2026-12-12, body.show='robot') — 키가 따로 있으면 그 키로(로컬은 R&D 키). 없으면 부스 전용 키
       const showKey = ownKey ?? (body?.show === 'robot' ? process.env.OPENROUTER_ROBOT_SHOW_API_KEY : undefined)

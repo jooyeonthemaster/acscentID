@@ -6,7 +6,8 @@
 import { AlertTriangle, Camera, CameraOff, Check, Download, ImagePlus, Loader2, Printer, RefreshCw, RotateCcw, Smartphone, Sparkles, Timer, UserRound, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { defaultChoices, optionOf, type ProgramId } from '@/lib/booth/programs/catalog'
+import { defaultChoices, optionOf, type ProgramId, type ProgramOptionGroup } from '@/lib/booth/programs/catalog'
+import { PICK_MODE } from '@/lib/booth/modes'
 import { countFaces } from '@/lib/booth/face-detect'
 import { CANON_EDGE, useCamera } from './use-camera'
 import { toRequestJpeg, useAlbum, type FlowCtx } from './flow'
@@ -33,6 +34,7 @@ import { HAND_STATE_TEXT, HandTrack, PalmGuide, type HandState } from './hand-tr
 import { FACE_STATE_TEXT, FaceTrack, type FaceState } from './face-track'
 import { robotVoice } from './robot-voice'
 import { FgAutoHint, framePerson, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { loadVision } from '@/app/kiosk/experience/kx-vision'
 import { fgSay, useFgCountSound } from '@/components/funground/fg-sound'
 import { FgAutoPrintBar } from '@/components/funground/FgAutoPrint'
 import { FG_SHOT_COUNT_S, useFgAutoPrint, useFgHomeAfterPrint } from '@/lib/funground/device-settings'
@@ -48,6 +50,21 @@ const shotUrl = (shot: Shot) => (shot instanceof HTMLCanvasElement ? shot.toData
 
 /** IDOL! 영상판 손님 한 명이 만들 수 있는 수 — 서버의 IDOL_TICKET_USES(idol-generate.ts)와 같게 */
 const IDOL_MAKES = 2
+/** 셋 중 고르기 행사 IDOL! — 나이는 손님이 직접 고른다(고르기 전에는 만들기를 누를 수 없다). 19세 미만은 얼굴 · 옷을 그대로 두고 배경 · 조명만 바꾼다(서버 idol-event.ts) */
+const AGE_GROUP: ProgramOptionGroup = { id: 'age', label: '나이', look: 'chips', options: [{ id: 'adult', label: '만 19세 이상' }, { id: 'minor', label: '만 19세 미만' }] }
+const MINOR_ONLY: ProgramOptionGroup = { ...AGE_GROUP, options: AGE_GROUP.options.slice(1) }
+/** 가장 큰 얼굴의 가로 자리(0~1) — 서버가 19세 미만 사진을 2:3 으로 자를 때 얼굴이 가운데 오게(옆에 선 손님 · 휴대폰 가로 사진). 못 찾으면 사진 가운데 */
+async function faceAcross(shot: Shot): Promise<number | undefined> {
+  try {
+    const engine = await Promise.race([loadVision('faces'), new Promise<null>((resolve) => { window.setTimeout(() => resolve(null), 4000) })])
+    if (!engine) return undefined
+    const w = shot instanceof HTMLImageElement ? shot.naturalWidth : shot.width, h = shot instanceof HTMLImageElement ? shot.naturalHeight : shot.height, k = Math.min(1, 640 / Math.max(w, h))
+    const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k)
+    c.getContext('2d')!.drawImage(shot, 0, 0, c.width, c.height)
+    const main = engine.detect(c).faceLandmarks.sort((a, b) => (b[152].y - b[10].y) - (a[152].y - a[10].y))[0]
+    return main && (main[234].x + main[454].x) / 2
+  } catch { return undefined }
+}
 
 export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
   const { program } = ctx
@@ -86,6 +103,9 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
   /** IDOL! 영상판 — 표 하나로 두 번까지 만든다(idol-generate.ts IDOL_TICKET_USES). 다 쓴 뒤에 더 누르면 오류만 나와서 단추를 숨긴다(2026-12-24) */
   const makes = deviceMakes ?? (idolVideo ? IDOL_MAKES : null)
   const canMakeMore = makes === null || made < makes
+  const askAge = program.id === 'idol-makeup' && ctx.show === PICK_MODE
+  /** 19세 미만으로 만든 사진은 그 답을 지킨다 — 결과를 본 뒤 「콘셉트 바꾸기」에서 나이만 바꿔 누르지 않게. 새로 찍으면 다시 묻는다 */
+  const [minorShot, setMinorShot] = useState(false)
   /** 에디토리얼 결과 화면의 「인쇄하기」로 저장 화면에 왔는가 — 오자마자 인쇄(펀그라운드 브라우저는 인쇄 미리보기 창) */
   const [printNow, setPrintNow] = useState(false)
 
@@ -100,6 +120,8 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
   const setShot = (i: number, shot: Shot | null) => {
     setShots((list) => list.map((s, j) => (j === i ? shot : s)))
     setShotUrls((list) => list.map((s, j) => (j === i ? (shot ? shotUrl(shot) : null) : s)))
+    // 나이는 그 사진의 답이다 — 다시 찍을 때 다른 사람(부모 · 아이)이 설 수 있어 비우고 다시 묻는다
+    if (askAge) { setMinorShot(false); setChoices((c) => Object.fromEntries(Object.entries(c).filter(([g]) => g !== 'age'))) }
   }
 
   const labels = useMemo(
@@ -139,11 +161,12 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
           visual={<ShotsVisual urls={shotUrls} program={program.id} />}
         >
           <PanelHead title={program.options.title} sub={program.options.sub} />
-          <OptionGroups groups={program.options.groups} choices={choices} onChange={(g, o) => setChoices((c) => ({ ...c, [g]: o }))} />
+          <OptionGroups groups={askAge ? [...program.options.groups, minorShot ? MINOR_ONLY : AGE_GROUP] : program.options.groups} choices={choices} onChange={(g, o) => setChoices((c) => ({ ...c, [g]: o }))} />
+          {askAge && <p className="id-age">{minorShot ? '이 사진은 배경과 조명만 바꿔요. 나이를 바꾸려면 다시 찍어 주세요.' : '만 19세 미만은 얼굴과 옷을 그대로 두고 배경과 조명만 바꿔요.'}</p>}
           <Creative text={program.creative} />
           <div className="pg-actions">
             <button type="button" className="pg-btn pg-btn--line" onClick={() => setStep('capture')}><RotateCcw size={20} />다시 촬영</button>
-            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('generating')}>{program.options.cta}<span aria-hidden="true">→</span></button>
+            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" disabled={askAge && !choices.age} onClick={() => setStep('generating')}>{askAge && !choices.age ? '나이를 골라 주세요' : <>{program.options.cta}<span aria-hidden="true">→</span></>}</button>
           </div>
         </Split>
       )}
@@ -152,7 +175,7 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
           ctx={ctx} shots={shots as Shot[]} shotUrls={shotUrls as string[]} choices={choices} labels={labels}
           onDone={(r) => { setResult(r); setDesign(0); setStep('result'); ctx.onResult() }}
           onStyle={() => setStep('options')}
-          fge={fge} onStart={() => setMade((n) => n + 1)} onFail={() => setFails((n) => n + 1)}
+          fge={fge} onStart={() => { setMade((n) => n + 1); if (choices.age === 'minor') setMinorShot(true) }} onFail={() => setFails((n) => n + 1)}
           canRetry={idolVideo ? canMakeMore : !fge || (deviceMakes === null ? fails <= FG_RETRY_MAX : canMakeMore)}
           onBack={idolVideo && result ? () => setStep('result') : undefined}
         />
@@ -474,7 +497,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
             // 새해 이야기(관상 · 사주 · 손금) — 그림은 만들지 않고 글만 AI 가 쓴다. 사주는 사진을 AI 에 보내지 않는다(카드에만)
             <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 새해 이야기 만들기에 동의한 것으로 봐요. {program.reading?.birth ? '사진은 새해 카드에만 들어가고 AI에 보내지 않아요.' : '찍은 사진은 이야기를 쓰는 데만 쓰고 저장하지 않아요.'} 결과 카드는 QR로 받을 때만 7일 보관해요.</span></p>
           ) : idolAuto ? (
-            <p className="pg-consent pg-consent--note"><span><b>정면을 보고 찍히거나 촬영하기를 누르면</b> 사진 촬영과 AI 메이크업 사진 생성에 동의한 것으로 봐요. 찍은 사진은 생성에만 쓰고, 저장을 누른 결과만 {photoKeepLabel()} 보관해요.</span></p>
+            <p className="pg-consent pg-consent--note"><span><b>정면을 보고 찍히거나 촬영하기를 누르면</b> 사진 촬영과 AI 메이크업 사진 생성에 동의한 것으로 봐요. {ctx.show === PICK_MODE ? '사진은 OpenRouter(미국) · Google(미국) · ByteDance(중국)로 보내 만들기에만 쓰고,' : '찍은 사진은 생성에만 쓰고,'} 저장을 누른 결과만 {photoKeepLabel()} 보관해요.</span></p>
           ) : fge ? (
             <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 사진 생성에 동의한 것으로 봐요. 찍은 사진은 생성에만 쓰고, 저장을 누른 결과만 {photoKeepLabel()} 보관해요.</span></p>
           ) : (
@@ -635,6 +658,7 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge,
         const sticker = dreamCard ? fgStickerWithin(photos[0], 'ai', 90_000) : Promise.resolve(null)
         // 여럿 프로그램은 얼굴 수도 보낸다 — DRAW! 캐리커처는 혼자면 세로, 여럿이면 가로 그림(촬영 때 센 결과가 남아 있어 바로 나온다, 못 세면 -1)
         const people = program.capture.group ? await (isFungroundSite() ? countFacesSoon(shots[0]) : countFaces(shots[0])) : undefined
+        const faceX = choices.age ? await faceAcross(shots[0]) : undefined
         setStage(1)
         const ticket = await ctx.getTicket()
         if (countLater && !abort.signal.aborted) startRef.current?.()
@@ -643,7 +667,7 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge,
           method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: late.signal,
           // 펀그라운드 데모(주소 site=funground)면 표시를 같이 보낸다 — 서버가 펀그라운드 모델 표(Seedream 먼저)로 만든다(src/lib/booth/image-models.ts)
           // MOVE IN!(2026-12-09) — 찍은 원본도 보낸다: 서버가 합성을 AI 로 「그 자리에서 찍은 사진」처럼 다시 찍는다(blend)
-          body: JSON.stringify({ ticket, program: program.id, choices, photos, people, show: ctx.show, ...(program.id === 'housing-movein' ? { webcam: toRequestJpeg(shots[0], 1280) } : {}), ...(isFungroundSite() ? { site: FUNGROUND_SITE } : {}) }),
+          body: JSON.stringify({ ticket, program: program.id, choices, photos, people, show: ctx.show, ...(choices.age ? { adult: choices.age === 'adult', faceX } : {}), ...(program.id === 'housing-movein' ? { webcam: toRequestJpeg(shots[0], 1280) } : {}), ...(isFungroundSite() ? { site: FUNGROUND_SITE } : {}) }),
         })
         const data = await res.json().catch(() => ({}))
         if (!res.ok || typeof data.image !== 'string') throw new Error(data.error || `AI 사진을 만들지 못했어요 (${res.status}).`)

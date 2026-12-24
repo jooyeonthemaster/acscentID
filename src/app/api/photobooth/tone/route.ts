@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { eventKey } from '@/lib/booth/event-key'
 import { IdolError, spendIdolTicket } from '@/lib/booth/idol-generate'
-import { storyFrom } from '@/lib/booth/programs/tone'
+import { TONE_CHILD_RULE, storyFrom } from '@/lib/booth/programs/tone'
 import { TONE_EVENT_ID } from '@/lib/booth/programs/tone-event'
 import { basisLine, contrastNote, judgeToneAs, judgeToneMixed, readRecent, readReference } from '@/lib/booth/programs/tone-judge'
 import { PICK_MODE } from '@/lib/booth/modes'
@@ -22,7 +22,7 @@ let minuteStart = 0, minuteCount = 0, dayStart = 0, dayCount = 0
 
 /**
  * 포토부스 TONE! 퍼스널 컬러 — 풀이 글. POST /api/photobooth/tone { ticket, photo, focused, measure? } → { typeId, story } · 얼굴이 없으면 422
- * 유형은 기기가 네 컷에서 잰 색(measure)으로 정하고 AI 는 글만 쓴다. 머리카락을 못 재는 등 유형까지 못 정한 사진만 AI 가 고른다.
+ * 유형은 기기가 사진에서 잰 색(measure)으로 정하고 AI 는 글만 쓴다. 머리카락을 못 재는 등 유형까지 못 정한 사진만 AI 가 고른다.
  * photo 는 기기가 옷 · 배경을 회색으로 지운 얼굴 사진(focused) — 못 만들었을 때만 찍은 사진. 이 요청에만 쓰고 저장 · 기록하지 않는다.
  * 실패하면 오류로 답하고, 화면이 미리 쓴 문장(tone.ts)으로 잇는다.
  * 키: COLOR!(program 'color' — 에이프로 광교 행사 PJ-2612-21)는 그 행사 전용 OPENROUTER_APRO_API_KEY(B2B_APRO_PROD_DONGJU)만 — 없으면 503(다른 키를 빌리지 않는다).
@@ -55,7 +55,7 @@ ${(event || near) && measured ? `\n# 판정 근거 (summary 는 이것과 어긋
 # 길이와 말투 (위 안내보다 먼저)
 - 모든 문장은 "~해요", "~이에요", "~해 보세요"로 끝냅니다. "~합니다", "~입니다", "~습니다"로 끝나는 문장은 하나도 쓰지 않습니다. 이름이나 "손님"이라고 부르지 않습니다.
 - summary 는 이 사람에게 어떤 색이 왜 어울리는지, 어떤 색을 피하면 좋은지를 쉬운 말로. "느낌을 줘요" 같은 뻔한 마무리는 쓰지 않습니다.
-- title 18자 이내, summary 두세 문장 120자 이내, styling 네 칸은 각각 한 문장 60자 이내.`
+- title 18자 이내, summary 두세 문장 120자 이내, styling 네 칸은 각각 한 문장 60자 이내.${near ? `\n${TONE_CHILD_RULE}` : ''}`
     const started = Date.now()
     const result = await generateParsed({ requestId, prompt, image: photo, temperature: 0, lang: 'ko', model: MODEL, parse: (t) => parseColorResponse(t, measured), deadlineMs: 18_000, minAttemptMs: 4_000, attempts: 2, apiKey })
     console.log(`[${requestId}] ${body?.program === TONE_EVENT_ID ? 'COLOR! · ' : ''}${result ? result.colorDiagnosis.typeId : '얼굴 없음'} · 측정 ${measured ? measured.typeId ?? measured.undertone : '없음'} · ${Date.now() - started}ms`)

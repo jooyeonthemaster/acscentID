@@ -1,8 +1,7 @@
-// TONE! 퍼스널 컬러(포토부스 영상판, 2026-12-14) — 유형 이름 · 색 이름 · 미리 쓴 풀이, 네 컷 측정값 모으기. 화면 · 서버가 같이 읽는다(브라우저에서 돌아가는 순수 함수만).
-// 유형은 기기가 네 컷에서 잰 피부 · 머리카락 색으로 정하고(color-rules.ts — 사이트 공통 규칙), AI 는 그 유형의 풀이 글만 쓴다(/api/photobooth/tone).
+// TONE! 퍼스널 컬러(포토부스 영상판, 2026-12-14) — 유형 이름 · 색 이름 · 미리 쓴 풀이. 화면 · 서버가 같이 읽는다(브라우저에서 돌아가는 순수 함수만).
+// 유형은 기기가 사진에서 잰 피부 · 머리카락 색으로 정하고(color-rules.ts — 사이트 공통 규칙), AI 는 그 유형의 풀이 글만 쓴다(/api/photobooth/tone).
 // AI 가 늦거나 실패하면 이 파일의 문장을 쓴다. 색 견본 · 색 이름은 늘 고정(color-types.ts 팔레트와 같은 차례).
 
-import type { ColorMeasure } from '@/lib/kiosk/garment-core'
 import type { ColorAnalysisResult, PersonalColorTypeId, SeasonType } from '@/types/analysis'
 
 export interface ToneStory {
@@ -23,7 +22,7 @@ export interface ToneType extends ToneStory {
   /** personalColorType(id).best · avoid 와 같은 차례 */
   bestNames: string[]
   avoidNames: string[]
-  /** 네 컷 배경으로 쓰는 색 — best 안의 번호 넷. 사람이 돋보이고 서로 다른 느낌인 것 */
+  /** 사진 배경으로 좋은 색 — best 안의 번호 넷. 사람이 돋보이고 서로 다른 느낌인 것. 첫째가 대표 색(결과 화면 첫 배경 · 인화 글자색) */
   four: [number, number, number, number]
 }
 
@@ -96,18 +95,6 @@ export const TONE_TYPES: Record<PersonalColorTypeId, ToneType> = {
 
 export const SEASON_KO: Record<SeasonType, string> = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' }
 
-const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
-const r1 = (v: number) => Math.round(v * 10) / 10
-
-/** 네 컷에서 잰 값 → 하나로(채널마다 가운데 값) — 한 컷이 표정 · 그늘로 튀어도 유형이 흔들리지 않게. 잰 컷이 없으면 null */
-export function mergeMeasures(list: (ColorMeasure | null | undefined)[]): ColorMeasure | null {
-  const ok = list.filter((m): m is ColorMeasure => Boolean(m))
-  if (!ok.length) return null
-  const lab = (v: { L: number; a: number; b: number }[]) => ({ L: r1(median(v.map((x) => x.L))), a: r1(median(v.map((x) => x.a))), b: r1(median(v.map((x) => x.b))) })
-  const hairs = ok.flatMap((m) => (m.hair ? [m.hair] : []))
-  return { skin: lab(ok.map((m) => m.skin)), hair: hairs.length ? lab(hairs) : null, skinShare: median(ok.map((m) => m.skinShare)), hairShare: median(ok.map((m) => m.hairShare)) }
-}
-
 /** CIELAB(D65) → #rrggbb — 진단 화면이 실제로 잰 피부 · 머리카락 색을 칩으로 보여 준다 */
 export function labToHex({ L, a, b }: { L: number; a: number; b: number }): string {
   const fy = (L + 16) / 116, fx = fy + a / 500, fz = fy - b / 200
@@ -119,6 +106,9 @@ export function labToHex({ L, a, b }: { L: number; a: number; b: number }): stri
 
 /** 너무 길거나 말투가 다르면(합니다체 — 화면은 모두 해요체) null */
 const clip = (v: string, max: number) => { const t = v.replace(/\s+/g, ' ').trim(); return t.length <= max && !/니다/.test(t) ? t : null }
+
+/** 고르기 행사의 풀이 글 — 어린이에게 화장 · 염색을 권하지 않는다(2026-12-25 7살 사진에 「버건디나 체리 컬러로 선명하게 발라봐요」) */
+export const TONE_CHILD_RULE = '- 사진 속 사람이 초등학생이거나 더 어려 보이면 makeup 에는 화장 대신 립밤 색을, hair 에는 염색 대신 머리핀 · 리본 · 모자 색을 권합니다. 그때는 어느 칸에도 화장품 · 염색 · 펌을 쓰지 않습니다.'
 
 /** AI 결과 → 화면 · 인화에 쓰는 글. 칸마다 너무 길거나 비면 미리 쓴 문장(칸을 넘치는 글을 자르지 않는다) */
 export function storyFrom(result: ColorAnalysisResult): ToneStory {

@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
 import {
   SKIN_CONCERNS, SKIN_CONCERN_MAX, SKIN_FEELS, SKIN_METRICS, SKIN_STEPS, fallbackReport, scoreWord,
-  type SkinConcern, type SkinFeel, type SkinReport,
+  type SkinConcern, type SkinFeel, type SkinMetricId, type SkinReport,
 } from '@/lib/booth/programs/skin'
 import { loadCanvasFonts } from './fonts'
 import { toRequestJpeg, type FlowCtx } from './flow'
@@ -20,6 +20,8 @@ import { PhoneSheet } from './PhotoFlow'
 import { friendlyError, photoKeepLabel, savePhoto } from './save'
 import { PrintCard, QrCard, useDonePress, usePrint, usePrintFailed, useSavedLink } from './SavePanel'
 import { makeStripQr } from './strip-print'
+import { loadSheetFonts } from './sheet-kit'
+import { mapSkin, SKIN_MAP_ORDER, type SkinMap } from './skin-map'
 import { renderSkin } from './skin-print'
 import { crop34 } from './tone-print'
 import { CANON_EDGE, useCamera } from './use-camera'
@@ -36,7 +38,12 @@ const ARRIVE_WAIT_MS = 14_000
 /** AI 를 기다리는 한도 — 넘으면 답으로 만든 결과로 */
 const ANALYZE_WAIT_MS = 26_000
 const PRINT_QR_WAIT_MS = 15_000
+/** 결과지 글꼴을 이만큼까지만 기다린다 */
+const FONT_WAIT_MS = 6_000
 const STAGES = ['윤기와 수분감을 보고 있어요', '모공과 피부결을 보고 있어요', '톤과 붉은기를 보고 있어요', '나에게 맞는 순서를 고르고 있어요']
+/** 어느 단계에서 그 항목의 자리에 점을 찍나 — STAGES 의 글과 같다 */
+const SPOT_STAGE: Record<SkinMetricId, number> = { oil: 0, moisture: 0, texture: 1, tone: 2, calm: 2 }
+const labelOf = (id: SkinMetricId) => SKIN_METRICS.find((m) => m.id === id)!.label
 
 function Say({ children }: { children: ReactNode }) {
   return <p className="sk-say" aria-live="polite"><span>이슬 · 스킨케어 연구원</span><b>{children}</b></p>
@@ -56,7 +63,7 @@ function Panel({ say, mark, children, actions, className = '', wide = false }: {
 }
 
 export function SkinStart({ program, onStart }: { program: ProgramDef; onStart: () => void }) {
-  useEffect(() => { void loadCanvasFonts() }, [])
+  useEffect(() => { void loadCanvasFonts(); void loadSheetFonts() }, [])
   return (
     <Panel
       className="sk-start" mark="AI SKIN CARE · 사진 한 장" say={'어서 오세요, 스킨 랩입니다.\n오늘 피부 컨디션을 같이 볼까요?'}
@@ -82,8 +89,21 @@ export function SkinFlow({ ctx, place }: { ctx: FlowCtx; /** 영상이 도착해
   useEffect(() => { showStep(step === 'ask' || step === 'shoot' ? 1 : step === 'save' ? 3 : 2) }, [step, showStep])
   useEffect(() => { setDirty(step !== 'ask' || feel !== null) }, [step, feel, setDirty])
   useEffect(() => { reportStep?.(step, null) }, [reportStep, step])
-  useEffect(() => { void loadCanvasFonts() }, [])
-  const sheet = useMemo(() => (photo && report ? renderSkin(photo, report).toDataURL('image/jpeg', 0.92) : null), [photo, report])
+  const [map, setMap] = useState<SkinMap | null>(null)
+  const [fonts, setFonts] = useState(false)
+  useEffect(() => {
+    let alive = true
+    void Promise.race([Promise.all([loadCanvasFonts(), loadSheetFonts()]), new Promise((r) => window.setTimeout(r, FONT_WAIT_MS))]).then(() => { if (alive) setFonts(true) })
+    return () => { alive = false }
+  }, [])
+  // 얼굴 자리는 분석하는 동안 찾아 둔다 — 분석 화면의 점과 결과지의 선이 같은 자리를 쓴다
+  useEffect(() => {
+    if (!photo) return
+    let alive = true
+    void mapSkin(photo).then((m) => { if (alive) setMap(m) })
+    return () => { alive = false }
+  }, [photo])
+  const sheet = useMemo(() => (photo && report && fonts ? renderSkin(photo, report, map).toDataURL('image/jpeg', 0.92) : null), [photo, report, map, fonts])
 
   return (
     <>
@@ -91,11 +111,11 @@ export function SkinFlow({ ctx, place }: { ctx: FlowCtx; /** 영상이 도착해
         <AskStep feel={feel} concerns={concerns} onFeel={setFeel} onConcerns={setConcerns} onNext={() => { setWarn(null); setStep('shoot') }} />
       )}
       {step === 'shoot' && (
-        <ShootStep ctx={ctx} warn={warn} onBack={() => setStep('ask')} onShot={(pic) => { setPhoto(pic); setReport(null); setStep('analyze') }} />
+        <ShootStep ctx={ctx} warn={warn} onBack={() => setStep('ask')} onShot={(pic) => { setPhoto(pic); setMap(null); setReport(null); setStep('analyze') }} />
       )}
       {step === 'analyze' && photo && feel && (
         <AnalyzeStep
-          ctx={ctx} photo={photo} feel={feel} concerns={concerns} here={place === 'scan'}
+          ctx={ctx} photo={photo} map={map} feel={feel} concerns={concerns} here={place === 'scan'}
           onDone={(r) => { setReport(r); onResult(); setStep('result') }}
           onNoFace={() => { setWarn('얼굴이 잘 보이지 않았어요. 거울 조명을 정면으로 보고 다시 찍어 볼까요?'); setStep('shoot') }}
         />
@@ -107,7 +127,7 @@ export function SkinFlow({ ctx, place }: { ctx: FlowCtx; /** 영상이 도착해
           onPrint={() => { setPrint(true); setStep('save') }} onQr={() => { setPrint(false); setStep('save') }}
         />
       )}
-      {step === 'save' && photo && report && sheet && <SaveStep ctx={ctx} photo={photo} report={report} sheet={sheet} printNow={print} />}
+      {step === 'save' && photo && report && sheet && <SaveStep ctx={ctx} photo={photo} report={report} map={map} sheet={sheet} printNow={print} />}
     </>
   )
 }
@@ -216,7 +236,7 @@ function ShootStep({ ctx, warn, onBack, onShot }: { ctx: FlowCtx; warn: string |
         {flash && <div className="pg-flash" aria-hidden="true" />}
       </div>
       {(warn || error || check) && <p className="sk-warn" role="alert">{error ?? (check === 'many' ? '두 사람 이상이 찍혔어요. 한 명씩 찍어야 피부를 정확히 볼 수 있어요.' : check === 'noface' ? '얼굴이 잘 보이지 않았어요. 거울 조명을 정면으로 보고 다시 찍어 볼까요?' : warn)}</p>}
-      <p className="sk-consent"><b>정면을 보고 찍히거나 촬영 버튼을 누르면 동의한 것으로 봐요.</b> 사진은 이번 분석에만 쓰고 저장하지 않아요(만 14세 미만은 보호자 확인). 결과지만 휴대폰 저장용으로 {photoKeepLabel()} 보관해요.</p>
+      <p className="sk-consent"><b>정면을 보고 찍히거나 촬영 버튼을 누르면 동의한 것으로 봐요.</b> 사진은 피부 분석에만 쓰려고 OpenRouter(미국) · Google(미국)로 보내고, 저희는 따로 저장하지 않아요. 결과지만 휴대폰 저장용으로 {photoKeepLabel()} 보관해요. 만 14세 미만은 보호자와 함께해 주세요.</p>
       <button type="button" className="sk-phone" onClick={() => setPhone(true)} disabled={left !== null}><ImagePlus size={16} />휴대폰 사진으로 하기</button>
       {phoneSheet}
     </Panel>
@@ -225,8 +245,8 @@ function ShootStep({ ctx, warn, onBack, onShot }: { ctx: FlowCtx; warn: string |
 
 // ───────────────────────── 분석(분석 책상) ─────────────────────────
 
-function AnalyzeStep({ ctx, photo, feel, concerns, here, onDone, onNoFace }: {
-  ctx: FlowCtx; photo: HTMLCanvasElement; feel: SkinFeel; concerns: SkinConcern[]; here: boolean; onDone: (r: SkinReport) => void; onNoFace: () => void
+function AnalyzeStep({ ctx, photo, map, feel, concerns, here, onDone, onNoFace }: {
+  ctx: FlowCtx; photo: HTMLCanvasElement; map: SkinMap | null; feel: SkinFeel; concerns: SkinConcern[]; here: boolean; onDone: (r: SkinReport) => void; onNoFace: () => void
 }) {
   /** 분석 책상에 도착한 때 — 결과는 그 뒤 MIN_ANALYZE_MS 가 지나야 낸다(걸어가는 8초 동안 끝나 분석 화면을 못 보는 일이 없게) */
   const hereAt = useRef<number | null>(null)
@@ -279,7 +299,14 @@ function AnalyzeStep({ ctx, photo, feel, concerns, here, onDone, onNoFace }: {
   return (
     <Panel className="sk-analyze" mark="03 · 분석" say={'잠깐만요, 사진을 꼼꼼히 볼게요.\n보통 10초쯤 걸려요.'}>
       <div className="sk-scan">
-        <img src={shot} alt="방금 찍은 얼굴 사진" />
+        {/* 사진(3:4)을 정사각 창에 — 얼굴이 가운데 오게 올린다. 점은 사진과 같이 움직인다 */}
+        <div style={{ top: `${Math.max(-100 / 3, Math.min(0, 50 - ((map?.face.y ?? 0.42) * 400) / 3))}%` }}>
+          <img src={shot} alt="방금 찍은 얼굴 사진" />
+          {map && SKIN_MAP_ORDER.filter((id) => SPOT_STAGE[id] <= stage).map((id) => {
+            const side = id === 'calm' || id === 'moisture' ? 'left' : 'right', at = map[side][id]
+            return <span key={id} data-side={side} style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}><b>{labelOf(id)}</b></span>
+          })}
+        </div>
         <i aria-hidden="true" />
       </div>
       <ol className="sk-stages">
@@ -293,6 +320,8 @@ function AnalyzeStep({ ctx, photo, feel, concerns, here, onDone, onNoFace }: {
 
 function ResultStep({ report, sheet, onRetake, onPrint, onQr }: { report: SkinReport; sheet: string; onRetake: () => void; onPrint: () => void; onQr: () => void }) {
   const low = SKIN_METRICS.slice().sort((a, b) => report.metrics[a.id].score - report.metrics[b.id].score)[0]
+  /** 「먼저」 표시 — 가장 낮은 항목도 좋은 편이면 붙이지 않는다(결과지와 같게, skin-print.ts) */
+  const weak = report.metrics[low.id].score < 68 ? low.id : null
   return (
     <>
       <figure className="sk-sheet-float"><img src={sheet} alt="나의 스킨케어 결과지" /></figure>
@@ -305,23 +334,22 @@ function ResultStep({ report, sheet, onRetake, onPrint, onQr }: { report: SkinRe
         </>}
       >
         <div className="sk-head">
-          <div className="sk-score" style={{ ['--v' as string]: report.score }}><b>{report.score}</b><span>SKIN SCORE</span></div>
-          <div><p className="sk-type">{report.skinType}</p><p className="sk-summary">{report.summary}</p></div>
+          <div><p className="sk-type">{report.skinType}</p><p className="sk-one">{report.headline}</p></div>
+          <p className="sk-score"><b>{report.score}</b><span>/ 100</span></p>
         </div>
+        <p className="sk-summary">{report.summary}</p>
+        {/* 결과지와 같은 차례(이마 → 턱) */}
         <ul className="sk-bars">
-          {SKIN_METRICS.map((m) => {
-            const v = report.metrics[m.id].score
-            return <li key={m.id}><span>{m.label}</span><i style={{ ['--v' as string]: `${v}%` }} /><b>{v}</b><em>{report.metrics[m.id].note || scoreWord(v)}</em></li>
+          {SKIN_MAP_ORDER.map((id) => {
+            const { score, note } = report.metrics[id]
+            return <li key={id} data-low={id === weak || undefined} style={{ ['--v' as string]: `${score}%` }}><span>{labelOf(id)}</span><em>{note || scoreWord(score)}</em>{id === weak && !(note || scoreWord(score)).startsWith('먼저') && <small>먼저</small>}<b>{score}</b></li>
           })}
         </ul>
-        <div className="sk-routine">
+        <dl className="sk-routine">
           {(['am', 'pm'] as const).map((when) => (
-            <div key={when}>
-              <p>{when === 'am' ? '아침 루틴' : '저녁 루틴'}</p>
-              <ol>{report[when].map((s) => <li key={s.id}>{SKIN_STEPS[s.id]}</li>)}</ol>
-            </div>
+            <div key={when}><dt>{when === 'am' ? '아침' : '저녁'}</dt><dd>{report[when].map((s) => <span key={s.id}>{SKIN_STEPS[s.id]}</span>)}</dd></div>
           ))}
-        </div>
+        </dl>
         <p className="sk-tip"><b>오늘부터</b>{report.tip}</p>
       </Panel>
     </>
@@ -330,7 +358,7 @@ function ResultStep({ report, sheet, onRetake, onPrint, onQr }: { report: SkinRe
 
 // ───────────────────────── 받기(인화 · QR) ─────────────────────────
 
-function SaveStep({ ctx, photo, report, sheet, printNow }: { ctx: FlowCtx; photo: HTMLCanvasElement; report: SkinReport; sheet: string; printNow: boolean }) {
+function SaveStep({ ctx, photo, report, map, sheet, printNow }: { ctx: FlowCtx; photo: HTMLCanvasElement; report: SkinReport; map: SkinMap | null; sheet: string; printNow: boolean }) {
   const { markShot, setDirty } = ctx
   const make = useCallback(async () => savePhoto(await ctx.getTicket(), sheet), [ctx, sheet])
   const saved = useSavedLink(make, true)
@@ -343,12 +371,12 @@ function SaveStep({ ctx, photo, report, sheet, printNow }: { ctx: FlowCtx; photo
     const decide = (url: string) => { decided.current = true; void Promise.resolve().then(() => setPrinted(url)) }
     if (failed) { decide(sheet); return }
     if (link) {
-      try { decide(renderSkin(photo, report, makeStripQr(link.url)).toDataURL('image/jpeg', 0.93)) } catch (error) { console.error('[skin] 결과지 QR 넣기 실패:', error); decide(sheet) }
+      try { decide(renderSkin(photo, report, map, makeStripQr(link.url)).toDataURL('image/jpeg', 0.93)) } catch (error) { console.error('[skin] 결과지 QR 넣기 실패:', error); decide(sheet) }
       return
     }
     const timer = window.setTimeout(() => { decided.current = true; setPrinted(sheet) }, PRINT_QR_WAIT_MS)
     return () => window.clearTimeout(timer)
-  }, [link, failed, sheet, photo, report])
+  }, [link, failed, sheet, photo, report, map])
   const printer = usePrint(printed, () => markShot({ printed: true }), { check: true })
   const printFailed = usePrintFailed(printer.state)
   const sent = useRef(false)

@@ -16,7 +16,7 @@ export const PROGRAM_IDS = [
   'later',
   // CHEESE! 스튜디오(2026-11-25) — 일반 포토부스를 영상판으로: 포토그래퍼 「온유」의 현대 사진 스튜디오에서 네 컷을 찍고 프레임 8종 중 하나로 4×6 세로 2×2 인화(AI 없음, CheeseFlow.tsx)
   'cheese',
-  // TONE! 퍼스널 컬러(2026-12-14) — 컬러 디렉터 「유채」의 색 미술관: 네 컷 → 기기가 피부 · 머리카락 색을 재서 8유형 진단 → 손님의 계절에서 결과 → 4×6 세 가지(ToneFlow.tsx, 늘 영상판)
+  // TONE! 퍼스널 컬러(2026-12-14) — 컬러 디렉터 「유채」의 색 미술관: 한 장(2026-12-24 부터) → 기기가 피부 · 머리카락 색을 재서 8유형 진단 → 손님의 계절에서 결과 → 4×6 두 가지(ToneFlow.tsx, 늘 영상판)
   'tone',
   // COLOR!(2026-12-16) — 「스무살까지 0.01, 가능성은 무한대 · 1999」(경기도) AI 퍼스널 컬러 진단: TONE! 흐름 그대로, 인화는 행사 결과지 세로 · 가로(tone-event.ts · tone-card-print.ts)
   'color',
@@ -42,7 +42,7 @@ export type ProgramId = (typeof PROGRAM_IDS)[number]
  * strip: 한 컷 → 지금 + AI 세 장 = 2×6 사진 네 컷(4×6 한 장에 사진 둘, 프린터 2인치 자르기) — ANSAN 타임캡슐
  * reading: 한 컷(+ 생년월일) → AI 가 새해 이야기 글 → 찍은 사진 + 글을 기기 안에서 4×6 으로 합성(그림 생성 없음) — 연말 시상식 관상 · 사주 · 손금
  * studio: 네 컷 연속 촬영 → 프레임 고르기 → 4×6 세로 한 장에 2×2(AI 없음, 기기 안 합성) — CHEESE! 스튜디오
- * tone: 네 컷 연속 촬영 → 퍼스널 컬러 8유형 진단(색은 기기가 재고 AI 는 풀이 글만) → 베스트 컬러 배경 4×6 세 가지 중 하나 — TONE!
+ * tone: 한 장 촬영 → 퍼스널 컬러 8유형 진단(색은 기기가 재고 AI 는 풀이 글만) → 베스트 컬러 배경 4×6 두 가지 중 하나 — TONE!
  * skin: 질문 둘(세안 뒤 느낌 · 고민) → 얼굴 한 컷 → AI 가 사진 · 답으로 피부 다섯 항목 점수 · 아침 / 저녁 루틴 → 4×6 결과지 · QR(기기 안 합성) — SKIN!
  * policy: 문항 4개 → 한 컷 → 「미래의 내 집」 합성 사진 + 규칙이 고른 주거복지 정책 처방전(AI 는 글 두 줄) → 4×6 · QR(정책별 공식 안내) — 주거복지대전 HOME FIT!
  * family: 1~4명 한 컷 → 10년 뒤 우리 집 가족사진 한 장(나이 들기 엔진 /api/photobooth/timecapsule years [10]) → 4×6 · QR — 주거복지대전 미래가족 상상
@@ -665,19 +665,19 @@ export const PROGRAMS: ProgramDef[] = [
     intro: '/assets/booth-programs/cheese-video/lounge.webp', script: 'Say cheese!', designs: ['화이트', '블랙'],
     card: { tag: 'CHEESE!', desc: '포토그래퍼 온유의 스튜디오에서 네 컷을 찍고 프레임 8종 중 하나를 골라 4×6 세로 2×2 사진으로 뽑아요.', color: '#111111', badges: ['영상판', '네 컷', '프레임 8종', '4×6 인화'] },
   },
-  // TONE! 퍼스널 컬러 — 늘 영상판(컬러 디렉터 유채: 네 계절 문이 있는 홀 → 색 비단 세트 네 컷 → 비단 방 진단 → 손님의 계절에서 결과 · 인화).
+  // TONE! 퍼스널 컬러 — 늘 영상판(컬러 디렉터 유채: 네 계절 문이 있는 홀 → 색 비단 세트에서 한 장 → 비단 방 진단 → 손님의 계절에서 결과 · 인화).
   // 유형은 기기가 잰 색으로(garment-recolor.ts · color-rules.ts), AI 는 풀이 글만(/api/photobooth/tone). 화면 ToneFlow.tsx · tone.css, 인화 tone-print.ts, 영상 public/assets/booth-programs/tone-video
   {
     id: 'tone', kind: 'tone', name: '퍼스널 컬러 스튜디오', wordmark: 'TONE!',
-    headline: '나를 가장 빛내는\n색을 찾아요', lead: '네 컷을 찍으면 어울리는 색을 찾아 드리고, 그 색을 배경으로 4×6 사진을 만들어요',
-    steps: ['네 컷 촬영', '컬러 진단', '인화'], startCta: '내 컬러 찾기',
+    headline: '나를 가장 빛내는\n색을 찾아요', lead: '사진 한 장을 찍으면 어울리는 색을 찾아 드리고, 그 색을 배경으로 4×6 사진을 만들어요',
+    steps: ['촬영', '컬러 진단', '인화'], startCta: '내 컬러 찾기',
     capture: { title: '정면을 보고\n편하게 서 주세요', hint: '안경과 모자는 벗고, 머리는 귀 뒤로 넘겨 주세요. 혼자 찍을 때 가장 정확해요', people: 1, shots: 1 },
     options: { title: '', sub: '', cta: '', groups: [] },
     generating: { title: '', sub: '', stages: ['', '', ''] },
     result: { title: '나의 컬러를\n찾았어요', sub: '색을 눌러 배경을 바꿔 보세요' },
     save: { title: '사진을 가져가세요', sub: '아래 출구로 사진이 나와요 · 휴대폰에도 저장할 수 있어요' },
-    intro: '/assets/booth-programs/tone-video/hall.webp', script: 'Find your tone!', designs: ['컬러 네 컷', '진단 카드'],
-    card: { tag: 'TONE!', desc: '컬러 디렉터 유채의 색 미술관에서 네 컷을 찍으면 퍼스널 컬러 8유형을 진단하고, 나의 베스트 컬러를 배경으로 4×6 사진을 뽑아요.', color: '#d9582f', badges: ['영상판', '퍼스널 컬러 8유형', '네 컷', '4×6 인화'] },
+    intro: '/assets/booth-programs/tone-video/hall.webp', script: 'Find your tone!', designs: ['진단 카드', '컬러 포스터'],
+    card: { tag: 'TONE!', desc: '컬러 디렉터 유채의 색 미술관에서 한 장을 찍으면 퍼스널 컬러 8유형을 진단하고, 나의 베스트 컬러를 배경으로 4×6 사진을 뽑아요.', color: '#d9582f', badges: ['영상판', '퍼스널 컬러 8유형', '4×6 인화'] },
   },
   // COLOR! — 「스무살까지 0.01, 가능성은 무한대 · 1999」 AI 퍼스널 컬러 진단(경기도, 2026-12). TONE! 을 바탕으로 한 행사 프로그램. 화면 · 영상 · 진단은 TONE! 그대로(ToneFlow.tsx 가 id 로 갈래),
   // 인화는 결과지(측정 눈금 · 어울리는 색 · 피할 색 · 스타일 가이드 · 코디 · 행사명 그림 · 경기도 로고 · QR) 세로 · 가로 둘 중 하나. 행사 정보는 tone-event.ts TONE_EVENT

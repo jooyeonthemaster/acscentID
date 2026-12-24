@@ -1,4 +1,4 @@
-// TONE! 퍼스널 컬러 — 유형표 · 측정값 모으기 · 운영 모드 등록(npm run test:tone)
+// TONE! 퍼스널 컬러 — 유형표 · 운영 모드 등록(npm run test:tone)
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { diagnoseFromMeasure } from '@/lib/kiosk/color-rules'
@@ -7,9 +7,9 @@ import type { ColorMeasure } from '@/lib/kiosk/garment-core'
 import type { ColorAnalysisResult } from '@/types/analysis'
 import { BOOTH_MODE_IDS, BOOTH_VIDEO_MODE_IDS, findBoothMode } from '../../modes'
 import { findProgram } from '../catalog'
-import { labToHex, mergeMeasures, storyFrom, TONE_TYPES } from '../tone'
+import { labToHex, storyFrom, TONE_TYPES } from '../tone'
 
-test('여덟 유형 모두 팔레트와 이름 수 · 계절이 맞고 네 컷 배경이 서로 다르다', () => {
+test('여덟 유형 모두 팔레트와 이름 수 · 계절이 맞고 사진 배경색이 서로 다르다', () => {
   assert.equal(PERSONAL_COLOR_TYPES.length, 8)
   for (const p of PERSONAL_COLOR_TYPES) {
     const t = TONE_TYPES[p.id]
@@ -22,12 +22,6 @@ test('여덟 유형 모두 팔레트와 이름 수 · 계절이 맞고 네 컷 �
 })
 
 const m = (L: number, a: number, b: number, hairL: number | null = 25): ColorMeasure => ({ skin: { L, a, b }, hair: hairL === null ? null : { L: hairL, a: 3, b: 4 }, skinShare: 0.1, hairShare: 0.1 })
-test('네 컷 가운데 값 — 튄 한 컷이 유형을 바꾸지 않고, 못 잰 컷은 뺀다', () => {
-  assert.equal(mergeMeasures([null, undefined]), null)
-  const merged = mergeMeasures([m(66, 14, 18), m(67, 14, 19), m(30, 40, 2), m(66, 15, 18, null)])!
-  assert.ok(merged.skin.L >= 65 && merged.skin.L <= 67); assert.ok(merged.hair)
-  assert.equal(diagnoseFromMeasure(merged)?.typeId, diagnoseFromMeasure(m(66, 14, 18))?.typeId)
-})
 test('CIELAB → 색 값', () => {
   assert.equal(labToHex({ L: 100, a: 0, b: 0 }), '#ffffff'); assert.equal(labToHex({ L: 0, a: 0, b: 0 }), '#000000')
   const [r, , b] = [1, 3, 5].map((i) => parseInt(labToHex({ L: 68, a: 14, b: 18 }).slice(i, i + 2), 16)); assert.ok(r > b)

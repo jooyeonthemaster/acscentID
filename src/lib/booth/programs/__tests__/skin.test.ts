@@ -2,7 +2,7 @@
 import { eventKey } from '@/lib/booth/event-key'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fallbackReport, inStepOrder, ruleRoutine, ruleScores, scoreWord, SKIN_CONCERNS, SKIN_METRICS, type SkinFeel } from '../skin'
+import { fallbackReport, inStepOrder, ruleRoutine, ruleScores, ruleTip, scoreWord, SKIN_CONCERNS, SKIN_HEADLINE, SKIN_METRICS, SKIN_TYPE, titleItem, type SkinConcern, type SkinFeel } from '../skin'
 import { parseSkinResponse } from '../skin-analysis'
 import { frameHead, headFit, visibleBox } from '../face-fit'
 import { findProgram, PROGRAM_IDS } from '../catalog'
@@ -53,6 +53,29 @@ test('실패 대비 결과 — 막대 옆 말이 결과지와 같은 기준', ()
   }
 })
 
+test('결과지 제목 — 한 항목으로 쏠리지 않고, 손님이 신경 쓰인다고 한 항목은 제목이 되지 않는다', () => {
+  const pairs: SkinConcern[][] = [[], ...SKIN_CONCERNS.map((c) => [c.id]), ...SKIN_CONCERNS.flatMap((a, i) => SKIN_CONCERNS.slice(i + 1).map((b) => [a.id, b.id]))]
+  const worry = { dry: 'moisture', oil: 'oil', pore: 'texture', red: 'calm', dull: 'tone', line: '' } as const
+  const count = new Map<string | null, number>()
+  for (const feel of FEELS) for (const concerns of pairs) {
+    const item = titleItem(fallbackReport(feel, concerns))
+    count.set(item, (count.get(item) ?? 0) + 1)
+    for (const c of concerns) assert.notEqual(item, worry[c], `${feel} ${concerns}`)
+    if (feel === 'tight') assert.notEqual(item, 'moisture')
+    if (feel === 'oily') assert.notEqual(item, 'oil')
+  }
+  assert.ok(Math.max(...count.values()) <= FEELS.length * pairs.length * 0.4, JSON.stringify([...count]))
+  const low = fallbackReport('calm', [])
+  for (const m of SKIN_METRICS) low.metrics[m.id].score = 60
+  assert.equal(titleItem({ ...low, score: 60 }), null)
+  // 피부 타입과 반대되는 이름은 건너뛰고 다음 항목으로 — 촉촉(Dewy) · 건성, 편안(Calm) · 민감, 균형(Balanced) · 지성
+  const of = (skinType: string, first: (typeof SKIN_METRICS)[number]['id']) => titleItem({ score: 70, skinType, metrics: { ...low.metrics, tone: { score: 74, note: '' }, [first]: { score: 90, note: '' } } })
+  assert.equal(of('중성', 'moisture'), 'moisture')
+  assert.equal(of('민감성 건성', 'moisture'), 'tone')
+  assert.equal(of('민감성 건성', 'calm'), 'tone')
+  assert.equal(of('유분 많은 지성', 'oil'), 'tone')
+})
+
 test('루틴 차례 — 답으로 만든 루틴은 이미 바르는 차례', () => {
   for (const feel of FEELS) for (const a of SKIN_CONCERNS) for (const b of SKIN_CONCERNS) {
     const r = ruleRoutine(feel, [a.id, b.id])
@@ -70,6 +93,32 @@ test('AI 응답 — 뒤섞어 답해도 바르는 차례로(글은 제 단계를
   assert.deepEqual(r.am.map((s) => s.id), ['cleanse', 'toner', 'essence', 'moisturize', 'sunscreen'])
   assert.equal(r.am[2].tip, 'essence 바르기')
   assert.deepEqual(r.pm.map((s) => s.id), ['cleanse', 'soothe', 'eye', 'moisturize'])
+})
+
+test('AI 응답 — 결과지 말은 한 줄에 다 들어가는 것만, 길면 가운데서 자르지 않고 미리 쓴 말로', () => {
+  const answer = (long: boolean) => JSON.stringify({
+    headline: long ? '이마와 코는 반짝이고 볼은 섬세한 보습이 필요한 상태' : '볼은 목마르고 T존은 반짝', skinType: long ? '수분이 많이 부족한 민감 복합성' : '수분 부족 복합성',
+    summary: '전체 톤이 맑고 고르게 보여요. ' + (long ? '볼과 입가가 건조해 보여서 자극이 적은 수분 케어를 여러 번 얇게 겹쳐 발라 주면 훨씬 편안해질 거예요. 저녁에는 진정 케어까지 챙기고, 아침에는 자외선 차단을 꼼꼼히 발라 주면 맑은 톤이 오래 이어질 거예요.' : ''),
+    line: long ? '전체 톤이 맑고 고르게 보이니 볼과 입가에 수분을 여러 번 얇게 겹쳐 발라 보세요.' : '톤이 맑으니 볼에 수분만 더해 보세요.',
+    metrics: { moisture: { score: 40, note: long ? '볼과 입가가 많이 건조해 보여요' : '볼이 건조해요' }, tone: { score: 90, note: '맑아요' } },
+    tip: long ? '세안하고 물기가 남아 있을 때 토너와 에센스를 두 번 얇게 겹쳐 발라 보세요.' : '세안 뒤 바로 보습해요.',
+  })
+  const kept = parseSkinResponse(answer(false), 'both', [])!
+  assert.deepEqual([kept.headline, kept.skinType, kept.line, kept.tip, kept.metrics.moisture.note], ['볼은 목마르고 T존은 반짝', '수분 부족 복합성', '톤이 맑으니 볼에 수분만 더해 보세요.', '세안 뒤 바로 보습해요.', '볼이 건조해요'])
+  const r = parseSkinResponse(answer(true), 'both', [])!
+  assert.deepEqual([r.headline, r.skinType, r.line, r.tip, r.metrics.moisture.note], [SKIN_HEADLINE.both, SKIN_TYPE.both, '톤이 고르니 수분부터 챙겨 보세요.', ruleTip('both', []), ''])
+  assert.ok(r.summary.length <= 140 && r.summary.endsWith('.'))
+  // AI 가 line 을 빠뜨려도 · AI 없이 답으로만 만들어도 한 줄이 있다
+  assert.equal(parseSkinResponse(JSON.stringify({ headline: '맑은 피부', summary: '고르게 보여요.' }), 'tight', ['dry'])!.line, '붉은기가 적으니 수분부터 챙겨 보세요.')
+  for (const feel of FEELS) for (const c of SKIN_CONCERNS) assert.match(fallbackReport(feel, [c.id]).line, /^답을 보니 .{2,8}부터 챙기면 좋아요\.$/)
+  assert.equal(fallbackReport('calm', []).line, '답을 보니 지금처럼 순하게 챙기면 좋아요.')
+})
+
+test('AI 응답 — 어린이에게는 답과 상관없이 순한 단계만', () => {
+  const answer = (calm: number) => JSON.stringify({ child: true, headline: '맑은 피부', summary: '고르게 보여요.', metrics: { calm: { score: calm } }, am: ['cleanse', 'toner', 'eye', 'sunscreen'].map((id) => ({ id })), pm: ['cleanse', 'exfoliate', 'eye', 'mask'].map((id) => ({ id })) })
+  const steps = (r: ReturnType<typeof parseSkinResponse>) => [r!.am, r!.pm].map((s) => s.map((x) => x.id))
+  assert.deepEqual(steps(parseSkinResponse(answer(85), 'both', ['pore', 'line'])), [['cleanse', 'moisturize', 'sunscreen'], ['cleanse', 'moisturize', 'lip']])
+  assert.deepEqual(steps(parseSkinResponse(answer(40), 'tight', ['red'])), [['cleanse', 'moisturize', 'sunscreen'], ['cleanse', 'soothe', 'moisturize']])
 })
 
 test('AI 응답 — 얼굴이 없으면 null', () => {
@@ -92,6 +141,24 @@ test('AI 응답 — 점수는 답 규칙과 반씩 섞고, 잘못된 루틴은 �
   assert.deepEqual(r.pm.map((s) => s.id), ['cleanse', 'toner', 'moisturize'])
   assert.equal(r.pm[1].tip, '닦지 말고 두드려요')
   assert.equal(r.photo, true)
+})
+
+test('AI 응답 — 각질 케어는 저녁에만, 붉은기가 있으면 진정 케어로', () => {
+  const ids = (list: string[]) => list.map((id) => ({ id, tip: '부드럽게 해요' }))
+  const answer = (calm: number, pm = ['cleanse', 'toner', 'exfoliate', 'moisturize']) => JSON.stringify({
+    headline: '결을 다듬을 피부', summary: '전체적으로 고르게 보여요.', metrics: { calm: { score: calm } },
+    am: ids(['cleanse', 'exfoliate', 'toner', 'moisturize', 'sunscreen']), pm: ids(pm),
+  })
+  const steps = (r: ReturnType<typeof parseSkinResponse>) => ({ am: r!.am.map((s) => s.id), pm: r!.pm.map((s) => s.id) })
+  assert.deepEqual(steps(parseSkinResponse(answer(84), 'calm', ['pore'])), { am: ['cleanse', 'toner', 'moisturize', 'sunscreen'], pm: ['cleanse', 'toner', 'exfoliate', 'moisturize'] })
+  // 고민으로 골랐거나, 고르지 않았어도 사진에서 붉으면
+  for (const r of [parseSkinResponse(answer(84), 'calm', ['red']), parseSkinResponse(answer(40), 'oily', ['pore'])]) {
+    assert.deepEqual(steps(r).pm, ['cleanse', 'toner', 'soothe', 'moisturize'])
+    assert.doesNotMatch(r!.pm[2].tip, /부드럽게 해요/)
+  }
+  // 진정 케어가 이미 있으면 한 번만 · 저녁 루틴이 깨져 규칙 루틴으로 갈 때도 마찬가지
+  assert.deepEqual(steps(parseSkinResponse(answer(84, ['cleanse', 'exfoliate', 'soothe', 'moisturize']), 'calm', ['red'])).pm, ['cleanse', 'soothe', 'moisturize'])
+  assert.ok(!steps(parseSkinResponse(answer(40, ['toner']), 'oily', ['pore'])).pm.includes('exfoliate'))
 })
 
 test('AI 응답 — 아침 여섯 단계면 자외선 차단을 남기고 다섯으로', () => {

@@ -36,7 +36,7 @@ export const SKIN_METRICS: { id: SkinMetricId; label: string; en: string }[] = [
 
 export const SKIN_STEPS: Record<SkinStepId, string> = {
   cleanse: '세안', toner: '토너', essence: '에센스 · 세럼', moisturize: '보습 크림', sunscreen: '자외선 차단',
-  soothe: '진정 케어', exfoliate: '각질 케어', mask: '시트 마스크', eye: '아이 케어', lip: '립 밤',
+  soothe: '진정 케어', exfoliate: '각질 케어', mask: '시트 마스크', eye: '아이 케어', lip: '립밤',
 }
 export const SKIN_STEP_IDS = Object.keys(SKIN_STEPS) as SkinStepId[]
 /** 바르는 차례 — 화면 · 결과지가 1, 2, 3 번호로 보여 주므로 AI 가 고른 단계도 이 차례로 세운다(ruleRoutine 과 같은 차례) */
@@ -51,6 +51,8 @@ export interface SkinReport {
   skinType: string
   /** 사진에서 본 것과 답을 엮은 두 문장 */
   summary: string
+  /** 결과지에 한 줄로 들어가는 풀이 */
+  line: string
   /** 전체 컨디션 0~100 */
   score: number
   metrics: Record<SkinMetricId, { score: number; note: string }>
@@ -108,26 +110,54 @@ export function ruleRoutine(feel: SkinFeel, concerns: SkinConcern[]): { am: Skin
   return { am, pm: pm.slice(0, 5) }
 }
 
-const TYPE: Record<SkinFeel, string> = { tight: '수분 부족 건성', oily: '유분 많은 지성', both: '수분 부족 복합성', calm: '밸런스 좋은 중성' }
-const HEADLINE: Record<SkinFeel, string> = { tight: '물 한 잔이 필요한 피부', oily: '반짝임을 다스릴 피부', both: '볼은 목마르고 T존은 반짝', calm: '지금 그대로 지키면 되는 피부' }
+const GOOD: Record<SkinMetricId, string> = { moisture: '속이 촉촉하니', oil: '윤기가 알맞으니', texture: '결이 매끈하니', tone: '톤이 고르니', calm: '붉은기가 적으니' }
+const CARE: Record<SkinMetricId, string> = { moisture: '수분부터', oil: '유분 밸런스부터', texture: '피부결부터', tone: '맑은 톤부터', calm: '진정 케어부터' }
+/** 결과지 한 줄 풀이 — AI 글이 없거나 한 줄보다 길 때. seen: 사진까지 본 결과 */
+export function skinLine(metrics: SkinReport['metrics'], seen: boolean): string {
+  const by = SKIN_METRICS.slice().sort((a, b) => metrics[a.id].score - metrics[b.id].score), low = by[0].id, best = by[by.length - 1].id
+  return seen ? `${metrics[best].score >= 68 ? GOOD[best] : '오늘은'} ${CARE[low]} 챙겨 보세요.` : `답을 보니 ${CARE[low]} 챙기면 좋아요.`
+}
+
+export const SKIN_TYPE: Record<SkinFeel, string> = { tight: '수분 부족 건성', oily: '유분 많은 지성', both: '수분 부족 복합성', calm: '밸런스 좋은 중성' }
+export const SKIN_HEADLINE: Record<SkinFeel, string> = { tight: '물 한 잔이 필요한 피부', oily: '반짝임을 다스릴 피부', both: '볼은 목마르고 T존은 반짝', calm: '지금 그대로 지키면 되는 피부' }
+
+/** 오늘부터 해 볼 한 가지 — AI 글이 없거나 한 줄보다 길 때 */
+export const ruleTip = (feel: SkinFeel, concerns: SkinConcern[]) =>
+  feel === 'tight' || concerns.includes('dry') ? '세안 뒤 3분 안에 보습까지 마쳐 보세요.' : feel === 'oily' ? '번들거려도 보습은 꼭, 가볍게 얇게 발라요.' : '자외선 차단만 꾸준히 해도 피부가 달라져요.'
 
 /** AI 없이 답으로만 만드는 결과 — AI 가 늦거나 실패해도 손님이 결과를 받는다 */
 export function fallbackReport(feel: SkinFeel, concerns: SkinConcern[]): SkinReport {
   const s = ruleScores(feel, concerns)
   const r = ruleRoutine(feel, concerns)
   const low = SKIN_METRICS.slice().sort((a, b) => s[a.id] - s[b.id])[0]
+  const metrics = Object.fromEntries(SKIN_METRICS.map((m) => [m.id, { score: s[m.id], note: scoreWord(s[m.id]) }])) as SkinReport['metrics']
   return {
-    headline: HEADLINE[feel],
-    skinType: TYPE[feel],
+    headline: SKIN_HEADLINE[feel],
+    skinType: SKIN_TYPE[feel],
+    // 편안하고 고민도 없다는 손님 — 머리말(「지금 그대로 지키면 되는 피부」)과 어긋나지 않게
+    line: feel === 'calm' && !concerns.length ? '답을 보니 지금처럼 순하게 챙기면 좋아요.' : skinLine(metrics, false),
     summary: `세안 뒤 느낌과 고민을 보면 ${low.label}${hasBatchim(low.label) ? '을' : '를'} 먼저 챙기면 좋아요. 아래 순서대로 가볍게 시작해 보세요.`,
     score: Math.round(Object.values(s).reduce((a, b) => a + b, 0) / 5),
-    metrics: Object.fromEntries(SKIN_METRICS.map((m) => [m.id, { score: s[m.id], note: scoreWord(s[m.id]) }])) as SkinReport['metrics'],
+    metrics,
     am: r.am.map((id) => ({ id, tip: TIPS[id] })),
     pm: r.pm.map((id) => ({ id, tip: TIPS[id] })),
-    tip: feel === 'tight' || concerns.includes('dry') ? '세안 뒤 3분 안에 보습까지 마쳐 보세요.' : feel === 'oily' ? '번들거려도 보습은 꼭, 가볍게 얇게 발라요.' : '자외선 차단만 꾸준히 해도 피부가 달라져요.',
+    tip: ruleTip(feel, concerns),
     photo: false,
   }
 }
 
 /** 점수 → 한 단어(결과지 · 화면 막대 옆 · 답으로만 만든 결과) — 기준은 여기 하나만 둔다(2026-12-23 같은 70점이 화면은 「조금 신경 써요」, 결과지는 「좋아요」였다) */
 export const scoreWord = (n: number) => (n >= 80 ? '아주 좋아요' : n >= 68 ? '좋아요' : n >= 56 ? '조금 신경 써요' : '먼저 챙겨요')
+
+/** 항목마다 흔히 나오는 점수 — 답 기준(ruleScores)과 AI 점수를 반씩 섞었을 때의 가운데쯤 */
+const USUAL: Record<SkinMetricId, number> = { moisture: 69, oil: 70, texture: 71, tone: 73, calm: 76 }
+/**
+ * 결과지의 영문 제목 · 색을 정하는 항목. 점수가 가장 높은 것으로 고르면 기준이 높은 「진정」이 절반을 차지한다(답 88가지 중 42가지, 2026-12-25) — 흔한 점수보다 얼마나 좋은가로 고른다.
+ * 「좋아요」이고 자기 평균보다 낮지 않은 항목만(볼이 당긴다는 손님에게 Dewy Skin 이 나가지 않게). 하나도 없으면 null
+ * 피부 타입과 반대되는 이름도 쓰지 않는다 — 결과지에서 가장 큰 두 글이라 「Dewy Skin · 민감성 건성」처럼 나란히 보인다
+ */
+const CLASH: Partial<Record<SkinMetricId, RegExp>> = { moisture: /건성|건조|수분 ?부족|수부지/, oil: /지성|유분|번들/, calm: /민감|예민|붉/ }
+export function titleItem({ score, metrics, skinType }: Pick<SkinReport, 'score' | 'metrics' | 'skinType'>): SkinMetricId | null {
+  const above = (id: SkinMetricId) => metrics[id].score - USUAL[id]
+  return SKIN_METRICS.map((m) => m.id).filter((id) => metrics[id].score >= 68 && metrics[id].score >= score && !CLASH[id]?.test(skinType)).sort((a, b) => above(b) - above(a))[0] ?? null
+}
