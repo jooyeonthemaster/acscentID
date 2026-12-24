@@ -45,16 +45,16 @@ export function usable(m: ColorMeasure | null | undefined): m is ColorMeasure {
  */
 export const FAST_REFERENCE = { prior: 1, min: 3 }
 
-/** 이 부스에서 찍은 사람들로 「보통」을 옮긴다 — 사람이 적을 때는 논문 쪽에, 많아질수록 부스 쪽에 */
-export function boothReference(seen: ColorMeasure[], opt: { prior: number; min: number } = { prior: PRIOR_WEIGHT, min: MIN_SEEN }): ToneReference {
+/** 이 부스에서 찍은 사람들로 「보통」을 옮긴다 — 사람이 적을 때는 논문(base) 쪽에, 많아질수록 부스 쪽에 */
+export function boothReference(seen: ColorMeasure[], opt: { prior: number; min: number } = { prior: PRIOR_WEIGHT, min: MIN_SEEN }, base: ToneReference = PAPER_REFERENCE): ToneReference {
   const ok = seen.filter(usable)
-  if (ok.length < opt.min) return PAPER_REFERENCE
-  const blend = (base: number, v: number[]) => (v.length ? (base * opt.prior + median(v) * v.length) / (opt.prior + v.length) : base)
+  if (ok.length < opt.min) return base
+  const blend = (from: number, v: number[]) => (v.length ? (from * opt.prior + median(v) * v.length) / (opt.prior + v.length) : from)
   return {
-    hue: blend(PAPER_REFERENCE.hue, ok.map(skinHue)),
-    skinL: blend(PAPER_REFERENCE.skinL, ok.map((m) => m.skin.L)),
-    hairL: blend(PAPER_REFERENCE.hairL, ok.flatMap((m) => (m.hair ? [m.hair.L] : []))),
-    chroma: blend(PAPER_REFERENCE.chroma, ok.map(chromaOf)),
+    hue: blend(base.hue, ok.map(skinHue)),
+    skinL: blend(base.skinL, ok.map((m) => m.skin.L)),
+    hairL: blend(base.hairL, ok.flatMap((m) => (m.hair ? [m.hair.L] : []))),
+    chroma: blend(base.chroma, ok.map(chromaOf)),
   }
 }
 
@@ -213,4 +213,68 @@ export function rememberType(id: PersonalColorTypeId, now = Date.now()): void {
     const list = (JSON.parse(window.localStorage.getItem(TYPES_KEY) ?? '[]') as { at: number; id: PersonalColorTypeId }[]).filter((x) => now - x.at < SEEN_MS)
     window.localStorage.setItem(TYPES_KEY, JSON.stringify([...list, { at: now, id }].slice(-MIX_WINDOW * 2)))
   } catch { /* 저장소를 못 쓰면 섞지 않고 잰 대로 */ }
+}
+
+// ───────────────────────── 가까운 유형 안에서 나누기(TONE! — 셋 중 고르기 행사) ─────────────────────────
+// 2026-12-24 사용자 「정확도도 중요한데, 너무 편향된 결과도 매우 나쁨. 심하게 벗어나지 않는 수준에서 좀 분산」
+//  - TONE! 은 예전 규칙(color-rules.ts)이라 손님 대부분이 딥 · 뮤트였다 → 이 행사에서는 위 judgeTone + 이 부스 기준으로 잰다
+//  - 처음 NEAR_AFTER 명은 부스 조명을 아직 몰라 한쪽으로 몰린다 → 수원 COLOR! 섞기 그대로(상위 4유형)
+//  - 그 뒤로는 잰 값과 거의 같은 거리인 유형끼리만 나눈다 — 뚜렷하게 밝은 사람이 딥으로, 뚜렷한 웜이 쿨로 가지 않는다
+//  - 같은 사람이 10분 안에 다시 찍으면 같은 유형. 계산 · 숫자는 docs/color-diagnosis-basis.md
+
+const NEAR_AFTER = 6
+/** 유형을 정한 축과 이만큼(표준편차)까지 차이 나는 축은 「거의 같은 거리」 */
+const NEAR_GAP = 0.8
+/** 반대쪽으로 이만큼까지는 보통으로 본다 */
+const NEAR_FLOOR = -0.2
+/** 웜 · 쿨 가운데에서 이만큼 안일 때만 반대쪽 유형도 고를 수 있다 */
+const NEAR_HUE = 0.3
+
+/** 가까운 유형 안에서만 나눈 판정 — recent 는 바로 앞 손님들의 결과(오래된 것부터), seen 은 오늘 이 부스에서 잰 사람 수 */
+export function judgeToneNear(m: ColorMeasure | null | undefined, ref: ToneReference, recent: readonly PersonalColorTypeId[], seen: number): MeasuredDiagnosis | null {
+  if (seen < NEAR_AFTER) return judgeToneMixed(m, ref, recent)
+  const d = judgeTone(m, ref)
+  if (!d || !usable(m)) return d
+  const ax = toneAxes(m, ref), best = Math.max(Math.abs(ax.value), Math.abs(ax.clarity))
+  const near = rankTypes(ax).filter((id) => {
+    const t = PERSONAL_COLOR_TYPES.find((x) => x.id === id)!, [axis, sign] = TONE_SIGN[t.tone], side = ax[axis] * sign
+    return side >= best - NEAR_GAP && side >= NEAR_FLOOR && (t.undertone === d.undertone || Math.abs(ax.zHue) <= NEAR_HUE)
+  })
+  const last = recent.slice(-MIX_WINDOW), used = (id: PersonalColorTypeId) => last.filter((x) => x === id).length
+  const pick = near.find((id) => used(id) < MIX_CAP) ?? near.reduce((a, b) => (used(b) < used(a) ? b : a), d.typeId!)
+  return pick === d.typeId ? d : steer(d, pick)
+}
+
+/** 이 부스에서 잰 손님 한 명 — 사진 · 이름 없이 색 숫자와 낸 유형만 이 기기에 */
+export interface ToneGuest { at: number; m: ColorMeasure; id: PersonalColorTypeId }
+
+const GUESTS_KEY = 'booth:tone:guests'
+/** 행사 사흘 동안 둔다 — 이튿날 첫 손님은 논문 값 대신 어제 이 부스의 가운데 값에서 시작한다 */
+const GUESTS_MS = 4 * 24 * 3_600_000
+const GUESTS_MAX = 200
+
+/** 손님 한 명의 판정과 그때 쓴 기준. 오늘(12시간 안) 손님이 셋이 되면 오늘 값이 기준을 이끈다 */
+export function judgeToneGuest(m: ColorMeasure | null | undefined, guests: readonly ToneGuest[], now = Date.now()): { measured: MeasuredDiagnosis | null; reference: ToneReference; again: boolean } {
+  const today = guests.filter((g) => now - g.at < SEEN_MS), before = guests.filter((g) => now - g.at >= SEEN_MS)
+  const base = boothReference(before.map((g) => g.m), { prior: 0, min: MIN_SEEN })
+  const reference = boothReference(today.map((g) => g.m), FAST_REFERENCE, base)
+  const same = usable(m) ? [...today].reverse().find((g) => now - g.at < AGAIN_MS && samePerson(g.m, m)) : undefined
+  return { measured: same ? judgeToneAs(m, reference, same.id) : judgeToneNear(m, reference, today.map((g) => g.id), today.length), reference, again: Boolean(same) }
+}
+
+/** 정해진 유형으로 읽은 판정 — 같은 사람이 다시 찍었을 때 · 서버가 기기의 결정대로 글을 쓸 때. 모르는 유형이면 잰 그대로 */
+export function judgeToneAs(m: ColorMeasure | null | undefined, ref: ToneReference, typeId: unknown): MeasuredDiagnosis | null {
+  const d = judgeTone(m, ref), t = PERSONAL_COLOR_TYPES.find((x) => x.id === typeId)
+  return !d || !t || t.id === d.typeId ? d : steer(d, t.id)
+}
+
+export function toneGuests(now = Date.now()): ToneGuest[] {
+  try {
+    const list = JSON.parse(window.localStorage.getItem(GUESTS_KEY) ?? '[]') as ToneGuest[]
+    return list.filter((g) => now - g.at < GUESTS_MS && usable(g.m) && PERSONAL_COLOR_TYPES.some((t) => t.id === g.id))
+  } catch { return [] }
+}
+
+export function rememberToneGuest(guests: readonly ToneGuest[], m: ColorMeasure, id: PersonalColorTypeId, now = Date.now()): void {
+  try { window.localStorage.setItem(GUESTS_KEY, JSON.stringify([...guests, { at: now, m, id }].slice(-GUESTS_MAX))) } catch { /* 저장소를 못 쓰면 논문 기준으로만 */ }
 }

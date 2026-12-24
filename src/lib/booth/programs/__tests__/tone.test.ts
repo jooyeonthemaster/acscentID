@@ -120,3 +120,32 @@ test('COLOR! 섞기 — 같은 쪽으로 잰 손님이 이어도 한 유형이 6
   assert.deepEqual(judgeToneMixed(dark[0], PAPER_REFERENCE, []), judgeTone(dark[0], PAPER_REFERENCE))
   assert.deepEqual(readRecent(['winter-deep', 'x', 3]), ['winter-deep'])
 })
+
+test('TONE! 고르기 행사 — 비슷한 손님이 이어져도 몰리지 않고, 뚜렷한 사람은 그대로, 다시 찍으면 같은 유형', async () => {
+  const { judgeTone, judgeToneAs, judgeToneGuest, judgeToneNear, PAPER_REFERENCE } = await import('../tone-judge')
+  type Guest = Parameters<typeof judgeToneGuest>[1][number]
+  // 노랗고 어두운 조명의 손님 40명 — 예전 규칙은 거의 모두 가을 딥이다
+  const crowd = Array.from({ length: 40 }, (_, i) => m(52 + ((i * 7) % 11) * 0.8, 10 + ((i * 3) % 5) * 0.6, 17 + ((i * 5) % 9) * 0.8, 6 + ((i * 11) % 13)))
+  assert.ok(crowd.filter((x) => diagnoseFromMeasure(x)?.typeId === 'autumn-deep').length >= 36)
+  let guests: Guest[] = []
+  crowd.forEach((x, i) => {
+    const now = i * 11 * 60_000, r = judgeToneGuest(x, guests, now)
+    assert.ok(r.measured?.typeId)
+    guests = [...guests, { at: now, m: x, id: r.measured.typeId }]
+  })
+  const count = new Map<string, number>(); guests.forEach((g) => count.set(g.id, (count.get(g.id) ?? 0) + 1))
+  assert.ok(Math.max(...count.values()) <= 12, JSON.stringify([...count])); assert.ok(count.size >= 6, JSON.stringify([...count]))
+  // 뚜렷하게 밝은 웜 — 앞 여섯이 모두 봄 라이트여도 봄 라이트
+  const bright = m(71, 9, 21, 30), same = Array(6).fill('spring-light')
+  assert.equal(judgeTone(bright)!.typeId, 'spring-light'); assert.equal(judgeToneNear(bright, PAPER_REFERENCE, same, 20)!.typeId, 'spring-light')
+  // 보통에 가까운 사람은 가까운 유형으로 넘어가고, 눈금은 고른 유형 쪽
+  const middle = m(63.4, 10, 14.6, 16), first = judgeTone(middle)!.typeId!, moved = judgeToneNear(middle, PAPER_REFERENCE, Array(6).fill(first), 20)!
+  assert.notEqual(moved.typeId, first); assert.equal(moved.undertone === 'warm', moved.scores.warmth >= 55)
+  assert.deepEqual(judgeToneAs(middle, PAPER_REFERENCE, moved.typeId), moved); assert.deepEqual(judgeToneAs(middle, PAPER_REFERENCE, 'x'), judgeTone(middle))
+  // 같은 사람 — 10분 안이면 같은 유형, 한 번만 센다
+  const last = guests[guests.length - 1], retake = judgeToneGuest(m(last.m.skin.L + 0.5, last.m.skin.a, last.m.skin.b, last.m.hair!.L), guests, last.at + 60_000)
+  assert.equal(retake.again, true); assert.equal(retake.measured!.typeId, last.id)
+  // 이튿날 첫 손님 — 논문 값이 아니라 어제 이 부스의 기준에서
+  const next = judgeToneGuest(crowd[0], guests, last.at + 20 * 3_600_000)
+  assert.ok(next.reference.skinL < 58 && next.reference.hue > 56); assert.equal(judgeToneGuest(m(10, 11, 16), guests, last.at).measured, null)
+})

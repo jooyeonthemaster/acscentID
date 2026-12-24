@@ -3,7 +3,8 @@ import { eventKey } from '@/lib/booth/event-key'
 import { IdolError, spendIdolTicket } from '@/lib/booth/idol-generate'
 import { storyFrom } from '@/lib/booth/programs/tone'
 import { TONE_EVENT_ID } from '@/lib/booth/programs/tone-event'
-import { basisLine, contrastNote, judgeToneMixed, readRecent, readReference } from '@/lib/booth/programs/tone-judge'
+import { basisLine, contrastNote, judgeToneAs, judgeToneMixed, readRecent, readReference } from '@/lib/booth/programs/tone-judge'
+import { PICK_MODE } from '@/lib/booth/modes'
 import { buildColorPrompt, diagnoseFromMeasure, parseColorResponse, readColorMeasure } from '@/lib/kiosk/color-analysis'
 import { generateParsed } from '@/lib/kiosk/program-core'
 
@@ -45,9 +46,12 @@ export async function POST(request: NextRequest) {
     const measure = readColorMeasure(body?.measure)
     // COLOR! 는 조사한 진단 기준(tone-judge.ts)과 그 부스의 기준으로 — 기기도 같은 값으로 정한다
     const event = body?.program === TONE_EVENT_ID
-    const measured = event ? judgeToneMixed(measure, readReference(body?.reference), readRecent(body?.recent)) : diagnoseFromMeasure(measure)
+    // 셋 중 고르기 행사의 TONE! 은 기기가 정한 유형(typeId — judgeToneGuest)으로 글을 쓴다
+    const near = !event && body?.show === PICK_MODE
+    const measured = event ? judgeToneMixed(measure, readReference(body?.reference), readRecent(body?.recent))
+      : near ? judgeToneAs(measure, readReference(body?.reference), body?.typeId) : diagnoseFromMeasure(measure)
     const prompt = `${buildColorPrompt({ name: '손님', gender: '', lang: 'ko', focused: body?.focused === true, measure, measured })}
-${event && measured ? `\n# 판정 근거 (summary 는 이것과 어긋나지 않게)\n- ${basisLine(measured)}\n- ${contrastNote(measured)}\n` : ''}
+${(event || near) && measured ? `\n# 판정 근거 (summary 는 이것과 어긋나지 않게)\n- ${basisLine(measured)}\n- ${contrastNote(measured)}\n` : ''}
 # 길이와 말투 (위 안내보다 먼저)
 - 모든 문장은 "~해요", "~이에요", "~해 보세요"로 끝냅니다. "~합니다", "~입니다", "~습니다"로 끝나는 문장은 하나도 쓰지 않습니다. 이름이나 "손님"이라고 부르지 않습니다.
 - summary 는 이 사람에게 어떤 색이 왜 어울리는지, 어떤 색을 피하면 좋은지를 쉬운 말로. "느낌을 줘요" 같은 뻔한 마무리는 쓰지 않습니다.
