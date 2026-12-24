@@ -25,6 +25,10 @@
   광택 인화지에 글자가 번지고 깨진다(2026-12-08 사주 포토부스 실물). 그래서 이 인쇄 한 건만 PrintTicket 으로
   품질 높음 · 사진 용지(기본값이 보통 · 자동일 때만 — 직원이 드라이버에서 고른 용지는 존중) · 무테를 켠다.
   안 되면 드라이버 기본값 그대로 인쇄한다. 결과 줄의 photo= 에 무엇을 켰는지 남는다.
+
+  신포니아 CS2(CHC-S2145, 2026-12-24): DNP 와 같은 승화형이라 위 잉크젯 설정은 건너뛰고 가장 높은 해상도만 고른다.
+  용지 이름이 DNP 와 달라 'PR (4x6)' 가 없으면 4x6 크기로 찾는데, 그때 2인치 자르기 · 두 장(x2) · 6x8 이름은 고르지 않는다.
+  2인치 띠지(-Cut2Inch)는 DNP 전용 — 신포니아에선 경고만 남기고 자르지 않은 4x6 으로 나온다. 실기 미확인.
 #>
 param(
   [Parameter(Mandatory = $true)][string]$Image,
@@ -115,7 +119,18 @@ if ($Cut2Inch) {
 # DNP 가 아닌 프린터 — 이 한 건만 사진 품질로 (위 머리말)
 $photo = 'skip'
 $isDnp = [bool]($papers | Where-Object { $_.PaperName -eq 'PR (4x6)' }) -or ($doc.PrinterSettings.PrinterName -match 'DS-?RX1|DS-?620|DS-?820|DNP')
-if (-not $cutOn -and -not $isDnp) {
+# 승화형(DNP · 신포니아 CS2 = CHC-S2145 · 신코) — 잉크젯 사진 품질 설정을 하지 않고 해상도만 가장 높게
+$DyeSubRe = 'Sinfonia|Shinko|CHC-?S\d|S2145|\bCS-?2\b'
+$isDyeSub = $isDnp -or ($doc.PrinterSettings.PrinterName -match $DyeSubRe)
+if (-not $isDyeSub) {
+  # 프린터 이름을 바꿔 둔 경우(예: '포토부스') — 드라이버 이름으로 한 번 더
+  try {
+    $pn = $doc.PrinterSettings.PrinterName
+    $drv = (Get-CimInstance Win32_Printer -ErrorAction Stop | Where-Object { $_.Name -eq $pn } | Select-Object -First 1).DriverName
+    if ("$drv" -match "$DyeSubRe|DNP|DS-?RX1|DS-?620|DS-?820") { $isDyeSub = $true }
+  } catch {}
+}
+if (-not $cutOn -and -not $isDyeSub) {
   try {
     Add-Type -AssemblyName System.Printing
     Add-Type -AssemblyName ReachFramework
@@ -151,10 +166,13 @@ if (-not $cutOn) {
   # 용지: 이름이 맞는 것 → 없으면 4x6 크기(1/100인치 413x615, 세로·가로 무관)에 맞는 것
   $size = $papers | Where-Object { $_.PaperName -eq $Paper } | Select-Object -First 1
   if (-not $size) {
-    $size = $papers | Where-Object {
-      ($_.Width -ge 400 -and $_.Width -le 420 -and $_.Height -ge 600 -and $_.Height -le 620) -or
-      ($_.Height -ge 400 -and $_.Height -le 420 -and $_.Width -ge 600 -and $_.Width -le 620)
-    } | Select-Object -First 1
+    # 4x6 크기 중 자르기 · 두 장 용지는 뒤로(신포니아 등은 같은 크기에 '2inch cut' · 'x2' 같은 이름이 따로 있을 수 있다)
+    $fit = @($papers | Where-Object {
+      ($_.Width -ge 395 -and $_.Width -le 420 -and $_.Height -ge 595 -and $_.Height -le 625) -or
+      ($_.Height -ge 395 -and $_.Height -le 420 -and $_.Width -ge 595 -and $_.Width -le 625)
+    })
+    $size = $fit | Where-Object { $_.PaperName -notmatch '2\s*(inch|in\b|split)|x\s*2\b|cut|strip|split|6\s*x\s*8|8\s*x\s*6' } | Select-Object -First 1
+    if (-not $size) { $size = $fit | Select-Object -First 1 }
   }
   if ($size) { $doc.DefaultPageSettings.PaperSize = $size }
 }
@@ -169,10 +187,10 @@ try {
     $imgPortrait = $img.Height -ge $img.Width
     $paperPortrait = $doc.DefaultPageSettings.PaperSize.Height -ge $doc.DefaultPageSettings.PaperSize.Width
     $doc.DefaultPageSettings.Landscape = ($imgPortrait -ne $paperPortrait)
-    # DNP 는 가장 높은 해상도로 — DS620 은 300x300 = High-speed, 300x600 = High-quality(드라이버 「인쇄 품질」).
+    # DNP · 신포니아는 가장 높은 해상도로 — DS620 은 300x300 = High-speed, 300x600 = High-quality(드라이버 「인쇄 품질」).
     # 예전에는 300x300 으로 못 박아 드라이버에서 High-quality 를 골라도 인쇄마다 High-speed 로 돌아갔다(2026-12-08 사주 포토부스 DS620).
     # 띠지는 잘린 조합 그대로 두려고 건드리지 않는다. 잉크젯은 드라이버 · 위 사진 품질 설정에 맡긴다
-    if ($isDnp) {
+    if ($isDyeSub) {
       $res = $doc.PrinterSettings.PrinterResolutions | Where-Object { $_.X -gt 0 -and $_.Y -gt 0 } |
         Sort-Object -Property @{ Expression = { $_.X * $_.Y } } -Descending | Select-Object -First 1
       if ($res) { $doc.DefaultPageSettings.PrinterResolution = $res }
@@ -202,7 +220,7 @@ try {
 
   $doc.Print()
   $p = $doc.DefaultPageSettings
-  "printed|$($doc.PrinterSettings.PrinterName)|$($p.PaperSize.PaperName)|$($p.PaperSize.Width)x$($p.PaperSize.Height)|landscape=$($p.Landscape)|img=$($img.Width)x$($img.Height)|copies=$Copies|cut=$cut|photo=$photo|res=$($p.PrinterResolution.X)x$($p.PrinterResolution.Y)"
+  "printed|$($doc.PrinterSettings.PrinterName)|$($p.PaperSize.PaperName)|$($p.PaperSize.Width)x$($p.PaperSize.Height)|landscape=$($p.Landscape)|img=$($img.Width)x$($img.Height)|copies=$Copies|cut=$cut|photo=$photo|dyesub=$isDyeSub|res=$($p.PrinterResolution.X)x$($p.PrinterResolution.Y)"
 } finally {
   $img.Dispose()
 }

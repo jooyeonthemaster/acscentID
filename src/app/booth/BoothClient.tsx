@@ -57,7 +57,7 @@ import {
 } from '@/lib/photobooth/compose'
 import { cutoutPerson, warmupSegmentation } from '@/lib/photobooth/segmentation'
 import { parseCardCode, CARD_CODE_LENGTH, CARD_ALPHABET } from '@/lib/photobooth/card-code'
-import { probeDslrBridge, fetchDslrFrame, captureDslrStill, autofocusDslr } from '@/lib/photobooth/dslr-bridge'
+import { probeDslrBridge, fetchDslrFrame, captureDslrStill, autofocusDslr, preferWebcamOverDslr } from '@/lib/photobooth/dslr-bridge'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import {
   useLayerGestures,
@@ -1142,6 +1142,7 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
     setCameraSource('probing')
     setCameraError(null)
     setDslrLive(false)
+    let waited = 0
     const probe = async () => {
       const health = await probeDslrBridge()
       if (cancelled) return
@@ -1149,7 +1150,16 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
         setCameraError(null)
         setCameraSource('dslr')
       } else if (health.reachable) {
-        // 브리지는 있는데 카메라가 안 잡힘(전원 꺼짐·다른 앱 사용 중) — 웹캠으로 넘어가지 않고 기다린다
+        // 브리지는 있는데 카메라가 안 잡힘(전원 꺼짐·다른 앱 사용 중) — 기다린다.
+        // 단 웹캠(C920 등)이 꽂힌 부스면 한 번 기다린 뒤 웹캠으로(2026-12-24, dslr-bridge.ts preferWebcamOverDslr)
+        const webcam = await preferWebcamOverDslr(waited)
+        if (cancelled) return
+        if (webcam) {
+          setCameraError(null)
+          setCameraSource('webcam')
+          return
+        }
+        waited++
         setCameraError(tRef.current.cameraConnecting)
         timer = window.setTimeout(probe, 2500)
       } else {

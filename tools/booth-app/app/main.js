@@ -814,7 +814,7 @@ const receiptLabel = () => (!receipt ? '' : receipt.kind === 'spooler' ? receipt
 /** 윈도우 프린터 중 영수증 프린터 고르기 — 이름 · 드라이버에 감열 · POS 기종 이름이 들어간 것(가상 프린터 제외) */
 const RECEIPT_RE = /pos|receipt|thermal|영수증|감열|tm-|tm[0-9]|srp|bixolon|빅솔론|sewoo|세우|hwasung|화성|hmk|rx8|80\s?mm|58\s?mm|rongta|xprinter|xp-|star tsp|tsp1|citizen|ct-s|sam4s|ellix|gp-|zj-|epson tm/i
 /** 사진 · 사무용 프린터의 USB 이름표 */
-const OFFICE_RE = /escpr|esc\/p-?r|pcl|pjl|postscript|bjl|bjraster|pwg|urf|dnp|photo/i
+const OFFICE_RE = /escpr|esc\/p-?r|pcl|pjl|postscript|bjl|bjraster|pwg|urf|dnp|photo|sinfonia|shinko|chc-?s\d/i
 const VIRTUAL_RE = /pdf|xps|onenote|fax|팩스|microsoft|send to|anydesk|teamviewer/i
 function runPs(args, timeout) {
   return new Promise((resolve) => {

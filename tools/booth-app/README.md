@@ -19,6 +19,8 @@ PC 에서 `https://www.acscent.co.kr/booth-app/ACSCENT-Photobooth-Setup.cmd` 를
 - 런타임: PC 에 NEANDER LAB Photobooth 가 있으면 그 Electron · 캐논 EDSDK · koffi 를 복사. 없으면 Electron 35 를 받고(약 110MB),
   EDSDK 는 바탕화면 바로가기의 프로그램 폴더 · 설치 폴더 · `C:\` 아래에서 찾는다(64비트만). koffi 는 설치 파일 안에 있다.
   EDSDK 를 못 찾으면 웹캠으로 찍는다.
+- 웹캠 부스(로지텍 C920 등, 2026-12-24): 캐논 없이 USB 웹캠만 꽂아도 된다. EDSDK 가 깔려 있어 브리지는 떠 있는데 카메라가 없으면 촬영 화면이 한 번(약 2.5초)
+  기다린 뒤 웹캠으로 찍는다(`src/lib/photobooth/dslr-bridge.ts` `preferWebcamOverDslr`). 웹캠이 여럿이면 관리자 창 「이 기기 설정」 → 카메라에서 고른다. 캐논을 다시 꽂으면 다음 촬영부터 캐논이 먼저.
 - 다시 실행해도 된다 — 프린터 · 용지 · 화면 배율 · 전체 화면 설정은 그대로, 시작 주소는 운영 부스로.
 - 끄기: 관리자 창의 「앱 종료」 또는 Ctrl+Shift+F12.
 
@@ -83,6 +85,9 @@ git add tools/booth-app tools/booth-camera-bridge public/booth-app && git commit
 ## 인쇄
 
 - DNP(DS-RX1, 용지 `PR (4x6)`)는 300dpi · 용지 이름으로.
+- 신포니아 CS2(CHC-S2145, 2026-12-24)도 DNP 처럼 승화형으로 본다(프린터 · 드라이버 이름 `Sinfonia · CHC-S · S2145 · CS2`) — 잉크젯 사진 품질 설정은 건너뛰고 가장 높은 해상도,
+  용지는 4x6 크기 중 자르기 · 두 장(x2) · 6x8 이 아닌 것. 2인치 띠지(ANSAN)는 DNP 전용이라 신포니아에서는 자르지 않은 4x6 으로 나온다. 드라이버는 설치 파일에 없다 —
+  신포니아 홈페이지에서 CHC-S2145 윈도우 드라이버를 깔고 기본 프린터로 둔다. 실기 미확인(booth.log 「인쇄 완료」 줄의 용지 이름 · `dyesub=True` 를 본다).
 - 그 밖(Epson 등 잉크젯)은 이 인쇄 한 건만 품질 높음 · 사진 용지(드라이버 기본값이 보통 · 자동일 때만) · 무테를 PrintTicket 으로 켠다.
   안 먹으면 드라이버 「인쇄 기본 설정」에서 용지 종류(광택 인화지) · 품질 높음 · 무테 · 색 보정(PhotoEnhance) 끔으로 둔다.
 - 인쇄가 6초를 넘으면 화면은 먼저 넘기고 인쇄는 뒤에서 계속한다. 시작 · 완료 · 걸린 시간 · 켠 설정이 booth.log 에 남는다.
