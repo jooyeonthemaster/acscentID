@@ -6,13 +6,13 @@
 // 부스 PC 의 결과는 매장망으로 받는다(src/lib/booth/jimff/desk.ts · tools/booth-app/app/gallery-server.js). 인터넷이 없어도 된다.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeftRight, Ban, Expand, Eye, Gamepad2, House, Monitor, Printer, ShieldCheck, Wifi, WifiOff, X } from 'lucide-react'
+import { ArrowLeftRight, Ban, Expand, Eye, Gamepad2, House, Monitor, Printer, ShieldCheck, Trash2, Wifi, WifiOff, X } from 'lucide-react'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { PROGRAM_INFO, type JimffProgram } from '@/lib/booth/jimff/link'
 import { kstToday } from '@/lib/booth/jimff/settings'
 import {
   DEMO_BOOTH, DESK_PIN, DeskError, deskFileData, deskFileUrl, deskList, findBoothByCode, openDeskChannel, readDeskBooth, writeDeskBooth,
-  type DeskBooth, type DeskItem, type DeskListing, type DeskMaking, type DeskMessage, type GuestView,
+  type DeskBooth, type DeskItem, type DeskListing, type DeskMaking, type DeskMessage, type GuestView, deskDelete
 } from '@/lib/booth/jimff/desk'
 import { makeScreenQr } from '../programs/save'
 import { FlapBoard, HostMark, RedFilm, type Burst } from './Flap'
@@ -371,6 +371,20 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
     if (pending.length > pendingCount.current) sfx('chime')
     pendingCount.current = pending.length
   }, [pending.length])
+  /** 사진 삭제 — 부스 PC 목록에서 뺀다(파일은 부스 PC 휴지통, 번호는 다시 안 씀 · 휴대폰 QR 사진은 그대로). 2026-12-24 사용자 「데스크에서 이미지 삭제」 */
+  const removeOne = async (item: DeskItem) => {
+    if (!booth) return
+    if (!window.confirm(`${item.no}번 사진을 지울까요?\n데스크 목록에서 사라지고 다시 볼 수 없어요.\n(손님 휴대폰 QR 사진은 그대로예요)`)) return
+    try {
+      await deskDelete(booth, item.id)
+      setItems((list) => list.filter((i) => i.id !== item.id))
+      setSelected((cur) => (cur === item.id ? null : cur))
+      if (shown === item.id) clearGuest()
+      setBig((b) => (b?.item.id === item.id ? null : b))
+    } catch (e) {
+      window.alert(`지우지 못했어요.\n${koreanError(e)}`)
+    }
+  }
   const declineOne = (item: DeskItem) => {
     // 한 번 묻는다 — 잘못 눌러 손님 사진이 안 나오지 않게(4차 점검 D-10)
     if (!window.confirm(`${item.no}번을 인화하지 않을까요?\n사진은 목록에 남아 있어서 나중에 골라 「인화」할 수 있어요.`)) return
@@ -524,6 +538,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={deskFileUrl(booth, pick.id)} alt={`${pick.no}번 결과`} />
                 {printed[pick.id] && peek !== pick.id && <figcaption className="jd-peek-hint"><Eye aria-hidden="true" />인화한 사진 · 눌러서 보기</figcaption>}
+                <button type="button" className="jd-del" onClick={(e) => { e.stopPropagation(); void removeOne(pick) }} aria-label={`${pick.no}번 사진 삭제`}><Trash2 aria-hidden="true" />삭제</button>
               </figure>
               <p className="jd-pick-title"><b>{pick.no}</b>번 · {pick.label} <small>{dayLabel(pick.day, today)} {hhmm(pick.at)}</small></p>
               <p className="jd-pick-state">{solo ? (pick.url ? '휴대폰 QR 있음 · 「크게 보기」에서 손님이 찍어요' : 'QR 없음(부스 인터넷이 끊겼던 사진)') : `${shown === pick.id ? '● 손님 화면에 보이는 중' : '손님 화면에는 안 보여요'}${pick.url ? ' · 휴대폰 QR 있음' : ' · QR 없음'}`}</p>

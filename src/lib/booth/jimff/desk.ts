@@ -229,6 +229,9 @@ const DEMO_YESTERDAY: [string, JimffProgram, number][] = [['solo', 'photo', 0], 
 let demoMakingFrom = 0
 const DEMO_MAKING_MS = 120_000
 const demoArtOf = (id: string) => id.split('-').pop() ?? 'solo'
+/** 데모에서 지운 것 — 새로고침하면 돌아온다 */
+const demoGone = new Set<string>()
+
 function demoListing(day?: string): DeskListing {
   const now = Date.now()
   const today = kstToday(now)
@@ -239,8 +242,8 @@ function demoListing(day?: string): DeskListing {
       id: `demo-${d}-${set.length - i}-${art}`, no: set.length - i, day: d, program, label: DEMO_NAME[program],
       at: base - ago * 60_000, url: abs(art),
     }))
-  const todayItems = make(today, DEMO_TODAY, now)
-  const yItems = make(yesterday, DEMO_YESTERDAY, now - 86_400_000)
+  const todayItems = make(today, DEMO_TODAY, now).filter((i) => !demoGone.has(i.id))
+  const yItems = make(yesterday, DEMO_YESTERDAY, now - 86_400_000).filter((i) => !demoGone.has(i.id))
   const want = day ?? today
   const queue = todayItems.slice(0, 2).map((q, i) => ({ ...q, ask: i === 0 ? 2 : 1 }))
   const items = want === yesterday ? yItems : want === today ? todayItems : []
@@ -364,6 +367,16 @@ async function remoteFetch(booth: DeskBooth, path: string, init?: RequestInit): 
   if (res.status === 404 && path.startsWith('/remote/status')) throw new DeskError('부스 앱이 예전 설치본이라 원격 제어가 안 돼요. 부스 PC 에 새 설치 파일로 한 번 다시 설치해 주세요.', 'net')
   return res
 }
+/** 데스크 「삭제」 — 부스 PC 목록에서 뺀다(파일은 부스 PC 의 trash 로, 번호는 다시 안 씀). 휴대폰 QR 사진은 그대로 */
+export async function deskDelete(booth: DeskBooth, id: string): Promise<void> {
+  if (isDemoBooth(booth)) { demoGone.add(id); return }
+  const res = await remoteFetch(booth, '/gallery/delete', { method: 'POST', body: JSON.stringify({ id }) })
+  if (res.ok) return
+  const data = (await res.json().catch(() => ({}))) as { error?: string }
+  if (res.status === 404 && !data.error) throw new DeskError('부스 앱이 예전 버전이라 지울 수 없어요. 부스 앱을 업데이트해 주세요.', 'net')
+  throw new DeskError(data.error ?? `부스 PC 가 응답하지 않아요(${res.status}).`, 'net')
+}
+
 export async function remoteStatus(booth: DeskBooth): Promise<BoothRemoteStatus> {
   const res = await remoteFetch(booth, '/remote/status')
   if (!res.ok) throw new DeskError(`부스 PC 가 응답하지 않아요(${res.status}).`, 'net')

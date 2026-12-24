@@ -307,3 +307,8 @@
 .jd-big-print { display: flex; align-items: center; gap: 16px; }
 .jd-big-print .jd-btn--gold { flex: 1; justify-content: center; }
 .jd-big .jd-big-print .jd-copies { align-self: auto; }
+
+/* 사진 삭제(2026-12-24) — 오른쪽 미리보기 오른쪽 위, 직원 화면에만(크게 보기에는 없음) */
+.jd .jd-del { position: absolute; top: 12px; right: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 18px; border-radius: 26px; background: rgba(20, 0, 4, 0.78); border: 1px solid rgba(255, 138, 125, 0.6); color: #ffb3a8; font-size: 21px; font-weight: 700; }
+.jd .jd-del svg { width: 22px; height: 22px; }
+.jd .jd-del:active { background: rgba(255, 106, 90, 0.35); }
