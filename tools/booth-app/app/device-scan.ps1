@@ -41,15 +41,32 @@ try {
 $out.devices = $devs
 
 # ── 윈도우 프린터 · 밀린 인쇄 · 4x6 용지
+function Get-LiveUsbPrinterPorts {
+  # 지금 꽂혀 있는 USB 프린터의 포트 이름(USB001 …) — 윈도우 USB 프린터 포트(usbmon)가 보는 곳과 같은 장치 인터페이스
+  $live = @{}
+  $base = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceClasses\{28d78fad-5a12-11d1-ae5b-0000f803a8c2}'
+  foreach ($k in @(Get-ChildItem -LiteralPath $base -ErrorAction SilentlyContinue)) {
+    $dp = Get-ItemProperty -LiteralPath "$($k.PSPath)\#\Device Parameters" -ErrorAction SilentlyContinue
+    $ctl = Get-ItemProperty -LiteralPath "$($k.PSPath)\#\Control" -ErrorAction SilentlyContinue
+    if ($dp -and $dp.'Port Name' -and $ctl -and $ctl.Linked -eq 1) { $live[[string]$dp.'Port Name'] = $true }
+  }
+  # 위 자리를 못 읽었는데 USB 프린터 장치는 있으면 판단하지 않는다($null → 예전처럼 WorkOffline 만 본다)
+  if ($live.Count -eq 0 -and @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'USBPRINT\*' }).Count) { return $null }
+  $live
+}
+$livePorts = Get-LiveUsbPrinterPorts
 $printers = @()
 try {
   foreach ($p in @(Get-CimInstance Win32_Printer -ErrorAction Stop)) {
     $item = [ordered]@{
       name = "$($p.Name)"; driver = "$($p.DriverName)"; port = "$($p.PortName)"; default = [bool]$p.Default; offline = [bool]$p.WorkOffline
+      # USB 포트인데 지금 꽂혀 있지 않으면(설정 「연결되어 있지 않음」) — WorkOffline 은 이걸 못 잡는다
+      unplugged = ($null -ne $livePorts -and [string]$p.PortName -match '^USB\d+' -and -not $livePorts[[string]$p.PortName])
       status = [int]$p.PrinterStatus; state = [int]$p.DetectedErrorState; ext = [int]$p.ExtendedPrinterStatus; jobs = @(); paper4x6 = $null; papers = 0
     }
     $virtual = "$($p.Name) $($p.DriverName) $($p.PortName)" -match 'PDF|XPS|OneNote|Fax|팩스|Send To|PORTPROMPT|nul:|FILE:|Microsoft Print|Microsoft XPS'
     $item.virtual = $virtual
+    if ($item.unplugged) { $item.offline = $true }
     if (-not $virtual) {
       try {
         $item.jobs = @(Get-PrintJob -PrinterName $p.Name -ErrorAction Stop | ForEach-Object { [ordered]@{ id = [int]$_.Id; status = "$($_.JobStatus)"; doc = "$($_.DocumentName)"; at = "$($_.SubmittedTime)" } })

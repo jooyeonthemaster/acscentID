@@ -182,8 +182,12 @@ try {
 
   # ── 5) 웹캠 — 캐논 DSLR 이 없을 때 찍는 카메라
   Step '웹캠'
-  $cams = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.Class -in @('Camera', 'Image') })
-  foreach ($c in $cams) { Say "· $($c.FriendlyName)  [$($c.Status)]" }
+  # 가상 카메라(캐논 EOS Webcam Utility · OBS 등)는 웹캠이 아니다 — 부스는 쓰지 않는다(dslr-bridge.ts VIRTUAL_CAM_RE 와 같은 뜻)
+  $VirtualCamRe = 'EOS Webcam|Virtual|\bOBS\b|Snap Camera|XSplit|NVIDIA Broadcast|ManyCam'
+  $allCams = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.Class -in @('Camera', 'Image') })
+  $cams = @($allCams | Where-Object { $_.FriendlyName -notmatch $VirtualCamRe })
+  foreach ($c in $allCams) { if ($c.FriendlyName -match $VirtualCamRe) { Say "· $($c.FriendlyName)  [가상 카메라 — 쓰지 않음]" 'DarkGray' } else { Say "· $($c.FriendlyName)  [$($c.Status)]" } }
+  if ($allCams | Where-Object { $_.FriendlyName -match 'EOS Webcam' }) { Say '캐논 EOS Webcam Utility 가 깔려 있습니다 — 캐논 DSLR 을 쓸 때 카메라를 잡고 있으면 연결이 안 되니, 켜져 있으면 꺼 두세요.' 'Yellow' }
   $c920 = $cams | Where-Object { $_.FriendlyName -match 'C920|HD Pro Webcam|Logitech|Logi ' } | Select-Object -First 1
   if ($c920) { $Result['웹캠'] = "OK $($c920.FriendlyName)"; Say "C920 찾음 — $($c920.FriendlyName)" 'Green' }
   elseif ($cams.Count) { $Result['웹캠'] = "OK $($cams[0].FriendlyName)"; Say "웹캠 — $(@($cams | ForEach-Object FriendlyName) -join ', ')" }
@@ -209,15 +213,39 @@ try {
 
   # ── 7) 사진 프린터 — 신포니아 먼저, 없으면 다른 사진 프린터
   Step '사진 프린터'
-  function Find-Photo {
+  function Get-LiveUsbPrinterPorts {
+    # 지금 꽂혀 있는 USB 프린터의 포트 이름(USB001 …) — 윈도우 USB 프린터 포트(usbmon)가 보는 곳과 같은 장치 인터페이스
+    $live = @{}
+    $base = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceClasses\{28d78fad-5a12-11d1-ae5b-0000f803a8c2}'
+    foreach ($k in @(Get-ChildItem -LiteralPath $base -ErrorAction SilentlyContinue)) {
+      $dp = Get-ItemProperty -LiteralPath "$($k.PSPath)\#\Device Parameters" -ErrorAction SilentlyContinue
+      $ctl = Get-ItemProperty -LiteralPath "$($k.PSPath)\#\Control" -ErrorAction SilentlyContinue
+      if ($dp -and $dp.'Port Name' -and $ctl -and $ctl.Linked -eq 1) { $live[[string]$dp.'Port Name'] = $true }
+    }
+    # 위 자리를 못 읽었는데 USB 프린터 장치는 있으면 판단하지 않는다($null → 예전처럼 WorkOffline 만 본다)
+    if ($live.Count -eq 0 -and @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'USBPRINT\*' }).Count) { return $null }
+    $live
+  }
+  # 꽂혀 있는 것(살아 있는 USB 포트 · 네트워크) 먼저, 신포니아 먼저
+  function Find-Photo([switch]$AllowUnplugged) {
+    $live = Get-LiveUsbPrinterPorts
     $all = @(Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue | Where-Object { -not $_.WorkOffline })
+    if (-not $AllowUnplugged -and $null -ne $live) { $all = @($all | Where-Object { -not ([string]$_.PortName -match '^USB\d+' -and -not $live[[string]$_.PortName]) }) }
     $hit = $all | Where-Object { "$($_.Name) $($_.DriverName)" -match $PrinterRe } | Sort-Object { -not $_.Default } | Select-Object -First 1
     if (-not $hit) { $hit = $all | Where-Object { "$($_.Name) $($_.DriverName)" -match $PhotoRe } | Sort-Object { -not $_.Default } | Select-Object -First 1 }
     $hit
   }
   $Result['사진 프린터'] = '안 됨 — 사진 프린터를 못 찾음 (앱의 기기 점검 화면에서 드라이버를 받으세요)'
   $target = Find-Photo
-  if (-not $target) {
+  if (-not $target -and ($idle = Find-Photo -AllowUnplugged)) {
+    # 드라이버만 깔려 있고 프린터는 안 꽂힘 — 기본 프린터로만 정해 두고 시험 인쇄는 묻지 않는다
+    Say "$($idle.Name) — 드라이버는 있는데 프린터가 꽂혀 있지 않습니다(설정 「연결되어 있지 않음」)." 'Yellow'
+    Say '프린터 전원을 켜고 USB 를 PC 에 바로 꽂은 뒤, 앱의 기기 점검 화면에서 「다시 확인」 → 「시험 인쇄」.'
+    Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Windows' -Name LegacyDefaultPrinterMode -Type DWord -Value 1
+    try { (New-Object -ComObject WScript.Network).SetDefaultPrinter($idle.Name); Say "기본 프린터로만 정해 둠 — $($idle.Name)" } catch {}
+    $Result['사진 프린터'] = "확인 필요 — $($idle.Name) 드라이버만 있고 프린터가 안 꽂힘"
+  }
+  elseif (-not $target) {
     $noDrv = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -match '^USB\\VID_(1452|1343|06D3|0D16|10CE|040A)' -and $_.Status -ne 'OK' })
     if ($noDrv.Count) { Say "USB 로는 보이는데 드라이버가 없습니다 — $($noDrv[0].FriendlyName)" 'Yellow' }
     else { Say '사진 프린터가 안 보입니다 — 전원 · USB 선(허브 없이 PC 에 바로)을 확인하세요.' 'Yellow' }
