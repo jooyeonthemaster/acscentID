@@ -3,7 +3,7 @@
 #
 # 보통 포토부스 앱(C:\ACSCENT-WOW-Booth)과 따로 깔린다 — 폴더 · 실행 파일 · 데이터 폴더(%APPDATA%\acscent-photobooth-test)가 다르다.
 #   1) 런타임(Electron) — 예전에 깐 것 → 보통 포토부스 앱의 것을 복사 → 없으면 GitHub 에서 받기(sha256 확인)
-#   2) 앱 코드 — 이 파일 안에 든 것. 앱 코드는 바꾸지 않는다(pinnedAppCode), 화면(웹)은 우리 사이트 배포를 따라간다
+#   2) 앱 코드 — 이 파일 안에 든 것. 그 뒤로는 이 앱 전용 업데이트 채널(/booth-app-test, publish-test.mjs)로 스스로 바뀐다, 화면(웹)은 우리 사이트 배포를 따라간다
 #   3) config.json — 시작 주소 /booth · 캐논 DSLR(브리지) 켬 · 캐논 없으면 웹캠 · 워터마크 TEST · 체험 잠금(비밀번호 해시)
 #      켜면 「기기 점검」 상황판(diag.html)부터 — 카메라 · 프린터 · 인터넷 판정, 해결 방법, 드라이버 받아 깔기
 #   4) 윈도우 — 카메라 권한 · 절전 끔 · 웹캠 확인
@@ -157,7 +157,10 @@ try {
     zoomFactor = 1.5
     cameraBridge = $true
     startPage = 'diag'
-    pinnedAppCode = $true
+    # 자동 업데이트 — 이 앱 전용 채널(publish-test.mjs). 보통 포토부스 앱 채널은 받지 않는다
+    pinnedAppCode = $false
+    autoUpdate = $true
+    updateUrl = '__UPDATE_URL__'
     watermark = $Watermark
     gatePinSha256 = $PinSha
     gateIdleSec = 90

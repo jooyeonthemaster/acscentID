@@ -7,7 +7,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { APP_FILES } from './app-files.mjs'
+import { TEST_UPDATE_URL, readTestVersion, testAppFiles } from './test-channel.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const pinArg = process.argv.indexOf('--pin')
@@ -16,12 +16,13 @@ if (!/^\d{6}$/.test(PIN)) throw new Error('비밀번호는 숫자 6자리')
 const ELECTRON_VERSION = '35.7.5'
 const ELECTRON_SHA256 = 'B87B2D6167845ECE1D373EB37F5CE49868A07EC90203DE44B6BD415D6C673C6D'
 
-const appVersion = JSON.parse(fs.readFileSync(path.join(here, 'app/package.json'), 'utf8')).version
+// 테스트 채널 버전(test-version.json, 2.x) — 보통 앱과 따로 센다. 업데이트는 publish-test.mjs
+const appVersion = readTestVersion()
 const builtAt = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ')
 // 2026-12-24 중고 부스 점검용으로 캐논 DSLR 도 잡는다 — bridge.cjs + 캐논 부품(EDSDK · koffi)을 이 파일 안에.
 // EDSDK 는 캐논 배포 파일이라 공개 폴더(public/)에 올리지 않는다 — 이 cmd 는 release/ 에서 손으로만 전한다.
-const entries = APP_FILES
-  .map(([name, rel]) => `  '${name}' = '${fs.readFileSync(path.join(here, rel)).toString('base64')}'`)
+const entries = testAppFiles(appVersion)
+  .map(([name, buf]) => `  '${name}' = '${buf.toString('base64')}'`)
   .join('\n')
 const EDSDK = {
   'EDSDK.dll': 'f3ad2d1801f0956a47b790b6e1b2a41922ad39d4258d24ea52a34a32fb42b3e7',
@@ -56,7 +57,8 @@ const body = fs
   .replaceAll('__ELECTRON_VERSION__', ELECTRON_VERSION)
   .replace('__ELECTRON_SHA256__', ELECTRON_SHA256)
   .replace('__PIN_SHA256__', crypto.createHash('sha256').update(PIN).digest('hex'))
-  .replaceAll('__APP_VERSION__', `v${appVersion}-test`)
+  .replaceAll('__APP_VERSION__', `v${appVersion}`)
+  .replace('__UPDATE_URL__', TEST_UPDATE_URL)
   .replaceAll('__BUILT_AT__', builtAt)
 if (/__[A-Z0-9_]+__/.test(body)) throw new Error(`안 채운 자리: ${body.match(/__[A-Z0-9_]+__/)[0]}`)
 
@@ -91,4 +93,4 @@ const dir = path.join(here, 'release')
 fs.mkdirSync(dir, { recursive: true })
 const file = path.join(dir, 'ACSCENT-Photobooth-Test-Setup.cmd')
 fs.writeFileSync(file, out, 'utf8')
-console.log(`${file}  ${(out.length / 1024).toFixed(0)} KB  (앱 v${appVersion}-test, Electron ${ELECTRON_VERSION})`)
+console.log(`${file}  ${(out.length / 1024).toFixed(0)} KB  (포토부스 테스트 v${appVersion}, Electron ${ELECTRON_VERSION})`)

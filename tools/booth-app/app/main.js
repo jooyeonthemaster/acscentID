@@ -1120,6 +1120,26 @@ ipcMain.handle('booth:update', async () => {
   }
 })
 
+/** 점검 화면 「업데이트 확인」 — 새 앱 버전이 있으면 깔고 다시 켠다(다시 켜면 점검 화면부터). 없으면 그대로 */
+diagHandle('diag:update', async () => {
+  if (updating || quitting) return { ok: false, error: '이미 업데이트하는 중이에요' }
+  if (config.pinnedAppCode || !config.updateUrl) return { ok: false, error: '이 앱은 자동 업데이트를 꺼 두었어요(설치 파일로만 바꿔요)' }
+  updating = true
+  try {
+    const update = (await updater.check({ currentVersion: app.getVersion(), updateUrl: config.updateUrl, timeoutMs: 15000 })) || pendingUpdate
+    log('점검 화면 업데이트 확인', update ? `앱 ${app.getVersion()} → ${update.version}` : '최신')
+    if (!update) return { ok: true, latest: true, version: app.getVersion() }
+    await Promise.race([printQueue, new Promise((r) => setTimeout(r, 20000))])
+    if (await installAndRelaunch(update, '점검 화면')) return { ok: true, version: update.version }
+    return { ok: false, error: `설치 실패: ${installError}` }
+  } catch (e) {
+    log('점검 화면 업데이트 실패:', e.message)
+    return { ok: false, error: '새 버전을 확인하지 못했어요. 인터넷 연결을 확인해 주세요' }
+  } finally {
+    updating = false
+  }
+})
+
 // ── 키오스크 웹이 부르는 기능 (preload.js 의 window.kiosk — 키오스크 주소에서만 건다)
 const TICKET_PATH = path.join(EXE_DIR, 'ticket.json')
 ipcMain.on('kiosk:bootstrap', (event) => {

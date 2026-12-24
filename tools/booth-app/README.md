@@ -71,7 +71,7 @@ PC 에서 `https://www.acscent.co.kr/booth-app/ACSCENT-Photobooth-Setup.cmd` 를
   화면 안 손길이 `gateIdleSec`(90초) 없거나, 인화한 뒤 `gateAfterPrintSec`(25초) 없으면 첫 화면을 새로 열고 다시 잠근다. 5번 틀리면 1분 막음. 잠금 · 상태는 `main.js` gate, 그림은 `preload.js`.
 - **워터마크 TEST**(config `watermark`): 화면 전체(preload, 맨 위 · 손길 통과) · 인화물(`print-photo.ps1 -Watermark`) · 휴대폰으로 받는 사진(요청 머리 `X-Booth-Watermark` → 서버 `src/lib/photobooth/watermark-server.ts`, /api/photobooth/result · album) · MV 영상(`video.ts drawShellWatermark`).
   서버 · 영상 쪽은 웹 배포 뒤부터. AI 가 만든 그림을 화면에만 보여 주는 결과는 화면 워터마크가 덮는다.
-- 앱 코드는 바꾸지 않는다(`pinnedAppCode`) — 자동 · 관리자 창 업데이트 모두 화면만 새로. 앱을 고쳤으면 설치 파일을 다시 만들어 다시 돌린다.
+- **자동 업데이트(2026-12-25~)**: 이 앱 전용 채널 `public/booth-app-test/latest.json`(보통 앱 채널 `public/booth-app` 과 따로, 같은 서명 키). 버전은 `test-version.json`(2.x). 앱을 고치면 `node tools/booth-app/publish-test.mjs` → main push(웹 배포) → 깔린 테스트 앱이 켤 때 · 30분마다(손길 없을 때) · 점검 화면 「업데이트 확인」으로 바뀐다. 2.0.0 전(1.2.9-test, `pinnedAppCode`)으로 깐 PC 는 설치 파일을 한 번 더 돌려야 채널을 탄다. 묶음엔 앱 코드만(캐논 EDSDK · 신포니아 드라이버 없음).
 - 설치 때 사진 프린터: 신포니아를 먼저, 없으면 다른 사진 프린터를 기본 프린터 + 시험 인쇄(TEST). 드라이버가 없으면 기다리지 않고 점검 화면에 맡긴다.
 
 ## 인터넷이 끊겼을 때 (1.2.2~)
