@@ -18,7 +18,7 @@ import { makeScreenQr } from '../programs/save'
 import { FlapBoard, HostMark, RedFilm, type Burst } from './Flap'
 import { AdminPin, JimffAppAdmin } from './JimffAppAdmin'
 import { useOps } from './use-ops'
-import { PAPER_LOW, usePrinterLeft } from './use-printer-media'
+import { PAPER_LOW, usePrinterPaper } from './use-printer-media'
 import { sfx } from './jimff-sound'
 import { JimffRemote } from './JimffRemote'
 import './jimff.css'
@@ -150,7 +150,15 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   /** 손님 화면 보이기 차례 — 늦게 끝난 앞 요청(QR 만들기)이 덮어쓰지 않게 */
   const showSeq = useRef(0)
   const shell = getBoothShell()
-  const paperLeft = usePrinterLeft(!demo)
+  const paper = usePrinterPaper(!demo)
+  const paperLeft = paper.left
+  /** 장수 칸을 누르면 이유 · 설명을 잠깐 띄운다(2026-12-24 「— 만 나오는데 왜?」) */
+  const [paperInfo, setPaperInfo] = useState(false)
+  useEffect(() => {
+    if (!paperInfo) return
+    const t = window.setTimeout(() => setPaperInfo(false), 10_000)
+    return () => window.clearTimeout(t)
+  }, [paperInfo])
   const day = pickedDay ?? boothToday
 
   useEffect(() => {
@@ -357,7 +365,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   /** 목록에서 노랗게 빛나는 카드 — 부스가 맡겼는데 아직 안 뽑은 것(2026-12-24 사용자 「승인 대기 노란 창 대신 아래 목록에서 하이라이트」) */
   const waitIds = new Map(autoPrint ? waiting.map((q) => [q.id, q] as const) : [])
   // 통합 관리자(jimfflex.vercel.app/admin) — 오늘 결과 · 인화 기다리는 수(이미 뽑은 · 안 뽑기 한 것은 빼고, 5차 점검 K-10) · 부스와 이어졌나
-  useOps('desk', !demo, () => ({ items: items.length, waiting: waiting.length, linked: Boolean(booth) }), () => ({ ok: false, note: '데스크에서 지원하지 않는 명령' }))
+  useOps('desk', !demo, () => ({ items: items.length, waiting: waiting.length, linked: Boolean(booth), paper: { left: paperLeft, why: paper.why } }), () => ({ ok: false, note: '데스크에서 지원하지 않는 명령' }))
   // 새 승인 요청이 오면 「띵」 — 직원이 다른 일을 하다가도 알게
   const pendingCount = useRef(0)
   useEffect(() => {
@@ -415,8 +423,15 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
           {!solo && shell?.swapScreens && <button type="button" className="jd-btn" onClick={() => void shell.swapScreens?.()}><ArrowLeftRight aria-hidden="true" />두 화면 서로 바꾸기</button>}
           {!solo && <button type="button" className="jd-btn" onClick={clearGuest} disabled={!shown}><House aria-hidden="true" />손님 화면 대기로</button>}
           {/* 오른쪽 위 끝 — 프린터가 알려 준 남은 인화 장수, 늘 이 자리(2026-12-24 사용자 「앱 끄기 대신 항상 남은 장수」). 앱 끄기는 오른쪽 아래 앱 관리 창에 있다 */}
-          <span className="jd-paper" data-low={(paperLeft !== null && paperLeft <= PAPER_LOW) || undefined} data-none={paperLeft === null || undefined} title={paperLeft === null ? '프린터에 남은 장수를 아직 확인하지 못했어요. 1분마다 다시 확인해요.' : '프린터에 남은 인화 장수예요. 1분마다 다시 확인해요.'}>
-            <Printer aria-hidden="true" />인화 가능 {paperLeft === null ? <b>—</b> : <><b>{paperLeft}</b>장</>}
+          <span className="jd-paper-wrap">
+            <button type="button" className="jd-paper" data-low={(paperLeft !== null && paperLeft <= PAPER_LOW) || undefined} data-none={paperLeft === null || undefined} aria-expanded={paperInfo} onClick={() => { paper.recheck(); setPaperInfo((v) => !v) }}>
+              <Printer aria-hidden="true" />인화 가능 {paperLeft === null ? <b>—</b> : <><b>{paperLeft}</b>장</>}
+            </button>
+            {paperInfo && (
+              <span className="jd-paper-info" role="status">
+                {paperLeft !== null ? '프린터에 남은 인화 장수예요. 1분마다 다시 확인해요.' : <><b>장수를 확인하지 못했어요</b>{paper.why ?? '확인 중'}</>}
+              </span>
+            )}
           </span>
         </header>
 
