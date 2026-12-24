@@ -17,7 +17,7 @@
  *   - 키오스크 모드(appUrl 이 /kiosk): 키오스크 웹이 찾는 window.kiosk 를 건다(preload.js) — 영수증(감열) 프린터가 있으면
  *     영수증 PNG 를 ESC/POS 래스터로 바꿔 RAW 로 보내고(raw-print.ps1), 없으면 결과는 휴대폰 QR. 발권 번호는 그날 0001 부터(exe 옆 ticket.json). 화면 배율 'fit' = 설계 560×996 이 다 들어가게. 설치: ACSCENT-Kiosk-Setup.cmd
  */
-const { app, BrowserWindow, ipcMain, globalShortcut, session, screen, powerMonitor, nativeImage, net, desktopCapturer, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, globalShortcut, session, screen, powerMonitor, nativeImage, net, desktopCapturer, shell, clipboard } = require('electron')
 const updater = require('./updater')
 const { execFile, fork } = require('child_process')
 const crypto = require('crypto')
@@ -106,6 +106,8 @@ const DEFAULTS = {
   gateAfterPrintSec: 25,
   /** 앱 코드를 설치 파일 것 그대로 둔다 — 자동 · 관리자 창 업데이트 모두 앱은 안 바꾸고 화면만 새로 */
   pinnedAppCode: false,
+  /** 'diag' = 켜면 기기 점검 상황판(diag.html)부터. 잠금 화면에도 「기기 점검」 단추가 생긴다 */
+  startPage: '',
 }
 const clampZoom = (z) => Math.min(2, Math.max(1, Number(z) || 1))
 /** 키오스크 화면 설계 크기 — 모든 키오스크 프로그램이 CSS 560×996 으로 짜여 있다(안드로이드 앱과 같은 셈) */
@@ -291,6 +293,7 @@ async function retryNow() {
   if (quitting) return ok
   // 확인하는 사이 이미 손님 화면으로 넘어갔으면 건드리지 않는다
   if (!win || win.isDestroyed() || !win.webContents.getURL().startsWith('file:')) return ok
+  if (onDiagPage()) return ok // 기기 점검 상황판을 보는 중이면 그대로
   if (ok && Date.now() > offlineHoldUntil) loadBooth()
   else retryLater()
   return ok
@@ -383,7 +386,7 @@ function applyWhenIdle() {
   if (pendingReload) {
     pendingReload = false
     log('웹 새 배포로 새로고침(손님 없음)')
-    session.defaultSession.clearCache().catch(() => {}).then(loadBooth)
+    session.defaultSession.clearCache().catch(() => {}).then(() => { if (!onDiagPage()) loadBooth() })
   }
 }
 
@@ -525,7 +528,8 @@ function createWindow() {
     if (!url.startsWith(appOrigin) && !url.startsWith('file:')) event.preventDefault()
   })
 
-  loadBooth()
+  if (config.startPage === 'diag') loadDiag()
+  else loadBooth()
 }
 
 // ── 별내 체험기 앱 아이콘(1.2.8 — 2026-12-21 사용자 지시 「앱 아이콘: 파란 라운드 사각형 안 카메라 + 오른쪽 아래 한글 별내」)
@@ -611,7 +615,7 @@ const gate = {
   blockedUntil: 0,
 }
 ipcMain.on('gate:state', (event) => {
-  event.returnValue = { on: gate.on, open: gate.open, watermark: String(config.watermark || ''), appName: String(config.appName || '') }
+  event.returnValue = { on: gate.on, open: gate.open, watermark: String(config.watermark || ''), appName: String(config.appName || ''), diag: config.startPage === 'diag' }
 })
 ipcMain.on('gate:activity', () => { gate.lastInput = Date.now() })
 ipcMain.handle('gate:unlock', (_event, pin) => {
@@ -652,6 +656,207 @@ setInterval(() => {
   if (gate.printedAt && idle >= Number(config.gateAfterPrintSec || 25)) closeGate(`인화 뒤 ${Math.round(idle)}초 손 뗌`)
   else if (idle >= Number(config.gateIdleSec || 90)) closeGate(`${Math.round(idle)}초 손 뗌`)
 }, 2000)
+
+// ── 기기 점검 상황판(diag.html, 「포토부스 테스트」 2026-12-24 사용자: 「중고 포토부스에 꽂아 우리 프로그램이 되는지 —
+// 카메라 · 프린터가 잘 잡히는지 상황판, 문제면 해결 방법, 감지된 기기에 맞는 드라이버를 받아 깔기」).
+// 읽기는 device-scan.ps1, 판정 · 해결 방법 글은 diag.html, 드라이버 목록은 driver-catalog.json(공식 주소 + sha256 만).
+const DIAG_FILE = path.join(__dirname, 'diag.html')
+function onDiagPage() {
+  try { return Boolean(win && !win.isDestroyed() && /\/diag\.html(\?|$)/.test(win.webContents.getURL())) } catch { return false }
+}
+function loadDiag() {
+  if (!win || win.isDestroyed() || !fs.existsSync(DIAG_FILE)) return loadBooth()
+  clearTimeout(retryTimer)
+  win.loadFile(DIAG_FILE).catch(() => {})
+}
+function readCatalog() {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'driver-catalog.json'), 'utf8')) } catch { return { printers: [], cameras: [] } }
+}
+const psQuote = (v) => `'${String(v).replace(/'/g, "''")}'`
+const diagSend = (ch, data) => { try { if (win && !win.isDestroyed()) win.webContents.send(ch, data) } catch { /* 닫힘 */ } }
+
+// 점검 기능(인쇄 · 드라이버 설치 · 관리자 권한)은 앱 안 diag.html 에서 부를 때만 — 부스 웹(원격 주소)에서는 못 부른다
+const isDiagSender = (e) => { try { return /^file:.*\/diag\.html(\?|$)/.test(e.senderFrame.url) } catch { return false } }
+const diagHandle = (ch, fn) => ipcMain.handle(ch, (e, ...args) => (isDiagSender(e) ? fn(e, ...args) : { ok: false, error: '점검 화면에서만 쓸 수 있어요' }))
+
+// 잠금 화면 단추(부스 웹 위) — 점검 앱일 때만
+ipcMain.handle('diag:open', () => { if (config.startPage !== 'diag') return { ok: false }; loadDiag(); return { ok: true } })
+diagHandle('diag:open-booth', () => { loadBooth(); return { ok: true } })
+diagHandle('diag:info', () => {
+  const displays = screen.getAllDisplays().map((d) => ({ w: d.size.width, h: d.size.height, scale: d.scaleFactor, touch: d.touchSupport, primary: d.id === screen.getPrimaryDisplay().id }))
+  return {
+    version: app.getVersion(), appName: config.appName || "AC'SCENT 포토부스", watermark: config.watermark || '', appUrl: config.appUrl,
+    printerName: config.printerName || '', cameraBridge: config.cameraBridge !== false, cameraBackend: config.cameraBackend || '',
+    platform: process.platform, displays, exeDir: EXE_DIR, catalog: readCatalog(),
+  }
+})
+diagHandle('diag:scan', async () => {
+  if (process.platform !== 'win32') return { ok: false, error: '윈도우에서만 기기를 읽을 수 있어요' }
+  const t0 = Date.now()
+  const { error, out, err } = await runPs(['-File', path.join(__dirname, 'device-scan.ps1')], 60000)
+  const line = out.split(/\r?\n/).reverse().find((l) => l.trim().startsWith('{'))
+  if (!line) { log('기기 점검 실패', (err || (error && error.message) || out).slice(0, 300)); return { ok: false, error: '기기 목록을 읽지 못했어요' } }
+  try {
+    const data = JSON.parse(line)
+    log('기기 점검', `${Date.now() - t0}ms`, `프린터 ${[].concat(data.printers || []).length} · 장치 ${[].concat(data.devices || []).length}`)
+    return { ok: true, data }
+  } catch (e) { return { ok: false, error: e.message } }
+})
+diagHandle('diag:internet', async () => {
+  const t0 = Date.now()
+  try {
+    const res = await net.fetch(`${appOrigin}/api/photobooth/version`, { cache: 'no-store' })
+    return { ok: res.ok, status: res.status, ms: Date.now() - t0 }
+  } catch (e) { return { ok: false, error: e.message, ms: Date.now() - t0 } }
+})
+/** 시험 인쇄 — 상황판이 그린 4x6 원판(JPEG)을 부스와 같은 길(print-photo.ps1)로 그 프린터에 */
+diagHandle('diag:print-test', async (_e, printerName, dataUrl) => {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/jpeg')) return { ok: false, error: '원판이 없어요' }
+  const file = path.join(os.tmpdir(), `acscent-diag-print-${Date.now()}.jpg`)
+  fs.writeFileSync(file, Buffer.from(dataUrl.split(',')[1], 'base64'))
+  const args = ['-File', path.join(__dirname, 'print-photo.ps1'), '-Image', file, '-Paper', config.paperName || 'PR (4x6)']
+  if (printerName) args.push('-Printer', String(printerName))
+  if (config.watermark) args.push('-Watermark', String(config.watermark))
+  const t0 = Date.now()
+  const { out, err, error } = await runPs(args, 120000)
+  fs.unlink(file, () => {})
+  const line = (out.match(/^printed\|.*$/m) || [])[0]
+  log('점검 시험 인쇄', printerName, line || (err || (error && error.message) || out).slice(0, 300))
+  return line ? { ok: true, line, ms: Date.now() - t0 } : { ok: false, error: (err || out || (error && error.message) || '').trim().slice(0, 300) }
+})
+/** 윈도우 기본 프린터로 — 부스는 config printerName 이 비어 있으면 기본 프린터로 보낸다 */
+diagHandle('diag:set-default', async (_e, name) => {
+  const { out, err } = await runPs(['-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8; Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows' -Name LegacyDefaultPrinterMode -Type DWord -Value 1; (New-Object -ComObject WScript.Network).SetDefaultPrinter(${psQuote(name)}); (Get-CimInstance Win32_Printer | Where-Object { $_.Default } | Select-Object -First 1).Name`], 20000)
+  const now = out.trim().split(/\r?\n/).pop()
+  if (config.printerName && config.printerName !== name) saveConfig({ printerName: '' })
+  log('점검 기본 프린터', name, '→', now)
+  return now === name ? { ok: true } : { ok: false, error: (err || `지금 기본 프린터: ${now}`).slice(0, 200) }
+})
+diagHandle('diag:clear-jobs', async (_e, name) => {
+  const { out, err } = await runPs(['-Command', `Get-PrintJob -PrinterName ${psQuote(name)} -ErrorAction Stop | Remove-PrintJob -ErrorAction Stop; @(Get-PrintJob -PrinterName ${psQuote(name)}).Count`], 30000)
+  const left = parseInt(out.trim().split(/\r?\n/).pop(), 10)
+  log('점검 밀린 인쇄 지우기', name, out.trim(), err.slice(0, 200))
+  return left === 0 ? { ok: true } : { ok: false, error: '다 지우지 못했어요 — 「인쇄 스풀러 다시 켜기」를 눌러 보세요' }
+})
+/** 관리자 권한으로 한 줄 — 윈도우 허용 창(UAC)이 뜬다. 결과는 파일로 돌려받는다 */
+async function runElevated(script, timeout) {
+  const tag = `${Date.now()}`
+  const result = path.join(os.tmpdir(), `acscent-elev-${tag}.txt`)
+  const body = path.join(os.tmpdir(), `acscent-elev-${tag}.ps1`)
+  fs.writeFileSync(body, '\ufeff' + `$ErrorActionPreference = 'Continue'\n$log = @()\ntry {\n${script}\n} catch { $log += "ERR $($_.Exception.Message)" }\n[IO.File]::WriteAllText(${psQuote(result)}, ($log -join "\`n"), (New-Object Text.UTF8Encoding $false))\n`, 'utf8')
+  const { err, error } = await runPs(['-Command', `Start-Process -FilePath powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File "${body}"'`], timeout)
+  let text = ''
+  try { text = fs.readFileSync(result, 'utf8') } catch { /* 허용 안 함 */ }
+  fs.unlink(body, () => {}); fs.unlink(result, () => {})
+  if (!text && /cancel|취소|1223/i.test(String(err || (error && error.message) || ''))) return { ok: false, error: '윈도우 허용 창에서 「예」를 눌러야 해요', text }
+  if (!text) return { ok: false, error: '관리자 권한으로 실행하지 못했어요', text }
+  return { ok: !/^ERR /m.test(text), text }
+}
+diagHandle('diag:restart-spooler', async () => {
+  const r = await runElevated(`Restart-Service Spooler -Force; Start-Sleep -Seconds 2; $log += "spooler $((Get-Service Spooler).Status)"`, 60000)
+  log('점검 스풀러 다시 켜기', r.text || r.error)
+  return r
+})
+diagHandle('diag:camera-consent', async () => { await ensureCameraConsent().catch(() => {}); return { ok: true } })
+/** 웹캠 여는 방식 바꾸기 — 앱을 다시 켜야 먹는다 */
+diagHandle('diag:camera-backend', (_e, mode) => {
+  saveConfig({ cameraBackend: mode === 'directshow' ? 'directshow' : '', startPage: config.startPage })
+  log('점검 웹캠 방식', mode || '기본')
+  setTimeout(() => { quitting = true; globalShortcut.unregisterAll(); app.relaunch(); app.exit(0) }, 300)
+  return { ok: true }
+})
+/** 드라이버 받아 깔기 — 목록(driver-catalog.json)의 공식 주소에서 받고 sha256 이 맞을 때만. inf 묶음은 pnputil, exe · msi 는 설치 창을 띄운다 */
+let driverBusy = false
+diagHandle('diag:install-driver', async (_e, id) => {
+  if (driverBusy) return { ok: false, error: '다른 드라이버를 까는 중이에요' }
+  const cat = readCatalog()
+  const item = [].concat(cat.printers || [], cat.cameras || []).find((x) => x.id === id)
+  if (!item || !item.download || !/^https:\/\//.test(item.download) || !/^[0-9a-f]{64}$/i.test(item.sha256 || '')) return { ok: false, error: '이 기기는 자동으로 받을 드라이버가 없어요' }
+  driverBusy = true
+  const dir = path.join(os.tmpdir(), 'acscent-drivers', id)
+  try {
+    fs.mkdirSync(dir, { recursive: true })
+    const file = path.join(dir, item.file || path.basename(new URL(item.download).pathname) || 'driver.bin')
+    let have = false
+    try { have = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') === item.sha256.toLowerCase() } catch { /* 없음 */ }
+    if (!have) {
+      diagSend('diag:progress', { id, step: '받는 중', ratio: 0 })
+      const res = await net.fetch(item.download, { cache: 'no-store' })
+      if (!res.ok || !res.body) throw new Error(`받기 실패 (${res.status})`)
+      const total = Number(res.headers.get('content-length')) || item.bytes || 0
+      const hash = crypto.createHash('sha256')
+      const outStream = fs.createWriteStream(file)
+      let got = 0, last = 0
+      const reader = res.body.getReader()
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        hash.update(value); outStream.write(Buffer.from(value)); got += value.length
+        if (Date.now() - last > 300) { last = Date.now(); diagSend('diag:progress', { id, step: '받는 중', ratio: total ? got / total : 0, got }) }
+      }
+      await new Promise((r) => outStream.end(r))
+      if (hash.digest('hex') !== item.sha256.toLowerCase()) { fs.unlink(file, () => {}); throw new Error('받은 파일이 확인해 둔 것과 달라요(sha256) — 설치하지 않았어요') }
+    }
+    diagSend('diag:progress', { id, step: '설치 중 — 윈도우 허용 창에서 「예」', ratio: 1 })
+    let r
+    if (item.kind === 'inf-zip') {
+      const ex = path.join(dir, 'x')
+      r = await runElevated([
+        `if (Test-Path ${psQuote(ex)}) { Remove-Item -Recurse -Force ${psQuote(ex)} }`,
+        `Expand-Archive -Force -LiteralPath ${psQuote(file)} -DestinationPath ${psQuote(ex)}`,
+        // 묶음 안에 zip 이 또 있으면 한 번 더 푼다
+        `Get-ChildItem -Recurse -Filter *.zip ${psQuote(ex)} | ForEach-Object { Expand-Archive -Force -LiteralPath $_.FullName -DestinationPath (Join-Path $_.DirectoryName $_.BaseName) }`,
+        `$pnp = Join-Path $env:WINDIR 'System32\\pnputil.exe'`,
+        // infDir — 한 묶음에 윈도우 판마다 폴더가 따로 있으면(시티즌 CY-02 등) 맞는 폴더만
+        `$o = & $pnp /add-driver (Join-Path ${psQuote(path.join(ex, String(item.infDir || '').replace(/\.\./g, '')))} '*.inf') /subdirs /install 2>&1 | Out-String; $log += "pnputil $LASTEXITCODE $($o -replace '\\s+', ' ')"`,
+        `& $pnp /scan-devices 2>&1 | Out-Null`,
+        `if (@(0, 259, 3010) -notcontains $LASTEXITCODE) { $log += "scan $LASTEXITCODE" }`,
+      ].join('\n'), 300000)
+      if (r.ok && /pnputil (\d+)/.test(r.text) && !['0', '259', '3010'].includes(r.text.match(/pnputil (\d+)/)[1])) r.ok = false
+    } else if (item.kind === 'zip-exe') {
+      // 묶음 안 설치 프로그램(item.run, 예: DriverPackage/setup_x64.exe)을 켠다 — 창이 뜨면 사람이 「설치」
+      const ex = path.join(dir, 'x')
+      const rel = String(item.run || '').replace(/\//g, '\\')
+      r = await runElevated([
+        `if (Test-Path ${psQuote(ex)}) { Remove-Item -Recurse -Force ${psQuote(ex)} }`,
+        `Expand-Archive -Force -LiteralPath ${psQuote(file)} -DestinationPath ${psQuote(ex)}`,
+        `$exe = Get-ChildItem -Recurse -File ${psQuote(ex)} | Where-Object { $_.FullName.EndsWith(${psQuote(rel)}, 'OrdinalIgnoreCase') } | Select-Object -First 1`,
+        `if (-not $exe) { throw '묶음 안에 설치 프로그램이 없어요' }`,
+        `Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.DirectoryName -Wait; $log += "ran $($exe.Name)"`,
+      ].join('\n'), 900000)
+    } else if (item.kind === 'exe' || item.kind === 'msi') {
+      const run = item.kind === 'msi' ? `Start-Process msiexec.exe -ArgumentList '/i', ${psQuote(file)} -Wait` : `Start-Process -FilePath ${psQuote(file)} -Wait`
+      // then — 풀기만 하는 설치 파일(코닥: C:\Kodak 에 풀림)이면 풀린 곳의 Install_Drv.exe 를 이어서
+      const then = item.then && /^[A-Za-z]:\\/.test(item.then)
+        ? `; $n = Get-ChildItem -Recurse -File -Filter 'Install_Drv.exe' ${psQuote(item.then)} -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($n) { Start-Process -FilePath $n.FullName -WorkingDirectory $n.DirectoryName -Wait; $log += "ran $($n.FullName)" }`
+        : ''
+      r = await runElevated(`${run}; $log += 'installer done'${then}`, 900000)
+    } else {
+      throw new Error('이 드라이버는 손으로 깔아야 해요')
+    }
+    log('점검 드라이버 설치', id, r.ok ? '성공' : '실패', (r.text || r.error || '').slice(0, 400))
+    return r.ok ? { ok: true, text: r.text } : { ok: false, error: r.error || '설치가 끝나지 않았어요', text: r.text }
+  } catch (e) {
+    log('점검 드라이버 설치 실패', id, e.message)
+    return { ok: false, error: e.message }
+  } finally {
+    driverBusy = false
+  }
+})
+/** 공식 다운로드 페이지 열기(자동으로 받을 수 없는 기기) — 기본 브라우저로 */
+diagHandle('diag:open-page', (_e, url) => {
+  if (!/^https:\/\//.test(String(url || ''))) return { ok: false }
+  shell.openExternal(String(url)).catch(() => {})
+  return { ok: true }
+})
+/** 점검 보고서 — exe 옆 파일 + 클립보드(카톡 · 메일로 보내기) */
+diagHandle('diag:save-report', (_e, text) => {
+  const file = path.join(EXE_DIR, `점검-${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')}.txt`)
+  try { fs.writeFileSync(file, '\ufeff' + String(text || ''), 'utf8') } catch (e) { return { ok: false, error: e.message } }
+  try { clipboard.writeText(String(text || '')) } catch { /* 없음 */ }
+  log('점검 보고서', file)
+  return { ok: true, file }
+})
 
 ipcMain.on('booth:start', (event) => {
   event.returnValue = { startMode: String(config.startMode || ''), startStamp: String(config.startStamp || '') }

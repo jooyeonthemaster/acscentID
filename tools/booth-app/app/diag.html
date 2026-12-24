@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>기기 점검</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  기기 점검 상황판 — 「포토부스 테스트」(2026-12-24 사용자: 중고 포토부스에 꽂아 우리 프로그램이 되는지 보기).
+  카메라(캐논 · 웹캠) · 사진 프린터 · 인터넷 · 화면을 한 화면에. 문제마다 「이렇게 고쳐요」와 누르면 고치는 단추.
+  드라이버가 없는 프린터는 driver-catalog.json 의 공식 주소에서 받아 깐다(main.js diag:install-driver).
+  기기 읽기는 main.js(diag:scan → device-scan.ps1), 캐논은 브리지(127.0.0.1:9120)에 바로, 웹캠은 이 화면이 직접 연다.
+  ?mock=1 — 윈도우가 아닌 곳에서 화면만 보기(가짜 기기)
+-->
+<style>
+  :root { --bg: #f4f2ee; --card: #fff; --ink: #1d1b18; --sub: #6b665e; --line: #e4dfd6; --ok: #1f8a4c; --warn: #c27a06; --bad: #c8322b; --info: #4b6fa8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif; }
+  body { overflow-y: auto; -webkit-user-select: none; user-select: none; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 16px 28px; background: #1d1b18; color: #fff; }
+  header h1 { margin: 0; font-size: 24px; font-weight: 800; }
+  header .app { color: #f5c84c; font-weight: 700; font-size: 15px; letter-spacing: .08em; }
+  header .grow { flex: 1; }
+  header .meta { color: #b9b3a8; font-size: 14px; }
+  button { font: inherit; border: 0; border-radius: 12px; cursor: pointer; }
+  .hbtn { height: 48px; padding: 0 20px; font-size: 17px; font-weight: 700; background: #34312c; color: #fff; }
+  .hbtn.go { background: #f5c84c; color: #1d1b18; }
+  .hbtn:disabled { opacity: .5; }
+  main { padding: 22px 28px 60px; max-width: 1500px; margin: 0 auto; }
+  .verdict { display: flex; align-items: center; gap: 18px; padding: 22px 26px; border-radius: 18px; background: var(--card); border: 2px solid var(--line); margin-bottom: 22px; }
+  .verdict .big { font-size: 28px; font-weight: 800; }
+  .verdict .small { color: var(--sub); font-size: 16px; margin-top: 4px; }
+  .verdict .dot { width: 22px; height: 22px; border-radius: 50%; flex: none; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 22px; align-items: start; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+  section > h2 { margin: 0; padding: 16px 20px; font-size: 20px; font-weight: 800; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+  section > h2 .n { margin-left: auto; font-size: 14px; color: var(--sub); font-weight: 600; }
+  .item { padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .row { display: flex; align-items: flex-start; gap: 12px; }
+  .chip { flex: none; font-size: 14px; font-weight: 800; padding: 4px 10px; border-radius: 999px; color: #fff; margin-top: 2px; }
+  .chip.ok { background: var(--ok); } .chip.warn { background: var(--warn); } .chip.bad { background: var(--bad); } .chip.info { background: var(--info); }
+  .title { font-size: 18px; font-weight: 800; line-height: 1.35; }
+  .detail { color: var(--sub); font-size: 15px; margin-top: 4px; line-height: 1.5; word-break: break-all; }
+  .fix { margin: 10px 0 0; padding: 12px 14px 12px 34px; background: #fbf7ef; border-radius: 12px; font-size: 16px; line-height: 1.6; }
+  .fix b { display: block; margin-left: -20px; margin-bottom: 2px; color: var(--warn); }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .act { height: 44px; padding: 0 16px; font-size: 16px; font-weight: 700; background: #ece7dd; color: var(--ink); }
+  .act.main { background: #1d1b18; color: #fff; }
+  .act:disabled { opacity: .45; }
+  .out { margin-top: 8px; font-size: 15px; color: var(--sub); }
+  .out.ok { color: var(--ok); } .out.bad { color: var(--bad); }
+  .bar { height: 8px; background: #ece7dd; border-radius: 6px; overflow: hidden; margin-top: 8px; }
+  .bar i { display: block; height: 100%; background: var(--ok); width: 0; transition: width .2s; }
+  .media { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .media video, .media img, .media canvas { width: 240px; height: 160px; object-fit: cover; background: #222; border-radius: 10px; }
+  .muted { color: var(--sub); font-size: 15px; padding: 14px 20px; }
+  details { padding: 10px 20px 16px; }
+  details summary { cursor: pointer; color: var(--sub); font-size: 15px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
+  td, th { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; word-break: break-all; }
+  .spin { display: inline-block; width: 16px; height: 16px; border: 3px solid #ccc; border-top-color: #555; border-radius: 50%; animation: s 0.8s linear infinite; vertical-align: -3px; }
+  @keyframes s { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="app" id="appName">포토부스 테스트</div>
+    <h1>기기 점검</h1>
+  </div>
+  <div class="meta" id="meta"></div>
+  <div class="grow"></div>
+  <button class="hbtn" id="rescan">다시 확인</button>
+  <button class="hbtn" id="report">보고서 복사</button>
+  <button class="hbtn go" id="openBooth">포토부스 열기 →</button>
+</header>
+<main>
+  <div class="verdict" id="verdict"><span class="spin"></span><div><div class="big">기기를 살펴보는 중…</div><div class="small">카메라 · 프린터 · 인터넷을 차례로 봐요 (10초쯤)</div></div></div>
+  <div class="cols">
+    <section id="secCamera"><h2>📷 카메라 <span class="n"></span></h2><div class="body"><div class="muted">찾는 중…</div></div></section>
+    <section id="secPrinter"><h2>🖨 사진 프린터 <span class="n"></span></h2><div class="body"><div class="muted">찾는 중…</div></div></section>
+    <section id="secOther"><h2>🌐 인터넷 · 화면 · 윈도우 <span class="n"></span></h2><div class="body"><div class="muted">찾는 중…</div></div></section>
+    <section id="secRaw"><h2>🔎 꽂힌 장치 전체 <span class="n"></span></h2><div class="body"><div class="muted">찾는 중…</div></div></section>
+  </div>
+</main>
+<script>
+'use strict'
+const MOCK = new URLSearchParams(location.search).has('mock')
+const BRIDGE = 'http://127.0.0.1:9120'
+const $ = (s, r = document) => r.querySelector(s)
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const arr = (v) => (Array.isArray(v) ? v : v == null ? [] : [v])
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const LEVEL_TEXT = { ok: '정상', warn: '확인', bad: '안 됨', info: '참고' }
+const PHOTO_RE = /DNP|DS-?\d{2,3}|DS-?RX1|QW410|Sinfonia|Shinko|CHC-?S\d|S2145|\bCS-?2\b|HiTi|P5\d\dL|P7\d\dL|P9\d\dL|Mitsubishi|CP-?D\d|CP-?M\d|CP-?K\d|CP-?W\d|Citizen|CX-?0\d|CY-?0\d|CZ-?0\d|CW-?0\d|Kodak|SELPHY|Canon CP\d/i
+// 윈도우 프린터 오류 상태(DetectedErrorState)
+const PRN_STATE = { 3: '용지가 얼마 안 남았어요', 4: '용지가 없어요', 5: '리본이 얼마 안 남았어요', 6: '리본이 없어요', 7: '덮개가 열려 있어요', 8: '용지가 걸렸어요', 9: '꺼져 있어요(오프라인)', 10: '점검이 필요해요', 11: '출력함이 가득 찼어요' }
+// 장치 관리자 오류 코드
+const PNP_CODE = { 1: '설정이 안 됐어요', 10: '장치를 시작하지 못했어요', 18: '드라이버를 다시 깔아야 해요', 22: '꺼져 있어요(사용 안 함)', 24: '장치가 빠졌거나 드라이버가 없어요', 28: '드라이버가 없어요', 31: '드라이버가 맞지 않아요', 43: '장치가 오류를 냈어요(선 · 전원)', 45: '연결이 끊겼어요' }
+
+let api = window.diag
+let info = null
+let scan = null
+let catalog = { printers: [], cameras: [], unsupportedCameraVendors: [], printerVendors: [] }
+let items = { camera: [], printer: [], other: [] }
+let streams = []
+let liveTimer = 0
+
+// ───────── 가짜 기기(?mock=1) — 화면 모양 보기용 ─────────
+if (MOCK || !api) {
+  const fakeScan = {
+    at: new Date().toISOString(), os: 'Microsoft Windows 11 Pro 10.0.22631 64비트', spooler: 'Running',
+    devices: [
+      { name: 'Canon EOS 200D II', cls: 'WPD', id: 'USB\\VID_04A9&PID_32F4\\0001', vid: '04A9', pid: '32F4', status: 'OK', code: 0 },
+      { name: 'Logitech HD Pro Webcam C920', cls: 'Camera', id: 'USB\\VID_046D&PID_082D&MI_00\\7', vid: '046D', pid: '082D', status: 'OK', code: 0 },
+      { name: 'DS620', cls: 'USB', id: 'USB\\VID_1452&PID_8B01\\12', vid: '1452', pid: '8B01', status: 'Error', code: 28 },
+      { name: 'Nikon DSC D3500', cls: 'WPD', id: 'USB\\VID_04B0&PID_0445\\9', vid: '04B0', pid: '0445', status: 'OK', code: 0 },
+      { name: 'Unknown USB Printer', cls: 'USB', id: 'USB\\VID_0D16&PID_0507\\1', vid: '0D16', pid: '0507', status: 'Error', code: 28 },
+    ],
+    printers: [
+      { name: 'DS-RX1', driver: 'DS-RX1', port: 'USB001', default: true, offline: false, status: 3, state: 2, jobs: [], paper4x6: 'PR (4x6)', papers: 9, virtual: false },
+      { name: 'Sinfonia CHC-S2145', driver: 'Sinfonia CHC-S2145', port: 'USB002', default: false, offline: true, status: 7, state: 9, jobs: [{ id: 3, status: 'Error, Printing', doc: 'ACSCENT WOW Photo' }], paper4x6: '6x4', papers: 4, virtual: false },
+      { name: 'Microsoft Print to PDF', driver: 'Microsoft Print To PDF', port: 'PORTPROMPT:', default: false, offline: false, jobs: [], virtual: true },
+    ],
+    cameraConsent: { machine: 'Allow', user: 'Allow', desktop: 'Allow' },
+    busyApps: ['EOS Utility'],
+  }
+  api = {
+    info: async () => ({ version: '1.2.9', appName: '포토부스 테스트', watermark: 'TEST', printerName: '', cameraBridge: true, platform: 'mock', displays: [{ w: 1080, h: 1920, scale: 1, touch: 'available', primary: true }], catalog: await fetch('driver-catalog.json').then((r) => r.json()).catch(() => ({})) }),
+    scan: async () => { await sleep(600); return { ok: true, data: fakeScan } },
+    internet: async () => ({ ok: true, status: 200, ms: 182 }),
+    printTest: async () => { await sleep(900); return { ok: true, line: 'printed|DS-RX1|PR (4x6)|...' } },
+    setDefault: async () => ({ ok: true }), clearJobs: async () => ({ ok: true }), restartSpooler: async () => ({ ok: true }),
+    cameraConsent: async () => ({ ok: true }), cameraBackend: async () => ({ ok: true }),
+    installDriver: async (id) => { for (let i = 0; i <= 10; i++) { progressFns.forEach((f) => f({ id, step: '받는 중', ratio: i / 10 })); await sleep(120) } return { ok: true } },
+    openPage: async () => ({ ok: true }), saveReport: async () => ({ ok: true, file: 'C:\\ACSCENT-Photobooth-Test\\점검.txt' }), openBooth: async () => ({ ok: true }),
+    onProgress: (fn) => progressFns.push(fn),
+  }
+}
+var progressFns = progressFns || []
+const progressHandlers = {}
+
+// ───────── 도움 ─────────
+function osIs11() { const m = String(scan && scan.os || '').match(/10\.0\.(\d+)/); return m ? Number(m[1]) >= 22000 : true }
+function vendorOf(vid) { const v = arr(catalog.printerVendors).find((x) => x.vid === vid); return v ? v.vendor : '' }
+function catalogFor(dev) {
+  const key = `${dev.vid}:${dev.pid}`
+  const want = osIs11() ? '11' : '10'
+  const hits = arr(catalog.printers).filter((c) => arr(c.usb).includes(key))
+  return hits.find((c) => c.os === want) || hits.find((c) => c.os === 'any') || hits[0] || null
+}
+function catalogByName(name) {
+  const want = osIs11() ? '11' : '10'
+  const hits = arr(catalog.printers).filter((c) => { try { return c.match && new RegExp(c.match, 'i').test(name) } catch { return false } })
+  return hits.find((c) => c.os === want) || hits.find((c) => c.os === 'any') || hits[0] || null
+}
+async function fetchT(url, opts = {}, ms = 1500) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms)
+  try { return await fetch(url, { ...opts, signal: c.signal, cache: 'no-store' }) } finally { clearTimeout(t) }
+}
+
+// 한 줄(항목) 그리기 — actions: [{ label, main, run(out, btn) }]
+function renderItem(it) {
+  const el = document.createElement('div')
+  el.className = 'item'
+  el.innerHTML = `<div class="row"><span class="chip ${it.level}">${LEVEL_TEXT[it.level]}</span><div style="flex:1;min-width:0">
+    <div class="title">${esc(it.title)}</div>${it.detail ? `<div class="detail">${esc(it.detail)}</div>` : ''}
+    ${it.fixes && it.fixes.length ? `<ol class="fix"><b>이렇게 고쳐요</b>${it.fixes.map((f) => `<li>${esc(f)}</li>`).join('')}</ol>` : ''}
+    <div class="media"></div><div class="acts"></div><div class="out"></div></div></div>`
+  const acts = $('.acts', el), out = $('.out', el)
+  for (const a of it.actions || []) {
+    const b = document.createElement('button')
+    b.className = 'act' + (a.main ? ' main' : '')
+    b.textContent = a.label
+    b.addEventListener('click', async () => {
+      b.disabled = true
+      out.className = 'out'; out.innerHTML = '<span class="spin"></span> 하는 중…'
+      try { await a.run(out, el) } catch (e) { out.className = 'out bad'; out.textContent = `안 됐어요 — ${e.message || e}` }
+      b.disabled = false
+    })
+    acts.appendChild(b)
+  }
+  if (it.mount) it.mount($('.media', el), out)
+  return el
+}
+function renderSection(id, list, emptyText) {
+  const sec = document.getElementById(id)
+  const body = $('.body', sec)
+  body.innerHTML = ''
+  if (!list.length) body.innerHTML = `<div class="muted">${esc(emptyText)}</div>`
+  const order = { bad: 0, warn: 1, info: 2, ok: 3 }
+  list.slice().sort((a, b) => order[a.level] - order[b.level]).forEach((it) => body.appendChild(renderItem(it)))
+  const bad = list.filter((x) => x.level === 'bad').length, warn = list.filter((x) => x.level === 'warn').length
+  $('h2 .n', sec).textContent = bad ? `안 됨 ${bad}` : warn ? `확인 ${warn}` : list.length ? '모두 정상' : ''
+}
+function result(out, r, okText) {
+  if (r && r.ok) { out.className = 'out ok'; out.textContent = okText; return true }
+  out.className = 'out bad'; out.textContent = `안 됐어요 — ${(r && r.error) || '알 수 없음'}`
+  return false
+}
+
+// ───────── 카메라 ─────────
+async function checkCameras(devs) {
+  const list = []
+  const busy = arr(scan && scan.busyApps)
+  const canonUsb = devs.filter((d) => d.vid === '04A9' && !/Printer|PrintQueue/i.test(d.cls) && !/SELPHY|CP\d{3,4}/i.test(d.name))
+  // 1) 캐논 DSLR — 앱 안의 캐논 연결 프로그램(브리지)
+  let health = null
+  if (!MOCK) { try { const r = await fetchT(`${BRIDGE}/health`); health = r.ok ? await r.json() : null } catch { health = null } }
+  else health = { connected: false, error: '카메라 없음' }
+  if (health && health.connected) {
+    list.push({
+      level: 'ok', title: `캐논 ${health.model || 'DSLR'} 연결됨`, detail: '포토부스가 이 카메라로 찍어요(웹캠보다 먼저).',
+      mount: (media) => {
+        const img = document.createElement('img'); media.appendChild(img)
+        clearInterval(liveTimer)
+        liveTimer = setInterval(async () => {
+          if (document.hidden) return
+          try { const r = await fetchT(`${BRIDGE}/frame.jpg`, {}, 2000); if (r.status === 200) { const u = URL.createObjectURL(await r.blob()); const old = img.src; img.src = u; if (old) URL.revokeObjectURL(old) } } catch {}
+        }, 400)
+      },
+      actions: [{ label: '시험 촬영', main: true, run: async (out, el) => {
+        const t0 = Date.now()
+        const r = await fetchT(`${BRIDGE}/capture`, { method: 'POST' }, 20000)
+        if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `촬영 실패 (${r.status})`) }
+        const blob = await r.blob(); const bmp = await createImageBitmap(blob)
+        const img = document.createElement('img'); img.src = URL.createObjectURL(blob); $('.media', el).appendChild(img)
+        out.className = 'out ok'; out.textContent = `찍혔어요 — ${bmp.width}×${bmp.height} · ${(blob.size / 1048576).toFixed(1)}MB · ${((Date.now() - t0) / 1000).toFixed(1)}초`
+      } }],
+    })
+  } else if (canonUsb.length) {
+    list.push({
+      level: 'bad', title: `캐논 카메라가 꽂혀 있는데 연결이 안 돼요`, detail: `${canonUsb.map((d) => d.name).join(', ')}${health && health.error ? ` · ${health.error}` : ''}${health ? '' : ' · 캐논 연결 프로그램이 응답하지 않아요'}`,
+      fixes: [
+        ...(busy.length ? [`카메라를 잡고 있는 프로그램을 끄세요: ${busy.join(', ')}`] : []),
+        '카메라 전원 스위치를 「동영상」이 아닌 ON(사진)에 두세요',
+        '카메라 메뉴에서 「자동 전원 오프」를 「사용 안 함」으로',
+        '카메라를 껐다 켜고, USB 선을 PC 뒤쪽 포트에 바로(허브 없이) 꽂으세요',
+        '그래도 안 되면 다른 USB 선으로(충전 전용 선이면 안 잡혀요)',
+        ...(health ? [] : ['캐논 부품(EDSDK)이 빠졌을 수 있어요 → 설치 파일을 다시 실행하세요']),
+      ],
+      actions: [{ label: '다시 확인', run: async () => run() }],
+    })
+  } else if (health) {
+    list.push({ level: 'info', title: '캐논 DSLR 없음', detail: '캐논 카메라가 꽂혀 있지 않아요 — 웹캠이 있으면 웹캠으로 찍어요.' })
+  } else if (info && info.cameraBridge === false) {
+    list.push({ level: 'info', title: '캐논 연결 꺼 둠', detail: '이 앱은 웹캠만 써요(설정 cameraBridge false).' })
+  } else {
+    list.push({ level: 'info', title: '캐논 연결 프로그램이 응답하지 않아요', detail: '캐논 카메라를 쓸 거면 설치 파일을 다시 실행하세요(캐논 부품 EDSDK). 웹캠만 쓸 거면 그대로 둬도 돼요.' })
+  }
+  // 2) 우리 프로그램이 못 쓰는 카메라 회사
+  for (const d of devs) {
+    const u = arr(catalog.unsupportedCameraVendors).find((x) => x.vid === d.vid)
+    if (!u) continue
+    list.push({ level: 'warn', title: `${u.vendor} 카메라는 직접 못 잡아요`, detail: `${d.name} (${d.vid}:${d.pid})`, fixes: ['우리 포토부스는 캐논 DSLR · 미러리스 또는 USB 웹캠으로 찍어요', '이 카메라를 쓰려면 웹캠으로 바꾸거나 캐논으로 바꿔야 해요'] })
+  }
+  // 3) 카메라 · 이미징 장치 드라이버 문제
+  for (const d of devs.filter((x) => /Camera|Image/i.test(x.cls) && x.code)) {
+    list.push({ level: 'bad', title: `카메라 장치 문제 — ${PNP_CODE[d.code] || `코드 ${d.code}`}`, detail: `${d.name} (${d.vid}:${d.pid})`, fixes: ['USB 를 뽑았다 다른 포트에 꽂으세요', '장치 관리자 → 카메라 → 이 장치 → 드라이버 업데이트(자동 검색)', '그래도 같으면 보고서를 보내 주세요'] })
+  }
+  // 4) 웹캠 — 이 화면이 직접 열어 본다
+  const cams = await checkWebcams()
+  list.push(...cams)
+  if (!(health && health.connected) && !cams.some((c) => c.level === 'ok' || c.level === 'warn')) {
+    list.push({ level: 'bad', title: '찍을 카메라가 없어요', detail: '캐논 DSLR 도, 쓸 수 있는 웹캠도 못 찾았어요.', fixes: ['카메라 USB 선이 꽂혀 있는지', '웹캠이면 PC 에 바로 꽂고 「다시 확인」', '캐논이면 위 캐논 항목을 보세요'] })
+  }
+  return list
+}
+async function checkWebcams() {
+  const out = []
+  streams.forEach((s) => s.getTracks().forEach((t) => t.stop())); streams = []
+  let devices = []
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); s.getTracks().forEach((t) => t.stop())
+  } catch (e) {
+    if (/NotAllowed|Security/.test(e.name)) {
+      return [{ level: 'bad', title: '윈도우가 카메라를 막고 있어요', detail: e.message, fixes: ['아래 「카메라 권한 켜기」를 누르세요', '안 되면 설정 → 개인 정보 및 보안 → 카메라 → 「카메라 액세스」 · 「데스크톱 앱 허용」 켜기(관리자 계정)'],
+        actions: [{ label: '카메라 권한 켜기', main: true, run: async (o) => { await api.cameraConsent(); o.className = 'out ok'; o.textContent = '켰어요 — 「다시 확인」을 누르세요' } }] }]
+    }
+    if (e.name === 'NotFoundError') return [{ level: 'info', title: '웹캠 없음', detail: 'USB 웹캠이 꽂혀 있지 않아요.' }]
+  }
+  try { devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput') } catch {}
+  for (const d of devices) {
+    const label = d.label || '이름 없는 카메라'
+    if (/eos webcam|virtual|\bobs\b|snap camera|xsplit|nvidia broadcast|manycam/i.test(label)) {
+      out.push({ level: 'info', title: `가상 카메라 — ${label}`, detail: '부스는 이걸 쓰지 않아요. 캐논 EOS Webcam Utility 가 켜져 있으면 캐논 연결을 막을 수 있어 꺼 두세요.' })
+      continue
+    }
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: d.deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+      streams.push(s)
+      const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = s
+      await v.play().catch(() => {})
+      // 초당 장면 수 — 1.5초 동안 센다
+      let frames = 0
+      const t0 = performance.now()
+      await new Promise((resolve) => {
+        const tick = () => { frames++; if (performance.now() - t0 < 1500) v.requestVideoFrameCallback(tick); else resolve() }
+        if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(tick); else setTimeout(resolve, 1500)
+      })
+      const fps = Math.round(frames / ((performance.now() - t0) / 1000))
+      const w = v.videoWidth, h = v.videoHeight
+      const low = w < 1280, slow = fps > 0 && fps < 15
+      out.push({
+        level: low || slow ? 'warn' : 'ok', title: `웹캠 ${label}`, detail: `${w}×${h} · 초당 ${fps}장${/C920|C922|C930|Brio/i.test(label) ? ' · 로지텍 확인됨' : ''}`,
+        fixes: [...(low ? ['화질이 낮아요 — 4x6 인화는 흐릴 수 있어요(1280×720 이상 권장, 1920×1080 이면 좋아요)', 'USB 3.0(파란 포트)에 꽂아 보세요'] : []),
+          ...(slow ? ['화면이 뚝뚝 끊겨요 — 조명이 어두우면 웹캠이 느려져요. 부스 조명을 켜세요', '로지텍 G HUB 의 「저조도 보정」을 끄세요'] : [])],
+        mount: (media) => { v.style.transform = 'scaleX(-1)'; media.appendChild(v) },
+        actions: [{ label: '시험 촬영', run: async (o, el) => {
+          const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight
+          const ctx = c.getContext('2d'); ctx.translate(c.width, 0); ctx.scale(-1, 1); ctx.drawImage(v, 0, 0)
+          $('.media', el).appendChild(c); o.className = 'out ok'; o.textContent = `찍혔어요 — ${c.width}×${c.height}`
+        } }],
+      })
+    } catch (e) {
+      const busy = arr(scan && scan.busyApps)
+      out.push({
+        level: 'bad', title: `웹캠을 못 열어요 — ${label}`, detail: `${e.name}: ${e.message}`,
+        fixes: e.name === 'NotReadableError'
+          ? [busy.length ? `카메라를 잡고 있는 프로그램을 끄세요: ${busy.join(', ')}` : '다른 프로그램(카메라 앱 · 화상회의 · 다른 포토부스 앱)이 웹캠을 쓰고 있어요 — 끄세요', 'USB 를 뽑았다 다시 꽂으세요', '그래도 안 되면 「웹캠 여는 방식 바꾸기」(앱이 다시 켜져요)']
+          : ['USB 를 뽑았다 다른 포트에 꽂으세요', '「웹캠 여는 방식 바꾸기」를 눌러 보세요(앱이 다시 켜져요)'],
+        actions: [{ label: info && info.cameraBackend === 'directshow' ? '웹캠 여는 방식 되돌리기' : '웹캠 여는 방식 바꾸기', run: async () => api.cameraBackend(info && info.cameraBackend === 'directshow' ? '' : 'directshow') }],
+      })
+    }
+  }
+  return out
+}
+
+// ───────── 프린터 ─────────
+function testImage(printer) {
+  const c = document.createElement('canvas'); c.width = 1200; c.height = 1800
+  const g = c.getContext('2d')
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 1200, 1800)
+  g.strokeStyle = '#000'; g.lineWidth = 8; g.strokeRect(40, 40, 1120, 1720)
+  g.fillStyle = '#111'; g.font = 'bold 76px "Malgun Gothic", sans-serif'; g.fillText('시험 인쇄', 110, 190)
+  g.font = '38px "Malgun Gothic", sans-serif'; g.fillText(`${printer} · 4x6`, 114, 260); g.fillText(new Date().toLocaleString('ko-KR'), 114, 312)
+  const colors = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#f4c7a7', '#c68863']
+  colors.forEach((col, i) => { g.fillStyle = col; g.fillRect(110 + (i % 4) * 245, 380 + Math.floor(i / 4) * 230, 235, 220) })
+  for (let i = 0; i < 16; i++) { const v = Math.round((i / 15) * 255); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(110 + i * 61, 880, 61, 160) }
+  g.fillStyle = '#111'; g.font = '34px "Malgun Gothic", sans-serif'
+  ;['네모 테두리 네 변이 다 보이면 용지에 맞게 나온 거예요', '회색 칸 16개가 모두 구별되면 색이 정상이에요', '살색 두 칸이 자연스러우면 얼굴도 잘 나와요'].forEach((t, i) => g.fillText(t, 110, 1150 + i * 60))
+  g.font = 'bold 30px sans-serif'; g.fillText('ACSCENT PHOTOBOOTH · DEVICE CHECK', 110, 1700)
+  return c.toDataURL('image/jpeg', 0.92)
+}
+function checkPrinters(devs) {
+  const list = []
+  const printers = arr(scan && scan.printers).filter((p) => !p.virtual)
+  const photo = printers.filter((p) => PHOTO_RE.test(`${p.name} ${p.driver}`))
+  const others = printers.filter((p) => !photo.includes(p))
+  if (scan && scan.spooler && scan.spooler !== 'Running') {
+    list.push({ level: 'bad', title: '윈도우 인쇄 서비스(스풀러)가 꺼져 있어요', detail: `지금 ${scan.spooler}`, fixes: ['아래 단추로 다시 켜요(윈도우 허용 창에서 「예」)'], actions: [{ label: '인쇄 스풀러 다시 켜기', main: true, run: async (o) => { result(o, await api.restartSpooler(), '다시 켰어요 — 「다시 확인」을 누르세요') } }] })
+  }
+  for (const p of photo) {
+    const fixes = [], acts = []
+    let level = 'ok'
+    const problems = []
+    if (p.offline) { level = 'bad'; problems.push('꺼져 있거나 선이 빠졌어요') ; fixes.push('프린터 전원을 켜고 USB 선을 다시 꽂으세요', 'USB 자리를 바꿔 꽂았으면 같은 이름에 「(사본 1)」이 붙은 프린터가 새로 생겨요 — 그쪽을 기본 프린터로') }
+    const st = PRN_STATE[p.state]
+    if (st && p.state !== 9) { level = 'bad'; problems.push(st); fixes.push(p.state === 4 || p.state === 6 ? '용지와 리본을 같은 크기 짝으로 넣으세요(4x6 이면 4x6 짝)' : p.state === 7 ? '프린터 덮개 · 리본 문을 끝까지 닫으세요' : p.state === 8 ? '덮개를 열고 걸린 용지를 빼세요(가위로 자르지 말고)' : '프린터 앞 표시등 · 화면의 오류를 보세요') }
+    const stuck = arr(p.jobs).filter((j) => /Error|Paused|Blocked|Offline|PaperOut|오류/i.test(j.status))
+    if (stuck.length || arr(p.jobs).length > 2) { if (level === 'ok') level = 'warn'; problems.push(`밀린 인쇄 ${arr(p.jobs).length}장${stuck.length ? `(오류 ${stuck.length})` : ''}`); fixes.push('「밀린 인쇄 지우기」 → 안 지워지면 「인쇄 스풀러 다시 켜기」') }
+    if (!p.paper4x6) { if (level === 'ok') level = 'warn'; problems.push('4x6 용지를 못 찾았어요'); fixes.push('이 기종에 맞는 드라이버인지 보세요(다른 기종 드라이버면 용지 목록이 달라요)', '프린터 속성 → 인쇄 기본 설정에서 용지 크기 목록을 보세요') }
+    const isDefault = p.default || (info && info.printerName === p.name)
+    if (!isDefault && !p.offline) { if (level === 'ok') level = 'warn'; problems.push('기본 프린터가 아니에요 — 부스가 다른 프린터로 보내요'); fixes.push('「기본 프린터로」를 누르세요') }
+    acts.push({ label: '시험 인쇄', main: true, run: async (o) => {
+      const r = await api.printTest(p.name, testImage(p.name))
+      if (result(o, r, '보냈어요 — 1분 안에 나와요. 테두리 · 색 · TEST 글자를 보세요')) o.textContent += ` (${(r.line || '').split('|')[2] || ''})`
+    } })
+    if (!isDefault) acts.push({ label: '기본 프린터로', run: async (o) => { result(o, await api.setDefault(p.name), '기본 프린터로 정했어요') } })
+    if (arr(p.jobs).length) acts.push({ label: '밀린 인쇄 지우기', run: async (o) => { result(o, await api.clearJobs(p.name), '지웠어요') } })
+    acts.push({ label: '인쇄 스풀러 다시 켜기', run: async (o) => { result(o, await api.restartSpooler(), '다시 켰어요 — 「다시 확인」을 누르세요') } })
+    const cat = catalogByName(`${p.name} ${p.driver}`)
+    list.push({
+      level, title: `${p.name}${isDefault ? ' · 기본 프린터' : ''}`,
+      detail: [problems.length ? problems.join(' · ') : '바로 인쇄할 수 있어요', `드라이버 ${p.driver}`, `포트 ${p.port}`, p.paper4x6 ? `4x6 용지 「${p.paper4x6}」` : '', cat && cat.tip ? cat.tip : ''].filter(Boolean).join(' · '),
+      fixes, actions: acts,
+    })
+  }
+  // 드라이버가 없는(또는 문제 있는) USB 프린터 — 감지된 VID:PID 로 목록에서 찾아 받기
+  const knownPrinterVid = new Set(arr(catalog.printerVendors).map((v) => v.vid))
+  const seen = new Set()
+  for (const d of devs) {
+    const printerLike = /Printer|PrintQueue/i.test(d.cls) || (knownPrinterVid.has(d.vid) && !(d.vid === '04A9' && !/SELPHY|CP\d{3,4}/i.test(d.name)))
+    if (!printerLike || !d.vid || seen.has(`${d.vid}:${d.pid}`)) continue
+    const cat = catalogFor(d) || (d.name ? catalogByName(d.name) : null)
+    const hasWinPrinter = cat && cat.match ? photo.some((p) => new RegExp(cat.match, 'i').test(`${p.name} ${p.driver}`)) : false
+    if (!d.code && (hasWinPrinter || /PrintQueue/i.test(d.cls))) continue
+    if (!d.code && !cat && !knownPrinterVid.has(d.vid)) continue
+    if (!d.code && hasWinPrinter) continue
+    seen.add(`${d.vid}:${d.pid}`)
+    const vendor = (cat && cat.vendor) || vendorOf(d.vid) || '알 수 없는 회사'
+    const model = cat ? cat.model : d.name
+    const acts = []
+    const fixes = []
+    if (cat && cat.download && ['inf-zip', 'zip-exe', 'exe', 'msi'].includes(cat.kind)) {
+      fixes.push('「드라이버 받아 설치」를 누르세요 — 제조사 공식 파일을 받아 확인(sha256)한 뒤 깔아요', '윈도우 허용 창이 뜨면 「예」, 설치 창이 뜨면 「설치」', '다 깔리면 프린터를 껐다 켜고 「다시 확인」')
+      acts.push({ label: '드라이버 받아 설치', main: true, run: async (o, el) => {
+        o.innerHTML = '<span class="spin"></span> 받는 중… <div class="bar"><i></i></div>'
+        const bar = $('.bar i', el)
+        progressHandlers[cat.id] = (pr) => { if (bar) bar.style.width = `${Math.round((pr.ratio || 0) * 100)}%`; const t = o.childNodes[1]; if (t && pr.step) t.textContent = ` ${pr.step}… ` }
+        const r = await api.installDriver(cat.id).finally(() => { delete progressHandlers[cat.id] })
+        result(o, r, '깔았어요 — 프린터를 껐다 켜고 「다시 확인」을 누르세요')
+      } })
+    } else if (cat && cat.page) {
+      fixes.push('이 기종은 자동으로 받을 수 없어요 — 「공식 다운로드 페이지」에서 윈도우 드라이버를 받아 까세요', cat.tip || '')
+    } else {
+      fixes.push('저희 목록에 없는 프린터예요 — 「보고서 복사」를 눌러 보내 주시면 드라이버를 찾아 목록에 넣을게요', `제조사 홈페이지에서 「${d.name}」 윈도우 드라이버를 받아도 돼요`)
+    }
+    if (cat && cat.page) acts.push({ label: '공식 다운로드 페이지', run: async (o) => { await api.openPage(cat.page); o.className = 'out ok'; o.textContent = '브라우저로 열었어요' } })
+    list.push({
+      level: 'bad', title: `${vendor} ${model} — ${d.code ? PNP_CODE[d.code] || `장치 오류 코드 ${d.code}` : '윈도우 프린터로 등록이 안 됐어요'}`,
+      detail: `USB ${d.vid}:${d.pid} · ${d.name}${cat ? ` · 윈도우 ${osIs11() ? '11' : '10'} 용 ${cat.kind === 'manual' ? '자동 설치 안 됨' : cat.kind === 'inf-zip' ? '드라이버 묶음' : '설치 파일'}${cat.bytes ? ` ${(cat.bytes / 1048576).toFixed(0)}MB` : ''}` : ''}`,
+      fixes: fixes.filter(Boolean), actions: acts,
+    })
+  }
+  if (!photo.length && !list.some((x) => x.level === 'bad')) {
+    list.push({ level: 'bad', title: '사진 프린터가 없어요', detail: others.length ? `보이는 프린터: ${others.map((p) => p.name).join(', ')}` : '윈도우에 등록된 프린터가 없어요',
+      fixes: ['프린터 전원과 USB 선을 확인하고 「다시 확인」', '처음 꽂는 프린터면 드라이버가 필요해요 — 꽂고 1분 뒤 「다시 확인」을 누르면 맞는 드라이버를 찾아 드려요'] })
+  }
+  if (others.length) {
+    list.push({ level: 'info', title: `그 밖의 프린터 ${others.length}대`, detail: others.map((p) => `${p.name}${p.default ? '(기본)' : ''}${p.offline ? '(꺼짐)' : ''}`).join(' · '),
+      fixes: others.some((p) => p.default) && photo.length ? ['사진 프린터가 기본이 아니에요 — 사진 프린터 항목의 「기본 프린터로」를 누르세요'] : [] })
+  }
+  return list
+}
+
+// ───────── 인터넷 · 화면 · 윈도우 ─────────
+async function checkOther() {
+  const list = []
+  const net = await api.internet()
+  list.push(net.ok
+    ? { level: net.ms > 1500 ? 'warn' : 'ok', title: `인터넷 연결됨 · ${net.ms}ms`, detail: net.ms > 1500 ? '느려요 — AI 사진 만들기가 오래 걸릴 수 있어요' : 'AI 사진 · 휴대폰 받기에 문제없어요', fixes: net.ms > 1500 ? ['유선 랜을 쓰거나 공유기 가까이로'] : [] }
+    : { level: 'bad', title: '인터넷이 안 돼요', detail: net.error || `응답 ${net.status}`, fixes: ['랜선 · 와이파이를 확인하세요', '매장 와이파이가 로그인 화면을 띄우는 망이면 크롬에서 한 번 로그인', '우리 프로그램은 인터넷이 있어야 돌아요'] })
+  for (const d of arr(info && info.displays)) {
+    const portrait = d.h > d.w
+    list.push({ level: d.touch === 'unavailable' ? 'warn' : 'ok', title: `화면 ${d.w}×${d.h}${d.primary ? ' · 주 화면' : ''}${portrait ? ' · 세로' : ''}`,
+      detail: `터치 ${d.touch === 'available' ? '됨' : d.touch === 'unavailable' ? '안 잡힘' : '모름'} · 배율 ${Math.round(d.scale * 100)}%`,
+      fixes: d.touch === 'unavailable' ? ['터치 모니터면 터치용 USB 선(영상선과 따로)을 PC 에 꽂으세요', '윈도우 설정 → 태블릿 PC 설정 → 「보정」에서 화면을 맞추세요'] : [] })
+  }
+  const cc = (scan && scan.cameraConsent) || {}
+  if (cc.machine === 'Deny') list.push({ level: 'bad', title: '윈도우가 이 PC 전체에서 카메라를 막아요', fixes: ['관리자 계정으로 설정 → 개인 정보 및 보안 → 카메라 → 「카메라 액세스」 켜기'] })
+  list.push({ level: 'info', title: `윈도우 ${scan && scan.os ? scan.os.replace(/^Microsoft /, '') : '정보 없음'}`, detail: `앱 ${info ? info.version : ''}${info && info.watermark ? ` · 워터마크 ${info.watermark}` : ''}` })
+  return list
+}
+
+function renderRaw(devs) {
+  const sec = $('#secRaw .body')
+  const printers = arr(scan && scan.printers)
+  $('#secRaw h2 .n').textContent = `장치 ${devs.length} · 프린터 ${printers.length}`
+  sec.innerHTML = `<details><summary>장치 목록 보기 (저희에게 보낼 때 「보고서 복사」에 함께 들어가요)</summary>
+    <table><tr><th>이름</th><th>종류</th><th>USB</th><th>상태</th></tr>${devs.map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.cls)}</td><td>${esc(d.vid ? `${d.vid}:${d.pid}` : '')}</td><td>${esc(d.code ? `${d.status} · 코드 ${d.code}` : d.status)}</td></tr>`).join('')}</table>
+    <table><tr><th>프린터</th><th>드라이버</th><th>포트</th><th>상태</th></tr>${printers.map((p) => `<tr><td>${esc(p.name)}${p.default ? ' (기본)' : ''}</td><td>${esc(p.driver)}</td><td>${esc(p.port)}</td><td>${p.offline ? '꺼짐' : '켜짐'} · ${esc(p.paper4x6 || '4x6 없음')} · 밀린 ${arr(p.jobs).length}</td></tr>`).join('')}</table></details>`
+}
+
+function reportText() {
+  const lines = [`[기기 점검] ${info ? info.appName : ''} ${info ? info.version : ''} · ${new Date().toLocaleString('ko-KR')}`, `윈도우 ${scan ? scan.os : ''}`, '']
+  for (const [k, name] of [['camera', '카메라'], ['printer', '사진 프린터'], ['other', '인터넷 · 화면']]) {
+    lines.push(`■ ${name}`)
+    for (const it of items[k]) lines.push(`  [${LEVEL_TEXT[it.level]}] ${it.title}${it.detail ? ` — ${it.detail}` : ''}`)
+  }
+  lines.push('', '■ 장치')
+  for (const d of arr(scan && scan.devices)) lines.push(`  ${d.vid ? `${d.vid}:${d.pid}` : '----:----'} ${d.cls} ${d.name}${d.code ? ` (코드 ${d.code})` : ''}`)
+  lines.push('■ 프린터')
+  for (const p of arr(scan && scan.printers)) lines.push(`  ${p.name} [${p.driver} · ${p.port}]${p.default ? ' 기본' : ''}${p.offline ? ' 꺼짐' : ''} 4x6=${p.paper4x6 || '없음'} 밀린=${arr(p.jobs).length}`)
+  if (scan && arr(scan.busyApps).length) lines.push(`■ 켜져 있는 촬영 프로그램: ${arr(scan.busyApps).join(', ')}`)
+  return lines.join('\n')
+}
+
+// ───────── 한 바퀴 ─────────
+let running = false
+async function run() {
+  if (running) return
+  running = true
+  $('#rescan').disabled = true
+  clearInterval(liveTimer)
+  $('#verdict').innerHTML = '<span class="spin"></span><div><div class="big">기기를 살펴보는 중…</div><div class="small">카메라 · 프린터 · 인터넷을 차례로 봐요 (10초쯤)</div></div>'
+  try {
+    info = await api.info()
+    catalog = Object.assign({ printers: [], cameras: [], unsupportedCameraVendors: [], printerVendors: [] }, info.catalog || {})
+    $('#appName').textContent = info.appName || '포토부스'
+    $('#meta').textContent = `앱 ${info.version}${MOCK ? ' · 가짜 기기(화면 보기)' : ''}`
+    const r = await api.scan()
+    scan = r.ok ? r.data : null
+    const devs = arr(scan && scan.devices)
+    items.printer = scan ? checkPrinters(devs) : [{ level: 'bad', title: '프린터 목록을 못 읽었어요', detail: r.error || '' }]
+    renderSection('secPrinter', items.printer, '')
+    items.other = await checkOther()
+    renderSection('secOther', items.other, '')
+    renderRaw(devs)
+    items.camera = await checkCameras(devs)
+    renderSection('secCamera', items.camera, '')
+    const all = [...items.camera, ...items.printer, ...items.other]
+    const bad = all.filter((x) => x.level === 'bad').length, warn = all.filter((x) => x.level === 'warn').length
+    const camOk = items.camera.some((x) => x.level === 'ok' || x.level === 'warn') && !items.camera.some((x) => x.title === '찍을 카메라가 없어요')
+    const prnOk = items.printer.some((x) => (x.level === 'ok' || x.level === 'warn') && !/그 밖의/.test(x.title))
+    const netOk = items.other.some((x) => /인터넷 연결됨/.test(x.title))
+    const ready = camOk && prnOk && netOk && !bad
+    const color = ready ? (warn ? 'var(--warn)' : 'var(--ok)') : 'var(--bad)'
+    $('#verdict').innerHTML = `<span class="dot" style="background:${color}"></span><div><div class="big">${ready ? (warn ? '쓸 수 있어요 — 확인할 것 ' + warn + '개' : '바로 쓸 수 있어요') : `고칠 것 ${bad}개${warn ? ` · 확인 ${warn}개` : ''}`}</div>
+      <div class="small">카메라 ${camOk ? '✓' : '✗'} · 사진 프린터 ${prnOk ? '✓' : '✗'} · 인터넷 ${netOk ? '✓' : '✗'} — 빨간 항목의 「이렇게 고쳐요」를 차례로 해 보고 「다시 확인」</div></div>`
+  } catch (e) {
+    $('#verdict').innerHTML = `<span class="dot" style="background:var(--bad)"></span><div><div class="big">점검 중에 멈췄어요</div><div class="small">${esc(e.message || e)}</div></div>`
+  } finally {
+    running = false
+    $('#rescan').disabled = false
+  }
+}
+api.onProgress((pr) => { const f = pr && progressHandlers[pr.id]; if (f) f(pr) })
+$('#rescan').addEventListener('click', run)
+$('#openBooth').addEventListener('click', () => { clearInterval(liveTimer); streams.forEach((s) => s.getTracks().forEach((t) => t.stop())); api.openBooth() })
+$('#report').addEventListener('click', async () => {
+  const r = await api.saveReport(reportText())
+  $('#report').textContent = r.ok ? '복사했어요 ✓' : '저장 못 함'
+  setTimeout(() => { $('#report').textContent = '보고서 복사' }, 2500)
+})
+window.addEventListener('beforeunload', () => { clearInterval(liveTimer); streams.forEach((s) => s.getTracks().forEach((t) => t.stop())) })
+run()
+</script>
+</body>
+</html>

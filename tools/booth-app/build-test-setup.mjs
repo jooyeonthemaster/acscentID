@@ -18,14 +18,34 @@ const ELECTRON_SHA256 = 'B87B2D6167845ECE1D373EB37F5CE49868A07EC90203DE44B6BD415
 
 const appVersion = JSON.parse(fs.readFileSync(path.join(here, 'app/package.json'), 'utf8')).version
 const builtAt = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ')
-// 캐논 브리지는 끈다(cameraBridge false) — bridge.cjs 는 넣지 않는다
-const entries = APP_FILES.filter(([name]) => name !== 'bridge.cjs')
+// 2026-12-24 중고 부스 점검용으로 캐논 DSLR 도 잡는다 — bridge.cjs + 캐논 부품(EDSDK · koffi)을 이 파일 안에.
+// EDSDK 는 캐논 배포 파일이라 공개 폴더(public/)에 올리지 않는다 — 이 cmd 는 release/ 에서 손으로만 전한다.
+const entries = APP_FILES
   .map(([name, rel]) => `  '${name}' = '${fs.readFileSync(path.join(here, rel)).toString('base64')}'`)
+  .join('\n')
+const EDSDK = {
+  'EDSDK.dll': 'f3ad2d1801f0956a47b790b6e1b2a41922ad39d4258d24ea52a34a32fb42b3e7',
+  'EdsImage.dll': 'd823509b7be432f721285508ccfdb483e90835164d5a1ae78baf2357d8b037f5',
+}
+const KOFFI_VERSION = '2.16.4'
+const edsDir = path.join(here, 'release', '.edsdk-13.20.10')
+const koffiDir = path.join(here, 'release', `.koffi-${KOFFI_VERSION}`, 'package')
+const edsEntries = Object.entries(EDSDK).map(([name, want]) => {
+  const buf = fs.readFileSync(path.join(edsDir, name))
+  const got = crypto.createHash('sha256').update(buf).digest('hex')
+  if (got !== want) throw new Error(`${name} sha256 다름 (${got})`)
+  return `  '${name}' = '${buf.toString('base64')}'`
+}).join('\n')
+const koffiEntries = ['package.json', 'index.js', 'build/koffi/win32_x64/koffi.node']
+  .map((rel) => `  '${rel.replace(/\//g, '\\')}' = '${fs.readFileSync(path.join(koffiDir, rel)).toString('base64')}'`)
   .join('\n')
 
 const body = fs
   .readFileSync(path.join(here, 'test-setup-template.ps1'), 'utf8')
   .replace('__FILES__', () => entries)
+  .replace('__EDSDK_FILES__', () => edsEntries)
+  .replace('__KOFFI_FILES__', () => koffiEntries)
+  .replaceAll('__KOFFI_VERSION__', KOFFI_VERSION)
   .replaceAll('__ELECTRON_VERSION__', ELECTRON_VERSION)
   .replace('__ELECTRON_SHA256__', ELECTRON_SHA256)
   .replace('__PIN_SHA256__', crypto.createHash('sha256').update(PIN).digest('hex'))

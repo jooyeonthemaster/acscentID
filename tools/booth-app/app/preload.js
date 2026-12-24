@@ -10,7 +10,7 @@ try {
 }
 
 /** 전용 시험 앱(「포토부스 테스트」) — 체험 잠금 · 워터마크(main.js gate). 보통 부스 앱은 on:false · watermark:'' */
-let gate = { on: false, open: false, watermark: '', appName: '' }
+let gate = { on: false, open: false, watermark: '', appName: '', diag: false }
 try {
   gate = ipcRenderer.sendSync('gate:state') || gate
 } catch {
@@ -43,6 +43,26 @@ contextBridge.exposeInMainWorld('boothShell', {
   /** 화면 배율 (1 = 100%) */
   setZoom: (factor) => ipcRenderer.invoke('booth:set-zoom', factor),
 })
+
+// 기기 점검 상황판(diag.html, 앱 안 파일)에서만 — main.js 「diag:*」
+if (location.protocol === 'file:' && /\/diag\.html$/.test(location.pathname)) {
+  contextBridge.exposeInMainWorld('diag', {
+    info: () => ipcRenderer.invoke('diag:info'),
+    scan: () => ipcRenderer.invoke('diag:scan'),
+    internet: () => ipcRenderer.invoke('diag:internet'),
+    printTest: (name, dataUrl) => ipcRenderer.invoke('diag:print-test', name, dataUrl),
+    setDefault: (name) => ipcRenderer.invoke('diag:set-default', name),
+    clearJobs: (name) => ipcRenderer.invoke('diag:clear-jobs', name),
+    restartSpooler: () => ipcRenderer.invoke('diag:restart-spooler'),
+    cameraConsent: () => ipcRenderer.invoke('diag:camera-consent'),
+    cameraBackend: (mode) => ipcRenderer.invoke('diag:camera-backend', mode),
+    installDriver: (id) => ipcRenderer.invoke('diag:install-driver', id),
+    openPage: (url) => ipcRenderer.invoke('diag:open-page', url),
+    saveReport: (text) => ipcRenderer.invoke('diag:save-report', text),
+    openBooth: () => ipcRenderer.invoke('diag:open-booth'),
+    onProgress: (fn) => ipcRenderer.on('diag:progress', (_e, data) => fn(data)),
+  })
+}
 
 // 키오스크 웹(/kiosk…)에서만 — 키오스크 웹이 찾는 window.kiosk(src/lib/kiosk/kiosk-bridge.ts 의 계약).
 // 영수증(감열) 프린터가 있으면 인쇄(main.js 가 켤 때 찾는다), 없으면 결과는 휴대폰 QR(안드로이드 키오스크 앱과 같다).
@@ -109,6 +129,7 @@ if (gate.on || gate.watermark) {
   button:active { background: #44444f; }
   button.small { font-size: 18px; }
   button.go { background: #f5c84c; color: #1a1a1a; }
+  button.diag { width: 100%; margin-top: 18px; height: 58px; font-size: 18px; background: transparent; border: 2px solid #4a4a56; color: #d8d8e0; }
 </style>
 <div class="wm"></div>
 <div class="lock" hidden>
@@ -119,6 +140,7 @@ if (gate.on || gate.watermark) {
     <div class="dots"></div>
     <div class="msg"></div>
     <div class="pad"></div>
+    <button type="button" class="diag" hidden>기기 점검 (카메라 · 프린터)</button>
   </div>
 </div>`
     const lock = root.querySelector('.lock')
@@ -170,6 +192,11 @@ if (gate.on || gate.watermark) {
       pad.appendChild(b)
     }
     draw()
+    const diagBtn = root.querySelector('button.diag')
+    if (gate.diag) {
+      diagBtn.hidden = false
+      diagBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); void ipcRenderer.invoke('diag:open') })
+    }
     // file:(끊김 화면)은 잠그지 않는다 — 그 화면의 관리자 자리로 앱을 끌 수 있게
     const locked = gate.on && !gate.open && location.protocol !== 'file:'
     lock.hidden = !locked

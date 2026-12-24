@@ -1,0 +1,540 @@
+{
+ "about": "기기 점검 상황판(diag.html)의 드라이버 목록 — 제조사 공식 주소와 sha256 을 확인해 둔 것만(우리 서버에 올리지 않는다). 앱은 sha256 이 맞을 때만 깐다. usb = VID:PID(16진, 대문자, gutenprint 등 출처). os = '10' · '11' · 'any'. kind = inf-zip(pnputil, infDir 로 폴더 좁힘) · zip-exe(묶음 안 run 을 켬) · exe(then 이 있으면 풀린 곳의 Install_Drv.exe 를 이어서) · msi · manual(페이지만 연다). tip = 화면에 보이는 말, memo = 우리 기록.",
+ "updated": "2026-12-25",
+ "printers": [
+  {
+   "id": "dnp-ds620-11",
+   "vendor": "DNP",
+   "model": "DS620 / DS620A",
+   "match": "DS-?620",
+   "usb": [
+    "1452:8B01"
+   ],
+   "os": "11",
+   "kind": "inf-zip",
+   "download": "https://dnp-newprod-wp-content.cellar-c2.services.clever-cloud.com/uploads/2025/08/Win_11_DP-DS620_Driver-1-3.zip",
+   "file": "Win_11_DP-DS620_Driver-1-3.zip",
+   "sha256": "414f663aede353928e14c898aaacf4157aae7cfd02bdda42639d3a2480779c06",
+   "page": "https://dnpphoto.eu/",
+   "paper4x6": "PC 4x6 (6x4)",
+   "memo": "용지 · 리본은 PC(4x6) 짝",
+   "tip": "용지 · 리본은 같은 크기 짝(4x6 이면 PC 또는 PR 4x6)"
+  },
+  {
+   "id": "dnp-ds620-10",
+   "vendor": "DNP",
+   "model": "DS620 / DS620A",
+   "match": "DS-?620",
+   "usb": [
+    "1452:8B01"
+   ],
+   "os": "10",
+   "kind": "inf-zip",
+   "download": "https://dnp-newprod-wp-content.cellar-c2.services.clever-cloud.com/uploads/2025/08/Win_10_DP-DS620_Driver-3.zip",
+   "file": "Win_10_DP-DS620_Driver-3.zip",
+   "sha256": "68ff978fcc84b5e6f436db8669c67dff4ab770746e8a4ea8c97c501d833a54e5",
+   "page": "https://dnpphoto.eu/",
+   "paper4x6": "PC 4x6 (6x4)",
+   "tip": "용지 · 리본은 같은 크기 짝(4x6 이면 PC 또는 PR 4x6)"
+  },
+  {
+   "id": "dnp-rx1-11",
+   "vendor": "DNP",
+   "model": "DS-RX1 / DS-RX1HS",
+   "match": "DS-?RX1",
+   "usb": [
+    "1343:0005",
+    "1452:8B02"
+   ],
+   "os": "11",
+   "kind": "inf-zip",
+   "download": "https://www.dnpimagingcomm.asia/management.file/doc/202601216157453689.zip",
+   "file": "rx1-win11.zip",
+   "sha256": "a54b7a6972597c0a2942f0dd2fe59b1121b544c2009fa301f1d0ff71da3e7846",
+   "page": "https://www.dnpimagingcomm.asia/",
+   "paper4x6": "PR (4x6)",
+   "memo": "윈도우 11 드라이버(V1.23)는 DNP 아시아 사이트에만 있다",
+   "tip": "용지 · 리본은 같은 크기 짝(4x6 이면 PC 또는 PR 4x6)"
+  },
+  {
+   "id": "dnp-rx1-10",
+   "vendor": "DNP",
+   "model": "DS-RX1 / DS-RX1HS",
+   "match": "DS-?RX1",
+   "usb": [
+    "1343:0005",
+    "1452:8B02"
+   ],
+   "os": "10",
+   "kind": "inf-zip",
+   "download": "https://dnp-newprod-wp-content.cellar-c2.services.clever-cloud.com/uploads/2025/08/DRIVER_RX1HS_WIN_10-3.zip",
+   "file": "DRIVER_RX1HS_WIN_10-3.zip",
+   "sha256": "33b33e10bd4be66a3cb29fa92e1861d870e0735201ce2f264b55f20e32dd7ef4",
+   "page": "https://dnpphoto.eu/",
+   "paper4x6": "PR (4x6)",
+   "tip": "용지 · 리본은 같은 크기 짝(4x6 이면 PC 또는 PR 4x6)"
+  },
+  {
+   "id": "mitsu-cpd70",
+   "vendor": "Mitsubishi",
+   "model": "CP-D70DW / CP-D707DW",
+   "match": "CP-?D70|CP70D",
+   "usb": [
+    "06D3:3B30"
+   ],
+   "os": "any",
+   "kind": "inf-zip",
+   "download": "https://www.mitsubishielectric.com/printer/dowmload-01/zip/cpd70v_x64_ver250wt.zip",
+   "file": "cpd70v_x64_ver250wt.zip",
+   "bytes": 4132834,
+   "sha256": "46abdf19c618daa09c603fe48cf023ce929c5a3d419f5731817432ee18fc04b7",
+   "page": "https://www.mitsubishielectric.com/printer/dowmload-01/index.html",
+   "tip": "",
+   "memo": "v2.5.0.0 · 제조사 표는 윈도우 10 까지"
+  },
+  {
+   "id": "mitsu-cpd80",
+   "vendor": "Mitsubishi",
+   "model": "CP-D80DW",
+   "match": "CP-?D80",
+   "usb": [
+    "06D3:3B36"
+   ],
+   "os": "any",
+   "kind": "inf-zip",
+   "download": "https://www.mitsubishielectric.com/printer/dowmload-01/zip/CPD80V_x64_Ver112WT.zip",
+   "file": "CPD80V_x64_Ver112WT.zip",
+   "bytes": 2838913,
+   "sha256": "d73a9db485dd4bb3110cb7060bf7a652424615fc31daa09a8a7ae18744c908da",
+   "page": "https://www.mitsubishielectric.com/printer/dowmload-01/index.html",
+   "tip": "",
+   "memo": "v1.1.2.0"
+  },
+  {
+   "id": "mitsu-cpd90",
+   "vendor": "Mitsubishi",
+   "model": "CP-D90DW",
+   "match": "CP-?D90",
+   "usb": [
+    "06D3:3B60",
+    "06D3:3B62"
+   ],
+   "os": "any",
+   "kind": "inf-zip",
+   "download": "https://www.mitsubishielectric.com/printer/dowmload-01/zip/CPD90_Tool_DrvWinEN_Ver110.zip",
+   "file": "CPD90_Tool_DrvWinEN_Ver110.zip",
+   "bytes": 1663330,
+   "sha256": "d642a7f06e35c7b1d112efaaaa293fa912f2f88c571ba652eaa401e76f39f5b4",
+   "page": "https://www.mitsubishielectric.com/printer/dowmload-01/index.html",
+   "tip": "",
+   "memo": "v1.1.0.0 · SL(3B62) 은 INF 일치 미확인"
+  },
+  {
+   "id": "mitsu-cpm1",
+   "vendor": "Mitsubishi",
+   "model": "CP-M1 / CP-M15",
+   "match": "CP-?M1",
+   "usb": [
+    "06D3:3B80"
+   ],
+   "os": "any",
+   "kind": "inf-zip",
+   "download": "https://www.mitsubishielectric.com/printer/dowmload-01/zip/cpm1_tool_drvwinen_ver110.zip",
+   "file": "cpm1_tool_drvwinen_ver110.zip",
+   "bytes": 2331394,
+   "sha256": "643fc6daaaf014e42f402beed069b7325c1ad4a04b1d645f56357d3ef7a189e1",
+   "page": "https://www.mitsubishielectric.com/printer/dowmload-01/index.html",
+   "tip": "",
+   "memo": "v1.1.0.0 · M15 는 INF 일치 미확인"
+  },
+  {
+   "id": "mitsu-cpk60",
+   "vendor": "Mitsubishi",
+   "model": "CP-K60DW-S",
+   "match": "CP-?K60",
+   "usb": [
+    "06D3:3B31"
+   ],
+   "os": "any",
+   "kind": "inf-zip",
+   "download": "https://www.mitsubishielectric.com/printer/dowmload-01/zip/CPS60V_Ver300EN.zip",
+   "file": "CPS60V_Ver300EN.zip",
+   "bytes": 2605082,
+   "sha256": "e1190a4728a0928bc86ba356440fffbd02164d07fec62ae526aff03668da757a",
+   "page": "https://www.mitsubishielectric.com/printer/dowmload-01/index.html",
+   "tip": "",
+   "memo": "v3.0.0.0"
+  },
+  {
+   "id": "mitsu-cpw5000",
+   "vendor": "Mitsubishi",
+   "model": "CP-W5000DW",
+   "match": "CP-?W5000",
+   "usb": [
+    "06D3:3B50"
+   ],
+   "os": "any",
+   "kind": "inf-zip",
+   "download": "https://www.mitsubishielectric.com/printer/dowmload-01/zip/cpw5000_tool_drvwinen_ver102.zip",
+   "file": "cpw5000_tool_drvwinen_ver102.zip",
+   "bytes": 2749874,
+   "sha256": "dd387b1c9a0969025b315afcc7a1af6dbbaeebb09d63647423eb6442caaa7aed",
+   "page": "https://www.mitsubishielectric.com/printer/dowmload-01/index.html",
+   "tip": "",
+   "memo": "v1.0.2.0 · A4 급"
+  },
+  {
+   "id": "citizen-cx02",
+   "vendor": "Citizen",
+   "model": "CX-02",
+   "match": "CX-?02(?![SW])",
+   "usb": [
+    "1343:000A"
+   ],
+   "os": "any",
+   "kind": "zip-exe",
+   "run": "DriverPackage/setup_x64.exe",
+   "download": "https://www.citizen-systems.com/resource/support/Photo/Drivers/Windows/CX-02_Driver.zip",
+   "file": "CX-02_Driver.zip",
+   "bytes": 44847785,
+   "sha256": "9933359e34649d96c916b13929a0ec4c55ac3d85a178688ebc0fa39974a3d735",
+   "page": "https://www.citizen-systems.com/en/support/drivers-and-tools/cx-02",
+   "tip": "설치 창이 뜨면 「설치」를 끝까지",
+   "memo": "v1.0.2.2 · DNP DS620 같은 기계"
+  },
+  {
+   "id": "citizen-cx02s",
+   "vendor": "Citizen",
+   "model": "CX-02S",
+   "match": "CX-?02S",
+   "usb": [],
+   "os": "any",
+   "kind": "zip-exe",
+   "run": "DriverPackage/setup_x64.exe",
+   "download": "https://www.citizen-systems.com/resource/support/Photo/Drivers/Windows/CX02S_Driver.zip",
+   "file": "CX02S_Driver.zip",
+   "bytes": 36420701,
+   "sha256": "0c72814ac4a4fe12040aec557c35366d3a85f7f2f1d8d2aa6af7aee9eb2c304e",
+   "page": "https://www.citizen-systems.com/en/support/drivers-and-tools",
+   "tip": "설치 창이 뜨면 「설치」를 끝까지",
+   "memo": "USB PID 모름 — 이름으로만"
+  },
+  {
+   "id": "citizen-cx02w",
+   "vendor": "Citizen",
+   "model": "CX-02W",
+   "match": "CX-?02W",
+   "usb": [
+    "1343:000B"
+   ],
+   "os": "any",
+   "kind": "zip-exe",
+   "run": "DriverPackage/setup_x64.exe",
+   "download": "https://www.citizen-systems.com/resource/support/Photo/Drivers/Windows/CX02W_Driver.zip",
+   "file": "CX02W_Driver.zip",
+   "bytes": 38845379,
+   "sha256": "9befc59b7254791406500b16d4211fd04956f0bc8d276b6f1d511fa39ea838be",
+   "page": "https://www.citizen-systems.com/en/support/drivers-and-tools/cx-02w",
+   "tip": "설치 창이 뜨면 「설치」를 끝까지",
+   "memo": "DNP DS820 같은 기계"
+  },
+  {
+   "id": "citizen-cy02-11",
+   "vendor": "Citizen",
+   "model": "CY-02",
+   "match": "CITIZEN.*CY|\\bCY-?02",
+   "usb": [
+    "1343:0005"
+   ],
+   "os": "11",
+   "kind": "inf-zip",
+   "infDir": "CY_Driver/English/11/DriverPackage",
+   "download": "https://www.citizen-systems.com/resource/support/Photo/Drivers/Windows/CY-02_Driver.zip",
+   "file": "CY-02_Driver.zip",
+   "bytes": 9241797,
+   "sha256": "ac6358cfe883868ba78c784474096a76f875e7cc257327935b57b2a0cbf867f6",
+   "page": "https://www.citizen-systems.com/en/support/drivers-and-tools/cy-02",
+   "tip": "4x6 은 용지 「PR_4x6」(세로) 또는 「PC」(6x4)",
+   "memo": "v1.1.4.0 · DNP DS-RX1 같은 기계"
+  },
+  {
+   "id": "citizen-cy02-10",
+   "vendor": "Citizen",
+   "model": "CY-02",
+   "match": "CITIZEN.*CY|\\bCY-?02",
+   "usb": [
+    "1343:0005"
+   ],
+   "os": "10",
+   "kind": "inf-zip",
+   "infDir": "CY_Driver/English/8_10/DriverPackage",
+   "download": "https://www.citizen-systems.com/resource/support/Photo/Drivers/Windows/CY-02_Driver.zip",
+   "file": "CY-02_Driver.zip",
+   "bytes": 9241797,
+   "sha256": "ac6358cfe883868ba78c784474096a76f875e7cc257327935b57b2a0cbf867f6",
+   "page": "https://www.citizen-systems.com/en/support/drivers-and-tools/cy-02",
+   "tip": "4x6 은 용지 「PR_4x6」(세로) 또는 「PC」(6x4)",
+   "memo": ""
+  },
+  {
+   "id": "citizen-cz01",
+   "vendor": "Citizen",
+   "model": "CZ-01",
+   "match": "CZ-?01",
+   "usb": [
+    "1343:000C"
+   ],
+   "os": "any",
+   "kind": "zip-exe",
+   "run": "DriverPackage/setup_x64.exe",
+   "download": "https://www.citizen-systems.com/resource/support/Photo/Drivers/Windows/CZ01_Driver.zip",
+   "file": "CZ01_Driver.zip",
+   "bytes": 53876980,
+   "sha256": "a71c3a5581acdb152906ce64c328597854210c49d05b4c4589674a412804fa88",
+   "page": "https://www.citizen-systems.com/en/support/drivers-and-tools/cz-01",
+   "tip": "설치 창이 뜨면 「설치」를 끝까지",
+   "memo": "DNP QW410 같은 기계"
+  },
+  {
+   "id": "citizen-cw02",
+   "vendor": "Citizen",
+   "model": "CW-02 / OP900II",
+   "match": "CW-?02|OP900",
+   "usb": [
+    "1343:0006"
+   ],
+   "os": "any",
+   "kind": "inf-zip",
+   "download": "https://www.citizen-systems.com/resource/support/Photo/Drivers/Windows/OP900II_Driver.zip",
+   "file": "OP900II_Driver.zip",
+   "bytes": 4695763,
+   "sha256": "9190bdf3e402b0aeaebd2c0dba738cdc60ff880a7b98afb5db4b685d14f668e6",
+   "page": "https://www.citizen-systems.com/en/support/drivers-and-tools/op900ii",
+   "tip": "4x6 은 용지 「PR_4x6」 또는 「PC」",
+   "memo": "v1.1.3.0 · CW-02 상표 기계가 같은 ID 인지 미확인"
+  },
+  {
+   "id": "citizen-cw01",
+   "vendor": "Citizen",
+   "model": "CW-01 / OP900",
+   "match": "CW-?01",
+   "usb": [
+    "1343:0002"
+   ],
+   "os": "any",
+   "kind": "manual",
+   "download": "",
+   "file": "",
+   "sha256": "",
+   "page": "https://www.citizen-systems.com/en/support/drivers-and-tools",
+   "tip": "제조사가 윈도우 10 · 11 드라이버를 더 내지 않아요 — 다른 프린터를 권해요",
+   "memo": "공식 드라이버 없음"
+  },
+  {
+   "id": "kodak-6800",
+   "vendor": "Kodak",
+   "model": "6800 / 6850",
+   "match": "KODAK.*68[05]0",
+   "usb": [
+    "040A:4021",
+    "040A:402B"
+   ],
+   "os": "any",
+   "kind": "exe",
+   "download": "https://business.kodakmoments.com/sites/default/files/files/rsss/KODAK68XXPhotoPrinterDriver_v3.7_en.exe",
+   "file": "KODAK68XXPhotoPrinterDriver_v3.7_en.exe",
+   "bytes": 3010016,
+   "sha256": "32c0a530ae3466cdf1a3d863ab624f68c5b06691c2c6f541f0c8b19b515fdba9",
+   "page": "https://business.kodakmoments.com/support/windows-printer-driver-kodak-photo-printer-6800-and-6850",
+   "tip": "풀기 창 → 설치 창이 차례로 떠요. 둘 다 끝까지",
+   "memo": "v3.7 · 펌웨어 조건 있음",
+   "then": "C:\\Kodak"
+  },
+  {
+   "id": "kodak-6900",
+   "vendor": "Kodak",
+   "model": "6900",
+   "match": "KODAK.*6900",
+   "usb": [
+    "29CC:0003"
+   ],
+   "os": "any",
+   "kind": "exe",
+   "download": "https://business.kodakmoments.com/sites/default/files/files/rsss/KODAK6900PhotoPrinterDriver_v1.6_en.exe",
+   "file": "KODAK6900PhotoPrinterDriver_v1.6_en.exe",
+   "bytes": 6088024,
+   "sha256": "c8e574d6121390641538146939959d095d9ea9ebba71717baa9e9e341917f057",
+   "page": "https://business.kodakmoments.com/support/windows-printer-driver-kodak-6900-photo-printer",
+   "tip": "풀기 창 → 설치 창이 차례로 떠요. 둘 다 끝까지",
+   "memo": "v1.6 · 신포니아 CHC-S2245",
+   "then": "C:\\Kodak"
+  },
+  {
+   "id": "kodak-305",
+   "vendor": "Kodak",
+   "model": "305",
+   "match": "KODAK.*305",
+   "usb": [
+    "040A:404F"
+   ],
+   "os": "any",
+   "kind": "exe",
+   "download": "https://business.kodakmoments.com/sites/default/files/files/rsss/KODAK305PhotoPrinterDriver_v7.0_en_0.exe",
+   "file": "KODAK305PhotoPrinterDriver_v7.0_en_0.exe",
+   "bytes": 2857888,
+   "sha256": "15f4d31e5dff34054d9859a6cd21bd06827ac929f8d31bed09524777c95bdac7",
+   "page": "https://business.kodakmoments.com/support/windows-printer-driver-kodak-305-photo-printer",
+   "tip": "풀기 창 → 설치 창이 차례로 떠요. 둘 다 끝까지",
+   "memo": "v7.0 · 윈도우 11 표기 없음 · 옛 드라이버 먼저 지워야",
+   "then": "C:\\Kodak"
+  },
+  {
+   "id": "kodak-605",
+   "vendor": "Kodak",
+   "model": "605",
+   "match": "KODAK.*605",
+   "usb": [
+    "040A:402E"
+   ],
+   "os": "any",
+   "kind": "exe",
+   "download": "https://business.kodakmoments.com/sites/default/files/files/rsss/KODAK605PhotoPrinterDriver_v1.2_en_0.exe",
+   "file": "KODAK605PhotoPrinterDriver_v1.2_en_0.exe",
+   "bytes": 4151312,
+   "sha256": "37b623a7c0be4c45b277e773f5cf81e2aa6d39552564cccb5b9eb076fe6af7c6",
+   "page": "https://business.kodakmoments.com/support/windows-printer-driver-kodak-605-photo-printer",
+   "tip": "풀기 창 → 설치 창이 차례로 떠요. 둘 다 끝까지",
+   "memo": "v1.2",
+   "then": "C:\\Kodak"
+  },
+  {
+   "id": "kodak-7000",
+   "vendor": "Kodak",
+   "model": "7000 / 7010 / 7015",
+   "match": "KODAK.*70[01][05]",
+   "usb": [
+    "040A:4035",
+    "040A:4037",
+    "040A:4038"
+   ],
+   "os": "any",
+   "kind": "exe",
+   "download": "https://business.kodakmoments.com/sites/default/files/files/rsss/KODAK70XXPhotoPrinterDriver_v1.4_en.exe",
+   "file": "KODAK70XXPhotoPrinterDriver_v1.4_en.exe",
+   "bytes": 4160096,
+   "sha256": "9c8561af5e8f490d30e143b3b40c48010d7386a520eb0a9489024cb008fcb253",
+   "page": "https://business.kodakmoments.com/support/windows-printer-driver-kodak-7000-7000-5r-7010-7015-photo-printers",
+   "tip": "풀기 창 → 설치 창이 차례로 떠요. 둘 다 끝까지",
+   "memo": "v1.4",
+   "then": "C:\\Kodak"
+  },
+  {
+   "id": "kodak-8810",
+   "vendor": "Kodak",
+   "model": "8810",
+   "match": "KODAK.*8810",
+   "usb": [
+    "040A:404D"
+   ],
+   "os": "any",
+   "kind": "exe",
+   "download": "https://business.kodakmoments.com/sites/default/files/files/rsss/KODAK8810PhotoPrinterDriver_v1.5_en.exe",
+   "file": "KODAK8810PhotoPrinterDriver_v1.5_en.exe",
+   "bytes": 43785848,
+   "sha256": "684689c53b6fc4fb02fddfb6050bcfaeba60696aa8724b447783c1dc687c8897",
+   "page": "https://business.kodakmoments.com/support/windows-printer-driver-kodak-8810-photo-printer",
+   "tip": "풀기 창 → 설치 창이 차례로 떠요. 둘 다 끝까지",
+   "memo": "v1.5 · 윈도우 11 표기 없음",
+   "then": "C:\\Kodak"
+  },
+  {
+   "id": "kodak-8800",
+   "vendor": "Kodak",
+   "model": "8800 / 9810",
+   "match": "KODAK.*(8800|9810)",
+   "usb": [
+    "040A:4023"
+   ],
+   "os": "any",
+   "kind": "manual",
+   "download": "",
+   "file": "",
+   "sha256": "",
+   "page": "https://business.kodakmoments.com/support/kodak-8800-photo-printer-kodak-professional-9810-digital-photo-printer-updated-firmware",
+   "tip": "펌웨어와 함께 묶인 파일이라 손으로 받아 「ReadMeFirst」대로 까세요",
+   "memo": "묶음 v1.0.1 · 펌웨어 포함이라 자동 설치 안 함"
+  }
+ ],
+ "cameras": [
+  {
+   "id": "canon-eos",
+   "vendor": "Canon",
+   "model": "EOS (DSLR · 미러리스)",
+   "vids": [
+    "04A9"
+   ],
+   "support": "builtin",
+   "note": "캐논 EDSDK 가 앱 안에 있다 — 드라이버를 따로 깔지 않는다"
+  }
+ ],
+ "unsupportedCameraVendors": [
+  {
+   "vid": "04B0",
+   "vendor": "Nikon"
+  },
+  {
+   "vid": "054C",
+   "vendor": "Sony"
+  },
+  {
+   "vid": "04CB",
+   "vendor": "Fujifilm"
+  },
+  {
+   "vid": "04DA",
+   "vendor": "Panasonic"
+  },
+  {
+   "vid": "07B4",
+   "vendor": "OM System (Olympus)"
+  },
+  {
+   "vid": "0A17",
+   "vendor": "Pentax · Ricoh"
+  }
+ ],
+ "printerVendors": [
+  {
+   "vid": "1452",
+   "vendor": "DNP"
+  },
+  {
+   "vid": "1343",
+   "vendor": "Citizen (DNP DS-RX1 포함)"
+  },
+  {
+   "vid": "06D3",
+   "vendor": "Mitsubishi"
+  },
+  {
+   "vid": "0D16",
+   "vendor": "HiTi"
+  },
+  {
+   "vid": "10CE",
+   "vendor": "Sinfonia (Shinko)"
+  },
+  {
+   "vid": "040A",
+   "vendor": "Kodak"
+  },
+  {
+   "vid": "04A9",
+   "vendor": "Canon"
+  },
+  {
+   "vid": "29CC",
+   "vendor": "Sinfonia (새 ID)"
+  }
+ ]
+}

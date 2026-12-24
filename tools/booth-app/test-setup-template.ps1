@@ -4,10 +4,13 @@
 # 보통 포토부스 앱(C:\ACSCENT-WOW-Booth)과 따로 깔린다 — 폴더 · 실행 파일 · 데이터 폴더(%APPDATA%\acscent-photobooth-test)가 다르다.
 #   1) 런타임(Electron) — 예전에 깐 것 → 보통 포토부스 앱의 것을 복사 → 없으면 GitHub 에서 받기(sha256 확인)
 #   2) 앱 코드 — 이 파일 안에 든 것. 앱 코드는 바꾸지 않는다(pinnedAppCode), 화면(웹)은 우리 사이트 배포를 따라간다
-#   3) config.json — 시작 주소 /booth · 캐논 브리지 끔(C920 웹캠) · 워터마크 TEST · 체험 잠금(비밀번호 해시)
-#   4) 윈도우 — 카메라 권한 · 절전 끔 · 웹캠(C920) 확인
-#   5) 사진 프린터 — 신포니아 CS2(CHC-S2145)를 찾아 기본 프린터로, 시험 인쇄(TEST 워터마크)
+#   3) config.json — 시작 주소 /booth · 캐논 DSLR(브리지) 켬 · 캐논 없으면 웹캠 · 워터마크 TEST · 체험 잠금(비밀번호 해시)
+#      켜면 「기기 점검」 상황판(diag.html)부터 — 카메라 · 프린터 · 인터넷 판정, 해결 방법, 드라이버 받아 깔기
+#   4) 윈도우 — 카메라 권한 · 절전 끔 · 웹캠 확인
+#   5) 사진 프린터 — 신포니아 CS2 를 먼저, 없으면 다른 사진 프린터(DNP · HiTi · 미쓰비시 · 시티즌 …)를 기본 프린터로, 시험 인쇄(TEST 워터마크)
+#      드라이버가 없으면 기다리지 않는다 — 앱의 기기 점검 화면에서 받아 깐다
 #   6) 바탕화면 바로가기 「포토부스 테스트」
+# 2026-12-24 2차: 「중고 포토부스 기기에 꽂아 우리 프로그램이 되는지 보기 — 상황판 · 해결 방법 · 감지된 기기에 맞는 드라이버 받기」.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
@@ -24,8 +27,17 @@ $ElectronSha = '__ELECTRON_SHA256__'
 $PinSha = '__PIN_SHA256__'
 $Watermark = 'TEST'
 $PrinterRe = 'Sinfonia|Shinko|CHC-?S\d|S2145|\bCS-?2\b'
+# 다른 사진(염료 승화) 프린터 — diag.html PHOTO_RE 와 같은 뜻
+$PhotoRe = 'DNP|DS-?\d{2,3}|DS-?RX1|QW410|HiTi|P5\d\dL|P7\d\dL|P9\d\dL|Mitsubishi|CP-?D\d|CP-?M\d|CP-?K\d|CP-?W\d|Citizen|CX-?0\d|CY-?0\d|CZ-?0\d|CW-?0\d|Kodak|SELPHY'
 $Files = [ordered]@{
 __FILES__
+}
+# 캐논 DSLR 부품 — EDSDK 13.20.10(64비트) · koffi __KOFFI_VERSION__ (bridge.cjs 가 쓴다)
+$EdsdkFiles = [ordered]@{
+__EDSDK_FILES__
+}
+$KoffiFiles = [ordered]@{
+__KOFFI_FILES__
 }
 $Result = [ordered]@{}
 
@@ -35,7 +47,7 @@ function Step($m) { Write-Host ''; Write-Host "== $m" -ForegroundColor Cyan }
 Write-Host ''
 Write-Host "  $AppName 설치 (__APP_VERSION__ · __BUILT_AT__)" -ForegroundColor Yellow
 Write-Host "  설치 위치 $Dst · 시작 화면 $AppUrl"
-Write-Host '  카메라 로지텍 C920 · 프린터 신포니아 CS2 · 워터마크 TEST · 체험마다 관리자 비밀번호'
+Write-Host '  중고 포토부스 점검용 — 캐논 DSLR 또는 웹캠 · 사진 프린터 · 워터마크 TEST · 체험마다 관리자 비밀번호'
 if (-not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw '64비트 인텔 · AMD 윈도우에서만 됩니다.' }
 if ([Environment]::OSVersion.Version.Major -lt 10) { throw '윈도우 10 또는 11 이 필요합니다.' }
 
@@ -88,6 +100,19 @@ try {
   if (-not (Test-Path "$Dst\$ExeName")) { throw "실행 파일이 없습니다: $Dst\$ExeName" }
   Remove-Item -Force -ErrorAction SilentlyContinue "$Dst\resources\app.asar", "$Dst\resources\default_app.asar"
 
+  # ── 2-1) 캐논 DSLR 부품 — 중고 부스 카메라가 캐논이면 바로 잡게(없어도 웹캠으로 찍는다)
+  Step '캐논 DSLR 부품'
+  $EdsDir = "$Dst\resources\edsdk-dlls"
+  New-Item -ItemType Directory -Force -Path $EdsDir | Out-Null
+  foreach ($name in $EdsdkFiles.Keys) { [IO.File]::WriteAllBytes((Join-Path $EdsDir $name), [Convert]::FromBase64String($EdsdkFiles[$name])) }
+  $KoffiDir = "$Dst\resources\app.asar.unpacked\node_modules\koffi"
+  foreach ($rel in $KoffiFiles.Keys) {
+    $p = Join-Path $KoffiDir $rel
+    New-Item -ItemType Directory -Force -Path (Split-Path $p) | Out-Null
+    [IO.File]::WriteAllBytes($p, [Convert]::FromBase64String($KoffiFiles[$rel]))
+  }
+  Say 'EDSDK 13.20.10 · koffi __KOFFI_VERSION__'
+
   # ── 3) 앱 코드 (이 설치 파일 안에 들어 있음)
   Step '앱 코드 쓰기'
   $AppDir = "$Dst\resources\app"
@@ -109,7 +134,8 @@ try {
     printerName = ''
     kiosk = $true
     zoomFactor = 1.5
-    cameraBridge = $false
+    cameraBridge = $true
+    startPage = 'diag'
     pinnedAppCode = $true
     watermark = $Watermark
     gatePinSha256 = $PinSha
@@ -133,14 +159,14 @@ try {
   Say "시작 주소 $AppUrl · 화면 배율 $($config.zoomFactor) · 워터마크 $Watermark · 체험 잠금 켬(한 번 = 손 뗀 지 $($config.gateIdleSec)초 · 인화 뒤 $($config.gateAfterPrintSec)초)"
   $Result['앱'] = "OK $Dst"
 
-  # ── 5) 웹캠 (로지텍 C920)
+  # ── 5) 웹캠 — 캐논 DSLR 이 없을 때 찍는 카메라
   Step '웹캠'
   $cams = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.Class -in @('Camera', 'Image') })
   foreach ($c in $cams) { Say "· $($c.FriendlyName)  [$($c.Status)]" }
   $c920 = $cams | Where-Object { $_.FriendlyName -match 'C920|HD Pro Webcam|Logitech|Logi ' } | Select-Object -First 1
   if ($c920) { $Result['웹캠'] = "OK $($c920.FriendlyName)"; Say "C920 찾음 — $($c920.FriendlyName)" 'Green' }
-  elseif ($cams.Count) { $Result['웹캠'] = "확인 필요 — C920 이 아닌 카메라만 보임"; Say 'C920 이 안 보입니다. 다른 카메라로 찍게 되면 관리자 창 「이 기기 설정」 → 카메라에서 고르세요.' 'Yellow' }
-  else { $Result['웹캠'] = '안 됨 — 웹캠이 안 보임'; Say '웹캠이 안 보입니다 — USB 를 다시 꽂거나 PC 에 바로(허브 없이) 꽂은 뒤 이 파일을 다시 실행하세요.' 'Yellow' }
+  elseif ($cams.Count) { $Result['웹캠'] = "OK $($cams[0].FriendlyName)"; Say "웹캠 — $(@($cams | ForEach-Object FriendlyName) -join ', ')" }
+  else { $Result['웹캠'] = '없음 — 캐논 DSLR 로 찍거나 웹캠을 꽂으세요'; Say '웹캠이 안 보입니다 — 캐논 DSLR 을 쓰면 괜찮아요(앱의 기기 점검 화면에서 확인).' 'Yellow' }
   $consent = 'Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam'
   if ((Get-ItemProperty -ErrorAction SilentlyContinue "HKLM:\$consent").Value -eq 'Deny') {
     Say '윈도우 「카메라 액세스」가 기기 전체에서 꺼져 있습니다 → 설정 → 개인 정보 및 보안 → 카메라 → 켜기' 'Yellow'
@@ -160,21 +186,21 @@ try {
   }
   Say '화면 꺼짐 · 절전 · 최대 절전: 안 함'
 
-  # ── 7) 사진 프린터 (신포니아 CS2)
-  Step '사진 프린터 (신포니아 CS2)'
-  function Find-Sinfonia { Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue | Where-Object { "$($_.Name) $($_.DriverName)" -match $PrinterRe -and -not $_.WorkOffline } | Sort-Object { -not $_.Default } | Select-Object -First 1 }
-  function Get-SinfoniaUsb { @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { "$($_.FriendlyName) $($_.InstanceId)" -match 'Sinfonia|Shinko|CHC-?S\d|S2145|CS2' }) }
-  $Result['사진 프린터'] = '안 됨 — 신포니아 프린터를 못 찾음'
-  $target = Find-Sinfonia
-  while (-not $target) {
-    if (@(Get-SinfoniaUsb).Count) {
-      Say "USB 로는 보입니다($((Get-SinfoniaUsb | Select-Object -First 1).FriendlyName)) — 신포니아 드라이버가 아직 없습니다." 'Yellow'
-    } else {
-      Say '신포니아 프린터가 안 보입니다 — 전원 · USB 선(허브 없이 PC 에 바로)을 확인하세요.' 'Yellow'
-    }
-    Say '드라이버: 신포니아 홈페이지(지원 → 드라이버)에서 CHC-S2145(CS2) 윈도우 드라이버를 받아 설치하고 프린터를 껐다 켜세요.'
-    if ((Read-Host '  다 했으면 Enter (프린터 없이 넘어가려면 N)') -match '^[nNㅜ]') { break }
-    for ($i = 0; $i -lt 15 -and -not $target; $i++) { Start-Sleep -Seconds 2; $target = Find-Sinfonia }
+  # ── 7) 사진 프린터 — 신포니아 먼저, 없으면 다른 사진 프린터
+  Step '사진 프린터'
+  function Find-Photo {
+    $all = @(Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue | Where-Object { -not $_.WorkOffline })
+    $hit = $all | Where-Object { "$($_.Name) $($_.DriverName)" -match $PrinterRe } | Sort-Object { -not $_.Default } | Select-Object -First 1
+    if (-not $hit) { $hit = $all | Where-Object { "$($_.Name) $($_.DriverName)" -match $PhotoRe } | Sort-Object { -not $_.Default } | Select-Object -First 1 }
+    $hit
+  }
+  $Result['사진 프린터'] = '안 됨 — 사진 프린터를 못 찾음 (앱의 기기 점검 화면에서 드라이버를 받으세요)'
+  $target = Find-Photo
+  if (-not $target) {
+    $noDrv = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -match '^USB\\VID_(1452|1343|06D3|0D16|10CE|040A)' -and $_.Status -ne 'OK' })
+    if ($noDrv.Count) { Say "USB 로는 보이는데 드라이버가 없습니다 — $($noDrv[0].FriendlyName)" 'Yellow' }
+    else { Say '사진 프린터가 안 보입니다 — 전원 · USB 선(허브 없이 PC 에 바로)을 확인하세요.' 'Yellow' }
+    Say '앱을 켜면 「기기 점검」 화면이 맞는 드라이버를 찾아 받아 깔아 줍니다(목록에 있는 기종).'
   }
   if ($target) {
     Say "찾았습니다 — $($target.Name) [$($target.DriverName)]" 'Green'
@@ -242,7 +268,9 @@ try {
 
 Write-Host ''
 Write-Host "  설치 완료 — $Dst" -ForegroundColor Green
-Write-Host '  · 켜면 잠금 화면이 뜹니다 → 관리자 비밀번호를 넣으면 체험 한 번. 손을 90초 떼거나 인화하고 25초 지나면 다시 잠깁니다.'
+Write-Host '  · 켜면 「기기 점검」 화면부터 뜹니다 — 카메라 · 프린터 · 인터넷이 되는지, 안 되면 고치는 방법과 드라이버 받기.'
+Write-Host '  · 「포토부스 열기」 → 잠금 화면 → 관리자 비밀번호를 넣으면 체험 한 번. 손을 90초 떼거나 인화하고 25초 지나면 다시 잠깁니다.'
+Write-Host '  · 잠금 화면 아래 「기기 점검」 단추로 언제든 점검 화면으로 돌아갑니다.'
 Write-Host '  · 화면 · 인화물 · 휴대폰으로 받는 사진 · MV 영상에 TEST 워터마크가 찍힙니다.'
 Write-Host '  · 프로그램 바꾸기: 잠금을 푼 뒤 화면 오른쪽 아래를 길게 → 관리자 창 「프로그램 바꾸기」'
 Write-Host '  · 끄기: 관리자 창 「앱 종료」 또는 Ctrl+Shift+F12'

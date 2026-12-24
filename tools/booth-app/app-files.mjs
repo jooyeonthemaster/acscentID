@@ -13,5 +13,9 @@ export const APP_FILES = [
   ['serial-probe.ps1', 'app/serial-probe.ps1'],
   ['usb-print.ps1', 'app/usb-print.ps1'],
   ['strip-devmode.b64', 'app/strip-devmode.b64'],
+  // 기기 점검 상황판(config startPage 'diag' 일 때만 열림 — 「포토부스 테스트」)
+  ['diag.html', 'app/diag.html'],
+  ['device-scan.ps1', 'app/device-scan.ps1'],
+  ['driver-catalog.json', 'app/driver-catalog.json'],
   ['bridge.cjs', '../booth-camera-bridge/bridge.cjs'],
 ]
