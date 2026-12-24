@@ -39,6 +39,10 @@ __EDSDK_FILES__
 $KoffiFiles = [ordered]@{
 __KOFFI_FILES__
 }
+# 넣어 온 드라이버 목록(driver-catalog.json 의 local) — 이름 · sha256
+$LocalDrivers = @(
+__LOCAL_DRIVERS__
+)
 $Result = [ordered]@{}
 
 function Say($m, $c = 'Gray') { Write-Host "  $m" -ForegroundColor $c }
@@ -123,6 +127,23 @@ try {
     [IO.File]::WriteAllBytes((Join-Path $AppDir $name), $bytes)
   }
   Say "$($Files.Count)개 파일 (__APP_VERSION__)"
+
+  # ── 3-1) USB 에 같이 넣어 온 드라이버(신포니아 등 — 제조사 약관상 인터넷에서 앱이 직접 받지 않는 것) → 앱 폴더 drivers\
+  #        이 설치 파일과 같은 폴더(아래 3단계까지)에서 driver-catalog.json 의 이름 + sha256 이 맞는 것만. 기기 점검 화면이 여기서 찾아 깐다
+  $SelfDir = Split-Path -Parent $env:ACS_SELF
+  if ($SelfDir -and (Test-Path $SelfDir)) {
+    $copied = 0
+    foreach ($ld in $LocalDrivers) {
+      $hit = Get-ChildItem -LiteralPath $SelfDir -Recurse -Depth 3 -File -Filter $ld.File -ErrorAction SilentlyContinue |
+        Where-Object { (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash -eq $ld.Sha } | Select-Object -First 1
+      if ($hit) {
+        New-Item -ItemType Directory -Force -Path "$Dst\drivers" | Out-Null
+        Copy-Item -Force -LiteralPath $hit.FullName -Destination (Join-Path "$Dst\drivers" $ld.File)
+        $copied++
+      }
+    }
+    if ($copied) { Say "넣어 온 프린터 드라이버 $copied 개 → $Dst\drivers (기기 점검 화면에서 「드라이버 설치」)" 'Green' }
+  }
 
   # ── 4) 설정 — 이미 있으면 프린터 · 화면 배율 · 전체 화면은 그대로
   Step '설정'

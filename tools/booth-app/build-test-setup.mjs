@@ -40,12 +40,19 @@ const koffiEntries = ['package.json', 'index.js', 'build/koffi/win32_x64/koffi.n
   .map((rel) => `  '${rel.replace(/\//g, '\\')}' = '${fs.readFileSync(path.join(koffiDir, rel)).toString('base64')}'`)
   .join('\n')
 
+// USB 로 넣어 온 드라이버(신포니아) — 이름 · sha256 만 넣는다(파일은 이 설치 파일에 넣지 않는다 — 제조사 약관)
+const catalog = JSON.parse(fs.readFileSync(path.join(here, 'app/driver-catalog.json'), 'utf8'))
+const localEntries = catalog.printers.filter((p) => p.local && p.file && /^[0-9a-f]{64}$/i.test(p.sha256 || ''))
+  .map((p) => `  @{ File = '${p.file.replace(/'/g, "''")}'; Sha = '${p.sha256.toUpperCase()}' }`)
+  .join('\n') || "  @{ File = ''; Sha = '' }"
+
 const body = fs
   .readFileSync(path.join(here, 'test-setup-template.ps1'), 'utf8')
   .replace('__FILES__', () => entries)
   .replace('__EDSDK_FILES__', () => edsEntries)
   .replace('__KOFFI_FILES__', () => koffiEntries)
   .replaceAll('__KOFFI_VERSION__', KOFFI_VERSION)
+  .replace('__LOCAL_DRIVERS__', () => localEntries)
   .replaceAll('__ELECTRON_VERSION__', ELECTRON_VERSION)
   .replace('__ELECTRON_SHA256__', ELECTRON_SHA256)
   .replace('__PIN_SHA256__', crypto.createHash('sha256').update(PIN).digest('hex'))

@@ -1,5 +1,5 @@
 {
- "about": "기기 점검 상황판(diag.html)의 드라이버 목록 — 제조사 공식 주소와 sha256 을 확인해 둔 것만(우리 서버에 올리지 않는다). 앱은 sha256 이 맞을 때만 깐다. usb = VID:PID(16진, 대문자, gutenprint 등 출처). os = '10' · '11' · 'any'. kind = inf-zip(pnputil, infDir 로 폴더 좁힘) · zip-exe(묶음 안 run 을 켬) · exe(then 이 있으면 풀린 곳의 Install_Drv.exe 를 이어서) · msi · manual(페이지만 연다). tip = 화면에 보이는 말, memo = 우리 기록. 2026-12-25 2차 조사: 신포니아는 이메일 요청 양식 뒤(manual), 신포니아가 CS2 라 부르는 기종은 CHC-S6145.",
+ "about": "기기 점검 상황판(diag.html)의 드라이버 목록 — 제조사 공식 주소와 sha256 을 확인해 둔 것만(우리 서버에 올리지 않는다). 앱은 sha256 이 맞을 때만 깐다. usb = VID:PID(16진, 대문자, gutenprint 등 출처). os = '10' · '11' · 'any'. local = true 면 인터넷에서 받지 않고 USB · 앱 폴더 drivers\\ 에 넣어 온 공식 파일을 sha256 으로 찾는다(신포니아). kind = inf-zip(pnputil, infDir 로 폴더 좁힘) · zip-exe(묶음 안 run 을 켬) · exe(then 이 있으면 풀린 곳의 Install_Drv.exe 를 이어서) · msi · manual(페이지만 연다). tip = 화면에 보이는 말, memo = 우리 기록. 2026-12-25 2차 조사: 신포니아는 이메일 요청 양식 뒤(manual), 신포니아가 CS2 라 부르는 기종은 CHC-S6145.",
  "updated": "2026-12-25",
  "printers": [
   {
@@ -691,14 +691,17 @@
    "usb": [
     "10CE:0019"
    ],
-   "kind": "manual",
+   "kind": "zip-exe",
    "download": "",
-   "file": "",
-   "sha256": "",
+   "file": "chc-s6145_3.2_build375.zip",
+   "sha256": "635946e8bb769bada32a3b79e1e687e36689e5004d1bf2f3ae588af435b56383",
    "page": "https://www.sinfoniaphoto.com/support/downloads/",
-   "tip": "신포니아는 드라이버를 이메일로 보내 줘요 — 「공식 다운로드 페이지」에서 기종을 고르고 「File Request」에 이메일을 넣으면 받는 zip 을 풀어 설치하세요",
-   "memo": "신포니아가 CS2 라 부르는 기종. 드라이버 3.2 build 375 · 펌웨어 7.37 필요(3.1 이상)",
-   "os": "any"
+   "tip": "프린터 펌웨어 업데이트 창이 나오면 따라 하세요(드라이버 3.2 는 펌웨어 7.37 이상)",
+   "memo": "신포니아가 CS2 라 부르는 기종. 드라이버 3.2 build 375 · 펌웨어 7.37 필요(3.1 이상) · 3.2 build 375 · 2026-12-25 이메일 요청으로 받음(iCloud ACSCENT-드라이버/신포니아/S6145-CS2) · 약관상 앱이 주소를 직접 쓰거나 다시 배포하지 않는다 — USB 로 들고 가서 local",
+   "os": "any",
+   "local": true,
+   "bytes": 5503244,
+   "run": "chc-s6145_320_build375.exe"
   },
   {
    "id": "sinfonia-s2145",
@@ -709,14 +712,17 @@
     "10CE:000E",
     "10CE:0011"
    ],
-   "kind": "manual",
+   "kind": "zip-exe",
    "download": "",
-   "file": "",
-   "sha256": "",
+   "file": "chc-s2145_2.4_build335.zip",
+   "sha256": "f730f83ba2ba091aefb0b8feb67a42ebcff522255b5c20c923f003522b1ce7e5",
    "page": "https://www.sinfoniaphoto.com/support/discontinued-products/s2145/",
-   "tip": "신포니아는 드라이버를 이메일로 보내 줘요 — 「공식 다운로드 페이지」에서 기종을 고르고 「File Request」에 이메일을 넣으면 받는 zip 을 풀어 설치하세요",
-   "memo": "단종 · 2.4 build 335",
-   "os": "any"
+   "tip": "",
+   "memo": "단종 · 2.4 build 335 · 2.4 build 335 · 2026-12-25 이메일 요청으로 받음(iCloud ACSCENT-드라이버/신포니아/S2145) · 약관상 앱이 주소를 직접 쓰거나 다시 배포하지 않는다 — USB 로 들고 가서 local",
+   "os": "any",
+   "local": true,
+   "bytes": 5591439,
+   "run": "chc-s2145_240_build335.exe"
   },
   {
    "id": "sinfonia-s1245",
@@ -726,14 +732,17 @@
    "usb": [
     "10CE:0007"
    ],
-   "kind": "manual",
+   "kind": "zip-exe",
    "download": "",
-   "file": "",
-   "sha256": "",
+   "file": "chc-s1245_1.8_build345.zip",
+   "sha256": "af6c375527b79a39c171defa9dc2163e40b5b38f37bd6291aa68351616bb2693",
    "page": "https://www.sinfoniaphoto.com/support/discontinued-products/s1245/",
-   "tip": "신포니아는 드라이버를 이메일로 보내 줘요 — 「공식 다운로드 페이지」에서 기종을 고르고 「File Request」에 이메일을 넣으면 받는 zip 을 풀어 설치하세요",
-   "memo": "단종 · 8인치",
-   "os": "any"
+   "tip": "",
+   "memo": "단종 · 8인치 · 1.8 build 345 · 2026-12-25 이메일 요청으로 받음(iCloud ACSCENT-드라이버/신포니아/S1245) · 약관상 앱이 주소를 직접 쓰거나 다시 배포하지 않는다 — USB 로 들고 가서 local",
+   "os": "any",
+   "local": true,
+   "bytes": 5391810,
+   "run": "chc-s1245_180_build345.exe"
   },
   {
    "id": "sinfonia-s6245",
@@ -743,14 +752,17 @@
    "usb": [
     "10CE:001D"
    ],
-   "kind": "manual",
+   "kind": "zip-exe",
    "download": "",
-   "file": "",
-   "sha256": "",
+   "file": "chc-s6245_2.4_build355.zip",
+   "sha256": "1a35baed75eb18ab15178bf4ae322f0864617b523a9c9115403e8bfee2cd6175",
    "page": "https://www.sinfoniaphoto.com/support/downloads/",
-   "tip": "신포니아는 드라이버를 이메일로 보내 줘요 — 「공식 다운로드 페이지」에서 기종을 고르고 「File Request」에 이메일을 넣으면 받는 zip 을 풀어 설치하세요",
-   "memo": "8인치",
-   "os": "any"
+   "tip": "",
+   "memo": "8인치 · 2.4 build 355 · 2026-12-25 이메일 요청으로 받음(iCloud ACSCENT-드라이버/신포니아/S6245-CE1) · 약관상 앱이 주소를 직접 쓰거나 다시 배포하지 않는다 — USB 로 들고 가서 local",
+   "os": "any",
+   "local": true,
+   "bytes": 4998212,
+   "run": "chc-s6245_240_build355.exe"
   },
   {
    "id": "sinfonia-s2245",
@@ -761,14 +773,17 @@
     "10CE:0039",
     "0D16:0010"
    ],
-   "kind": "manual",
+   "kind": "zip-exe",
    "download": "",
-   "file": "",
-   "sha256": "",
+   "file": "chc-s2245_3.1_build390.zip",
+   "sha256": "1e7e37853de8a6263125a7222204bbfe72d3a6662b7c960299e82b9a658983e1",
    "page": "https://www.sinfoniaphoto.com/support/downloads/",
-   "tip": "신포니아는 드라이버를 이메일로 보내 줘요 — 「공식 다운로드 페이지」에서 기종을 고르고 「File Request」에 이메일을 넣으면 받는 zip 을 풀어 설치하세요",
-   "memo": "HiTi M610 도 같은 기계(0D16:0010). 코닥 6900 은 코닥 드라이버",
-   "os": "any"
+   "tip": "",
+   "memo": "HiTi M610 도 같은 기계(0D16:0010). 코닥 6900 은 코닥 드라이버 · 3.1 build 390 · 2026-12-25 이메일 요청으로 받음(iCloud ACSCENT-드라이버/신포니아/S2245-S3) · 약관상 앱이 주소를 직접 쓰거나 다시 배포하지 않는다 — USB 로 들고 가서 local",
+   "os": "any",
+   "local": true,
+   "bytes": 24782353,
+   "run": "chc-s2245_310_build390.exe"
   },
   {
    "id": "canon-selphy-cp1300",

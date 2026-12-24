@@ -17,7 +17,7 @@
  *   - 키오스크 모드(appUrl 이 /kiosk): 키오스크 웹이 찾는 window.kiosk 를 건다(preload.js) — 영수증(감열) 프린터가 있으면
  *     영수증 PNG 를 ESC/POS 래스터로 바꿔 RAW 로 보내고(raw-print.ps1), 없으면 결과는 휴대폰 QR. 발권 번호는 그날 0001 부터(exe 옆 ticket.json). 화면 배율 'fit' = 설계 560×996 이 다 들어가게. 설치: ACSCENT-Kiosk-Setup.cmd
  */
-const { app, BrowserWindow, ipcMain, globalShortcut, session, screen, powerMonitor, nativeImage, net, desktopCapturer, shell, clipboard } = require('electron')
+const { app, BrowserWindow, ipcMain, globalShortcut, session, screen, powerMonitor, nativeImage, net, desktopCapturer, shell, clipboard, dialog } = require('electron')
 const updater = require('./updater')
 const { execFile, fork } = require('child_process')
 const crypto = require('crypto')
@@ -767,18 +767,76 @@ diagHandle('diag:camera-backend', (_e, mode) => {
 })
 /** 드라이버 받아 깔기 — 목록(driver-catalog.json)의 공식 주소에서 받고 sha256 이 맞을 때만. inf 묶음은 pnputil, exe · msi 는 설치 창을 띄운다 */
 let driverBusy = false
+/** sha256 이 맞는 파일인지 */
+function fileSha256Is(file, want) {
+  try { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') === String(want).toLowerCase() } catch { return false }
+}
+/**
+ * 넣어 온 드라이버 파일 찾기(item.local — 신포니아처럼 제조사 약관상 앱이 공식 주소를 직접 쓰지 않는 것).
+ * 앱 폴더 drivers\ (설치 파일이 USB 옆에서 복사해 둔다) → 모든 드라이브의 맨 위 · 2단계 폴더까지에서 같은 이름 + 같은 sha256.
+ */
+function findLocalDriver(item) {
+  const name = String(item.file || '')
+  if (!name) return null
+  const roots = [path.join(EXE_DIR, 'drivers'), EXE_DIR]
+  if (process.platform === 'win32') for (const l of 'DEFGHIJKLMNOPQRSTUVWXYZC') roots.push(`${l}:\\`)
+  const skip = /^(windows|program files|program files \(x86\)|programdata|users|\$recycle\.bin|system volume information|recovery|perflogs)$/i
+  const seen = new Set()
+  const walk = (dir, depth) => {
+    if (seen.has(dir)) return null
+    seen.add(dir)
+    const direct = path.join(dir, name)
+    if (fs.existsSync(direct) && fileSha256Is(direct, item.sha256)) return direct
+    if (depth <= 0) return null
+    let list = []
+    try { list = fs.readdirSync(dir, { withFileTypes: true }) } catch { return null }
+    for (const d of list) {
+      if (!d.isDirectory() || skip.test(d.name)) continue
+      const hit = walk(path.join(dir, d.name), depth - 1)
+      if (hit) return hit
+    }
+    return null
+  }
+  for (const r of roots) {
+    if (!fs.existsSync(r)) continue
+    const hit = walk(r, r.length <= 3 ? 3 : 2)
+    if (hit) return hit
+  }
+  return null
+}
+/** 넣어 온 파일을 사람이 고르기(USB 를 못 찾을 때) — 이름이 달라도 sha256 이 맞으면 쓴다 */
+diagHandle('diag:pick-driver', async (_e, id) => {
+  const item = [].concat(readCatalog().printers || []).find((x) => x.id === id)
+  if (!item || !/^[0-9a-f]{64}$/i.test(item.sha256 || '')) return { ok: false, error: '목록에 없는 드라이버예요' }
+  const r = await dialog.showOpenDialog(win, { title: `${item.vendor} ${item.model} 드라이버 파일 고르기 (${item.file})`, properties: ['openFile'], filters: [{ name: '드라이버', extensions: ['zip', 'exe', 'msi'] }] })
+  if (r.canceled || !r.filePaths[0]) return { ok: false, error: '고르지 않았어요' }
+  if (!fileSha256Is(r.filePaths[0], item.sha256)) return { ok: false, error: `${item.file} 가 아니에요(확인값이 달라요)` }
+  try {
+    fs.mkdirSync(path.join(EXE_DIR, 'drivers'), { recursive: true })
+    fs.copyFileSync(r.filePaths[0], path.join(EXE_DIR, 'drivers', item.file))
+  } catch (e) { return { ok: false, error: `복사 실패 — ${e.message}` } }
+  return { ok: true }
+})
 diagHandle('diag:install-driver', async (_e, id) => {
   if (driverBusy) return { ok: false, error: '다른 드라이버를 까는 중이에요' }
   const cat = readCatalog()
   const item = [].concat(cat.printers || [], cat.cameras || []).find((x) => x.id === id)
-  if (!item || !item.download || !/^https:\/\//.test(item.download) || !/^[0-9a-f]{64}$/i.test(item.sha256 || '')) return { ok: false, error: '이 기기는 자동으로 받을 드라이버가 없어요' }
+  if (!item || !/^[0-9a-f]{64}$/i.test(item.sha256 || '')) return { ok: false, error: '이 기기는 자동으로 깔 드라이버가 없어요' }
+  if (!item.local && (!item.download || !/^https:\/\//.test(item.download))) return { ok: false, error: '이 기기는 자동으로 받을 드라이버가 없어요' }
   driverBusy = true
   const dir = path.join(os.tmpdir(), 'acscent-drivers', id)
   try {
     fs.mkdirSync(dir, { recursive: true })
     const file = path.join(dir, item.file || path.basename(new URL(item.download).pathname) || 'driver.bin')
-    let have = false
-    try { have = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') === item.sha256.toLowerCase() } catch { /* 없음 */ }
+    let have = fileSha256Is(file, item.sha256)
+    if (!have && item.local) {
+      diagSend('diag:progress', { id, step: '넣어 온 드라이버 파일 찾는 중', ratio: 0.2 })
+      const found = findLocalDriver(item)
+      if (!found) return { ok: false, needFile: true, error: `드라이버 파일(${item.file})을 못 찾았어요 — USB 를 꽂거나 「파일 고르기」` }
+      fs.copyFileSync(found, file)
+      have = true
+      log('점검 드라이버 파일', id, found)
+    }
     if (!have) {
       diagSend('diag:progress', { id, step: '받는 중', ratio: 0 })
       const res = await net.fetch(item.download, { cache: 'no-store' })

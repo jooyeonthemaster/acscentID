@@ -57,6 +57,7 @@ if (location.protocol === 'file:' && /\/diag\.html$/.test(location.pathname)) {
     cameraConsent: () => ipcRenderer.invoke('diag:camera-consent'),
     cameraBackend: (mode) => ipcRenderer.invoke('diag:camera-backend', mode),
     installDriver: (id) => ipcRenderer.invoke('diag:install-driver', id),
+    pickDriver: (id) => ipcRenderer.invoke('diag:pick-driver', id),
     openPage: (url) => ipcRenderer.invoke('diag:open-page', url),
     saveReport: (text) => ipcRenderer.invoke('diag:save-report', text),
     openBooth: () => ipcRenderer.invoke('diag:open-booth'),

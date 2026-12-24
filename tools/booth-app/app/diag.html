@@ -134,6 +134,7 @@ if (MOCK || !api) {
     setDefault: async () => ({ ok: true }), clearJobs: async () => ({ ok: true }), restartSpooler: async () => ({ ok: true }),
     cameraConsent: async () => ({ ok: true }), cameraBackend: async () => ({ ok: true }),
     installDriver: async (id) => { for (let i = 0; i <= 10; i++) { progressFns.forEach((f) => f({ id, step: '받는 중', ratio: i / 10 })); await sleep(120) } return { ok: true } },
+    pickDriver: async () => ({ ok: true }),
     openPage: async () => ({ ok: true }), saveReport: async () => ({ ok: true, file: 'C:\\ACSCENT-Photobooth-Test\\점검.txt' }), openBooth: async () => ({ ok: true }),
     onProgress: (fn) => progressFns.push(fn),
   }
@@ -396,7 +397,23 @@ function checkPrinters(devs) {
     const model = cat ? cat.model : d.name
     const acts = []
     const fixes = []
-    if (cat && cat.download && ['inf-zip', 'zip-exe', 'exe', 'msi'].includes(cat.kind)) {
+    if (cat && cat.local && cat.sha256 && ['inf-zip', 'zip-exe', 'exe', 'msi'].includes(cat.kind)) {
+      // 넣어 온 공식 파일로 깐다(신포니아 — 제조사 약관상 앱이 인터넷에서 직접 받지 않는다)
+      fixes.push(`「드라이버 설치」를 누르세요 — USB · 앱 폴더에 넣어 온 공식 파일(${cat.file})을 찾아 확인(sha256)한 뒤 깔아요`, '못 찾으면 「파일 고르기」로 그 파일을 고르세요', '윈도우 허용 창이 뜨면 「예」, 설치 창이 뜨면 끝까지', cat.tip || '')
+      const install = async (o, el) => {
+        o.innerHTML = '<span class="spin"></span> 찾는 중… <div class="bar"><i></i></div>'
+        const bar = $('.bar i', el)
+        progressHandlers[cat.id] = (pr) => { if (bar) bar.style.width = `${Math.round((pr.ratio || 0) * 100)}%`; const t = o.childNodes[1]; if (t && pr.step) t.textContent = ` ${pr.step}… ` }
+        const r = await api.installDriver(cat.id).finally(() => { delete progressHandlers[cat.id] })
+        result(o, r, '깔았어요 — 프린터를 껐다 켜고 「다시 확인」을 누르세요')
+      }
+      acts.push({ label: '드라이버 설치', main: true, run: install })
+      acts.push({ label: '파일 고르기', run: async (o, el) => {
+        const r = await api.pickDriver(cat.id)
+        if (!result(o, r, '확인했어요 — 이제 설치해요')) return
+        await install(o, el)
+      } })
+    } else if (cat && cat.download && ['inf-zip', 'zip-exe', 'exe', 'msi'].includes(cat.kind)) {
       fixes.push('「드라이버 받아 설치」를 누르세요 — 제조사 공식 파일을 받아 확인(sha256)한 뒤 깔아요', '윈도우 허용 창이 뜨면 「예」, 설치 창이 뜨면 「설치」', '다 깔리면 프린터를 껐다 켜고 「다시 확인」')
       acts.push({ label: '드라이버 받아 설치', main: true, run: async (o, el) => {
         o.innerHTML = '<span class="spin"></span> 받는 중… <div class="bar"><i></i></div>'
@@ -413,7 +430,7 @@ function checkPrinters(devs) {
     if (cat && cat.page) acts.push({ label: '공식 다운로드 페이지', run: async (o) => { await api.openPage(cat.page); o.className = 'out ok'; o.textContent = '브라우저로 열었어요' } })
     list.push({
       level: 'bad', title: `${vendor} ${model} — ${d.code ? PNP_CODE[d.code] || `장치 오류 코드 ${d.code}` : '윈도우 프린터로 등록이 안 됐어요'}`,
-      detail: `USB ${d.vid}:${d.pid} · ${d.name}${cat ? (cat.kind === 'manual' ? ' · 자동 설치 안 되는 기종' : ` · 윈도우 ${osIs11() ? '11' : '10'} 용 ${cat.kind === 'inf-zip' ? '드라이버 묶음' : '설치 파일'}${cat.bytes ? ` ${(cat.bytes / 1048576).toFixed(0)}MB` : ''}`) : ''}`,
+      detail: `USB ${d.vid}:${d.pid} · ${d.name}${cat ? (cat.kind === 'manual' ? ' · 자동 설치 안 되는 기종' : cat.local ? ` · USB 로 넣어 온 설치 파일${cat.bytes ? ` ${(cat.bytes / 1048576).toFixed(0)}MB` : ''}` : ` · 윈도우 ${osIs11() ? '11' : '10'} 용 ${cat.kind === 'inf-zip' ? '드라이버 묶음' : '설치 파일'}${cat.bytes ? ` ${(cat.bytes / 1048576).toFixed(0)}MB` : ''}`) : ''}`,
       fixes: fixes.filter(Boolean), actions: acts,
     })
   }
