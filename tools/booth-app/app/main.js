@@ -682,6 +682,8 @@ const diagHandle = (ch, fn) => ipcMain.handle(ch, (e, ...args) => (isDiagSender(
 // 잠금 화면 단추(부스 웹 위) — 점검 앱일 때만
 ipcMain.handle('diag:open', () => { if (config.startPage !== 'diag') return { ok: false }; loadDiag(); return { ok: true } })
 diagHandle('diag:open-booth', () => { loadBooth(); return { ok: true } })
+/** 점검 화면 「앱 끄기」 — 터치만 되는 부스에서도 끌 수 있게(2026-12-25 사용자). 화면에서 한 번 더 묻고 부른다 */
+diagHandle('diag:quit', () => { setTimeout(() => quitApp('점검 화면에서 종료'), 150); return { ok: true } })
 diagHandle('diag:info', () => {
   const displays = screen.getAllDisplays().map((d) => ({ w: d.size.width, h: d.size.height, scale: d.scaleFactor, touch: d.touchSupport, primary: d.id === screen.getPrimaryDisplay().id }))
   return {

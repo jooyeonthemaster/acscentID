@@ -25,6 +25,16 @@
   .hbtn { height: 48px; padding: 0 20px; font-size: 17px; font-weight: 700; background: #34312c; color: #fff; }
   .hbtn.go { background: #f5c84c; color: #1d1b18; }
   .hbtn:disabled { opacity: .5; }
+  .hbtn.quit { background: transparent; border: 2px solid #6b4a46; color: #ffb4a8; }
+  .confirm { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(20, 18, 16, .72); }
+  .confirm[hidden] { display: none; }
+  .confirm .box { width: min(520px, 92vw); background: #fff; border-radius: 22px; padding: 30px 28px 24px; text-align: center; }
+  .confirm h3 { margin: 0 0 8px; font-size: 26px; }
+  .confirm p { margin: 0 0 24px; color: var(--sub); font-size: 17px; line-height: 1.5; }
+  .confirm .row2 { display: flex; gap: 12px; }
+  .confirm .row2 button { flex: 1; height: 68px; font-size: 21px; font-weight: 800; }
+  .confirm .no { background: #ece7dd; color: var(--ink); }
+  .confirm .yes { background: var(--bad); color: #fff; }
   main { padding: 22px 28px 60px; max-width: 1500px; margin: 0 auto; }
   .verdict { display: flex; align-items: center; gap: 18px; padding: 22px 26px; border-radius: 18px; background: var(--card); border: 2px solid var(--line); margin-bottom: 22px; }
   .verdict .big { font-size: 28px; font-weight: 800; }
@@ -73,7 +83,15 @@
   <button class="hbtn" id="rescan">다시 확인</button>
   <button class="hbtn" id="report">보고서 복사</button>
   <button class="hbtn go" id="openBooth">포토부스 열기 →</button>
+  <button class="hbtn quit" id="quit">앱 끄기</button>
 </header>
+<div class="confirm" id="quitConfirm" hidden>
+  <div class="box">
+    <h3>앱을 끌까요?</h3>
+    <p>다시 켜려면 바탕화면 「포토부스 테스트」를 누르세요.</p>
+    <div class="row2"><button class="no" id="quitNo">취소</button><button class="yes" id="quitYes">끄기</button></div>
+  </div>
+</div>
 <main>
   <div class="verdict" id="verdict"><span class="spin"></span><div><div class="big">기기를 살펴보는 중…</div><div class="small">카메라 · 프린터 · 인터넷을 차례로 봐요 (10초쯤)</div></div></div>
   <div class="cols">
@@ -135,6 +153,7 @@ if (MOCK || !api) {
     cameraConsent: async () => ({ ok: true }), cameraBackend: async () => ({ ok: true }),
     installDriver: async (id) => { for (let i = 0; i <= 10; i++) { progressFns.forEach((f) => f({ id, step: '받는 중', ratio: i / 10 })); await sleep(120) } return { ok: true } },
     pickDriver: async () => ({ ok: true }),
+    quit: async () => ({ ok: true }),
     openPage: async () => ({ ok: true }), saveReport: async () => ({ ok: true, file: 'C:\\ACSCENT-Photobooth-Test\\점검.txt' }), openBooth: async () => ({ ok: true }),
     onProgress: (fn) => progressFns.push(fn),
   }
@@ -529,6 +548,14 @@ async function run() {
 api.onProgress((pr) => { const f = pr && progressHandlers[pr.id]; if (f) f(pr) })
 $('#rescan').addEventListener('click', run)
 $('#openBooth').addEventListener('click', () => { clearInterval(liveTimer); streams.forEach((s) => s.getTracks().forEach((t) => t.stop())); api.openBooth() })
+$('#quit').addEventListener('click', () => { $('#quitConfirm').hidden = false })
+$('#quitNo').addEventListener('click', () => { $('#quitConfirm').hidden = true })
+$('#quitConfirm').addEventListener('click', (e) => { if (e.target.id === 'quitConfirm') $('#quitConfirm').hidden = true })
+$('#quitYes').addEventListener('click', () => {
+  clearInterval(liveTimer); streams.forEach((s) => s.getTracks().forEach((t) => t.stop()))
+  $('#quitYes').disabled = true; $('#quitYes').textContent = '끄는 중…'
+  api.quit()
+})
 $('#report').addEventListener('click', async () => {
   const r = await api.saveReport(reportText())
   $('#report').textContent = r.ok ? '복사했어요 ✓' : '저장 못 함'

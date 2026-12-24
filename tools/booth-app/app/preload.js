@@ -61,6 +61,7 @@ if (location.protocol === 'file:' && /\/diag\.html$/.test(location.pathname)) {
     openPage: (url) => ipcRenderer.invoke('diag:open-page', url),
     saveReport: (text) => ipcRenderer.invoke('diag:save-report', text),
     openBooth: () => ipcRenderer.invoke('diag:open-booth'),
+    quit: () => ipcRenderer.invoke('diag:quit'),
     onProgress: (fn) => ipcRenderer.on('diag:progress', (_e, data) => fn(data)),
   })
 }
