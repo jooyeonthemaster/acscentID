@@ -49,8 +49,6 @@ const PRINT_COOL_MS = 20_000
 const PEEK_MS = 8_000
 /** 크게 보기(화면 한 대) — 이만큼 손대지 않으면 닫는다(5차 점검 D-17: 4분은 길었다) */
 const BIG_IDLE_MS = 2 * 60_000
-/** 크게 보기 「닫기」는 이만큼 눌러야 — 손님이 닫아 직원 화면(인화 · 승인)을 만지지 않게(5차 점검 D-2) */
-const HOLD_CLOSE_MS = 2_000
 /** 번호 칸에 친 번호 — 이만큼 그대로면 비운다(5차 점검 D-12) */
 const QUERY_IDLE_MS = 60_000
 /** 다른 날을 고른 채 두면 이만큼 뒤 오늘로(4차 점검 D-9) */
@@ -265,7 +263,8 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
     })
   }, [])
   /** 화면 한 대 — 누른 사진만 잠깐 또렷하게 */
-  const peekAt = useCallback((id: string | null) => { if (solo) setPeek(id) }, [solo])
+  // 흐린 사진(한 번이라도 인화한 것)을 누르면 잠깐 또렷하게 — 2026-12-24 사용자 「흐림은 인화 끝난 것만」(예전: 한 화면이면 모두 흐림)
+  const peekAt = useCallback((id: string | null) => { setPeek(id) }, [])
   useEffect(() => {
     if (!peek) return
     const timer = window.setTimeout(() => setPeek((p) => (p === peek ? null : p)), PEEK_MS)
@@ -502,7 +501,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
                   ))}
                   {list.map((i) => (
                     <li key={i.id}>
-                      <button type="button" onClick={() => pickOne(waitIds.get(i.id) ?? i)} onDoubleClick={() => void show(i)} data-wait={waitIds.has(i.id) || undefined} data-on={i.id === selected || undefined} data-shown={i.id === shown || undefined} data-peek={peek === i.id || undefined}>
+                      <button type="button" onClick={() => pickOne(waitIds.get(i.id) ?? i)} onDoubleClick={() => void show(i)} data-wait={waitIds.has(i.id) || undefined} data-on={i.id === selected || undefined} data-shown={i.id === shown || undefined} data-peek={peek === i.id || undefined} data-printed={printed[i.id] ? true : undefined}>
                         <span className="jd-thumb">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={deskFileUrl(booth, i.id, 'thumb')} alt="" loading="lazy" draggable={false} />
@@ -521,10 +520,10 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
         <aside className="jd-pick">
           {pick && booth ? (
             <>
-              <figure className="jd-preview" data-wide={pick.program === 'saju' || undefined} data-peek={peek === pick.id || undefined} onClick={() => peekAt(pick.id)}>
+              <figure className="jd-preview" data-wide={pick.program === 'saju' || undefined} data-peek={peek === pick.id || undefined} data-printed={printed[pick.id] ? true : undefined} onClick={() => peekAt(pick.id)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={deskFileUrl(booth, pick.id)} alt={`${pick.no}번 결과`} />
-                {solo && peek !== pick.id && <figcaption className="jd-peek-hint"><Eye aria-hidden="true" />눌러서 보기</figcaption>}
+                {printed[pick.id] && peek !== pick.id && <figcaption className="jd-peek-hint"><Eye aria-hidden="true" />인화한 사진 · 눌러서 보기</figcaption>}
               </figure>
               <p className="jd-pick-title"><b>{pick.no}</b>번 · {pick.label} <small>{dayLabel(pick.day, today)} {hhmm(pick.at)}</small></p>
               <p className="jd-pick-state">{solo ? (pick.url ? '휴대폰 QR 있음 · 「크게 보기」에서 손님이 찍어요' : 'QR 없음(부스 인터넷이 끊겼던 사진)') : `${shown === pick.id ? '● 손님 화면에 보이는 중' : '손님 화면에는 안 보여요'}${pick.url ? ' · 휴대폰 QR 있음' : ' · QR 없음'}`}</p>
@@ -560,7 +559,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
         </aside>
 
         {big && booth && (
-          // 바깥을 눌러도 닫히지 않는다 — 닫기는 2초 누르기(5차 점검 D-2)
+          // 바깥을 눌러도 닫히지 않는다 — 닫기 단추 한 번(2026-12-24 사용자 「2초 눌러 닫기 없애」, 예전 5차 점검 D-2 는 2초 누르기)
           <div className="jd-big" role="dialog" aria-label={`${big.item.no}번 크게 보기`}>
             <figure data-wide={big.item.program === 'saju' || undefined} onClick={(e) => e.stopPropagation()}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -576,9 +575,23 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
                   <span>휴대폰 카메라로 찍으면<br />사진을 받을 수 있어요</span>
                 </div>
               ) : <p className="jd-big-noqr">{big.item.url ? 'QR 만드는 중…' : '이 사진은 휴대폰 QR 이 없어요'}</p>}
-              {/* 손님 쪽으로 돌린 화면 — 인화 · 장수 단추는 두지 않는다(손님이 직접 뽑지 않게, 4차 점검 D-2). 직원은 닫고 오른쪽에서 「인화」 */}
-              <p className="jd-big-print-note">인화는 직원이 해 드려요</p>
-              <HoldClose onDone={closeBig} />
+              {/* 크게 보기에서도 바로 인화(2026-12-24 사용자 「크게 보기에서도 인쇄 단추」 — 예전 4차 점검 D-2 는 손님이 못 뽑게 뺐다) */}
+              <div className="jd-big-print">
+                <div className="jd-copies">
+                  <button type="button" onClick={() => setCopies((c) => Math.max(1, c - 1))} aria-label="한 장 덜">−</button>
+                  <span>{copies}장</span>
+                  <button type="button" onClick={() => setCopies((c) => Math.min(DESK_MAX_COPIES, c + 1))} aria-label="한 장 더">+</button>
+                </div>
+                <button type="button" className="jd-btn jd-btn--gold" onClick={() => { autoTried.current.add(big.item.id); void doPrint(big.item) }} disabled={print?.state === 'sending' || offline || cool === big.item.id}>
+                  <Printer aria-hidden="true" />{print?.id === big.item.id && print.state === 'sending' ? '보내는 중…' : offline ? '연결 끊김' : cool === big.item.id ? '보냈어요' : printed[big.item.id] ? `인화 (${printed[big.item.id]}장 뽑음)` : '인화'}
+                </button>
+              </div>
+              {print?.id === big.item.id && print.state !== 'sending' && (
+                <p className="jd-print-note" data-state={print.state}>
+                  {print.state === 'sent' ? `프린터로 보냈어요(${print.copies}장).` : print.state === 'preview' ? '브라우저라 미리보기 창만 열었어요.' : `인화 실패: ${print.error}`}
+                </p>
+              )}
+              <CloseBig onDone={closeBig} />
             </div>
           </div>
         )}
@@ -593,7 +606,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
               <p className="jd-big-no"><b>{bigMakingItem.no}</b>번</p>
               <p className="jd-big-making-title">사주 · 관상 먼저 보기</p>
               <p className="jd-big-making-note">휴대폰 카메라로 QR 을 찍어 주세요.<br />레드카펫 사진은 지금 만드는 중이에요 · <b>{mmss(now - bigMakingItem.at)}</b><br />다 되면 같은 페이지 아래에 저절로 나와요.</p>
-              <HoldClose onDone={() => setBigMaking(null)} />
+              <CloseBig onDone={() => setBigMaking(null)} />
             </div>
           </div>
         )}
@@ -607,23 +620,11 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   )
 }
 
-/** 길게 눌러야 닫힌다 — 누르는 동안 금색 띠가 찬다(5차 점검 D-2) */
-function HoldClose({ onDone }: { onDone: () => void }) {
-  const [holding, setHolding] = useState(false)
-  useEffect(() => {
-    if (!holding) return
-    const timer = window.setTimeout(() => { setHolding(false); onDone() }, HOLD_CLOSE_MS)
-    return () => window.clearTimeout(timer)
-  }, [holding, onDone])
-  const stop = () => setHolding(false)
+/** 크게 보기 닫기 — 한 번 누르면 닫힌다(2026-12-24 사용자 「2초 눌러 닫기 없애」) */
+function CloseBig({ onDone }: { onDone: () => void }) {
   return (
-    <button
-      type="button" className="jd-btn jd-btn--quiet jd-hold" data-holding={holding || undefined}
-      style={{ '--hold-ms': `${HOLD_CLOSE_MS}ms` } as CSSProperties}
-      onPointerDown={() => setHolding(true)} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      <i aria-hidden="true" /><X aria-hidden="true" />직원 · 2초 눌러 닫기
+    <button type="button" className="jd-btn jd-btn--quiet" onClick={onDone}>
+      <X aria-hidden="true" />닫기
     </button>
   )
 }

@@ -230,13 +230,13 @@
 /* D-7 오래 기다림 · 실패 카드 */
 /* D-2 크게 보기 — 손님에게 돌린 화면, 인화 단추 없음 */
 .jd-big-print-note { margin: 0; font-size: 26px; color: var(--jc-mute); }
-/* D-1 화면 한 대(solo) — 다른 손님 사진은 흐리게, 직원이 누른 것만 잠깐 또렷하게 */
-.jd-staff[data-solo] .jd-thumb img,
-.jd-staff[data-solo] .jd-preview img { filter: blur(18px) brightness(0.75); transition: filter 0.25s; }
-.jd-staff[data-solo] [data-peek] .jd-thumb img,
-.jd-staff[data-solo] .jd-preview[data-peek] img { filter: none; }
-.jd-staff[data-solo] .jd-thumb { position: relative; }
-.jd-staff[data-solo] .jd-preview { position: relative; cursor: pointer; }
+/* 한 번이라도 인화한 사진만 흐리게 — 남은 일이 한눈에 보이게(2026-12-24 사용자 「흐림 처리 없애고 인화 끝난 것만」, 예전 D-1: 한 화면이면 모두 흐림).
+   누르면 8초 동안 또렷하게(다시 뽑을 때 확인) */
+.jd-staff .jd-thumb img, .jd-staff .jd-preview img { transition: filter 0.25s; }
+.jd-staff [data-printed]:not([data-peek]) .jd-thumb img,
+.jd-staff .jd-preview[data-printed]:not([data-peek]) img { filter: blur(14px) brightness(0.7); }
+.jd-staff .jd-thumb { position: relative; }
+.jd-staff .jd-preview { position: relative; cursor: pointer; }
 .jd-peek-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; padding: 12px 24px; border-radius: 30px; background: rgba(20, 0, 4, 0.75); font-size: 26px; font-weight: 700; color: var(--jc-ink); white-space: nowrap; pointer-events: none; }
 .jd-peek-hint svg { width: 28px; height: 28px; }
 /* D-3 부스 원격 — 화면 사진은 누를 때만 */
@@ -245,11 +245,6 @@
 .jd .jr-peek small { font-size: 19px; font-weight: 500; color: var(--jc-mute); }
 .jd .jd-mode .jd-badge { position: static; transform: none; margin-left: 4px; }
 
-/* 크게 보기 「닫기」 — 2초 누르기, 누르는 동안 금색이 찬다(5차 점검 D-2) */
-.jd-hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
-.jd-hold > i { position: absolute; inset: 0; background: rgba(212, 175, 95, 0.35); transform: scaleX(0); transform-origin: left; transition: transform 0.15s; pointer-events: none; }
-.jd-hold[data-holding] > i { transform: scaleX(1); transition: transform var(--hold-ms, 2s) linear; }
-.jd-hold > svg { position: relative; }
 
 /* 만드는 중(부스가 합성하는 동안) — 사진 카드와 같은 틀, 그림 대신 도는 고리 · 지난 시간 · 막대(2026-12-22 사용자 「데스크에 로딩중」) */
 .jd-making { position: relative; width: 100%; padding: 10px 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, 0.22); border: 2px dashed rgba(239, 193, 99, 0.45); display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 10px; text-align: left; }
@@ -264,8 +259,8 @@
 /* 합성 중 카드의 사주 · 관상 QR(2026-12-23) — 카드 칸을 QR 이 거의 채우고, 합성 중 표시는 아래 한 줄로 */
 .jd-making[data-qr] { cursor: pointer; border-style: solid; border-color: var(--jc-gold); }
 .jd-making[data-qr] .jd-thumb { height: auto; padding: 10px 8px 34px; gap: 6px; justify-content: flex-start; }
-/* 한 화면 데스크는 사진 작은 그림을 흐리게 한다(위) — QR 은 흐리면 못 찍으니 빼고 */
-.jd-staff[data-solo] .jd-thumb img.jd-making-qr { filter: none; }
+/* 흐림(위)은 인화한 사진만 — 합성 중 카드의 QR 은 늘 또렷하게 */
+.jd-staff .jd-thumb img.jd-making-qr { filter: none; }
 .jd-making-qr { width: 100%; max-width: 190px; aspect-ratio: 1; border-radius: 8px; background: #fff; padding: 6px; }
 .jd-making-qr-note { font-size: 19px; font-weight: 700; color: var(--jc-gold); white-space: nowrap; }
 .jd-making[data-qr] .jd-making-text { font-size: 18px; display: flex; align-items: center; gap: 8px; color: var(--jc-mute); }
@@ -307,3 +302,8 @@
 .jd button.jd-paper[data-none] { border-style: dashed; }
 .jd-paper-info { position: absolute; right: 0; top: calc(100% + 10px); z-index: 30; width: 460px; padding: 16px 20px; border-radius: 16px; background: #1c0607; border: 1px solid rgba(239, 193, 99, 0.55); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); font-size: 20px; line-height: 1.45; white-space: normal; text-align: left; }
 .jd-paper-info b { display: block; margin-bottom: 6px; font-size: 21px; color: var(--jc-gold); }
+
+/* 크게 보기 안 인화(2026-12-24) — 장수 · 인화 단추 한 줄 */
+.jd-big-print { display: flex; align-items: center; gap: 16px; }
+.jd-big-print .jd-btn--gold { flex: 1; justify-content: center; }
+.jd-big .jd-big-print .jd-copies { align-self: auto; }

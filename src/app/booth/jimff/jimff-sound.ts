@@ -22,6 +22,8 @@ export type JimffVoice =
   | 't-count' | 't-birth' | 't-birth-next'
   // 2026-12-22 번호를 못 받았을 때 「촬영 끝! 티켓 박스로 가서 사진을 찾아가 주세요」
   | 's-leave-ticket'
+  // 2026-12-24 셔터 「컷마다 리모컨」 — 첫 컷은 누르면 숫자를 센다는 것까지, 다음 컷부터 짧게
+  | 's-ready-first' | 's-ready'
 
 const VOICE_DIR = '/assets/booth-programs/jimff/voice/'
 /** 기본 포즈 이름 → 그 포즈를 부르는 목소리. 운영자가 바꾼 포즈는 「다음 포즈로 바꿔 주세요」 */
@@ -121,6 +123,15 @@ export function sayAfter(id: JimffVoice, deadline: number) {
     if (performance.now() + 1_800 < deadline) say(id)
   }
   window.setTimeout(tryNow, 300)
+}
+
+/** 차례로 이어 말하기 — 앞 말이 끝나면 다음(그 사이 다른 말이 나오면 멈춘다). 「촬영 시작 → 첫 포즈는 V → 준비되면 리모컨을」 */
+export function saySeq(ids: JimffVoice[]) {
+  if (!ids.length) return
+  say(ids[0])
+  const a = player
+  if (!a || ids.length < 2) return
+  a.addEventListener('ended', () => { window.setTimeout(() => { if (player === a) saySeq(ids.slice(1)) }, 120) })
 }
 
 export function hush() {

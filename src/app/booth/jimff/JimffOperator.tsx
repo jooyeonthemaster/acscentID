@@ -346,7 +346,7 @@ export function SettingsShell({ title, icon: TitleIcon, tabs, side, sideLabel, b
 
 /** 설정 분류 — 여덟 묶음을 여섯 칸으로(2026-12-24 사용자 「카테고라이징을 좀 더 잘 해서 복잡하지 않게」). 자주 바꾸는 것부터 */
 const SET_CATS: { key: string; label: string; icon: LucideIcon; groups: (keyof SettingsGroups)[]; sum: (s: JimffSettings) => string }[] = [
-  { key: 'shoot', label: '촬영', icon: Timer, groups: ['shoot'], sum: (s) => `${s.cuts}컷 · 첫 컷 ${s.firstSec}초 · 결과 ${s.resultSec}초` },
+  { key: 'shoot', label: '촬영', icon: Timer, groups: ['shoot'], sum: (s) => `${s.cuts}컷 · ${s.shootBy === 'press' ? '컷마다 리모컨' : `첫 컷 ${s.firstSec}초`} · 결과 ${s.resultSec}초` },
   { key: 'print', label: '인화', icon: Printer, groups: ['print'], sum: (s) => `${s.printAt === 'desk' ? '안내데스크' : '이 부스'} · ${s.copies}장 · ${FRAME_LABELS[s.frame]}` },
   { key: 'ai', label: 'AI 레드카펫', icon: Sparkles, groups: ['ai'], sum: (s) => (s.ai ? `켬 · ${({ best: '고급', mid: '중간', fast: '빠름' } as Record<string, string>)[s.aiModel] ?? s.aiModel}` : '끔') },
   { key: 'camera', label: '카메라', icon: Camera, groups: ['camera'], sum: (s) => `${s.orientation === 'landscape' ? '가로' : '세로'} · ${s.rotation ? `${s.rotation === 90 ? '시계' : '반시계'} 90°` : '회전 없음'}` },
@@ -393,7 +393,7 @@ interface SettingsGroups { shoot: ReactNode; print: ReactNode; camera: ReactNode
 /** 설정 장 — 값은 settings 로 받고, 바꾸면 onSet(바뀐 칸만). 이 부스에서는 patchJimffSettings, 데스크 원격에서는 부스로 보내기(2026-12-23).
  *  onTest: 소리 들어 보기 · onLearn: 리모컨 키 배우기(원격이면 부스에서 누른다) */
 function Settings({ settings: s, onSet: set, onTest, learnState, onLearn, layout = 'op', pick = ['shoot'], remote = false }: { settings: JimffSettings; onSet: (patch: Partial<JimffSettings>) => void; onTest: () => void; learnState: 'off' | 'on'; onLearn: () => void; layout?: SettingsLayout; pick?: (keyof SettingsGroups)[]; remote?: boolean }) {
-  const [poses, setPoses] = useState(s.poses.join('\n'))
+  const [poses, setPoses] = useState(s.poses.join(', '))
   /** 인화 남음 — 고치는 동안만 따로 들고, 아니면 저장된 값 */
   const [paperDraft, setPaper] = useState<string | null>(null)
   const paper = paperDraft ?? String(s.paperLeft)
@@ -408,13 +408,19 @@ function Settings({ settings: s, onSet: set, onTest, learnState, onLearn, layout
     shoot: <>
         <H icon={Timer}>촬영</H>
         <div className="jc-row"><span>컷 수</span><Seg value={s.cuts} options={[[1, '1'], [2, '2'], [4, '4']]} onChange={(v) => set({ cuts: v })} /></div>
-        <div className="jc-row"><span>첫 컷 전</span><Stepper value={s.firstSec} min={JIMFF_LIMITS.firstSec[0]} max={JIMFF_LIMITS.firstSec[1]} unit="초" onChange={(v) => set({ firstSec: v })} /></div>
-        <div className="jc-row"><span>컷 사이</span><Stepper value={s.gapSec} min={JIMFF_LIMITS.gapSec[0]} max={JIMFF_LIMITS.gapSec[1]} unit="초" onChange={(v) => set({ gapSec: v })} /></div>
+        <div className="jc-row"><span>셔터<small>{s.shootBy === 'press' ? '손님이 컷마다 리모컨을 눌러 찍어요(레드카펫)' : '숫자를 다 세면 저절로 찍어요'}</small></span><Seg value={s.shootBy} options={[['timer', '자동 카운트다운'], ['press', '컷마다 리모컨']]} onChange={(v) => set({ shootBy: v })} /></div>
+        {s.shootBy === 'timer'
+          // 첫 컷 전 · 컷 사이를 한 줄에 — 셔터 줄이 들어와도 설정 창이 스크롤 없이 맞게(2026-12-24)
+          ? <div className="jc-row"><span>카운트다운</span><span className="jc-step-pair">
+              <span><small>첫 컷 전</small><Stepper value={s.firstSec} min={JIMFF_LIMITS.firstSec[0]} max={JIMFF_LIMITS.firstSec[1]} unit="초" onChange={(v) => set({ firstSec: v })} /></span>
+              <span><small>컷 사이</small><Stepper value={s.gapSec} min={JIMFF_LIMITS.gapSec[0]} max={JIMFF_LIMITS.gapSec[1]} unit="초" onChange={(v) => set({ gapSec: v })} /></span>
+            </span></div>
+          : <div className="jc-row"><span>누른 뒤<small>리모컨을 누르고 숫자를 센 뒤 찍어요</small></span><Stepper value={s.gapSec} min={JIMFF_LIMITS.gapSec[0]} max={JIMFF_LIMITS.gapSec[1]} unit="초" onChange={(v) => set({ gapSec: v })} /></div>}
         <div className="jc-row"><span>찍은 사진 확인<small>0초면 바로 합성해요</small></span><Stepper value={s.reviewSec} min={JIMFF_LIMITS.reviewSec[0]} max={JIMFF_LIMITS.reviewSec[1]} unit="초" onChange={(v) => set({ reviewSec: v })} /></div>
         <div className="jc-row"><span>결과 화면</span><Stepper value={s.resultSec} min={JIMFF_LIMITS.resultSec[0]} max={JIMFF_LIMITS.resultSec[1]} unit="초" onChange={(v) => set({ resultSec: v })} /></div>
         <label className="jc-row jc-op-poses">
-          <span>포즈 안내<small>한 줄에 하나씩, 컷마다 순서대로 보여요</small></span>
-          <textarea value={poses} rows={4} onChange={(e) => setPoses(e.target.value)} onBlur={() => { const next = cleanPoses(poses.split('\n')); if (next.length) set({ poses: next }); setPoses((next.length ? next : s.poses).join('\n')) }} />
+          <span>포즈 안내<small>쉼표로 나눠요 · 컷마다 순서대로</small></span>
+          <input value={poses} onChange={(e) => setPoses(e.target.value)} onBlur={() => { const next = cleanPoses(poses.split(/[,\n]/)); if (next.length) set({ poses: next }); setPoses((next.length ? next : s.poses).join(', ')) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
         </label>
       </>,
     print: <>

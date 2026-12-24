@@ -45,7 +45,7 @@ import { JimffAppAdmin } from './JimffAppAdmin'
 import { cropFace, makeFaceReading, makeReadingPortrait, makeSajuReading, readFace, type FaceRead, type PillarCell, type ReadingPortrait, type ReadingResult } from './jimff-reading'
 import type { ChartGeometry } from '../programs/face-chart'
 import { RemoteCue } from './Cues'
-import { hush, poseVoice, say, sayAfter, sayLeaveNumber, sfx, speaking, wakeJimffSound } from './jimff-sound'
+import { hush, poseVoice, say, sayAfter, sayLeaveNumber, saySeq, sfx, speaking, wakeJimffSound } from './jimff-sound'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import './jimff.css'
 import './jimff-touch.css'
@@ -74,6 +74,11 @@ type Phase = 'idle' | 'shoot' | 'review' | 'result' | 'leave'
 interface Review { src: string; span: number; endsAt: number; opensAt: number; asking: boolean }
 /** 확인 화면이 뜬 직후의 누름은 받지 않는다 — 마지막 셔터에 맞춰 누른 손이 다시 찍기로 이어지지 않게 */
 const REVIEW_GUARD_MS = 1500
+/** 「컷마다 리모컨」 — 기다리기 시작하고 이만큼은 누름을 안 받는다(시작 누름이 한 번 더 들어가는 것 막기) */
+const PRESS_GUARD_MS = 900
+/** 「컷마다 리모컨」 — 안 누르면 이때 「준비되면 리모컨을」 다시, 마지막 때는 저절로 센다(무대가 멈춰 있지 않게) */
+const PRESS_NUDGE_MS = [15_000, 30_000]
+const PRESS_AUTO_MS = 45_000
 /** 「다시 찍을까요?」를 묻는 시간 — 지나면 이 사진으로 넘어간다 */
 const RETAKE_ASK_MS = 6000
 
@@ -88,6 +93,8 @@ interface Shoot {
   paused: number | null
   /** 셔터를 누르고 사진을 받는 중 */
   capturing: boolean
+  /** 셔터 「컷마다 리모컨」 — 손님 누름을 기다리기 시작한 때(performance.now). 있으면 숫자를 세지 않는다 */
+  waiting?: number
   /** 사주 · 관상 — 받은 사진에서 얼굴을 찾는 중 */
   checking?: boolean
 }
@@ -778,11 +785,20 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     shotsRef.current = []
     if (hiRef.current) { hiRef.current.width = hiRef.current.height = 0; hiRef.current = null }
     setNotice(null); setReview(null)
-    const span = run.firstSec * 1000
-    setShoot({ index: 0, span, endsAt: performance.now() + span, paused: null, capturing: false })
-    setPhase('shoot')
-    say(ticket?.program === 'face' ? 's-read-face' : ticket?.program === 'saju' ? 's-read-saju' : 's-start')
-    if (!ticket || ticket.program === 'photo') sayAfter(poseVoice(poseAt(run.poses, 0), true), performance.now() + span)
+    const photo = !ticket || ticket.program === 'photo'
+    if (photo && run.shootBy === 'press') {
+      // 컷마다 리모컨 — 첫 컷도 손님이 누를 때까지 기다린다. 「촬영 시작 → 첫 포즈는 V → 준비되면 리모컨을 눌러 주세요」
+      const span = run.gapSec * 1000
+      setShoot({ index: 0, span, endsAt: performance.now() + 1e9, paused: null, capturing: false, waiting: performance.now() })
+      setPhase('shoot')
+      saySeq(['s-start', poseVoice(poseAt(run.poses, 0), true), 's-ready-first'])
+    } else {
+      const span = run.firstSec * 1000
+      setShoot({ index: 0, span, endsAt: performance.now() + span, paused: null, capturing: false })
+      setPhase('shoot')
+      say(ticket?.program === 'face' ? 's-read-face' : ticket?.program === 'saju' ? 's-read-saju' : 's-start')
+      if (photo) sayAfter(poseVoice(poseAt(run.poses, 0), true), performance.now() + span)
+    }
     if (!demo && !retake) countBoothStat('start')
   }, [camera.state, camera.error, demo, goIdle])
 
@@ -1052,8 +1068,14 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     shotsRef.current = [...shotsRef.current, shot]
     if (index + 1 < run.cuts) {
       const span = run.gapSec * 1000
-      setShoot({ index: index + 1, span, endsAt: performance.now() + span, paused: null, capturing: false })
-      say(poseVoice(poseAt(run.poses, index + 1)))
+      if (run.shootBy === 'press') {
+        // 컷마다 리모컨 — 다음 포즈를 알려 주고 누름을 기다린다
+        setShoot({ index: index + 1, span, endsAt: performance.now() + 1e9, paused: null, capturing: false, waiting: performance.now() })
+        saySeq([poseVoice(poseAt(run.poses, index + 1)), 's-ready'])
+      } else {
+        setShoot({ index: index + 1, span, endsAt: performance.now() + span, paused: null, capturing: false })
+        say(poseVoice(poseAt(run.poses, index + 1)))
+      }
     } else if (run.reviewSec > 0) {
       // 찍은 그대로 인화 틀에 넣어 보여 준다
       const shots = shotsRef.current
@@ -1095,13 +1117,26 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
 
   // 카운트다운 끝 → 셔터
   useEffect(() => {
-    if (phase !== 'shoot' || !shoot || shoot.capturing || shoot.paused !== null) return
+    if (phase !== 'shoot' || !shoot || shoot.capturing || shoot.paused !== null || shoot.waiting !== undefined) return
     if (now >= shoot.endsAt) void fire(shoot.index)
   }, [phase, shoot, now, fire])
+  /** 컷마다 리모컨 — 누름(또는 오래 안 누름)으로 숫자 세기 시작 */
+  const countFromPress = useCallback(() => {
+    setShoot((s) => (s && s.waiting !== undefined && !s.capturing ? { ...s, waiting: undefined, endsAt: performance.now() + s.span } : s))
+    hush() // 「준비되면 리모컨을」이 남아 있으면 끊고 삑 소리로
+  }, [])
+  // 안 누르고 있으면 15초 · 30초에 다시 알려 주고, 45초면 저절로 센다(손님이 떠나도 무대가 멈춰 있지 않게)
+  const waitingAt = phase === 'shoot' ? shoot?.waiting : undefined
+  useEffect(() => {
+    if (waitingAt === undefined || operator || admin) return
+    const timers = PRESS_NUDGE_MS.map((ms) => window.setTimeout(() => say('s-ready'), ms))
+    timers.push(window.setTimeout(countFromPress, PRESS_AUTO_MS))
+    return () => timers.forEach((t) => window.clearTimeout(t))
+  }, [waitingAt, operator, admin, countFromPress])
   // 마지막 3 · 2 · 1 초에 삑(1 은 높은 삑) — 안내 목소리가 나오는 중이면 건너뛴다
   const tickRef = useRef('')
   useEffect(() => {
-    if (phase !== 'shoot' || !shoot || shoot.capturing || shoot.paused !== null) return
+    if (phase !== 'shoot' || !shoot || shoot.capturing || shoot.paused !== null || shoot.waiting !== undefined) return
     const sec = Math.ceil((shoot.endsAt - now) / 1000)
     const key = `${sessionRef.current}|${shoot.index}|${sec}`
     if (sec < 1 || sec > 3 || tickRef.current === key) return
@@ -1122,7 +1157,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
 
   const togglePause = useCallback((force?: boolean) => {
     setShoot((s) => {
-      if (!s || s.capturing) return s
+      if (!s || s.capturing || s.waiting !== undefined) return s
       const pause = force ?? s.paused === null
       if (pause && s.paused === null) return { ...s, paused: Math.max(0, s.endsAt - performance.now()) }
       if (!pause && s.paused !== null) return { ...s, endsAt: performance.now() + s.paused, paused: null }
@@ -1167,8 +1202,12 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
       else if (touchOn) { setNotice('터치 화면에서 먼저 골라 주세요'); say('s-pick-first') }
       else startShoot()
     }
-    // 촬영 중 누름은 받지 않는다(2026-12-18 단순화 — 예전엔 일시정지라 손님이 헷갈렸다). 운영자 화면을 열면 멈춘다
-    else if (phase === 'shoot') return
+    // 촬영 중 누름은 받지 않는다(2026-12-18 단순화 — 예전엔 일시정지라 손님이 헷갈렸다). 운영자 화면을 열면 멈춘다.
+    // 셔터 「컷마다 리모컨」이면 누름을 기다리는 동안만 받아 숫자를 세기 시작한다
+    else if (phase === 'shoot') {
+      if (shoot?.waiting !== undefined && !shoot.capturing && performance.now() - shoot.waiting >= PRESS_GUARD_MS) { sfx('tap'); countFromPress() }
+      return
+    }
     // 앞 팀이 내려가는 중 — 잠깐 뒤부터 다음 팀 리모컨으로 바로 시작(앞 팀이 눌러 버리는 것은 막는다)
     else if (phase === 'leave') {
       // 다음 팀이 없으면 누름을 받지 않는다 — 앞 팀이 한 번 더 눌러 안내 · 목소리가 끊겼다(5차 점검 G-10)
@@ -1177,7 +1216,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     else if (phase === 'review') pressReview()
     else if (reveal) endReveal() // 연출 중에 누르면 바로 결과로
     else if (!making && performance.now() - resultAt >= RESULT_GUARD_MS) goIdle()
-  }, [phase, next, touchOn, making, reveal, resultAt, leaveAt, startShoot, pressReview, goIdle, endReveal])
+  }, [phase, next, touchOn, making, reveal, resultAt, leaveAt, shoot, startShoot, pressReview, goIdle, endReveal, countFromPress])
   useRemoteInput({ remote: settings.remote, enabled: !operator && !admin, onPress })
 
   // 운영자 화면 — F2(배운 리모컨 키가 아니면) · Esc 로 닫기
@@ -1350,15 +1389,17 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
                   </ol>}
                   <PoseName pose={program === 'photo' ? poseAt(run.poses, shoot.index) : READING_POSE[program]} max={1000} />
                   <div className="jc-count">
-                    {shoot.paused !== null
+                    {shoot.waiting !== undefined
+                      ? <p className="jc-press-now">리모컨을<br />눌러 주세요</p>
+                      : shoot.paused !== null
                       ? <p className="jc-paused">잠깐 멈춤</p>
                       : shoot.capturing
                         ? <p className="jc-snap">찰칵!</p>
                         : <p className="jc-big-num" key={`${shoot.index}-${Math.ceil(remaining / 1000)}`}>{Math.max(1, Math.ceil(remaining / 1000))}</p>}
                   </div>
-                  <p className="jc-count-note">{shoot.capturing ? '' : reading ? (notice ?? (shoot.checking ? '얼굴을 확인하고 있어요' : program === 'face' ? '앞머리는 넘기고, 안경은 잠시 벗어 주세요' : '얼굴이 타원 안에 오게 서 주세요')) : '카메라를 봐 주세요'}</p>
+                  <p className="jc-count-note">{shoot.capturing ? '' : reading ? (notice ?? (shoot.checking ? '얼굴을 확인하고 있어요' : program === 'face' ? '앞머리는 넘기고, 안경은 잠시 벗어 주세요' : '얼굴이 타원 안에 오게 서 주세요')) : shoot.waiting !== undefined ? `포즈를 잡고 준비되면 누르세요 · ${Math.round(shoot.span / 1000)}초 뒤 찰칵` : '카메라를 봐 주세요'}</p>
                 </section>
-                <Bar ratio={shoot.capturing ? 0 : remaining / shoot.span} />
+                <Bar ratio={shoot.capturing || shoot.waiting !== undefined ? 0 : remaining / shoot.span} />
               </>
             )}
           </div>

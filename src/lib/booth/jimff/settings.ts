@@ -30,12 +30,16 @@ export interface JimffRemoteSettings {
   learned: string[]
 }
 
+export type JimffShootBy = 'timer' | 'press'
+
 export interface JimffSettings {
   /** 한 번에 찍는 컷 수 1~4 */
   cuts: number
   /** 첫 컷 전 카운트다운(초) */
   firstSec: number
-  /** 컷 사이 카운트다운(초) */
+  /** 셔터 — timer: 카운트다운이 끝나면 저절로 · press: 컷마다 손님이 리모컨을 누르면 gapSec 을 세고 찍는다(레드카펫만, 2026-12-24 사용자) */
+  shootBy: JimffShootBy
+  /** 컷 사이 카운트다운(초) — press 면 「누른 뒤」 세는 초 */
   gapSec: number
   /** 결과 화면에 머무는 시간(초) — 지나면 대기 화면 */
   resultSec: number
@@ -118,6 +122,7 @@ export const DEFAULT_JIMFF_SETTINGS: JimffSettings = {
   cuts: 4,
   firstSec: 5,
   gapSec: 3,
+  shootBy: 'timer',
   // 20 → 30초(4차 점검 G-5): 휴대폰을 꺼내 QR 을 찍기에 20초는 짧았다
   resultSec: 30,
   // 다 찍으면 바로 만들기로(확인 · 다시 찍기 단계 없음 — 다시 찍기는 운영자 화면에서). 0 이 아니면 예전처럼 확인 화면
@@ -198,6 +203,7 @@ export function normalizeJimffSettings(raw: unknown): JimffSettings {
     sound: typeof r.sound === 'boolean' ? r.sound : d.sound,
     soundVol: int(r.soundVol, JIMFF_LIMITS.soundVol, d.soundVol),
     stageSide: r.stageSide === 'left' || r.stageSide === 'right' ? r.stageSide : d.stageSide,
+    shootBy: r.shootBy === 'press' || r.shootBy === 'timer' ? r.shootBy : d.shootBy,
     flowRev: FLOW_REV,
     mirror: typeof r.mirror === 'boolean' ? r.mirror : d.mirror,
     remote: {

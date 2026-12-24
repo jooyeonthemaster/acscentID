@@ -382,7 +382,7 @@
 .jc-step button:disabled { opacity: 0.3; }
 .jc-step b { min-width: 84px; text-align: center; font-size: 28px; font-weight: 600; }
 .jc-op-poses { align-items: flex-start; }
-.jc-op-poses textarea, .jc-paper input {
+.jc-op-poses input, .jc-paper input {
   border: 1px solid var(--jc-mute);
   border-radius: 8px;
   background: transparent;
@@ -392,7 +392,11 @@
   line-height: 1.4;
   padding: 8px 12px;
 }
-.jc-op-poses textarea { width: 240px; resize: none; }
+.jc-op-poses input { width: 320px; min-width: 0; }
+/* 카운트다운 두 칸(첫 컷 전 · 컷 사이)을 한 줄에 */
+.jc-step-pair { display: inline-flex; align-items: center; gap: 28px; flex-wrap: wrap; justify-content: flex-end; }
+.jc-step-pair > span { display: inline-flex; align-items: center; gap: 12px; }
+.jc-step-pair small { margin: 0 !important; white-space: nowrap; }
 .jc-paper { display: inline-flex; gap: 10px; }
 .jc-paper input { width: 130px; height: 52px; }
 .jc-paper button { height: 52px; padding: 0 14px; border: 1px solid var(--jc-mute); border-radius: 8px; background: transparent; font-size: 22px; }
@@ -714,11 +718,11 @@
 .jc-setpop .jc-step { gap: 14px; }
 .jc-setpop .jc-step button { width: 76px; height: 76px; border-radius: 14px; font-size: 38px; }
 .jc-setpop .jc-step b { min-width: 120px; font-size: 40px; }
-.jc-setpop .jc-paper input, .jc-setpop .jc-op-poses textarea { font-size: 32px; }
+.jc-setpop .jc-paper input, .jc-setpop .jc-op-poses input { font-size: 32px; }
 .jc-setpop .jc-paper input { width: 180px; height: 76px; }
 .jc-setpop .jc-paper button { height: 76px; padding: 0 22px; font-size: 28px; }
 .jc-setpop .jc-icon-btn { width: 76px; height: 76px; }
-.jc-setpop .jc-op-poses textarea { width: 360px; }
+.jc-setpop .jc-op-poses input { width: 520px; }
 .jc-setpop .jc-op-learn > span { font-size: 36px; }
 .jc-setpop .jc-op-learn kbd { font-size: 28px; }
 .jc-setpop .jc-btn--sm { height: 80px; font-size: 30px; }
@@ -835,3 +839,7 @@
 .jc-setpop-side h2 > span { white-space: nowrap; }
 .jc-setpop-box[data-shape='tall'] .jc-setpop-side h2 { flex-wrap: wrap; row-gap: 8px; }
 .jc-setpop-box[data-shape='tall'] .jc-setpop-side h2 small { order: 3; margin-left: 0; }
+/* 셔터 「컷마다 리모컨」 — 숫자 자리에 「리모컨을 눌러 주세요」(2026-12-24), 천천히 숨 쉬듯 */
+.jc-shooting .jc-press-now { margin: 0; font-family: var(--jc-sign); font-size: 104px; line-height: 1.08; text-align: center; color: var(--jc-gold, #efc163); text-shadow: var(--jc-3d); animation: jc-press-breathe 1.6s ease-in-out infinite; }
+@keyframes jc-press-breathe { 50% { opacity: 0.6; transform: scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .jc-shooting .jc-press-now { animation: none; } }
