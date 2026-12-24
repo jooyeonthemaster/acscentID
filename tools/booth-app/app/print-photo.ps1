@@ -26,7 +26,7 @@
   품질 높음 · 사진 용지(기본값이 보통 · 자동일 때만 — 직원이 드라이버에서 고른 용지는 존중) · 무테를 켠다.
   안 되면 드라이버 기본값 그대로 인쇄한다. 결과 줄의 photo= 에 무엇을 켰는지 남는다.
 
-  신포니아 CS2(CHC-S2145, 2026-12-24): DNP 와 같은 승화형이라 위 잉크젯 설정은 건너뛰고 가장 높은 해상도만 고른다.
+  신포니아 CS2(CHC-S6145 — 신포니아가 CS2 라 부르는 기종. S2145 · S1245 · S2245 도 같은 승화형, 2026-12-24): DNP 와 같은 승화형이라 위 잉크젯 설정은 건너뛰고 가장 높은 해상도만 고른다.
   용지 이름이 DNP 와 달라 'PR (4x6)' 가 없으면 4x6 크기로 찾는데, 그때 2인치 자르기 · 두 장(x2) · 6x8 이름은 고르지 않는다.
   2인치 띠지(-Cut2Inch)는 DNP 전용 — 신포니아에선 경고만 남기고 자르지 않은 4x6 으로 나온다. 실기 미확인.
 #>
@@ -121,7 +121,7 @@ if ($Cut2Inch) {
 # DNP 가 아닌 프린터 — 이 한 건만 사진 품질로 (위 머리말)
 $photo = 'skip'
 $isDnp = [bool]($papers | Where-Object { $_.PaperName -eq 'PR (4x6)' }) -or ($doc.PrinterSettings.PrinterName -match 'DS-?RX1|DS-?620|DS-?820|DNP')
-# 승화형(DNP · 신포니아 CS2 = CHC-S2145 · 신코) — 잉크젯 사진 품질 설정을 하지 않고 해상도만 가장 높게
+# 승화형(DNP · 신포니아 CS2 = CHC-S6145 · S2145 등 · 신코) — 잉크젯 사진 품질 설정을 하지 않고 해상도만 가장 높게
 $DyeSubRe = 'Sinfonia|Shinko|CHC-?S\d|S2145|\bCS-?2\b'
 $isDyeSub = $isDnp -or ($doc.PrinterSettings.PrinterName -match $DyeSubRe)
 if (-not $isDyeSub) {

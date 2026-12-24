@@ -116,10 +116,11 @@ if (MOCK || !api) {
       { name: 'DS620', cls: 'USB', id: 'USB\\VID_1452&PID_8B01\\12', vid: '1452', pid: '8B01', status: 'Error', code: 28 },
       { name: 'Nikon DSC D3500', cls: 'WPD', id: 'USB\\VID_04B0&PID_0445\\9', vid: '04B0', pid: '0445', status: 'OK', code: 0 },
       { name: 'Unknown USB Printer', cls: 'USB', id: 'USB\\VID_0D16&PID_0507\\1', vid: '0D16', pid: '0507', status: 'Error', code: 28 },
+      { name: 'CHC-S6145', cls: 'USB', id: 'USB\\VID_10CE&PID_0019\\5', vid: '10CE', pid: '0019', status: 'Error', code: 28 },
     ],
     printers: [
       { name: 'DS-RX1', driver: 'DS-RX1', port: 'USB001', default: true, offline: false, status: 3, state: 2, jobs: [], paper4x6: 'PR (4x6)', papers: 9, virtual: false },
-      { name: 'Sinfonia CHC-S2145', driver: 'Sinfonia CHC-S2145', port: 'USB002', default: false, offline: true, status: 7, state: 9, jobs: [{ id: 3, status: 'Error, Printing', doc: 'ACSCENT WOW Photo' }], paper4x6: '6x4', papers: 4, virtual: false },
+      { name: 'Sinfonia CHC-S6145', driver: 'Sinfonia CHC-S6145', port: 'USB002', default: false, offline: true, status: 7, state: 9, jobs: [{ id: 3, status: 'Error, Printing', doc: 'ACSCENT WOW Photo' }], paper4x6: '6x4', papers: 4, virtual: false },
       { name: 'Microsoft Print to PDF', driver: 'Microsoft Print To PDF', port: 'PORTPROMPT:', default: false, offline: false, jobs: [], virtual: true },
     ],
     cameraConsent: { machine: 'Allow', user: 'Allow', desktop: 'Allow' },
@@ -412,7 +413,7 @@ function checkPrinters(devs) {
     if (cat && cat.page) acts.push({ label: '공식 다운로드 페이지', run: async (o) => { await api.openPage(cat.page); o.className = 'out ok'; o.textContent = '브라우저로 열었어요' } })
     list.push({
       level: 'bad', title: `${vendor} ${model} — ${d.code ? PNP_CODE[d.code] || `장치 오류 코드 ${d.code}` : '윈도우 프린터로 등록이 안 됐어요'}`,
-      detail: `USB ${d.vid}:${d.pid} · ${d.name}${cat ? ` · 윈도우 ${osIs11() ? '11' : '10'} 용 ${cat.kind === 'manual' ? '자동 설치 안 됨' : cat.kind === 'inf-zip' ? '드라이버 묶음' : '설치 파일'}${cat.bytes ? ` ${(cat.bytes / 1048576).toFixed(0)}MB` : ''}` : ''}`,
+      detail: `USB ${d.vid}:${d.pid} · ${d.name}${cat ? (cat.kind === 'manual' ? ' · 자동 설치 안 되는 기종' : ` · 윈도우 ${osIs11() ? '11' : '10'} 용 ${cat.kind === 'inf-zip' ? '드라이버 묶음' : '설치 파일'}${cat.bytes ? ` ${(cat.bytes / 1048576).toFixed(0)}MB` : ''}`) : ''}`,
       fixes: fixes.filter(Boolean), actions: acts,
     })
   }

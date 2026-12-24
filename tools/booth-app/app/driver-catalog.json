@@ -1,5 +1,5 @@
 {
- "about": "기기 점검 상황판(diag.html)의 드라이버 목록 — 제조사 공식 주소와 sha256 을 확인해 둔 것만(우리 서버에 올리지 않는다). 앱은 sha256 이 맞을 때만 깐다. usb = VID:PID(16진, 대문자, gutenprint 등 출처). os = '10' · '11' · 'any'. kind = inf-zip(pnputil, infDir 로 폴더 좁힘) · zip-exe(묶음 안 run 을 켬) · exe(then 이 있으면 풀린 곳의 Install_Drv.exe 를 이어서) · msi · manual(페이지만 연다). tip = 화면에 보이는 말, memo = 우리 기록.",
+ "about": "기기 점검 상황판(diag.html)의 드라이버 목록 — 제조사 공식 주소와 sha256 을 확인해 둔 것만(우리 서버에 올리지 않는다). 앱은 sha256 이 맞을 때만 깐다. usb = VID:PID(16진, 대문자, gutenprint 등 출처). os = '10' · '11' · 'any'. kind = inf-zip(pnputil, infDir 로 폴더 좁힘) · zip-exe(묶음 안 run 을 켬) · exe(then 이 있으면 풀린 곳의 Install_Drv.exe 를 이어서) · msi · manual(페이지만 연다). tip = 화면에 보이는 말, memo = 우리 기록. 2026-12-25 2차 조사: 신포니아는 이메일 요청 양식 뒤(manual), 신포니아가 CS2 라 부르는 기종은 CHC-S6145.",
  "updated": "2026-12-25",
  "printers": [
   {
@@ -461,6 +461,348 @@
    "page": "https://business.kodakmoments.com/support/kodak-8800-photo-printer-kodak-professional-9810-digital-photo-printer-updated-firmware",
    "tip": "펌웨어와 함께 묶인 파일이라 손으로 받아 「ReadMeFirst」대로 까세요",
    "memo": "묶음 v1.0.1 · 펌웨어 포함이라 자동 설치 안 함"
+  },
+  {
+   "id": "dnp-ds40-11",
+   "vendor": "DNP",
+   "model": "DS40",
+   "match": "DS-?40\\b",
+   "usb": [
+    "1343:0003"
+   ],
+   "os": "11",
+   "kind": "inf-zip",
+   "download": "https://www.dnpphoto.com/files/downloads/ds40_windows11.zip",
+   "file": "ds40_windows11.zip",
+   "bytes": 3471294,
+   "sha256": "100ccad45a6f7df8c4b33b88f16da528ce64e0721ddf07dda95e71e46b9ae9db",
+   "page": "https://www.dnpphoto.com/downloads?search=1&search_category=6",
+   "memo": "3.4.1.0 · 시티즌 CX 도 같은 ID",
+   "tip": "용지 · 리본은 같은 크기 짝(4x6 이면 PC 또는 PR 4x6)"
+  },
+  {
+   "id": "dnp-ds40-10",
+   "vendor": "DNP",
+   "model": "DS40",
+   "match": "DS-?40\\b",
+   "usb": [
+    "1343:0003"
+   ],
+   "os": "10",
+   "kind": "inf-zip",
+   "download": "https://www.dnpphoto.com/files/downloads/ds40_driverv3.4.0.0%20forwin10_nov22.zip",
+   "file": "ds40_win10.zip",
+   "bytes": 6017052,
+   "sha256": "234e7bc4ce770da174dd08715e826d2b696aedab0ed62699c2b205ccd22b97d6",
+   "page": "https://www.dnpphoto.com/downloads?search=1&search_category=6",
+   "memo": "3.4.0.0",
+   "tip": "용지 · 리본은 같은 크기 짝(4x6 이면 PC 또는 PR 4x6)"
+  },
+  {
+   "id": "dnp-ds80-11",
+   "vendor": "DNP",
+   "model": "DS80",
+   "match": "DS-?80\\b",
+   "usb": [
+    "1343:0004"
+   ],
+   "os": "11",
+   "kind": "inf-zip",
+   "download": "https://www.dnpphoto.com/files/downloads/ds80_driver_win-11_v3.1.3.0.zip",
+   "file": "ds80_driver_win-11_v3.1.3.0.zip",
+   "bytes": 1880261,
+   "sha256": "51a8a13509c060bc01c450bd461a3315684c3a6ab88409bc14fdacd44941e723",
+   "page": "https://www.dnpphoto.com/downloads?search=1&search_category=6",
+   "memo": "3.1.3.0 · 8인치",
+   "tip": "용지 · 리본은 같은 크기 짝(4x6 이면 PC 또는 PR 4x6)"
+  },
+  {
+   "id": "dnp-ds80-10",
+   "vendor": "DNP",
+   "model": "DS80",
+   "match": "DS-?80\\b",
+   "usb": [
+    "1343:0004"
+   ],
+   "os": "10",
+   "kind": "inf-zip",
+   "download": "https://www.dnpphoto.com/files/downloads/ds80_win10_compatible_driver_nov22.zip",
+   "file": "ds80_win10.zip",
+   "bytes": 4000718,
+   "sha256": "1bbc5a45080b4dda9f816571a991d82ce8a100f01fea66451431edeb3fe314c9",
+   "page": "https://www.dnpphoto.com/downloads?search=1&search_category=6",
+   "memo": "3.1.1.0",
+   "tip": "용지 · 리본은 같은 크기 짝(4x6 이면 PC 또는 PR 4x6)"
+  },
+  {
+   "id": "dnp-ds820-11",
+   "vendor": "DNP",
+   "model": "DS820 / DS820A",
+   "match": "DS-?820",
+   "usb": [
+    "1452:9001"
+   ],
+   "os": "11",
+   "kind": "zip-exe",
+   "run": "DriverPackage/11/setup_win11_x64.exe",
+   "download": "https://www.dnpphoto.com/files/downloads/ds820_driverv1.0.0.3_windows11.zip",
+   "file": "ds820_driverv1.0.0.3_windows11.zip",
+   "bytes": 7199714,
+   "sha256": "93c2a7571c3788b1d2ddaa2b70ac4cb22d5272375cc358243789b0f08089d208",
+   "page": "https://www.dnpphoto.com/downloads?search=1&search_category=6",
+   "tip": "설치 창이 뜨면 「설치」를 끝까지 · 8인치 프린터",
+   "memo": "1.0.0.3 InstallShield"
+  },
+  {
+   "id": "dnp-ds820-10",
+   "vendor": "DNP",
+   "model": "DS820 / DS820A",
+   "match": "DS-?820",
+   "usb": [
+    "1452:9001"
+   ],
+   "os": "10",
+   "kind": "zip-exe",
+   "run": "setup_win10_x64.exe",
+   "download": "https://www.dnpphoto.com/files/downloads/ds820_driver%20v1.0.0.2-windows%2010.zip",
+   "file": "ds820_win10.zip",
+   "bytes": 14829308,
+   "sha256": "908005cc1461b33d151b7c76cde8b87afd3d91c6031cbeef2652674676c4dd87",
+   "page": "https://www.dnpphoto.com/downloads?search=1&search_category=6",
+   "tip": "설치 창이 뜨면 「설치」를 끝까지 · 8인치 프린터",
+   "memo": "1.0.0.2"
+  },
+  {
+   "id": "dnp-qw410",
+   "vendor": "DNP",
+   "model": "QW410",
+   "match": "QW-?410",
+   "usb": [
+    "1452:9201"
+   ],
+   "kind": "zip-exe",
+   "run": "DriverPackage/setup_x64.exe",
+   "download": "https://www.dnpphoto.com/files/downloads/qw410_v1.0.1.2_driver_windows_11_10_7a.zip",
+   "file": "qw410_v1.0.1.2.zip",
+   "bytes": 21795399,
+   "sha256": "c883c3d414ac02182f3d6f20c22aec6fb3f9df3be06804fbbc4c3b12af9d70b1",
+   "page": "https://www.dnpphoto.com/downloads?search=1&search_category=6",
+   "tip": "설치 창이 뜨면 「설치」를 끝까지",
+   "memo": "1.0.1.2 · 윈도우 10/11 같은 묶음",
+   "os": "any"
+  },
+  {
+   "id": "hiti-p52x",
+   "vendor": "HiTi",
+   "model": "P520L / P525L",
+   "match": "HiTi.*P52\\d|P52\\dL",
+   "usb": [
+    "0D16:0502",
+    "0D16:050E"
+   ],
+   "kind": "inf-zip",
+   "download": "https://update.hiti.com/Files/Driver/Windows/P52xL_Driver_1.7.48.76.zip",
+   "file": "P52xL_Driver_1.7.48.76.zip",
+   "bytes": 25885373,
+   "sha256": "c3c727b2dde62def16efb881523ec336d02128f7f3cd5f12ab09948f6a73a0a4",
+   "page": "https://www.hiti.com/support/download.aspx?hiti=1&lang=EN",
+   "tip": "4x6 은 용지 「4X6」(6x4 / 152x100mm)",
+   "memo": "1.7.48.76 · 제조사는 USB 를 뽑고 AUTORUN 을 권함",
+   "os": "any"
+  },
+  {
+   "id": "hiti-p750l",
+   "vendor": "HiTi",
+   "model": "P750L",
+   "match": "HiTi.*P75\\d|P750L",
+   "usb": [
+    "0D16:0501"
+   ],
+   "kind": "inf-zip",
+   "download": "https://update.hiti.com/Files/Driver/Windows/P750L_Driver_v1.3.25.30.zip",
+   "file": "P750L_Driver_v1.3.25.30.zip",
+   "bytes": 44007437,
+   "sha256": "c82aa8d195fcf62d4d9d89346a35d1f35a546327498d34e3f3a5c02136085d2a",
+   "page": "https://www.hiti.com/support/download.aspx?hiti=1&lang=EN",
+   "tip": "4x6 은 용지 「4X6」(6x4 / 152x100mm)",
+   "memo": "1.3.25.30",
+   "os": "any"
+  },
+  {
+   "id": "hiti-p910l",
+   "vendor": "HiTi",
+   "model": "P910L",
+   "match": "HiTi.*P91\\d|P910L",
+   "usb": [
+    "0D16:000E"
+   ],
+   "kind": "inf-zip",
+   "download": "https://update.hiti.com/Files/Driver/P910L_Driver_v1.1.8.13.zip",
+   "file": "P910L_Driver_v1.1.8.13.zip",
+   "bytes": 14950870,
+   "sha256": "f9c995e4e118fb6f2c97ad0c328ab0e6f236f35120746fdd7f9c2fc6c375e086",
+   "page": "https://www.hiti.com/support/download.aspx?hiti=1&lang=EN",
+   "tip": "8인치 프린터라 4x6 용지가 없어요 — 8x6 을 반으로 쓰는 설정이 필요해요",
+   "memo": "1.1.8.13 · 신포니아 S6245 같은 기계",
+   "os": "any"
+  },
+  {
+   "id": "hiti-p310w",
+   "vendor": "HiTi",
+   "model": "P310W / P322W",
+   "match": "HiTi.*P3[12]\\dW|P3[12]\\dW",
+   "usb": [
+    "0D16:050A"
+   ],
+   "kind": "inf-zip",
+   "download": "https://update.hiti.com/Files/Driver/Windows/P310W_P322W_Driver_1.8.11.21.zip",
+   "file": "P310W_P322W_Driver_1.8.11.21.zip",
+   "bytes": 45457232,
+   "sha256": "593589420dae9dff0968117df873ad70b6c2c37ebcb7b5fe623682356ac10486",
+   "page": "https://www.hiti.com/support/download.aspx?hiti=1&lang=EN",
+   "tip": "4x6 은 용지 「HiTi 4x6 Photo Paper」",
+   "memo": "1.8.11.21",
+   "os": "any"
+  },
+  {
+   "id": "hiti-p510l",
+   "vendor": "HiTi",
+   "model": "P510L",
+   "match": "HiTi.*P51\\d|P510",
+   "usb": [
+    "0D16:000B",
+    "0D16:0007",
+    "0D16:000D"
+   ],
+   "kind": "manual",
+   "download": "",
+   "file": "",
+   "sha256": "",
+   "page": "https://www.hiti.com/support/download.aspx?hiti=1&lang=EN",
+   "tip": "제조사가 윈도우 드라이버를 내지 않아요 — 다른 프린터를 권해요",
+   "memo": "공식은 리눅스 드라이버뿐",
+   "os": "any"
+  },
+  {
+   "id": "sinfonia-s6145",
+   "vendor": "Sinfonia",
+   "model": "CHC-S6145 (CS2)",
+   "match": "S6145|\\bCS-?2\\b",
+   "usb": [
+    "10CE:0019"
+   ],
+   "kind": "manual",
+   "download": "",
+   "file": "",
+   "sha256": "",
+   "page": "https://www.sinfoniaphoto.com/support/downloads/",
+   "tip": "신포니아는 드라이버를 이메일로 보내 줘요 — 「공식 다운로드 페이지」에서 기종을 고르고 「File Request」에 이메일을 넣으면 받는 zip 을 풀어 설치하세요",
+   "memo": "신포니아가 CS2 라 부르는 기종. 드라이버 3.2 build 375 · 펌웨어 7.37 필요(3.1 이상)",
+   "os": "any"
+  },
+  {
+   "id": "sinfonia-s2145",
+   "vendor": "Sinfonia",
+   "model": "CHC-S2145",
+   "match": "S2145",
+   "usb": [
+    "10CE:000E",
+    "10CE:0011"
+   ],
+   "kind": "manual",
+   "download": "",
+   "file": "",
+   "sha256": "",
+   "page": "https://www.sinfoniaphoto.com/support/discontinued-products/s2145/",
+   "tip": "신포니아는 드라이버를 이메일로 보내 줘요 — 「공식 다운로드 페이지」에서 기종을 고르고 「File Request」에 이메일을 넣으면 받는 zip 을 풀어 설치하세요",
+   "memo": "단종 · 2.4 build 335",
+   "os": "any"
+  },
+  {
+   "id": "sinfonia-s1245",
+   "vendor": "Sinfonia",
+   "model": "CHC-S1245",
+   "match": "S1245",
+   "usb": [
+    "10CE:0007"
+   ],
+   "kind": "manual",
+   "download": "",
+   "file": "",
+   "sha256": "",
+   "page": "https://www.sinfoniaphoto.com/support/discontinued-products/s1245/",
+   "tip": "신포니아는 드라이버를 이메일로 보내 줘요 — 「공식 다운로드 페이지」에서 기종을 고르고 「File Request」에 이메일을 넣으면 받는 zip 을 풀어 설치하세요",
+   "memo": "단종 · 8인치",
+   "os": "any"
+  },
+  {
+   "id": "sinfonia-s6245",
+   "vendor": "Sinfonia",
+   "model": "CHC-S6245 (CE1)",
+   "match": "S6245|\\bCE-?1\\b",
+   "usb": [
+    "10CE:001D"
+   ],
+   "kind": "manual",
+   "download": "",
+   "file": "",
+   "sha256": "",
+   "page": "https://www.sinfoniaphoto.com/support/downloads/",
+   "tip": "신포니아는 드라이버를 이메일로 보내 줘요 — 「공식 다운로드 페이지」에서 기종을 고르고 「File Request」에 이메일을 넣으면 받는 zip 을 풀어 설치하세요",
+   "memo": "8인치",
+   "os": "any"
+  },
+  {
+   "id": "sinfonia-s2245",
+   "vendor": "Sinfonia",
+   "model": "CHC-S2245 (S3)",
+   "match": "S2245|HiTi.*M610",
+   "usb": [
+    "10CE:0039",
+    "0D16:0010"
+   ],
+   "kind": "manual",
+   "download": "",
+   "file": "",
+   "sha256": "",
+   "page": "https://www.sinfoniaphoto.com/support/downloads/",
+   "tip": "신포니아는 드라이버를 이메일로 보내 줘요 — 「공식 다운로드 페이지」에서 기종을 고르고 「File Request」에 이메일을 넣으면 받는 zip 을 풀어 설치하세요",
+   "memo": "HiTi M610 도 같은 기계(0D16:0010). 코닥 6900 은 코닥 드라이버",
+   "os": "any"
+  },
+  {
+   "id": "canon-selphy-cp1300",
+   "vendor": "Canon",
+   "model": "SELPHY CP1300",
+   "match": "CP-?1300",
+   "usb": [
+    "04A9:32DB"
+   ],
+   "kind": "manual",
+   "download": "",
+   "file": "",
+   "sha256": "",
+   "page": "https://asia.canon/en/support/0100892509",
+   "tip": "셀피는 소형 가정용이라 행사 부스엔 맞지 않아요(장당 느림 · 윈도우 10 까지) — 사진 전문 프린터를 권해요",
+   "memo": "cp1300-100-10l.zip sha256 89d084c9… · 캐논 사용 조건 개인 · 비상업",
+   "os": "any"
+  },
+  {
+   "id": "canon-selphy-cp1500",
+   "vendor": "Canon",
+   "model": "SELPHY CP1500",
+   "match": "CP-?1500",
+   "usb": [
+    "04A9:3302"
+   ],
+   "kind": "manual",
+   "download": "",
+   "file": "",
+   "sha256": "",
+   "page": "https://canon.jp/support/software/os/select?pr=5533&os=159",
+   "tip": "캐논이 윈도우 드라이버를 따로 내지 않아요(윈도우 기본 드라이버는 4x6 · 컬러가 안 될 수 있어요) — 사진 전문 프린터를 권해요",
+   "memo": "공식 윈도우 드라이버 없음",
+   "os": "any"
   }
  ],
  "cameras": [
