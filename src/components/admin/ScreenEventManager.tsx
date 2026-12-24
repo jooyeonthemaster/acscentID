@@ -269,7 +269,7 @@ function EventFrames({ event, frames, allFrames, generator, disabled, generating
       )}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" disabled={disabled || !event.poster || !generator}
-          onClick={() => { if (window.confirm(`${event.title} 프레임을 AI로 만들까요?\n30초~1분 걸리고 약 200원이 듭니다.`)) void onGenerate() }}
+          onClick={() => { if (window.confirm(`${event.title} 프레임을 AI로 만들까요?\n30초~1분 걸려요.`)) void onGenerate() }}
           title={!generator ? '이미지 AI 전용 키가 설정되면 쓸 수 있습니다.' : !event.poster ? '포스터를 먼저 올려주세요.' : '포스터 스타일로 테두리를 그리고 사진·문구 자리는 비웁니다'}
           className={`${buttonClass} h-11`}>
           {generating ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}{generating ? '프레임 만드는 중…' : 'AI로 프레임 만들기'}
@@ -319,7 +319,7 @@ function EventCard({ event, today, generator, busy, onPatch, onGenerate, frames,
   const status = forced && hasScreens ? { text: '지금 바로 적용 중', cls: 'bg-emerald-600 text-white' } : event.approved && hasScreens
     ? live ? { text: '지금 적용 중', cls: 'bg-emerald-600 text-white' } : ended ? { text: '적용 끝남', cls: 'bg-slate-100 text-slate-500' } : { text: '자동 적용 예약', cls: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' }
     : hasScreens ? { text: '미리보기 확인', cls: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' } : { text: '배경 없음', cls: 'bg-slate-100 text-slate-500' }
-  const hint = !generator ? '이미지 AI 전용 키가 설정되면 쓸 수 있습니다.' : !event.poster ? '포스터를 먼저 올려주세요.' : generating ? '포스터를 분석하고 배경 2장을 그리는 중입니다.' : hasScreens ? '마음에 들지 않으면 다시 만들 수 있습니다(약 400원).' : '사람·글자 없는 배경 2장과 어울리는 글꼴 3개를 추천합니다.'
+  const hint = !generator ? '이미지 AI 전용 키가 설정되면 쓸 수 있습니다.' : !event.poster ? '포스터를 먼저 올려주세요.' : generating ? '포스터를 분석하고 배경 2장을 그리는 중입니다.' : hasScreens ? '마음에 들지 않으면 다시 만들 수 있습니다.' : '사람·글자 없는 배경 2장과 어울리는 글꼴 3개를 추천합니다.'
   return (
     <article className={`flex flex-col rounded-xl border bg-white shadow-sm ${live && event.approved ? 'border-emerald-400 ring-1 ring-emerald-400' : 'border-slate-200'} ${event.hidden ? 'opacity-60' : ''}`}>
       <ScreenFontFace ids={[event.font, ...event.font_suggestions.map(s => s.id)]} />

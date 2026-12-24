@@ -41,6 +41,9 @@ export interface JimffShell {
   onRemote(cb: (m: { cmd: string; arg: unknown }) => void): () => void
 }
 
+/** left: 남은 인화 장수 · full: 새 롤 장수(모르면 null) · busy: 인쇄 중이라 마지막 값 · ok false 면 못 물음(error) */
+export interface PrinterMedia { ok: boolean; left: number | null; full: number | null; at: number; error: string | null; busy?: boolean }
+
 export interface BoothShell {
   isShell: true
   /** 짐플렉스 두 앱에만(2026-12-18) */
@@ -57,6 +60,8 @@ export interface BoothShell {
   }>
   /** 대화상자 없이 바로 인화 — 완성 원판(JPEG data URL)을 넘긴다. cut '2inch' = 프린터 2인치 자르기(2×6 사진 두 장 — ANSAN), copies = 장수(4×6 기준) — 예전 앱은 무시 */
   print(imageDataUrl?: string, options?: { cut?: '2inch'; copies?: number }): Promise<{ ok: boolean; error: string | null; printer: string | null }>
+  /** 사진 프린터(DS620)에 남은 인화 장수 — USB 로 직접 묻는다(윈도우 · 2026-12-24 짐플렉스 앱부터, 예전 앱은 없음) */
+  printerMedia?(force?: boolean): Promise<PrinterMedia>
   /** 카메라를 놓고 앱 종료 */
   quit(): Promise<{ ok: boolean }>
   reload(): Promise<{ ok: boolean }>

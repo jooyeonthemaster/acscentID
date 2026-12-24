@@ -3,7 +3,7 @@
 // 「JIMFFLEX」 통합 관리자(jimfflex.vercel.app/admin, 2026-12-21 사용자 「짐플렉스 포토부스 및 사이니지를 통합적으로 관리하는 관리자 페이지 —
 // 모든 기능을 원격으로 제어 및 통계」).
 //   기기   — 무대 TV · 터치 화면 · 안내데스크가 5초마다 알리는 상태(src/lib/booth/jimff/ops.ts), 명령(처음 화면 · 운영자 화면 · 설정 · 새로고침 · 업데이트 · 다시 켜기)
-//   통계   — 저장소 행사 폴더의 결과(팀 · 사람 · 사주 · 관상, 날짜 · 시간별) · AI 사용료(행사 키)
+//   통계   — 저장소 행사 폴더의 결과(팀 · 사람 · 사주 · 관상, 날짜 · 시간별)
 //   결과 보기 — 날짜별 그날 손님 팀 인화본 모두(시간대별, 2026-12-23 「최근 결과」에서 바꿈)
 //   사이니지 — 사이니지 원격 페이지(/signage/#코드)를 그대로 끼운다(사이니지 앱 1.2.2 부터 이 주소)
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -31,10 +31,8 @@ interface Stats {
     /** made = AI 가 실제로 입힌 컷(나머지는 합성된 다른 컷으로 채움 · 하나도 없으면 원본) */
     time: { total: number; qr: number | null; ai: number | null; check: number | null; made: number; cuts: number; detail?: string[] } | null
   }[]
-  ai: { usage: number | null; daily: number | null; weekly: number | null; monthly: number | null; limit: number | null; remaining: number | null } | null
 }
 
-const won = (usd: number | null | undefined) => (usd == null ? '—' : `$${usd.toFixed(2)} (약 ${Math.round(usd * 1450).toLocaleString()}원)`)
 const ago = (ms: number) => {
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000))
   return s < 60 ? `${s}초 전` : s < 3600 ? `${Math.floor(s / 60)}분 전` : `${Math.floor(s / 3600)}시간 전`
@@ -356,16 +354,6 @@ function StatsView({ onOut }: { onOut: () => void }) {
               <div key={i} title={`${i}시 ${h}팀`}><i style={{ height: `${(h / maxHour) * 100}%` }} /><span>{i}</span></div>
             ) : null)}
           </div>
-          <h3>AI 사용료(행사 키)</h3>
-          {!stats.ai ? <p className="ja-dim">사용료를 불러오지 못했어요.</p> : (
-            <dl className="ja-facts">
-              <div><dt>오늘</dt><dd>{won(stats.ai.daily)}</dd></div>
-              <div><dt>이번 주</dt><dd>{won(stats.ai.weekly)}</dd></div>
-              <div><dt>이번 달</dt><dd>{won(stats.ai.monthly)}</dd></div>
-              <div><dt>누적</dt><dd>{won(stats.ai.usage)}</dd></div>
-              <div><dt>남은 한도</dt><dd data-bad={stats.ai.remaining != null && stats.ai.remaining < 20 ? '' : undefined}>{stats.ai.limit == null ? '한도 없음' : `${won(stats.ai.remaining)} / $${stats.ai.limit}`}</dd></div>
-            </dl>
-          )}
           <p className="ja-dim ja-small">팀 · 결과지 수는 QR 로 받을 수 있게 저장된 결과 기준이고, 데모 · 시험 촬영도 들어가요. 인화 매수는 기기 카드의 「인화지 남음」에서 확인해 주세요.</p>
         </div>
       </div>

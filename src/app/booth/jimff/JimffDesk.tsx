@@ -6,7 +6,7 @@
 // 부스 PC 의 결과는 매장망으로 받는다(src/lib/booth/jimff/desk.ts · tools/booth-app/app/gallery-server.js). 인터넷이 없어도 된다.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeftRight, Ban, Check, Expand, Eye, Gamepad2, House, Monitor, Power, Printer, ShieldCheck, Wifi, WifiOff, X } from 'lucide-react'
+import { ArrowLeftRight, Ban, Check, Expand, Eye, Gamepad2, House, Monitor, Printer, ShieldCheck, Wifi, WifiOff, X } from 'lucide-react'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { PROGRAM_INFO, type JimffProgram } from '@/lib/booth/jimff/link'
 import { kstToday } from '@/lib/booth/jimff/settings'
@@ -18,6 +18,7 @@ import { makeScreenQr } from '../programs/save'
 import { FlapBoard, HostMark, RedFilm, type Burst } from './Flap'
 import { AdminPin, JimffAppAdmin } from './JimffAppAdmin'
 import { useOps } from './use-ops'
+import { PAPER_LOW, usePrinterLeft } from './use-printer-media'
 import { sfx } from './jimff-sound'
 import { JimffRemote } from './JimffRemote'
 import './jimff.css'
@@ -149,6 +150,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   /** 손님 화면 보이기 차례 — 늦게 끝난 앞 요청(QR 만들기)이 덮어쓰지 않게 */
   const showSeq = useRef(0)
   const shell = getBoothShell()
+  const paperLeft = usePrinterLeft(!demo)
   const day = pickedDay ?? boothToday
 
   useEffect(() => {
@@ -399,7 +401,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
           <h1>JIMFFLEX <em>DESK</em>{demo && <small className="jd-demo-tag">DEMO</small>}</h1>
           <button type="button" className="jd-link" data-state={error ? 'bad' : booth ? 'ok' : 'none'} onClick={() => { if (!demo) setSetup(true) }}>
             {booth && !error ? <Wifi aria-hidden="true" /> : <WifiOff aria-hidden="true" />}
-            {!booth ? '부스 연결 끊김' : error ? (error.kind === 'code' ? '부스 번호가 달라요' : error.kind === 'lock' ? '번호 잠김(1분)' : '부스에 다시 연결하는 중') : `부스 연결됨 · ${boothName || booth.name || booth.origin.replace('http://', '')}`}
+            <span className="jd-link-text">{!booth ? '부스 연결 끊김' : error ? (error.kind === 'code' ? '부스 번호가 달라요' : error.kind === 'lock' ? '번호 잠김(1분)' : '부스에 다시 연결하는 중') : `부스 연결됨 · ${boothName || booth.name || booth.origin.replace('http://', '')}`}</span>
           </button>
           <span className="jd-top-gap" />
           <div className="jd-mode" role="radiogroup" aria-label="부스가 맡긴 인화">
@@ -415,7 +417,10 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
           {!demo && <button type="button" className="jd-btn" onClick={() => setRemote('pin')} disabled={!booth}><Gamepad2 aria-hidden="true" />부스 원격</button>}
           {!solo && shell?.swapScreens && <button type="button" className="jd-btn" onClick={() => void shell.swapScreens?.()}><ArrowLeftRight aria-hidden="true" />두 화면 서로 바꾸기</button>}
           {!solo && <button type="button" className="jd-btn" onClick={clearGuest} disabled={!shown}><House aria-hidden="true" />손님 화면 대기로</button>}
-          {shell && <button type="button" className="jd-btn jd-btn--quiet" onClick={() => { if (window.confirm('데스크 앱을 끌까요?')) void shell.quit() }}><Power aria-hidden="true" />앱 끄기</button>}
+          {/* 오른쪽 위 끝 — 프린터가 알려 준 남은 인화 장수, 늘 이 자리(2026-12-24 사용자 「앱 끄기 대신 항상 남은 장수」). 앱 끄기는 오른쪽 아래 앱 관리 창에 있다 */}
+          <span className="jd-paper" data-low={(paperLeft !== null && paperLeft <= PAPER_LOW) || undefined} data-none={paperLeft === null || undefined} title={paperLeft === null ? '프린터에 남은 장수를 아직 확인하지 못했어요. 1분마다 다시 확인해요.' : '프린터에 남은 인화 장수예요. 1분마다 다시 확인해요.'}>
+            <Printer aria-hidden="true" />인화 가능 {paperLeft === null ? <b>—</b> : <><b>{paperLeft}</b>장</>}
+          </span>
         </header>
 
         <section className="jd-list" data-offline={offline || undefined}>

@@ -254,7 +254,7 @@ function EventsView({ target, onApplied, onZoom, onOpen }: {
                   </button>
                   {event.poster && generator && (
                     <button type="button" className="dat-btn" disabled={working}
-                      onClick={() => { if (window.confirm(`${event.title} 배경을 ${bg ? '다시 ' : ''}만들까요?\n30초~1분 걸리고 약 400원이 듭니다.`)) void run(event, `${event.title} 배경을 만들었습니다. 확인하고 적용해 주세요.`, () => call(`/api/screen-backgrounds/events/generate`, 'POST', { id: event.id }, 200_000), applying) }}>
+                      onClick={() => { if (window.confirm(`${event.title} 배경을 ${bg ? '다시 ' : ''}만들까요?\n30초~1분 걸려요.`)) void run(event, `${event.title} 배경을 만들었습니다. 확인하고 적용해 주세요.`, () => call(`/api/screen-backgrounds/events/generate`, 'POST', { id: event.id }, 200_000), applying) }}>
                       {working ? '처리 중…' : bg ? '배경 다시 만들기' : '배경 만들기'}
                     </button>
                   )}
@@ -262,7 +262,7 @@ function EventsView({ target, onApplied, onZoom, onOpen }: {
                   {onOpen && event.poster && generator && (
                     <button type="button" className="dat-btn" disabled={working}
                       onClick={() => {
-                        if (!window.confirm(`${event.title} 프레임을 AI로 만들까요?\n30초~1분 걸리고 약 200원이 듭니다. 만든 프레임은 이 행사에 묶여 행사 중에만 부스에 나옵니다.`)) return
+                        if (!window.confirm(`${event.title} 프레임을 AI로 만들까요?\n30초~1분 걸려요. 만든 프레임은 이 행사에 묶여 행사 중에만 부스에 나옵니다.`)) return
                         void run(event, `${event.title} 프레임을 만들었습니다. '프레임 N'을 눌러 확인하세요.`, async () => {
                           const result = await call<{ event: ScreenEvent }>('/api/screen-backgrounds/events/frame', 'POST', { id: event.id }, 200_000)
                           setCounts(prev => ({ ...prev, [event.id]: { frames: (prev[event.id]?.frames ?? 0) + 1, cards: prev[event.id]?.cards ?? 0 } }))

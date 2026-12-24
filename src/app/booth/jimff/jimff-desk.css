@@ -303,3 +303,14 @@
 .jr-setbtn span { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .jr-setbtn b { font-size: 34px; font-weight: 900; }
 .jr-setbtn small { font-size: 20px; font-weight: 600; opacity: 0.85; }
+/* 프린터가 알려 준 남은 인화 장수(2026-12-24) */
+.jd-paper { display: inline-flex; align-items: center; gap: 10px; height: 56px; padding: 0 20px; border-radius: 28px; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(239, 193, 99, 0.45); font-size: 23px; white-space: nowrap; }
+.jd-paper svg { width: 26px; height: 26px; color: var(--jc-gold); }
+.jd-paper b { font-size: 30px; color: var(--jc-gold); }
+.jd-paper[data-low] { border-color: #ff8a7d; background: rgba(255, 106, 90, 0.18); }
+.jd-paper[data-low] b, .jd-paper[data-low] svg { color: #ff8a7d; }
+/* 위 띠가 붐벼도 제목은 한 줄 — 연결 문구가 길면 「…」(인화 가능 장수가 들어온 뒤, 2026-12-24) */
+.jd-top h1 { flex: none; white-space: nowrap; }
+.jd-top > .jd-link { min-width: 0; white-space: nowrap; }
+.jd-link-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.jd-top > .jd-paper, .jd-top > .jd-mode, .jd-top > .jd-btn { flex: none; }

@@ -18,20 +18,8 @@ interface Team { token: string; at: number; people: number; saju: number; face: 
 
 let cache: { at: number; body: unknown } | null = null
 
-async function aiUsage() {
-  const key = process.env.OPENROUTER_JIMFF_API_KEY
-  if (!key) return null
-  try {
-    const r = await fetch('https://openrouter.ai/api/v1/key', { headers: { Authorization: `Bearer ${key}` }, cache: 'no-store', signal: AbortSignal.timeout(8000) })
-    if (!r.ok) return null
-    const d = ((await r.json()) as { data?: Record<string, unknown> }).data ?? {}
-    const num = (v: unknown) => (typeof v === 'number' ? v : null)
-    return { usage: num(d.usage), daily: num(d.usage_daily), weekly: num(d.usage_weekly), monthly: num(d.usage_monthly), limit: num(d.limit), remaining: num(d.limit_remaining) }
-  } catch { return null }
-}
-
 /**
- * GET → 행사 결과 통계(손님 팀 · 사람 · 사주 · 관상 장수, 날짜별 · 시간별) · 최근 결과 · AI 사용료.
+ * GET → 행사 결과 통계(손님 팀 · 사람 · 사주 · 관상 장수, 날짜별 · 시간별) · 최근 결과. 원가(AI 사용료)는 내보내지 않는다(2026-12-24 사용자 「원가 표시 안 되게」).
  * 손님 팀 = 저장소 행사 폴더(photobooth/results-event)의 인화본 사진 하나. 사주 · 관상 결과지는 같은 이름 -s1 · -f2 …
  */
 export async function GET(request: NextRequest) {
@@ -98,7 +86,6 @@ export async function GET(request: NextRequest) {
     days: [...days.values()].sort((a, b) => (a.day < b.day ? -1 : 1)),
     hours,
     recent,
-    ai: await aiUsage(),
   }
   cache = { at: Date.now(), body }
   return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } })

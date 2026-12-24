@@ -6,7 +6,7 @@
 // 행사 설정(적용·글꼴)은 기기별 값이 아니라 행사 공통 값이라 포토부스에도 같이 반영된다.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertCircle, CalendarDays, CheckCircle2, ChevronRight, Clock3, Coins, ImageIcon, Info, Settings, Wand2, X, ZoomIn } from 'lucide-react'
+import { AlertCircle, CalendarDays, CheckCircle2, ChevronRight, Clock3, ImageIcon, Info, Settings, Wand2, X, ZoomIn } from 'lucide-react'
 import { findScreenFont, screenFontFamily } from '@/lib/screen-fonts/catalog'
 import { ScreenFontFace } from '@/lib/screen-fonts/FontFace'
 import { isEventLive, isForced, type ScreenEvent } from '@/lib/screen-events/types'
@@ -15,7 +15,6 @@ import { AdminEscape, AdminModal, Notice, Spinner, adminCall, errorText, isAuthE
 
 const EVENTS_API = '/api/screen-backgrounds/events'
 /** 배경 만들기 안내 — 예전 확인창과 같은 값(예상치이며 고정 요금이 아니다) */
-const GENERATE_COST = '약 400원'
 const GENERATE_TIME = '30초 ~ 1분'
 
 const day = (d: string) => `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}`
@@ -253,7 +252,7 @@ export function AdminEvents({ modeName, storeEvents, detailId, onDetail, onAppli
           <button type="button" className="kadm-linkrow" disabled={working} onClick={() => setGeneration({ phase: 'confirm' })}>
             <Wand2 size={30} strokeWidth={1.5} aria-hidden="true" />
             <span><b>{bg ? '배경 다시 만들기' : '배경 만들기'}</b><em>원본 포스터로 새 배경 생성</em></span>
-            <small>{GENERATE_COST} · {GENERATE_TIME.replace(/ /g, '')}</small>
+            <small>{GENERATE_TIME.replace(/ /g, '')}</small>
             <ChevronRight size={22} strokeWidth={2} aria-hidden="true" />
           </button>
         )}
@@ -391,7 +390,6 @@ export function AdminEvents({ modeName, storeEvents, detailId, onDetail, onAppli
 function GenerateFacts() {
   return (
     <dl className="kadm-facts">
-      <div><dt><Coins size={20} strokeWidth={1.7} aria-hidden="true" />예상 비용</dt><dd>{GENERATE_COST}</dd></div>
       <div><dt><Clock3 size={20} strokeWidth={1.7} aria-hidden="true" />소요 시간</dt><dd>{GENERATE_TIME}</dd></div>
       <div><dt><ImageIcon size={20} strokeWidth={1.7} aria-hidden="true" />생성 개수</dt><dd>키오스크 · 포토부스 배경 2장을 만들어요.</dd></div>
     </dl>

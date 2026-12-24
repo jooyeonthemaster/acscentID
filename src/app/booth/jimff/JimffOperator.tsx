@@ -23,6 +23,7 @@ import { PROGRAM_INFO, type JimffProgram, type JimffTicket } from '@/lib/booth/j
 import { deskHello, KEEP_UNTIL_LABEL } from '@/lib/booth/jimff/desk'
 import type { StageCamera } from './use-stage-camera'
 import { buildLabel, UpdateCard, useJimffUpdate } from './JimffAppAdmin'
+import { PAPER_LOW, usePrinterLeft } from './use-printer-media'
 
 export interface JimffJob {
   id: number
@@ -55,11 +56,11 @@ const PRINT_TEXT: Record<JimffJob['print'], string> = {
   desk: '안내데스크로 보냄',
 }
 
-/** 설정 「AI 화질」 설명 — 값 · 시간은 awards.ts 의 비교 시험(1달러 약 1,400원) */
+/** 설정 「AI 화질」 설명 — 시간은 awards.ts 의 비교 시험. 원가(원 · 달러)는 화면 어디에도 안 보인다(2026-12-24 사용자) */
 const AI_MODEL_NOTE: Record<JimffAiModel, string> = {
-  best: '얼굴 · 구도 좋음 · 컷당 약 300원 · 1분 남짓',
-  mid: '기본 · 컷당 약 100원 · 50초',
-  fast: '컷당 약 25원 · 20초 · 얼굴이 덜 닮음',
+  best: '얼굴 · 구도가 가장 좋아요 · 1분 남짓',
+  mid: '기본 · 50초 안팎',
+  fast: '20초 안팎 · 얼굴이 덜 닮아요',
 }
 
 function usePrinterName() {
@@ -125,6 +126,8 @@ export function JimffPanel({ live, label, note, onClose, onAdmin }: {
   const update = useJimffUpdate()
   const today = useTodayShots()
   const printer = usePrinterName()
+  // 이 부스에서 뽑을 때만 — 프린터가 알려 준 남은 인화 장수(2026-12-24). 못 물으면 설정에 적어 둔 「인화 남음」
+  const paperLive = usePrinterLeft(settings.printAt === 'booth')
   const last = useRemoteLast()
   const ago = useSecondsAgo(last?.at ?? null)
   const shell = getBoothShell()
@@ -137,7 +140,7 @@ export function JimffPanel({ live, label, note, onClose, onAdmin }: {
       : camera.state === 'starting' ? ['wait', '켜는 중', 'DSLR → 웹캠 순서로 찾는 중'] : ['bad', '오류', '10초마다 자동으로 다시 연결해요.']
     // 인화하는 곳 = 안내데스크면 이 부스엔 프린터가 없는 게 정상 — 빨간 「없음」 대신 어디서 뽑는지
     const prn: [Dot, string, string] = settings.printAt === 'desk' ? ['ok', '안내데스크', '데스크 PC 가 받아서 인화해요.'] : !printer.checked ? ['wait', '확인 중', '']
-      : printer.shell ? (printer.name ? ['ok', '연결됨', printer.name] : ['bad', '없음', '부스 앱에서 프린터를 찾지 못했어요.'])
+      : printer.shell ? (printer.name ? ['ok', '연결됨', paperLive !== null ? `인화 가능 ${paperLive}장 · ${printer.name}` : printer.name] : ['bad', '없음', '부스 앱에서 프린터를 찾지 못했어요.'])
         : ['wait', '미리보기', '브라우저에서는 미리보기만 돼요.']
     const rem: [Dot, string, string] = last ? ['ok', '정상', `마지막 입력 ${keyLabel(last.key)} · ${ago ?? 0}초 전`] : ['wait', '대기 중', '리모컨을 한 번 눌러 보세요.']
     const tch: [Dot, string, string] = touchOn ? ['ok', '연결됨', next ? `다음 팀 · ${PROGRAM_INFO[next.program].name}` : '손님 선택 대기 중'] : ['wait', '없음', '터치 화면 없이 리모컨으로 바로 레드카펫을 찍어요.']
@@ -158,7 +161,9 @@ export function JimffPanel({ live, label, note, onClose, onAdmin }: {
             <div><dt>오늘 촬영</dt><dd>{today}</dd></div>
             {settings.printAt === 'desk'
               ? <div><dt>인화하는 곳</dt><dd>안내데스크<small>인화지도 데스크에 넣어요.</small></dd></div>
-              : <div><dt>인화 남음</dt><dd data-bad={settings.paperLeft <= 20 || undefined}>{settings.paperLeft}<small>인화지를 넣으면 「인화」에서 남은 장수를 고쳐 주세요.</small></dd></div>}
+              : paperLive !== null
+                ? <div><dt>인화 가능</dt><dd data-bad={paperLive <= PAPER_LOW || undefined}>{paperLive}장<small>프린터가 알려 준 남은 장수예요.</small></dd></div>
+                : <div><dt>인화 남음</dt><dd data-bad={settings.paperLeft <= 20 || undefined}>{settings.paperLeft}<small>인화지를 넣으면 「인화」에서 남은 장수를 고쳐 주세요.</small></dd></div>}
           </dl>
           {deskFails > 0 && <p className="jrp-note">데스크 PC 로 보내지 못한 결과가 {deskFails}장 있어요. 「두 화면 · 데스크」에서 데스크 연결을 확인해 주세요.</p>}
           <h3>운영</h3>
