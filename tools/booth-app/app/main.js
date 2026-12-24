@@ -92,6 +92,20 @@ const DEFAULTS = {
   cameraBackend: '',
   /** 키오스크에서 켤 때 웹캠 점검(장치 목록 · 한 번 열어 보기 → booth.log) — false 면 안 한다 */
   cameraProbe: true,
+  // ── 전용 시험 앱(「포토부스 테스트」, 2026-12-24 · build-test-setup.mjs). 비워 두면 보통 부스 앱과 같다
+  /** 창 제목 */
+  appName: '',
+  /** 데이터 폴더(%APPDATA%\<appId>) — 같은 PC 의 보통 부스 앱과 저장소 · 「한 대만 실행」 잠금을 나눈다 */
+  appId: '',
+  /** 워터마크 글자(예: 'TEST') — 화면 전체 · 인화물 · 우리 서버로 올리는 결과(요청 머리 X-Booth-Watermark, 서버가 찍는다) */
+  watermark: '',
+  /** 체험 잠금 — 비밀번호 sha256(hex). 있으면 비밀번호를 넣어야 체험을 한 번 할 수 있다 */
+  gatePinSha256: '',
+  /** 한 번이 끝났다고 보는 때 — 손을 뗀 지 이만큼(초), 인화한 뒤면 gateAfterPrintSec. 끝나면 첫 화면을 새로 열고 다시 잠근다 */
+  gateIdleSec: 90,
+  gateAfterPrintSec: 25,
+  /** 앱 코드를 설치 파일 것 그대로 둔다 — 자동 · 관리자 창 업데이트 모두 앱은 안 바꾸고 화면만 새로 */
+  pinnedAppCode: false,
 }
 const clampZoom = (z) => Math.min(2, Math.max(1, Number(z) || 1))
 /** 키오스크 화면 설계 크기 — 모든 키오스크 프로그램이 CSS 560×996 으로 짜여 있다(안드로이드 앱과 같은 셈) */
@@ -111,6 +125,8 @@ function readConfig() {
   }
 }
 const config = readConfig()
+// 전용 앱은 데이터 폴더를 따로 — 「한 대만 실행」 잠금(requestSingleInstanceLock)도 이 폴더로 갈린다
+if (/^[a-z0-9-]{3,40}$/.test(String(config.appId || ''))) app.setPath('userData', path.join(app.getPath('appData'), config.appId))
 if (config.zoomFactor !== 'fit') config.zoomFactor = clampZoom(config.zoomFactor)
 /** 화면에 실제로 거는 배율 — 'fit' 은 화면 크기를 알아야 해서 앱이 준비된 뒤 정한다 */
 let zoom = 1
@@ -311,7 +327,7 @@ const idleSeconds = () => {
 }
 
 async function checkAppUpdate(timeoutMs) {
-  if (!config.autoUpdate || pendingUpdate) return pendingUpdate
+  if (!config.autoUpdate || config.pinnedAppCode || pendingUpdate) return pendingUpdate
   try {
     const update = await updater.check({ currentVersion: app.getVersion(), updateUrl: config.updateUrl, timeoutMs })
     if (update) {
@@ -457,7 +473,7 @@ function createWindow() {
     autoHideMenuBar: true,
     backgroundColor: '#0a0a0a',
     icon: APP_ICON,
-    title: isFungroundApp ? 'FUN GROUND 별내 체험기' : "AC'SCENT WOW 포토부스",
+    title: config.appName || (isFungroundApp ? 'FUN GROUND 별내 체험기' : "AC'SCENT WOW 포토부스"),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -582,6 +598,61 @@ ipcMain.handle('booth:info', () => ({
   zoomFactor: zoom,
 }))
 
+// ── 체험 잠금 · 워터마크(전용 시험 앱 「포토부스 테스트」, 2026-12-24 사용자 지시: 「관리자 비밀번호를 넣어야만 모든 프로그램의 1회차 실행 · 워터마크 TEST」)
+// 잠금 화면 · 화면 워터마크는 preload.js 가 그린다(어느 프로그램 · 어느 화면이든 같은 자리). 상태는 여기 — 화면을 새로 불러도 이어진다.
+// 한 번 = 비밀번호를 넣은 뒤 손을 gateIdleSec 동안 떼거나, 인화한 뒤 gateAfterPrintSec 동안 떼면 끝 → 첫 화면을 새로 열고 다시 잠근다.
+const gate = {
+  on: /^[0-9a-f]{64}$/i.test(String(config.gatePinSha256 || '')),
+  open: false,
+  lastInput: 0,
+  printedAt: 0,
+  runs: 0,
+  wrong: 0,
+  blockedUntil: 0,
+}
+ipcMain.on('gate:state', (event) => {
+  event.returnValue = { on: gate.on, open: gate.open, watermark: String(config.watermark || ''), appName: String(config.appName || '') }
+})
+ipcMain.on('gate:activity', () => { gate.lastInput = Date.now() })
+ipcMain.handle('gate:unlock', (_event, pin) => {
+  if (!gate.on) return { ok: true }
+  const now = Date.now()
+  if (now < gate.blockedUntil) return { ok: false, waitSec: Math.ceil((gate.blockedUntil - now) / 1000) }
+  const hash = crypto.createHash('sha256').update(String(pin || '')).digest('hex')
+  if (hash !== String(config.gatePinSha256).toLowerCase()) {
+    gate.wrong++
+    log('체험 잠금 — 비밀번호 틀림', gate.wrong)
+    if (gate.wrong >= 5) {
+      gate.wrong = 0
+      gate.blockedUntil = now + 60000
+      return { ok: false, waitSec: 60 }
+    }
+    return { ok: false, waitSec: 0 }
+  }
+  gate.wrong = 0
+  gate.open = true
+  gate.lastInput = now
+  gate.printedAt = 0
+  gate.runs++
+  log('체험 잠금 풀림 — 오늘', gate.runs, '번째')
+  return { ok: true }
+})
+function closeGate(reason) {
+  if (!gate.open) return
+  gate.open = false
+  gate.printedAt = 0
+  log('체험 한 번 끝 — 다시 잠금', reason)
+  loadBooth()
+}
+setInterval(() => {
+  if (!gate.on || !gate.open || quitting) return
+  const now = Date.now()
+  // 이 앱 화면 안 손길(preload 가 3초마다 알림)만 — 윈도우 전체 입력(원격 조종 · 다른 프로그램)으로는 늘리지 않는다
+  const idle = (now - gate.lastInput) / 1000
+  if (gate.printedAt && idle >= Number(config.gateAfterPrintSec || 25)) closeGate(`인화 뒤 ${Math.round(idle)}초 손 뗌`)
+  else if (idle >= Number(config.gateIdleSec || 90)) closeGate(`${Math.round(idle)}초 손 뗌`)
+}, 2000)
+
 ipcMain.on('booth:start', (event) => {
   event.returnValue = { startMode: String(config.startMode || ''), startStamp: String(config.startStamp || '') }
 })
@@ -643,6 +714,8 @@ ipcMain.handle('booth:print', async (event, imageDataUrl, options) => {
   ]
   if (config.printerName) args.push('-Printer', config.printerName)
   if (options && options.cut === '2inch') args.push('-Cut2Inch')
+  if (config.watermark) args.push('-Watermark', String(config.watermark))
+  if (gate.open) gate.printedAt = Date.now()
   const copies = options && Number.isInteger(options.copies) ? Math.min(10, Math.max(1, options.copies)) : 1
   if (copies > 1) args.push('-Copies', String(copies))
 
@@ -757,12 +830,13 @@ ipcMain.handle('booth:update', async () => {
   updating = true
   try {
     // 받아 둔 새 버전이 있어도 그 사이 더 새것이 나왔는지 본다 — 못 물어보면 받아 둔 것으로
-    const newer = await updater.check({
+    // 앱 코드를 묶어 둔 전용 앱(pinnedAppCode)은 화면만 새로 — 앱을 바꾸면 체험 잠금 · 워터마크가 빠질 수 있다
+    const newer = config.pinnedAppCode ? null : await updater.check({
       currentVersion: pendingUpdate ? pendingUpdate.version : app.getVersion(),
       updateUrl: config.updateUrl,
       timeoutMs: 15000,
     }).catch((e) => { if (pendingUpdate) return null; throw e })
-    const update = newer || pendingUpdate
+    const update = config.pinnedAppCode ? null : newer || pendingUpdate
     log('관리자 업데이트', update ? `앱 ${app.getVersion()} → ${update.version}` : '화면만')
     await Promise.race([printQueue, new Promise((r) => setTimeout(r, 20000))])
     if (update) {
@@ -1182,6 +1256,12 @@ app.whenReady().then(async () => {
   // 카메라(웹캠 폴백)·알림 등 권한은 이 앱 안에서는 모두 허용 — 물어볼 사람이 없다
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(true))
   session.defaultSession.setPermissionCheckHandler(() => true)
+  // 워터마크 — 우리 사이트 API 로 가는 요청마다 머리를 붙인다. 결과 사진을 받는 서버가 이것을 보고 사진에 찍는다(src/lib/photobooth/watermark-server.ts)
+  if (/^[\x20-\x7e]{1,24}$/.test(String(config.watermark || ''))) { // 머리 값은 ASCII 만
+    session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`${appOrigin}/api/*`] }, (details, callback) => {
+      callback({ requestHeaders: { ...details.requestHeaders, 'X-Booth-Watermark': String(config.watermark) } })
+    })
+  }
   // 화면 녹화(원격 조종 노트북 「화면 녹화」) — 페이지가 화면을 달라 하면 묻지 않고 이 창 화면 · 소리를 준다(1.2.5~).
   //   소리: 창 소리(request.frame)로 잡으면 크로미움이 부스 스피커를 끈다(12/16 현장) → 윈도우는 시스템 소리(loopback, 스피커 그대로)로(1.2.6).
   //   loopback 이 실패하면 페이지가 곧바로 다시 청하고(screen-send.ts), 그때는 창 소리로 — 소리는 꺼져도 녹화는 된다.

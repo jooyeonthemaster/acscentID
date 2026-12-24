@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServiceRoleClient } from '@/lib/supabase/service'
 import { IdolError, readIdolTicket } from '@/lib/booth/idol-generate'
 import { sameOrigin } from '@/lib/screen-backgrounds/device-auth'
+import { stampWatermark, watermarkOf } from '@/lib/photobooth/watermark-server'
 import {
   ALBUM_BUCKET, ALBUM_DIR, ALBUM_MAX, ALBUM_PHOTO_MAX_BYTES,
   albumExpiresAt, albumFolder, albumPagePath, albumPhotoName, createAlbumSession, isAlbumPhotoName, readAlbumToken,
@@ -55,11 +56,14 @@ export async function POST(request: NextRequest) {
     if (!id) return NextResponse.json({ error: '업로드 시간이 지났어요. 부스 화면의 새 QR을 찍어 주세요.' }, { status: 410, headers })
     const image = typeof body?.imageBase64 === 'string' ? body.imageBase64 : ''
     if (!image.startsWith('data:image/jpeg;base64,')) return NextResponse.json({ error: 'JPEG 사진만 올릴 수 있어요.' }, { status: 400, headers })
-    const buffer = Buffer.from(image.slice('data:image/jpeg;base64,'.length), 'base64')
+    let buffer: Buffer = Buffer.from(image.slice('data:image/jpeg;base64,'.length), 'base64')
     if (buffer.length < 1024 || buffer[0] !== 0xff || buffer[1] !== 0xd8 || buffer[2] !== 0xff) {
       return NextResponse.json({ error: '사진이 손상되었어요.' }, { status: 400, headers })
     }
     if (buffer.length > ALBUM_PHOTO_MAX_BYTES) return NextResponse.json({ error: '사진이 너무 커요.' }, { status: 413, headers })
+    // 전용 시험 앱(포토부스 테스트)이 보낸 사진 — 워터마크(src/lib/photobooth/watermark-server.ts)
+    const watermark = watermarkOf(request)
+    if (watermark) buffer = await stampWatermark(buffer, watermark)
     const before = await listPhotos(client, id)
     if (before.length >= ALBUM_MAX) return NextResponse.json({ error: `사진은 ${ALBUM_MAX}장까지 올릴 수 있어요.`, photos: before }, { status: 409, headers })
     const { error } = await bucket(client).upload(`${albumFolder(id)}/${albumPhotoName()}`, buffer, { contentType: 'image/jpeg', upsert: false })

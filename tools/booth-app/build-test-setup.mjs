@@ -1,0 +1,67 @@
+// 「포토부스 테스트」 설치 파일 — 신포니아 CS2 + 로지텍 C920 시험용 전용 앱(2026-12-24).
+//   node tools/booth-app/build-test-setup.mjs  →  tools/booth-app/release/ACSCENT-Photobooth-Test-Setup.cmd
+// 앱 코드는 이 파일 안에 넣고 바꾸지 않는다(config pinnedAppCode) — 체험 잠금 · 워터마크가 든 앱 코드가 자동 업데이트로 빠지지 않게.
+// 화면(웹)은 우리 사이트 배포를 따라간다. 비밀번호는 sha256 만 넣는다(--pin 으로 바꿀 수 있다).
+// 단계 원본 test-setup-template.ps1 · 앱 코드 app-files.mjs(보통 포토부스 앱과 같은 파일).
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { APP_FILES } from './app-files.mjs'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const pinArg = process.argv.indexOf('--pin')
+const PIN = pinArg > 0 ? process.argv[pinArg + 1] : '110619'
+if (!/^\d{6}$/.test(PIN)) throw new Error('비밀번호는 숫자 6자리')
+const ELECTRON_VERSION = '35.7.5'
+const ELECTRON_SHA256 = 'B87B2D6167845ECE1D373EB37F5CE49868A07EC90203DE44B6BD415D6C673C6D'
+
+const appVersion = JSON.parse(fs.readFileSync(path.join(here, 'app/package.json'), 'utf8')).version
+const builtAt = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ')
+// 캐논 브리지는 끈다(cameraBridge false) — bridge.cjs 는 넣지 않는다
+const entries = APP_FILES.filter(([name]) => name !== 'bridge.cjs')
+  .map(([name, rel]) => `  '${name}' = '${fs.readFileSync(path.join(here, rel)).toString('base64')}'`)
+  .join('\n')
+
+const body = fs
+  .readFileSync(path.join(here, 'test-setup-template.ps1'), 'utf8')
+  .replace('__FILES__', () => entries)
+  .replaceAll('__ELECTRON_VERSION__', ELECTRON_VERSION)
+  .replace('__ELECTRON_SHA256__', ELECTRON_SHA256)
+  .replace('__PIN_SHA256__', crypto.createHash('sha256').update(PIN).digest('hex'))
+  .replaceAll('__APP_VERSION__', `v${appVersion}-test`)
+  .replaceAll('__BUILT_AT__', builtAt)
+if (/__[A-Z0-9_]+__/.test(body)) throw new Error(`안 채운 자리: ${body.match(/__[A-Z0-9_]+__/)[0]}`)
+
+// cmd 가 읽는 앞부분은 ASCII 만. 뒤의 PowerShell 부분은 cmd 가 exit /b 에서 멈춰 읽지 않는다(build-installer.mjs 와 같은 틀)
+const head = [
+  '@echo off',
+  'setlocal',
+  'chcp 65001 >nul',
+  'title ACSCENT Photobooth Test Setup',
+  'set "ACS_SELF=%~f0"',
+  `powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:ACS_SELF,[Text.Encoding]::UTF8); $i=$t.IndexOf('#'+'==PS=='); & ([ScriptBlock]::Create($t.Substring($i)))"`,
+  'echo.',
+  'pause',
+  'exit /b',
+  '',
+]
+const ps = [
+  '#==PS==',
+  'try {',
+  body,
+  '} catch {',
+  "  Write-Host ''",
+  '  Write-Host "  설치 실패: $($_.Exception.Message)" -ForegroundColor Red',
+  "  Write-Host '  이 창을 사진으로 찍어 보내 주세요.'",
+  '}',
+  '',
+]
+if (/[^\x00-\x7f]/.test(head.join('\n'))) throw new Error('cmd 앞부분에 ASCII 아닌 글자')
+const out = [...head, ...ps].join('\n').replace(/\r?\n/g, '\r\n')
+
+const dir = path.join(here, 'release')
+fs.mkdirSync(dir, { recursive: true })
+const file = path.join(dir, 'ACSCENT-Photobooth-Test-Setup.cmd')
+fs.writeFileSync(file, out, 'utf8')
+console.log(`${file}  ${(out.length / 1024).toFixed(0)} KB  (앱 v${appVersion}-test, Electron ${ELECTRON_VERSION})`)

@@ -10,6 +10,39 @@ export const VIDEO_W = 1280
 export const VIDEO_H = 720
 
 /** 이 브라우저가 녹화할 수 있는 형식 — 휴대폰 재생이 넓은 mp4 를 먼저 */
+/**
+ * 전용 시험 앱(「포토부스 테스트」, 2026-12-24)의 워터마크 — 앱이 window.boothShell.watermark 를 주면 만드는 영상 매 장면에 찍는다.
+ * 사진은 서버가 찍고(src/lib/photobooth/watermark-server.ts) 영상은 여기서. 보통 부스 · 웹은 글자가 없어 아무것도 안 한다.
+ */
+export function drawShellWatermark(ctx: CanvasRenderingContext2D) {
+  let text = ''
+  try { text = String((window as { boothShell?: { watermark?: string } }).boothShell?.watermark ?? '').slice(0, 24) } catch { text = '' }
+  if (!text) return
+  const W = ctx.canvas.width, H = ctx.canvas.height, unit = Math.min(W, H)
+  ctx.save()
+  ctx.filter = 'none'
+  ctx.globalAlpha = 1
+  ctx.globalCompositeOperation = 'source-over'
+  ctx.translate(W / 2, H / 2)
+  ctx.rotate((-28 * Math.PI) / 180)
+  ctx.font = `900 ${Math.round(unit / 9)}px Arial, Helvetica, sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const stepX = ctx.measureText(text).width + unit / 5
+  const stepY = unit / 4
+  const span = Math.hypot(W, H) / 2 + stepX
+  let row = 0
+  for (let y = -span; y <= span; y += stepY, row++) {
+    for (let x = -span - (row % 2 ? stepX / 2 : 0); x <= span; x += stepX) {
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'
+      ctx.fillText(text, x + 2, y + 2)
+      ctx.fillStyle = 'rgba(255,255,255,0.42)'
+      ctx.fillText(text, x, y)
+    }
+  }
+  ctx.restore()
+}
+
 export function pickVideoMime(): string {
   const candidates = [
     'video/mp4;codecs=avc1.42E01F,mp4a.40.2',
@@ -233,6 +266,7 @@ export function renderMv(opts: {
           { text: 'MV!', font: `96px ${opts.fonts.display}`, color: '#ffffff', y: VIDEO_H / 2 - 20 },
           { text: 'Music Video Your Way', font: `40px ${opts.fonts.script}`, color: '#f3e8ff', y: VIDEO_H / 2 + 60 },
         ])
+        drawShellWatermark(ctx)
         opts.onProgress(Math.min(1, t / opts.seconds))
         if (video.ended || t >= opts.seconds) return resolve()
         raf = requestAnimationFrame(frame)
@@ -349,6 +383,7 @@ export function renderMovie(opts: {
             { text: 'Memories make a brighter you', font: `40px ${opts.fonts.script}`, color: '#e8d6bd', y: VIDEO_H / 2 + 60 },
           ])
         }
+        drawShellWatermark(ctx)
         opts.onProgress(Math.min(1, t / duration))
         if (t >= duration) return resolve()
         raf = requestAnimationFrame(frame)

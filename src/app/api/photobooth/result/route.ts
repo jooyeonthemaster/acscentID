@@ -2,6 +2,7 @@ import { NextRequest, NextResponse, after } from 'next/server'
 import { deviceOfReferer } from '@/lib/demo-clean-server'
 import { markDeviceResult } from '@/lib/ops-monitor/results'
 import { createServiceRoleClient } from '@/lib/supabase/service'
+import { stampWatermark, watermarkOf } from '@/lib/photobooth/watermark-server'
 import { isDemoTicket } from '@/lib/booth/demo-server'
 import { readIdolTicket } from '@/lib/booth/idol-generate'
 import {
@@ -81,13 +82,24 @@ export async function POST(request: NextRequest) {
     if (!imageBase64.startsWith('data:image/jpeg;base64,')) {
       return NextResponse.json({ error: '올바른 이미지 형식이 아닙니다' }, { status: 400 })
     }
-    const buffer = Buffer.from(imageBase64.slice('data:image/jpeg;base64,'.length), 'base64')
+    let buffer: Buffer = Buffer.from(imageBase64.slice('data:image/jpeg;base64,'.length), 'base64')
     // JPEG 시그니처(FF D8 FF) 확인 — 이름만 jpeg 인 다른 파일을 거른다
     if (buffer.length < 1024 || buffer[0] !== 0xff || buffer[1] !== 0xd8 || buffer[2] !== 0xff) {
       return NextResponse.json({ error: '이미지 데이터가 손상되었습니다' }, { status: 400 })
     }
     if (buffer.length > MAX_SIZE_MB * 1024 * 1024) {
       return NextResponse.json({ error: `이미지가 ${MAX_SIZE_MB}MB를 넘습니다` }, { status: 400 })
+    }
+
+    // 전용 시험 앱(포토부스 테스트)이 보낸 사진 — 워터마크를 찍어 둔다(못 찍으면 올리지 않는다, src/lib/photobooth/watermark-server.ts)
+    const watermark = watermarkOf(request)
+    if (watermark) {
+      try {
+        buffer = await stampWatermark(buffer, watermark)
+      } catch (e) {
+        console.error('Photobooth result watermark failed:', e)
+        return NextResponse.json({ error: '사진을 올리지 못했습니다' }, { status: 500 })
+      }
     }
 
     const serviceClient = createServiceRoleClient()

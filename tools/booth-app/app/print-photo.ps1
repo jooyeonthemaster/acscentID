@@ -35,7 +35,9 @@ param(
   [string]$Printer = '',
   [string]$Paper = 'PR (4x6)',
   [switch]$Cut2Inch,
-  [ValidateRange(1, 10)][int]$Copies = 1
+  [ValidateRange(1, 10)][int]$Copies = 1,
+  # 워터마크 글자(전용 시험 앱 「포토부스 테스트」 = 'TEST', 2026-12-24) — 사진 위에 비스듬히 바둑판으로. 비우면 없음
+  [string]$Watermark = ''
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -213,6 +215,34 @@ try {
     $w = $img.Width * $scale
     $h = $img.Height * $scale
     $e.Graphics.DrawImage($img, [float]($b.Left + ($b.Width - $w) / 2), [float]($b.Top + ($b.Height - $h) / 2), [float]$w, [float]$h)
+    # 워터마크 — 페이지 가운데를 축으로 -30도, 흰 글자 + 옅은 그림자(밝은 · 어두운 사진 모두 보이게). 단위는 1/100인치
+    if ($Watermark) {
+      $g = $e.Graphics
+      $st = $g.Save()
+      $font = New-Object System.Drawing.Font('Arial', 34, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Point)
+      $light = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(100, 255, 255, 255))
+      $dark = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(70, 0, 0, 0))
+      try {
+        $g.TranslateTransform([float]($b.Left + $b.Width / 2), [float]($b.Top + $b.Height / 2))
+        $g.RotateTransform(-30)
+        $span = [Math]::Sqrt($b.Width * $b.Width + $b.Height * $b.Height) / 2 + 120
+        $sz = $g.MeasureString($Watermark, $font)
+        $stepX = $sz.Width + 90
+        $stepY = $sz.Height + 70
+        $row = 0
+        for ($y = -$span; $y -le $span; $y += $stepY) {
+          $shift = if ($row % 2) { $stepX / 2 } else { 0 }
+          for ($x = -$span - $shift; $x -le $span; $x += $stepX) {
+            $g.DrawString($Watermark, $font, $dark, [float]($x + 2), [float]($y + 2))
+            $g.DrawString($Watermark, $font, $light, [float]$x, [float]$y)
+          }
+          $row++
+        }
+      } finally {
+        $g.Restore($st)
+        $font.Dispose(); $light.Dispose(); $dark.Dispose()
+      }
+    }
     # 같은 원판을 장수만큼 — 한 작업 안에서 이어 인쇄(띠지는 장마다 잘려 두 장씩)
     $script:pagesLeft--
     $e.HasMorePages = $script:pagesLeft -gt 0
@@ -220,7 +250,7 @@ try {
 
   $doc.Print()
   $p = $doc.DefaultPageSettings
-  "printed|$($doc.PrinterSettings.PrinterName)|$($p.PaperSize.PaperName)|$($p.PaperSize.Width)x$($p.PaperSize.Height)|landscape=$($p.Landscape)|img=$($img.Width)x$($img.Height)|copies=$Copies|cut=$cut|photo=$photo|dyesub=$isDyeSub|res=$($p.PrinterResolution.X)x$($p.PrinterResolution.Y)"
+  "printed|$($doc.PrinterSettings.PrinterName)|$($p.PaperSize.PaperName)|$($p.PaperSize.Width)x$($p.PaperSize.Height)|landscape=$($p.Landscape)|img=$($img.Width)x$($img.Height)|copies=$Copies|cut=$cut|photo=$photo|dyesub=$isDyeSub|wm=$Watermark|res=$($p.PrinterResolution.X)x$($p.PrinterResolution.Y)"
 } finally {
   $img.Dispose()
 }

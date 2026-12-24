@@ -56,6 +56,19 @@ PC 에서 `https://www.acscent.co.kr/booth-app/ACSCENT-Photobooth-Setup.cmd` 를
 - config 로 기기마다: `defaultMode`(이 기기 기본 체험 모드) · `adminPin`(인터넷 없을 때 확인할 관리자 PIN 을 직접 정할 때) · `zoomFactor`(숫자로 고정).
 - 설치 파일은 `node tools/booth-app/build-kiosk-setup.mjs`(publish.mjs 가 같이 돌린다). 키오스크 모드가 든 앱은 1.1.3, 영수증 인쇄는 1.1.4 부터.
 
+## 「포토부스 테스트」 — 신포니아 CS2 + 로지텍 C920 시험용 전용 앱 (2026-12-24)
+
+`node tools/booth-app/build-test-setup.mjs` → `release/ACSCENT-Photobooth-Test-Setup.cmd`(약 360KB, 앱 코드가 안에). USB 로 옮겨 더블클릭.
+
+- 보통 포토부스 앱과 따로 깔린다: `C:\ACSCENT-Photobooth-Test` · `ACSCENT-Photobooth-Test.exe` · 데이터 `%APPDATA%\acscent-photobooth-test`(config `appId`). 바탕화면 「포토부스 테스트」. 웹캠을 같이 쓰니 두 앱을 같이 켜지 않는다.
+- 시작 주소는 운영 부스 `/booth`, 캐논 브리지 끔(`cameraBridge: false` → 바로 웹캠). 프로그램은 관리자 창 「프로그램 바꾸기」로.
+- **체험 잠금**(config `gatePinSha256`, 비밀번호는 설치 파일에 sha256 만 — 기본 110619, `--pin` 으로 바꿈): 켜면 숫자판 잠금 화면. 맞으면 체험 한 번 →
+  화면 안 손길이 `gateIdleSec`(90초) 없거나, 인화한 뒤 `gateAfterPrintSec`(25초) 없으면 첫 화면을 새로 열고 다시 잠근다. 5번 틀리면 1분 막음. 잠금 · 상태는 `main.js` gate, 그림은 `preload.js`.
+- **워터마크 TEST**(config `watermark`): 화면 전체(preload, 맨 위 · 손길 통과) · 인화물(`print-photo.ps1 -Watermark`) · 휴대폰으로 받는 사진(요청 머리 `X-Booth-Watermark` → 서버 `src/lib/photobooth/watermark-server.ts`, /api/photobooth/result · album) · MV 영상(`video.ts drawShellWatermark`).
+  서버 · 영상 쪽은 웹 배포 뒤부터. AI 가 만든 그림을 화면에만 보여 주는 결과는 화면 워터마크가 덮는다.
+- 앱 코드는 바꾸지 않는다(`pinnedAppCode`) — 자동 · 관리자 창 업데이트 모두 화면만 새로. 앱을 고쳤으면 설치 파일을 다시 만들어 다시 돌린다.
+- 사진 프린터: 신포니아(이름 · 드라이버 `Sinfonia · CHC-S · S2145 · CS2`)를 찾아 기본 프린터 + 시험 인쇄(TEST). 신포니아 드라이버는 설치 파일에 없다.
+
 ## 인터넷이 끊겼을 때 (1.2.2~)
 
 - 끊김 화면(`offline.html`)은 그대로 두고 뒤에서 5초마다 연결만 확인한다. 연결되면 저절로 손님 화면으로 넘어간다.
