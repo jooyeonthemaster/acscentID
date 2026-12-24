@@ -6,7 +6,7 @@
 // 부스 PC 의 결과는 매장망으로 받는다(src/lib/booth/jimff/desk.ts · tools/booth-app/app/gallery-server.js). 인터넷이 없어도 된다.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeftRight, Ban, Check, Expand, Eye, Gamepad2, House, Monitor, Printer, ShieldCheck, Wifi, WifiOff, X } from 'lucide-react'
+import { ArrowLeftRight, Ban, Expand, Eye, Gamepad2, House, Monitor, Printer, ShieldCheck, Wifi, WifiOff, X } from 'lucide-react'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { PROGRAM_INFO, type JimffProgram } from '@/lib/booth/jimff/link'
 import { kstToday } from '@/lib/booth/jimff/settings'
@@ -41,7 +41,7 @@ const DECLINED_KEY = 'jimff-desk-declined'
 const DESK_MAX_COPIES = 4
 /** 승인 없이 바로 뽑는 것은 맡긴 지 30분 안의 것만 — 데스크가 꺼져 있던 사이 쌓인 것을 한꺼번에 뽑지 않게. 승인 카드는 3시간 남는다(4차 점검 D-7) */
 const AUTO_MAX_AGE_MS = 30 * 60_000
-/** 승인 카드가 이만큼 기다리면 「오래 기다림」 */
+/** 인화 대기 카드가 이만큼 기다리면 「n분째 대기」 */
 const OLD_WAIT_MS = 10 * 60_000
 /** 프린터로 보낸 뒤 같은 사진 「인화」를 잠깐 막는다 — 용지 · 리본이 없을 때 여러 번 눌러 나중에 몇 장씩 나오지 않게(4차 점검 D-6) */
 const PRINT_COOL_MS = 20_000
@@ -354,6 +354,8 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
   const nextAuto = autoPrint && !approve && booth && !error && print?.state !== 'sending' ? autoWaiting[0] ?? null : null
   /** 승인 기다림 — 인화 승인이 켜져 있을 때만. 인화에 실패한 카드도 남는다(다시 승인, 4차 점검 D-7) */
   const pending = autoPrint && approve ? waiting : []
+  /** 목록에서 노랗게 빛나는 카드 — 부스가 맡겼는데 아직 안 뽑은 것(2026-12-24 사용자 「승인 대기 노란 창 대신 아래 목록에서 하이라이트」) */
+  const waitIds = new Map(autoPrint ? waiting.map((q) => [q.id, q] as const) : [])
   // 통합 관리자(jimfflex.vercel.app/admin) — 오늘 결과 · 인화 기다리는 수(이미 뽑은 · 안 뽑기 한 것은 빼고, 5차 점검 K-10) · 부스와 이어졌나
   useOps('desk', !demo, () => ({ items: items.length, waiting: waiting.length, linked: Boolean(booth) }), () => ({ ok: false, note: '데스크에서 지원하지 않는 명령' }))
   // 새 승인 요청이 오면 「띵」 — 직원이 다른 일을 하다가도 알게
@@ -362,11 +364,6 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
     if (pending.length > pendingCount.current) sfx('chime')
     pendingCount.current = pending.length
   }, [pending.length])
-  const approveOne = (item: DeskItem) => {
-    if (print?.state === 'sending' || cool === item.id) return
-    autoTried.current.add(item.id)
-    void doPrint(item, askOf(item.ask))
-  }
   const declineOne = (item: DeskItem) => {
     // 한 번 묻는다 — 잘못 눌러 손님 사진이 안 나오지 않게(4차 점검 D-10)
     if (!window.confirm(`${item.no}번을 인화하지 않을까요?\n사진은 목록에 남아 있어서 나중에 골라 「인화」할 수 있어요.`)) return
@@ -457,35 +454,6 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
               )}
             </form>
           </div>
-          {pending.length > 0 && (
-            <div className="jd-approve" role="region" aria-label="인화 승인 대기">
-              <p className="jd-approve-head"><ShieldCheck aria-hidden="true" /><b>인화 승인 대기 {pending.length}</b><small>손님 번호를 확인하고 승인해 주세요</small></p>
-              <ul>
-                {pending.map((q) => (
-                  <li key={q.id} data-sending={(print?.id === q.id && print.state === 'sending') || undefined} data-failed={(print?.id === q.id && print.state === 'failed') || undefined}>
-                    <button type="button" className="jd-approve-thumb" data-peek={peek === q.id || undefined} onClick={() => pickOne(q)} aria-label={`${q.no}번 미리 보기`}>
-                      {booth && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={deskFileUrl(booth, q.id, 'thumb')} alt="" draggable={false} />
-                      )}
-                    </button>
-                    <div className="jd-approve-info">
-                      <b>{q.no}<small>번</small></b>
-                      <span>{programName(q.program)} · {hhmm(q.at)}</span>
-                      <span className="jd-approve-ask">{askOf(q.ask)}장 요청</span>
-                      {print?.id === q.id && print.state === 'failed'
-                        ? <span className="jd-approve-fail">인화 실패. 용지와 리본을 확인하고 다시 승인해 주세요.</span>
-                        : now - q.at > OLD_WAIT_MS && <span className="jd-approve-old">{Math.round((now - q.at) / 60_000)}분째 대기 중</span>}
-                    </div>
-                    <div className="jd-approve-btns">
-                      <button type="button" className="jd-btn jd-btn--gold" onClick={() => approveOne(q)} disabled={print?.state === 'sending' || offline || cool === q.id}><Check aria-hidden="true" />{print?.id === q.id && print.state === 'sending' ? '보내는 중…' : print?.id === q.id && print.state === 'failed' ? '다시 승인 · 인화' : '승인 · 인화'}</button>
-                      <button type="button" className="jd-btn jd-btn--quiet" onClick={() => declineOne(q)}><Ban aria-hidden="true" />인화 안 함</button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
           {offline && items.length > 0 && <p className="jd-offline">{error?.message} 다시 연결되면 자동으로 이어져요.</p>}
           {print?.state === 'failed' && mode === 'direct' && autoTried.current.has(print.id) && print.id !== pick?.id && (
             <p className="jd-offline">부스가 맡긴 {queue.find((q) => q.id === print.id)?.no ?? ''}번 인화에 실패했어요({print.error}). 사진을 골라 「인화」를 다시 눌러 주세요.</p>
@@ -519,7 +487,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
                   ))}
                   {list.map((i) => (
                     <li key={i.id}>
-                      <button type="button" onClick={() => pickOne(i)} onDoubleClick={() => void show(i)} data-on={i.id === selected || undefined} data-shown={i.id === shown || undefined} data-peek={peek === i.id || undefined}>
+                      <button type="button" onClick={() => pickOne(waitIds.get(i.id) ?? i)} onDoubleClick={() => void show(i)} data-wait={waitIds.has(i.id) || undefined} data-on={i.id === selected || undefined} data-shown={i.id === shown || undefined} data-peek={peek === i.id || undefined}>
                         <span className="jd-thumb">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={deskFileUrl(booth, i.id, 'thumb')} alt="" loading="lazy" draggable={false} />
@@ -527,7 +495,7 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
                         <b>{i.no}</b>
                         <span className="jd-meta">{programName(i.program)} · {hhmm(i.at)}</span>
                         {now - i.at < 5 * 60_000 && <em className="jd-new">NEW</em>}
-                        {printed[i.id] ? <em className="jd-printed">인화 {printed[i.id]}</em> : null}
+                        {printed[i.id] ? <em className="jd-printed">인화 {printed[i.id]}</em> : waitIds.has(i.id) ? <em className="jd-wait" data-old={now - i.at > OLD_WAIT_MS || undefined}>{now - i.at > OLD_WAIT_MS ? `${Math.round((now - i.at) / 60_000)}분째 대기` : '인화 대기'} · {askOf(waitIds.get(i.id)?.ask)}장</em> : null}
                       </button>
                     </li>
                   ))}
@@ -552,10 +520,16 @@ export function JimffDeskStaff({ demo = false, solo: soloProp = false }: { demo?
                   <span>{copies}장</span>
                   <button type="button" onClick={() => setCopies((c) => Math.min(DESK_MAX_COPIES, c + 1))} aria-label="한 장 더">+</button>
                 </div>
-                <button type="button" className="jd-btn jd-btn--gold" onClick={() => void doPrint(pick)} disabled={print?.state === 'sending' || offline || cool === pick.id}>
+                <button type="button" className="jd-btn jd-btn--gold" onClick={() => { autoTried.current.add(pick.id); void doPrint(pick) }} disabled={print?.state === 'sending' || offline || cool === pick.id}>
                   <Printer aria-hidden="true" />{print?.id === pick.id && print.state === 'sending' ? '보내는 중…' : offline ? '연결 끊김' : cool === pick.id ? '보냈어요' : '인화'}
                 </button>
               </div>
+              {waitIds.has(pick.id) && (
+                <div className="jd-pick-wait">
+                  <span>부스에서 인화를 맡긴 사진 · <b>{askOf(waitIds.get(pick.id)?.ask)}장 요청</b></span>
+                  <button type="button" className="jd-btn jd-btn--quiet" onClick={() => declineOne(pick)}><Ban aria-hidden="true" />인화 안 함</button>
+                </div>
+              )}
               {print?.id === pick.id && print.state !== 'sending' && (
                 <p className="jd-print-note" data-state={print.state}>
                   {print.state === 'sent' ? `프린터로 보냈어요(${print.copies}장). 1분 안에 안 나오면 용지와 리본을 확인해 주세요. 다시 누르면 한 번 더 인화돼요.` : print.state === 'preview' ? '브라우저라 미리보기 창만 열었어요. 데스크 앱에서는 바로 인화돼요.' : `인화 실패: ${print.error}`}
