@@ -43,8 +43,7 @@
    "model": "DS-RX1 / DS-RX1HS",
    "match": "DS-?RX1",
    "usb": [
-    "1343:0005",
-    "1452:8B02"
+    "1343:0005"
    ],
    "os": "11",
    "kind": "inf-zip",
@@ -62,8 +61,7 @@
    "model": "DS-RX1 / DS-RX1HS",
    "match": "DS-?RX1",
    "usb": [
-    "1343:0005",
-    "1452:8B02"
+    "1343:0005"
    ],
    "os": "10",
    "kind": "inf-zip",

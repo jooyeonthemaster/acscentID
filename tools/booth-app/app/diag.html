@@ -146,7 +146,10 @@ function vendorOf(vid) { const v = arr(catalog.printerVendors).find((x) => x.vid
 function catalogFor(dev) {
   const key = `${dev.vid}:${dev.pid}`
   const want = osIs11() ? '11' : '10'
-  const hits = arr(catalog.printers).filter((c) => arr(c.usb).includes(key))
+  let hits = arr(catalog.printers).filter((c) => arr(c.usb).includes(key))
+  // 같은 USB ID 를 여러 상표가 쓴다(DNP DS-RX1 = 시티즌 CY, 1343:0005) — 장치 이름이 맞는 쪽 먼저
+  const byName = hits.filter((c) => { try { return c.match && new RegExp(c.match, 'i').test(dev.name || '') } catch { return false } })
+  if (byName.length) hits = byName
   return hits.find((c) => c.os === want) || hits.find((c) => c.os === 'any') || hits[0] || null
 }
 function catalogByName(name) {
