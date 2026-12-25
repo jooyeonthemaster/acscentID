@@ -7,11 +7,11 @@ import { buildSajuPortraitPrompt } from '@/lib/booth/programs/saju-portrait'
 
 /** 초상을 그리는 프로그램 → 지시문(관상: 동양풍 옛 초상, 사주: 후광 · 구름 · 한복의 새해 소원 카드) */
 // jimff-face · jimff-saju: JIMFFLEX 두 화면판(2026-12-18) — 같은 초상, 짐플렉스 키로(맨 앞 한 사람만)
-// lotte-cine-saju-palm: 롯데시네마 사주 + 손금(2026-12-25) — 사주 초상 그대로, 앞에 선 사람(들)만(뒤에 줄 선 낯선 사람은 빼고). 키는 nh-saju 와 같다
+// lotte-cine-saju-palm: 롯데시네마 사주 + 손금(2026-12-25) — 사주 초상을 cine SALON 결(붉은 벨벳 · 금빛 조명)로, 앞에 선 사람(들)만(뒤에 줄 선 낯선 사람은 빼고). 키는 nh-saju 와 같다
 const PROMPTS: Record<'nh-face' | 'nh-saju' | 'jimff-face' | 'jimff-saju' | 'lotte-cine-saju-palm', (people: number, solo: boolean) => string> = {
   'nh-face': buildFacePortraitPrompt, 'nh-saju': () => buildSajuPortraitPrompt(),
   'jimff-face': () => buildFacePortraitPrompt(1, true), 'jimff-saju': () => buildSajuPortraitPrompt(),
-  'lotte-cine-saju-palm': (people) => buildSajuPortraitPrompt({ frontOnly: true, people }),
+  'lotte-cine-saju-palm': (people) => buildSajuPortraitPrompt({ frontOnly: true, people, look: 'salon' }),
 }
 type PortraitProgram = keyof typeof PROMPTS
 const isPortraitProgram = (v: unknown): v is PortraitProgram => typeof v === 'string' && v in PROMPTS

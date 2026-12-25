@@ -17,11 +17,27 @@ function frontOnlyRule(people?: number): string {
   ].join('\n')
 }
 
+/**
+ * 「살롱」 결(롯데시네마 cine SALON 오픈 이벤트 「살롱 데스티니」, 2026-12-25 고객 드라이브 자료) — 파리 클래식 극장의 붉은 벨벳 · 새틴 · 금빛.
+ * 인화지(saju-palm-print.ts)의 붉은 아치 문 안에 들어가는 초상. 한복 · 무지개 후광 대신 클래식 극장 살롱의 초대 손님.
+ * 행사 로고 · 글씨는 그리지 않는다(인화지가 따로 얹는다).
+ */
+const SALON_LOOK = [
+  'WARDROBE: elegant, classic evening attire as an invited guest of a Parisian classic theater salon, matched to their own gender presentation — e.g. a dark wine or black velvet jacket or a simple elegant dark dress with a soft cream collar. Tasteful and modest. No crowns, no hats, no masks, no large jewelry. Do NOT add glasses, earrings or any accessory the person is not already wearing in IMAGE 1 — a person without glasses stays without glasses.',
+  'COMPOSITION: strictly frontal, head and upper chest, face centered in the upper-middle of a vertical 2:3 frame, eyes looking straight into the lens. Leave calm space above the head and along the left and right edges.',
+  'BACKGROUND: a rich deep-red velvet theater curtain with soft vertical folds and a subtle satin sheen, warm golden spotlight glow behind the head, a few soft out-of-focus warm golden bokeh lights, hints of an ornate gilded proscenium at the far edges. Elegant, cozy and festive — a small New Year celebration in a classic Paris cinema salon.',
+  'LOOK: classic cinematic portrait photography, warm tungsten light, gentle film grain, rich wine-red and cream-gold palette, crisp realistic face with natural skin texture, flattering but true-to-life.',
+]
+
 /** 사주 초상 지시문 — 손님이 고르는 값이 없다. 사진은 이 요청에만 쓰고 저장하지 않는다.
- *  frontOnly: 앞에 선 사람만(롯데시네마). 없으면 예전 지시문 그대로(사진 속 모든 사람을 남긴다 — nh-saju · jimff-saju) */
-export function buildSajuPortraitPrompt(opts?: { frontOnly?: boolean; people?: number }): string {
+ *  frontOnly: 앞에 선 사람만(롯데시네마). 없으면 예전 지시문 그대로(사진 속 모든 사람을 남긴다 — nh-saju · jimff-saju)
+ *  look: 'salon' 이면 롯데시네마 cine SALON 결(붉은 벨벳 · 금빛 조명). 없으면 예전 「새해 소원 카드」(한복 · 무지개 후광) 그대로 */
+export function buildSajuPortraitPrompt(opts?: { frontOnly?: boolean; people?: number; look?: 'salon' }): string {
+  const salon = opts?.look === 'salon'
   return [
-    'EDIT IMAGE 1 into a joyful, dreamy New Year "wish card" portrait of the SAME real person, in the style of a retro Korean airbrushed fortune poster. This is a playful creative portrait.',
+    salon
+      ? 'EDIT IMAGE 1 into an elegant New Year portrait of the SAME real person, as an invited guest at a classic Parisian-style cinema salon. This is a playful creative portrait.'
+      : 'EDIT IMAGE 1 into a joyful, dreamy New Year "wish card" portrait of the SAME real person, in the style of a retro Korean airbrushed fortune poster. This is a playful creative portrait.',
     '',
     'IDENTITY LOCK — the most important rule:',
     "- Preserve the person's real face exactly: face shape, eyes and eyelids, brows, nose, lips, jawline, moles and marks, skin tone, ethnicity, age and gender presentation.",
@@ -30,10 +46,12 @@ export function buildSajuPortraitPrompt(opts?: { frontOnly?: boolean; people?: n
     '- GLASSES: if they wear glasses in IMAGE 1, keep the very same glasses on (same frame shape and color). Never remove or add glasses.',
     opts?.frontOnly ? frontOnlyRule(opts.people) : '- If more than one person is in IMAGE 1, keep every person, side by side, each with their own exact face.',
     '',
+    ...(salon ? SALON_LOOK : [
     'WARDROBE: a neat, simple traditional Korean hanbok in deep navy or black with a crisp white collar band (dongjeong), matched to their own gender presentation. No crowns, no hats, no jewelry.',
     'COMPOSITION: strictly frontal, head and upper chest, face centered in the upper-middle of a vertical 2:3 frame, eyes looking straight into the lens. Leave calm space above the head and along the left and right edges.',
     'BACKGROUND: a deep twilight indigo-to-violet night sky with tiny soft stars. Directly behind the head, a large glowing circular halo made of soft concentric rainbow bands (red, orange, yellow, green, blue). Big fluffy white and pastel-pink clouds drift around the shoulders and the bottom of the frame. One small glowing red sun disk and one pale full moon float in the upper corners. A few tiny golden sparkles.',
     'LOOK: saturated but soft retro airbrush colors, gentle glow, smooth painterly gradients, crisp realistic face with natural skin texture, festive and warm.',
+    ]),
     'DO NOT add any text, calligraphy, seals, captions, logos, watermarks or signatures — no readable letters anywhere. Do not make them resemble any real celebrity or actor. No religious symbols.',
   ].join('\n')
 }

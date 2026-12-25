@@ -866,21 +866,21 @@ export const PROGRAMS: ProgramDef[] = [
     intro: '/assets/kiosk-expansion/palm.webp', script: '2027 丁未年', designs: ['감정서', '掌圖 · 손금 그림'],
     card: { tag: 'PALM!', desc: '손바닥을 펴고 한 컷 — 손 모양 · 손가락 · 세 큰 손금을 재어, 내 손만 오린 손금 감정서를 4×6 으로.', color: '#3b4a7a', badges: ['손 실측', '손금 감정서', '4×6 인화'] },
   },
-  // ───── 롯데시네마 월드타워 신규관 오픈(2026-12-31 ~ 2027-01-10 · 롯데월드몰 · 포토부스 1대 무인) — 사주 + 손금 이어 하기 ─────
+  // ───── 롯데시네마 월드타워 cine SALON 오픈 이벤트 03 「살롱 데스티니」 AI 신년운세존(2026-12-31 ~ 2027-01-10 · 포토부스 1대 무인) — 사주 + 손금 이어 하기 ─────
   // 생년월일 → 손 촬영 → 얼굴 촬영 → (손금 · 사주 글 · AI 초상을 함께) → 4×6 한 장(saju-palm-print.ts) · 자세한 풀이는 QR. 행사 문구 자리는 src/lib/booth/lotte-cine/brand.ts
   {
-    id: 'lotte-cine-saju-palm', kind: 'reading', event: true, reading: { subject: 'palm', birth: true, combo: true }, name: '사주 · 손금 새해 이야기', wordmark: 'SAJU! PALM!',
-    headline: '생년월일과 손바닥으로\n펼치는 2027 정미년', lead: '생년월일을 넣고 손바닥 · 얼굴을 한 컷씩 찍으면, 사주와 손금을 함께 풀어 내 얼굴이 담긴 새해 카드 한 장으로 인화해 드려요',
-    steps: ['생년월일', '손 · 얼굴 촬영', '사주 · 손금 카드'], startCta: '사주 · 손금 보기',
+    id: 'lotte-cine-saju-palm', kind: 'reading', event: true, reading: { subject: 'palm', birth: true, combo: true }, name: '살롱 데스티니 · AI 신년운세', wordmark: 'cine SALON',
+    headline: '27년의 염원을 담은\nAI 신년운세', lead: '생년월일을 넣고 손바닥 · 얼굴을 한 컷씩 찍으면, 사주와 손금을 함께 풀어 내 얼굴이 담긴 신년운세 엽서 한 장으로 인화해 드려요',
+    steps: ['생년월일', '손 · 얼굴 촬영', '신년운세 엽서'], startCta: '신년운세 보기',
     // 얼굴 촬영 문구(손 촬영 문구는 SajuPalmFlow 의 PALM_CAPTURE)
     capture: { title: '이번엔 얼굴을\n찍어요', hint: '카메라 가까이 서 주세요 · 둘이 함께 찍어도 좋아요', people: 1, shots: 1 },
     options: { title: '', sub: '', cta: '', groups: [] },
-    generating: { title: '사주와 손금을\n함께 풀고 있어요', sub: '만세력으로 사주를 세우고, 손금을 긋고, 새해 초상을 그리고 있어요', stages: ['사주 세우기 · 손금 재기', '초상 · 이야기 쓰는 중', '새해 카드 완성'] },
-    result: { title: '2027 사주 · 손금 카드', sub: '자세한 풀이는 휴대폰 QR로 볼 수 있어요' },
-    save: { title: '사주 · 손금 카드를 가져가세요', sub: '4×6 사진으로 인화하고, QR로 휴대폰에서 자세한 풀이를 볼 수 있어요' },
+    generating: { title: '2027 신년운세를\n쓰고 있어요', sub: '만세력으로 사주를 세우고, 손금을 긋고, 살롱 초상을 그리고 있어요', stages: ['사주 세우기 · 손금 재기', '살롱 초상 · 운세 쓰기', '신년운세 엽서 완성'] },
+    result: { title: '나의 2027 신년운세 엽서', sub: '자세한 풀이는 휴대폰 QR로 볼 수 있어요' },
+    save: { title: '신년운세 엽서를 가져가세요', sub: '4×6 사진으로 인화하고, QR로 휴대폰에서 자세한 풀이를 볼 수 있어요' },
     creative: 'AI가 그린 창작 초상과 재미로 보는 사주 · 손금 이야기예요. 생년월일은 이야기를 만드는 데만 쓰고 저장하지 않아요. 손은 이 기기 안에서만 재요',
-    intro: '/assets/booth-programs/nh/saju-intro.svg', script: '2027 丁未年', designs: ['사주 · 손금 카드', '사주 · 손금 카드'],
-    card: { tag: 'SAJU! PALM!', desc: '생년월일 · 손바닥 · 얼굴 한 컷씩 — 사주 초상과 사주 · 손금 요약을 4×6 한 장에, 자세한 풀이는 QR로.', color: '#7a1f1a', badges: ['AI 초상', '만세력 · 손금 실측', '4×6 · QR'] },
+    intro: '/assets/booth-programs/lotte-cine/kv-stage.jpg', script: '2027 丁未年', designs: ['신년운세 엽서', '신년운세 엽서'],
+    card: { tag: 'cine SALON', desc: '생년월일 · 손바닥 · 얼굴 한 컷씩 — 살롱 초상과 사주 · 손금 요약을 cine SALON 신년운세 엽서(4×6) 한 장에, 자세한 풀이는 QR로.', color: '#992b2f', badges: ['AI 살롱 초상', '만세력 · 손금 실측', '4×6 · QR'] },
   },
   // ───── 주거복지대전(2026-12-16 · 양재 aT센터) 로봇 부스 — 사주 대신 주거 처방(event: 운영 모드는 modes.ts 행사 항목, 데모 랜딩에는 넣지 않음) ─────
   // 문항 · 정책 · 처방 규칙은 housing-policy.ts, 흐름 PolicyFlow.tsx, 인화 policy-print.ts. 화면 · 인화 크기는 로봇 부스에서 쓰려던 nh-saju 와 같다(1280×720 · 4×6)

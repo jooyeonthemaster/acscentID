@@ -1,0 +1,272 @@
+/* 롯데시네마 「cine SALON」 오픈 이벤트 03 「살롱 데스티니」 — AI 신년운세존(사주 + 손금, lotte-cine-saju-palm) 행사 디자인.
+   고객 자료(2026-12-25 드라이브: 로고 제안서 .ai · 오픈 이벤트 PSD · 살롱 포스트카드 · 초대장)의 결 그대로:
+   와인빛 새틴 · 크림 초대장 카드(가는 금테 · 둥근 모서리) · 「Salon」 밀랍 인장 · 붉은 새틴 리본 · 카드 제목은 카페24 클래식타입(행사 페이지 글꼴).
+   브랜드 색(로고 제안서): GOLD #BD9B6A · RED #992B2F · D RED #81292B. 그림은 public/assets/booth-programs/lotte-cine/(README).
+   영상(길잡이 하율 · 소담 조각)은 그대로 두고 그 위 화면만 바꾼다(2026-12-25 사용자 지시: 영상을 제외한 UI · UX).
+   규칙은 모두 data-program='lotte-cine-saju-palm' 안에만 — 다른 프로그램은 그대로. 공통 규칙을 import 순서와 상관없이 이기도록 .pg.pg / 속성 셋 이상으로 쓴다. */
+
+@font-face { font-family: 'cs-title'; src: url('/fonts/cafe24-classic/Cafe24ClassicType-Regular.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+
+.pg.pg[data-program='lotte-cine-saju-palm'] {
+  --cs-red: #992b2f; --cs-dred: #81292b; --cs-wine: #4f1216; --cs-gold: #bd9b6a; --cs-gold-hi: #e3cb9c;
+  --cs-cream: #f8efe4; --cs-card: #fbf5ec; --cs-peach: #f1dfd0; --cs-brown: #6b4f44; --cs-ink: #3b2622;
+  --cs-title: 'cs-title', 'Pretendard', serif;
+  --cs-script: 'nh-serif', 'Times New Roman', serif;
+  --cs-art: '/assets/booth-programs/lotte-cine';
+  /* 바탕(새틴) 위 글 — 밝게 */
+  --pg-bg: var(--cs-wine); --pg-outer: #2a080b; --pg-ink: var(--cs-cream); --pg-muted: rgba(248, 239, 228, .7);
+  --pg-accent: var(--cs-red); --pg-on-accent: #fff6ec; --pg-surface: rgba(255, 255, 255, .5); --pg-line: rgba(189, 155, 106, .45);
+  --pg-radius: 8px; --pg-display: var(--cs-title); --pg-display-weight: 400; --nh-paper: var(--cs-card); --nh-paper-ink: var(--cs-ink);
+}
+
+/* ───── 바탕(기본판) — 붉은 새틴(살롱 포스트카드) ───── */
+.pg.pg[data-program='lotte-cine-saju-palm']:not([data-video]) .pg-stage {
+  background: linear-gradient(rgba(40, 6, 10, .35), rgba(40, 6, 10, .15) 40%, rgba(40, 6, 10, .45)), url('/assets/booth-programs/lotte-cine/satin.jpg') center / cover no-repeat, var(--cs-wine);
+}
+.pg.pg[data-program='lotte-cine-saju-palm']:not([data-video]) .pg-stage::before { border-color: rgba(189, 155, 106, .35); }
+
+/* ───── 크림 초대장 카드 — 오른쪽 패널(기본판 · 영상판 모두) ───── */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-split > .pg-panel,
+.pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-split > .pg-panel {
+  --pg-ink: var(--cs-ink); --pg-muted: #8a6e62; --pg-line: rgba(189, 155, 106, .5); --pg-surface: #fffaf3;
+  --pg-accent: var(--cs-red); --pg-on-accent: #fff6ec; --vs-panel-solid: var(--cs-card);
+  position: relative; color: var(--cs-ink); padding: 66px 34px 26px; border: 0; border-radius: 20px;
+  background:
+    url('/assets/booth-programs/lotte-cine/seal.png') center 5px / 48px 48px no-repeat,
+    radial-gradient(ellipse 120% 70% at 50% 0%, #fffaf2, transparent 70%),
+    var(--cs-card);
+  box-shadow: inset 0 0 0 11px var(--cs-card), inset 0 0 0 12px rgba(189, 155, 106, .85), inset 0 0 0 15px var(--cs-card), inset 0 0 0 16px rgba(189, 155, 106, .35),
+    0 26px 60px rgba(30, 4, 8, .55);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-split > .pg-panel :is(h1, h2, h3) { color: var(--cs-red); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-head h2 { font-family: var(--cs-title); font-weight: 400; letter-spacing: -0.01em; color: var(--cs-red); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-head p { color: var(--cs-brown); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-eyebrow { font-family: var(--cs-script); font-style: italic; font-weight: 300; color: var(--cs-gold); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-creative { color: #9a8076; border-top-color: rgba(189, 155, 106, .4); }
+
+/* 버튼 — 「응모하기」 같은 RED 칸 · 금테 선 버튼 */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-btn { border-radius: 8px; font-weight: 700; letter-spacing: .01em; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-btn--accent { background: var(--cs-red); color: #fff6ec; border: 0; box-shadow: inset 0 0 0 1px rgba(255, 230, 200, .25), 0 8px 20px rgba(129, 41, 43, .35); text-shadow: none; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-btn--line { background: transparent; border: 1px solid rgba(189, 155, 106, .9); color: var(--cs-ink); }
+/* 새틴 위(카드 밖) 선 버튼은 밝게 */
+.pg.pg[data-program='lotte-cine-saju-palm'] :is(.pg-visual, .pg-sp-back, .pg-cam) .pg-btn--line,
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-sp-back { background: rgba(43, 8, 11, .6); color: var(--cs-cream); border-color: rgba(189, 155, 106, .7); }
+
+/* ───── 제목줄 — 「cine SALON」 로고 ───── */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-wordmark--sm { display: inline-block; width: 128px; height: 24px; font-size: 0; color: transparent; background: url('/assets/booth-programs/lotte-cine/logo-cream.png') left center / contain no-repeat; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-top-name { color: rgba(248, 239, 228, .75); font-family: var(--cs-title); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-icon-btn { color: rgba(248, 239, 228, .8); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-dots li { color: rgba(248, 239, 228, .45); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-dots li[data-state='active'] { color: var(--cs-cream); box-shadow: inset 0 -2px 0 var(--cs-gold); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-dots li[data-state='active'] i { background: var(--cs-gold); border-color: var(--cs-gold); color: var(--cs-wine); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-dots li[data-state='done'] { color: rgba(227, 203, 156, .8); }
+
+/* ───── 시작 ───── */
+/* 기본판 왼쪽 — 행사 키비주얼(무대 막 · 로고)을 금테 액자에 */
+.pg.pg[data-program='lotte-cine-saju-palm']:not([data-video]) .pg-start .pg-visual {
+  max-width: 520px; padding: 10px; background: var(--cs-wine); border-radius: 14px;
+  box-shadow: inset 0 0 0 1px rgba(189, 155, 106, .9), inset 0 0 0 5px var(--cs-wine), inset 0 0 0 6px rgba(189, 155, 106, .45), 0 26px 60px rgba(20, 2, 4, .6);
+}
+.pg.pg[data-program='lotte-cine-saju-palm']:not([data-video]) .pg-start .pg-intro { aspect-ratio: 1080 / 636; height: auto; border-radius: 8px; }
+.pg.pg[data-program='lotte-cine-saju-palm']:not([data-video]) .pg-start .pg-intro img { width: 100%; height: 100%; object-fit: cover; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-start .pg-intro figcaption,
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-start .pg-script { display: none; }
+/* 키비주얼 아래 한 줄 — 행사 안 자리(이벤트 03 · 살롱 데스티니) */
+.pg.pg[data-program='lotte-cine-saju-palm']:not([data-video]) .pg-start .pg-visual::after {
+  content: 'EVENT 03  ·  27년의 염원을 담은, AI 신년운세존'; display: block; padding: 14px 8px 6px; text-align: center;
+  font-family: var(--cs-title); font-size: 17px; letter-spacing: .02em; color: var(--cs-gold-hi);
+}
+/* 오른쪽 카드 — 로고(빨강) · 제목 · 소개 · 단계 · 시작 */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-start .pg-wordmark--xl {
+  display: block; width: min(76%, 330px); aspect-ratio: 1224 / 264; height: auto; font-size: 0; color: transparent; margin: 0 auto;
+  background: url('/assets/booth-programs/lotte-cine/logo-red.png') center / contain no-repeat;
+}
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-start .pg-kicker { display: block; order: -1; font-family: var(--cs-script); font-style: italic; font-weight: 300; font-size: 22px; letter-spacing: .02em; color: var(--cs-gold); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-start .pg-headline { font-family: var(--cs-title); font-weight: 400; font-size: 40px; line-height: 1.22; color: var(--cs-red); letter-spacing: -0.01em; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-start .pg-headline span:first-child { display: block; font-size: 22px; color: var(--cs-brown); margin-bottom: 4px; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-start .pg-lead { color: var(--cs-brown); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-flow-steps li { color: var(--cs-brown); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-flow-steps li + li { border-left-color: rgba(189, 155, 106, .45); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-flow-steps i { font-family: var(--cs-title); font-weight: 400; font-size: 34px; color: var(--cs-red); }
+.pg.pg[data-program='lotte-cine-saju-palm']:not([data-video]) .pg-start > .pg-panel { padding-top: 76px; gap: 10px; }
+
+/* 행사 띠(LotteAttract) — 새틴 위 가는 금줄 사이 */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-lotte-band {
+  left: 40px; right: 40px; border: 0; border-radius: 0; background: transparent; gap: 16px;
+  box-shadow: inset 0 1px 0 rgba(189, 155, 106, .6), inset 0 -1px 0 rgba(189, 155, 106, .6);
+}
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-lotte-band i { flex: none; width: 150px; height: 32px; background: url('/assets/booth-programs/lotte-cine/logo-cream.png') left center / contain no-repeat; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-lotte-band small { font-family: var(--cs-script); font-style: italic; font-weight: 300; font-size: 17px; letter-spacing: .04em; color: var(--cs-gold-hi); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-lotte-band b { font-family: var(--cs-title); font-weight: 400; font-size: 24px; color: var(--cs-cream); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-lotte-band span { color: rgba(248, 239, 228, .75); }
+/* 기본판 시작 — 띠는 키비주얼 아래(왼쪽 칸)로: 위에 두면 오른쪽 카드에 가리고, 로고는 키비주얼 · 카드에 이미 있다 */
+.pg.pg[data-program='lotte-cine-saju-palm']:not([data-video]) .pg-start--event { padding-top: 0; }
+.pg.pg[data-program='lotte-cine-saju-palm']:not([data-video]) .pg-start--event .pg-lotte-band {
+  top: auto; bottom: 14px; left: 44px; right: auto; width: 520px; height: auto; padding: 12px 0; z-index: 1;
+  flex-direction: column; align-items: center; gap: 2px; text-align: center;
+}
+.pg.pg[data-program='lotte-cine-saju-palm']:not([data-video]) .pg-start--event .pg-lotte-band i { display: none; }
+.pg.pg[data-program='lotte-cine-saju-palm']:not([data-video]) .pg-start--event .pg-lotte-band b { font-size: 22px; }
+.pg.pg[data-program='lotte-cine-saju-palm']:not([data-video]) .pg-start--event .pg-lotte-band span { margin-left: 0; font-size: 14px; }
+
+/* ───── 생년월일 ───── */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-birth-visual { border: 0; border-radius: 20px; background: var(--cs-card); color: var(--cs-ink);
+  box-shadow: inset 0 0 0 11px var(--cs-card), inset 0 0 0 12px rgba(189, 155, 106, .85), 0 26px 60px rgba(30, 4, 8, .5); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-birth-label { font-family: var(--cs-script); color: var(--cs-gold); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-birth-visual { --pg-ink: var(--cs-ink); --pg-muted: #8a6e62; --pg-line: rgba(189, 155, 106, .6); --pg-accent: var(--cs-red); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-birth-display { font-family: var(--cs-title); font-weight: 400; font-size: 84px; color: var(--cs-red); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-birth-visual .pg-birth-display span { color: inherit; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-birth-hour { border-color: rgba(189, 155, 106, .8); color: var(--cs-ink); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-birth-display i { color: rgba(153, 43, 47, .45); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-birth-visual .pg-birth-display .pg-birth-part[data-empty] { color: rgba(107, 79, 68, .28); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-birth-visual :is(p, small, span) { color: var(--cs-brown); }
+.pg.pg[data-program='lotte-cine-saju-palm'] :is(.pg-birth-keypad, .pg-panel .pg-birth-keypad) button { border: 1px solid rgba(189, 155, 106, .6) !important; background: #fffaf3 !important; color: var(--cs-ink) !important; border-radius: 8px; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-birth-keypad button:active { background: #f3e4d2 !important; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-birth-cal button { border-color: rgba(189, 155, 106, .8) !important; color: var(--cs-ink) !important; background: transparent !important; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-birth-cal button[aria-checked='true'] { background: var(--cs-red) !important; border-color: var(--cs-red) !important; color: #fff6ec !important; }
+
+/* ───── 촬영 — 카메라는 금테 액자 · 카운트다운은 필름 리더 ───── */
+.pg.pg[data-program='lotte-cine-saju-palm']:not([data-video]) .pg-cam { border: 0; border-radius: 14px; box-shadow: 0 0 0 2px var(--cs-gold), 0 0 0 9px var(--cs-wine), 0 0 0 10px rgba(189, 155, 106, .5), 0 26px 60px rgba(20, 2, 4, .55); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-timer button { border-color: rgba(189, 155, 106, .8); color: var(--cs-ink); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-timer button[aria-checked='true'] { background: var(--cs-red); border-color: var(--cs-red); color: #fff6ec; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-consent--note { border-color: rgba(189, 155, 106, .5); color: var(--cs-brown); background: #fffaf3; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-consent--note b { color: var(--cs-red); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-count {
+  z-index: 3; font-family: var(--cs-title); font-weight: 400; font-size: 150px; color: #fff7ea; text-shadow: 0 2px 18px rgba(0, 0, 0, .7); animation: none;
+  background:
+    linear-gradient(rgba(255, 247, 234, .55), rgba(255, 247, 234, .55)) center / 100% 1.5px no-repeat,
+    linear-gradient(rgba(255, 247, 234, .55), rgba(255, 247, 234, .55)) center / 1.5px 100% no-repeat,
+    radial-gradient(circle, transparent 0 31%, rgba(255, 247, 234, .8) 31.3% 32%, transparent 32.3% 38%, rgba(255, 247, 234, .5) 38.3% 38.8%, transparent 39.1%),
+    rgba(60, 10, 14, .3);
+}
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-count::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 64%; aspect-ratio: 1; max-height: 64%; translate: -50% -50%; border-radius: 50%; z-index: -1;
+  background: conic-gradient(from 0deg, rgba(189, 155, 106, .55) 0deg, rgba(189, 155, 106, .55) var(--cs-sweep, 0deg), transparent var(--cs-sweep, 0deg));
+  animation: cs-sweep 1s linear infinite;
+}
+@property --cs-sweep { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes cs-sweep { from { --cs-sweep: 0deg; } to { --cs-sweep: 360deg; } }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-capture-step .fg-auto { font-family: var(--cs-title); font-weight: 400; }
+
+/* ───── 만드는 중 · 결과(기본판) ───── */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-photo-frame { border: 10px solid var(--cs-card); border-radius: 6px; background: var(--cs-card); box-shadow: 0 0 0 1px rgba(189, 155, 106, .9), 0 26px 60px rgba(20, 2, 4, .55); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-reading-elapsed { font-family: var(--cs-title); font-weight: 400; color: var(--cs-red); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-reading-elapsed span { color: var(--cs-brown); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-reading-line::after { background: var(--cs-red); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-reading-wait > p:last-child { color: var(--cs-brown); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-stages li { color: rgba(107, 79, 68, .55); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-stages i { font-family: var(--cs-title); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-stages li[data-state='active'] { color: var(--cs-red); border-top-color: var(--cs-red); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-stages li[data-state='done'] { color: var(--cs-brown); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-print-preview img { border-radius: 4px; box-shadow: 0 0 0 1px rgba(189, 155, 106, .9), 0 26px 60px rgba(20, 2, 4, .6); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-reading-story { border-color: rgba(189, 155, 106, .5); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-reading-story b { font-family: var(--cs-title); font-weight: 400; font-size: 40px; color: var(--cs-red); }
+/* 결과 카드 — 안내 글은 시작 화면 · 인화지에 있으니 빼서 아래 「저장하고 인쇄하기」가 잘리지 않게 */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-sp-result .pg-creative { display: none; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-reading-story span { color: var(--cs-brown); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-sp-facts div { border-top-color: rgba(189, 155, 106, .4); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-sp-facts dt { color: var(--cs-red); font-family: var(--cs-title); font-weight: 400; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-sp-facts dd { color: var(--cs-ink); }
+/* 손금 정밀 분석(PalmChart) 글 — 카드 위 */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-palm-chart-steps span { color: var(--cs-brown); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-palm-chart-steps span[data-state='now'] { color: var(--cs-red); }
+
+/* ───── 저장 — 카드 둘을 엽서(CARTE POSTALE)처럼: 흰 종이 · 금테 · 우표 칸 ───── */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-save .pg-card { position: relative; border: 1px solid rgba(189, 155, 106, .8); border-radius: 6px; background: #fffaf3; color: var(--cs-ink); box-shadow: 0 6px 16px rgba(80, 30, 20, .12); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-save .pg-card :is(b, p, span, small) { color: var(--cs-ink); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-save .pg-card b { font-family: var(--cs-title); font-weight: 400; color: var(--cs-red); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-save .pg-qr-code { border-radius: 2px; box-shadow: 0 0 0 1px rgba(189, 155, 106, .8); outline: 1px dashed rgba(189, 155, 106, .8); outline-offset: 5px; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-save .pg-qr-time { color: var(--cs-red); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-save .pg-card svg { color: var(--cs-red); }
+
+/* 창(손이 안 보여요) — 초대장 카드 */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-modal-card { background: var(--cs-card); color: var(--cs-ink); --pg-surface: #fffaf3; --pg-line: rgba(189, 155, 106, .5); border-radius: 18px;
+  box-shadow: inset 0 0 0 10px var(--cs-card), inset 0 0 0 11px rgba(189, 155, 106, .85), 0 30px 70px rgba(20, 2, 4, .6); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-modal-card h3 { font-family: var(--cs-title); font-weight: 400; color: var(--cs-red); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-modal-card p { color: var(--cs-brown); }
+
+/* ═════════ 영상판(data-video) — 영상은 그대로, 그 위 카드 · 표지 · 결과만 ═════════ */
+.pg[data-video][data-program='lotte-cine-saju-palm'] :is(.pg-top, .pg-body) { word-break: keep-all; overflow-wrap: anywhere; }
+.pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-split > .pg-panel { padding: 64px 32px 28px; }
+.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-split > .pg-panel .pg-head h2 { color: var(--cs-red); font-family: var(--cs-title); font-weight: 400; }
+.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-split > .pg-panel .pg-btn--line { color: var(--cs-ink); border-color: rgba(189, 155, 106, .9); background: transparent; }
+/* 시작 — 로고 · 제목 크게 */
+.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-start > .pg-panel > .pg-wordmark { margin-top: auto; width: 82%; }
+.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-start > .pg-panel > .pg-headline { font-size: 44px; }
+.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-start > .pg-panel::after {
+  content: 'Special  ·  Event 03  ·  Salon Destiny'; order: -1; align-self: center; margin: 0 0 -2px; font-family: var(--cs-script); font-style: italic; font-weight: 300; font-size: 19px; letter-spacing: .03em; color: var(--cs-gold);
+}
+/* 생년월일 — 날짜를 크게(카페24 숫자) */
+.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-birth--single > .pg-panel .pg-birth-display { font-size: 68px; color: var(--cs-red); }
+
+/* 표지 = 붉은 새틴 막(로고 · 인장) — 장면을 옮길 때 위에서 내려와 덮이고, 도착하면 위로 걷힌다 */
+.pg[data-video][data-program='lotte-cine-saju-palm'] .pg-split > .pg-book-cover {
+  border-radius: 20px; transform: none;
+  background:
+    url('/assets/booth-programs/lotte-cine/logo-cream.png') center 44% / 62% auto no-repeat,
+    url('/assets/booth-programs/lotte-cine/seal.png') center 60% / 84px 84px no-repeat,
+    linear-gradient(rgba(30, 4, 8, .25), rgba(30, 4, 8, .05) 30%, rgba(30, 4, 8, .35)),
+    url('/assets/booth-programs/lotte-cine/satin.jpg') center / cover no-repeat, var(--cs-wine);
+  box-shadow: inset 0 0 0 11px transparent, inset 0 0 0 12px rgba(189, 155, 106, .7), 0 26px 60px rgba(20, 2, 4, .55);
+}
+.pg[data-video][data-program='lotte-cine-saju-palm'] .pg-split > .pg-book-cover::before { display: none; }
+.pg[data-video][data-program='lotte-cine-saju-palm']:not([data-arrived]) .pg-split > .pg-book-cover { animation: cs-curtain-down .55s cubic-bezier(.5, 0, .6, 1) both; }
+@keyframes cs-curtain-down { from { clip-path: inset(0 0 100% 0 round 20px); } to { clip-path: inset(0 0 0 0 round 20px); } }
+.pg[data-video][data-program='lotte-cine-saju-palm'][data-arrived] .pg-split > .pg-book-cover { animation: cs-curtain-up .95s cubic-bezier(.55, .05, .35, 1) .05s both; }
+@keyframes cs-curtain-up { from { clip-path: inset(0 0 0 0 round 20px); } to { clip-path: inset(0 0 100% 0 round 20px); } }
+.pg[data-video][data-program='lotte-cine-saju-palm'][data-arrived] .pg-split > .pg-book-cover[data-still] { animation: cs-curtain-flip 1.45s cubic-bezier(.45, .05, .4, 1) both; }
+@keyframes cs-curtain-flip { 0% { clip-path: inset(0 0 100% 0 round 20px); } 36%, 50% { clip-path: inset(0 0 0 0 round 20px); } 100% { clip-path: inset(0 0 100% 0 round 20px); } }
+.pg[data-video][data-program='lotte-cine-saju-palm'][data-arrived] .pg-split.pg-book-only > .pg-book-cover { animation: none; clip-path: none; }
+
+/* 행사 띠(영상판) — 영상 왼쪽 아래 작은 초대장 */
+.pg.pg[data-video][data-program='lotte-cine-saju-palm'] .pg-start--event .pg-lotte-band {
+  left: 28px; right: auto; bottom: 22px; top: auto; width: auto; height: auto; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 26px 16px;
+  border-radius: 14px; background: rgba(251, 245, 236, .94); backdrop-filter: none;
+  box-shadow: inset 0 0 0 7px rgba(251, 245, 236, 0), inset 0 0 0 8px rgba(189, 155, 106, .85), 0 18px 40px rgba(20, 2, 4, .45);
+}
+.pg.pg[data-video][data-program='lotte-cine-saju-palm'] .pg-start--event .pg-lotte-band i { width: 170px; height: 34px; background-image: url('/assets/booth-programs/lotte-cine/logo-red.png'); }
+.pg.pg[data-video][data-program='lotte-cine-saju-palm'] .pg-start--event .pg-lotte-band small { color: var(--cs-gold); font-size: 15px; }
+.pg.pg[data-video][data-program='lotte-cine-saju-palm'] .pg-start--event .pg-lotte-band b { color: var(--cs-red); font-size: 24px; }
+.pg.pg[data-video][data-program='lotte-cine-saju-palm'] .pg-start--event .pg-lotte-band span { color: var(--cs-brown); margin-left: 0; font-size: 14px; }
+
+/* ═════════ 결과(영상판) — 새틴 막이 양옆으로 걷히며 리본 두른 초대장 속 엽서(cine-reveal.tsx) ═════════
+   시간표(결과 장면 도착 data-arrived 부터): 0~.35초 카드가 떠오름 · .35~1.55초 막이 걷힘 · 1.2초~ 글 · 엽서 · 버튼 */
+.cr { position: absolute; top: 6px; right: 28px; bottom: 12px; width: min(36%, 700px); z-index: 4; pointer-events: none; }
+.pg[data-arrived] .cr { pointer-events: auto; }
+.cr-frame { position: relative; height: 100%; border-radius: 20px; overflow: hidden; background: var(--cs-card);
+  box-shadow: inset 0 0 0 11px var(--cs-card), inset 0 0 0 12px rgba(189, 155, 106, .85), inset 0 0 0 15px var(--cs-card), inset 0 0 0 16px rgba(189, 155, 106, .35), 0 30px 60px rgba(20, 2, 4, .6);
+  opacity: 0; transform: translateY(-12px); }
+.cr-stage { position: relative; height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 26px 26px 22px; color: var(--cs-ink); }
+.cr-head { display: grid; justify-items: center; gap: 2px; text-align: center; padding-bottom: 8px; border-bottom: 1px solid rgba(189, 155, 106, .5); }
+.cr-marquee { margin: 0; display: flex; justify-content: space-between; width: 100%; font-family: var(--cs-script); font-style: italic; font-weight: 300; font-size: 16px; color: var(--cs-gold); }
+.cr-eyebrow { margin: 0; font-size: 12px; color: #9a8076; }
+.cr-head h2 { margin: 2px 0 0; font-family: var(--cs-title); font-weight: 400; font-size: 40px; line-height: 1.12; color: var(--cs-red); letter-spacing: -0.01em; }
+.cr-title { margin: 0; font-size: 15px; color: var(--cs-brown); }
+.cr-card { flex: 1 1 0; min-height: 0; display: grid; place-items: center; container-type: size; }
+.cr-card img { display: block; max-width: 100cqw; max-height: 100cqh; width: auto; height: auto; border-radius: 3px; box-shadow: 0 0 0 1px rgba(189, 155, 106, .7), 0 12px 28px rgba(80, 30, 20, .3); }
+.cr-actions { display: flex; gap: 10px; }
+.pg.pg .cr-actions .pg-btn { flex: 1 1 0; min-width: 0; min-height: 62px; font-size: 18px; }
+.pg.pg .cr-actions .pg-btn--accent { flex: 1.5 1 0; }
+/* 리본 · 인장 */
+.cr-ribbon { position: absolute; right: -6px; top: -4px; width: 46%; aspect-ratio: 520 / 318; z-index: 3; pointer-events: none; background: url('/assets/booth-programs/lotte-cine/ribbon.png') right top / contain no-repeat; filter: drop-shadow(0 4px 6px rgba(60, 10, 14, .3)); }
+.cr-seal { position: absolute; left: 50%; top: 2px; width: 54px; height: 54px; translate: -50% 0; z-index: 3; pointer-events: none; background: url('/assets/booth-programs/lotte-cine/seal.png') center / contain no-repeat; filter: drop-shadow(0 3px 4px rgba(60, 10, 14, .35)); }
+/* 막 — 왼쪽 · 오른쪽 반쪽(붉은 새틴) */
+.cr-curtain { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 2; pointer-events: none; background: url('/assets/booth-programs/lotte-cine/satin.jpg') center / cover no-repeat, var(--cs-wine); }
+.cr-curtain--l { left: 0; transform-origin: left center; box-shadow: inset -12px 0 18px rgba(0, 0, 0, .35); }
+.cr-curtain--r { right: 0; transform-origin: right center; background-position: right center; box-shadow: inset 12px 0 18px rgba(0, 0, 0, .35); }
+.cr-stage > * { opacity: 0; transform: translateY(8px); }
+.cr :is(.cr-ribbon, .cr-seal) { opacity: 0; }
+.pg[data-arrived] .cr-frame { opacity: 1; transform: none; transition: opacity .3s ease-out, transform .45s cubic-bezier(.2, .8, .2, 1); }
+.pg[data-arrived] .cr-curtain--l { transform: translateX(-104%) scaleX(.35); transition: transform 1.2s cubic-bezier(.6, .05, .25, 1) .35s; }
+.pg[data-arrived] .cr-curtain--r { transform: translateX(104%) scaleX(.35); transition: transform 1.2s cubic-bezier(.6, .05, .25, 1) .35s; }
+.pg[data-arrived] .cr-stage > * { opacity: 1; transform: none; transition: opacity .5s ease 1.2s, transform .6s cubic-bezier(.2, .8, .2, 1) 1.2s; }
+.pg[data-arrived] .cr-stage > .cr-card { transition-delay: 1.3s; }
+.pg[data-arrived] .cr-stage > .cr-actions { transition-delay: 1.5s; }
+.pg[data-arrived] .cr :is(.cr-ribbon, .cr-seal) { opacity: 1; transition: opacity .5s ease 1.4s; }
+
+/* 영상판 시작 — 로고가 판의 남는 높이를 다 먹지 않게(제목 · 시작 단추가 아래로 밀려 안 보였다) */
+.pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-start .pg-wordmark--xl { flex: none; height: auto; min-height: 0; }
+/* 영상판 생년월일 — 좁은 판에서 숫자가 줄바꿈되지 않게 */
+.pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-birth--single > .pg-panel .pg-birth-display { font-size: 50px; white-space: nowrap; flex-wrap: nowrap; justify-content: center; }
+.pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-birth--single > .pg-panel .pg-birth-display i { font-size: 30px; }

@@ -9,7 +9,8 @@
 //   · 얼굴 사진을 찍자마자 앞사람 찾기(front-people.ts) → AI 사주 초상(/api/photobooth/portrait — 앞에 선 사람만, 뒷사람은 흐려 보낸다)
 //   만드는 중에는 셋을 함께 기다린다 — 보통 초상이 가장 늦다(NH 사주 하나와 같다). 손금 정밀 분석 그림(PalmChart)이 끝날 때까지는 보여 준다.
 // 얼굴은 설정(관리자 「이 프로그램 설정」 · 주소 &face=photo)으로 「찍은 사진 그대로」도 된다 — AI 그림 없음, 뒷사람은 흐리게.
-// 영상판(video-stage.tsx SAJU_PALM — 하율 · 소담 조각, 기기는 늘 · 데모는 &lab=video): 단계마다 장면을 알리고(report), 결과는 위에서 펼쳐지는 족자(saju-scroll.tsx).
+// 영상판(video-stage.tsx SAJU_PALM — 하율 · 소담 조각, 기기는 늘 · 데모는 &lab=video): 단계마다 장면을 알리고(report), 결과는 막이 걷히는 극장 무대(cine-reveal.tsx).
+// 행사 디자인(「CINE SALON」 — 버건디 벨벳 · 금테 · 전광판 · 티켓)은 lotte-cine.css 하나, 영상은 그대로(2026-12-25).
 // 결과는 4×6 한 장(saju-palm-print.ts). 휴대폰 QR 페이지(/booth/photo/<token>?v=l)에는 그 한 장 + 자세한 풀이 세 장(사주 카드 · 손금 감정서 · 掌圖).
 
 import { AlertTriangle, Camera, Home, RefreshCw, RotateCcw } from 'lucide-react'
@@ -35,9 +36,10 @@ import { loadSajuPalmPrintAssets, renderSajuPalmPrint } from './saju-palm-print'
 import { frontBoxOf, frontPeopleSource, readFront, type FrontRead } from './front-people'
 import { makeScreenQr, savePhoto, type SavedLink } from './save'
 import { Creative, Modal, PanelHead, Split, Stages, useElapsed } from './ui'
-import { SajuScroll } from './saju-scroll'
+import { CineReveal } from './cine-reveal'
 import { loadImage } from './video'
 import './palm.css'
+import './lotte-cine.css'
 
 type Step = 'birth' | 'palm' | 'face' | 'generating' | 'result' | 'save'
 type Shot = HTMLCanvasElement | HTMLImageElement
@@ -215,12 +217,12 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
         />
       )}
       {step === 'result' && made && video && <>
-        {/* 덮인 책 — 이동하는 동안 보이고, 해돋이에 도착해 족자가 펼쳐질 때 사라진다(book-panel.css pg-book-only) */}
+        {/* 내려온 막 — 이동하는 동안 보이고, 결과에 도착해 새틴 막이 걷힐 때 사라진다(book-panel.css pg-book-only · lotte-cine.css) */}
         <Split className="pg-book-only" visual={<div />}>{null}</Split>
-        <SajuScroll card={made.print} variant="palm" eyebrow={made.palm ? '만세력으로 세운 사주 · 손으로 잰 손금' : '만세력으로 세운 사주'} keyword={made.story.keyword} title={made.story.title} onHome={ctx.requestHome} onPrint={() => setStep('save')} />
+        <CineReveal card={made.print} eyebrow={made.palm ? '만세력으로 세운 사주 · 손으로 잰 손금' : '만세력으로 세운 사주'} keyword={made.story.keyword} title={made.story.title} onHome={ctx.requestHome} onPrint={() => setStep('save')} />
       </>}
       {step === 'result' && made && !video && (
-        <Split className="pg-result pg-reading-result pg-sp-result" visual={<div className="pg-print-preview"><img src={made.print} alt="인화될 사주 · 손금 카드" width={600} height={900} /></div>}>
+        <Split className="pg-result pg-reading-result pg-sp-result" visual={<div className="pg-print-preview"><img src={made.print} alt="인화될 2027 신년운세 엽서" width={600} height={900} /></div>}>
           <PanelHead title={program.result.title} sub={program.result.sub} eyebrow={made.palm ? `손 ${made.palm.measured}곳을 재어 본 손금 · 만세력으로 세운 사주` : '만세력으로 세운 사주'} />
           <div className="pg-reading-story">
             <b>{made.story.keyword}</b>
@@ -327,7 +329,7 @@ function Generate({ ctx, faceUrl, palmShot, palmUrl, saju, palmScan, front, port
       } catch (cause) {
         if (stop) return
         console.warn('[lotte-cine] 만들기', cause)
-        setError(cause instanceof Error ? cause.message : '사주 · 손금 카드를 만들지 못했어요.')
+        setError(cause instanceof Error ? cause.message : '신년운세 엽서를 만들지 못했어요.')
       } finally {
         ctx.setBusy(false)
       }

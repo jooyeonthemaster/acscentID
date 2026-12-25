@@ -13,7 +13,7 @@ function isIOS() {
   return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 }
 
-function Saveable({ item, tall, hanji = false }: { item: Item; tall: boolean; /** 롯데시네마 사주 + 손금 — 한지빛 바탕이라 제목을 붉은 먹색으로 */ hanji?: boolean }) {
+function Saveable({ item, tall, salon = false }: { item: Item; tall: boolean; /** 롯데시네마 cine SALON — 크림 엽서 바탕이라 제목 · 단추를 브랜드 빨강(#992B2F)으로 */ salon?: boolean }) {
   const [loaded, setLoaded] = useState(false)
   const [missing, setMissing] = useState(false)
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
@@ -41,7 +41,7 @@ function Saveable({ item, tall, hanji = false }: { item: Item; tall: boolean; /*
   if (missing) return null
   return (
     <section id={item.anchor} className="w-full max-w-md scroll-mt-6">
-      {item.label && <h2 className={`mb-3 text-left text-lg font-bold break-keep ${hanji ? 'text-[#a3271c]' : 'text-[#efc163]'}`}>{item.label}</h2>}
+      {item.label && <h2 className={`mb-3 text-left text-lg font-bold break-keep ${salon ? 'text-[#992b2f]' : 'text-[#efc163]'}`}>{item.label}</h2>}
       <div className="relative w-full">
         {!loaded && <div className={`${tall ? 'aspect-[1/3]' : 'aspect-[2/3]'} w-full rounded-2xl bg-white/5 flex items-center justify-center`}><Loader2 className="w-8 h-8 animate-spin text-white/40" /></div>}
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -53,7 +53,7 @@ function Saveable({ item, tall, hanji = false }: { item: Item; tall: boolean; /*
         />
       </div>
       <button type="button" onClick={save} disabled={!loaded || state === 'saving'}
-        className={`mt-3 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-lg font-bold disabled:opacity-50 ${hanji ? 'bg-[#1e1711] text-[#f3ead6]' : 'bg-white text-neutral-950'}`}>
+        className={`mt-3 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-lg font-bold disabled:opacity-50 ${salon ? 'bg-[#992b2f] text-[#f8efe4]' : 'bg-white text-neutral-950'}`}>
         {state === 'saving' ? <Loader2 className="w-5 h-5 animate-spin" /> : state === 'saved' ? <Check className="w-5 h-5" /> : <Download className="w-5 h-5" />}
         {state === 'saved' ? '저장했어요' : state === 'failed' ? '다시 눌러 저장' : '이 장 저장하기'}
       </button>
@@ -137,27 +137,33 @@ function WaitPhoto({ item, until, fallback }: { item: Item; until: number; fallb
 }
 
 /** sub: 제목 아래 한 줄(없으면 「n명의 풀이가 차례로」) · jumps: 바로가기(사주 · 관상 · 사진 — 결과지가 길어서) */
-/** look 'hanji' — 롯데시네마 사주 + 손금(?v=l, 2026-12-25): 한지빛 바탕 · 먹 · 붉은 글, 인화 카드를 맨 위에(photoFirst), kicker 는 맨 위 작은 줄 */
-export default function ReportList({ title, items, photo, photoWait, sub, jumps, faces, look, kicker, photoFirst = false }: { title: string; items: Item[]; photo: Item; photoWait?: { until: number; fallback: Item }; sub?: string; jumps?: { id: string; label: string }[]; faces?: { src: string; anchor: string }[]; look?: 'hanji'; kicker?: string; photoFirst?: boolean }) {
-  if (look === 'hanji') {
-    const card = <Saveable item={photo} tall={false} hanji />
+/** look 'salon' — 롯데시네마 cine SALON 「살롱 데스티니」 AI 신년운세(?v=l, 2026-12-25): 크림 엽서 바탕 · 붉은 새틴 띠 · 금줄, 인화 엽서를 맨 위에(photoFirst), kicker 는 맨 위 작은 줄 */
+export default function ReportList({ title, items, photo, photoWait, sub, jumps, faces, look, kicker, photoFirst = false }: { title: string; items: Item[]; photo: Item; photoWait?: { until: number; fallback: Item }; sub?: string; jumps?: { id: string; label: string }[]; faces?: { src: string; anchor: string }[]; look?: 'salon'; kicker?: string; photoFirst?: boolean }) {
+  if (look === 'salon') {
+    const card = <Saveable item={photo} tall={false} salon />
     return (
-      <div lang="ko" className="min-h-svh bg-[#ece1c8] text-[#1e1711] flex flex-col items-center gap-10 px-3 pt-8 pb-12 text-center">
-        <header>
-          {kicker && <p className="text-xs font-semibold tracking-[0.3em] text-[#a3271c]">{kicker}</p>}
+      <div lang="ko" className="min-h-svh bg-[#f8efe4] text-[#3b2622] flex flex-col items-center gap-10 pb-12 text-center">
+        <header className="w-full px-3 pt-7 pb-8 bg-[#81292b] text-[#f8efe4] shadow-[inset_0_-3px_0_#bd9b6a,inset_0_-8px_0_#81292b,inset_0_-9px_0_rgba(189,155,106,0.6)]"
+          style={{ backgroundImage: "linear-gradient(rgba(79,18,22,0.55), rgba(129,41,43,0.75)), url('/assets/booth-programs/lotte-cine/satin.jpg')", backgroundSize: 'cover', backgroundPosition: 'center' }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/assets/booth-programs/lotte-cine/logo-cream.png" alt="cine SALON" width={180} height={39} className="mx-auto h-auto w-[180px]" />
+          {kicker && <p className="mt-3 text-sm italic tracking-[0.08em] text-[#e3cb9c]" style={{ fontFamily: "'Times New Roman', serif" }}>{kicker}</p>}
           <h1 className="mt-2 text-3xl font-black break-keep">{title}</h1>
-          {sub && <p className="mt-2 text-base text-[#3a2f24] break-keep">{sub}</p>}
+          {sub && <p className="mt-2 text-base text-[#f8efe4]/85 break-keep">{sub}</p>}
           {jumps && jumps.length > 1 && (
             <nav className="mt-5 flex justify-center gap-2" aria-label="바로 가기">
-              {jumps.map((j) => <a key={j.id} href={`#${j.id}`} className="rounded-full border border-[#a3271c]/60 px-5 py-2.5 text-base font-bold text-[#a3271c]">{j.label}</a>)}
+              {jumps.map((j) => <a key={j.id} href={`#${j.id}`} className="rounded-full border border-[#bd9b6a] px-5 py-2.5 text-base font-bold text-[#f8efe4]">{j.label}</a>)}
             </nav>
           )}
         </header>
-        {photoFirst && card}
-        {items.length ? items.map((item) => <Saveable key={item.src} item={item} tall={false} hanji />) : (
-          <p className="max-w-sm text-[#3a2f24] break-keep">풀이를 아직 올리는 중이에요. 잠시 뒤 이 페이지를 새로고침해 주세요.</p>
-        )}
-        {!photoFirst && card}
+        <div className="flex w-full flex-col items-center gap-10 px-3">
+          {photoFirst && card}
+          {items.length ? items.map((item) => <Saveable key={item.src} item={item} tall={false} salon />) : (
+            <p className="max-w-sm text-[#6b4f44] break-keep">풀이를 아직 올리는 중이에요. 잠시 뒤 이 페이지를 새로고침해 주세요.</p>
+          )}
+          {!photoFirst && card}
+          <p className="text-xs tracking-[0.2em] text-[#bd9b6a]">LOTTE CINEMA WORLD TOWER · cine SALON</p>
+        </div>
       </div>
     )
   }

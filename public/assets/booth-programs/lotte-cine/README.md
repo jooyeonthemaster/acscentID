@@ -1,0 +1,14 @@
+# 롯데시네마 cine SALON 행사 그림(사주 + 손금 · lotte-cine-saju-palm)
+
+고객(롯데컬처웍스)이 2026-12-25 드라이브로 준 「cine SALON」 자료에서 뽑았다. 이 행사 화면 · 인화에만 쓴다.
+원본: ~/B2B프로젝트/PJ-2612-19_…/고객자료/씨네살롱_드라이브_1225
+
+| 파일 | 원본 |
+|---|---|
+| logo-gold · logo-cream · logo-red.png | 261208 cine SALON logo proposal-f.ai 2쪽 로고(벡터) — 투명 바탕, 색만 바꿈(GOLD #BD9B6A) |
+| seal.png | 오픈 이벤트 PSD(com_1080xfree_Cinesalon_open_view) 「Salon」 밀랍 인장 — 바탕을 빼고 오림 |
+| ribbon.png | cineSALON-ribbon-postcard 앞면 오른쪽 위 새틴 리본 — 바탕을 빼고 오림 |
+| satin.jpg | cineSALON-postcard 앞면 붉은 새틴(로고 없는 아래쪽) |
+| kv-stage.jpg | 오픈 이벤트 PSD 맨 위 키비주얼(무대 막 · 로고) |
+
+브랜드 색: GOLD #BD9B6A(PANTONE 874C) · RED #992B2F(7622C) · D RED #81292B(1815C) — 로고 제안서 3쪽.

@@ -113,7 +113,7 @@ export default async function BoothPhotoPage({
       />
     )
   }
-  // 롯데시네마 사주 + 손금(?v=l, 2026-12-25) — 인화한 4×6 카드 한 장 → 자세한 풀이(사주 카드 s1 · 손금 감정서 p1 · 掌圖 p2). 7일 토큰
+  // 롯데시네마 cine SALON AI 신년운세(사주 + 손금, ?v=l, 2026-12-25) — 인화한 4×6 신년운세 엽서 한 장 → 자세한 풀이(사주 카드 s1 · 손금 감정서 p1 · 掌圖 p2). 7일 토큰
   if (query.v === 'l' && token.length === 28) {
     // 단추(카드 · 사주 · 손금) 차례대로 — 사주 먼저, 손금 둘
     const parts = (await listParts(token, 'l')).sort((a, b) => (a[0] === b[0] ? 0 : a[0] === 's' ? -1 : 1) || Number(a.slice(1)) - Number(b.slice(1)))
@@ -125,12 +125,12 @@ export default async function BoothPhotoPage({
     }))
     return (
       <ReportList
-        look="hanji" photoFirst kicker="2027 丁未年 · 사주 · 손금"
-        title="나의 사주 · 손금 풀이"
-        sub={`인화한 카드 · 자세한 풀이 ${items.length}장 · 아래로 내려 보세요 · ${formatResultKeep(ttlHours)} 동안 볼 수 있어요`}
-        jumps={[{ id: 'card', label: '카드' }, ...(parts.includes('s1') ? [{ id: 'saju', label: '사주' }] : []), ...(parts.includes('p1') ? [{ id: 'palm', label: '손금' }] : [])]}
+        look="salon" photoFirst kicker="Salon Destiny · 2027 丁未年 신년운세"
+        title="나의 2027 신년운세"
+        sub={`인화한 엽서 · 자세한 풀이 ${items.length}장 · 아래로 내려 보세요 · ${formatResultKeep(ttlHours)} 동안 볼 수 있어요`}
+        jumps={[{ id: 'card', label: '엽서' }, ...(parts.includes('s1') ? [{ id: 'saju', label: '사주' }] : []), ...(parts.includes('p1') ? [{ id: 'palm', label: '손금' }] : [])]}
         items={items}
-        photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `saju-palm-${stamp}.jpg`, label: '사주 · 손금 카드', anchor: 'card' }}
+        photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `saju-palm-${stamp}.jpg`, label: '신년운세 엽서', anchor: 'card' }}
       />
     )
   }
