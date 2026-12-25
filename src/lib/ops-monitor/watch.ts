@@ -19,12 +19,12 @@ import { RESULT_PHOTO_BUCKET, RESULT_PHOTO_EVENT_DIR, resultFileOf, resultTokenC
 import { createServiceRoleClient } from '@/lib/supabase/service'
 import { probeAll, type JimffProbe, type SignageProbe } from './probe'
 import {
-  appendLog, emptyMemory, readConfig, readInbox, readMemory, writeMemory, writeSnapshot,
+  appendLog, emptyMemory, readConfig, readDismissals, readInbox, readMemory, writeMemory, writeSnapshot,
   type InboxItem, type TargetMemory,
 } from './store'
 import {
-  actLine, boothBeatPath, hoursLabel, mediaThumbFile, MONITOR_TARGETS, PHASE_LABEL, screenThumbFile, THUMB_DIR, TOUCH_VIEW,
-  type BoothBeatFile, type DeviceAct, type ThumbRef, type Health, type MonitorConfig, type MonitorDetail, type MonitorKind, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type TargetDef, type TargetView,
+  actLine, boothBeatPath, hoursLabel, mediaThumbFile, MONITOR_TARGETS, PHASE_LABEL, problemAckKey, screenThumbFile, THUMB_DIR, TOUCH_VIEW,
+  type BoothBeatFile, type MonitorDismissal, type DeviceAct, type ThumbRef, type Health, type MonitorConfig, type MonitorDetail, type MonitorKind, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type TargetDef, type TargetView,
 } from './shared'
 
 const COOLDOWN_MS = 30 * 60_000
@@ -41,6 +41,8 @@ export class Tracker {
   readonly details: MonitorDetail[] = []
   /** 별내처럼 다른 곳이 연 문제(보여 주기만) */
   external: MonitorProblem[] = []
+  /** 상황판에서 메모와 함께 「알림 해제」한 것(이 기기 것만) — 해제한 문제는 노션으로 알리지 않고 카드 판단에서 뺀다 */
+  dismissals: MonitorDismissal[] = []
   private opened: MonitorProblem[] = []
   constructor(
     readonly def: TargetDef, readonly mem: TargetMemory, readonly now: number, readonly live: boolean,
@@ -99,11 +101,15 @@ export class Tracker {
     if (open.alerted) this.out.push({ def: this.def, kind: open.kind, state: 'resolved', title: `${fullName(this.def)} ${title}`, message, log: e })
   }
 
-  /** 끝 — 아직 안 알린 열린 문제를 (영업 시간이면) 알린다 */
+  dismissalOf(p: Pick<MonitorProblem, 'key' | 'since'>): MonitorDismissal | undefined {
+    return this.dismissals.find((d) => d.key === p.key && d.since === p.since)
+  }
+
+  /** 끝 — 아직 안 알린 열린 문제를 (영업 시간이면) 알린다. 돌려주는 것은 「알림 해제」 안 한 문제(카드 판단용) */
   finish(): MonitorProblem[] {
     const fresh = new Set(this.opened)
     for (const p of Object.values(this.mem.open)) {
-      const can = this.live && this.now - (this.mem.sent[p.key] ?? 0) > COOLDOWN_MS
+      const can = this.live && this.now - (this.mem.sent[p.key] ?? 0) > COOLDOWN_MS && !this.dismissalOf(p)
       if (fresh.has(p)) {
         const e = this.log('problem', p.kind, p.title, p.message, { notion: can ? undefined : 'quiet' })
         if (can) this.queue(p, e)
@@ -112,13 +118,44 @@ export class Tracker {
         this.queue(p, e)
       }
     }
-    return Object.values(this.mem.open)
+    return Object.values(this.mem.open).filter((p) => !this.dismissalOf(p))
   }
   private queue(p: MonitorProblem, e: MonitorLogEntry) {
     p.alerted = true
     this.mem.sent[p.key] = this.now
     this.out.push({ def: this.def, kind: p.kind, state: 'problem', title: `${fullName(this.def)} ${p.title}`, message: p.message, log: e })
   }
+}
+
+/**
+ * 「알림 해제」를 카드에 붙인다(2026-12-25) — 문제마다 해제 표 · 기록에 해제 / 해제 취소 한 줄 · 열린 문제가 모두 해제면 카드는 회색 「알림 해제」.
+ * 크론이 판단한 뒤(judge*) 부른다. 해제는 그 문제(같은 key · since)에만 — 복구됐다 다시 생기면 새 문제라 다시 울린다
+ */
+export function applyDismissals(t: Tracker, view: TargetView): void {
+  const { mem } = t
+  const logged = new Set(mem.dismissLogged ?? [])
+  const keep = new Set<string>()
+  for (const p of view.problems) {
+    const ack = problemAckKey(view.id, p)
+    const d = t.dismissalOf(p)
+    if (d) {
+      p.dismissed = { at: d.at, memo: d.memo }
+      keep.add(ack)
+      if (!logged.has(ack)) t.log('info', 'dismiss', `알림 해제 · ${p.title}`, d.memo ? `메모: ${d.memo}` : '메모 없음', { at: d.at })
+    } else {
+      delete p.dismissed
+      if (logged.has(ack)) t.log('info', 'dismiss', `알림 해제 취소 · ${p.title}`, '다시 경고하고 노션으로 알려요.')
+    }
+  }
+  mem.dismissLogged = [...keep]
+  const muted = view.problems.filter((p) => p.dismissed)
+  if (!muted.length) return
+  const active = view.problems.filter((p) => !p.dismissed)
+  if (!active.length) {
+    if (view.health !== 'paused') view.health = 'muted'
+    const m = muted[0]
+    view.summary = `알림 해제 · ${m.title}${m.dismissed?.memo ? ` — ${m.dismissed.memo}` : ''}`
+  } else if (muted.some((p) => view.summary === p.title)) view.summary = active[0].title
 }
 
 function healthOf(problems: MonitorProblem[], live: boolean, warn: boolean, offline: boolean): Health {
@@ -520,7 +557,8 @@ export function judgeBooth(t: Tracker, cfg: AlertSettings, file: BoothBeatFile |
 
 export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: number; failed: number }> {
   const t0 = Date.now()
-  const [config, memory, inbox] = await Promise.all([readConfig(), readMemory(), readInbox()])
+  const [config, memory, inbox, dismissals] = await Promise.all([readConfig(), readMemory(), readInbox(), readDismissals()])
+  const dismissOf = (id: string) => dismissals.filter((d) => d.target === id)
   const signageCodes: Record<string, string> = {}
   for (const [id, s] of Object.entries(config.signage)) if (config.targets[id]?.enabled) signageCodes[id] = s.code
   // 상황판 썸네일 — 받아 둔 그림 목록(이름 → 올라온 때). 사이니지는 처음 보는 것만 PC 에 청한다
@@ -559,8 +597,11 @@ export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: num
     try {
       if (def.type === 'funground') {
         const t = new Tracker(def, mem, now, false, logs, out)
+        t.dismissals = dismissOf(def.id)
         const r = await judgeFunground(t, cfg.enabled)
-        views.push({ id: def.id, ...r, health: cfg.enabled ? r.health : 'paused', details: t.details, problems: t.external })
+        const view: TargetView = { id: def.id, ...r, health: cfg.enabled ? r.health : 'paused', details: t.details, problems: t.external }
+        applyDismissals(t, view)
+        views.push(view)
         continue
       }
       if (!cfg.enabled) {
@@ -569,10 +610,13 @@ export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: num
       }
       const live = cfg.alerts.enabled && withinHours(cfg.alerts, now)
       const t = new Tracker(def, mem, now, live, logs, out)
+      t.dismissals = dismissOf(def.id)
       const r = def.type === 'jimff' ? judgeJimff(t, cfg.alerts, probes.jimff, inbox, jimffGuests)
         : def.type === 'booth' ? judgeBooth(t, cfg.alerts, await readJson<BoothBeatFile>(boothBeatPath(def.id)), await readBoothActs(def.id, mem, now))
         : judgeSignage(t, cfg.alerts, config.signage[def.id]?.code, probes.signage[def.id])
-      views.push({ id: def.id, ...r, details: t.details, problems: Object.values(mem.open), live, hours: hoursLabel(cfg.alerts) })
+      const view: TargetView = { id: def.id, ...r, details: t.details, problems: Object.values(mem.open), live, hours: hoursLabel(cfg.alerts) }
+      applyDismissals(t, view)
+      views.push(view)
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)
       errors.push(`${fullName(def)}: ${msg}`)

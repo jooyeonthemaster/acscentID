@@ -75,9 +75,10 @@ export interface BoothBeatStatus {
 export const boothBeatPath = (target: string) => `ops-monitor/booth/${target}.json`
 export interface BoothBeatFile { units: Record<string, { status: BoothBeatStatus; receivedAt: number }> }
 
-/** ok 정상 · warn 살펴볼 것(알림 없음) · bad 문제 · off 영업 시간 밖이라 꺼져 있음 · unknown 아직 모름 · paused 감시 끔 · quit 관리자가 스스로 앱을 끔(문제 아님) */
-export type Health = 'ok' | 'warn' | 'bad' | 'off' | 'unknown' | 'paused' | 'quit'
-export const HEALTH_LABEL: Record<Health, string> = { ok: '정상', warn: '확인 필요', bad: '장애', off: '영업 시간 밖', unknown: '응답 대기 중', paused: '감시 꺼짐', quit: '앱 종료됨' }
+/** ok 정상 · warn 살펴볼 것(알림 없음) · bad 문제 · off 영업 시간 밖이라 꺼져 있음 · unknown 아직 모름 · paused 감시 끔 · quit 관리자가 스스로 앱을 끔(문제 아님)
+ *  muted 열린 문제를 상황판에서 메모와 함께 모두 「알림 해제」함(2026-12-25 사용자 — 행사를 일찍 마친 부스 등) */
+export type Health = 'ok' | 'warn' | 'bad' | 'off' | 'unknown' | 'paused' | 'quit' | 'muted'
+export const HEALTH_LABEL: Record<Health, string> = { ok: '정상', warn: '확인 필요', bad: '장애', off: '영업 시간 밖', unknown: '응답 대기 중', paused: '감시 꺼짐', quit: '앱 종료됨', muted: '알림 해제' }
 
 /** ERP(노션)가 받는 종류 — screen 은 화면 · 송출(ERP 2026-12-23 더함) */
 export type MonitorKind = 'offline' | 'camera' | 'printer' | 'print-fail' | 'api-fail' | 'screen' | 'test'
@@ -94,6 +95,8 @@ export interface MonitorProblem {
   alerted: boolean
   /** 별내처럼 다른 곳이 알리는 문제 */
   external?: boolean
+  /** 상황판에서 메모를 남기고 알림을 해제함 — 경고 창 · 경고음 · 노션을 멈추고 카드는 회색. 복구되면 평소처럼 닫히고, 새로 생기면 다시 울린다 */
+  dismissed?: { at: number; memo: string }
 }
 
 export interface MonitorDetail { label: string; value: string; tone?: 'ok' | 'warn' | 'bad' }
@@ -165,11 +168,18 @@ export const SIGNAGE_CODE = /^[A-Z2-9]{4}-[A-Z2-9]{4}$/
 export const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토']
 export function hoursLabel(a: AlertSettings): string {
   const off = a.closedDays.length ? ` · 쉬는 날 ${a.closedDays.map((d) => DAY_NAMES[d]).join('')}` : ''
-  return `${a.open}~${a.close}${off}`
+  const days = Object.entries(a.byDay ?? {}).filter(([d]) => !a.closedDays.includes(Number(d))).map(([d, h]) => ` · ${DAY_NAMES[Number(d)]} ${h!.open}~${h!.close}`).join('')
+  return `${a.open}~${a.close}${days}${off}`
 }
 
 /** 문제 하나의 상황판 확인 표 — 같은 문제가 다시 열리면(since 가 바뀌면) 다시 울린다 */
 export const problemAckKey = (target: string, p: Pick<MonitorProblem, 'key' | 'since'>) => `${target}:${p.key}:${p.since}`
+
+/** 상황판 「메모 남기고 알림 해제」 하나(2026-12-25) — 저장소 ops-monitor/dismiss.json, 크론이 다음 확인부터 그 문제에 붙인다 */
+export interface MonitorDismissal { target: string; key: string; since: number; at: number; memo: string }
+export const DISMISS_MEMO_MAX = 200
+/** 메모 빨리 쓰기 */
+export const DISMISS_PRESETS = ['행사를 일찍 마쳤어요', '현장에서 일부러 껐어요', '현장에 알렸어요 · 조치 중', '시험 중이에요']
 
 // ───────────── 기기가 한 일(action) — 기기가 적어 두면 서버가 받아 기록에 옮긴다
 

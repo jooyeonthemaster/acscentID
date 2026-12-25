@@ -1,14 +1,15 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { cleanAlerts } from '@/lib/device-remote/shared'
 import { hasMonitor, monitorConfigured, setMonitorCookie, tryMonitorPassword } from '@/lib/ops-monitor/auth'
-import { MONITOR_TARGETS, SIGNAGE_CODE, type MonitorConfig } from '@/lib/ops-monitor/shared'
-import { LOG_DAY, logDayOf, readConfig, readDayLog, readSnapshot, writeConfig } from '@/lib/ops-monitor/store'
+import { DISMISS_MEMO_MAX, MONITOR_TARGETS, SIGNAGE_CODE, type MonitorConfig } from '@/lib/ops-monitor/shared'
+import { LOG_DAY, logDayOf, readConfig, readDayLog, readDismissals, readSnapshot, writeConfig, writeDismissals } from '@/lib/ops-monitor/store'
 import { runWatch, sendTestAlert } from '@/lib/ops-monitor/watch'
 
 // 사무실 상황판(/ops-monitor) API — 2026-12-23
 //   GET ?day=YYYY-MM-DD(기본 오늘) &full=1 → { snapshot(1분마다 크론이 만든 지금 상태), log(그날 기록 — full 이 아니면 끝 1000줄), logDay, logTotal,
 //        config(감시 켬 · 알림 시간 · 원격 코드는 앞 4자리만) }
 //   POST { action: 'login', password } · { action: 'logout' } · { action: 'check' }(지금 확인) · { action: 'config', config } · { action: 'test' }(노션 시험)
+//        { action: 'dismiss', target, key, since, memo }(메모 남기고 알림 해제) · { action: 'undismiss', target, key, since }(해제 취소) — 저장 뒤 바로 한 번 확인한다
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -61,6 +62,22 @@ export async function POST(request: NextRequest) {
     if (action === 'check') {
       const r = await runWatch()
       return NextResponse.json({ ok: true, sent: r.sent, failed: r.failed, snapshot: r.snapshot }, { headers: NO_STORE })
+    }
+    if (action === 'dismiss' || action === 'undismiss') {
+      const target = String(body?.target ?? '')
+      const key = String(body?.key ?? '')
+      const since = Number(body?.since)
+      if (!MONITOR_TARGETS.some((t) => t.id === target) || !/^[a-zA-Z0-9-]{1,40}$/.test(key) || !Number.isFinite(since)) {
+        return NextResponse.json({ error: '해제할 문제를 찾지 못했어요.' }, { status: 400, headers: NO_STORE })
+      }
+      const memo = String(body?.memo ?? '').replace(/\s+/g, ' ').trim().slice(0, DISMISS_MEMO_MAX)
+      if (action === 'dismiss' && !memo) return NextResponse.json({ error: '메모를 적어 주세요.' }, { status: 400, headers: NO_STORE })
+      const now = Date.now()
+      const list = (await readDismissals(now)).filter((d) => !(d.target === target && d.key === key && d.since === since))
+      if (action === 'dismiss') list.push({ target, key, since, at: now, memo })
+      await writeDismissals(list)
+      const r = await runWatch()
+      return NextResponse.json({ ok: true, snapshot: r.snapshot }, { headers: NO_STORE })
     }
     if (action === 'test') {
       const r = await sendTestAlert()

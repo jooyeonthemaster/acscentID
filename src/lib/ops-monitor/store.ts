@@ -9,7 +9,8 @@ import { cleanAlerts } from '@/lib/device-remote/shared'
 import { readJson, writeJson } from '@/lib/device-remote/store'
 import {
   DEFAULT_TARGET_CONFIG, MONITOR_TARGETS, SIGNAGE_CODE,
-  type MonitorConfig, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type ThumbRef,
+  DISMISS_MEMO_MAX,
+  type MonitorConfig, type MonitorDismissal, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type ThumbRef,
 } from './shared'
 
 const DIR = 'ops-monitor'
@@ -59,6 +60,8 @@ export interface TargetMemory {
   thumbs?: ThumbRef[]
   /** 별내 — 「앱 꺼짐」을 기록에 적은 그 꺼짐(closing.at) — 한 번만 적게 */
   closedLogged?: number
+  /** 「알림 해제」를 기록에 적은 문제(problemAckKey) — 해제 · 해제 취소를 한 번씩만 적게 */
+  dismissLogged?: string[]
 }
 export interface MonitorMemory { at: number; targets: Record<string, TargetMemory> }
 export const emptyMemory = (): TargetMemory => ({ lastSeen: null, bad: {}, open: {}, sent: {} })
@@ -109,6 +112,16 @@ export async function noteMonitorEvent(item: Omit<InboxItem, 'at'>) {
     console.error('[ops-monitor] 상자에 못 남김', item.target, error instanceof Error ? error.message : error)
   }
 }
+
+/** 상황판 「메모 남기고 알림 해제」 — 상황판 API 가 쓰고 크론이 읽는다(크론은 쓰지 않는다). 사흘 지난 것은 버린다 */
+const DISMISS_KEEP_MS = 3 * 86400_000
+export async function readDismissals(now = Date.now()): Promise<MonitorDismissal[]> {
+  const raw = await readJson<MonitorDismissal[]>(p('dismiss'))
+  if (!Array.isArray(raw)) return []
+  return raw.filter((d) => d && typeof d.target === 'string' && typeof d.key === 'string' && Number.isFinite(d.since) && Number.isFinite(d.at) && now - d.at < DISMISS_KEEP_MS)
+    .map((d) => ({ target: d.target, key: d.key, since: d.since, at: d.at, memo: String(d.memo ?? '').slice(0, DISMISS_MEMO_MAX) }))
+}
+export const writeDismissals = (list: MonitorDismissal[]) => writeJson(p('dismiss'), list.slice(-200))
 
 export async function readLoginFails(): Promise<number[]> {
   const raw = await readJson<number[]>(p('login-fails'))
