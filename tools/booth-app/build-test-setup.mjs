@@ -24,7 +24,7 @@ const builtAt = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).rep
 // 2026-12-24 중고 부스 점검용으로 캐논 DSLR 도 잡는다 — bridge.cjs + 캐논 부품(EDSDK · koffi)을 이 파일 안에.
 // EDSDK 는 캐논 배포 파일이라 공개 폴더(public/)에 올리지 않는다 — 이 cmd 는 release/ 에서 손으로만 전한다.
 const entries = testAppFiles(appVersion)
-  .map(([name, buf]) => `  '${name}' = '${buf.toString('base64')}'`)
+  .map(([name, buf]) => `#@app|${name}|${buf.toString('base64')}`)
   .join('\n')
 const EDSDK = {
   'EDSDK.dll': 'f3ad2d1801f0956a47b790b6e1b2a41922ad39d4258d24ea52a34a32fb42b3e7',
@@ -37,10 +37,10 @@ const edsEntries = Object.entries(EDSDK).map(([name, want]) => {
   const buf = fs.readFileSync(path.join(edsDir, name))
   const got = crypto.createHash('sha256').update(buf).digest('hex')
   if (got !== want) throw new Error(`${name} sha256 다름 (${got})`)
-  return `  '${name}' = '${buf.toString('base64')}'`
+  return `#@edsdk|${name}|${buf.toString('base64')}`
 }).join('\n')
 const koffiEntries = ['package.json', 'index.js', 'build/koffi/win32_x64/koffi.node']
-  .map((rel) => `  '${rel.replace(/\//g, '\\')}' = '${fs.readFileSync(path.join(koffiDir, rel)).toString('base64')}'`)
+  .map((rel) => `#@koffi|${rel.replace(/\//g, '\\')}|${fs.readFileSync(path.join(koffiDir, rel)).toString('base64')}`)
   .join('\n')
 
 // USB 로 넣어 온 드라이버(신포니아) — 이름 · sha256 만 넣는다(파일은 이 설치 파일에 넣지 않는다 — 제조사 약관)
@@ -51,9 +51,6 @@ const localEntries = catalog.printers.filter((p) => p.local && p.file && /^[0-9a
 
 const body = fs
   .readFileSync(path.join(here, 'test-setup-template.ps1'), 'utf8')
-  .replace('__FILES__', () => entries)
-  .replace('__EDSDK_FILES__', () => edsEntries)
-  .replace('__KOFFI_FILES__', () => koffiEntries)
   .replaceAll('__KOFFI_VERSION__', KOFFI_VERSION)
   .replace('__LOCAL_DRIVERS__', () => localEntries)
   .replaceAll('__ELECTRON_VERSION__', ELECTRON_VERSION)
@@ -75,7 +72,7 @@ const head = [
   // 32비트 프로그램(파일 관리자 · 자동 실행)에서 cmd 를 열면 그냥 powershell 은 32비트(SysWOW64)로 떠서 64비트 PC 를 x86 으로 본다 → Sysnative 의 64비트 것을 쓴다
   'set "ACS_PS=%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"',
   'if exist "%SystemRoot%\\Sysnative\\WindowsPowerShell\\v1.0\\powershell.exe" set "ACS_PS=%SystemRoot%\\Sysnative\\WindowsPowerShell\\v1.0\\powershell.exe"',
-  `"%ACS_PS%" -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:ACS_SELF,[Text.Encoding]::UTF8); $i=$t.IndexOf('#'+'==PS=='); & ([ScriptBlock]::Create($t.Substring($i)))"`,
+  `"%ACS_PS%" -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:ACS_SELF,[Text.Encoding]::UTF8); $i=$t.IndexOf('#'+'==PS=='); $j=$t.IndexOf('#'+'==DATA=='); $s=[ScriptBlock]::Create($t.Substring($i,$j-$i)); Remove-Variable t; [GC]::Collect(); & $s"`,
   'echo.',
   'pause',
   'exit /b',
@@ -91,7 +88,14 @@ const ps = [
   "  Write-Host '  이 창을 사진으로 찍어 보내 주세요.'",
   '}',
   '',
+  // 데이터 — cmd 첫 줄은 #==PS== ~ 여기까지만 스크립트로 읽고, 설치 중에 Write-Payload 가 한 줄씩 읽어 파일로 쓴다(메모리 적게)
+  '#==DATA==',
+  entries,
+  edsEntries,
+  koffiEntries,
+  '',
 ]
+if (body.includes('#==DATA==') || body.includes('#==PS==')) throw new Error('스크립트 안에 구분 표시 글자가 그대로 있다')
 if (/[^\x00-\x7f]/.test(head.join('\n'))) throw new Error('cmd 앞부분에 ASCII 아닌 글자')
 const out = [...head, ...ps].join('\n').replace(/\r?\n/g, '\r\n')
 

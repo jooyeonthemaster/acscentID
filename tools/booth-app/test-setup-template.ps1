@@ -31,15 +31,31 @@ $Watermark = 'TEST'
 $PrinterRe = 'Sinfonia|Shinko|CHC-?S\d|S2145|\bCS-?2\b'
 # 다른 사진(염료 승화) 프린터 — diag.html PHOTO_RE 와 같은 뜻
 $PhotoRe = 'DNP|DS-?\d{2,3}|DS-?RX1|QW410|HiTi|P5\d\dL|P7\d\dL|P9\d\dL|Mitsubishi|CP-?D\d|CP-?M\d|CP-?K\d|CP-?W\d|Citizen|CX-?0\d|CY-?0\d|CZ-?0\d|CW-?0\d|Kodak|SELPHY'
-$Files = [ordered]@{
-__FILES__
-}
-# 캐논 DSLR 부품 — EDSDK 13.20.10(64비트) · koffi __KOFFI_VERSION__ (bridge.cjs 가 쓴다)
-$EdsdkFiles = [ordered]@{
-__EDSDK_FILES__
-}
-$KoffiFiles = [ordered]@{
-__KOFFI_FILES__
+# 앱 코드 · 캐논 부품(EDSDK 13.20.10 64비트 · koffi __KOFFI_VERSION__)은 이 cmd 맨 끝(DATA 표시 줄 아래)에 한 줄씩 들어 있다.
+# 2026-12-25 메모리가 작은 32비트 부스 PC 에서 5MB 짜리 스크립트를 한꺼번에 읽다가 「페이징 파일이 너무 작습니다」 →
+# 스크립트에는 넣지 않고, 쓸 때 한 줄씩 읽어 바로 파일로 쓴다.
+#   줄 모양: #@<묶음>|<이름>|<base64>   묶음 = app · edsdk · koffi
+function Write-Payload($group, $destDir) {
+  $n = 0
+  $sr = New-Object IO.StreamReader($env:ACS_SELF, [Text.Encoding]::UTF8)
+  try {
+    $inData = $false
+    $dataMark = '#' + '==DATA=='   # 이 글자를 그대로 쓰면 cmd 첫 줄이 여기를 데이터 시작으로 착각한다
+    $prefix = "#@$group|"
+    while ($null -ne ($line = $sr.ReadLine())) {
+      if (-not $inData) { if ($line -eq $dataMark) { $inData = $true }; continue }
+      if (-not $line.StartsWith($prefix)) { continue }
+      $rest = $line.Substring($prefix.Length)
+      $k = $rest.IndexOf('|')
+      $p = Join-Path $destDir $rest.Substring(0, $k)
+      New-Item -ItemType Directory -Force -Path (Split-Path $p) | Out-Null
+      [IO.File]::WriteAllBytes($p, [Convert]::FromBase64String($rest.Substring($k + 1)))
+      $line = $null; $rest = $null
+      $n++
+    }
+  } finally { $sr.Close() }
+  if (-not $n) { throw "설치 파일 안에 $group 묶음이 없습니다 — 설치 파일을 다시 받아 주세요" }
+  $n
 }
 # 넣어 온 드라이버 목록(driver-catalog.json 의 local) — 이름 · sha256
 $LocalDrivers = @(
@@ -77,6 +93,28 @@ if (-not [Environment]::Is64BitOperatingSystem -or $OsArch -eq 'x86') {
 } elseif ($OsArch -ne 'AMD64') { throw "이 PC 는 $OsArch 칩입니다($OsName). 인텔 · AMD PC 에서만 됩니다." }
 elseif (-not [Environment]::Is64BitProcess) { throw '32비트 PowerShell 로 열렸어요. 설치 파일을 파일 탐색기에서 더블클릭해 다시 실행해 주세요.' }
 if ([Environment]::OSVersion.Version.Major -lt 10) { throw '윈도우 10 또는 11 이 필요합니다.' }
+# 메모리 · 페이징 파일(가상 메모리) — 중고 부스 PC 는 페이징 파일을 꺼 둔 경우가 있다. 꺼져 있으면 앱(크롬)이 「시스템 리소스가 부족」으로 멈춘다
+try {
+  $cs = Get-CimInstance Win32_ComputerSystem
+  $ramGb = [math]::Round($cs.TotalPhysicalMemory / 1GB, 1)
+  $pf = @(Get-CimInstance Win32_PageFileUsage -ErrorAction SilentlyContinue)
+  $pfMb = ($pf | Measure-Object -Property AllocatedBaseSize -Sum).Sum
+  Write-Host "  메모리 ${ramGb}GB · 페이징 파일 $(if ($cs.AutomaticManagedPagefile) { '자동' } elseif ($pfMb) { "${pfMb}MB" } else { '꺼짐' })"
+  if (-not $cs.AutomaticManagedPagefile -and $pfMb -lt 2048) {
+    Write-Host ''
+    Write-Host '  ※ 페이징 파일(가상 메모리)이 꺼져 있거나 작아요 — 이대로면 설치 · 앱이 「시스템 리소스가 부족」으로 멈출 수 있어요.' -ForegroundColor Yellow
+    if ((Read-Host '  윈도우 자동 관리로 켤까요? 관리자 허용 창에서 「예」 → 끝나면 PC 를 다시 켜고 설치를 다시 실행 (Y/N)') -match '^[yYㅛ]') {
+      $cmd = '$c = Get-CimInstance Win32_ComputerSystem; Set-CimInstance -InputObject $c -Property @{ AutomaticManagedPagefile = $true }'
+      $pr = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList '-NoProfile', '-Command', $cmd -Verb RunAs -Wait -PassThru
+      if ($pr.ExitCode -eq 0) {
+        Write-Host '  켰어요. PC 를 다시 켠 뒤 이 설치 파일을 다시 실행해 주세요.' -ForegroundColor Green
+        if ((Read-Host '  지금 다시 켤까요? (Y/N)') -match '^[yYㅛ]') { Restart-Computer -Force }
+        return
+      }
+      Write-Host '  켜지 못했어요 — 설정 › 시스템 › 정보 › 고급 시스템 설정 › 성능 「설정」 › 고급 › 가상 메모리 「변경」 › 「모든 드라이브에 대한 페이징 파일 크기 자동 관리」 체크 → 다시 켜기' -ForegroundColor Yellow
+    }
+  }
+} catch {}
 
 $logDir = 'C:\ACSCENT-Setup'
 $logFile = Join-Path $logDir "photobooth-test-$(Get-Date -Format 'yyyyMMdd-HHmmss').txt"
@@ -115,7 +153,7 @@ try {
     if (-not (Test-Path $zip) -or (Get-FileHash -Algorithm SHA256 $zip).Hash -ne $ElectronSha) {
       $url = "https://github.com/electron/electron/releases/download/v$ElectronVersion/electron-v$ElectronVersion-win32-$Arch.zip"
       for ($i = 1; $i -le 3; $i++) {
-        try { Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip; break }
+        try { (New-Object Net.WebClient).DownloadFile($url, $zip); break }
         catch { if ($i -eq 3) { throw "받기 실패 — $url ($($_.Exception.Message))" }; Say "다시 받는 중… ($i/3)"; Start-Sleep -Seconds 3 }
       }
     }
@@ -141,13 +179,8 @@ try {
     $Result['캐논 DSLR'] = '안 됨 — 32비트 윈도우(64비트 윈도우를 깔면 돼요)'
   } else {
   New-Item -ItemType Directory -Force -Path $EdsDir | Out-Null
-  foreach ($name in $EdsdkFiles.Keys) { [IO.File]::WriteAllBytes((Join-Path $EdsDir $name), [Convert]::FromBase64String($EdsdkFiles[$name])) }
-  $KoffiDir = "$Dst\resources\app.asar.unpacked\node_modules\koffi"
-  foreach ($rel in $KoffiFiles.Keys) {
-    $p = Join-Path $KoffiDir $rel
-    New-Item -ItemType Directory -Force -Path (Split-Path $p) | Out-Null
-    [IO.File]::WriteAllBytes($p, [Convert]::FromBase64String($KoffiFiles[$rel]))
-  }
+  [void](Write-Payload 'edsdk' $EdsDir)
+  [void](Write-Payload 'koffi' "$Dst\resources\app.asar.unpacked\node_modules\koffi")
   Say 'EDSDK 13.20.10 · koffi __KOFFI_VERSION__'
   }
 
@@ -156,11 +189,8 @@ try {
   $AppDir = "$Dst\resources\app"
   Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $AppDir
   New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
-  foreach ($name in $Files.Keys) {
-    $bytes = [Convert]::FromBase64String($Files[$name])
-    [IO.File]::WriteAllBytes((Join-Path $AppDir $name), $bytes)
-  }
-  Say "$($Files.Count)개 파일 (__APP_VERSION__)"
+  $appCount = Write-Payload 'app' $AppDir
+  Say "$appCount개 파일 (__APP_VERSION__)"
 
   # ── 3-1) USB 에 같이 넣어 온 드라이버(신포니아 등 — 제조사 약관상 인터넷에서 앱이 직접 받지 않는 것) → 앱 폴더 drivers\
   #        이 설치 파일과 같은 폴더(아래 3단계까지)에서 driver-catalog.json 의 이름 + sha256 이 맞는 것만. 기기 점검 화면이 여기서 찾아 깐다
