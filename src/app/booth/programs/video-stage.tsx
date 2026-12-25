@@ -11,8 +11,9 @@
 //   (크림색 비단 = 그림, 손가락 · 소매 = 영상 그대로) 초상에 비단의 빛 · 그림자를 곱한다 — 스티커처럼 떠 보이지 않게(2026-11-18 사용자 지시).
 // 프로그램별 영상 계획은 VIDEO_PLANS, 화면 덧칠은 video-stage.css. 그림 · 영상은 public/assets/booth-programs/<프로그램>-video.
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import type { ProgramId } from '@/lib/booth/programs/catalog'
+import { keptUrl } from './kept-files'
 import { useStageBgm } from './stage-bgm'
 import './video-stage.css'
 
@@ -355,10 +356,15 @@ function after(plan: VideoPlan, cur: Clip, target: string, pick: number, talk = 
 }
 
 /** 배경음악 주소 — '/' 로 시작하면 그대로, 아니면 base 안 */
-const bgmSrc = (plan: VideoPlan) => (plan.bgm!.startsWith('/') ? plan.bgm! : `${plan.base}/${plan.bgm}`)
+export const bgmSrc = (plan: VideoPlan) => (plan.bgm!.startsWith('/') ? plan.bgm! : `${plan.base}/${plan.bgm}`)
 
 /** 그림 · 영상 이름(확장자 없이)이 있는 폴더 */
 const baseOf = (plan: VideoPlan, name: string) => plan.shared?.[name] ?? plan.base
+const picUrl = (plan: VideoPlan, name: string) => `${baseOf(plan, name)}/${name}.webp`
+const clipUrl = (plan: VideoPlan, name: string) => `${baseOf(plan, name)}/${name}.mp4`
+/** 이 계획이 쓰는 장소 그림 / 영상 주소 */
+export const planPics = (plan: VideoPlan) => [...new Set(Object.values(plan.pics))].map((p) => picUrl(plan, p))
+export const planClips = (plan: VideoPlan) => [...Object.values(plan.moves).map((m) => m.src), ...(plan.talks ?? []).map((s) => `talk-${s}`), ...Object.keys(plan.pics).flatMap((s) => [`hi-${s}`, ...Array.from({ length: plan.idles }, (_, i) => `idle-${s}-${i + 1}`)])].map((v) => clipUrl(plan, v))
 
 /** 한 번에 미리 받는 영상 수 */
 const PRELOAD_LANES = 2
@@ -369,18 +375,21 @@ export function preloadVideoPlan(plan: VideoPlan): Promise<void> {
   const before = loadedPlans.get(plan)
   if (before) return before
   let missed = false
-  for (const p of Object.values(plan.pics)) { const i = new Image(); i.src = `${baseOf(plan, p)}/${p}.webp` }
-  const names = [...Object.values(plan.moves).map((m) => m.src), ...(plan.talks ?? []).map((s) => `talk-${s}`), ...Object.keys(plan.pics).flatMap((s) => [`hi-${s}`, ...Array.from({ length: plan.idles }, (_, i) => `idle-${s}-${i + 1}`)])]
+  for (const p of planPics(plan)) { const i = new Image(); i.src = p }
+  const clips = planClips(plan)
   // 한 번에 PRELOAD_LANES 개씩만 — 다 같이 받으면 바로 틀 다음 조각이 브라우저 연결 한도(주소마다 6개)에 밀려 멈췄다(2026-12-14 TONE! 조각 31개에서 실측).
   // 몸통까지 다 받고 나서 다음 것으로(머리만 받고 넘어가면 결국 다 같이 받는다)
-  const lane = async () => { for (let v = names.shift(); v; v = names.shift()) await fetch(`${baseOf(plan, v)}/${v}.mp4`, { priority: 'low' }).then((r) => { if (!r.ok) missed = true; return r.blob() }).catch(() => { missed = true }) }
+  const lane = async () => { for (let v = clips.shift(); v; v = clips.shift()) await fetch(v, { priority: 'low' }).then((r) => { if (!r.ok) missed = true; return r.blob() }).catch(() => { missed = true }) }
   if (plan.bgm) void fetch(bgmSrc(plan)).catch(() => undefined)
   const all = Promise.all(Array.from({ length: PRELOAD_LANES }, lane)).then(() => { if (missed) loadedPlans.delete(plan) })
   loadedPlans.set(plan, all)
   return all
 }
 
-export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake = 0 }: {
+/** nonstop — 영상이 이만큼 안 나오면 더 기다리지 않는다 */
+const PATIENCE_MS = 2000
+
+export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake = 0, nonstop = false }: {
   plan: VideoPlan; scene: string; /** 결과 장면에 그릴 손님 초상 */ overlay: StageArt | null
   /** 도착 — 가야 할 장면의 첫 조각(인사)이 화면에 그려진 때. 이동 영상(족자를 걸어 펼치기 등)이 다 끝난 뒤다 */
   onArrive?: (scene: string) => void
@@ -388,14 +397,17 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
   mute?: boolean
   /** 대기화면에서 깨어난 횟수 — 바뀌면 지금 장면 대사를 한 번 더(첫 화면 「어서 오세요」) */
   wake?: number
+  /** 영상이 안 나와도 손님을 세우지 않는다(고르기 부스, 2026-12-25) — 이동은 건너뛰고, 장소 그림(없으면 마지막 화면) 위에 바로 도착을 알린다. 끄면 예전 그대로 */
+  nonstop?: boolean
 }) {
-  /** prev: 지금 조각이 그려질 때까지 마지막 프레임을 붙드는 앞 조각 · cur: 트는 조각 · pick: 다음 대기 · on: cur 가 그려졌다 · talk: 다음에 대사를 한 번 더 */
-  const [st, setSt] = useState<{ prev: Clip | null; cur: Clip; pick: number; on: boolean; talk: boolean }>(() => ({ prev: null, cur: hi(scene, 0), pick: 0, on: false, talk: false }))
+  /** prev: 지금 조각이 그려질 때까지 마지막 프레임을 붙드는 앞 조각 · cur: 트는 조각 · pick: 다음 대기 · on: cur 가 그려졌다 · talk: 다음에 대사를 한 번 더 · stuck: cur 가 안 나온다(nonstop) */
+  const [st, setSt] = useState<{ prev: Clip | null; cur: Clip; pick: number; on: boolean; talk: boolean; stuck?: boolean }>(() => ({ prev: null, cur: hi(scene, 0), pick: 0, on: false, talk: false }))
   const { prev, cur } = st
   // 배경음악 — 길잡이가 말하는 조각 동안 작게, 대기화면이 덮으면 끔
   useStageBgm(plan.bgm && !mute ? bgmSrc(plan) : null, Boolean(cur.sound))
   const next = after(plan, cur, scene, st.pick, st.talk)
-  const ended = (id: number, n: Clip) => setSt((x) => (x.cur.id === id ? { prev: x.cur, cur: n, pick: Math.floor(Math.random() * plan.idles), on: false, talk: x.talk && !n.sound } : x))
+  // nonstop: 그려진 적 없는 조각을 prev 로 두면 마지막으로 보이던 그림까지 사라져 까매진다
+  const ended = (id: number, n: Clip) => setSt((x) => (x.cur.id === id ? { prev: nonstop && !x.on ? x.prev : x.cur, cur: n, pick: Math.floor(Math.random() * plan.idles), on: false, talk: x.talk && !n.sound } : x))
   // 깨어남 — 다음 조각을 대사로(이미 말하는 중이면 그대로)
   const [lastWake, setLastWake] = useState(wake)
   if (wake !== lastWake) { setLastWake(wake); if (!cur.sound) setSt((x) => ({ ...x, talk: true })) }
@@ -410,6 +422,27 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
     return () => window.clearTimeout(t)
   }, [cur, scene, plan])
 
+  // nonstop — 영상이 안 나오면(못 받음 · 인터넷이 대답하지 않음) 이동은 건너뛰고, 와야 할 장면이면 바로 도착을 알린다
+  const stuck = (id: number) => setSt((x) => (x.cur.id === id && !x.on ? { ...x, stuck: true } : x))
+  useEffect(() => {
+    if (!nonstop || st.on) return
+    const t = window.setTimeout(() => stuck(cur.id), PATIENCE_MS)
+    return () => window.clearTimeout(t)
+  }, [nonstop, cur, st.on])
+  const plate = plan.pics[cur.move ? cur.from ?? cur.at : cur.at]
+  const plateUrl = useMemo(() => keptUrl(picUrl(plan, plate)), [plan, plate])
+  /** 다 받은 장소 그림(nonstop) — 새 그림이 올 때까지 앞 그림을 붙든다 */
+  const [plateOn, setPlateOn] = useState<string | null>(null)
+  const missing = Boolean(st.stuck) && !st.on
+  const here = !cur.move && cur.at === scene
+  useEffect(() => {
+    if (!missing) return
+    if (here) onArrive?.(cur.at)
+    else endRef.current(cur.id, after(plan, cur, scene, 0))
+  }, [missing, here, cur, scene, plan, onArrive])
+  // 새 장소 그림이 있으면 앞 장면의 마지막 화면은 치운다
+  if (missing && here && prev && plateOn === plateUrl) setSt((x) => ({ ...x, prev: null }))
+
   // 마지막으로 그린 초상 — 처음으로 가면 overlay 는 바로 비지만, 화원이 족자를 걷을 때까지는 남겨 두고 서서히 지운다
   const [last, setLast] = useState(overlay)
   if (overlay && overlay !== last) setLast(overlay)
@@ -423,13 +456,13 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
 
   const key = (c: Clip) => `${c.src}#${c.id}`
   const pct = (v: number, of: number) => `${(v / of) * 100}%`
-  const plate = plan.pics[cur.move ? cur.from ?? cur.at : cur.at]
   return (
-    <div className="vs" aria-hidden="true" ref={rootRef}>
-      <img className="vs-v vs-plate" src={`${baseOf(plan, plate)}/${plate}.webp`} alt="" draggable={false} />
+    <div className="vs" aria-hidden="true" ref={rootRef} data-nonstop={nonstop || undefined}>
+      {(!nonstop || plateOn) && <img className="vs-v vs-plate" src={nonstop ? plateOn! : plateUrl} alt="" draggable={false} />}
+      {nonstop && plateOn !== plateUrl && <img key={plateUrl} hidden src={plateUrl} alt="" onLoad={() => setPlateOn(plateUrl)} />}
       {prev && <Film key={key(prev)} base={baseOf(plan, prev.src)} src={prev.src} play move={prev.move} sound={false} />}
       <Film key={key(cur)} base={baseOf(plan, cur.src)} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene} sound={Boolean(cur.sound) && !mute} gain={plan.voice ?? 1}
-        onShown={() => shown(cur.id)} onEnd={() => ended(cur.id, next)} />
+        onShown={() => shown(cur.id)} onEnd={() => ended(cur.id, next)} onFail={nonstop ? () => (st.on ? ended(cur.id, next) : stuck(cur.id)) : undefined} />
       <Film key={key(next)} base={baseOf(plan, next.src)} src={next.src} play={false} sound={false} />
       {frame && art && (staying || leaving) && (
         <SilkArt key={art.art} frame={frame} art={art} video={topVideo} leaving={leaving}
@@ -448,20 +481,24 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
  * 영상 한 겹 — 미리 받아 첫 프레임에 멈춰 있다가 play 가 되면 한 번 튼다. 첫 프레임이 실제로 그려진 뒤에야 보인다(그 전엔 아래 겹이 보인다).
  * finish: 남은 몫이 길면 조금 빨리 · move: 걷는 앞뒤는 walk, 길은 FAST_RATE
  */
-function Film({ base, src, play, finish = false, move, sound = false, gain = 1, onShown, onEnd }: {
+function Film({ base, src, play, finish = false, move, sound = false, gain = 1, onShown, onEnd, onFail }: {
   base: string; src: string; play: boolean; finish?: boolean; move?: Move
   /** 소리 내기(대사 조각) — 브라우저가 소리 있는 자동재생을 막으면 소리 없이 튼다(화면이 멈추지 않게) */
   sound?: boolean
   /** 대사 소리 크기(VideoPlan.voice) */
   gain?: number
   onShown?: () => void; onEnd?: () => void
+  /** 영상을 못 틀었다 — 없으면 onEnd(예전 그대로) */
+  onFail?: () => void
 }) {
   const ref = useRef<HTMLVideoElement>(null)
+  // 기기에 둔 파일이면 그것으로(고르기 부스, kept-files.ts) — 트는 도중 파일이 들어와도 주소를 바꾸지 않는다(처음부터 다시 돈다)
+  const url = useMemo(() => keptUrl(`${base}/${src}.mp4`), [base, src])
   const [seen, setSeen] = useState(false)
   /** 브라우저가 소리 있는 자동재생을 막아 소리 없이 틀었다 — 다시 켜지 않는다 */
   const blocked = useRef(false)
-  const cb = useRef({ onShown, onEnd })
-  useEffect(() => { cb.current = { onShown, onEnd } })
+  const cb = useRef({ onShown, onEnd, onFail })
+  useEffect(() => { cb.current = { onShown, onEnd, onFail } })
   // 소리 — 대사가 「빡」 들어오지 않게 앞 VOICE_IN_S 동안 올리고 끝 VOICE_OUT_S 동안 내린다(2026-12-09 사용자 지시).
   //   트는 동안 켜고 끌 수 있고(대기화면이 덮으면 끈다), 대사 도중 떠나면(finish) 0.25초에 걸쳐 줄여 빨라진 목소리가 나지 않게 한다
   useEffect(() => {
@@ -488,6 +525,8 @@ function Film({ base, src, play, finish = false, move, sound = false, gain = 1, 
     const v = ref.current
     // 다 튼 앞 조각은 다시 틀지 않는다(끝난 영상에 play() 를 부르면 처음부터 다시 돈다)
     if (!v || !play || v.ended) return
+    // 차례를 기다리는 동안 이미 실패했다
+    if (v.error && cb.current.onFail) { cb.current.onFail(); return }
     let off = false, timer = 0
     const painted = () => { if (off) return; setSeen(true); timer = window.setTimeout(() => cb.current.onShown?.(), FADE_MS + 40) }
     if (typeof v.requestVideoFrameCallback === 'function') v.requestVideoFrameCallback(painted)
@@ -498,11 +537,15 @@ function Film({ base, src, play, finish = false, move, sound = false, gain = 1, 
   }, [play, move])
 
   // 넘김을 미리 — 남은 몫(빠르기로 나눈 실제 초)이 LEAD_S 아래로 내려가면 한 번만 끝났다고 알린다(앞 조각은 마저 돌며 다음 조각이 그려질 때까지 화면을 잇는다)
+  //   틀다가 도중에 멈추면(다 받기 전에 인터넷이 끊김 — 오류도 안 난다) onFail 로 알린다. onFail 이 없으면(고르기 부스가 아니면) 예전 그대로
   useEffect(() => {
     const v = ref.current
     if (!v || !play) return
-    let raf = 0, told = false
+    let raf = 0, told = false, at = -1, since = 0
     const tick = () => {
+      const now = performance.now()
+      if (v.currentTime !== at) { at = v.currentTime; since = now }
+      else if (now - since > PATIENCE_MS) { since = now; cb.current.onFail?.() }
       if (!told && Number.isFinite(v.duration) && v.duration > 0 && !v.paused && (v.duration - v.currentTime) / (v.playbackRate || 1) <= LEAD_S) { told = true; cb.current.onEnd?.() }
       if (!told) raf = requestAnimationFrame(tick)
     }
@@ -538,9 +581,9 @@ function Film({ base, src, play, finish = false, move, sound = false, gain = 1, 
     return () => cancelAnimationFrame(raf)
   }, [move, play])
 
-  return <video ref={ref} className="vs-v vs-film" data-on={seen || undefined} src={`${base}/${src}.mp4`} muted={!sound} playsInline preload="auto" disablePictureInPicture
+  return <video ref={ref} className="vs-v vs-film" data-on={seen || undefined} src={url} muted={!sound} playsInline preload="auto" disablePictureInPicture
     onLoadedData={(e) => { const v = e.currentTarget; if (!play && v.currentTime === 0) v.currentTime = SKIP_S }}
-    onEnded={() => cb.current.onEnd?.()} onError={() => cb.current.onEnd?.()} />
+    onEnded={() => cb.current.onEnd?.()} onError={() => (cb.current.onFail ?? cb.current.onEnd)?.()} />
 }
 
 const BRUSH = "'nh-brush', 'nh-myeongjo', 'Noto Serif KR', 'AppleMyungjo', serif"

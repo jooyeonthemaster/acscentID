@@ -8,6 +8,7 @@
 //   끄기: 주소에 &bgm=0(음악만) · &sound=0(소리 모두)
 
 import { useEffect } from 'react'
+import { keptUrl } from './kept-files'
 
 const BASE = 0.3
 const DUCK = 0.1
@@ -56,7 +57,7 @@ function load(src: string) {
   if (!c) return Promise.resolve(null)
   let p = buffers.get(src)
   if (!p) {
-    p = fetch(src).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).catch(() => null)
+    p = fetch(keptUrl(src)).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).catch(() => { buffers.delete(src); return null }) // 못 받았으면 다음 손님 때 다시
     buffers.set(src, p)
   }
   return p

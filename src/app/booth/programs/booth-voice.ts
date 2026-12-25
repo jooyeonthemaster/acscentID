@@ -18,6 +18,9 @@ export const BOOTH_VOICE: Record<string, { dir: string; lines: Record<string, st
   'idol-makeup': { dir: '/assets/booth-programs/idol-video', lines: IDOL_LINES },
 }
 
+/** 이 프로그램의 녹음 파일 주소들 */
+export const voiceFiles = (programId: string) => { const v = BOOTH_VOICE[programId]; return v ? Object.keys(v.lines).map((k) => `${v.dir}/voice/${k}.m4a`) : [] }
+
 const norm = (t: string) => t.replace(/\s+/g, ' ').trim()
 /** 자막이 이만큼 그대로 있어야 말한다(셋둘하나처럼 잠깐 스치는 글 · 도착 순간 바뀌는 글에 말이 끊기지 않게) */
 const STEADY_MS = 250

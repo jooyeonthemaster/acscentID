@@ -28,7 +28,9 @@ export interface BridgeHealth {
 export async function probeDslrBridge(timeoutMs = 900): Promise<BridgeHealth> {
   if (fakeGuestOn()) return { reachable: true, connected: true, model: '가상 손님 시험' }
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  // 화면이 움직인 시간만 센다 — 인식 엔진을 켜느라 화면이 4~5초 굳으면 그사이 시계만 다 가서, 멀쩡한 카메라를 「없음」으로 봤다(2026-12-25 시험에서 두 번)
+  let left = Math.ceil(timeoutMs / 100)
+  const timer = setInterval(() => { if (--left <= 0) controller.abort() }, 100)
   try {
     const res = await fetch(`${DSLR_BRIDGE_URL}/health`, {
       signal: controller.signal,
@@ -41,7 +43,7 @@ export async function probeDslrBridge(timeoutMs = 900): Promise<BridgeHealth> {
   } catch {
     return { reachable: false, connected: false }
   } finally {
-    clearTimeout(timer)
+    clearInterval(timer)
   }
 }
 

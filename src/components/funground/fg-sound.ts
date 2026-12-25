@@ -9,6 +9,7 @@
 // 소리 크기는 기기 설정(device-audio — 시작 화면 앱 안에서만 건다)이 모든 소리에 곱한다. 끄기: 주소 &sound=0(셋 다) · &bgm=0(음악만).
 
 import { useEffect, useRef, useState } from 'react'
+import { keptUrl } from '@/app/booth/programs/kept-files'
 import { duckStageBgm, setStageBgmLevel } from '@/app/booth/programs/stage-bgm'
 import { readFgSettings, useFgSettings } from '@/lib/funground/device-settings'
 
@@ -86,7 +87,7 @@ export function stopFgVoice() {
 const stopVoice = stopFgVoice
 
 /** 녹음 파일 주소 — program 이 '/' 로 시작하면 그 폴더 아래 voice/(부스 TONE! · SKIN! · IDOL! 영상판, booth-voice.ts), 아니면 별내 funground-video/<프로그램> */
-const voiceSrc = (program: string, key: string) => `${program.startsWith('/') ? program : `/assets/funground-video/${program}`}/voice/${key}.m4a`
+const voiceSrc = (program: string, key: string) => keptUrl(`${program.startsWith('/') ? program : `/assets/funground-video/${program}`}/voice/${key}.m4a`)
 
 /** 녹음 하나를 지금 — 말하던 것은 끊는다 */
 function playVoice(program: string, key: string) {

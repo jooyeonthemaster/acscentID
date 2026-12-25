@@ -20,6 +20,7 @@ import { BoothWatermark } from '@/components/photobooth/BoothWatermark'
 import { FONT_VARS } from './fonts'
 import { logProgramShot, markProgramShot } from './save'
 import type { FlowCtx } from './flow'
+import { keepFirst } from './kept-files'
 import { PhotoFlow } from './PhotoFlow'
 import { FgVideo, useFgVideoOn } from '@/components/funground/FgVideo'
 import { FG_COMMON_SAY, fgSfx, preloadFgVoice, resetFgCustomer, setFgVoiceProgram, useFgActive, useFgBgmLevel, useFgTapSound } from '@/components/funground/fg-sound'
@@ -150,7 +151,13 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
   const sticker = (program.kind === 'tone' && program.id === 'tone') || program.kind === 'skin' || idolVideo
   const [flowView, setFlowView] = useState<{ step: string; overlay: StageArt | null }>({ step: '', overlay: null })
   const report = useCallback((step: string, overlay: StageArt | null) => setFlowView((v) => (v.step === step && v.overlay?.art === overlay?.art && v.overlay?.title === overlay?.title && v.overlay?.decoKey === overlay?.decoKey ? v : { step, overlay })), [])
-  useEffect(() => { if (plan) preloadVideoPlan(plan) }, [plan])
+  /** 셋 중 고르기 부스 — 장면 파일은 고르는 화면이 기기에 두고 있다(kept-files.ts). 이 프로그램 것부터 받게만 한다 */
+  const picked = Boolean(leave)
+  useEffect(() => {
+    if (!plan) return
+    if (picked && !demo) keepFirst(plan.base)
+    else preloadVideoPlan(plan)
+  }, [plan, picked, demo])
   /** 영상이 도착한 장면 — 결과 패널은 족자를 다 걸어 펼친 뒤(결과 장면 도착)에 나타난다(video-stage.css data-arrived) */
   const [arrived, setArrived] = useState<string | null>(null)
   const screenSettings = useScreenBackgrounds('booth')
@@ -321,7 +328,7 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
     <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-quiet={program.quiet ? '' : undefined} data-site={fge ? 'funground' : undefined} data-fgv={fgVideo ? '' : undefined} data-video={(plan && !later && !cheese && !tone && !skin && !idolVideo) || robotOn ? '' : undefined} data-robot={robotOn ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-tone={tone ? '' : undefined} data-skin={skin ? '' : undefined} data-idol={idolVideo ? '' : undefined} data-sticker={sticker ? '' : undefined} data-scene={(cheese || tone || skin || idolVideo) && scene ? scene : undefined} data-arrived={(plan && scene && arrived === scene) || robotOn ? '' : undefined}>
       <div className="pg-stage" style={{ '--pg-scale': scale } as CSSProperties}>
         {robotOn && <RobotStage kind={ROBOT_KIND[program.id]!} step={screen === 'flow' ? flowView.step || 'start' : 'start'} mute={standby || admin} wakes={wakes} cue={cue} seen={passer.seen} />}
-        {plan && scene && <VideoStage plan={plan} scene={scene} overlay={flowView.overlay} onArrive={setArrived} mute={standby || ((cheeseFg || sticker) && !fgActive)} wake={wakes} />}
+        {plan && scene && <VideoStage plan={plan} scene={scene} overlay={flowView.overlay} onArrive={setArrived} mute={standby || ((cheeseFg || sticker) && !fgActive)} wake={wakes} nonstop={picked} />}
         {fgVideo && <FgVideo mode="stage" program="dream" step={screen === 'flow' ? fgStep : 'start'} match=".pg-body :is(.pgf-split, .pg-split) > :first-child" />}
         {/* ANSAN(띠지 kind)은 축제 공식 웹사이트 디자인(AsvParts · asv.css) */}
         {program.kind === 'strip' && !later

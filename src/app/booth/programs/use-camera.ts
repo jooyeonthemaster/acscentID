@@ -5,6 +5,7 @@
 // 화면을 떠나면 카메라·마이크·라이브뷰 반복을 모두 끈다.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { captureDslrStill, fetchDslrFrame, probeDslrBridge } from '@/lib/photobooth/dslr-bridge'
+import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { cameraVideoConstraint } from '@/lib/booth/device-prefs'
 
 export type CameraState = 'starting' | 'ready' | 'error'
@@ -108,6 +109,11 @@ export function useCamera({ enabled, audio = false, allowDslr = true }: { enable
       } catch (cause) {
         if (!alive) return
         setError(errorText(cause, audio)); setState('error')
+        // 부스 앱 — 캐논이 다시 보이면 손님이 누르지 않아도 저절로 돌아온다(브리지가 5초마다 다시 붙인다). 직원 없는 부스에서 한 번 놓치면 그 손님은 자동 촬영이 끝까지 안 됐다.
+        //   휴대폰 사진 창이 열려 있는 동안은 두었다가 닫힌 뒤에(다시 켜면 창이 새로 서면서 손님이 보낸 사진이 지워진다)
+        if (allowDslr && !audio && getBoothShell()) watch = window.setInterval(async () => {
+          if ((await probeDslrBridge()).connected && alive && !document.querySelector('.pg-sheet-qr')) setAttempt((n) => n + 1)
+        }, 3000)
       }
     })()
     return () => {

@@ -21,12 +21,27 @@ import { BoothAdminDialog } from '../BoothAdminDialog'
 import { FONT_VARS, loadCanvasFonts } from './fonts'
 import { loadSheetFonts } from './sheet-kit'
 import { ProgramApp, useStageScale } from './ProgramApp'
-import { preloadVideoPlan, VIDEO_PLANS } from './video-stage'
+import { voiceFiles } from './booth-voice'
+import { keepFiles, keptUrl, openKept } from './kept-files'
+import { bgmSrc, planClips, planPics, preloadVideoPlan, VIDEO_PLANS } from './video-stage'
 import './pick.css'
 
 /** 고르는 화면에서 프린터를 다시 보는 간격 */
 const PRINTER_MS = 90_000
+/** 장면 파일을 다 못 받았으면 이만큼 뒤에 이어서 */
+const KEEP_AGAIN_MS = 60_000
 let preloaded = false
+
+const PLANS = PICK_PROGRAMS.flatMap((id) => (VIDEO_PLANS[id] ? [{ id, plan: VIDEO_PLANS[id] }] : []))
+/** 세 프로그램의 장면 파일(kept-files.ts) — 장소 그림(영상이 아직 없을 때 보일 것) · 프로그램마다 영상 · 음악 · 목소리 */
+const STAGE_PICS = PLANS.flatMap(({ plan }) => planPics(plan))
+const STAGE_FILES = [...STAGE_PICS, ...PLANS.flatMap(({ id, plan }) => [...planClips(plan), ...(plan.bgm ? [bgmSrc(plan)] : []), ...voiceFiles(id)])]
+/** 모두 기기에 — 인터넷이 끊겨도 영상 · 그림 · 소리가 그대로 나오게. 다 될 때까지 이어서 */
+async function keepStage(): Promise<void> {
+  if (!(await keepFiles(STAGE_FILES))) window.setTimeout(() => void keepStage(), KEEP_AGAIN_MS)
+}
+/** 화면 글꼴을 글자 묶음까지 모두(0.6MB) — 쓸 때 받으면, 끊긴 뒤 처음 나오는 글자(「문제가 생겼어요」의 「겼」)만 다른 글꼴로 보인다 */
+const loadScreenFonts = () => Promise.all([...document.fonts].filter((f) => /Bagel|FG Pretendard/.test(f.family)).map((f) => f.load().catch(() => undefined)))
 
 export function PickApp({ demo }: { demo: boolean }) {
   const [picked, setPicked] = useState<ProgramId | null>(null)
@@ -72,11 +87,16 @@ function PickScreen({ demo, onPick }: { demo: boolean; onPick: (id: ProgramId) =
     setGarmentDownloadFast(true)
     preloadGarmentModel()
     void (async () => {
-      for (const id of PICK_PROGRAMS) { const plan = VIDEO_PLANS[id]; if (plan) await preloadVideoPlan(plan) }
+      if (demo) for (const { plan } of PLANS) await preloadVideoPlan(plan)
+      else { await openKept(STAGE_FILES); await keepFiles(STAGE_PICS) }
       // 인터넷이 끊겨도 TONE! · SKIN! 은 인화까지 간다 — 사람 오리기 모델과 인화물 글꼴도 받아 둔다(2026-12-25 연결을 끊고 시험)
-      await Promise.all([warmupWebcamCutout(), loadCanvasFonts(), loadSheetFonts()])
+      const rest = Promise.all([warmupWebcamCutout(), loadCanvasFonts(), loadSheetFonts(), loadScreenFonts()]).catch(() => undefined)
+      if (demo) return
+      // 영상은 맨 나중 — 아직 없어도 손님은 끝까지 간다(VideoStage nonstop). 느린 인터넷에서는 사진 · 인화에 쓰는 것이 먼저다(대답 없는 인터넷에 묶이지는 않게 2분까지만)
+      await Promise.race([rest, new Promise((r) => window.setTimeout(r, 120_000))])
+      await keepStage()
     })()
-  }, [])
+  }, [demo])
   // TONE! 색 재는 엔진도 여기서 켜 둔다 — 첫 TONE! 손님이 찍은 뒤에야 받던 것이라, 그 전에 인터넷이 끊기면 「얼굴을 찾지 못했어요」로 끝났다
   useEffect(() => {
     const warm = () => { preloadGarmentModel(); warmGarmentEngine() }
@@ -105,7 +125,7 @@ function PickScreen({ demo, onPick }: { demo: boolean; onPick: (id: ProgramId) =
             const p = findProgram(id)!
             return (
               <button key={id} type="button" className="pk-card" data-program={id} onClick={() => onPick(id)}>
-                <span className="pk-pic"><img src={PICTURE[id]} alt="" draggable={false} /></span>
+                <span className="pk-pic"><img src={keptUrl(PICTURE[id] ?? '')} alt="" draggable={false} /></span>
                 <b className="pk-mark">{p.wordmark}</b>
                 <strong>{p.name}</strong>
                 <span className="pk-line">{LINE[id] ?? p.headline}</span>
