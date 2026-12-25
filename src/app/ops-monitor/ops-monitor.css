@@ -312,3 +312,24 @@
 .om-res-view img { max-width: 92vw; max-height: calc(100vh - 120px); object-fit: contain; border-radius: 10px; background: #05070a; }
 .om-res-view figcaption { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; width: 100%; font-size: 15px; }
 .om-res-view figcaption small { color: var(--om-soft); }
+
+/* AI 비용(비용 비밀번호로 연 브라우저만) */
+.om-group h2 { display: flex; align-items: center; gap: 10px; }
+.om-group-cost { margin-left: auto; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--om-line); background: var(--om-panel-2); color: var(--om-ink); font: inherit; font-size: 13px; font-weight: 800; letter-spacing: 0; cursor: pointer; }
+.om-group-cost small { color: var(--om-soft); font-weight: 600; margin-left: 4px; }
+.om-cost-lock input { min-height: 48px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--om-line); background: var(--om-bg); color: var(--om-ink); font: inherit; font-size: 18px; }
+.om-cost-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.om-cost-key { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 12px; background: var(--om-panel); border: 1px solid var(--om-line); }
+.om-cost-key b { font-size: 14px; color: var(--om-soft); }
+.om-cost-key strong { font-size: 26px; font-weight: 900; }
+.om-cost-key strong small, .om-cost-table small { color: var(--om-soft); font-weight: 600; font-size: 12.5px; margin-left: 6px; }
+.om-cost-key span { font-size: 13px; color: var(--om-soft); }
+.om-cost-table { width: 100%; border-collapse: collapse; font-size: 16px; }
+.om-cost-table th, .om-cost-table td { padding: 9px 12px; border-bottom: 1px solid var(--om-line); text-align: right; white-space: nowrap; }
+.om-cost-table th:first-child, .om-cost-table td:first-child { text-align: left; }
+.om-cost-table thead th { position: sticky; top: 0; background: var(--om-bg); color: var(--om-soft); font-size: 14px; }
+.om-cost-table td small { display: block; margin-left: 0; }
+.om-cost-table td:first-child small { display: inline; margin-left: 4px; }
+.om-cost-month td { background: var(--om-panel); font-weight: 800; }
+.om-cost-zero { color: var(--om-line); }
+.om-cost-note { margin-top: 12px; font-size: 13px; }

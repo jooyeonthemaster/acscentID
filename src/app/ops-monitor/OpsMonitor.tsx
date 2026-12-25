@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { ago, DEFAULT_ALERTS, type AlertSettings } from '@/lib/device-remote/shared'
 import {
   DAY_NAMES, DISMISS_MEMO_MAX, DISMISS_PRESETS, HEALTH_LABEL, problemAckKey, THUMB_STALE_MS,
-  type Health, type ThumbRef, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type MonitorTargetConfig, type TargetDef, type TargetView,
+  type CostView, type Health, type ThumbRef, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type MonitorTargetConfig, type TargetDef, type TargetView,
 } from '@/lib/ops-monitor/shared'
 import './ops-monitor.css'
 
@@ -29,6 +29,9 @@ const STALE_MS = 4 * 60_000
 const ACK_KEY = 'ops-monitor-acked-v1'
 const SOUND_KEY = 'ops-monitor-sound-v1'
 const ALARM_EVERY_MS = 15_000
+/** AI 비용 — 1분마다 다시 · 표는 두 달 */
+const COST_POLL_MS = 60_000
+const COST_DAYS = 62
 
 const hm = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ts))
 const hms = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date(ts))
@@ -113,6 +116,9 @@ export function OpsMonitor() {
   const [results, setResults] = useState<TargetDef | null>(null)
   /** 「메모 남기고 알림 해제」 창 — 문제 여럿을 한 메모로(경고 창에서 모두) */
   const [dismiss, setDismiss] = useState<{ view: TargetView; p: MonitorProblem }[] | null>(null)
+  /** AI 비용 — 비용 비밀번호로 연 브라우저만(null = 잠김). 창: unlock 비밀번호 · table 날짜별 표 */
+  const [cost, setCost] = useState<CostView | null>(null)
+  const [costWin, setCostWin] = useState<'unlock' | 'table' | null>(null)
   const alarm = useAlarm()
   useWakeLock(phase === 'ready')
 
@@ -126,6 +132,19 @@ export function OpsMonitor() {
       setPhase('ready')
     } catch { setFails((n) => n + 1) }
   }, [])
+
+  const loadCost = useCallback(async () => {
+    const res = await fetch(`/api/ops-monitor/cost?days=${COST_DAYS}`, { cache: 'no-store' }).catch(() => null)
+    if (!res) return
+    if (res.status === 401) { setCost(null); return }
+    if (res.ok) setCost((await res.json()) as CostView)
+  }, [])
+  useEffect(() => {
+    if (phase !== 'ready') return
+    void loadCost()
+    const t = window.setInterval(() => void loadCost(), COST_POLL_MS)
+    return () => window.clearInterval(t)
+  }, [phase, loadCost])
 
   useEffect(() => {
     void load()
@@ -228,6 +247,7 @@ export function OpsMonitor() {
         <div className="om-tools">
           <button type="button" className="om-btn" onClick={checkNow} disabled={checking}>{checking ? '확인 중…' : '지금 확인'}</button>
           <button type="button" className={`om-btn${sound ? '' : ' om-btn--off'}`} onClick={toggleSound} aria-pressed={sound}>{sound ? (alarm.ready ? '🔔 소리 켜짐' : '🔈 눌러서 소리 켜기') : '🔕 소리 꺼짐'}</button>
+          <button type="button" className="om-btn" onClick={() => setCostWin(cost ? 'table' : 'unlock')}>{cost ? 'AI 비용' : '🔒 AI 비용'}</button>
           <button type="button" className="om-btn" onClick={() => setSettings(true)}>설정</button>
         </div>
       </header>
@@ -245,7 +265,7 @@ export function OpsMonitor() {
           {groups.map((g) => (
             // 기기 한 대짜리 묶음(별내 · 사이니지)은 한 줄에 같이 — 썸네일이 들어가도 1920×1080 한 화면에
             <div key={g} className="om-group" style={{ '--span': Math.min(3, data.targets.filter((t) => t.group === g).length) } as CSSProperties}>
-              <h2>{g}</h2>
+              <h2>{g}{cost && <GroupCost cost={cost} targets={data.targets.filter((t) => t.group === g).map((t) => t.id)} onOpen={() => setCostWin('table')} />}</h2>
               <div className="om-cards">
                 {data.targets.filter((t) => t.group === g).map((t) => {
                   const v = views.find((x) => x.id === t.id)
@@ -275,6 +295,8 @@ export function OpsMonitor() {
         </div>
       )}
       {results && <ResultsDialog def={results} onClose={() => setResults(null)} />}
+      {costWin === 'unlock' && <CostUnlock onClose={() => setCostWin(null)} onDone={async () => { await loadCost(); setCostWin('table') }} />}
+      {costWin === 'table' && cost && <CostDialog cost={cost} onClose={() => setCostWin(null)} onLock={async () => { await fetch('/api/ops-monitor/cost', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'lock' }) }).catch(() => null); setCost(null); setCostWin(null); setToast('AI 비용을 잠갔어요.') }} />}
       {toast && <p className="om-toast" role="status">{toast}</p>}
     </div>
   )
@@ -811,6 +833,122 @@ function ByDayHours({ alerts, onChange }: { alerts: AlertSettings; onChange: (by
           </span>
         ) : <button key={d} type="button" className="om-btn om-btn--sm" aria-pressed={false} onClick={() => set(i, { open: alerts.open, close: alerts.close })}>{d}</button>
       })}
+    </div>
+  )
+}
+
+// ───────────── AI 비용(2026-12-25) — 비용 비밀번호로 연 브라우저에서만. 키 전체 사용액(시험 · 제작 포함)
+
+const usd = (n: number) => `$${n < 10 ? n.toFixed(2) : n.toFixed(1)}`
+const krw = (n: number, rate: number) => `${Math.round(n * rate).toLocaleString('ko-KR')}원`
+
+/** 묶음 제목 옆 — 오늘 이 묶음 키가 쓴 돈 */
+function GroupCost({ cost, targets, onOpen }: { cost: CostView; targets: string[]; onOpen: () => void }) {
+  const src = cost.sources.filter((s) => s.targets.some((t) => targets.includes(t)))
+  if (!src.length) return null
+  const today = cost.days.find((d) => d.day === cost.today)
+  const sum = src.reduce((n, s) => n + (today?.by[s.id]?.usd ?? 0), 0)
+  return <button type="button" className="om-group-cost" onClick={onOpen} title="AI 비용 표 열기">오늘 AI {krw(sum, cost.rate)} <small>{usd(sum)}</small></button>
+}
+
+function CostUnlock({ onClose, onDone }: { onClose: () => void; onDone: () => Promise<void> }) {
+  const [pw, setPw] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setBusy(true); setError('')
+    const res = await fetch('/api/ops-monitor/cost', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'unlock', password: pw }) }).catch(() => null)
+    const json = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : { error: '서버에 연결하지 못했어요.' }
+    if (res?.ok) { await onDone(); return }
+    setBusy(false); setPw(''); setError(json.error ?? '열지 못했어요.')
+  }
+  return (
+    <div className="om-dismiss" role="dialog" aria-modal="true" aria-labelledby="om-cost-lock" onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}>
+      <form className="om-dismiss-box om-cost-lock" onSubmit={submit}>
+        <h2 id="om-cost-lock">AI 비용 열기</h2>
+        <p className="om-soft">상황판 비밀번호와 다른 비용 비밀번호예요. 이 브라우저에서 한 번 열면 30일 동안 유지돼요.</p>
+        <input type="password" inputMode="numeric" autoComplete="off" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} placeholder="비용 비밀번호" aria-label="비용 비밀번호" />
+        {error && <p className="om-error" role="alert">{error}</p>}
+        <footer>
+          <button type="button" className="om-btn" onClick={onClose} disabled={busy}>닫기</button>
+          <button type="submit" className="om-btn om-btn--primary" disabled={busy || pw.length < 4}>{busy ? '여는 중…' : '열기'}</button>
+        </footer>
+      </form>
+    </div>
+  )
+}
+
+function CostDialog({ cost, onClose, onLock }: { cost: CostView; onClose: () => void; onLock: () => void }) {
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [onClose])
+  const { sources, rate } = cost
+  const total = (by: Record<string, { usd: number }>) => sources.reduce((n, s) => n + (by[s.id]?.usd ?? 0), 0)
+  // 달마다 합계
+  const months = new Map<string, Record<string, number>>()
+  for (const d of cost.days) {
+    const m = months.get(d.day.slice(0, 7)) ?? {}
+    for (const s of sources) m[s.id] = (m[s.id] ?? 0) + (d.by[s.id]?.usd ?? 0)
+    months.set(d.day.slice(0, 7), m)
+  }
+  const sumOf = (by: Record<string, number>) => Object.values(by).reduce((a, b) => a + b, 0)
+  const rows = cost.days.filter((d) => total(d.by) > 0 || d.day === cost.today)
+  return (
+    <div className="om-res" role="dialog" aria-modal="true" aria-labelledby="om-cost-title">
+      <header className="om-res-head">
+        <div>
+          <h2 id="om-cost-title">AI 비용 · 현장마다 날짜별</h2>
+          <p className="om-soft">현장 전용 오픈라우터 키가 쓴 돈 전부예요(시험 · 제작 포함). 1달러 {rate.toLocaleString('ko-KR')}원(ERP 기본값)으로 셈해요. 12/24까지는 ERP 기록, 그 뒤는 상황판이 1분마다 잰 값이에요.</p>
+        </div>
+        <div className="om-res-actions">
+          <button type="button" className="om-btn" onClick={onLock}>🔒 잠그기</button>
+          <button type="button" className="om-btn om-btn--primary" onClick={onClose}>닫기</button>
+        </div>
+      </header>
+      <div className="om-res-body">
+        <div className="om-cost-keys">
+          {sources.map((s) => {
+            const k = cost.last[s.id]
+            const today = cost.days.find((d) => d.day === cost.today)?.by[s.id]
+            return (
+              <div key={s.id} className="om-cost-key">
+                <b>{s.label}</b>
+                <strong>오늘 {krw(today?.usd ?? 0, rate)} <small>{usd(today?.usd ?? 0)}</small></strong>
+                <span>{s.keyName}{k?.limit ? ` · 한도 ${usd(k.limit)} 중 남은 ${usd(k.remaining ?? 0)}` : ''}</span>
+              </div>
+            )
+          })}
+        </div>
+        <table className="om-cost-table">
+          <thead>
+            <tr><th>날짜</th>{sources.map((s) => <th key={s.id}>{s.label}</th>)}<th>합계</th></tr>
+          </thead>
+          <tbody>
+            {[...months.entries()].map(([m, by]) => (
+              <tr key={`m-${m}`} className="om-cost-month">
+                <td>{Number(m.slice(5))}월 합계{m === cost.today.slice(0, 7) ? '(지금까지)' : ''}</td>
+                {sources.map((s) => <td key={s.id}>{by[s.id] ? <>{krw(by[s.id], rate)}<small>{usd(by[s.id])}</small></> : '—'}</td>)}
+                <td>{krw(sumOf(by), rate)}<small>{usd(sumOf(by))}</small></td>
+              </tr>
+            ))}
+            {rows.map((d) => (
+              <tr key={d.day}>
+                <td>{d.day === cost.today ? '오늘' : `${Number(d.day.slice(5, 7))}/${Number(d.day.slice(8))}`} <small>{DAY_NAMES[new Date(`${d.day}T12:00:00+09:00`).getDay()]}</small></td>
+                {sources.map((s) => {
+                  const c = d.by[s.id]
+                  if (!c || !(c.usd > 0)) return <td key={s.id} className="om-cost-zero">—</td>
+                  return <td key={s.id}>{krw(c.usd, rate)}<small>{usd(c.usd)}{c.requests ? ` · ${c.requests.toLocaleString('ko-KR')}회` : ''}{c.from ? ` · ${hm(c.from)}부터` : ''}</small></td>
+                })}
+                <td>{krw(total(d.by), rate)}<small>{usd(total(d.by))}</small></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="om-soft om-cost-note">「n회」는 ERP 기록에만 있어요(AI 요청 수). 「hh:mm부터」는 그날 그 시각부터 잰 값이라 그 전 사용액은 빠져 있어요. 사이니지는 AI를 쓰지 않아요.</p>
+      </div>
     </div>
   )
 }

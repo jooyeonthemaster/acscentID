@@ -269,3 +269,51 @@ export function actLine(a: DeviceAct): { title: string; message: string } {
   const took = a.ms !== undefined ? ` · ${a.ms < 1000 ? `${a.ms}ms` : `${(a.ms / 1000).toFixed(1)}초`}` : ''
   return { title: `${a.ok ? '✓' : '✗'} ${what}${prog}`, message: `${a.detail}${took}` }
 }
+
+// ───────────── AI 비용(2026-12-25 사용자 「일자별로 각 기기가 쓴 API 비용 · 대시보드에도 바로」)
+// 기기마다 전용 오픈라우터 키가 있어 키 사용액 = 그 현장 비용(시험 · 제작으로 쓴 것도 들어간다). 사이니지는 AI 를 안 쓴다.
+// 상황판 비밀번호(현장 직원도 안다)와 따로 비용 비밀번호로 열어야 보인다 — 화면에 원가 표시 금지(12/24)의 상황판 예외(12/25 사용자 선택).
+
+export interface CostSource {
+  id: string
+  label: string
+  /** 운영 환경 변수 이름(키 값은 서버에서만) */
+  keyEnv: string
+  /** 오픈라우터 · ERP 에서 보이는 키 이름 */
+  keyName: string
+  /** 이 키를 쓰는 상황판 기기 — 같은 묶음(group)이다 */
+  targets: string[]
+}
+export const COST_SOURCES: CostSource[] = [
+  { id: 'funground', label: '펀그라운드 별내', keyEnv: 'OPENROUTER_FUNGROUND_API_KEY', keyName: 'STUDIO_FUNGROUND_DONGJU', targets: ['funground-byeollae'] },
+  { id: 'jimff', label: 'JIMFFLEX 포토부스', keyEnv: 'OPENROUTER_JIMFF_API_KEY', keyName: 'B2B_JIMFF_PROD_DONGJU', targets: ['jimff-stage', 'jimff-touch', 'jimff-desk'] },
+  { id: 'jeiu', label: '재능대 뷰티 포토부스', keyEnv: 'OPENROUTER_JEIU_API_KEY', keyName: 'B2B_JEIU_PROD_DONGJU', targets: ['jeiu-pick'] },
+]
+/** 크레딧 1달러 — ERP 「API 비용」 기본값(DEFAULT_KRW_PER_USD)과 같게 */
+export const KRW_PER_USD = 1430
+
+/** 한 현장의 하루(한국 날짜) — erp: ERP 가 오픈라우터 시간별 기록으로 센 것 · live: 상황판 크론이 1분마다 키 누적 사용액을 재서 뺀 것 */
+export interface CostDay {
+  usd: number
+  requests?: number
+  src: 'erp' | 'live'
+  /** live — 그날 첫 누적 사용액 · 재기 시작한 때(그날 0시보다 늦으면 그 전 사용액은 빠져 있다) */
+  start?: number
+  from?: number
+}
+export interface CostKeyNow { usage: number; at: number; limit: number | null; remaining: number | null }
+export interface CostFile {
+  /** 날짜 → 현장(CostSource.id) → 하루 */
+  days: Record<string, Record<string, CostDay>>
+  /** 현장마다 마지막으로 잰 키 상태 */
+  last: Record<string, CostKeyNow>
+}
+export const costPath = 'ops-monitor/cost.json'
+/** 상황판에 보내는 비용 — 비용 비밀번호로만 */
+export interface CostView {
+  sources: { id: string; label: string; keyName: string; targets: string[] }[]
+  days: { day: string; by: Record<string, CostDay> }[]
+  last: Record<string, CostKeyNow>
+  today: string
+  rate: number
+}

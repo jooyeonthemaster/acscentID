@@ -17,6 +17,7 @@ import { kstDayOf, listFolderTimes, readActsDay, readAlertState, readControl, re
 import { OPS_ROLE_LABEL, type OpsStatus } from '@/lib/booth/jimff/ops'
 import { RESULT_PHOTO_BUCKET, RESULT_PHOTO_EVENT_DIR, resultFileOf, resultTokenCreatedAt } from '@/lib/photobooth/result-photo'
 import { createServiceRoleClient } from '@/lib/supabase/service'
+import { updateCosts } from './cost'
 import { probeAll, type JimffProbe, type SignageProbe } from './probe'
 import {
   appendLog, emptyMemory, readConfig, readDismissals, readInbox, readMemory, writeMemory, writeSnapshot,
@@ -566,6 +567,8 @@ export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: num
   const [probes, jimffGuests] = await Promise.all([
     probeAll(signageCodes, (target, mediaId) => mediaThumbFile(target, mediaId) in thumbTimes),
     readJimffGuests(Date.now()).catch(() => null),
+    // AI 비용 — 현장 키 누적 사용액을 재서 날짜별로(비용 비밀번호로만 보인다). 실패해도 확인은 이어 간다
+    updateCosts().then((e) => { if (e) console.error('[ops-watch]', e) }, (e) => console.error('[ops-watch] AI 비용 저장 실패', e instanceof Error ? e.message : e)),
   ])
   const now = Date.now()
   for (const [target, pr] of Object.entries(probes.signage)) {

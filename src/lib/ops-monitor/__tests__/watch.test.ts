@@ -1,13 +1,14 @@
 // 사무실 상황판 판단 규칙 — 1분마다 같은 기억(memory)으로 이어 돌렸을 때 문제를 열고 · 알리고 · 닫는지
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { advanceCost } from '../cost'
 import { applyDismissals, judgeBooth, judgeJimff, judgeSignage, thumbsOf, Tracker, type Outgoing } from '../watch'
 import { emptyMemory, type TargetMemory } from '../store'
 import { MONITOR_TARGETS, mediaThumbFile, screenThumbFile, THUMB_FILE, type BoothBeatFile, type BoothBeatStatus, type DeviceAct, type MonitorLogEntry } from '../shared'
 import type { OpsStatus } from '@/lib/booth/jimff/ops'
 import type { SignageHello, SignageProbe } from '../probe'
 import { cleanAlerts, DEFAULT_ALERTS, withinHours } from '@/lib/device-remote/shared'
-import { hoursLabel, type MonitorDismissal, type TargetView } from '../shared'
+import { hoursLabel, type CostFile, type MonitorDismissal, type TargetView } from '../shared'
 
 const MIN = 60_000
 // 한국 시간 2026-12-23 14:00(영업 시간 안) · 21:00(밖)
@@ -373,4 +374,25 @@ test('요일마다 다른 알림 시간 — 재능대 토 14~17 · 일 14~19', (
   assert.equal(withinHours(a, kst('2026-12-26', '13:30')), false)
   assert.match(hoursLabel(a), /토 14:00~17:00/)
   assert.equal(cleanAlerts(DEFAULT_ALERTS).byDay, undefined)
+})
+
+test('AI 비용 — 처음은 한국 9시(UTC 0시)부터 어림, 다음 날은 전날 마지막 값부터, 키를 갈아도 센 것은 지킨다', () => {
+  const file: CostFile = { days: {}, last: {} }
+  const kst = (d: string, hm: string) => Date.parse(`${d}T${hm}:00+09:00`)
+  advanceCost(file, 'jeiu', { usage: 22.7, daily: 7.4, limit: 250, remaining: 227.3 }, kst('2026-12-25', '17:30'))
+  assert.equal(file.days['2026-12-25'].jeiu.usd, 7.4)
+  assert.equal(file.days['2026-12-25'].jeiu.from, kst('2026-12-25', '09:00'))
+  advanceCost(file, 'jeiu', { usage: 23.2, daily: 7.9, limit: 250, remaining: 226.8 }, kst('2026-12-25', '23:59'))
+  assert.equal(file.days['2026-12-25'].jeiu.usd, 7.9)
+  advanceCost(file, 'jeiu', { usage: 25.2, daily: 2, limit: 250, remaining: 224.8 }, kst('2026-12-26', '15:00'))
+  assert.equal(file.days['2026-12-26'].jeiu.usd, 2)
+  assert.equal(file.days['2026-12-26'].jeiu.from, kst('2026-12-26', '00:00'))
+  advanceCost(file, 'jeiu', { usage: 0.5, daily: 0.5, limit: 250, remaining: 249.5 }, kst('2026-12-26', '15:10'))
+  assert.equal(file.days['2026-12-26'].jeiu.usd, 2)
+  advanceCost(file, 'jeiu', { usage: 1.5, daily: 1.5, limit: 250, remaining: 248.5 }, kst('2026-12-26', '15:20'))
+  assert.equal(file.days['2026-12-26'].jeiu.usd, 3)
+  // 한국 새벽에 처음 재면 지금부터
+  const f2: CostFile = { days: {}, last: {} }
+  advanceCost(f2, 'x', { usage: 10, daily: 4, limit: null, remaining: null }, kst('2026-12-26', '03:00'))
+  assert.equal(f2.days['2026-12-26'].x.usd, 0)
 })
