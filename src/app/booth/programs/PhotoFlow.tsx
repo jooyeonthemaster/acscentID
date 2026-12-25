@@ -35,6 +35,7 @@ import { HAND_STATE_TEXT, HandTrack, PalmGuide, type HandState } from './hand-tr
 import { FACE_STATE_TEXT, FaceTrack, type FaceState } from './face-track'
 import { robotVoice } from './robot-voice'
 import { FgAutoHint, framePerson, useFgAutoShot } from '@/components/funground/FgAutoShot'
+import { useFgSettings } from '@/lib/funground/device-settings'
 import { loadVision } from '@/app/kiosk/experience/kx-vision'
 import { fgSay, useFgCountSound } from '@/components/funground/fg-sound'
 import { FgAutoPrintBar } from '@/components/funground/FgAutoPrint'
@@ -362,8 +363,15 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
   // 로봇판 자동 촬영(2026-12-09 사용자 지시: 얼굴이 제대로 들어오면 자동으로, 음성으로도 안내) — 얼굴 · 손 상태가 「좋아요」로 1초 이어지면
   // 로봇이 「좋아요, 바로 찍을게요」 하고 3초를 센다(촬영하기를 누른 것과 같다). 로봇이 안내 · 띠 이야기를 하는 동안은 기다렸다가 말이 끝난 뒤부터 1초를 잰다
   // 영상판 관상도 — 정면이 1초 이어지면 3초를 세고 찍는다(2026-12-15 사용자 지시: 버튼을 누르지 않아도 시작). 촬영하기 버튼은 그대로 둔다
+  /** 이 기기 「자동 촬영」(관리자 창 · 기기 설정, 기본 켬) */
+  const fgSettings = useFgSettings()
   const autoFace = video && program.id === 'nh-face' && track === 'face'
-  const autoState = ctx.robot ? (track === 'face' ? faceState : track === 'hand' ? handState : null) : autoFace ? faceState : null
+  // 사주 + 손금(롯데시네마 무인 부스, 2026-12-25 사용자 「자동 촬영 활성화」) — 손은 손 추적이 「좋아요」로 1.5초 이어지면 센다(이 기기 「자동 촬영」을 끄면 단추로만).
+  //   얼굴은 아래 useFgAutoShot(정면을 보면 — 웃어도 · 둘이어도 찍힌다. 관상 FaceTrack 은 웃음 · 타원 가운데 한 명을 따져 이 프로그램에 맞지 않는다)
+  const combo = Boolean(program.reading?.combo)
+  const autoHand = combo && track === 'hand' && fgSettings.autoShot
+  const comboFace = combo && !track
+  const autoState = ctx.robot ? (track === 'face' ? faceState : track === 'hand' ? handState : null) : autoFace ? faceState : autoHand ? handState : null
   const autoReady = autoState === 'ok' && count === null && !done && !phone && camera.state === 'ready' && consentOk
   const { cue, robot } = ctx
   useEffect(() => {
@@ -372,15 +380,15 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
     const id = window.setInterval(() => {
       if (robotVoice.talking) { since = 0; return }
       // 영상판 — 영상이 촬영 장면에 도착해 카메라 패널이 뜬 뒤부터 잰다(도착 전엔 손님이 카메라 · 숫자를 못 본다). 패널이 떠오르는 동안까지 1.5초
-      if (autoFace && !document.querySelector('.pg[data-arrived]')) { since = 0; return }
+      if ((autoFace || (autoHand && video)) && !document.querySelector('.pg[data-arrived]')) { since = 0; return }
       since ||= Date.now()
-      if (Date.now() - since < (autoFace ? 1500 : 1000)) return
+      if (Date.now() - since < (autoFace || autoHand ? 1500 : 1000)) return
       window.clearInterval(id)
       if (robot) cue?.('auto-shot')
       shoot()
     }, 150)
     return () => window.clearInterval(id)
-  }, [autoReady, autoFace, cue, robot, shoot])
+  }, [autoReady, autoFace, autoHand, video, cue, robot, shoot])
   // 펀그라운드(DREAM!) 소리(2026-12-22, fg-sound.ts) — 셋둘하나 · 찰칵, 찍은 사진이 뜨면 길잡이가 「이 사진으로 할까요?」(찰칵 뒤에)
   useFgCountSound(fge ? count : null)
   const askPhoto = Boolean(fge) && done
@@ -391,7 +399,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
   }, [askPhoto])
   // 펀그라운드(DREAM!) — 정면을 보면 자동으로 센다(2026-12-18, FgAutoShot.tsx). 촬영하기 단추와 같다
   const fgAuto = useFgAutoShot({
-    armed: (Boolean(fge) || idolAuto) && !ctx.robot && !autoFace && count === null && !done && !phone && camera.state === 'ready' && consentOk,
+    armed: (Boolean(fge) || idolAuto || comboFace) && !ctx.robot && !autoFace && count === null && !done && !phone && camera.state === 'ready' && consentOk,
     source: handSource,
     onShoot: shoot,
     solo: idolAuto,
@@ -436,7 +444,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
           {track === 'hand' ? <PalmGuide /> : !idolAuto && <div className={`pg-guide pg-guide--${program.capture.group ? 'group' : program.capture.people === 2 && need === 1 ? 2 : 1}`} aria-hidden="true"><i /><i /></div>}
           {camera.state === 'starting' && <p className="pg-cam-note">카메라를 켜는 중…</p>}
           {/* 영상판 사주는 카메라가 둥근 구리거울 안에 떠서, 이 표시가 거울 속 버튼처럼 보였다 — 그리지 않는다(2026-11-18 사용자 지시) */}
-          {camera.state === 'ready' && !camInRound && !(track === 'face' && faceState) && !((fge || idolAuto) && (fgAuto || count !== null)) && <p className="pg-cam-ready"><i />카메라 준비 완료</p>}
+          {camera.state === 'ready' && !camInRound && !(track === 'face' && faceState) && !((fge || idolAuto || comboFace) && (fgAuto || count !== null)) && <p className="pg-cam-ready"><i />카메라 준비 완료</p>}
           <FgAutoHint state={idolAuto && count === 0 ? 'wait' : fgAuto} />
           {track === 'face' && camera.state === 'ready' && faceState && count === null && <p className="pg-face-state" data-state={faceState} role="status"><i aria-hidden="true" />{FACE_STATE_TEXT[faceState]}</p>}
           {need > 1 && <p className="pg-cam-turn">{active === 0 ? '첫 번째 사람' : '두 번째 사람'} · 촬영 중</p>}
@@ -477,7 +485,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
       />
       {/* 펀그라운드 — 큰 숫자만(0 이 되는 순간의 큰 「찰칵」은 뺐다, 2026-12-08 사용자 지시) */}
       {fge && count !== null && <b className="pgf-count" aria-hidden="true">{count || ''}</b>}
-      {track === 'hand' && !done && camera.state === 'ready' && handState && <p className="pg-hand-state" data-state={handState} role="status"><i aria-hidden="true" />{HAND_STATE_TEXT[handState]}</p>}
+      {track === 'hand' && !done && camera.state === 'ready' && handState && <p className="pg-hand-state" data-state={handState} role="status"><i aria-hidden="true" />{HAND_STATE_TEXT[handState]}{autoHand && handState === 'ok' && count === null ? ' · 그대로 있으면 찍혀요' : ''}</p>}
       {camInPanel && visual}
       {faceWarning && <p className="pg-warn" role="alert"><AlertTriangle size={18} aria-hidden="true" />{faceWarning}</p>}
       {error && <p className="pg-error-text" role="alert">{error}</p>}
