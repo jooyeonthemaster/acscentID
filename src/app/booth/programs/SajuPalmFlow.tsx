@@ -9,10 +9,11 @@
 //   · 얼굴 사진을 찍자마자 앞사람 찾기(front-people.ts) → AI 사주 초상(/api/photobooth/portrait — 앞에 선 사람만, 뒷사람은 흐려 보낸다)
 //   만드는 중에는 셋을 함께 기다린다 — 보통 초상이 가장 늦다(NH 사주 하나와 같다). 손금 정밀 분석 그림(PalmChart)이 끝날 때까지는 보여 준다.
 // 얼굴은 설정(관리자 「이 프로그램 설정」 · 주소 &face=photo)으로 「찍은 사진 그대로」도 된다 — AI 그림 없음, 뒷사람은 흐리게.
+// 영상판(video-stage.tsx SAJU_PALM — 하율 · 소담 조각, 기기는 늘 · 데모는 &lab=video): 단계마다 장면을 알리고(report), 결과는 위에서 펼쳐지는 족자(saju-scroll.tsx).
 // 결과는 4×6 한 장(saju-palm-print.ts). 휴대폰 QR 페이지(/booth/photo/<token>?v=l)에는 그 한 장 + 자세한 풀이 세 장(사주 카드 · 손금 감정서 · 掌圖).
 
 import { AlertTriangle, Camera, Home, RefreshCw, RotateCcw } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
 import { localSajuStory, READING_NOTICE, sajuViewOf, type ReadingStory, type SajuView } from '@/lib/booth/programs/reading'
 import { palmReportOf, type PalmReport } from '@/lib/booth/programs/palm-reading'
@@ -34,6 +35,7 @@ import { loadSajuPalmPrintAssets, renderSajuPalmPrint } from './saju-palm-print'
 import { frontBoxOf, frontPeopleSource, readFront, type FrontRead } from './front-people'
 import { makeScreenQr, savePhoto, type SavedLink } from './save'
 import { Creative, Modal, PanelHead, Split, Stages, useElapsed } from './ui'
+import { SajuScroll } from './saju-scroll'
 import { loadImage } from './video'
 import './palm.css'
 
@@ -143,7 +145,11 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
     return () => stops.forEach((stop) => stop())
   }, [program.id])
 
-  const { setStep: showStep, setDirty } = ctx
+  const { setStep: showStep, setDirty, report } = ctx
+  /** 영상판 — 장면은 VIDEO_PLANS['lotte-cine-saju-palm'] 의 steps(단계 이름 그대로) */
+  const video = Boolean(report)
+  // 그리기 전에 알린다 — 새 단계 화면이 장면보다 먼저 보이지 않게(ReadingFlow 와 같다)
+  useLayoutEffect(() => { report?.(step, null) }, [report, step])
   // ① 생년월일 ② 손 · 얼굴 촬영(만드는 중까지) ③ 카드
   useEffect(() => { showStep(step === 'birth' ? 1 : step === 'result' || step === 'save' ? 3 : 2) }, [step, showStep])
   useEffect(() => { setDirty(step !== 'birth' || Boolean(birth)) }, [step, birth, setDirty])
@@ -177,7 +183,7 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
 
   return (
     <>
-      {step === 'birth' && <BirthStep initial={birth} onBack={ctx.requestHome} onNext={onBirth} />}
+      {step === 'birth' && <BirthStep initial={birth} single={video} onBack={ctx.requestHome} onNext={onBirth} />}
       {step === 'palm' && (
         <>
           <CaptureStep ctx={palmCtx} shots={[palmShot.shot]} shotUrls={[palmShot.url]} setShot={setPalm} onNext={() => void afterPalm()} track="hand" />
@@ -208,7 +214,12 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
           onBack={() => { setFace(0, null); setStep('face') }}
         />
       )}
-      {step === 'result' && made && (
+      {step === 'result' && made && video && <>
+        {/* 덮인 책 — 이동하는 동안 보이고, 해돋이에 도착해 족자가 펼쳐질 때 사라진다(book-panel.css pg-book-only) */}
+        <Split className="pg-book-only" visual={<div />}>{null}</Split>
+        <SajuScroll card={made.print} variant="palm" eyebrow={made.palm ? '만세력으로 세운 사주 · 손으로 잰 손금' : '만세력으로 세운 사주'} keyword={made.story.keyword} title={made.story.title} onHome={ctx.requestHome} onPrint={() => setStep('save')} />
+      </>}
+      {step === 'result' && made && !video && (
         <Split className="pg-result pg-reading-result pg-sp-result" visual={<div className="pg-print-preview"><img src={made.print} alt="인화될 사주 · 손금 카드" width={600} height={900} /></div>}>
           <PanelHead title={program.result.title} sub={program.result.sub} eyebrow={made.palm ? `손 ${made.palm.measured}곳을 재어 본 손금 · 만세력으로 세운 사주` : '만세력으로 세운 사주'} />
           <div className="pg-reading-story">

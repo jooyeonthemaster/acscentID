@@ -47,6 +47,10 @@ export interface VideoPlan {
   shared?: Record<string, string>
   /** 결과 장면에서 손님 초상을 그릴 빈 비단 — 1920×1080 기준(금색 테 안쪽) */
   frame?: { scene: string; x: number; y: number; w: number; h: number }
+  /** 장면마다 대사 소리 크기(없으면 voice) — 두 길잡이를 이어 쓰는 계획(롯데시네마 사주 + 손금: 하율 · 소담 녹음 크기가 다르다) */
+  voices?: Record<string, number>
+  /** 이동 영상 없이 넘어가는 장면(다른 곳 · 다른 길잡이)으로는 이만큼(ms) 천천히 겹쳐 넘긴다 — 없으면 예전 그대로(FADE_MS) */
+  dissolve?: number
 }
 
 /** 족자에 그릴 것 — AI 초상(painted) · 없으면 인화물, 그리고 화제(붓글씨 한 줄) */
@@ -294,7 +298,24 @@ const IDOL: VideoPlan = {
   via: { 'stage>vanity': 'board' },
 }
 
-export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'nh-face': FACE, 'nh-saju': SAJU, 'nh-palm': PALM, later: LATER, cheese: CHEESE, tone: TONE, color: COLOR, skin: SKIN, 'idol-makeup': IDOL }
+const PALM_BASE = PALM.base
+/**
+ * 사주 + 손금(롯데시네마 월드타워 신규관, 2026-12-25) — SAJU! 하율 · PALM! 소담 조각을 그대로(복사 없이 shared) 이어 쓴다:
+ * 관상감 마당(하율 「정미년 새해 사주, 같이 볼까요?」) → 만세력 서고(생년월일) → 소담의 자수틀(손바닥 「틀 안에 손바닥을 활짝 펴 주세요」)
+ * → 하율의 구리거울(얼굴) → 관측대 별밤(사주 · 손금 풀기) → 정미년 첫 해돋이(결과 족자) → 다시 마당.
+ * 서고 → 자수틀 → 거울은 이동 영상이 없어(다른 곳 · 다른 길잡이) 천천히 겹쳐 넘긴다(dissolve). 나머지 이동은 SAJU! 그대로.
+ */
+const SAJU_PALM: VideoPlan = {
+  ...SAJU,
+  steps: { birth: 'library', palm: 'hoop', face: 'mirror', generating: 'sky', result: 'card', save: 'card' },
+  pics: { ...SAJU.pics, hoop: 'hoop' },
+  talks: [...SAJU.talks!, 'hoop'],
+  voices: { hoop: PALM.voice! },
+  dissolve: 900,
+  shared: Object.fromEntries(['hoop', 'hi-hoop', 'idle-hoop-1', 'idle-hoop-2', 'talk-hoop'].map((n) => [n, PALM_BASE])),
+}
+
+export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'nh-face': FACE, 'nh-saju': SAJU, 'nh-palm': PALM, later: LATER, cheese: CHEESE, tone: TONE, color: COLOR, skin: SKIN, 'idol-makeup': IDOL, 'lotte-cine-saju-palm': SAJU_PALM }
 
 /**
  * CHEESE! 펀그라운드 별내판(주소 site=funground, 2026-12-05) — 온유 조각은 그대로, 처음 장면만 펀그라운드 건물 복도의 스튜디오 문 앞(hall)으로.
@@ -338,7 +359,7 @@ const VOICE_OUT_S = 0.7
 const moveMs = (m: Move) => { const w = m.walk ?? WALK_RATE; return Math.round(1000 * (m.out / w + (m.in - m.out) / FAST_RATE + (m.len - m.in) / w)) }
 
 /** 조각 하나 — at: 이 조각이 끝나는 장면(이동 영상이면 도착) · from: 이동 영상이 떠난 장면 · id: 틀어 온 차례(겹의 key) · sound: 소리 있는 대사 조각 */
-type Clip = { src: string; at: string; from?: string; move?: Move; id: number; sound?: boolean }
+type Clip = { src: string; at: string; from?: string; move?: Move; id: number; sound?: boolean; /** 이동 영상 없이 다른 장면으로 넘어온 조각(VideoPlan.dissolve) */ cut?: boolean }
 const hi = (s: string, id: number): Clip => ({ src: `hi-${s}`, at: s, id })
 const idle = (s: string, pick: number, id: number): Clip => ({ src: `idle-${s}-${pick + 1}`, at: s, id })
 /** 도착 인사 — 말하는 장면이면 대사 조각(talk), 아니면 hi */
@@ -348,7 +369,7 @@ function after(plan: VideoPlan, cur: Clip, target: string, pick: number, talk = 
   if (cur.at !== target) {
     const to = plan.via?.[`${cur.at}>${target}`] ?? target
     const m = plan.moves[`${cur.at}>${to}`]
-    return m ? { src: m.src, at: to, from: cur.at, move: m, id } : greet(plan, target, id)
+    return m ? { src: m.src, at: to, from: cur.at, move: m, id } : { ...greet(plan, target, id), cut: true }
   }
   if (cur.move) return greet(plan, cur.at, id)
   // 깨어남 등으로 한 번 더 말하게 했으면(talk) 대기 대신 대사 — 대사 조각도 첫 · 끝이 장면 그림이라 대기 사이에 끼워도 이어진다
@@ -461,7 +482,8 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
       {(!nonstop || plateOn) && <img className="vs-v vs-plate" src={nonstop ? plateOn! : plateUrl} alt="" draggable={false} />}
       {nonstop && plateOn !== plateUrl && <img key={plateUrl} hidden src={plateUrl} alt="" onLoad={() => setPlateOn(plateUrl)} />}
       {prev && <Film key={key(prev)} base={baseOf(plan, prev.src)} src={prev.src} play move={prev.move} sound={false} />}
-      <Film key={key(cur)} base={baseOf(plan, cur.src)} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene} sound={Boolean(cur.sound) && !mute} gain={plan.voice ?? 1}
+      <Film key={key(cur)} base={baseOf(plan, cur.src)} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene} sound={Boolean(cur.sound) && !mute} gain={plan.voices?.[cur.at] ?? plan.voice ?? 1}
+        fade={cur.cut ? plan.dissolve : undefined}
         onShown={() => shown(cur.id)} onEnd={() => ended(cur.id, next)} onFail={nonstop ? () => (st.on ? ended(cur.id, next) : stuck(cur.id)) : undefined} />
       <Film key={key(next)} base={baseOf(plan, next.src)} src={next.src} play={false} sound={false} />
       {frame && art && (staying || leaving) && (
@@ -481,8 +503,10 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
  * 영상 한 겹 — 미리 받아 첫 프레임에 멈춰 있다가 play 가 되면 한 번 튼다. 첫 프레임이 실제로 그려진 뒤에야 보인다(그 전엔 아래 겹이 보인다).
  * finish: 남은 몫이 길면 조금 빨리 · move: 걷는 앞뒤는 walk, 길은 FAST_RATE
  */
-function Film({ base, src, play, finish = false, move, sound = false, gain = 1, onShown, onEnd, onFail }: {
+function Film({ base, src, play, finish = false, move, sound = false, gain = 1, fade, onShown, onEnd, onFail }: {
   base: string; src: string; play: boolean; finish?: boolean; move?: Move
+  /** 겹쳐 오는 시간(ms) — 없으면 FADE_MS(.vs-film 의 transition) */
+  fade?: number
   /** 소리 내기(대사 조각) — 브라우저가 소리 있는 자동재생을 막으면 소리 없이 튼다(화면이 멈추지 않게) */
   sound?: boolean
   /** 대사 소리 크기(VideoPlan.voice) */
@@ -528,13 +552,13 @@ function Film({ base, src, play, finish = false, move, sound = false, gain = 1, 
     // 차례를 기다리는 동안 이미 실패했다
     if (v.error && cb.current.onFail) { cb.current.onFail(); return }
     let off = false, timer = 0
-    const painted = () => { if (off) return; setSeen(true); timer = window.setTimeout(() => cb.current.onShown?.(), FADE_MS + 40) }
+    const painted = () => { if (off) return; setSeen(true); timer = window.setTimeout(() => cb.current.onShown?.(), (fade ?? FADE_MS) + 40) }
     if (typeof v.requestVideoFrameCallback === 'function') v.requestVideoFrameCallback(painted)
     else (v as HTMLVideoElement).addEventListener('playing', () => requestAnimationFrame(() => requestAnimationFrame(painted)), { once: true })
     if (move) v.playbackRate = move.walk ?? WALK_RATE
     v.play().catch(() => { if (!v.muted) { blocked.current = true; v.muted = true; v.play().catch(() => undefined) } })
     return () => { off = true; window.clearTimeout(timer) }
-  }, [play, move])
+  }, [play, move, fade])
 
   // 넘김을 미리 — 남은 몫(빠르기로 나눈 실제 초)이 LEAD_S 아래로 내려가면 한 번만 끝났다고 알린다(앞 조각은 마저 돌며 다음 조각이 그려질 때까지 화면을 잇는다)
   //   틀다가 도중에 멈추면(다 받기 전에 인터넷이 끊김 — 오류도 안 난다) onFail 로 알린다. onFail 이 없으면(고르기 부스가 아니면) 예전 그대로
@@ -582,6 +606,7 @@ function Film({ base, src, play, finish = false, move, sound = false, gain = 1, 
   }, [move, play])
 
   return <video ref={ref} className="vs-v vs-film" data-on={seen || undefined} src={url} muted={!sound} playsInline preload="auto" disablePictureInPicture
+    style={fade ? { transitionDuration: `${fade}ms` } : undefined}
     onLoadedData={(e) => { const v = e.currentTarget; if (!play && v.currentTime === 0) v.currentTime = SKIP_S }}
     onEnded={() => cb.current.onEnd?.()} onError={() => (cb.current.onFail ?? cb.current.onEnd)?.()} />
 }

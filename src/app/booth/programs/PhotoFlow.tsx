@@ -288,7 +288,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
    *  카메라도 오른쪽 패널 안에 — 사주는 영상 속 구리거울, 손금은 둥근 자수틀 안에 카메라가 뜨므로 그대로 둔다 */
   const video = Boolean(ctx.report)
   // 로봇판(ctx.robot)은 관상도 구리거울 안에(robot.css)
-  const camInRound = video && (Boolean(ctx.robot) || program.id === 'nh-saju' || program.id === 'nh-palm')
+  // 사주 + 손금(롯데시네마 — reading.combo)도 손은 자수틀 · 얼굴은 구리거울 안에
+  const camInRound = video && (Boolean(ctx.robot) || program.id === 'nh-saju' || program.id === 'nh-palm' || Boolean(program.reading?.combo))
   const camInPanel = video && !camInRound
   const [count, setCount] = useState<number | null>(null)
   const [handState, setHandState] = useState<HandState | null>(null)

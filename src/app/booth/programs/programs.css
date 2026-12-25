@@ -1047,6 +1047,17 @@ canvas.pg-cam-video { transform: none; } /* DSLR 라이브뷰는 use-camera 가 
 .pg.pg .pg-start--event .pg-kicker { display: none; }
 .pg.pg .pg-start--event .pg-wordmark--xl { font-size: 92px; }
 .pg.pg .pg-start--event .pg-panel { gap: 8px; }
+/* 영상판 — 띠는 영상(하율이 선 마당) 왼쪽 아래 현판처럼, 오른쪽 책은 그대로 */
+.pg[data-video] .pg-start--event { padding-top: 0; }
+.pg[data-video] .pg-start--event .pg-lotte-band { top: auto; bottom: 22px; left: 28px; right: auto; width: calc(60% - 56px); height: auto; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 20px;
+  border: 1px solid rgba(215, 179, 106, .55); border-left: 4px solid #d7b36a; border-radius: 4px; background: rgba(12, 10, 18, .72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.pg[data-video] .pg-start--event .pg-lotte-band small { font-size: 13px; color: #d7b36a; }
+.pg[data-video] .pg-start--event .pg-lotte-band b { font-size: 26px; color: #f6ecd8; }
+.pg[data-video] .pg-start--event .pg-lotte-band span { margin-left: 0; font-size: 14px; color: rgba(246, 236, 216, .75); }
+.pg[data-video] .pg-start--event .pg-lotte-band:has(img) { height: 96px; padding: 0; }
+/* 영상판 뒤로 가기(손 · 얼굴 촬영) — 장면에 도착한 뒤에 나타난다(책이 열릴 때와 같이), 영상 위에서 읽히게 짙은 바탕 */
+.pg[data-video] .pg-sp-back { opacity: 0; transition: opacity .12s linear; background: rgba(12, 10, 18, .72); color: #f6ecd8; border-color: rgba(215, 179, 106, .55); }
+.pg[data-video][data-arrived] .pg-sp-back { opacity: 1; transition: opacity .4s ease .8s; }
 /* 만드는 중 — 손금 정밀 분석(PalmChart). palm.css 의 nh-palm 규칙과 같은 꼴을 이 프로그램에만 */
 .pg[data-program='lotte-cine-saju-palm'] .pg-palm-chart { flex: 1 1 0; min-height: 180px; margin: 6px 0 0; display: flex; flex-direction: column; gap: 8px; }
 .pg[data-program='lotte-cine-saju-palm'] .pg-palm-chart svg { flex: 1 1 0; min-height: 0; width: 100%; overflow: visible; }

@@ -7,6 +7,12 @@ SAJU!(nh-saju)와 PALM!(nh-palm)을 한 부스에서 이어 하는 새 프로그
 - 흐름: 생년월일 → 손바닥 촬영 → 얼굴 촬영 → 만드는 중 → 결과 → 저장 · 인화 (걸음 점 1 · 2 · 3)
 - 패스(표) 없음: `src/lib/booth/pass-policy.ts` 의 `PASS_FREE_BY_DEFAULT` 에서 빼면 유료
 
+## 영상판(기기는 늘 · 데모는 `&lab=video`)
+SAJU! 하율 · PALM! 소담 조각을 복사 없이 이어 쓴다(`video-stage.tsx` SAJU_PALM — `shared` 로 nh-palm-video 의 자수틀 조각만).
+관상감 마당(하율 인사) → 만세력 서고(생년월일) → 소담의 자수틀(손바닥, 손 추적 초록 테) → 하율의 구리거울(얼굴) → 관측대 별밤(분석) → 해돋이 족자(결과 · 저장).
+서고 → 자수틀 → 거울은 이동 영상이 없어 0.9초 겹쳐 넘긴다(`dissolve`). 소담 대사 크기는 PALM 값(`voices`). 결과는 손금판 족자(saju-scroll palm).
+기기에서 기본판이 필요하면 주소에 `&lab=basic`.
+
 ## 동시에 도는 것
 | 언제 시작 | 무엇 | 어디 |
 |---|---|---|
