@@ -24,6 +24,8 @@ $BoothDir = 'C:\ACSCENT-WOW-Booth'
 $BoothExe = 'ACSCENT-WOW-Booth.exe'
 $ElectronVersion = '__ELECTRON_VERSION__'
 $ElectronSha = '__ELECTRON_SHA256__'
+# 32비트 윈도우(중고 부스에 흔함 — 칩은 x64 인데 윈도우만 32비트) 용 런타임. 캐논 EDSDK 는 64비트만 있어 32비트에서는 웹캠 · 프린터만
+$ElectronShaIa32 = '__ELECTRON_SHA256_IA32__'
 $PinSha = '__PIN_SHA256__'
 $Watermark = 'TEST'
 $PrinterRe = 'Sinfonia|Shinko|CHC-?S\d|S2145|\bCS-?2\b'
@@ -47,12 +49,33 @@ $Result = [ordered]@{}
 
 function Say($m, $c = 'Gray') { Write-Host "  $m" -ForegroundColor $c }
 function Step($m) { Write-Host ''; Write-Host "== $m" -ForegroundColor Cyan }
+# exe 가 32비트(ia32)인지 64비트(x64)인지 — PE 머리글의 Machine 값
+function Get-ExeArch($file) {
+  try {
+    $fs = [IO.File]::OpenRead($file); $b = New-Object byte[] 4096; [void]$fs.Read($b, 0, 4096); $fs.Close()
+    $pe = [BitConverter]::ToInt32($b, 0x3C)
+    switch ([BitConverter]::ToUInt16($b, $pe + 4)) { 0x8664 { 'x64' } 0x14c { 'ia32' } default { 'other' } }
+  } catch { 'unknown' }
+}
 
 Write-Host ''
 Write-Host "  $AppName 설치 (__APP_VERSION__ · __BUILT_AT__)" -ForegroundColor Yellow
 Write-Host "  설치 위치 $Dst · 시작 화면 $AppUrl"
 Write-Host '  중고 포토부스 점검용 — 캐논 DSLR 또는 웹캠 · 사진 프린터 · 워터마크 TEST · 체험마다 관리자 비밀번호'
-if (-not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw '64비트 인텔 · AMD 윈도우에서만 됩니다.' }
+# 이 PC 의 진짜 종류 — 32비트 PowerShell 로 떠도 PROCESSOR_ARCHITEW6432 에 진짜 값이 있다
+$OsArch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+$OsName = try { (Get-CimInstance Win32_OperatingSystem).Caption } catch { '윈도우' }
+Write-Host "  이 PC: $OsName · $OsArch · 64비트 윈도우=$([Environment]::Is64BitOperatingSystem) · PowerShell 64비트=$([Environment]::Is64BitProcess)"
+$Arch = 'x64'
+if (-not [Environment]::Is64BitOperatingSystem -or $OsArch -eq 'x86') {
+  $Arch = 'ia32'
+  $CpuBits = try { [int](Get-CimInstance Win32_Processor | Select-Object -First 1).DataWidth } catch { 0 }
+  Write-Host ''
+  Write-Host '  ※ 32비트 윈도우예요 — 32비트용으로 깝니다. 웹캠 · 사진 프린터는 시험할 수 있고, 캐논 DSLR 은 안 돼요(캐논 부품이 64비트 전용).' -ForegroundColor Yellow
+  if ($CpuBits -eq 64) { Write-Host '     이 PC 칩은 64비트라, 실제 운영(캐논 · 보통 포토부스 앱)엔 64비트 윈도우 10/11 을 새로 깔면 돼요.' -ForegroundColor Yellow }
+  else { Write-Host '     실제 운영(캐논 · 보통 포토부스 앱)엔 64비트 PC 가 필요해요.' -ForegroundColor Yellow }
+} elseif ($OsArch -ne 'AMD64') { throw "이 PC 는 $OsArch 칩입니다($OsName). 인텔 · AMD PC 에서만 됩니다." }
+elseif (-not [Environment]::Is64BitProcess) { throw '32비트 PowerShell 로 열렸어요. 설치 파일을 파일 탐색기에서 더블클릭해 다시 실행해 주세요.' }
 if ([Environment]::OSVersion.Version.Major -lt 10) { throw '윈도우 10 또는 11 이 필요합니다.' }
 
 $logDir = 'C:\ACSCENT-Setup'
@@ -73,19 +96,24 @@ try {
   New-Item -ItemType Directory -Force -Path $Dst | Out-Null
 
   # ── 2) 런타임
+  if ((Test-Path "$Dst\$ExeName") -and (Get-ExeArch "$Dst\$ExeName") -ne $Arch) {
+    Say "예전에 깐 런타임이 이 윈도우($Arch)와 맞지 않아 새로 받습니다" 'Yellow'
+    Remove-Item -Force -ErrorAction SilentlyContinue "$Dst\$ExeName"
+  }
   if (Test-Path "$Dst\$ExeName") {
     Step '런타임 — 예전에 깐 것을 그대로 씁니다'
-  } elseif (Test-Path "$BoothDir\$BoothExe") {
+  } elseif ((Test-Path "$BoothDir\$BoothExe") -and (Get-ExeArch "$BoothDir\$BoothExe") -eq $Arch) {
     Step "런타임 — 보통 포토부스 앱($BoothDir)에서 복사"
     robocopy $BoothDir $Dst /E /XD "$BoothDir\resources\app" "$BoothDir\resources\app.prev" /XF config.json '*.log' admin-pin.json ticket.json receipt-serial.json /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "런타임 복사 실패 (robocopy $LASTEXITCODE)" }
     Move-Item -Force "$Dst\$BoothExe" "$Dst\$ExeName"
     Say '완료 (보통 포토부스 앱은 그대로 둡니다)'
   } else {
-    Step "런타임 받기 — Electron $ElectronVersion (약 110MB)"
-    $zip = Join-Path $env:TEMP "electron-v$ElectronVersion-win32-x64.zip"
+    if ($Arch -eq 'ia32') { $ElectronSha = $ElectronShaIa32 }
+    Step "런타임 받기 — Electron $ElectronVersion $Arch (약 110MB)"
+    $zip = Join-Path $env:TEMP "electron-v$ElectronVersion-win32-$Arch.zip"
     if (-not (Test-Path $zip) -or (Get-FileHash -Algorithm SHA256 $zip).Hash -ne $ElectronSha) {
-      $url = "https://github.com/electron/electron/releases/download/v$ElectronVersion/electron-v$ElectronVersion-win32-x64.zip"
+      $url = "https://github.com/electron/electron/releases/download/v$ElectronVersion/electron-v$ElectronVersion-win32-$Arch.zip"
       for ($i = 1; $i -le 3; $i++) {
         try { Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip; break }
         catch { if ($i -eq 3) { throw "받기 실패 — $url ($($_.Exception.Message))" }; Say "다시 받는 중… ($i/3)"; Start-Sleep -Seconds 3 }
@@ -107,6 +135,11 @@ try {
   # ── 2-1) 캐논 DSLR 부품 — 중고 부스 카메라가 캐논이면 바로 잡게(없어도 웹캠으로 찍는다)
   Step '캐논 DSLR 부품'
   $EdsDir = "$Dst\resources\edsdk-dlls"
+  if ($Arch -eq 'ia32') {
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $EdsDir, "$Dst\resources\app.asar.unpacked\node_modules\koffi"
+    Say '건너뜀 — 32비트 윈도우는 캐논 DSLR 을 못 써요(웹캠으로 찍어요)' 'Yellow'
+    $Result['캐논 DSLR'] = '안 됨 — 32비트 윈도우(64비트 윈도우를 깔면 돼요)'
+  } else {
   New-Item -ItemType Directory -Force -Path $EdsDir | Out-Null
   foreach ($name in $EdsdkFiles.Keys) { [IO.File]::WriteAllBytes((Join-Path $EdsDir $name), [Convert]::FromBase64String($EdsdkFiles[$name])) }
   $KoffiDir = "$Dst\resources\app.asar.unpacked\node_modules\koffi"
@@ -116,6 +149,7 @@ try {
     [IO.File]::WriteAllBytes($p, [Convert]::FromBase64String($KoffiFiles[$rel]))
   }
   Say 'EDSDK 13.20.10 · koffi __KOFFI_VERSION__'
+  }
 
   # ── 3) 앱 코드 (이 설치 파일 안에 들어 있음)
   Step '앱 코드 쓰기'
@@ -155,7 +189,7 @@ try {
     printerName = ''
     kiosk = $true
     zoomFactor = 1.5
-    cameraBridge = $true
+    cameraBridge = ($Arch -eq 'x64')
     startPage = 'diag'
     # 자동 업데이트 — 이 앱 전용 채널(publish-test.mjs). 보통 포토부스 앱 채널은 받지 않는다
     pinnedAppCode = $false

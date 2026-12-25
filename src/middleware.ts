@@ -80,6 +80,8 @@ export function middleware(request: NextRequest) {
     pathname === '/device-remote' ||
     // 사무실 상황판(2026-12-23 — src/app/ops-monitor)
     pathname === '/ops-monitor' ||
+    // 「포토부스 테스트」 설치 파일 받기(2026-12-25 — src/app/boothtest)
+    pathname === '/boothtest' ||
     pathname === '/booth' ||
     pathname.startsWith('/booth/') ||
     pathname === '/kiosk' ||

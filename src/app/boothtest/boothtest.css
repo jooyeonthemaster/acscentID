@@ -1,0 +1,52 @@
+.bt {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #14161a;
+  color: #e9ebef;
+  font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+}
+.bt-card {
+  width: 100%;
+  max-width: 520px;
+  background: #1d2026;
+  border: 1px solid #2c3038;
+  border-radius: 16px;
+  padding: 32px 28px;
+}
+.bt h1 { margin: 0 0 6px; font-size: 26px; font-weight: 800; }
+.bt-sub { margin: 0 0 24px; color: #9aa1ad; font-size: 15px; }
+.bt form { display: flex; flex-direction: column; gap: 10px; }
+.bt label { font-size: 14px; color: #c3c8d0; }
+.bt input {
+  font-size: 28px;
+  letter-spacing: 0.3em;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #3a3f49;
+  background: #0f1114;
+  color: #fff;
+}
+.bt input:focus { outline: 2px solid #f2c14e; border-color: transparent; }
+.bt button {
+  margin-top: 6px;
+  font-size: 19px;
+  font-weight: 700;
+  padding: 16px;
+  border-radius: 10px;
+  border: 0;
+  background: #f2c14e;
+  color: #14161a;
+  cursor: pointer;
+}
+.bt button:disabled { opacity: 0.45; cursor: default; }
+.bt-err { margin: 4px 0 0; color: #ff7b7b; font-size: 15px; }
+.bt-done { padding: 14px 16px; border-radius: 10px; background: #18301f; border: 1px solid #2f6b40; }
+.bt-done p { margin: 0; font-size: 15px; }
+.bt-done p + p { margin-top: 6px; color: #b7d8c0; }
+.bt-ok { font-weight: 700; color: #8fe3a6; }
+.bt a { color: #f2c14e; }
+.bt-steps { list-style: decimal; margin: 26px 0 0; padding-left: 22px; font-size: 15px; line-height: 1.7; color: #d4d8de; }
+.bt-note { margin: 18px 0 0; font-size: 13px; line-height: 1.6; color: #8c93a0; }

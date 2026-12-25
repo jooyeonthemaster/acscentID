@@ -15,6 +15,8 @@ const PIN = pinArg > 0 ? process.argv[pinArg + 1] : '110619'
 if (!/^\d{6}$/.test(PIN)) throw new Error('비밀번호는 숫자 6자리')
 const ELECTRON_VERSION = '35.7.5'
 const ELECTRON_SHA256 = 'B87B2D6167845ECE1D373EB37F5CE49868A07EC90203DE44B6BD415D6C673C6D'
+// 32비트 윈도우용(electron-v35.7.5-win32-ia32.zip, GitHub SHASUMS256.txt)
+const ELECTRON_SHA256_IA32 = '26933D99ABD55556AF771B5626BD23C51BE99E6FD7B733063685F5C4EC67E3A1'
 
 // 테스트 채널 버전(test-version.json, 2.x) — 보통 앱과 따로 센다. 업데이트는 publish-test.mjs
 const appVersion = readTestVersion()
@@ -55,6 +57,7 @@ const body = fs
   .replaceAll('__KOFFI_VERSION__', KOFFI_VERSION)
   .replace('__LOCAL_DRIVERS__', () => localEntries)
   .replaceAll('__ELECTRON_VERSION__', ELECTRON_VERSION)
+  .replace('__ELECTRON_SHA256_IA32__', ELECTRON_SHA256_IA32)
   .replace('__ELECTRON_SHA256__', ELECTRON_SHA256)
   .replace('__PIN_SHA256__', crypto.createHash('sha256').update(PIN).digest('hex'))
   .replaceAll('__APP_VERSION__', `v${appVersion}`)
@@ -69,7 +72,10 @@ const head = [
   'chcp 65001 >nul',
   'title ACSCENT Photobooth Test Setup',
   'set "ACS_SELF=%~f0"',
-  `powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:ACS_SELF,[Text.Encoding]::UTF8); $i=$t.IndexOf('#'+'==PS=='); & ([ScriptBlock]::Create($t.Substring($i)))"`,
+  // 32비트 프로그램(파일 관리자 · 자동 실행)에서 cmd 를 열면 그냥 powershell 은 32비트(SysWOW64)로 떠서 64비트 PC 를 x86 으로 본다 → Sysnative 의 64비트 것을 쓴다
+  'set "ACS_PS=%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"',
+  'if exist "%SystemRoot%\\Sysnative\\WindowsPowerShell\\v1.0\\powershell.exe" set "ACS_PS=%SystemRoot%\\Sysnative\\WindowsPowerShell\\v1.0\\powershell.exe"',
+  `"%ACS_PS%" -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:ACS_SELF,[Text.Encoding]::UTF8); $i=$t.IndexOf('#'+'==PS=='); & ([ScriptBlock]::Create($t.Substring($i)))"`,
   'echo.',
   'pause',
   'exit /b',

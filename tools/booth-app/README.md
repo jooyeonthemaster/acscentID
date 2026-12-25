@@ -61,6 +61,9 @@ PC 에서 `https://www.acscent.co.kr/booth-app/ACSCENT-Photobooth-Setup.cmd` 를
 `node tools/booth-app/build-test-setup.mjs` → `release/ACSCENT-Photobooth-Test-Setup.cmd`(약 5.5MB — 앱 코드 · 캐논 EDSDK · koffi 가 안에). USB 로 옮겨 더블클릭.
 **캐논 EDSDK 가 들어 있어 이 cmd 는 public/ 에 올리지 않는다**(손으로만 전한다). 만들려면 `release/.edsdk-13.20.10` · `release/.koffi-2.16.4` 가 있어야 한다(build-master.mjs 와 같은 것).
 
+- **받기(2026-12-25): 부스 PC 브라우저에서 `www.acscent.co.kr/boothtest` → 관리자 비밀번호 → cmd.** 설치 파일은 비공개 버킷 `booth-app-private`(캐논 EDSDK 가 들어 있어 public/ 금지) — `publish-test.mjs` 가 만들고 `upload-test-setup.mjs` 로 올린다. USB 로 들고 다니지 않아도 된다.
+- **32비트 윈도우도 깔린다(2026-12-25)** — 중고 부스에 흔한 「32비트 운영 체제 · x64 프로세서」. Electron ia32 를 받고 캐논(EDSDK 64비트 전용)은 끈다 → 웹캠 · 사진 프린터만 시험. 점검 화면이 「64비트 윈도우를 새로 까세요」라고 알려 준다. 32비트 PowerShell 로 열려도 Sysnative 로 64비트 것을 쓴다.
+- 신포니아 드라이버는 USB 없이도 — 점검 화면 「공식 다운로드 페이지」에서 받으면 「드라이버 설치」가 다운로드 · 바탕 화면 폴더에서 이름 + sha256 으로 찾는다.
 - 보통 포토부스 앱과 따로 깔린다: `C:\ACSCENT-Photobooth-Test` · `ACSCENT-Photobooth-Test.exe` · 데이터 `%APPDATA%\acscent-photobooth-test`(config `appId`). 바탕화면 「포토부스 테스트」. 웹캠을 같이 쓰니 두 앱을 같이 켜지 않는다.
 - 켜면 **기기 점검 상황판**(`app/diag.html`, config `startPage: 'diag'`)부터 — 카메라(캐논 브리지 · 웹캠 화질 · 초당 장면) · 사진 프린터(켜짐 · 기본 · 4x6 용지 · 밀린 인쇄 · 시험 인쇄) · 인터넷 · 화면/터치를 판정하고, 항목마다 「이렇게 고쳐요」와 고치는 단추(기본 프린터로 · 밀린 인쇄 지우기 · 스풀러 다시 켜기 · 카메라 권한 · 웹캠 여는 방식).
   기기 읽기는 `app/device-scan.ps1`(읽기만), 관리자 권한이 드는 일은 윈도우 허용 창 한 번. 「보고서 복사」 = 클립보드 + 앱 폴더 `점검-<시각>.txt`.

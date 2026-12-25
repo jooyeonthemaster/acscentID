@@ -689,7 +689,7 @@ diagHandle('diag:info', () => {
   return {
     version: app.getVersion(), appName: config.appName || "AC'SCENT 포토부스", watermark: config.watermark || '', appUrl: config.appUrl,
     printerName: config.printerName || '', cameraBridge: config.cameraBridge !== false, cameraBackend: config.cameraBackend || '',
-    platform: process.platform, displays, exeDir: EXE_DIR, catalog: readCatalog(),
+    platform: process.platform, arch: process.arch, displays, exeDir: EXE_DIR, catalog: readCatalog(),
   }
 })
 diagHandle('diag:scan', async () => {
@@ -781,6 +781,8 @@ function findLocalDriver(item) {
   const name = String(item.file || '')
   if (!name) return null
   const roots = [path.join(EXE_DIR, 'drivers'), EXE_DIR]
+  // 웹으로 설치한 PC(USB 없음) — 「공식 다운로드 페이지」에서 받은 파일은 보통 다운로드 · 바탕 화면에 있다
+  for (const k of ['downloads', 'desktop']) { try { roots.push(app.getPath(k)) } catch {} }
   if (process.platform === 'win32') for (const l of 'DEFGHIJKLMNOPQRSTUVWXYZC') roots.push(`${l}:\\`)
   const skip = /^(windows|program files|program files \(x86\)|programdata|users|\$recycle\.bin|system volume information|recovery|perflogs)$/i
   const seen = new Set()
@@ -825,6 +827,8 @@ diagHandle('diag:install-driver', async (_e, id) => {
   const item = [].concat(cat.printers || [], cat.cameras || []).find((x) => x.id === id)
   if (!item || !/^[0-9a-f]{64}$/i.test(item.sha256 || '')) return { ok: false, error: '이 기기는 자동으로 깔 드라이버가 없어요' }
   if (!item.local && (!item.download || !/^https:\/\//.test(item.download))) return { ok: false, error: '이 기기는 자동으로 받을 드라이버가 없어요' }
+  // 32비트 윈도우 — 64비트 전용 설치 파일(이름에 x64)은 돌지 않는다
+  if (process.arch === 'ia32' && /x64/i.test(`${item.run || ''} ${item.download || ''}`)) return { ok: false, error: '이 드라이버는 64비트 윈도우용이에요 — 「공식 다운로드 페이지」에서 32비트(x86)용을 받거나, 64비트 윈도우를 까세요' }
   driverBusy = true
   const dir = path.join(os.tmpdir(), 'acscent-drivers', id)
   try {
@@ -834,7 +838,7 @@ diagHandle('diag:install-driver', async (_e, id) => {
     if (!have && item.local) {
       diagSend('diag:progress', { id, step: '넣어 온 드라이버 파일 찾는 중', ratio: 0.2 })
       const found = findLocalDriver(item)
-      if (!found) return { ok: false, needFile: true, error: `드라이버 파일(${item.file})을 못 찾았어요 — USB 를 꽂거나 「파일 고르기」` }
+      if (!found) return { ok: false, needFile: true, error: `드라이버 파일(${item.file})을 못 찾았어요 — 「공식 다운로드 페이지」에서 받은 뒤 다시 누르거나, USB 를 꽂거나 「파일 고르기」` }
       fs.copyFileSync(found, file)
       have = true
       log('점검 드라이버 파일', id, found)

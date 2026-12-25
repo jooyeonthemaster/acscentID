@@ -64,6 +64,9 @@ fs.writeFileSync(path.join(OUT, 'latest.json'), JSON.stringify({ payload, signat
 
 // 설치 파일도 같은 버전으로(release/, 공개 폴더 아님 — 캐논 EDSDK 가 들어 있다)
 execFileSync(process.execPath, [path.join(here, 'build-test-setup.mjs')], { stdio: 'inherit' })
+// 웹에서 받게(/boothtest — 비공개 버킷, 비밀번호). 실패해도 업데이트 묶음은 그대로 쓴다
+try { execFileSync(process.execPath, [path.join(here, 'upload-test-setup.mjs')], { stdio: 'inherit' }) }
+catch { console.warn('※ 설치 파일 올리기 실패 — node tools/booth-app/upload-test-setup.mjs 로 다시') }
 
 console.log(`포토부스 테스트 v${version} 준비 완료 → public/${TEST_CHANNEL_DIR}/ (${(bundle.length / 1024).toFixed(0)} KB)`)
 console.log(`이제 git add tools/booth-app public/${TEST_CHANNEL_DIR} && git commit && git push (main)`)

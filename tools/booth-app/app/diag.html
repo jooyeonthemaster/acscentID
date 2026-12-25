@@ -146,7 +146,7 @@ if (MOCK || !api) {
     busyApps: ['EOS Utility'],
   }
   api = {
-    info: async () => ({ version: '1.2.9', appName: '포토부스 테스트', watermark: 'TEST', printerName: '', cameraBridge: true, platform: 'mock', displays: [{ w: 1080, h: 1920, scale: 1, touch: 'available', primary: true }], catalog: await fetch('driver-catalog.json').then((r) => r.json()).catch(() => ({})) }),
+    info: async () => ({ version: '1.2.9', appName: '포토부스 테스트', watermark: 'TEST', printerName: '', cameraBridge: new URLSearchParams(location.search).get('arch') !== 'ia32', platform: 'mock', arch: new URLSearchParams(location.search).get('arch') || 'x64', displays: [{ w: 1080, h: 1920, scale: 1, touch: 'available', primary: true }], catalog: await fetch('driver-catalog.json').then((r) => r.json()).catch(() => ({})) }),
     scan: async () => { await sleep(600); return { ok: true, data: fakeScan } },
     internet: async () => ({ ok: true, status: 200, ms: 182 }),
     printTest: async () => { await sleep(900); return { ok: true, line: 'printed|DS-RX1|PR (4x6)|...' } },
@@ -234,7 +234,16 @@ async function checkCameras(devs) {
   let health = null
   if (!MOCK) { try { const r = await fetchT(`${BRIDGE}/health`); health = r.ok ? await r.json() : null } catch { health = null } }
   else health = { connected: false, error: '카메라 없음' }
-  if (health && health.connected) {
+  const x86 = info && info.arch === 'ia32'
+  if (x86) {
+    // 32비트 윈도우(중고 부스에 흔함) — 캐논 부품(EDSDK)이 64비트 전용이라 캐논은 못 쓴다. 웹캠 · 프린터는 시험된다
+    list.push({
+      level: canonUsb.length ? 'bad' : 'info',
+      title: canonUsb.length ? '캐논 카메라가 꽂혀 있는데, 32비트 윈도우라 못 써요' : '32비트 윈도우 — 캐논 DSLR 은 못 써요',
+      detail: `${canonUsb.length ? `${canonUsb.map((d) => d.name).join(', ')} · ` : ''}캐논 부품이 64비트 윈도우 전용이에요. 지금은 웹캠으로 찍어요.`,
+      fixes: ['캐논까지 시험하려면 이 PC 에 64비트 윈도우 10/11 을 새로 까세요(설정 › 시스템 › 정보 › 「x64 기반 프로세서」면 됩니다)', '그동안은 USB 웹캠을 꽂아 찍기 · 인쇄를 시험하세요'],
+    })
+  } else if (health && health.connected) {
     list.push({
       level: 'ok', title: `캐논 ${health.model || 'DSLR'} 연결됨`, detail: '포토부스가 이 카메라로 찍어요(웹캠보다 먼저).',
       mount: (media) => {
@@ -420,7 +429,7 @@ function checkPrinters(devs) {
     const fixes = []
     if (cat && cat.local && cat.sha256 && ['inf-zip', 'zip-exe', 'exe', 'msi'].includes(cat.kind)) {
       // 넣어 온 공식 파일로 깐다(신포니아 — 제조사 약관상 앱이 인터넷에서 직접 받지 않는다)
-      fixes.push(`「드라이버 설치」를 누르세요 — USB · 앱 폴더에 넣어 온 공식 파일(${cat.file})을 찾아 확인(sha256)한 뒤 깔아요`, '못 찾으면 「파일 고르기」로 그 파일을 고르세요', '윈도우 허용 창이 뜨면 「예」, 설치 창이 뜨면 끝까지', cat.tip || '')
+      fixes.push(`「드라이버 설치」를 누르세요 — USB · 다운로드 폴더 · 앱 폴더에서 공식 파일(${cat.file})을 찾아 확인(sha256)한 뒤 깔아요`, `파일이 없으면 「공식 다운로드 페이지」에서 ${cat.file} 을 받은 뒤 다시 「드라이버 설치」 (이름이 바뀌었으면 「파일 고르기」)`, '윈도우 허용 창이 뜨면 「예」, 설치 창이 뜨면 끝까지', cat.tip || '')
       const install = async (o, el) => {
         o.innerHTML = '<span class="spin"></span> 찾는 중… <div class="bar"><i></i></div>'
         const bar = $('.bar i', el)
@@ -481,7 +490,8 @@ async function checkOther() {
   }
   const cc = (scan && scan.cameraConsent) || {}
   if (cc.machine === 'Deny') list.push({ level: 'bad', title: '윈도우가 이 PC 전체에서 카메라를 막아요', fixes: ['관리자 계정으로 설정 → 개인 정보 및 보안 → 카메라 → 「카메라 액세스」 켜기'] })
-  list.push({ level: 'info', title: `윈도우 ${scan && scan.os ? scan.os.replace(/^Microsoft /, '') : '정보 없음'}`, detail: `앱 ${info ? info.version : ''}${info && info.watermark ? ` · 워터마크 ${info.watermark}` : ''}` })
+  list.push({ level: info && info.arch === 'ia32' ? 'warn' : 'info', title: `윈도우 ${scan && scan.os ? scan.os.replace(/^Microsoft /, '') : '정보 없음'}${info && info.arch === 'ia32' ? ' · 32비트' : ''}`,
+    fixes: info && info.arch === 'ia32' ? ['32비트 윈도우는 캐논 DSLR · 보통 포토부스 앱을 못 써요 — 실제 운영엔 64비트 윈도우 10/11 을 새로 까세요'] : [], detail: `앱 ${info ? info.version : ''}${info && info.watermark ? ` · 워터마크 ${info.watermark}` : ''}` })
   return list
 }
 
