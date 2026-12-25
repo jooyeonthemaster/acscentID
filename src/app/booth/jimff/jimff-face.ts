@@ -21,8 +21,9 @@ export const FACE_OK = 0.8
 /**
  * 덮기 전 최소 점수 — 덮은 뒤 점수만 보면 아예 다른 사람(0.2)도 눈코입 덕에 0.83 으로 통과해, 얼굴형 · 머리가 남인 사진이 나간다.
  * 같은 시험에서 FLUX.3 0.78 이상 · GPT 0.77 이상 · Nano Banana 3 0.76 이상 · Seedream(빠름) 0.61~0.82(모자라면 중간으로 다시 만든다)
+ * 2026-12-25 0.7 → 0.75: 바꿔 붙인 남의 얼굴 · 다른 사진이 0.71 · 0.73 으로 통과했다. 진짜 손님 얼굴 296개(실제 60팀 · 가상 100장면)는 최저 0.79
  */
-export const SAME_BEFORE = 0.7
+export const SAME_BEFORE = 0.75
 /** 5점(눈 바깥 끝 · 코끝 · 입꼬리)을 맞춘 뒤 남는 어긋남 ÷ 얼굴 폭 — 이보다 크면 각도가 달라 덮지 않는다 */
 export const MAX_MISFIT = 0.07
 const KEY = [33, 263, 1, 61, 291]
@@ -140,12 +141,10 @@ export const BODY_COVER = 0.85
 export const BODY_HAIR = 0.6
 export const BODY_BG = 8
 /** 빠른 길: 찍은 사람 자리 둘레 밖에 새로 생긴 사람 자리(찍은 사람 넓이 대비) — 이보다 크면 사람이 더해졌을 수 있어 원래 검사로 */
-export /** 빠른 길(얼굴이 다 픽셀로 같으면 사람 자리만 보고 통과) — 2026-12-23 100번 시험 통과 100/100 · 망친 사진 실제 통과 0, 사용자 「빠른 길 이제 키자」로 켬 */
+export /** 빠른 길(사람 자리 · 배경이 그대로면 손님 얼굴을 그 자리에서만 확인) — 2026-12-23 100번 시험 통과 100/100 · 망친 사진 실제 통과 0, 사용자 「빠른 길 이제 키자」로 켬 */
 const FAST_PATH = true
 const BODY_EXTRA = 0.15
-/** 빠른 길 기준 — 2026-12-23 현장 손님 사진 8팀: 원래 검사로는 모두 같은 사람(0.97~0.99)인데 얼굴 픽셀 0.87 · 0.90 · 사람 자리 0.83 으로
- *  빠른 길을 못 탔다(현장 1명 팀 얼굴 확인 34초 · 빠른 길 0/4). 빠른 길은 찍은 얼굴을 그대로 덮으므로 얼굴은 손님 것 — 기준만 조금 푼다 */
-const FAST_PIX = 0.85
+/** 빠른 길 사람 자리 기준 — 2026-12-23 현장 손님 사진 8팀: 사람 자리 0.83 으로 빠른 길을 못 탔다. 얼굴은 같은 사람 점수로 따로 본다 */
 const FAST_COVER = 0.8
 /** 찍은 사진의 얼굴 · 특징값 — AI 를 기다리는 동안 미리 읽어 둔다 */
 /** marks: null 이면 아직 안 셌다 — keepFaces 가 원래 검사로 갈 때만 센다(빠른 길은 쓰지 않는다, 2026-12-23) */
@@ -244,7 +243,8 @@ async function lookAgain(src: HTMLCanvasElement, f: P[], scale = 2.6): Promise<P
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 512, 512)
   ctx.drawImage(src, cx - side / 2, cy - side / 2, side, side, 0, 0, 512, 512)
   await bgTurn()
-  return (await faceLandmarks(c))
+  // 512 조각을 한 번만 본다 — faceLandmarks 는 이 조각을 다시 열 조각으로 나눠 봐 얼굴마다 검출 10번이었다(2026-12-25 속도 연구: 결과 같고 빠름)
+  return (await faceLandmarksOnce(c))
     .map((m) => m.map((p) => ({ x: cx - side / 2 + p.x * k, y: cy - side / 2 + p.y * k })))
     .filter((m) => Math.hypot(m[1].x - f[1].x, m[1].y - f[1].y) < faceW(f) * (squashed ? 1 : 0.4) && faceW(m) > faceW(f) * 0.6)
     .sort((a, b) => Math.hypot(a[1].x - f[1].x, a[1].y - f[1].y) - Math.hypot(b[1].x - f[1].x, b[1].y - f[1].y))[0] ?? null
@@ -379,11 +379,25 @@ function realFaces(src: HTMLCanvasElement, faces: P[][]): P[][] {
   return skin.length ? skin : faces
 }
 
+/** 눈/볼 밝기가 이 이상이면 사람 얼굴이 아니다(진짜 얼굴은 0.79 아래 — 2026-12-25 손님 얼굴 299개, 백월 무늬 1.42~1.45 · 겹친 볼 1.51) */
+const FAKE_EYE = 0.9
+
+/**
+ * 찍은 사진의 손님 얼굴 — 살색 · 눈 거르기를 한 뒤 손님 무리를 고른다.
+ * 2026-12-25: 백월 오른쪽(x≈1100 · y≈580)의 무늬가 손님 얼굴보다 크게(폭 165px) 잡혀, 손님 무리 고르기(가장 큰 얼굴의 0.6배 이상)가
+ *   그 무늬만 고르고 진짜 손님(폭 90px 안팎)을 뺐다 — 그 컷은 손님 얼굴 확인 없이 지나갔다(12/23 · 12/24 실제 손님 3팀). 눈 거르기를 고르기 전에 한다
+ */
+export function guestFaces(src: HTMLCanvasElement, faces: P[][]): P[][] {
+  const skin = realFaces(src, faces)
+  const eyes = skin.filter((f) => eyeDark(src, f) < FAKE_EYE)
+  return pickGuests(eyes.length ? eyes : skin)
+}
+
 /**
  * 눈(홍채 468 · 473) 밝기 ÷ 볼(50 · 280) 밝기 — 사람 눈은 볼보다 어둡다(2026-12-22 실측: 진짜 행인 0.48~0.70, 백월 「&」 글자 1.03).
  * 「배경에 남은 사람」을 셀 때만 쓴다. 특징점이 468 개뿐이면 눈꼬리(33 · 263)로
  */
-function eyeDark(made: HTMLCanvasElement, f: P[]): number {
+export function eyeDark(made: HTMLCanvasElement, f: P[]): number {
   const ctx = made.getContext('2d', { willReadFrequently: true })!
   const lum = (p: P) => {
     const d = ctx.getImageData(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3).data
@@ -416,7 +430,7 @@ function skinShare(made: HTMLCanvasElement, f: P[]): number {
 export async function readShotFaces(shot: HTMLCanvasElement, withMarks = true): Promise<ShotFaces | null> {
   const model = await getSface()
   if (!model) return null
-  const faces = pickGuests(realFaces(shot, await findFaces(shot, 0, true)))
+  const faces = guestFaces(shot, await findFaces(shot, 0, true))
   return { faces, marks: withMarks ? await shotMarks(shot, faces) : null }
 }
 async function shotMarks(shot: HTMLCanvasElement, faces: P[][]): Promise<Float32Array[]> {
@@ -454,34 +468,56 @@ export async function keepFaces(shot: HTMLCanvasElement, made: HTMLCanvasElement
     const pix = at.map((a) => a.score)
     lap('pix')
     // 옷만 바꾼 컷: 눈이 볼보다 어둡지 않은 「얼굴」은 손님이 아니다 — 두 사람이 겹친 볼 · 머리카락이 얼굴로 잡혔다(t062: 눈/볼 1.51, 진짜 얼굴 0.15~0.34)
-    const notFace = (f: P[]) => outfit && eyeDark(shot, f) >= 0.9
-    // 빠른 길(2026-12-23 사용자 「여럿일 때 더 빠르게」) — 손님 얼굴이 모두 픽셀 그대로이고 사람 자리 · 머리카락 · 배경도 그대로면,
-    //   AI 사진에서 얼굴 다시 찾기 · 특징값 · 배경 사람 찾기(컷마다 1.8~3.5초)를 건너뛴다. 하나라도 애매하면 아래 원래 검사로
+    const notFace = (f: P[]) => outfit && eyeDark(shot, f) >= FAKE_EYE
+    // 빠른 길(2026-12-23 사용자 「여럿일 때 더 빠르게」 · 2026-12-25 「가운데 길」로 넓힘) — 사람 자리 · 배경이 그대로면 손님 얼굴마다 **그 자리**에서만
+    //   다시 찾아 같은 사람인지(SFace) 확인하고 덮는다. AI 사진 전체 얼굴 찾기 · 배경 사람 찾기(컷마다 3~20초)를 건너뛴다.
+    //   예전 빠른 길은 얼굴 픽셀이 0.85 넘어야 탔는데, 현장(12/24) 절반이 0.85 아래로 원래 검사에 가서 거의 다 통과했다(컷당 9.7초 · 겹치면 1분).
+    //   픽셀만 보면 바꿔 붙인 남의 얼굴도 0.85~0.9 가 나와(시험) 이제 픽셀과 상관없이 모든 손님 얼굴을 같은 사람 점수로 본다.
+    //   머리 모양은 얼굴로 확인하므로 보지 않는다(원래 검사도 안 본다). 그 자리에서 얼굴을 못 찾거나 덮은 뒤 점수가 모자라면 원래 검사로,
+    //   그 자리 얼굴이 남이면 바로 다시 만든다 — 시험(design-review/jimff-two-review/speed-1224): 실제 60팀 · 가상 100장면 모두 통과, 망친 사진은 지금과 같거나 더 막음
     const real = fo.map((f, o) => ({ o, fake: notFace(f) })).filter((x) => !x.fake)
     const pixNote = `얼굴 픽셀 ${fo.map((f, o) => (notFace(f) ? '가짜' : pix[o].toFixed(2))).join(' ')}`
-    if (outfit && FAST_PATH) slow = !real.length ? `진짜 얼굴 없음(${pixNote})` : real.some((x) => pix[x.o] < FAST_PIX) ? pixNote : ''
-    if (FAST_PATH && outfit && fo.some((f) => !notFace(f)) && fo.every((f, o) => notFace(f) || pix[o] >= FAST_PIX)) {
+    if (outfit && FAST_PATH) slow = !real.length ? `진짜 얼굴 없음(${pixNote})` : ''
+    if (FAST_PATH && outfit && real.length) {
       const body = await keepBody(shot, made)
       lap('body')
-      const bodyOk = body.why !== '찍은 사진에 사람이 없음' && body.cover >= FAST_COVER && body.hair >= BODY_HAIR && body.bg <= BODY_BG && body.extra <= BODY_EXTRA
+      const bodyOk = body.why !== '찍은 사진에 사람이 없음' && body.cover >= FAST_COVER && body.bg <= BODY_BG && body.extra <= BODY_EXTRA
       if (bodyOk) {
-        let image = copy(made)
+        let image = copy(made), missed = ''
         const faces: FaceCheck['faces'] = []
         for (const [o, f] of fo.entries()) {
           if (notFace(f)) continue
-          // 찍은 얼굴의 눈코입을 같은 자리(가장 잘 맞은 밀림)에 덮는다 — 픽셀은 같아도 AI 가 살짝 매끈하게 그린 것을 되돌린다
-          const g = f.map((p) => ({ x: p.x + at[o].dx, y: p.y + at[o].dy }))
-          const next = copy(image)
-          const pasted = pasteFaceDetail(next.getContext('2d', { willReadFrequently: true })!, made, shot, f, g, 1)
-          if (pasted) image = next
-          faces.push({ before: pix[o], after: pix[o], misfit: 0, pasted, pix: pix[o] })
+          await bgTurn()
+          // 그 자리(가장 잘 맞은 밀림)에서 다시 찾는다
+          const g = await lookAgain(made, f.map((p) => ({ x: p.x + at[o].dx, y: p.y + at[o].dy })))
+          if (!g) { missed = `${o + 1}번 얼굴을 그 자리에서 못 찾음`; break }
+          const mark = orig.marks?.[o] ?? await embed(model.ort, model.session, shot, f)
+          const before = dot(mark, await embed(model.ort, model.session, made, g))
+          if (before < SAME_BEFORE) return no(`원본과 다른 얼굴(그 자리 ${before.toFixed(2)})`, true)
+          // 찍은 얼굴의 눈코입을 덮는다 — 더 닮을 때만
+          let after = before, pasted = false
+          const off = misfit(f, g)
+          if (off <= MAX_MISFIT) {
+            const next = copy(image)
+            if (pasteFaceDetail(next.getContext('2d', { willReadFrequently: true })!, made, shot, f, g, 1)) {
+              const score = dot(mark, await embed(model.ort, model.session, next, g))
+              if (score > before) { image = next; after = score; pasted = true }
+            }
+          }
+          if (after < FACE_OK) { missed = `${o + 1}번 덮은 뒤 ${after.toFixed(2)}`; break }
+          faces.push({ before, after, misfit: off, pasted, pix: pix[o] })
         }
         lap('paste')
-        console.log('[jimff-face] 빠른 길 통과', `몸 ${body.cover} · 머리 ${body.hair} · 배경 ${body.bg} · 바깥 ${body.extra}`)
-        return { ok: true, image, why: '', again: true, faces, ms, fast: true }
+        if (!missed) {
+          console.log('[jimff-face] 빠른 길 통과', `몸 ${body.cover} · 머리 ${body.hair} · 배경 ${body.bg} · 바깥 ${body.extra}`)
+          return { ok: true, image, why: '', again: true, faces, ms, fast: true }
+        }
+        slow = `빠른 길 못 감(${missed} · ${pixNote})`
+        console.log('[jimff-face] 빠른 길 못 감 — 원래 검사', missed)
+      } else {
+        slow = `몸 확인 ${body.cover < FAST_COVER ? `손님이 빠짐(몸 ${Math.round(body.cover * 100)}%)` : body.why && !body.why.startsWith('머리') ? body.why : '바깥이 넓음'}(몸 ${body.cover} · 머리 ${body.hair} · 배경 ${body.bg} · 바깥 ${body.extra})`
+        console.log('[jimff-face] 빠른 길 못 감 — 원래 검사', slow)
       }
-      slow = `몸 확인 ${body.cover < FAST_COVER ? `손님이 빠짐(몸 ${Math.round(body.cover * 100)}%)` : body.why || '바깥이 넓음'}(몸 ${body.cover} · 머리 ${body.hair} · 배경 ${body.bg} · 바깥 ${body.extra})`
-      console.log('[jimff-face] 빠른 길 못 감 — 원래 검사', body.why || `바깥 ${body.extra}`)
     }
     const eo = orig.marks ?? await shotMarks(shot, fo)
     lap('marks')

@@ -130,13 +130,26 @@ export async function POST(request: NextRequest) {
       }
     }
     const token = group ?? createResultToken(Date.now(), resultRetentionForSite(body?.site))
-    const { error: uploadError } = await serviceClient.storage
+    const put = () => serviceClient.storage
       .from(RESULT_PHOTO_BUCKET)
       .upload(group && isResultPart(part) ? resultPartPath(group, part) : resultPhotoPath(token), buffer, {
         contentType: 'image/jpeg',
         cacheControl: '3600',
         upsert: false,
       })
+    // 저장소가 가끔 HTML 오류 페이지를 돌려준다(2026-12-25 20:17 JIMFF 결과지 한 장이 그래서 빠짐) — 한 번 더.
+    //   덧붙는 그림을 부스가 다시 보냈는데 첫 요청이 늦게 들어가 있었다면 「이미 있음」 — 같은 그림이니 성공으로 친다
+    let { error: uploadError } = await put()
+    const already = (e: typeof uploadError) => Boolean(e && /already exists|duplicate|resource already/i.test(`${e.message} ${(e as { statusCode?: string }).statusCode ?? ''}`))
+    let retried = false
+    if (uploadError && !already(uploadError)) {
+      console.warn('Photobooth result upload retry:', uploadError.message)
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      retried = true
+      ;({ error: uploadError } = await put())
+    }
+    // 덧붙는 그림을 다시 보냈거나, 첫 시도가 오류로 답했지만 실제로는 들어가 있었다(같은 토큰 · 같은 그림) — 성공으로 친다
+    if (uploadError && already(uploadError) && (group || retried)) uploadError = null
     if (uploadError) {
       console.error('Photobooth result upload failed:', uploadError)
       return NextResponse.json({ error: '사진을 올리지 못했습니다' }, { status: 500 })

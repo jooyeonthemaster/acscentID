@@ -35,11 +35,12 @@ export function photoKeepLabel(): string {
 
 /** 사진(JPEG data URL) 올리기 → 폰 저장 페이지. 펀그라운드 화면이면 site 표시를 붙여 24시간 보관으로 */
 /** site: 'jimff' — JIMFFLEX 부스 결과는 행사 끝나고 30일 보관(result-photo.ts). 없으면 펀그라운드 화면만 표시 */
-export async function savePhoto(ticket: string, jpeg: string, site?: 'jimff'): Promise<SavedLink> {
+/** timeoutMs: 이만큼 지나면 요청을 실제로 끊는다(기다리기만 그만두면 연결을 붙들고 있어 다음 요청이 밀린다 — JIMFF 2026-12-25) */
+export async function savePhoto(ticket: string, jpeg: string, site?: 'jimff', timeoutMs = 45_000): Promise<SavedLink> {
   const res = await fetch('/api/photobooth/result', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ticket, imageBase64: jpeg, ...(site ? { site } : isFungroundSite() ? { site: FUNGROUND_SITE } : {}) }),
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(timeoutMs),
   })
   if (!res.ok) throw await readError(res, '사진을 올리지 못했어요.')
   const data = await res.json()
@@ -49,10 +50,11 @@ export async function savePhoto(ticket: string, jpeg: string, site?: 'jimff'): P
 }
 
 /** JIMFFLEX — 방금 올린 사진(group 토큰)에 덧붙는 사주 · 관상 결과지 한 장(part 's1'~'s4' · 'f1'~'f4', 2026-12-20) */
-export async function savePart(ticket: string, jpeg: string, group: string, part: string): Promise<void> {
+export async function savePart(ticket: string, jpeg: string, group: string, part: string, timeoutMs = 25_000): Promise<void> {
   const res = await fetch('/api/photobooth/result', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ticket, imageBase64: jpeg, site: 'jimff', group, part }),
+    signal: AbortSignal.timeout(timeoutMs),
   })
   if (!res.ok) throw await readError(res, '결과지를 올리지 못했어요.')
 }

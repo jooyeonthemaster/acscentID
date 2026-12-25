@@ -39,7 +39,7 @@ import { readGuestFaces, readGuestSaju } from './jimff-guests'
 import { renderFacePhone, renderSajuPhone } from './jimff-phone'
 import { useStageCamera, type StageCamera } from './use-stage-camera'
 import { FlapBoard, FlapTile, LOGO_ROWS, RedFilm } from './Flap'
-import { bgTurn, faceCloseUp, findFaces, heldMs, holdBackground, keepFaces, pickGuests, preloadFaceKeep, readShotFaces, warmFaceKeep } from './jimff-face'
+import { bgTurn, heldMs, holdBackground, keepFaces, preloadFaceKeep, readShotFaces, warmFaceKeep } from './jimff-face'
 import { JimffPanel, type JimffJob } from './JimffOperator'
 import { JimffAppAdmin } from './JimffAppAdmin'
 import { cropFace, makeFaceReading, makeReadingPortrait, makeSajuReading, readFace, type FaceRead, type PillarCell, type ReadingPortrait, type ReadingResult } from './jimff-reading'
@@ -59,6 +59,10 @@ const BOARD_TILE = 260
 /** 폰 저장 주소를 이만큼 못 받으면 QR 없이 인화한다 */
 /** 폰 저장 주소 — 한 번에 이만큼 기다리고, 못 받으면 한 번 더(5차 점검 G-13: 12초에 끊겨 QR 없는 인화본이 나갔는데 서버엔 늦게 저장됐다) */
 const UPLOAD_WAIT_MS = 20_000
+/** 합성이 끝난 뒤 사주 · 관상 먼저 올리기를 더 기다리는 시간 — 넘으면 사진과 결과지를 따로 올린다 */
+const EARLY_WAIT_MS = 30_000
+/** 결과지 그리기를 더 기다리는 시간 — 넘으면 결과지 없이(사진 받기 QR) */
+const SHEETS_WAIT_MS = 20_000
 /** 결과 연출 — 다 만든 컷들이 오른쪽에서 왼쪽으로 갤러리처럼 지나간 뒤(jimff.css jc-pan 과 같은 길이) 인화본 · QR 이 떠오른다 */
 const REVEAL_MS = 7_000
 /** 갤러리에 띄울 컷 크기(화면 높이 820px 칸) */
@@ -75,6 +79,8 @@ interface Review { src: string; span: number; endsAt: number; opensAt: number; a
 /** 확인 화면이 뜬 직후의 누름은 받지 않는다 — 마지막 셔터에 맞춰 누른 손이 다시 찍기로 이어지지 않게 */
 const REVIEW_GUARD_MS = 1500
 /** 「컷마다 리모컨」 — 기다리기 시작하고 이만큼은 누름을 안 받는다(시작 누름이 한 번 더 들어가는 것 막기) */
+/** 셔터 몇 ms 전부터 뒤 작업(앞 팀 얼굴 검사)을 멈추나 — 초읽기 숫자 · 셔터가 밀리지 않게 */
+const HOLD_BEFORE_MS = 3500
 const PRESS_GUARD_MS = 900
 /** 「컷마다 리모컨」 — 안 누르면 이때 「준비되면 리모컨을」 다시, 마지막 때는 저절로 센다(무대가 멈춰 있지 않게) */
 const PRESS_NUDGE_MS = [15_000, 30_000]
@@ -129,27 +135,97 @@ function useTicker(on: boolean) {
 
 const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('시간 초과')), ms))])
 
-/** AI 레드카펫 사진 — 서버가 네 컷을 동시에. best(GPT) 보통 75초 · mid(Nano Banana 3 → FLUX.3) 50초 · fast(Seedream) 15초. 첫 요청이 이보다 늦으면 평상복 원본으로(서버 maxDuration 180초) */
-const AI_WAIT_MS = 110_000
+/** 무대에서 찍느라 멈춘 시간은 빼고 ms 가 지나면 실패 — 내려보낸 팀의 뒤 작업(얼굴 확인)이 끝나지 않고 멈춰 팀이 사라지던 것(2026-12-25 20:11)을 막는다 */
+function withActiveTimeout<T>(p: Promise<T>, ms: number, why: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t0 = performance.now(), h0 = heldMs()
+    let over = false
+    const tick = window.setInterval(() => {
+      if (performance.now() - t0 - (heldMs() - h0) < ms) return
+      over = true; window.clearInterval(tick); reject(new Error(why))
+    }, 500)
+    p.then((v) => { window.clearInterval(tick); if (!over) resolve(v) }, (e) => { window.clearInterval(tick); if (!over) reject(e) })
+  })
+}
+
+/**
+ * AI 레드카펫 사진 — 서버가 네 컷을 동시에 만들어 끝나는 대로 흘려보낸다(stream). 한 번 요청의 상한 — 넘으면 받은 컷만 쓰고 나머지는 다시 만들기 · 원본.
+ * 2026-12-25 이틀 375건: 서버 안 중앙 13초 · 최장 38초. 예전 110초는 응답을 못 받는 경우(연결 막힘)만 길게 기다렸다
+ */
+const AI_WAIT_MS = 100_000
+/** 서버가 받았다는 첫 줄({t:'start'})을 이 안에 못 받으면 — 요청이 브라우저 대기열 · 망에 막혔다. 끊고 저장된 결과를 찾거나 다시 보낸다 */
+const AI_START_MS = 20_000
+/** 받다 끊기면 저장된 결과를 이 간격으로 다시 받아 본다(다시 만들지 않는다) */
+const AI_POLL_MS = 2_500
+/** 끊긴 뒤 서버가 요청을 받은 흔적(저장된 결과)이 이만큼 없으면 — 서버에 닿지 않은 것. 시간이 남으면 다시 보낸다 */
+const AI_LOST_MS = 15_000
+/** 한 컷 확인(그림 풀기 → 얼굴 확인) 상한 — 무대 촬영으로 멈춘 시간은 빼고. 넘으면 그 컷은 실패(현장 느린 길 99% 약 60초 → 가운데 길 뒤로는 몇 초) */
+const CUT_CHECK_MS = 45_000
 /** 다시 만들기까지 합친 한 팀의 AI 상한 — 넘으면 원본으로(4차 점검 A-4: 최악 6분이던 것). 다시 만들기는 이만큼 남았을 때만 */
 const AI_TOTAL_MS = 150_000
 const AI_RETRY_MIN_MS = 45_000
 /** 만드는 화면의 막대가 이만큼에 가득 찬다(그 뒤로는 끝에서 기다린다) */
 const AI_EXPECT_MS: Record<JimffAiModel, number> = { best: 80_000, mid: 55_000, fast: 20_000 }
 const AI_WAIT_NOTE: Record<JimffAiModel, string> = { best: '1분쯤 걸려요', mid: '1분 안에 끝나요', fast: '잠깐이면 돼요' }
-/** 서버로 보내는 컷 크기 — 세로 2:3, 한 장 1.5MB 안 */
+/** 서버로 보내는 컷 크기 · JPEG 품질 — 세로 2:3, 한 장 1.5MB 안(품질 시험: design-review/jimff-two-review/speed-1225) */
 const AI_SEND_W = 1024
+const AI_SEND_Q = 0.88
 
 type Award = { title: string; review: string; band: string; ai: boolean }
 
-function shrink(shot: HTMLCanvasElement, width: number): string {
-  if (shot.width <= width) return shot.toDataURL('image/jpeg', 0.88)
+/**
+ * 빈 컷 막기 — 12/25 20:04 1명 팀 인화본이 사진 없이 빨간 틀만 나왔다(찍고 10초 뒤 올린 첫 컷은 멀쩡, 110초 뒤엔 빈 캔버스 —
+ * GPU 캔버스가 지워진 것으로 본다). 다 찍으면 컷마다 JPEG 사본을 떠 두고, 인화본 그리기 전에 비었으면 사본으로 되살린다
+ */
+function backupShots(shots: HTMLCanvasElement[]): Promise<(Blob | null)[]> {
+  return Promise.all(shots.map((c) => new Promise<Blob | null>((ok) => { try { c.toBlob((b) => ok(b), 'image/jpeg', 0.92) } catch { ok(null) } })))
+}
+/** 9×9 점을 작게 뽑아 모두 투명(또는 크기 0)이면 빈 컷 */
+function isBlank(c: HTMLCanvasElement): boolean {
+  if (!c.width || !c.height) return true
+  try {
+    const t = document.createElement('canvas'); t.width = t.height = 9
+    const ctx = t.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return false
+    ctx.drawImage(c, 0, 0, 9, 9)
+    const d = ctx.getImageData(0, 0, 9, 9).data
+    t.width = t.height = 0
+    for (let i = 3; i < d.length; i += 4) if (d[i] !== 0) return false
+    return true
+  } catch { return false }
+}
+async function fromBlob(b: Blob): Promise<HTMLCanvasElement> {
+  const bmp = await createImageBitmap(b)
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height
+  c.getContext('2d')?.drawImage(bmp, 0, 0); bmp.close()
+  return c
+}
+/** 빈 컷을 사본으로 바꾼다 — AI 컷이 비었으면 그 자리 찍은 컷(사본)으로. 되살린 수를 돌려준다 */
+async function unblank(pics: HTMLCanvasElement[], backups: Promise<(Blob | null)[]>): Promise<{ pics: HTMLCanvasElement[]; fixed: number; lost: number }> {
+  const bad = pics.map((p, i) => (isBlank(p) ? i : -1)).filter((i) => i >= 0)
+  if (!bad.length) return { pics, fixed: 0, lost: 0 }
+  const saved = await withTimeout(backups, 5_000).catch(() => [] as (Blob | null)[])
+  const out = pics.slice()
+  let fixed = 0
+  for (const i of bad) {
+    const b = saved[i]
+    if (!b) continue
+    try { out[i] = await fromBlob(b); fixed++ } catch (cause) { console.error('[jimff] 빈 컷 되살리기 실패', cause) }
+  }
+  return { pics: out, fixed, lost: bad.length - fixed }
+}
+
+function shrink(shot: HTMLCanvasElement, width: number, quality = 0.88): string {
+  if (shot.width <= width) return shot.toDataURL('image/jpeg', quality)
   const c = document.createElement('canvas')
   c.width = width; c.height = Math.round(shot.height * (width / shot.width))
-  const ctx = c.getContext('2d')!
+  const ctx = c.getContext('2d')
+  if (!ctx) throw new Error('캔버스를 만들지 못했어요(메모리)')
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(shot, 0, 0, c.width, c.height)
-  return c.toDataURL('image/jpeg', 0.88)
+  const out = c.toDataURL('image/jpeg', quality)
+  c.width = c.height = 0
+  return out
 }
 
 /**
@@ -161,7 +237,8 @@ function fitShot(pic: HTMLCanvasElement, shot: HTMLCanvasElement): HTMLCanvasEle
   const k = shot.width / pic.width
   const c = document.createElement('canvas')
   c.width = shot.width; c.height = Math.round(pic.height * k)
-  const ctx = c.getContext('2d')!
+  const ctx = c.getContext('2d')
+  if (!ctx) throw new Error('캔버스를 만들지 못했어요(메모리)')
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(pic, 0, 0, c.width, c.height)
   pic.width = pic.height = 0
@@ -171,11 +248,16 @@ function fitShot(pic: HTMLCanvasElement, shot: HTMLCanvasElement): HTMLCanvasEle
 function toCanvas(src: string): Promise<HTMLCanvasElement> {
   return new Promise((resolve, reject) => {
     const img = new Image()
+    // onload 안에서 오류가 나면(캔버스를 못 만듦 등) 이 약속이 끝나지 않아 팀이 통째로 멈췄다 — 실패로 돌린다(2026-12-25 점검)
     img.onload = () => {
-      const c = document.createElement('canvas')
-      c.width = img.naturalWidth; c.height = img.naturalHeight
-      c.getContext('2d')!.drawImage(img, 0, 0)
-      resolve(c)
+      try {
+        const c = document.createElement('canvas')
+        c.width = img.naturalWidth; c.height = img.naturalHeight
+        const ctx = c.getContext('2d')
+        if (!ctx) throw new Error('캔버스를 만들지 못했어요(메모리)')
+        ctx.drawImage(img, 0, 0)
+        resolve(c)
+      } catch (cause) { reject(cause instanceof Error ? cause : new Error(String(cause))) }
     }
     img.onerror = () => reject(new Error('AI 사진을 열지 못했어요.'))
     img.src = src
@@ -221,29 +303,99 @@ const phoneOrigin = () => (window.location.hostname === 'localhost' ? window.loc
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
-type Dressed = { images?: (string | null)[]; award?: JimffAward; awardAi?: boolean; error?: string }
+/** missing: 상한까지 받지 못한 컷 번호(요청 안 차례) */
+type Dressed = { images?: (string | null)[]; award?: JimffAward; awardAi?: boolean; error?: string; missing?: number[] }
 
-/** AI 사진 요청 한 번(표 하나) — 안 되면 이유를 던진다 */
-async function requestDress(shots: HTMLCanvasElement[], season: JimffSeason, model: JimffAiModel, demo: boolean, faces: (string | null)[] = [], limit = AI_WAIT_MS): Promise<Dressed> {
+/** 서버가 「만들 수 없다」고 답한 것(표 · 키 · 형식) — 다시 받아 봐도 같다 */
+class AiRefused extends Error {}
+
+/**
+ * AI 사진 요청 한 번(표 하나) — 서버가 컷마다 끝나는 대로 보내면 onCut(k, 그림 | null)을 바로 부른다(먼저 온 컷부터 얼굴 확인).
+ * 받다 끊기면(망 · 연결 칸 막힘) 서버가 저장해 둔 결과를 요청 번호(rid)로 다시 받는다 — 다시 만들지 않아 비용 · 시간이 들지 않는다(2026-12-25 20:04: 서버는 14초에 끝냈는데 부스가 110초 동안 못 받아 원본 인화).
+ * 상한(limit)이 지나면 받은 컷만 돌려준다(못 받은 컷은 null). 한 컷도 못 받았으면 이유를 던진다
+ */
+async function requestDress(shots: HTMLCanvasElement[], season: JimffSeason, model: JimffAiModel, demo: boolean, opt: { faces?: (string | null)[]; limit?: number; people?: number; onCut?: (k: number, image: string | null) => void } = {}): Promise<Dressed> {
+  const limit = opt.limit ?? AI_WAIT_MS
   /** 가로 카메라 컷(설정 orientation 'landscape') — 서버가 가로 그림으로 만든다 */
   const wide = shots[0] ? shots[0].width > shots[0].height : false
   const ticket = demo ? await requestDemoTicket() : await requestFreeIdolTicket()
-  if (!ticket) throw new Error('AI 표를 받지 못했어요(데모 상한 · 이용권 모드).')
+  if (!ticket) throw new AiRefused('AI 표를 받지 못했어요(데모 상한 · 이용권 모드).')
+  const t0 = performance.now()
+  const rid = crypto.randomUUID()
+  const images: (string | null | undefined)[] = shots.map(() => undefined)
+  const got = (k: number, image: string | null) => {
+    if (k < 0 || k >= images.length || images[k] !== undefined) return
+    images[k] = image
+    try { opt.onCut?.(k, image) } catch (cause) { console.warn('[jimff] 컷 받기 처리 실패:', cause) }
+  }
+  const all = () => images.map((x) => x ?? null)
+  const forget = () => { void fetch(`/api/photobooth/jimff?rid=${rid}`, { method: 'DELETE', keepalive: true }).catch(() => undefined) }
   const ctrl = new AbortController()
-  const timer = window.setTimeout(() => ctrl.abort(), limit)
+  let started = false
+  let cut = null as 'start' | 'limit' | null
+  const startTimer = window.setTimeout(() => { if (!started) { cut = 'start'; ctrl.abort() } }, Math.min(AI_START_MS, limit))
+  const endTimer = window.setTimeout(() => { cut ??= 'limit'; ctrl.abort() }, limit)
+  let finished: Dressed | null = null
+  let broke = ''
   try {
     const res = await fetch('/api/photobooth/jimff', {
       method: 'POST', cache: 'no-store', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ticket, season, model, wide, photos: shots.map((s) => shrink(s, wide ? Math.round(AI_SEND_W * 1.5) : AI_SEND_W)), faces }),
+      body: JSON.stringify({ ticket, season, model, wide, rid, stream: true, people: opt.people || undefined, faces: opt.faces ?? [], photos: shots.map((s) => shrink(s, wide ? Math.round(AI_SEND_W * 1.5) : AI_SEND_W, AI_SEND_Q)) }),
     })
-    const data = (await res.json().catch(() => null)) as Dressed | null
-    if (!res.ok || !data) throw new Error(data?.error ?? (res.ok ? 'AI 응답을 끝까지 받지 못했어요(연결 끊김 · 응답이 큼)' : `AI 서버 응답 ${res.status}`))
-    return data
+    if (!res.ok || !res.body) {
+      const data = (await res.json().catch(() => null)) as Dressed | null
+      // 4xx 는 표 · 형식 · 키 — 다시 받아 봐도 같다. 5xx 는 서버가 못 받은 것(만들지 않았다)
+      throw res.status < 500 ? new AiRefused(data?.error ?? `AI 서버 응답 ${res.status}`) : new Error(data?.error ?? `AI 서버 응답 ${res.status}`)
+    }
+    const reader = res.body.getReader()
+    const dec = new TextDecoder()
+    let buf = ''
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buf += dec.decode(value, { stream: true })
+      for (let nl = buf.indexOf('\n'); nl >= 0; nl = buf.indexOf('\n')) {
+        const line = buf.slice(0, nl).trim()
+        buf = buf.slice(nl + 1)
+        if (!line) continue
+        const msg = JSON.parse(line) as { t: string; k?: number; image?: string | null; award?: JimffAward; awardAi?: boolean; error?: string }
+        if (msg.t === 'start') started = true
+        else if (msg.t === 'cut' && typeof msg.k === 'number') got(msg.k, typeof msg.image === 'string' ? msg.image : null)
+        else if (msg.t === 'done') finished = { images: all(), award: msg.award, awardAi: msg.awardAi }
+        else if (msg.t === 'error') throw new AiRefused(msg.error ?? 'AI 시상식 사진을 만들지 못했어요.')
+      }
+    }
+    if (!finished) broke = 'AI 응답을 끝까지 받지 못했어요(연결 끊김)'
   } catch (cause) {
-    throw ctrl.signal.aborted ? new Error(`AI 가 ${Math.round(limit / 1000)}초 안에 끝나지 않았어요.`) : cause
+    if (cause instanceof AiRefused) throw cause
+    broke = cut === 'limit' ? `AI 가 ${Math.round(limit / 1000)}초 안에 끝나지 않았어요.` : cut === 'start' ? '서버가 AI 요청을 받았다는 답이 없어요(연결 막힘)' : cause instanceof Error ? cause.message : String(cause)
   } finally {
-    window.clearTimeout(timer)
+    window.clearTimeout(startTimer); window.clearTimeout(endTimer)
   }
+  if (finished) { forget(); return finished }
+  // 끊겼다 — 서버가 저장해 둔 결과를 다시 받는다(상한까지). 서버가 요청을 받은 흔적이 끝내 없으면 이유를 던져 부르는 쪽이 다시 보낸다
+  console.warn('[jimff] AI 응답이 끊김 — 저장된 결과를 다시 받아요:', broke)
+  if (cut !== 'limit') {
+    const since = performance.now()
+    while (performance.now() - t0 < limit) {
+      await wait(AI_POLL_MS)
+      const res = await fetch(`/api/photobooth/jimff?rid=${rid}`, { cache: 'no-store', signal: AbortSignal.timeout(15_000) }).catch(() => null)
+      if (res?.ok) {
+        const data = (await res.json().catch(() => null)) as Dressed | null
+        if (data?.images) {
+          data.images.forEach((image, k) => got(k, image))
+          forget()
+          reportAi(`AI 응답이 끊겨 저장된 결과로 받음(${broke})`, data.images.filter(Boolean).length, shots.length)
+          return { images: all(), award: data.award, awardAi: data.awardAi }
+        }
+      }
+      // 서버가 받았다는 줄(start)도, 받은 컷도 없고 저장된 결과도 한참 없다 — 서버에 닿지 않았다
+      if (!started && images.every((x) => x === undefined) && res?.status === 404 && performance.now() - since > AI_LOST_MS) break
+    }
+  }
+  // 상한까지 못 받았다 — 받은 컷만(없으면 실패)
+  if (images.some((x) => x !== undefined)) return { images: all(), error: broke, missing: images.flatMap((x, k) => (x === undefined ? [k] : [])) }
+  throw new Error(broke)
 }
 
 /**
@@ -280,18 +432,12 @@ function reportAi(note: string, made: number, cuts: number) {
 }
 
 /** gate.sent: AI 요청을 보냈다(사주 · 관상 결과지를 그 뒤 바로 시작) · gate.readsAfter: 검사용 잘게 찾기는 이것(결과지) 뒤에 — 결과지가 먼저 나와 데스크 QR 이 빨리 뜨게(2026-12-23) */
-async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model: JimffAiModel, demo: boolean, want = 0, gate: { sent?: () => void; readsAfter?: Promise<unknown> } = {}): Promise<{ pics: HTMLCanvasElement[]; award: Award; made: number; real: number; error: string | null; t?: DressTimes }> {
+export async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model: JimffAiModel, demo: boolean, want = 0, gate: { sent?: () => void; readsAfter?: Promise<unknown> } = {}): Promise<{ pics: HTMLCanvasElement[]; award: Award; made: number; real: number; error: string | null; t?: DressTimes }> {
   const band = SEASONS[season].band
   try {
-    // 찍은 얼굴은 AI 를 기다리는 동안 읽어 둔다
-    //   한 컷 읽을 때마다 화면에 차례를 넘긴다(한꺼번에 읽으면 그동안 화면이 멈춘다). 빠른 찾기(얼굴 확대 참고 사진용)를 네 컷 먼저, 잘게 찾기(검사용)는 그 뒤
+    // 찍은 얼굴은 AI 를 기다리는 동안 읽어 둔다 — 한 컷 읽을 때마다 화면에 차례를 넘긴다(한꺼번에 읽으면 그동안 화면이 멈춘다)
     const started = performance.now(), held0 = heldMs()
     let turn: Promise<unknown> = wait(400)
-    const quick = shots.map((shot) => {
-      const read = turn.then(() => wait(60)).then(() => findFaces(shot)).catch(() => null)
-      turn = read
-      return read
-    })
     // 잘게 찾기(AI 사진이 오는 18초 뒤에야 쓴다)는 결과지를 다 그린 뒤 — 같은 얼굴 찾기를 나눠 쓰느라 결과지가 13초 늦었다(2026-12-23 흐름 시험). 최대 12초만 기다린다
     if (gate.readsAfter) turn = turn.then(() => Promise.race([gate.readsAfter, activeWait(12_000)]))
     const reads = shots.map((shot) => {
@@ -299,43 +445,33 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
       turn = read
       return read
     })
-    // 얼굴 확대 참고 사진(컷마다) — 빠른 찾기가 끝날 때까지(최대 8초) 기다렸다 같이 보낸다. 늦으면 없이 보낸다
-    const found = await Promise.race([Promise.all(quick), activeWait(8000).then(() => null)])
-    // 손님 무리 얼굴만(뒤로 지나가는 사람까지 넣으면 확대 사진이 넓어지고 남의 얼굴이 들어간다)
-    const closeUps = shots.map((shot, i) => (found?.[i]?.length ? faceCloseUp(shot, pickGuests(found[i]!)) : null))
-    console.log(`[jimff-face] 얼굴 참고 ${closeUps.filter(Boolean).length}/${shots.length}컷 ${Math.round(performance.now() - started)}ms`)
+    // 얼굴 확대 참고 사진은 보내지 않는다(2026-12-25) — 네 컷 얼굴을 찾느라 8초를 기다렸는데 부스 PC 에서는 95% 팀이 8초 안에 못 만들어
+    //   어차피 없이 보냈다(현장 154팀 「AI 보내기 전」 중앙 8.0초). 기다림만 없애 AI 를 바로 부른다 — 결과는 그동안과 같다
+    const closeUps: (string | null)[] = shots.map(() => null)
     // 얼굴이 안 보이는 컷(뒤돈 손님)도 AI 를 부른다 — 옷만 바꾸므로 사람 자리 · 머리카락 · 배경으로 확인할 수 있다(keepBody).
     //   전에는 「결과는 어차피 원본」이라 부르지 않았는데(4차 점검 A-6), 2026-12-23 100번 시험에서 뒤돈 손님 컷이 모두 평상복으로 나갔다
     const send = shots.map((_, i) => i)
-    gate.sent?.()
-    const tm: DressTimes = { sent: performance.now() - started, ai: 0, check: 0, fast: 0, again: 0, cuts: [] }
-    const aiFrom = performance.now()
-    let data: Dressed
-    try {
-      data = await requestDress(send.map((i) => shots[i]), season, model, demo, send.map((i) => closeUps[i]))
-    } catch (cause) {
-      // 받다가 끊김 · 서버 오류 — 시간이 남으면 한 번 더(2026-12-22 15:44: 서버는 다 만들었는데 부스가 응답을 못 받아 원본 인화). 시간 초과 · 표 없음은 다시 해도 같다
-      const why = cause instanceof Error ? cause.message : String(cause)
-      const left = AI_TOTAL_MS - (performance.now() - started - (heldMs() - held0))
-      if (demo || left < AI_RETRY_MIN_MS || /초 안에 끝나지|표를 받지/.test(why)) throw cause
-      reportAi(`첫 요청 실패 → 한 번 더: ${why}`, 0, shots.length)
-      data = await requestDress(send.map((i) => shots[i]), season, model, demo, send.map((i) => closeUps[i]), left)
-    }
-    tm.ai = performance.now() - aiFrom
+    const tm: DressTimes = { sent: 0, ai: 0, check: 0, fast: 0, again: 0, cuts: [] }
     const pics = [...shots]
     /** 컷마다 마지막 실패 이유(다시 만들기에서 통과하면 지운다) */
     const notes = new Map<number, string>()
-    /** 받은 그림을 확인해 채우고, 다시 만들 컷 번호를 돌려준다 */
-    const take = async (images: (string | null)[] | undefined, order: number[]): Promise<number[]> => {
-      const again: number[] = []
-      for (const [k, i] of order.entries()) {
-        const src = images?.[k]
+    /** 다시 만들 컷 — 얼굴이 다름 · 손님이 빠짐, 그리고 서버가 못 만든 컷(2026-12-25: 전에는 null 컷을 다시 만들지 않고 바로 원본) */
+    let again: number[] = []
+    /**
+     * 컷 확인 — 받은 차례대로 하나씩(계산은 이 PC 한 대). 서버가 컷마다 끝나는 대로 보내 먼저 온 컷부터 확인한다(2026-12-25 속도 연구 C-1).
+     * 한 컷 확인에 상한(무대 촬영으로 멈춘 시간 빼고) — 끝나지 않는 확인으로 팀이 사라지지 않게
+     */
+    let chain: Promise<void> = Promise.resolve()
+    const checkCut = async (i: number, src: string | null) => {
+      if (!src) { notes.set(i, `${i + 1}컷 AI 가 못 만듦`); again.push(i); return }
+      const c0 = performance.now()
+      try {
         await bgTurn()
-        const pic = src ? await toCanvas(src).then((c) => fitShot(c, shots[i])).catch(() => null) : null
-        if (!pic) continue
-        await bgTurn()
-        const c0 = performance.now()
-        const kept = await keepFaces(shots[i], pic, reads[i], want, true)
+        const kept = await withActiveTimeout((async () => {
+          const pic = fitShot(await toCanvas(src), shots[i])
+          await bgTurn()
+          return keepFaces(shots[i], pic, reads[i], want, true)
+        })(), CUT_CHECK_MS, '확인 시간 초과')
         const took = performance.now() - c0
         tm.check += took
         if (kept.fast) tm.fast++
@@ -345,14 +481,46 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
         console.log(`[jimff-face] ${i + 1}컷`, kept.ok ? '통과' : kept.why, kept.faces.map((f) => `${f.before.toFixed(2)}→${f.after.toFixed(2)}`).join(' '))
         if (kept.ok) { pics[i] = kept.image; notes.delete(i) }
         else { notes.set(i, `${i + 1}컷 ${kept.why}`); if (kept.again) again.push(i) }
+      } catch (cause) {
+        const why = cause instanceof Error ? cause.message : String(cause)
+        tm.check += performance.now() - c0
+        tm.cuts.push(`${i + 1}컷 실패 ${why}`.slice(0, 120))
+        notes.set(i, `${i + 1}컷 ${why}`)
+        console.warn(`[jimff-face] ${i + 1}컷 확인 실패:`, why)
       }
-      return again
     }
-    const again = await take(data.images, send)
+    const queue = (order: number[]) => (k: number, src: string | null) => {
+      const i = order[k]
+      if (i === undefined) return
+      chain = chain.then(() => checkCut(i, src))
+    }
+    gate.sent?.()
+    tm.sent = performance.now() - started
+    const aiFrom = performance.now()
+    let data: Dressed
+    try {
+      data = await requestDress(send.map((i) => shots[i]), season, model, demo, { faces: send.map((i) => closeUps[i]), people: want, onCut: queue(send) })
+    } catch (cause) {
+      // 서버에 닿지 않음 · 서버 오류(만들지 않음) — 시간이 남으면 한 번 더(2026-12-22 15:44). 표 · 형식 · 키 문제는 다시 해도 같다
+      const why = cause instanceof Error ? cause.message : String(cause)
+      const left = AI_TOTAL_MS - (performance.now() - started - (heldMs() - held0))
+      if (demo || left < AI_RETRY_MIN_MS || cause instanceof AiRefused) throw cause
+      reportAi(`첫 요청 실패 → 한 번 더: ${why}`, 0, shots.length)
+      data = await requestDress(send.map((i) => shots[i]), season, model, demo, { faces: send.map((i) => closeUps[i]), people: want, onCut: queue(send), limit: Math.min(AI_WAIT_MS, left) })
+    }
+    tm.ai = performance.now() - aiFrom
+    // 상한까지 못 받은 컷 — 다시 만들 컷으로
+    for (const k of data.missing ?? []) { const i = send[k]; notes.set(i, `${i + 1}컷 ${data.error ?? '받지 못함'}`); again.push(i) }
+    await chain
     const left = AI_TOTAL_MS - (performance.now() - started - (heldMs() - held0))
     if (again.length && left >= AI_RETRY_MIN_MS) {
-      tm.again = again.length
-      try { await take((await requestDress(again.map((i) => shots[i]), season, 'mid', demo, again.map((i) => closeUps[i] ?? null), left)).images, again) } catch (cause) { console.warn('[jimff] 다시 만들기 실패:', cause) }
+      const redo = [...new Set(again)]
+      again = []
+      tm.again = redo.length
+      try {
+        await requestDress(redo.map((i) => shots[i]), season, 'mid', demo, { faces: redo.map((i) => closeUps[i] ?? null), people: want, onCut: queue(redo), limit: Math.min(AI_WAIT_MS, left) })
+      } catch (cause) { console.warn('[jimff] 다시 만들기 실패:', cause) }
+      await chain
     } else if (again.length) console.warn(`[jimff] 다시 만들 시간이 모자라 원본으로(${Math.round(left / 1000)}초 남음)`)
     // 못 만든 컷은 원본 대신 합성된 컷 하나로 — 합성된 컷이 여럿이면 돌아가며(같은 컷만 겹치지 않게), 시작은 아무거나
     const okAt = shots.flatMap((s, i) => (pics[i] !== s ? [i] : []))
@@ -380,7 +548,7 @@ async function dressShots(shots: HTMLCanvasElement[], season: JimffSeason, model
 async function uploadPhone(jpeg: string, demo: boolean): Promise<{ url: string; qr: string; shotId: string | null; ticket: string; token: string }> {
   const [ticket, shotId] = await Promise.all([demo ? requestDemoTicket() : requestFreeIdolTicket(), demo ? null : logProgramShot(JIMFF_MODE)])
   if (!ticket) throw new Error('올리기 표를 받지 못했어요.')
-  const saved = await savePhoto(ticket, jpeg, 'jimff')
+  const saved = await savePhoto(ticket, jpeg, 'jimff', UPLOAD_WAIT_MS)
   const url = `${phoneOrigin()}${new URL(saved.url).pathname}?plain=1`
   return { url, qr: await makeScreenQr(url), shotId, ticket, token: saved.token }
 }
@@ -389,6 +557,9 @@ async function uploadPhone(jpeg: string, demo: boolean): Promise<{ url: string; 
 interface GuestSheets { saju: string[]; face: string[] }
 /** 결과지 올리기를 이만큼 기다린다 — 늦으면 그쪽 QR 은 빼고 인화(사진 QR 로) */
 const PARTS_WAIT_MS = 25_000
+/** 결과지 한 장은 세 번까지(1초 · 3초 쉬고) — 12/25 20:17 저장소 500 한 번에 사주지 하나가 빠졌다. 사주 · 관상 두 줄로만 같이 올려 연결을 아낀다 */
+const PART_TRIES = 3
+const PART_RETRY_MS = [1_000, 3_000]
 /** 찍은 얼굴로 관상 · 생년월일로 사주 — 결과지를 그린다. 앞 팀 AI 요청이 먼저 나가게 잠깐 뒤에, 무대에서 찍는 동안은 멈추며 */
 async function makeGuestSheets(shots: HTMLCanvasElement[], hi: HTMLCanvasElement | null, ticket: JimffTicket | null, at: number, start?: Promise<unknown>): Promise<GuestSheets> {
   try {
@@ -439,9 +610,16 @@ async function uploadEarly(sheets: Promise<GuestSheets>, shot: HTMLCanvasElement
 async function uploadSheets(sheets: GuestSheets, link: { ticket: string; token: string; url: string }, view: 'a' | 'b' = 'a'): Promise<JimffQrPair> {
   const side = async (list: string[], kind: 's' | 'f') => {
     if (!list.length) return false
-    const sent = await Promise.allSettled(list.map((jpeg, i) => withTimeout(savePart(link.ticket, jpeg, link.token, `${kind}${i + 1}`), PARTS_WAIT_MS)))
-    const fails = sent.filter((r) => r.status === 'rejected')
-    if (fails.length) console.warn(`[jimff-guests] ${kind} 결과지 ${fails.length}/${list.length}장 못 올림`, (fails[0] as PromiseRejectedResult).reason)
+    const fails: unknown[] = []
+    for (let i = 0; i < list.length; i++) {
+      let last: unknown = null
+      for (let attempt = 0; attempt < PART_TRIES; attempt++) {
+        if (attempt) await wait(PART_RETRY_MS[attempt - 1])
+        try { await savePart(link.ticket, list[i], link.token, `${kind}${i + 1}`, PARTS_WAIT_MS); last = null; break } catch (cause) { last = cause; console.warn(`[jimff-guests] ${kind}${i + 1} 결과지 올리기 실패(${attempt + 1}/${PART_TRIES})`, cause) }
+      }
+      if (last) fails.push(last)
+    }
+    if (fails.length) console.warn(`[jimff-guests] ${kind} 결과지 ${fails.length}/${list.length}장 못 올림`, fails[0])
     return fails.length < list.length
   }
   const [saju, face] = await Promise.all([side(sheets.saju, 's'), side(sheets.face, 'f')])
@@ -602,9 +780,12 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
   const lastRef = useRef<JimffTicket | null>(null)
   const reviewHoldRef = useRef(0)
   const now = useTicker(phase !== 'idle')
-  // 무대에서 찍는 동안은 내려보낸 팀의 얼굴 검사 · 인화본 그리기를 멈춘다(카메라 화면 · 초읽기 · 셔터가 밀리지 않게) — 끝나면 이어서
-  const onStage = phase === 'shoot' || phase === 'review'
-  useEffect(() => { holdBackground(onStage); return () => holdBackground(false) }, [onStage])
+  // 셔터 앞 HOLD_BEFORE_MS · 셔터 · 사주 · 관상 얼굴 찾기 동안만 내려보낸 팀의 얼굴 검사 · 인화본 그리기를 멈춘다(초읽기 · 셔터가 밀리지 않게) — 끝나면 이어서.
+  //   전에는 촬영 · 확인 화면 내내 멈춰, 앞 팀 사진이 다음 팀 촬영이 끝날 때까지 기다렸다(2026-12-24 현장: 겹친 팀 셋이면 사진까지 중앙 158초 ·
+  //   「컷마다 리모컨」은 손님이 누를 때까지 촬영 단계가 길다). 검사는 얼굴 하나 · 조각 하나마다 화면에 차례를 넘긴다
+  const holdNow = !!shoot && phase === 'shoot' && (shoot.capturing || !!shoot.checking || (shoot.waiting == null && shoot.paused == null && shoot.endsAt - now <= HOLD_BEFORE_MS))
+  useEffect(() => { holdBackground(holdNow) }, [holdNow])
+  useEffect(() => () => holdBackground(false), [])
 
   const screenSettings = useScreenBackgrounds('booth')
   const { baseSettings, synced } = screenSettings
@@ -810,6 +991,10 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     /** 다 찍으면 내려보내고 합성은 뒤에서 — 이 손님의 화면(만드는 중 · 연출 · 결과)은 띄우지 않는다 */
     const leave = run.ai && run.aiLeave
     latestJobRef.current = id
+    const backups = backupShots(shots)
+    /** 인화가 데스크 · 프린터로 넘어갔나 — 중간에 터지면(catch) 원본 인화본을 대신 보낸다 */
+    let delivered = false
+    let gaveUpEarly = false
     // 앞 손님의 사진 · QR 이 결과 화면에 비치지 않게 바로 비운다(운영자 [인화]는 그 전까지 앞 손님 것을 다시 뽑는다)
     setJob(null); setAiMiss(null)
     if (leave) {
@@ -855,7 +1040,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     let qrAt = 0
     const early = run.ai ? uploadEarly(sheets, shots[0], demo).then((e) => { if (e) qrAt = performance.now() - t0; return e }).catch((cause) => { console.warn('[jimff-guests] 먼저 올리기 실패 — 합성 뒤에 올려요:', cause); return null }) : null
     if (early && leave && deskOn()) void early.then(async (e) => {
-      if (!e) return
+      if (!e || gaveUpEarly) return
       // 번호 받기(deskReserve)가 아직이면 한 번 더
       if (!(await deskMakingUrl(String(id), e.url))) { await wait(1500); await deskMakingUrl(String(id), e.url) }
     })
@@ -883,6 +1068,12 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     await loadJimffFonts()
     if (leave) await bgTurn() // 인화본 그리기도 무대 촬영이 끝난 뒤에
     const r0 = performance.now()
+    const checked = await unblank(pics, backups)
+    pics = checked.pics
+    if (checked.fixed || checked.lost) {
+      const note = `빈 컷 ${checked.fixed + checked.lost}장${checked.fixed ? ` — ${checked.fixed}장 찍은 사본으로 되살림` : ''}${checked.lost ? ` · ${checked.lost}장 못 되살림` : ''}`
+      console.error('[jimff]', note); if (!demo) reportAi(note, dressMade, shots.length)
+    }
     const plain = renderJimffPrint({ frame, shots: pics, at, award, pair: true }).toDataURL('image/jpeg', 0.92)
     const renderMs = performance.now() - r0
     const base: JimffJob = { id, label, program: 'photo', copies: run.copies, preview: plain, sheet: null, qr: null, url: null, print: 'preparing', error: aiNote, shotId: null }
@@ -892,14 +1083,14 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     let qrs: JimffQrPair | null = null
     /** 휴대폰 주소(인화본 QR · 데스크 · 무대 결과 화면 QR) */
     let phoneUrl: string | null = null
-    const first = early ? await early : null
+    const first = early ? await withTimeout(early, EARLY_WAIT_MS).catch((cause) => { gaveUpEarly = true; console.warn('[jimff-guests] 먼저 올리기를 더 못 기다려요 — 따로 올려요:', cause); return null }) : null
     const u0 = performance.now()
     let upMs = 0
     if (first) {
       // 사주 · 관상을 먼저 올렸다 — 합성본을 같은 주소에 r 로 덧붙인다(두 번까지). 끝내 못 붙이면 휴대폰 페이지가 5분 뒤 찍은 사진을 보인다
       link = first.link; qrs = first.qrs; phoneUrl = first.url
       for (let attempt = 0; attempt < 2; attempt++) {
-        try { await withTimeout(savePart(first.link.ticket, plain, first.link.token, 'r'), PARTS_WAIT_MS); break } catch (cause) { console.error(`[jimff] 레드카펫 사진 덧붙이기 실패(${attempt + 1}/2):`, cause) }
+        try { await savePart(first.link.ticket, plain, first.link.token, 'r', PARTS_WAIT_MS); break } catch (cause) { console.error(`[jimff] 레드카펫 사진 덧붙이기 실패(${attempt + 1}/2):`, cause) }
       }
       upMs = performance.now() - u0
     } else {
@@ -907,7 +1098,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
         try { link = await withTimeout(uploadPhone(plain, demo), UPLOAD_WAIT_MS) } catch (cause) { console.error(`[jimff] 폰 저장 주소 실패(${attempt + 1}/2)${attempt ? ' — QR 없이 인화' : ' — 한 번 더'}:`, cause) }
       }
       // 사주 · 관상 결과지를 사진에 덧붙여 올리고 QR 하나(사주 · 관상 · 사진 한 페이지) — 결과지를 못 올리면 사진 받기
-      qrs = link ? await uploadSheets(await sheets, link) : null
+      qrs = link ? await uploadSheets(await withTimeout(sheets, SHEETS_WAIT_MS).catch(() => ({ saju: [], face: [] } as GuestSheets)), link) : null
       phoneUrl = link?.url ?? null
       upMs = performance.now() - u0
     }
@@ -927,6 +1118,7 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
       reportTimes(link.token, ms, `${want || '?'}명 ${shots.length}컷 · 사진까지 ${sec(ms.total)}s · QR ${qrAt ? sec(qrAt) : '-'}s · AI 보내기 전 ${dressT ? sec(dressT.sent) : '-'}s · AI ${dressT ? sec(dressT.ai) : '-'}s · 얼굴 확인 ${dressT ? sec(dressT.check) : '-'}s(빠른 길 ${dressT?.fast ?? 0}/${shots.length}${dressT?.again ? ` · 다시 ${dressT.again}` : ''}) · 합성 끝 ${sec(dressEnd)}s · 인화본 ${sec(renderMs)}s · 사진 올리기 ${sec(upMs)}s${dressT?.cuts.length ? ` || ${dressT.cuts.join(' | ')}` : ''}`)
     }
     try {
+      delivered = true
       const done = await deliver({ id, program: 'photo', label, image: sheet, url: phoneUrl }, run.copies, run, (no) => setDeskNo({ id, no }))
       if (link?.shotId && done !== 'preview') markProgramShot(link.shotId, { printed: true })
       setJob((j) => (j?.id === id ? { ...j, print: done } : j))
@@ -936,6 +1128,26 @@ export function JimffApp({ demo, own = false }: { demo: boolean; own?: boolean }
     } catch (cause) {
       setJob((j) => (j?.id === id ? { ...j, print: 'failed', error: cause instanceof Error ? cause.message : '인화하지 못했어요.' } : j))
     }
+    } catch (cause) {
+      // 12/25 20:11 3명 팀이 인화본 · 기록 · 데스크 카드 모두 없이 사라졌다 — 어디서 터져도 찍은 컷 인화본은 데스크 · 프린터로 간다
+      console.error('[jimff] 인화본 만들기 중 오류 — 찍은 사진으로 인화해요:', cause)
+      if (!demo) reportAi(`인화본 만들기 오류 — 찍은 사진으로 대신: ${cause instanceof Error ? cause.message : String(cause)}`.slice(0, 200), 0, shots.length)
+      if (!delivered) {
+        delivered = true
+        try {
+          const raw = (await unblank(shots, backups)).pics
+          await loadJimffFonts().catch(() => undefined)
+          const frame = effectiveFrame(run), label = `${PROGRAM_INFO.photo.name} · ${FRAME_LABELS[frame]}`
+          const image = renderJimffPrint({ frame, shots: raw, at, pair: true }).toDataURL('image/jpeg', 0.92)
+          if (latestJobRef.current === id) setJob({ id, label, program: 'photo', copies: run.copies, preview: image, sheet: image, qr: null, url: null, print: 'sending', error: '오류로 찍은 사진만 인화해요.', shotId: null })
+          const done = await deliver({ id, program: 'photo', label, image, url: null }, run.copies, run, (no) => setDeskNo({ id, no }))
+          setJob((j) => (j?.id === id ? { ...j, print: done } : j))
+          if (done !== 'desk' && deskOn()) void sendDesk({ id, program: 'photo', label, image, url: null })
+        } catch (again) {
+          console.error('[jimff] 대신 인화도 실패:', again)
+          setJob((j) => (j?.id === id ? { ...j, print: 'failed', error: '인화본을 만들지 못했어요.' } : j))
+        }
+      }
     } finally {
       if (leave) setBgJobs((n) => Math.max(0, n - 1))
     }
