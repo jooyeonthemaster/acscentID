@@ -263,7 +263,7 @@ test('운영 모드 · 이용권 · 데모 랜딩', () => {
   // 사용자 결정(2026-12-01): 영업용 데모 랜딩에는 넣지 않는다 — 주소로만
   assert.ok(!BOOTH_DEMOS.some((d) => d.mode === 'housing-policy'))
   // 연말 시상식 모드(reading)와 섞이지 않는다
-  assert.equal(PROGRAMS.filter((p) => p.kind === 'reading').length, 3)
+  assert.equal(PROGRAMS.filter((p) => p.kind === 'reading' && !p.reading?.combo).length, 3)
 })
 
 test('행사 이름 · 기관 로고를 인화물 코드에 넣지 않았다', () => {

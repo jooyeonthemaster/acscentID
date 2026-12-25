@@ -14,7 +14,7 @@ const PHOTO_WAIT_MS = 5 * 60 * 1000
 import PhotoSaver from './PhotoSaver'
 import ReportList from './ReportList'
 import { createServiceRoleClient } from '@/lib/supabase/service'
-import { RESULT_PHOTO_BUCKET, RESULT_PHOTO_EVENT_DIR, resultFileOf } from '@/lib/photobooth/result-photo'
+import { formatResultKeep, RESULT_PHOTO_BUCKET, RESULT_PHOTO_DIR, RESULT_PHOTO_EVENT_DIR, resultFileOf } from '@/lib/photobooth/result-photo'
 import PolicyLinks from './PolicyLinks'
 import { findPolicy, readPolicyIds } from '@/lib/booth/programs/housing-policy'
 import { BOOTH_LANGS, boothText, parseBoothLang } from '@/lib/booth/i18n'
@@ -113,6 +113,27 @@ export default async function BoothPhotoPage({
       />
     )
   }
+  // 롯데시네마 사주 + 손금(?v=l, 2026-12-25) — 인화한 4×6 카드 한 장 → 자세한 풀이(사주 카드 s1 · 손금 감정서 p1 · 掌圖 p2). 7일 토큰
+  if (query.v === 'l' && token.length === 28) {
+    // 단추(카드 · 사주 · 손금) 차례대로 — 사주 먼저, 손금 둘
+    const parts = (await listParts(token, 'l')).sort((a, b) => (a[0] === b[0] ? 0 : a[0] === 's' ? -1 : 1) || Number(a.slice(1)) - Number(b.slice(1)))
+    const stamp = token.slice(-6)
+    const LABEL: Record<string, string> = { s1: '사주 풀이 · 2027 정미년', p1: '손금 감정서', p2: '손금 그림 · 掌圖' }
+    const items = parts.map((part) => ({
+      src: resultPhotoImagePath(token, false, part), download: resultPhotoImagePath(token, true, part), fileName: `saju-palm-${stamp}-${part}.jpg`,
+      label: LABEL[part] ?? '', anchor: part === 's1' ? 'saju' : part === 'p1' ? 'palm' : undefined,
+    }))
+    return (
+      <ReportList
+        look="hanji" photoFirst kicker="2027 丁未年 · 사주 · 손금"
+        title="나의 사주 · 손금 풀이"
+        sub={`인화한 카드 · 자세한 풀이 ${items.length}장 · 아래로 내려 보세요 · ${formatResultKeep(ttlHours)} 동안 볼 수 있어요`}
+        jumps={[{ id: 'card', label: '카드' }, ...(parts.includes('s1') ? [{ id: 'saju', label: '사주' }] : []), ...(parts.includes('p1') ? [{ id: 'palm', label: '손금' }] : [])]}
+        items={items}
+        photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `saju-palm-${stamp}.jpg`, label: '사주 · 손금 카드', anchor: 'card' }}
+      />
+    )
+  }
   // 예전 인화본(QR 둘) — 사주(?v=s) · 관상(?v=f) 따로(2026-12-20)
   const view = query.v === 's' || query.v === 'f' ? query.v : null
   if (view && token[8] === 'j') {
@@ -144,13 +165,13 @@ export default async function BoothPhotoPage({
   )
 }
 
-/** 이 사진에 덧붙은 사주(s) · 관상(f) 결과지 — 이름 차례(s1 · s2 …), a 는 둘 다. 못 읽으면 빈 목록(사진만 보인다) */
-async function listParts(token: string, view: 's' | 'f' | 'a'): Promise<string[]> {
+/** 이 사진에 덧붙은 사주(s) · 관상(f) 결과지 — 이름 차례(s1 · s2 …), a 는 둘 다. l 은 롯데시네마 사주(s) · 손금(p) — 7일 폴더. 못 읽으면 빈 목록(사진만 보인다) */
+async function listParts(token: string, view: 's' | 'f' | 'a' | 'l'): Promise<string[]> {
   try {
-    const { data } = await createServiceRoleClient().storage.from(RESULT_PHOTO_BUCKET).list(RESULT_PHOTO_EVENT_DIR, { search: token, limit: 20 })
+    const { data } = await createServiceRoleClient().storage.from(RESULT_PHOTO_BUCKET).list(view === 'l' ? RESULT_PHOTO_DIR : RESULT_PHOTO_EVENT_DIR, { search: token, limit: 20 })
     return (data ?? [])
       .map((file) => resultFileOf(file.name))
-      .filter((f): f is { token: string; part: string } => Boolean(f && f.token === token && (view === 'a' ? /^[sf]\d/.test(f.part ?? '') : f.part?.startsWith(view))))
+      .filter((f): f is { token: string; part: string } => Boolean(f && f.token === token && (view === 'a' ? /^[sf]\d/.test(f.part ?? '') : view === 'l' ? /^[sp]\d/.test(f.part ?? '') : f.part?.startsWith(view))))
       .map((f) => f.part)
       // s1 · s2 … s10 — 글자 다음 번호 차례
       .sort((a, b) => a[0].localeCompare(b[0]) || Number(a.slice(1)) - Number(b.slice(1)))

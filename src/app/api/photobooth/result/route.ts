@@ -45,6 +45,14 @@ function takeJimffUpload(now = Date.now()) {
   if (now - jimffWindowStart > 60_000) { jimffWindowStart = now; jimffWindowCount = 0 }
   return ++jimffWindowCount <= JIMFF_UPLOADS_PER_MINUTE
 }
+/** 롯데시네마 사주 + 손금 — 사진 한 장에 자세한 풀이(사주 카드 · 손금 감정서 · 掌圖) 세 장을 덧붙인다 — 다른 부스와 따로 센다(2026-12-25) */
+const LOTTE_PARTS_PER_MINUTE = 30
+let lotteWindowStart = 0
+let lotteWindowCount = 0
+function takeLotteUpload(now = Date.now()) {
+  if (now - lotteWindowStart > 60_000) { lotteWindowStart = now; lotteWindowCount = 0 }
+  return ++lotteWindowCount <= LOTTE_PARTS_PER_MINUTE
+}
 /** 덧붙은 그림은 사진을 올리고 이만큼 안에만 */
 const PART_MAX_AGE_MS = 10 * 60 * 1000
 
@@ -72,7 +80,9 @@ export async function POST(request: NextRequest) {
     const programTicket = !isDemoTicket(body?.demoTicket) && validTicket(body?.ticket)
     const demo = isDemoTicket(body?.demoTicket) || programTicket
     const jimff = body?.site === 'jimff'
-    if (demo && !(jimff ? takeJimffUpload() : takeDemoUpload())) {
+    // 롯데시네마 — 덧붙은 풀이(group · part)만 site 'lotte' 로 온다. 보관은 7일 그대로(resultRetentionForSite)
+    const lotte = body?.site === 'lotte' && typeof body?.group === 'string'
+    if (demo && !(jimff ? takeJimffUpload() : lotte ? takeLotteUpload() : takeDemoUpload())) {
       return NextResponse.json({ error: '잠시 후 다시 시도해 주세요' }, { status: 429 })
     }
 
@@ -125,7 +135,10 @@ export async function POST(request: NextRequest) {
     const group = typeof body?.group === 'string' ? body.group : null
     const part = group !== null ? body?.part : null
     if (group !== null) {
-      if (!demo || !jimff || !isResultToken(group) || !isResultPart(part) || group[8] !== 'j' || Date.now() - resultTokenCreatedAt(group) > PART_MAX_AGE_MS) {
+      // JIMFFLEX: 행사 토큰(9번째 'j') · 사주 s / 관상 f / 레드카펫 r. 롯데시네마: 7일 토큰(표시 없음 28자) · 사주 s / 손금 p
+      const okJimff = jimff && group[8] === 'j' && isResultPart(part) && !/^p/.test(part)
+      const okLotte = lotte && group.length === 28 && isResultPart(part) && /^[sp][1-4]$/.test(part)
+      if (!demo || !(okJimff || okLotte) || !isResultToken(group) || Date.now() - resultTokenCreatedAt(group) > PART_MAX_AGE_MS) {
         return NextResponse.json({ error: '잘못된 요청입니다' }, { status: 400 })
       }
     }
@@ -185,9 +198,10 @@ async function removeExpired(serviceClient: ReturnType<typeof createServiceRoleC
         sortBy: { column: 'created_at', order: 'asc' },
       })
       if (error || !files) break
-      const tokens = files.map((file) => file.name.replace(/\.jpg$/, '')).filter(isResultToken)
-      expired.push(...tokens.filter((token) => isResultExpired(token)).map((token) => resultPhotoPath(token)))
-      const newest = tokens.length ? resultTokenCreatedAt(tokens[tokens.length - 1]) : 0
+      // 사진(token.jpg)과 덧붙은 풀이(token-s1.jpg — 롯데시네마 사주 + 손금, 2026-12-25) 모두 — 기간은 토큰을 따른다
+      const named = files.map((file) => resultFileOf(file.name)).filter((f): f is { token: string; part: string | null } => Boolean(f))
+      expired.push(...named.filter((f) => isResultExpired(f.token)).map((f) => (f.part ? resultPartPath(f.token, f.part) : resultPhotoPath(f.token))))
+      const newest = named.length ? resultTokenCreatedAt(named[named.length - 1].token) : 0
       if (files.length < CLEANUP_PAGE || newest > shortCutoff) break
     }
     // 행사 폴더(JIMFFLEX) — 만료 시각이 올린 순서를 따르므로 오래된 것부터 보다 안 지난 것에 닿으면 멈춘다

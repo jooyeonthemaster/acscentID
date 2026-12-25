@@ -11,6 +11,8 @@ import { BOOTH_MODES } from '../../modes'
 import { passRequiredFor } from '../../pass-policy'
 import { BOOTH_DEMOS } from '../../demo'
 import { eventBrandFor, NH_BRAND } from '../../../nh-awards/brand'
+import { buildSajuPortraitPrompt } from '../saju-portrait'
+import { LOTTE_CINE_ID, LOTTE_PRINT_BAND } from '../../lotte-cine/brand'
 
 function fits(story: ReadingStory, where: string) {
   assert.equal(storyProblem(story, where.startsWith('saju') ? 'nh-saju' : undefined), null, `${where}: ${storyProblem(story)}`)
@@ -103,7 +105,8 @@ test('운영 모드 · 이용권 · 랜딩 — 세 프로그램은 행사 모드
     assert.deepEqual(BOOTH_DEMOS.filter((d) => d.mode === id && !d.variantOf).map((d) => d.group), ['event'])
     assert.ok(p.creative && p.designs.length === 2)
   }
-  assert.equal(PROGRAMS.filter((p) => p.kind === 'reading').length, 3)
+  // 연말 시상식 셋 — 롯데시네마 사주 + 손금(reading.combo)은 따로 센다
+  assert.equal(PROGRAMS.filter((p) => p.kind === 'reading' && !p.reading?.combo).length, 3)
 })
 
 test('브랜드 자리 — 꺼 두면 어디에도 나오지 않는다', () => {
@@ -146,4 +149,24 @@ test('세로쓰기 줄 나누기 — 낱말을 끊지 않고, 부호는 뺀다',
   assert.deepEqual(verticalColumns('꾸준히 타는 불씨', 5), ['꾸준히', '타는 불씨'])
   assert.deepEqual(verticalColumns('쌓아 온 것이, 빛나는 해!', 9), ['쌓아 온 것이', '빛나는 해'])
   assert.deepEqual(verticalColumns('가나다라마바사', 3), ['가나다', '라마바', '사'])
+})
+
+test('롯데시네마 사주 + 손금 — 행사 모드 · 이용권 없음 · 인화지 QR · 롯데 띠 한 줄, NH 사주 초상 지시문은 그대로', () => {
+  const p = findProgram(LOTTE_CINE_ID)!
+  assert.equal(p.kind, 'reading')
+  assert.equal(p.event, true)
+  assert.deepEqual(p.reading, { subject: 'palm', birth: true, combo: true })
+  const mode = BOOTH_MODES.find((m) => m.id === LOTTE_CINE_ID)
+  assert.ok(mode && mode.program === LOTTE_CINE_ID && mode.printQr === true)
+  assert.equal(BOOTH_MODES.filter((m) => m.id === LOTTE_CINE_ID).length, 1)
+  assert.equal(passRequiredFor(LOTTE_CINE_ID), false)
+  // 영업용 데모 랜딩에는 넣지 않는다(주소로만)
+  assert.ok(!BOOTH_DEMOS.some((d) => d.mode === LOTTE_CINE_ID))
+  assert.equal(eventBrandFor(LOTTE_CINE_ID)?.line, LOTTE_PRINT_BAND.line1)
+  // 앞사람만 — 롯데판에만. NH 사주(인자 없음)는 예전처럼 모든 사람을 남긴다
+  const nh = buildSajuPortraitPrompt()
+  assert.ok(nh.includes('keep every person') && !nh.includes('FOREGROUND ONLY'))
+  const two = buildSajuPortraitPrompt({ frontOnly: true, people: 2 })
+  assert.ok(two.includes('FOREGROUND ONLY') && two.includes('exactly 2') && !two.includes('keep every person'))
+  assert.ok(buildSajuPortraitPrompt({ frontOnly: true, people: 1 }).includes('exactly 1'))
 })

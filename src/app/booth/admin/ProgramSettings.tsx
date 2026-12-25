@@ -14,6 +14,7 @@ import { toBoothTheme, toRetroDesktop } from '@/lib/screen-backgrounds/theme'
 import type { useScreenBackgrounds } from '@/lib/screen-backgrounds/use-screen-backgrounds'
 import { DeviceFrames } from './DeviceFrames'
 import { StripMaxControl } from './StripMaxControl'
+import { LotteCineControls } from './LotteCineControls'
 
 type ScreenSettings = ReturnType<typeof useScreenBackgrounds>
 
@@ -23,9 +24,12 @@ export function isShellMode(id: string): boolean {
   return !mode.program && mode.id !== ROBOT_SHOW_MODE && mode.id !== PICK_MODE && mode.id !== JIMFF_MODE
 }
 
+/** 롯데시네마 사주 + 손금 — 카드 얼굴(AI 초상 · 찍은 사진) · 인화지 QR */
+export const isComboMode = (id: string): boolean => Boolean(findProgram(findBoothMode(id).program)?.reading?.combo)
+
 /** 「프로그램 설정」이 있는 모드 */
 export function hasProgramSettings(id: string): boolean {
-  return isShellMode(id) || findProgram(findBoothMode(id).program)?.kind === 'strip'
+  return isShellMode(id) || findProgram(findBoothMode(id).program)?.kind === 'strip' || isComboMode(id)
 }
 
 export function ProgramSettings({ mode, screen }: { mode: string; screen: ScreenSettings }) {
@@ -34,7 +38,7 @@ export function ProgramSettings({ mode, screen }: { mode: string; screen: Screen
     return (
       <div className="bad-psettings bad-psettings--one rt-scroll">
         <p className="bad-note bad-note--box">이 부스에만 적용돼요.</p>
-        <StripMaxControl />
+        {isComboMode(mode) ? <LotteCineControls /> : <StripMaxControl />}
       </div>
     )
   }

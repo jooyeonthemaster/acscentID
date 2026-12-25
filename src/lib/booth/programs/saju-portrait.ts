@@ -4,8 +4,22 @@
 // 모델 · 대기 시간은 새해 관상 초상과 같다(src/lib/booth/programs/portrait.ts PORTRAIT_ATTEMPTS).
 // 왼쪽 면은 3:4(900×1200)라 2:3 으로 만들어 위아래를 조금 자른다. 얼굴은 위 40% 쯤, 위 · 아래 가장자리는 비워 둔다.
 
-/** 사주 초상 지시문 — 손님이 고르는 값이 없다. 사진은 이 요청에만 쓰고 저장하지 않는다 */
-export function buildSajuPortraitPrompt(): string {
+/**
+ * 앞에 선 사람만(롯데시네마 사주 + 손금, 2026-12-25) — 줄이 부스 뒤로 길게 서서 뒤에 선 낯선 사람이 같이 찍힌다.
+ * 카메라 가까이 크게 찍힌 사람(들)만 남기고 멀리 작게 보이는 사람은 뺀다. 둘이 함께 선 손님은 둘 다 남는다.
+ * people: 기기가 센 앞사람 수(front-people.ts — 가장 큰 얼굴의 0.6배 이상), 없으면 숫자 없이
+ */
+function frontOnlyRule(people?: number): string {
+  const count = people && people > 1 ? ` There are exactly ${people} such people in front — keep all ${people}, side by side, each with their own exact face.` : people === 1 ? ' There is exactly 1 such person in front — the portrait shows that one person only.' : ''
+  return [
+    `- FOREGROUND ONLY: keep only the person or people standing close to the camera in the foreground (the large, sharp faces near the center).${count}`,
+    '- Anyone who appears small, far away, blurred or partly hidden behind them (strangers queuing in the background, passers-by) must NOT appear in the portrait at all — paint the new background in their place. Never turn a background stranger into a second subject.',
+  ].join('\n')
+}
+
+/** 사주 초상 지시문 — 손님이 고르는 값이 없다. 사진은 이 요청에만 쓰고 저장하지 않는다.
+ *  frontOnly: 앞에 선 사람만(롯데시네마). 없으면 예전 지시문 그대로(사진 속 모든 사람을 남긴다 — nh-saju · jimff-saju) */
+export function buildSajuPortraitPrompt(opts?: { frontOnly?: boolean; people?: number }): string {
   return [
     'EDIT IMAGE 1 into a joyful, dreamy New Year "wish card" portrait of the SAME real person, in the style of a retro Korean airbrushed fortune poster. This is a playful creative portrait.',
     '',
@@ -14,7 +28,7 @@ export function buildSajuPortraitPrompt(): string {
     '- They must be instantly recognizable as themselves. Do not beautify, swap or regenerate the face, enlarge the eyes, change the nose or lips, smooth away wrinkles, or lighten/darken the skin. Do not add a beard or mustache they do not have.',
     '- Keep their own expression (if they smile, they still smile) and their own hairstyle.',
     '- GLASSES: if they wear glasses in IMAGE 1, keep the very same glasses on (same frame shape and color). Never remove or add glasses.',
-    '- If more than one person is in IMAGE 1, keep every person, side by side, each with their own exact face.',
+    opts?.frontOnly ? frontOnlyRule(opts.people) : '- If more than one person is in IMAGE 1, keep every person, side by side, each with their own exact face.',
     '',
     'WARDROBE: a neat, simple traditional Korean hanbok in deep navy or black with a crisp white collar band (dongjeong), matched to their own gender presentation. No crowns, no hats, no jewelry.',
     'COMPOSITION: strictly frontal, head and upper chest, face centered in the upper-middle of a vertical 2:3 frame, eyes looking straight into the lens. Leave calm space above the head and along the left and right edges.',

@@ -694,7 +694,7 @@ function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait
 // ───────────────────────── 생년월일(사주) ─────────────────────────
 
 /** 숫자 여덟 자리(YYYYMMDD)를 누르는 키패드 + 양력 · 음력 + 태어난 시간(모름이 기본) — 중장년 손님도 한 번에 */
-function BirthStep({ initial, onBack, onNext, onAsk, single = false, roll = false }: { initial: FgBirth | null; onBack: () => void; onNext: (birth: FgBirth) => void; /** 로봇판 — 굴림판을 안 만지고 넘어가려 해 날짜를 되물을 때(로봇이 말로도 묻는다, 검토 R2-01) */ onAsk?: () => void; /** 영상판 — 날짜 · 양음력 · 시간까지 키패드 패널 하나에(2026-11-18 사용자 지시: 팝업창 두 개 말고 하나로) */ single?: boolean; /** 로봇판 — 키패드 대신 연 · 월 · 일 굴림판(2026-12-09 사용자 지시) */ roll?: boolean }) {
+export function BirthStep({ initial, onBack, onNext, onAsk, single = false, roll = false }: { initial: FgBirth | null; onBack: () => void; onNext: (birth: FgBirth) => void; /** 로봇판 — 굴림판을 안 만지고 넘어가려 해 날짜를 되물을 때(로봇이 말로도 묻는다, 검토 R2-01) */ onAsk?: () => void; /** 영상판 — 날짜 · 양음력 · 시간까지 키패드 패널 하나에(2026-11-18 사용자 지시: 팝업창 두 개 말고 하나로) */ single?: boolean; /** 로봇판 — 키패드 대신 연 · 월 · 일 굴림판(2026-12-09 사용자 지시) */ roll?: boolean }) {
   const [digits, setDigits] = useState(() => initial ? `${initial.year}${String(initial.month).padStart(2, '0')}${String(initial.day).padStart(2, '0')}` : roll ? ROLL_DEFAULT : '')
   const [calendar, setCalendar] = useState<'solar' | 'lunar'>(initial?.calendar ?? 'solar')
   const [leap, setLeap] = useState(Boolean(initial?.isLeapMonth))

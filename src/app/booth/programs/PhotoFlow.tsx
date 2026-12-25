@@ -7,6 +7,7 @@ import { AlertTriangle, Camera, CameraOff, Check, Download, ImagePlus, Loader2, 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { defaultChoices, optionOf, type ProgramId, type ProgramOptionGroup } from '@/lib/booth/programs/catalog'
+import { readLotteSettings } from '@/lib/booth/lotte-cine/settings'
 import { PICK_MODE } from '@/lib/booth/modes'
 import { countFaces } from '@/lib/booth/face-detect'
 import { CANON_EDGE, useCamera } from './use-camera'
@@ -493,6 +494,9 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
             // 주거복지대전 — 아래 버튼 줄의 「촬영하기」만. 버튼 위 받는 곳 · 보관 안내 한 줄은 2026-12-07 사용자 지시로 뺐다
             //   (문구 데이터 consent · consentLine() 은 검수본 · 시험용으로 남긴다)
             null
+          ) : program.reading?.combo ? (
+            // 롯데시네마 사주 + 손금 — 손 사진은 기기 안에서만 재고, 얼굴 사진은 AI 초상에만(「찍은 사진 그대로」면 보내지 않는다). 결과는 늘 QR(인화지 · 화면)로 받으니 7일 보관
+            <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 새해 이야기{readLotteSettings().face === 'ai' ? ' · 초상' : ''} 만들기에 동의한 것으로 봐요. 손 사진은 이 기기 안에서만 재요. {readLotteSettings().face === 'ai' ? '얼굴 사진은 AI 초상을 그리는 데만 쓰고 저장하지 않아요.' : '얼굴 사진은 AI에 보내지 않아요.'} 결과 카드는 QR로 받을 수 있게 {photoKeepLabel()} 보관해요.</span></p>
           ) : program.kind === 'reading' ? (video ? null :
             // 새해 이야기(관상 · 사주 · 손금) — 그림은 만들지 않고 글만 AI 가 쓴다. 사주는 사진을 AI 에 보내지 않는다(카드에만)
             <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 새해 이야기 만들기에 동의한 것으로 봐요. {program.reading?.birth ? '사진은 새해 카드에만 들어가고 AI에 보내지 않아요.' : '찍은 사진은 이야기를 쓰는 데만 쓰고 저장하지 않아요.'} 결과 카드는 QR로 받을 때만 7일 보관해요.</span></p>
@@ -748,9 +752,11 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge,
 /** 로봇판 받기 — 인쇄되는 것의 이름 */
 const ROBOT_PRINT_LABEL: Partial<Record<ProgramId, string>> = { 'nh-saju': '사주 카드 1장 인쇄', 'nh-face': '관상 감정서 1장 인쇄', 'nh-palm': '손금 감정서 1장 인쇄' }
 
-export function SaveStep({ ctx, image, printNow = false, link, printWithQr }: {
+export function SaveStep({ ctx, image, printNow = false, link, printWithQr, previewPrinted = false }: {
   ctx: FlowCtx
   image: string
+  /** 저장 화면 미리보기도 인쇄할 판(QR 넣은 판)으로 — 롯데시네마 사주 + 손금만 켠다(화면 · 인화물 같은 그림) */
+  previewPrinted?: boolean
   /** 인쇄본에 폰 저장 QR 을 넣어 다시 그리기(펀그라운드 DREAM!) — 있으면 QR 이 나온 뒤 그 그림을 인쇄 · 미리보기 */
   printWithQr?: (url: string) => Promise<string>
   /** 펀그라운드 에디토리얼 결과 화면의 「인쇄하기」로 왔으면 바로 인쇄(브라우저는 인쇄 미리보기 창) — 그 밖에는 늘 false */
@@ -796,7 +802,7 @@ export function SaveStep({ ctx, image, printNow = false, link, printWithQr }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [printImage])
   return (
-    <Split className="pg-save" visual={<PrintPreview src={image} />}>
+    <Split className="pg-save" visual={<PrintPreview src={previewPrinted ? printImage ?? image : image} />}>
       <PanelHead title={program.save.title} sub={program.save.sub} />
       <div className="pg-save-cards">
         {/* 로봇판 — QR 을 어떻게 쓰는지 · 무엇이 인쇄되는지 이름에 바로(2026-12-09 검토 R1-14 · R1-25) */}

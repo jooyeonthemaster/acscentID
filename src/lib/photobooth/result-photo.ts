@@ -93,7 +93,8 @@ export function resultPhotoPath(token: string): string {
  * 보관 기간은 사진 토큰을 따른다(같은 파일 이름 앞부분).
  */
 // r: 레드카펫 사진(합성본) — 사주 · 관상을 먼저 올리고 합성이 끝나면 덧붙인다(2026-12-23 사용자 「데스크 합성 중 카드에 사주 · 관상 QR 먼저」)
-export const RESULT_PART_PATTERN = /^([sf][1-4]|r)$/
+// p: 손금 풀이(롯데시네마 사주 + 손금 — s1 사주 카드 · p1 손금 감정서 · p2 掌圖, 2026-12-25). 7일 토큰에 덧붙는다(폴더는 사진과 같은 7일 폴더)
+export const RESULT_PART_PATTERN = /^([sfp][1-4]|r)$/
 export const isResultPart = (value: unknown): value is string => typeof value === 'string' && RESULT_PART_PATTERN.test(value)
 export function resultPartPath(token: string, part: string): string {
   return resultPhotoPath(token).replace(/\.jpg$/, `-${part}.jpg`)

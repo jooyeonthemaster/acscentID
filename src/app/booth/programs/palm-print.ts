@@ -43,7 +43,7 @@ export interface PalmPrintInput {
 }
 
 /** 「그래서 …」 문장(뜻) — 없으면 마지막 문장 */
-function meaning(reading: string): string {
+export function meaning(reading: string): string {
   const all = reading.split(/(?<=[.?!])\s+/).filter(Boolean)
   const so = all.find((s) => s.startsWith('그래서'))
   return (so ?? all[all.length - 1] ?? reading).replace(/^그래서\s+/, '')
@@ -91,7 +91,7 @@ function curve(ctx: Ctx, pts: Pt[]) {
 }
 
 /** 오린 손을 상자에 맞춰 그리고(한지빛으로 살짝 데움), 손금을 붓빛으로 긋는다. 손금마다 이름표를 붙일 점(인쇄 좌표)을 돌려준다 */
-function drawHand(ctx: Ctx, input: PalmPrintInput, bx: number, by: number, bw: number, bh: number, middle = false): Partial<Record<LineKey, Pt>> {
+export function drawHand(ctx: Ctx, input: PalmPrintInput, bx: number, by: number, bw: number, bh: number, middle = false): Partial<Record<LineKey, Pt>> {
   const { scan, cut } = input
   // 오린 그림이 없으면 21점 둘레로만 — 스캔 좌표를 그대로 세운 틀
   const xs = scan.marks.map((p) => p.x), ys = scan.marks.map((p) => p.y)

@@ -7,6 +7,8 @@
 //   3. 데모(/booth-demo/nh)에서 결과 인화 디자인 2종과 영수증 미리보기를 다시 확인한다
 // 포토부스와 키오스크는 따로 고른다(옵션이 기기 종류마다 따로라서).
 
+import { LOTTE_CINE_ID, LOTTE_PRINT_BAND } from '@/lib/booth/lotte-cine/brand'
+
 export interface EventBrand {
   enabled: boolean
   /** 인화물 · 영수증 맨 아래 한 줄 */
@@ -29,9 +31,13 @@ export const NH_KIOSK_EXPERIENCES = ['sommelier-nh'] as const
 /** 제천국제음악영화제 「JIMFFLEX」 두 화면판의 사주 · 관상 인화물(src/app/booth/jimff/jimff-reading.ts) — 맨 아래 한 줄 */
 const JIMFF_BRAND: EventBrand = { enabled: true, line: 'JIMFFLEX · 제천국제음악영화제 2026 WINTER', printLogo: null, receiptLogo: null }
 
+/** 롯데시네마 월드타워 신규관 오픈 「사주 + 손금」(2026-12-31 ~ 2027-01-10) — 인화물 맨 아래 한 줄. 문구 · 띠 그림은 src/lib/booth/lotte-cine/brand.ts 하나에서 바꾼다 */
+const LOTTE_BRAND: EventBrand = { enabled: true, line: LOTTE_PRINT_BAND.line1, printLogo: null, receiptLogo: null }
+
 /** 그 프로그램 · 체험에 켜진 브랜드(없으면 null) */
 export function eventBrandFor(id: string): EventBrand | null {
   if (id === 'jimff-face' || id === 'jimff-saju') return JIMFF_BRAND
+  if (id === LOTTE_CINE_ID) return LOTTE_BRAND
   const brand = (NH_BOOTH_PROGRAMS as readonly string[]).includes(id) ? NH_BRAND.booth : (NH_KIOSK_EXPERIENCES as readonly string[]).includes(id) ? NH_BRAND.kiosk : null
   return brand?.enabled ? brand : null
 }

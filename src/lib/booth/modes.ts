@@ -6,6 +6,7 @@
 
 import { PROGRAMS, type ProgramId } from './programs/catalog'
 import { JIMFF_MODE } from './jimff/mode'
+import { LOTTE_CINE_ID } from './lotte-cine/brand'
 
 /** 대기 화면(WELCOME 창) 문구 — 부스 화면은 한국어라, 외국인 손님이 많은 행사 모드는 영어를 한 줄 곁들인다 */
 export interface BoothAttract {
@@ -117,7 +118,7 @@ export const BOOTH_MODES: BoothMode[] = [
   },
   // 연말 시상식(2026-12-15 · 상암) — 부스마다 「2027 정미년 새해 이야기」 하나(관상 · 사주 · 손금 중 고객이 고른 것). 행사장 부스에서 '이 부스만'으로 고른다.
   // 모드 id = 프로그램 id 라 BoothScreen 이 그대로 프로그램 화면을 고른다. 이용권 없이(pass-policy). docs/nh-awards-demo.md
-  ...PROGRAMS.filter((p) => p.kind === 'reading').map((p): BoothMode => ({
+  ...PROGRAMS.filter((p) => p.kind === 'reading' && !p.reading?.combo).map((p): BoothMode => ({
     id: p.id,
     label: `${p.wordmark} ${p.name}`,
     note: `사진 + AI 새해 이야기(글) · 4×6 인화 · QR`,
@@ -125,6 +126,17 @@ export const BOOTH_MODES: BoothMode[] = [
     storeEvents: false,
     program: p.id,
   })),
+  // 롯데시네마 월드타워 신규관 오픈(2026-12-31 ~ 2027-01-10 · 롯데월드몰 · 무인 1대) — 사주 + 손금 이어 하기. 행사장 부스에서 '이 부스만'으로 고른다.
+  // 모드 id = 프로그램 id. 이용권 없이(pass-policy). 인화지 작은 QR 은 관리자 「이 프로그램 설정」(src/lib/booth/lotte-cine/settings.ts — 기본 켬). docs/lotte-cine-saju-palm.md
+  {
+    id: LOTTE_CINE_ID,
+    label: 'SAJU! PALM! 사주 · 손금 (롯데시네마)',
+    note: '생년월일 → 손 · 얼굴 촬영 → 사주 초상 + 사주 · 손금 요약 4×6 한 장 · 자세한 풀이 QR',
+    brandLine: 'SAJU! PALM! · LOTTE CINEMA',
+    storeEvents: false,
+    program: LOTTE_CINE_ID,
+    printQr: true,
+  },
   // 사주 로봇 포토부스 로봇판(2026-12-09) — 관상 · 사주 · 손금을 한복 로봇 머리 모니터 = 얼굴로(길잡이 영상 없이 두 눈 · 목소리). 영상판과 따로 고른다
   ...ROBOT_PROGRAM_IDS.map((id): BoothMode => {
     const p = PROGRAMS.find((x) => x.id === id)!

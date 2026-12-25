@@ -13,7 +13,7 @@ function isIOS() {
   return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 }
 
-function Saveable({ item, tall }: { item: Item; tall: boolean }) {
+function Saveable({ item, tall, hanji = false }: { item: Item; tall: boolean; /** 롯데시네마 사주 + 손금 — 한지빛 바탕이라 제목을 붉은 먹색으로 */ hanji?: boolean }) {
   const [loaded, setLoaded] = useState(false)
   const [missing, setMissing] = useState(false)
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
@@ -41,7 +41,7 @@ function Saveable({ item, tall }: { item: Item; tall: boolean }) {
   if (missing) return null
   return (
     <section id={item.anchor} className="w-full max-w-md scroll-mt-6">
-      {item.label && <h2 className="mb-3 text-left text-lg font-bold text-[#efc163] break-keep">{item.label}</h2>}
+      {item.label && <h2 className={`mb-3 text-left text-lg font-bold break-keep ${hanji ? 'text-[#a3271c]' : 'text-[#efc163]'}`}>{item.label}</h2>}
       <div className="relative w-full">
         {!loaded && <div className={`${tall ? 'aspect-[1/3]' : 'aspect-[2/3]'} w-full rounded-2xl bg-white/5 flex items-center justify-center`}><Loader2 className="w-8 h-8 animate-spin text-white/40" /></div>}
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -53,7 +53,7 @@ function Saveable({ item, tall }: { item: Item; tall: boolean }) {
         />
       </div>
       <button type="button" onClick={save} disabled={!loaded || state === 'saving'}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-4 text-lg font-bold text-neutral-950 disabled:opacity-50">
+        className={`mt-3 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-lg font-bold disabled:opacity-50 ${hanji ? 'bg-[#1e1711] text-[#f3ead6]' : 'bg-white text-neutral-950'}`}>
         {state === 'saving' ? <Loader2 className="w-5 h-5 animate-spin" /> : state === 'saved' ? <Check className="w-5 h-5" /> : <Download className="w-5 h-5" />}
         {state === 'saved' ? '저장했어요' : state === 'failed' ? '다시 눌러 저장' : '이 장 저장하기'}
       </button>
@@ -137,7 +137,30 @@ function WaitPhoto({ item, until, fallback }: { item: Item; until: number; fallb
 }
 
 /** sub: 제목 아래 한 줄(없으면 「n명의 풀이가 차례로」) · jumps: 바로가기(사주 · 관상 · 사진 — 결과지가 길어서) */
-export default function ReportList({ title, items, photo, photoWait, sub, jumps, faces }: { title: string; items: Item[]; photo: Item; photoWait?: { until: number; fallback: Item }; sub?: string; jumps?: { id: string; label: string }[]; faces?: { src: string; anchor: string }[] }) {
+/** look 'hanji' — 롯데시네마 사주 + 손금(?v=l, 2026-12-25): 한지빛 바탕 · 먹 · 붉은 글, 인화 카드를 맨 위에(photoFirst), kicker 는 맨 위 작은 줄 */
+export default function ReportList({ title, items, photo, photoWait, sub, jumps, faces, look, kicker, photoFirst = false }: { title: string; items: Item[]; photo: Item; photoWait?: { until: number; fallback: Item }; sub?: string; jumps?: { id: string; label: string }[]; faces?: { src: string; anchor: string }[]; look?: 'hanji'; kicker?: string; photoFirst?: boolean }) {
+  if (look === 'hanji') {
+    const card = <Saveable item={photo} tall={false} hanji />
+    return (
+      <div lang="ko" className="min-h-svh bg-[#ece1c8] text-[#1e1711] flex flex-col items-center gap-10 px-3 pt-8 pb-12 text-center">
+        <header>
+          {kicker && <p className="text-xs font-semibold tracking-[0.3em] text-[#a3271c]">{kicker}</p>}
+          <h1 className="mt-2 text-3xl font-black break-keep">{title}</h1>
+          {sub && <p className="mt-2 text-base text-[#3a2f24] break-keep">{sub}</p>}
+          {jumps && jumps.length > 1 && (
+            <nav className="mt-5 flex justify-center gap-2" aria-label="바로 가기">
+              {jumps.map((j) => <a key={j.id} href={`#${j.id}`} className="rounded-full border border-[#a3271c]/60 px-5 py-2.5 text-base font-bold text-[#a3271c]">{j.label}</a>)}
+            </nav>
+          )}
+        </header>
+        {photoFirst && card}
+        {items.length ? items.map((item) => <Saveable key={item.src} item={item} tall={false} hanji />) : (
+          <p className="max-w-sm text-[#3a2f24] break-keep">풀이를 아직 올리는 중이에요. 잠시 뒤 이 페이지를 새로고침해 주세요.</p>
+        )}
+        {!photoFirst && card}
+      </div>
+    )
+  }
   return (
     <div lang="ko" className="min-h-svh bg-[#3a0509] text-white flex flex-col items-center gap-10 px-3 pt-8 pb-12 text-center"
       style={{ backgroundImage: "url('/assets/booth-programs/jimff/redfilm/grain.png'), radial-gradient(circle at 50% 30%, #a3141f 0%, #6a0a14 55%, #3a0509 100%)" }}>

@@ -38,7 +38,9 @@ export async function POST(request: NextRequest) {
   try {
     if (Number(request.headers.get('content-length') ?? 0) > 1_200_000) return NextResponse.json({ error: '사진이 너무 커요.' }, { status: 413 })
     const body = await request.json().catch(() => null)
-    const program = findProgram(body?.program)
+    const found = findProgram(body?.program)
+    // 사주 + 손금 이어 하기(롯데시네마, reading.combo) — 글은 사주(nh-saju)와 같은 길(손금은 기기가 같은 규칙표로 푼다 · 서버에 안 보낸다)
+    const program = found?.reading?.combo ? findProgram('nh-saju') : found
     if (!program || program.kind !== 'reading' || !isReadingProgram(program.id)) return NextResponse.json({ error: '프로그램을 확인해 주세요.' }, { status: 400 })
     const facts = readFacts(body?.facts)
     const input: ReadingInput = { program: program.id, facts, photo: false }
@@ -104,7 +106,7 @@ export async function POST(request: NextRequest) {
     })
     const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), AI_WAIT_MS))
     const story = await Promise.race([ai.catch((error) => { console.error(`[${requestId}] AI 실패:`, error instanceof Error ? error.message.slice(0, 300) : error); return null }), late])
-    console.log(`[${requestId}] ${program.id} · 사진 ${photo ? '있음' : '없음'} · ${story ? 'AI' : '미리 쓴 문장'} · ${Date.now() - started}ms`)
+    console.log(`[${requestId}] ${found?.id ?? program.id} · 사진 ${photo ? '있음' : '없음'} · ${story ? 'AI' : '미리 쓴 문장'} · ${Date.now() - started}ms`)
     return story ? reply(story, 'ai') : reply(local, 'local')
   } catch (error) {
     if (error instanceof IdolError) return NextResponse.json({ error: error.message }, { status: error.status })

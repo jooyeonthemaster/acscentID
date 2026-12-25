@@ -5,7 +5,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, BarChart3, Check, ChevronRight, Clock3, FolderOpen, FolderPlus, Laptop, LayoutGrid, Megaphone, Play, Plus, Printer, RefreshCw, Settings2, SlidersHorizontal, Trash2, X } from 'lucide-react'
-import { hasProgramSettings, isShellMode } from './ProgramSettings'
+import { hasProgramSettings, isComboMode, isShellMode } from './ProgramSettings'
 import { BOOTH_NOTICE_KINDS, BOOTH_NOTICE_PRESETS, endBoothNotice, resumeClock, saveBoothNotice, type BoothNotice, type BoothNoticeKind } from '@/lib/booth/notice'
 import { defaultFolderName, FOLDER_ITEM_LIMIT, FOLDER_LIMIT, FOLDER_NAME_MAX, newFolderId, type BoothFolder } from '@/lib/booth/folders'
 import { MODE_GROUPS, MODE_INFOS, modeInfo, type ModeGroup, type ModeInfo } from './mode-info'
@@ -76,7 +76,7 @@ export function AdminHome({ ctx }: { ctx: AdminCtx }) {
         </p>
         {hasProgramSettings(ctx.current) && (
           <button type="button" className="rt-btn bad-now-settings" disabled={ctx.offline} onClick={() => ctx.openSettings(ctx.current)}>
-            <SlidersHorizontal size={20} aria-hidden="true" /> 이 프로그램 설정{isShellMode(ctx.current) ? '(디자인 · 배경 · 프레임)' : '(인화 장수)'}
+            <SlidersHorizontal size={20} aria-hidden="true" /> 이 프로그램 설정{isShellMode(ctx.current) ? '(디자인 · 배경 · 프레임)' : isComboMode(ctx.current) ? '(카드 얼굴 · 인화지 QR)' : '(인화 장수)'}
           </button>
         )}
         <button type="button" className="bad-now-stats" onClick={() => ctx.go('stats')}>
