@@ -71,6 +71,8 @@
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-wordmark--sm { display: inline-block; width: 128px; height: 24px; font-size: 0; color: transparent; background: url('/assets/booth-programs/lotte-cine/logo-cream.png') left center / contain no-repeat; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-top-name { display: none; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-top-mid { align-items: center; }
+/* 롯데시네마 로고(로고 제안서 1쪽 벡터) | cine SALON — 모든 화면 제목줄(2026-12-26 사용자 「화면에도 넣어」) */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-top-mid::before { content: ''; flex: none; order: -1; width: 124px; height: 21px; margin-right: 14px; padding-right: 14px; box-sizing: content-box; border-right: 1px solid rgba(189, 155, 106, .6); background: url('/assets/booth-programs/lotte-cine/logo-lotte-cream.png') left center / contain no-repeat; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-icon-btn { color: rgba(248, 239, 228, .85); }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-icon-btn span { font-size: 16px; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-dots li { color: rgba(248, 239, 228, .5); font-size: 15px; }

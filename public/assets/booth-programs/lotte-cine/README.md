@@ -6,6 +6,7 @@
 | 파일 | 원본 |
 |---|---|
 | logo-gold · logo-cream · logo-red.png | 261208 cine SALON logo proposal-f.ai 2쪽 로고(벡터) — 투명 바탕, 색만 바꿈(GOLD #BD9B6A) |
+| logo-lotte-cream · logo-lotte-dark.png | 같은 로고 제안서 1쪽 LOTTE CINEMA 로고(벡터 렌더, 1400×236 투명) — 크림은 화면 제목줄 · 인화지 띠, 진한 회색은 휴대폰 결과 페이지 아래 |
 | seal.png | 오픈 이벤트 PSD(com_1080xfree_Cinesalon_open_view) 「Salon」 밀랍 인장 — 바탕을 빼고 오림 |
 | ribbon.png | cineSALON-ribbon-postcard 앞면 오른쪽 위 새틴 리본 — 바탕을 빼고 오림 |
 | satin.jpg | cineSALON-postcard 앞면 붉은 새틴(로고 없는 아래쪽) |

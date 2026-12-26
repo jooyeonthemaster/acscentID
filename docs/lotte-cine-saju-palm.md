@@ -13,7 +13,7 @@ SAJU!(nh-saju)와 PALM!(nh-palm)을 한 부스에서 이어 하는 새 프로그
 - 색(로고 제안서): GOLD `#BD9B6A` · RED `#992B2F` · D RED `#81292B`, 바탕 크림 `#F8EFE4`
 - 결: 붉은 새틴 바탕 · 크림 초대장 카드(금줄 두 겹 · 둥근 모서리) · 「Salon」 밀랍 인장 · 붉은 새틴 리본 · 살롱 포스트카드(CARTE POSTALE · TIMBRE)
 - 글꼴: 제목 카페24 클래식타입(`public/fonts/cafe24-classic`, OFL) · 영문 필기는 nh-serif 기울임
-- 그림: `public/assets/booth-programs/lotte-cine/`(README — 로고 3색 · 인장 · 리본 · 새틴 · 키비주얼, 어느 고객 파일에서 뽑았는지)
+- 그림: `public/assets/booth-programs/lotte-cine/`(README — cine SALON 로고 3색 · LOTTE CINEMA 로고 2색 · 인장 · 리본 · 새틴 · 키비주얼, 어느 고객 파일에서 뽑았는지)
 - 화면: `src/app/booth/programs/lotte-cine.css`(이 프로그램만) · 영상판 결과는 `cine-reveal.tsx`(새틴 막이 걷히며 엽서가 나옴)
 - AI 초상: `saju-portrait.ts` `look: 'salon'` — 붉은 벨벳 극장 막 · 금빛 조명 · 클래식 정장(한복 · 무지개 후광 대신). nh-saju · jimff-saju 는 예전 그대로
 - 원본 자료: B2B `PJ-2612-19_…/고객자료/씨네살롱_드라이브_1225/`
@@ -64,7 +64,7 @@ SAJU!(nh-saju)와 PALM!(nh-palm)을 한 부스에서 이어 하는 새 프로그
 ## 4×6 원판
 `src/app/booth/programs/saju-palm-print.ts` — 「신년운세 엽서」: 크림 엽서 · 금줄 테두리 · 오른쪽 위 새틴 리본 · cine SALON 로고 /
 붉은 아치 문 안의 얼굴(초상 또는 사진) | 사주 원국 · 오행 · 띠/일간 · 키워드 / 새해 한 줄 / 손금(손 그림 + 주인공 손금 + 새해 한마디) /
-CARTE POSTALE(행운 · 덕담 · 「재미로 보는 새해 운세예요」) | 우표 칸(TIMBRE)에 QR 「풀이 N장 더 보기」(또는 Salon 인장) / 맨 아래 D RED 행사 띠(로고 없이 두 줄 — LOTTE CINEMA WORLD TOWER · 씨네살롱 오픈 이벤트 · 기간).
+CARTE POSTALE(행운 · 덕담 · 「재미로 보는 새해 운세예요」) | 우표 칸(TIMBRE)에 QR 「풀이 N장 더 보기」(또는 Salon 인장) / 맨 아래 D RED 행사 띠(LOTTE CINEMA 로고 + 「씨네살롱 오픈 이벤트 · 기간」 한 줄).
 12/26 점검 반영: 소인 · 영어 필기 줄 · 손금 한자 이름 · 「새해 한마디 ·」 머리 뺌, 작은 글 22px 안팎, 키워드 외톨이 줄 없앰, 찍은 사진은 아치 가장자리 와인빛.
 화면 미리보기 · 저장 화면 · 인화가 같은 그림. 휴대폰(`/booth/photo/<토큰>?v=l`, look `salon`)은 엽서 + 사주 카드(s1) · 손금 감정서(p1) · 손금 그림(p2), 빨강 칸 저장 단추는 맨 위 엽서 하나.
 
@@ -93,3 +93,11 @@ CARTE POSTALE(행운 · 덕담 · 「재미로 보는 새해 운세예요」) | 
 
 ## 시험
 `npm run test:nh-awards`(롯데 모드 · 지시문 시험 포함). 걸음 캡처 스크립트: B2B 폴더 `작업자료/사주손금_초안_1225/작업소스/lotte-walk.cjs`.
+
+## LOTTE CINEMA 로고(12/26)
+
+로고 제안서 .ai 1쪽 LOTTE CINEMA 로고를 세 곳에 넣었다.
+
+- 화면 제목줄: 모든 화면(기본 · 영상판) cine SALON 글자 앞에 크림 로고 + 금색 세로줄(`lotte-cine.css` `.pg-top-mid::before`).
+- 인화지 띠: 크림 로고(높이 40px) 아래 「씨네살롱 오픈 이벤트 · 기간」. 로고 그림을 못 받으면 예전 글자 줄로 대신한다(`saju-palm-print.ts` band).
+- 휴대폰 결과 페이지 아래: 진한 회색 로고 + 「WORLD TOWER · cine SALON」(`ReportList.tsx`).

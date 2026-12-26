@@ -162,7 +162,11 @@ export default function ReportList({ title, items, photo, photoWait, sub, jumps,
             <p className="max-w-sm text-[#6b4f44] break-keep">풀이를 아직 올리는 중이에요. 잠시 뒤 이 페이지를 새로고침해 주세요.</p>
           )}
           {!photoFirst && card}
-          <p className="text-xs tracking-[0.2em] text-[#bd9b6a]">LOTTE CINEMA WORLD TOWER · cine SALON</p>
+          <footer className="flex flex-col items-center gap-2 pt-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/assets/booth-programs/lotte-cine/logo-lotte-dark.png" alt="LOTTE CINEMA" width={168} height={28} className="h-auto w-[168px] opacity-80" />
+            <p className="text-xs tracking-[0.2em] text-[#bd9b6a]">WORLD TOWER · cine SALON</p>
+          </footer>
         </div>
       </div>
     )

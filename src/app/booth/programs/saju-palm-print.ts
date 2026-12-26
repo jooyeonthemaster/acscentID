@@ -70,7 +70,7 @@ export interface SajuPalmPrintInput {
 }
 
 const ART = '/assets/booth-programs/lotte-cine'
-const art: Record<'logoRed' | 'logoCream' | 'ribbon' | 'seal' | 'band', HTMLImageElement | null> = { logoRed: null, logoCream: null, ribbon: null, seal: null, band: null }
+const art: Record<'logoRed' | 'logoCream' | 'ribbon' | 'seal' | 'band' | 'lotte', HTMLImageElement | null> = { logoRed: null, logoCream: null, ribbon: null, seal: null, band: null, lotte: null }
 let assets: Promise<void> | null = null
 /** 글꼴(카페24 클래식타입) · 행사 그림(로고 · 리본 · 인장 · 띠 그림) — 처음 한 번 받아 둔다. 못 받으면 그림 없이 그린다 */
 export function loadSajuPalmPrintAssets(): Promise<void> {
@@ -82,8 +82,8 @@ export function loadSajuPalmPrintAssets(): Promise<void> {
   const font = (async () => {
     try { const f = new FontFace('csp-title', "url(/fonts/cafe24-classic/Cafe24ClassicType-Regular.woff2) format('woff2')"); await f.load(); document.fonts.add(f) } catch { /* 기본 글꼴 */ }
   })()
-  assets = Promise.all([font, img(`${ART}/logo-red.png`), img(`${ART}/logo-cream.png`), img(`${ART}/ribbon.png`), img(`${ART}/seal.png`), img(LOTTE_PRINT_BAND.image)])
-    .then(([, logoRed, logoCream, ribbon, seal, band]) => { Object.assign(art, { logoRed, logoCream, ribbon, seal, band }) })
+  assets = Promise.all([font, img(`${ART}/logo-red.png`), img(`${ART}/logo-cream.png`), img(`${ART}/ribbon.png`), img(`${ART}/seal.png`), img(LOTTE_PRINT_BAND.image), img(`${ART}/logo-lotte-cream.png`)])
+    .then(([, logoRed, logoCream, ribbon, seal, band, lotte]) => { Object.assign(art, { logoRed, logoCream, ribbon, seal, band, lotte }) })
   return assets
 }
 
@@ -357,10 +357,15 @@ function band(ctx: Ctx) {
   ctx.fillStyle = b.bg; ctx.fillRect(0, y, READING_W, PRINT_BAND_H)
   // 위 금줄 두 가닥
   ctx.fillStyle = GOLD; ctx.fillRect(0, y, READING_W, 3); ctx.fillRect(0, y + 8, READING_W, 1)
-  // 로고 없이 두 줄(로고는 엽서 맨 위에 이미 있다, 검토 O3)
-  ctx.fillStyle = b.ink; ctx.font = `30px ${TITLE}`
-  spaced(ctx, b.line1, READING_W / 2, y + 72, 6, 'center')
-  ctx.globalAlpha = 0.85; ctx.font = `500 23px ${SANS}`; ctx.textAlign = 'center'
+  // 롯데시네마 로고(로고 제안서 1쪽, 크림) + 행사 한 줄(2026-12-26 사용자 「둘 다 넣고」) — 로고를 못 받으면 글자로
+  if (art.lotte) {
+    const lh = 40, lw = lh * (art.lotte.naturalWidth / art.lotte.naturalHeight)
+    ctx.drawImage(art.lotte, (READING_W - lw) / 2, y + 34, lw, lh)
+  } else {
+    ctx.fillStyle = b.ink; ctx.font = `30px ${TITLE}`
+    spaced(ctx, b.line1, READING_W / 2, y + 72, 6, 'center')
+  }
+  ctx.fillStyle = b.ink; ctx.globalAlpha = 0.85; ctx.font = `500 23px ${SANS}`; ctx.textAlign = 'center'
   ctx.fillText(b.line2, READING_W / 2, y + 114)
   ctx.globalAlpha = 1
 }
