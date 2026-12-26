@@ -298,24 +298,41 @@ const IDOL: VideoPlan = {
   via: { 'stage>vanity': 'board' },
 }
 
-const PALM_BASE = PALM.base
 /**
- * 사주 + 손금(롯데시네마 월드타워 신규관, 2026-12-25) — SAJU! 하율 · PALM! 소담 조각을 그대로(복사 없이 shared) 이어 쓴다:
- * 관상감 마당(하율 「정미년 새해 사주, 같이 볼까요?」) → 만세력 서고(생년월일) → 소담의 자수틀(손바닥 「틀 안에 손바닥을 활짝 펴 주세요」)
- * → 하율의 구리거울(얼굴) → 관측대 별밤(사주 · 손금 풀기) → 정미년 첫 해돋이(결과 족자) → 다시 마당.
- * 서고 → 자수틀 → 거울은 이동 영상이 없어(다른 곳 · 다른 길잡이) 천천히 겹쳐 넘긴다(dissolve). 나머지 이동은 SAJU! 그대로.
+ * 사주 + 손금(롯데시네마 월드타워 cine SALON 오픈 이벤트 「살롱 데스티니」, 2026-12-26 새 영상) — 살롱 안내원 「서아」(와인빛 벨벳 재킷 · 웨이브 머리)의 옛 영화관 살롱.
+ * 행사 부스 공간(크림 벽 · 다운라이트 · 붉은 카펫 · 금색 차단봉 · 붉은 아치 문 · 벨벳 의자)의 결:
+ * 전구 아치 문 앞(시작) → 사진 벽 매표 데스크(생년월일) → 벨벳 의자 옆 금테 큰 렌즈(손바닥 — 카메라가 렌즈 안에) → 전구 두른 둥근 분장 거울(얼굴)
+ * → 영사실(만드는 중) → 막이 열린 작은 상영관(결과 · 인화) → 인사하고 다시 아치 문. 원본 design-review/lotte-cine-art(시트 · 그림 · spec lotte-clips.json · clips · talk)
+ * 이동이 없는 짝(뒤로 가기 · 다시 찍기)은 천천히 겹쳐 넘긴다(dissolve).
  */
-const SAJU_PALM: VideoPlan = {
-  ...SAJU,
-  steps: { birth: 'library', palm: 'hoop', face: 'mirror', generating: 'sky', result: 'card', save: 'card' },
-  pics: { ...SAJU.pics, hoop: 'hoop' },
-  talks: [...SAJU.talks!, 'hoop'],
-  voices: { hoop: PALM.voice! },
+const LOTTE_CINE: VideoPlan = {
+  base: '/assets/booth-programs/lotte-cine-video',
+  start: 'door', firstFlow: 'ticket',
+  steps: { birth: 'ticket', palm: 'lens', face: 'mirror', generating: 'projector', result: 'screen', save: 'screen' },
+  pics: { door: 'door', ticket: 'ticket', lens: 'lens', mirror: 'mirror', projector: 'projector', screen: 'screen' },
+  idles: 2,
+  moves: {
+    // 0.5초 간격 프레임으로 잰 out · in(2026-12-26) — 손짓하고 걸어 나감 → 일인칭으로 살롱 복도 → 왼쪽에서 걸어 들어옴
+    'door>ticket': { src: 'move-door-ticket', out: 3, in: 5, len: 8 },
+    'ticket>lens': { src: 'move-ticket-lens', out: 3, in: 5, len: 8 },
+    'lens>mirror': { src: 'move-lens-mirror', out: 2, in: 5, len: 8 },
+    // 벨벳 막을 지나 어두운 영사실로
+    'mirror>projector': { src: 'move-mirror-projector', out: 2, in: 5, len: 8 },
+    // 영사기 빛줄기를 따라 막이 열린 상영관으로
+    'projector>screen': { src: 'move-projector-screen', out: 3, in: 5, len: 8 },
+    // 고개 숙여 인사 → 레드카펫을 따라 다시 아치 문으로
+    'screen>door': { src: 'move-screen-door', out: 3, in: 5, len: 8 },
+  },
+  // 서아(ElevenLabs Jisoo iWLjl1zCuqXRkW6494ve) — 대사는 docs/lotte-cine-saju-palm.md 「영상판」
+  talks: ['door', 'ticket', 'lens', 'mirror', 'projector', 'screen'],
+  // 대사 녹음 약 -11.7 LUFS(사주 하율 -11 과 비슷) → 0.45 로 약 -18
+  voice: 0.45,
+  // 옛 영화관 라운지 재즈 — 피아노 · 업라이트 베이스 · 현악 · 약음 트럼펫(design-review/nh-booth-bgm lotte-cine)
+  bgm: 'bgm.m4a',
   dissolve: 900,
-  shared: Object.fromEntries(['hoop', 'hi-hoop', 'idle-hoop-1', 'idle-hoop-2', 'talk-hoop'].map((n) => [n, PALM_BASE])),
 }
 
-export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'nh-face': FACE, 'nh-saju': SAJU, 'nh-palm': PALM, later: LATER, cheese: CHEESE, tone: TONE, color: COLOR, skin: SKIN, 'idol-makeup': IDOL, 'lotte-cine-saju-palm': SAJU_PALM }
+export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'nh-face': FACE, 'nh-saju': SAJU, 'nh-palm': PALM, later: LATER, cheese: CHEESE, tone: TONE, color: COLOR, skin: SKIN, 'idol-makeup': IDOL, 'lotte-cine-saju-palm': LOTTE_CINE }
 
 /**
  * CHEESE! 펀그라운드 별내판(주소 site=funground, 2026-12-05) — 온유 조각은 그대로, 처음 장면만 펀그라운드 건물 복도의 스튜디오 문 앞(hall)으로.

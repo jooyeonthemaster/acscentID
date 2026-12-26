@@ -81,9 +81,10 @@
    손금 둥근 자수틀의 빈 비단 가운데 812 · 520, 비단 지름 약 576 — 나무 테가 보이게 카메라는 540, 2026-12-08) */
 .pg[data-video][data-program='nh-saju'] { --round-x: 42.7%; --round-y: 44%; --round-w: 26%; --round-rim: rgba(214, 160, 92, .85); }
 .pg[data-video][data-program='nh-palm'] { --round-x: 42.3%; --round-y: 48.1%; --round-w: 28.1%; --round-rim: rgba(196, 150, 92, .9); }
-/* 사주 + 손금(롯데시네마) — 장면마다 둥근 자리: 손은 소담의 자수틀, 얼굴은 하율의 구리거울(위 두 값 그대로) */
-.pg[data-video][data-program='lotte-cine-saju-palm'][data-scene='mirror'] { --round-x: 42.7%; --round-y: 44%; --round-w: 26%; --round-rim: #bd9b6a; }
-.pg[data-video][data-program='lotte-cine-saju-palm'][data-scene='hoop'] { --round-x: 42.3%; --round-y: 48.1%; --round-w: 28.1%; --round-rim: #bd9b6a; }
+/* 사주 + 손금(롯데시네마 cine SALON, 2026-12-26 새 영상) — 장면마다 둥근 자리(1920×1080 기준 잰 값):
+   손은 금테 큰 렌즈(가운데 682 · 466, 유리 지름 약 490), 얼굴은 전구 분장 거울(가운데 684 · 530, 유리 지름 약 480) */
+.pg[data-video][data-program='lotte-cine-saju-palm'][data-scene='lens'] { --round-x: 35.5%; --round-y: 43.1%; --round-w: 25%; --round-rim: #bd9b6a; }
+.pg[data-video][data-program='lotte-cine-saju-palm'][data-scene='mirror'] { --round-x: 35.6%; --round-y: 49.1%; --round-w: 24.4%; --round-rim: #bd9b6a; }
 .pg[data-video]:is([data-program='nh-saju'], [data-program='nh-palm'], [data-program='lotte-cine-saju-palm']) .pg-capture-step .pg-capture { position: fixed; left: var(--round-x); top: var(--round-y); width: var(--round-w); height: auto; aspect-ratio: 1; translate: -50% -50%; display: grid; grid-template: 1fr / 1fr; }
 /* 찍은 사진 칸 · 카메라 칸은 거울 하나에 겹친다 */
 .pg[data-video]:is([data-program='nh-saju'], [data-program='nh-palm'], [data-program='lotte-cine-saju-palm']) .pg-capture-step .pg-capture > * { grid-area: 1 / 1 !important; }

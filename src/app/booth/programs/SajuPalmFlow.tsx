@@ -9,7 +9,7 @@
 //   · 얼굴 사진을 찍자마자 앞사람 찾기(front-people.ts) → AI 사주 초상(/api/photobooth/portrait — 앞에 선 사람만, 뒷사람은 흐려 보낸다)
 //   만드는 중에는 셋을 함께 기다린다 — 보통 초상이 가장 늦다(NH 사주 하나와 같다). 손금 정밀 분석 그림(PalmChart)이 끝날 때까지는 보여 준다.
 // 얼굴은 설정(관리자 「이 프로그램 설정」 · 주소 &face=photo)으로 「찍은 사진 그대로」도 된다 — AI 그림 없음, 뒷사람은 흐리게.
-// 영상판(video-stage.tsx SAJU_PALM — 하율 · 소담 조각, 기기는 늘 · 데모는 &lab=video): 단계마다 장면을 알리고(report), 결과는 막이 걷히는 극장 무대(cine-reveal.tsx).
+// 영상판(video-stage.tsx LOTTE_CINE — 살롱 안내원 서아의 옛 영화관 살롱 조각, 2026-12-26 새 영상, 기기는 늘 · 데모는 &lab=video): 단계마다 장면을 알리고(report), 결과는 막이 걷히는 극장 무대(cine-reveal.tsx).
 // 행사 디자인(cine SALON 「살롱 데스티니」 — 크림 초대장 · 새틴 · 브랜드 RED/GOLD)은 lotte-cine.css 하나, 영상은 그대로(2026-12-25).
 // 2026-12-26 어사이드 1차 검토(design-review/lotte-cine-review/round-1): 글 줄이기 · 단추 줄 하나(왼쪽 보조 · 오른쪽 주) · 손 확인은 창 대신 카드 안 한 줄 ·
 //   저장 화면은 들어오면 바로 인쇄(cine-save.tsx) · 동의 · 저장 안내 글은 화면에 내지 않는다(사용자 결정).
