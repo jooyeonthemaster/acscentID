@@ -694,7 +694,9 @@ function Generate({ ctx, shot, shotUrl, subject, birth, topic, reading, portrait
 // ───────────────────────── 생년월일(사주) ─────────────────────────
 
 /** 숫자 여덟 자리(YYYYMMDD)를 누르는 키패드 + 양력 · 음력 + 태어난 시간(모름이 기본) — 중장년 손님도 한 번에 */
-export function BirthStep({ initial, onBack, onNext, onAsk, single = false, roll = false }: { initial: FgBirth | null; onBack: () => void; onNext: (birth: FgBirth) => void; /** 로봇판 — 굴림판을 안 만지고 넘어가려 해 날짜를 되물을 때(로봇이 말로도 묻는다, 검토 R2-01) */ onAsk?: () => void; /** 영상판 — 날짜 · 양음력 · 시간까지 키패드 패널 하나에(2026-11-18 사용자 지시: 팝업창 두 개 말고 하나로) */ single?: boolean; /** 로봇판 — 키패드 대신 연 · 월 · 일 굴림판(2026-12-09 사용자 지시) */ roll?: boolean }) {
+export function BirthStep({ initial, onBack, onNext, onAsk, single = false, roll = false, lean = false }: { initial: FgBirth | null; onBack: () => void; onNext: (birth: FgBirth) => void; /** 로봇판 — 굴림판을 안 만지고 넘어가려 해 날짜를 되물을 때(로봇이 말로도 묻는다, 검토 R2-01) */ onAsk?: () => void; /** 영상판 — 날짜 · 양음력 · 시간까지 키패드 패널 하나에(2026-11-18 사용자 지시: 팝업창 두 개 말고 하나로) */ single?: boolean; /** 로봇판 — 키패드 대신 연 · 월 · 일 굴림판(2026-12-09 사용자 지시) */ roll?: boolean
+  /** 글 줄이기(롯데시네마 사주 + 손금, 2026-12-26 어사이드 검토) — 예시 한 줄만 · 저장 안내 · 제목 아래 줄 없음 · 단추 「다음」. 넘기지 않으면 예전 그대로 */
+  lean?: boolean }) {
   const [digits, setDigits] = useState(() => initial ? `${initial.year}${String(initial.month).padStart(2, '0')}${String(initial.day).padStart(2, '0')}` : roll ? ROLL_DEFAULT : '')
   const [calendar, setCalendar] = useState<'solar' | 'lunar'>(initial?.calendar ?? 'solar')
   const [leap, setLeap] = useState(Boolean(initial?.isLeapMonth))
@@ -741,7 +743,7 @@ export function BirthStep({ initial, onBack, onNext, onAsk, single = false, roll
         {display}
         {cal}
         {hour}
-        <p className="pg-muted">예) 1975년 3월 8일 → 1 9 7 5 0 3 0 8 · 생년월일은 이야기를 만드는 데만 쓰고 저장하지 않아요</p>
+        <p className="pg-muted">{lean ? '예) 1975년 3월 8일 → 19750308' : '예) 1975년 3월 8일 → 1 9 7 5 0 3 0 8 · 생년월일은 이야기를 만드는 데만 쓰고 저장하지 않아요'}</p>
       </div>
     }>
       {single ? <>
@@ -750,7 +752,7 @@ export function BirthStep({ initial, onBack, onNext, onAsk, single = false, roll
         {roll && !touched && !confirming && <p className="pg-roll-hint" aria-hidden="true">↕ 위아래로 밀어서 고르세요</p>}
         {roll && confirming && birth && <p className="pg-roll-confirm" role="status">{birth.year}년 {birth.month}월 {birth.day}일이 맞나요? 아니면 아래 숫자판을 밀어 바꿔 주세요.</p>}
         <div className="pg-birth-opts">{cal}{hour}</div>
-      </> : <PanelHead title={'생년월일을\n눌러 주세요'} sub="숫자 여덟 자리면 바로 다음으로 갈 수 있어요" />}
+      </> : <PanelHead title={'생년월일을\n눌러 주세요'} sub={lean ? undefined : '숫자 여덟 자리면 바로 다음으로 갈 수 있어요'} />}
       {!roll && <div className="pg-keypad pg-birth-keypad">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0'].map((k) => (
           <button key={k} type="button" onClick={() => press(k)} aria-label={k === 'back' ? '지우기' : k}>{k === 'back' ? <Delete size={26} /> : k}</button>
@@ -758,15 +760,15 @@ export function BirthStep({ initial, onBack, onNext, onAsk, single = false, roll
         <button type="button" onClick={() => { setDigits(''); setError(null) }} aria-label="모두 지우기">지움</button>
       </div>}
       {error && <p className="pg-error-text" role="alert">{error}</p>}
-      {!single && <p className="pg-muted pg-birth-note">예) 1975년 3월 8일 → 19750308 · 생년월일은 이야기를 만드는 데만 쓰고 저장하지 않아요</p>}
+      {!single && !lean && <p className="pg-muted pg-birth-note">예) 1975년 3월 8일 → 19750308 · 생년월일은 이야기를 만드는 데만 쓰고 저장하지 않아요</p>}
       <div className="pg-actions">
         <button type="button" className="pg-btn pg-btn--line" onClick={onBack}>처음으로</button>
-        <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" disabled={!birth} onClick={go}>{confirming ? '네, 맞아요' : '다음 · 사진 찍기'}<span aria-hidden="true">→</span></button>
+        <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" disabled={!birth} onClick={go}>{confirming ? '네, 맞아요' : lean ? '다음' : '다음 · 사진 찍기'}<span aria-hidden="true">→</span></button>
       </div>
       {hourOpen && (
         <Modal label="태어난 시간" onClose={() => setHourOpen(false)}>
           <h3>태어난 시간</h3>
-          <p>모르시면 「모름」으로 두셔도 돼요. 세 기둥으로 이야기를 만들어요.</p>
+          <p>{lean ? '모르면 「모름」을 누르세요.' : '모르시면 「모름」으로 두셔도 돼요. 세 기둥으로 이야기를 만들어요.'}</p>
           <div className="pg-birth-hours">
             <button type="button" aria-pressed={hourIndex == null} onClick={() => { setHourIndex(null); setHourOpen(false) }}>모름</button>
             {FG_HOURS.map((h, i) => <button key={h.label} type="button" aria-pressed={hourIndex === i} onClick={() => { setHourIndex(i); setHourOpen(false) }}><b>{h.label}</b><small>{h.range}</small></button>)}

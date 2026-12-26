@@ -13,7 +13,7 @@ function isIOS() {
   return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 }
 
-function Saveable({ item, tall, salon = false }: { item: Item; tall: boolean; /** 롯데시네마 cine SALON — 크림 엽서 바탕이라 제목 · 단추를 브랜드 빨강(#992B2F)으로 */ salon?: boolean }) {
+function Saveable({ item, tall, salon = false, quiet = false }: { item: Item; tall: boolean; /** 롯데시네마 cine SALON — 크림 엽서 바탕이라 제목 · 단추를 브랜드 빨강(#992B2F)으로 */ salon?: boolean; /** salon 의 둘째 장부터 — 저장 단추를 금테 선으로(빨강 칸은 맨 위 엽서 하나만, 검토 T5) */ quiet?: boolean }) {
   const [loaded, setLoaded] = useState(false)
   const [missing, setMissing] = useState(false)
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
@@ -53,7 +53,7 @@ function Saveable({ item, tall, salon = false }: { item: Item; tall: boolean; /*
         />
       </div>
       <button type="button" onClick={save} disabled={!loaded || state === 'saving'}
-        className={`mt-3 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-lg font-bold disabled:opacity-50 ${salon ? 'bg-[#992b2f] text-[#f8efe4]' : 'bg-white text-neutral-950'}`}>
+        className={`mt-3 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-lg font-bold disabled:opacity-50 ${salon ? (quiet ? 'border-2 border-[#bd9b6a] text-[#992b2f]' : 'bg-[#992b2f] text-[#f8efe4]') : 'bg-white text-neutral-950'}`}>
         {state === 'saving' ? <Loader2 className="w-5 h-5 animate-spin" /> : state === 'saved' ? <Check className="w-5 h-5" /> : <Download className="w-5 h-5" />}
         {state === 'saved' ? '저장했어요' : state === 'failed' ? '다시 눌러 저장' : '이 장 저장하기'}
       </button>
@@ -158,7 +158,7 @@ export default function ReportList({ title, items, photo, photoWait, sub, jumps,
         </header>
         <div className="flex w-full flex-col items-center gap-10 px-3">
           {photoFirst && card}
-          {items.length ? items.map((item) => <Saveable key={item.src} item={item} tall={false} salon />) : (
+          {items.length ? items.map((item, i) => <Saveable key={item.src} item={item} tall={false} salon quiet={photoFirst || i > 0} />) : (
             <p className="max-w-sm text-[#6b4f44] break-keep">풀이를 아직 올리는 중이에요. 잠시 뒤 이 페이지를 새로고침해 주세요.</p>
           )}
           {!photoFirst && card}

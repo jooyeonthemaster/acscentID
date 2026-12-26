@@ -118,16 +118,17 @@ export default async function BoothPhotoPage({
     // 단추(카드 · 사주 · 손금) 차례대로 — 사주 먼저, 손금 둘
     const parts = (await listParts(token, 'l')).sort((a, b) => (a[0] === b[0] ? 0 : a[0] === 's' ? -1 : 1) || Number(a.slice(1)) - Number(b.slice(1)))
     const stamp = token.slice(-6)
-    const LABEL: Record<string, string> = { s1: '사주 풀이 · 2027 정미년', p1: '손금 감정서', p2: '손금 그림 · 掌圖' }
+    const LABEL: Record<string, string> = { s1: '사주 풀이 · 2027 정미년', p1: '손금 감정서', p2: '손금 그림' }
     const items = parts.map((part) => ({
       src: resultPhotoImagePath(token, false, part), download: resultPhotoImagePath(token, true, part), fileName: `saju-palm-${stamp}-${part}.jpg`,
       label: LABEL[part] ?? '', anchor: part === 's1' ? 'saju' : part === 'p1' ? 'palm' : undefined,
     }))
     return (
       <ReportList
-        look="salon" photoFirst kicker="Salon Destiny · 2027 丁未年 신년운세"
+        look="salon" photoFirst
         title="나의 2027 신년운세"
-        sub={`인화한 엽서 · 자세한 풀이 ${items.length}장 · 아래로 내려 보세요 · ${formatResultKeep(ttlHours)} 동안 볼 수 있어요`}
+        // 2026-12-26 어사이드 검토 T5 — 영어 작은 줄 빼고 한 줄로
+        sub={`엽서와 풀이 ${items.length}장 · ${formatResultKeep(ttlHours)} 동안 볼 수 있어요`}
         jumps={[{ id: 'card', label: '엽서' }, ...(parts.includes('s1') ? [{ id: 'saju', label: '사주' }] : []), ...(parts.includes('p1') ? [{ id: 'palm', label: '손금' }] : [])]}
         items={items}
         photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `saju-palm-${stamp}.jpg`, label: '신년운세 엽서', anchor: 'card' }}

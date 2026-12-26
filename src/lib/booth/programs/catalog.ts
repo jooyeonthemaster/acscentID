@@ -871,13 +871,14 @@ export const PROGRAMS: ProgramDef[] = [
   {
     id: 'lotte-cine-saju-palm', kind: 'reading', event: true, reading: { subject: 'palm', birth: true, combo: true }, name: '살롱 데스티니 · AI 신년운세', wordmark: 'cine SALON',
     headline: '27년의 염원을 담은\nAI 신년운세', lead: '생년월일을 넣고 손바닥 · 얼굴을 한 컷씩 찍으면, 사주와 손금을 함께 풀어 내 얼굴이 담긴 신년운세 엽서 한 장으로 인화해 드려요',
-    steps: ['생년월일', '손 · 얼굴 촬영', '신년운세 엽서'], startCta: '신년운세 보기',
+    // 2026-12-26 어사이드 1차 검토 — 화면 글은 「큰 제목 하나 + 지금 할 일 한 줄 + 단추」만(lead · creative 는 시작 · 결과 화면에 안 낸다, lotte-cine.css)
+    steps: ['생년월일', '손바닥 · 얼굴', '엽서 인화'], startCta: '신년운세 보기',
     // 얼굴 촬영 문구(손 촬영 문구는 SajuPalmFlow 의 PALM_CAPTURE)
-    capture: { title: '이번엔 얼굴을\n찍어요', hint: '카메라 가까이 서 주세요 · 둘이 함께 찍어도 좋아요', people: 1, shots: 1 },
+    capture: { title: '이제 얼굴을 찍어요', hint: '둘이 함께 서도 돼요', people: 1, shots: 1 },
     options: { title: '', sub: '', cta: '', groups: [] },
-    generating: { title: '2027 신년운세를\n쓰고 있어요', sub: '만세력으로 사주를 세우고, 손금을 긋고, 살롱 초상을 그리고 있어요', stages: ['사주 세우기 · 손금 재기', '살롱 초상 · 운세 쓰기', '신년운세 엽서 완성'] },
-    result: { title: '나의 2027 신년운세 엽서', sub: '자세한 풀이는 휴대폰 QR로 볼 수 있어요' },
-    save: { title: '신년운세 엽서를 가져가세요', sub: '4×6 사진으로 인화하고, QR로 휴대폰에서 자세한 풀이를 볼 수 있어요' },
+    generating: { title: '2027 신년운세를\n쓰고 있어요', sub: '', stages: ['손금 긋기', '사주 세우기', '엽서 그리기'] },
+    result: { title: '나의 2027 신년운세', sub: '' },
+    save: { title: '엽서가 나오고 있어요', sub: '' },
     creative: 'AI가 그린 창작 초상과 재미로 보는 사주 · 손금 이야기예요. 생년월일은 이야기를 만드는 데만 쓰고 저장하지 않아요. 손은 이 기기 안에서만 재요',
     intro: '/assets/booth-programs/lotte-cine/kv-stage.jpg', script: '2027 丁未年', designs: ['신년운세 엽서', '신년운세 엽서'],
     card: { tag: 'cine SALON', desc: '생년월일 · 손바닥 · 얼굴 한 컷씩 — 살롱 초상과 사주 · 손금 요약을 cine SALON 신년운세 엽서(4×6) 한 장에, 자세한 풀이는 QR로.', color: '#992b2f', badges: ['AI 살롱 초상', '만세력 · 손금 실측', '4×6 · QR'] },

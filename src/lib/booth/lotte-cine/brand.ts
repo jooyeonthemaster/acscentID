@@ -36,7 +36,7 @@ export const LOTTE_ATTRACT = {
 /** 4×6 인화지 맨 아래 띠(1200 × PRINT_BAND_H) */
 export const LOTTE_PRINT_BAND: LotteBand = {
   line1: 'LOTTE CINEMA WORLD TOWER',
-  line2: '씨네살롱 오픈 이벤트 · 살롱 데스티니 · 2026.12.31 – 2027.1.10',
+  line2: '씨네살롱 오픈 이벤트 · 2026.12.31 – 2027.1.10',
   bg: '#81292b',
   ink: '#f8efe4',
   image: null,

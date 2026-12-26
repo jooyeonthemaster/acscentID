@@ -4,10 +4,9 @@
 // 생성 실패 때는 찍은 사진·고른 옵션을 그대로 두고 다시 만들기 / 스타일 바꾸기를 준다.
 
 import { AlertTriangle, Camera, CameraOff, Check, Download, ImagePlus, Loader2, Printer, RefreshCw, RotateCcw, Smartphone, Sparkles, Timer, UserRound, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { defaultChoices, optionOf, type ProgramId, type ProgramOptionGroup } from '@/lib/booth/programs/catalog'
-import { readLotteSettings } from '@/lib/booth/lotte-cine/settings'
 import { PICK_MODE } from '@/lib/booth/modes'
 import { countFaces } from '@/lib/booth/face-detect'
 import { CANON_EDGE, useCamera } from './use-camera'
@@ -265,7 +264,21 @@ function PrintPreview({ src }: { src: string }) {
 
 // ───────────────────────── 촬영 ─────────────────────────
 
-export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track }: {
+/** 롯데시네마 사주 + 손금(reading.combo) 촬영 패널 — 2026-12-26 어사이드 검토 B1 · B3 · E2: 단추 줄 하나(왼쪽 뒤로 · 오른쪽 촬영), 확인 화면 제목 · 손 확인 한 줄 · 단추 바꾸기 */
+export interface CapturePanel {
+  /** 단추 줄 왼쪽 보조 — 「← 생년월일」 · 「← 손 다시」(카드 밖에 떠 있던 뒤로 단추 대신) */
+  back?: { label: string; onClick: () => void }
+  /** 찍기 전 한 줄(「둘이 함께 서도 돼요」) — 영상판에서도 보인다(PanelHead 설명 줄은 영상판에서 숨는다). 있으면 PanelHead 설명 줄 대신 */
+  hint?: ReactNode
+  /** 찍은 뒤 제목(「이 손으로 할까요?」) — 있으면 아래 설명 줄은 없다 */
+  doneTitle?: string
+  /** 찍은 뒤 단추 줄 위 한 줄(손 확인 결과) */
+  doneNote?: ReactNode
+  /** 찍은 뒤 단추 줄을 통째로(손을 못 찾았을 때 「이대로 할게요 · 다시 찍기」) */
+  doneActions?: ReactNode
+}
+
+export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track, panel }: {
   ctx: FlowCtx
   shots: (Shot | null)[]
   shotUrls: (string | null)[]
@@ -276,6 +289,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
   /** 'hand' — 손금: 카메라 위에 손 뼈대를 실시간으로 그리고 패널에 상태 한 줄(hand-track.tsx)
    *  'face' — 관상: 얼굴 선을 실시간으로 그리고, 정면 · 타원 안이면 초록으로(face-track.tsx — 상태는 카메라 칸 아래쪽 한 줄) */
   track?: 'hand' | 'face'
+  /** 롯데시네마 사주 + 손금만(CapturePanel) — 넘기지 않으면 예전 그대로 */
+  panel?: CapturePanel
 }) {
   const { program } = ctx
   const need = program.capture.shots
@@ -479,10 +494,11 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
   return (
     <Split className={`pg-capture-step${fge && count !== null ? ' pgf-counting' : ''}${camInPanel ? ' pg-capture-step--panel' : ''}${done ? ' pg-capture-step--done' : ''}`} visual={camInPanel ? <div /> : visual}>
       <PanelHead
-        title={done ? '사진을 확인해 주세요' : need > 1 ? `${active === 0 ? '첫 번째' : '두 번째'} 사람을 찍어 주세요` : program.capture.title}
-        sub={done ? '마음에 들면 다음으로, 아니면 다시 찍을 수 있어요' : program.capture.hint}
+        title={done ? panel?.doneTitle ?? '사진을 확인해 주세요' : need > 1 ? `${active === 0 ? '첫 번째' : '두 번째'} 사람을 찍어 주세요` : program.capture.title}
+        sub={done ? (panel?.doneTitle ? undefined : '마음에 들면 다음으로, 아니면 다시 찍을 수 있어요') : panel?.hint ? undefined : program.capture.hint}
         eyebrow={need > 1 ? `${shots.filter(Boolean).length} / ${need}` : fge ? '02 / 촬영' : undefined}
       />
+      {!done && panel?.hint}
       {/* 펀그라운드 — 큰 숫자만(0 이 되는 순간의 큰 「찰칵」은 뺐다, 2026-12-08 사용자 지시) */}
       {fge && count !== null && <b className="pgf-count" aria-hidden="true">{count || ''}</b>}
       {track === 'hand' && !done && camera.state === 'ready' && handState && <p className="pg-hand-state" data-state={handState} role="status"><i aria-hidden="true" />{HAND_STATE_TEXT[handState]}{autoHand && handState === 'ok' && count === null ? ' · 그대로 있으면 찍혀요' : ''}</p>}
@@ -492,7 +508,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
       {!done ? (
         <>
           {/* 펀그라운드 — 타이머 고르기 · 휴대폰 사진 가져오기 없이 「촬영하기」 하나(다른 다섯 프로그램과 같이, 2026-12-08 사용자 지시). 타이머는 3초 */}
-          {!video && !consentRows && !fge && (
+          {!video && !consentRows && !fge && !combo && (
             <div className="pg-timer" role="radiogroup" aria-label="타이머">
               {([3, 5] as const).map((s) => (
                 <button key={s} type="button" role="radio" aria-checked={delay === s} disabled={count !== null} onClick={() => setDelay(s)}><Timer size={18} />{s}초 타이머</button>
@@ -503,9 +519,9 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
             // 주거복지대전 — 아래 버튼 줄의 「촬영하기」만. 버튼 위 받는 곳 · 보관 안내 한 줄은 2026-12-07 사용자 지시로 뺐다
             //   (문구 데이터 consent · consentLine() 은 검수본 · 시험용으로 남긴다)
             null
-          ) : program.reading?.combo ? (
-            // 롯데시네마 사주 + 손금 — 손 사진은 기기 안에서만 재고, 얼굴 사진은 AI 초상에만(「찍은 사진 그대로」면 보내지 않는다). 결과는 늘 QR(인화지 · 화면)로 받으니 7일 보관
-            <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 새해 이야기{readLotteSettings().face === 'ai' ? ' · 초상' : ''} 만들기에 동의한 것으로 봐요. 손 사진은 이 기기 안에서만 재요. {readLotteSettings().face === 'ai' ? '얼굴 사진은 AI 초상을 그리는 데만 쓰고 저장하지 않아요.' : '얼굴 사진은 AI에 보내지 않아요.'} 결과 카드는 QR로 받을 수 있게 {photoKeepLabel()} 보관해요.</span></p>
+          ) : combo ? (
+            // 롯데시네마 사주 + 손금 — 동의 · 저장 안내 글을 화면에 내지 않는다(2026-12-26 사용자 「넣지마」)
+            null
           ) : program.kind === 'reading' ? (video ? null :
             // 새해 이야기(관상 · 사주 · 손금) — 그림은 만들지 않고 글만 AI 가 쓴다. 사주는 사진을 AI 에 보내지 않는다(카드에만)
             <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 새해 이야기 만들기에 동의한 것으로 봐요. {program.reading?.birth ? '사진은 새해 카드에만 들어가고 AI에 보내지 않아요.' : '찍은 사진은 이야기를 쓰는 데만 쓰고 저장하지 않아요.'} 결과 카드는 QR로 받을 때만 7일 보관해요.</span></p>
@@ -519,14 +535,19 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
               <span><span>사진 촬영과 AI 사진 생성에 동의해요.</span> 찍은 사진은 생성에만 쓰고, 저장을 누른 결과만 {photoKeepLabel()} 보관해요.</span>
             </label>
           )}
-          {video ? (
+          {video || combo ? (
             // 영상판 — 왼쪽 휴대폰 사진 · 오른쪽 촬영하기(앞으로 가는 버튼 자리)
+            // 롯데시네마 사주 + 손금 — 기본판도 같은 한 줄, 왼쪽은 뒤로(panel.back). 휴대폰 사진은 카메라가 안 될 때 화면에만(검토 Q7). 세는 동안은 흐린 숫자 대신 「찍는 중…」(E1)
             <div className="pg-actions pg-capture-actions">
-              <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null || !consentOk}>
-                <ImagePlus size={20} />휴대폰 사진
-              </button>
-              <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consentOk}>
-                <Camera size={22} />{count !== null ? `${count || '찰칵'}…` : '촬영하기'}
+              {combo ? panel?.back && (
+                <button type="button" className="pg-btn pg-btn--line" onClick={panel.back.onClick} disabled={count !== null}>{panel.back.label}</button>
+              ) : (
+                <button type="button" className="pg-btn pg-btn--line" onClick={() => setPhone(true)} disabled={count !== null || !consentOk}>
+                  <ImagePlus size={20} />휴대폰 사진
+                </button>
+              )}
+              <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" data-counting={combo && count !== null ? '' : undefined} onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consentOk}>
+                <Camera size={22} />{count !== null ? (combo ? '찍는 중…' : `${count || '찰칵'}…`) : '촬영하기'}
               </button>
             </div>
           ) : consentRows ? (
@@ -547,12 +568,15 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track 
           </>}
           {!consentOk && <p className="pg-muted">촬영하려면 위 동의를 눌러 주세요.</p>}
         </>
-      ) : (
-        <div className="pg-actions">
-          <button type="button" className="pg-btn pg-btn--line" onClick={() => shots.forEach((_, i) => retake(i))}><RotateCcw size={20} />{fge || ctx.robot || idolAuto ? '다시 찍기' : '모두 다시 촬영'}</button>
-          <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onNext}>이 사진으로<span aria-hidden="true">→</span></button>
-        </div>
-      )}
+      ) : <>
+        {panel?.doneNote}
+        {panel?.doneActions ?? (
+          <div className="pg-actions">
+            <button type="button" className="pg-btn pg-btn--line" onClick={() => shots.forEach((_, i) => retake(i))}><RotateCcw size={20} />{fge || ctx.robot || idolAuto || combo ? '다시 찍기' : '모두 다시 촬영'}</button>
+            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onNext}>이 사진으로<span aria-hidden="true">→</span></button>
+          </div>
+        )}
+      </>}
       {phone && (
         <PhoneSheet
           ctx={ctx}

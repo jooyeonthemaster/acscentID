@@ -6,6 +6,8 @@
 //   오른쪽: 2027 丁未年 · 원국 여덟 칸 · 오행 · 띠 · 일간 · 도움 기운 · 키워드 / 가운데: 정미년 새해 한 줄 / 아래: 주인공 손금(오린 손 + 손금 · 한 낱말 · 한 줄)
 //   엽서 뒷면 칸: CARTE POSTALE · 줄 위에 행운 · 덕담 · 안내 | 우표(TIMBRE) 칸에 자세한 풀이 QR(또는 인장)
 //   맨 아래: 행사 띠(PRINT_BAND_H — 문구 · 색은 src/lib/booth/lotte-cine/brand.ts)
+// 2026-12-26 어사이드 1차 검토(O3 · T6) — 영어 장식은 CARTE POSTALE · TIMBRE 둘만(소인 · Salon Destiny · Four Pillars · My Keyword · Palm Reading · from cine Salon 뺌),
+//   가장 작은 글 22px 안팎, 손금 제목 한자 뺌, 키워드 외톨이 줄 없앰, 안내는 한 줄, 띠는 로고 없이 두 줄, 찍은 사진은 아치 안 가장자리를 와인빛으로
 // 화면 미리보기 = 폰 저장 = 인쇄 원판(같은 JPEG). 인화지 QR 을 켜면 인쇄본만 우표 칸에 QR 이 들어간다(QR 은 폰 저장 사진의 주소라 폰 사진에는 넣을 수 없다).
 
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
@@ -47,7 +49,10 @@ const CELL: Record<Element, { bg: string; ink: string; edge?: string }> = {
   수: { bg: '#2c2a33', ink: '#ffffff' },
 }
 
-export const SAJU_PALM_NOTICE = '생년월일 · 손금으로 재미 삼아 풀어 본 새해 이야기예요. 앞날 · 건강 · 인연을 판정하지 않아요. 생년월일은 저장하지 않고, 손은 이 기기 안에서만 재었어요.'
+/** 엽서 맨 아래 한 줄 — 개인정보 · 동의 글은 넣지 않는다(2026-12-26 사용자 「넣지마」) */
+export const SAJU_PALM_NOTICE = '재미로 보는 새해 운세예요'
+/** 손금 제목 앞 한자 이름(예: 「天紋 감정선이 …」)을 뗀다 */
+const plainTitle = (t: string) => t.replace(/^[\u4e00-\u9fff]+\s*/, '')
 
 export interface SajuPalmPrintInput {
   /** 얼굴 — AI 초상(portrait true) 또는 찍은 사진(뒷사람 흐림) */
@@ -60,6 +65,8 @@ export interface SajuPalmPrintInput {
   palm: { report: PalmReport; scan: PalmScan; cut: HandCutout | null } | null
   /** 인쇄본 QR(그림) — 없으면 우표 칸에 인장 */
   qr?: HTMLImageElement | null
+  /** QR 로 더 볼 수 있는 풀이 장 수(「풀이 N장 더 보기」) */
+  more?: number
 }
 
 const ART = '/assets/booth-programs/lotte-cine'
@@ -156,7 +163,6 @@ function sajuColumn(ctx: Ctx, input: SajuPalmPrintInput, x: number, y0: number, 
   ctx.font = `48px ${TITLE}`; ctx.fillText('2027', x, y + 42)
   const yw = ctx.measureText('2027 ').width
   ctx.fillStyle = INK; ctx.font = `36px ${HANJA}`; ctx.fillText('丁未年', x + yw, y + 40)
-  ctx.fillStyle = GOLD; ctx.font = `italic 30px ${SCRIPT}`; ctx.textAlign = 'right'; ctx.fillText('Four Pillars', x + w, y + 38)
   y += 58
   ctx.fillStyle = GOLD; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y + 6, w, 1)
   y += 22
@@ -167,7 +173,7 @@ function sajuColumn(ctx: Ctx, input: SajuPalmPrintInput, x: number, y0: number, 
   cols.forEach((col, i) => {
     const cx = x + i * (cw + gap) + cw / 2
     ctx.textAlign = 'center'
-    ctx.fillStyle = MUTE; ctx.font = `19px ${MYEONGJO}`; ctx.fillText(col.label, cx, y + 20)
+    ctx.fillStyle = MUTE; ctx.font = `22px ${MYEONGJO}`; ctx.fillText(col.label, cx, y + 20)
     ;[col.gan, col.ji].forEach((g, k) => {
       const cy = y + 32 + k * (cell + 10), left = cx - cell / 2
       if (!g) {
@@ -182,7 +188,7 @@ function sajuColumn(ctx: Ctx, input: SajuPalmPrintInput, x: number, y0: number, 
       roundRect(ctx, left + 4, cy + 4, cell - 8, cell - 8, 9); ctx.stroke()
       ctx.fillStyle = c.ink; ctx.font = `${Math.round(cell * 0.6)}px ${HANJA}`; ctx.fillText(g.hanja, cx, cy + cell * 0.72)
     })
-    ctx.fillStyle = INK; ctx.font = `19px ${MYEONGJO}`; ctx.fillText(col.ji?.sipseong ?? '', cx, y + 32 + cell * 2 + 10 + 26)
+    ctx.fillStyle = INK; ctx.font = `22px ${MYEONGJO}`; ctx.fillText(col.ji?.sipseong ?? '', cx, y + 32 + cell * 2 + 10 + 26)
   })
   y += 32 + cell * 2 + 10 + 42
 
@@ -209,20 +215,32 @@ function sajuColumn(ctx: Ctx, input: SajuPalmPrintInput, x: number, y0: number, 
   ]
   for (const [k, v] of rows) {
     ctx.textAlign = 'left'
-    ctx.fillStyle = MUTE; ctx.font = `20px ${MYEONGJO}`; ctx.fillText(k, x, y + 30)
+    ctx.fillStyle = MUTE; ctx.font = `22px ${MYEONGJO}`; ctx.fillText(k, x, y + 30)
     ctx.fillStyle = INK; ctx.font = `26px ${MYEONGJO}`; ctx.fillText(v, x + 108, y + 31, w - 108)
     y += 40
   }
   y += 12
 
   // 올해의 키워드 — 카페24 클래식타입(행사 제목 글꼴) · 브랜드 빨강
-  ctx.fillStyle = GOLD; ctx.font = `italic 24px ${SCRIPT}`; ctx.fillText('My Keyword of 2027', x, y + 22)
+  ctx.fillStyle = MUTE; ctx.font = `22px ${MYEONGJO}`; ctx.fillText('올해의 키워드', x, y + 22)
   y += 30
+  // 한 줄에 들면 한 줄(줄여서라도 52px 까지), 안 되면 두 줄을 고르게 — 한두 글자만 아랫줄에 남는 외톨이 줄을 막는다(검토 T6)
   const kw = story.keyword
   let size = 72
   ctx.font = `${size}px ${TITLE}`
-  while (size > 48 && wrap(ctx, kw, w).length > 2) { size -= 4; ctx.font = `${size}px ${TITLE}` }
-  const kl = wrap(ctx, kw, w).slice(0, 2)
+  while (size > 52 && ctx.measureText(kw).width > w) { size -= 4; ctx.font = `${size}px ${TITLE}` }
+  let kl = [kw]
+  if (ctx.measureText(kw).width > w) {
+    size = 64; ctx.font = `${size}px ${TITLE}`
+    const words = kw.split(' ')
+    let best: string[] | null = null
+    for (let i = 1; i < words.length; i++) {
+      const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ')
+      const diff = Math.abs(ctx.measureText(a).width - ctx.measureText(b).width)
+      if (ctx.measureText(a).width <= w && ctx.measureText(b).width <= w && (!best || diff < Math.abs(ctx.measureText(best[0]).width - ctx.measureText(best[1]).width))) best = [a, b]
+    }
+    kl = best ?? wrap(ctx, kw, w).slice(0, 2)
+  }
   ctx.fillStyle = RED
   kl.forEach((l, i) => ctx.fillText(l, x, y + size * (0.9 + i * 1.02)))
   y += size * (0.9 + (kl.length - 1) * 1.02) + 18
@@ -247,19 +265,17 @@ function palmBlock(ctx: Ctx, palm: NonNullable<SajuPalmPrintInput['palm']>, x: n
   ctx.textAlign = 'left'
   ctx.fillStyle = RED; ctx.font = `34px ${TITLE}`; ctx.fillText('손금', tx, cy + 34)
   const lw = ctx.measureText('손금').width
-  ctx.fillStyle = GOLD; ctx.font = `italic 24px ${SCRIPT}`; ctx.fillText('Palm Reading', tx + lw + 14, cy + 32)
-  const pw = ctx.measureText('Palm Reading').width
-  ctx.fillStyle = MUTE; ctx.font = `20px ${MYEONGJO}`; ctx.fillText(`주인공 손금 · ${r.shape.hanja} ${r.shape.ko}`, tx + lw + 14 + pw + 16, cy + 32, tw - lw - pw - 30)
+  ctx.fillStyle = MUTE; ctx.font = `24px ${MYEONGJO}`; ctx.fillText(`· ${r.shape.ko}`, tx + lw + 14, cy + 32, tw - lw - 14)
   cy += 48
   const kw = keywordOf(r.hero.key) || r.hero.type
   ctx.fillStyle = INK; ctx.font = `58px ${TITLE}`
   const kwW = Math.min(tw * 0.5, ctx.measureText(kw).width)
   ctx.fillText(kw, tx, cy + 54, tw * 0.5)
-  ctx.fillStyle = RED; ctx.font = `25px ${MYEONGJO}`; ctx.fillText(r.hero.title, tx + kwW + 22, cy + 50, tw - kwW - 22)
+  ctx.fillStyle = RED; ctx.font = `25px ${MYEONGJO}`; ctx.fillText(plainTitle(r.hero.title), tx + kwW + 22, cy + 50, tw - kwW - 22)
   cy += 76
   cy += para(ctx, meaning(r.hero.reading), `25px ${MYEONGJO}`, BODY, 36, tx, cy, tw, true, 2)
   cy += 6
-  para(ctx, `새해 한마디 · ${r.hero.tip}`, `23px ${MYEONGJO}`, RED, 33, tx, cy, tw, true, 2)
+  para(ctx, r.hero.tip, `24px ${MYEONGJO}`, RED, 34, tx, cy, tw, true, 2)
 }
 
 /** 손을 못 잰 손님(손바닥이 안 보였는데 「이 사진으로」) — 손금 칸에는 손 모양 대신 짧은 안내 */
@@ -300,8 +316,7 @@ function postcard(ctx: Ctx, input: SajuPalmPrintInput, x: number, y: number, w: 
   const textW = sx - x - 46
   // 제목 줄
   ctx.fillStyle = RED; ctx.font = `30px ${TITLE}`
-  const tw = spaced(ctx, 'CARTE POSTALE', x, y + 34, 6)
-  ctx.fillStyle = GOLD; ctx.font = `italic 24px ${SCRIPT}`; ctx.textAlign = 'left'; ctx.fillText('from cine Salon', x + tw + 18, y + 32)
+  spaced(ctx, 'CARTE POSTALE', x, y + 34, 6)
   // 가운데 세로 금줄(엽서 뒷면 가름줄)
   ctx.fillStyle = RULE; ctx.fillRect(sx - 24, y + 4, 1.5, h - 8)
   // 줄 위에 — 행운 · 덕담
@@ -315,7 +330,7 @@ function postcard(ctx: Ctx, input: SajuPalmPrintInput, x: number, y: number, w: 
   write(`행운의 색 ${input.story.lucky.color} · 행운의 물건 ${input.story.lucky.item}`, `24px ${MYEONGJO}`, BODY)
   write(`“${input.story.wish}”`, `26px ${MYEONGJO}`, INK)
   ly += 12
-  para(ctx, SAJU_PALM_NOTICE, `400 16px ${SANS}`, MUTE, 23, x, ly, textW, true, 3)
+  para(ctx, SAJU_PALM_NOTICE, `400 22px ${SANS}`, MUTE, 30, x, ly, textW, true, 1)
 
   // 우표 칸 — QR(인쇄본) 또는 살롱 인장
   stamp(ctx, sx, sy, sw, sh)
@@ -324,24 +339,14 @@ function postcard(ctx: Ctx, input: SajuPalmPrintInput, x: number, y: number, w: 
   if (input.qr) {
     const q = 150, qx = sx + (sw - q) / 2, qy = sy + 46
     ctx.drawImage(input.qr, qx, qy, q, q)
-    ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.font = `17px ${MYEONGJO}`
-    ctx.fillText('자세한 풀이 QR', sx + sw / 2, sy + sh - 24)
+    ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.font = `600 21px ${SANS}`
+    ctx.fillText(input.more ? `풀이 ${input.more}장 더 보기` : '풀이 더 보기', sx + sw / 2, sy + sh - 22, sw - 28)
   } else if (art.seal) {
     const s = 150
     ctx.drawImage(art.seal, sx + (sw - s) / 2, sy + 56, s, s)
   } else {
     ctx.fillStyle = RED; ctx.font = `italic 44px ${SCRIPT}`; ctx.fillText('Salon', sx + sw / 2, sy + sh / 2 + 16)
   }
-  // 소인(동그란 날짜 도장) — 우표에 걸쳐서
-  ctx.save()
-  ctx.translate(sx - 34, sy + sh - 22); ctx.rotate(-0.18)
-  ctx.strokeStyle = 'rgba(129, 41, 43, 0.55)'; ctx.fillStyle = 'rgba(129, 41, 43, 0.6)'; ctx.lineWidth = 2
-  ctx.beginPath(); ctx.arc(0, 0, 46, 0, Math.PI * 2); ctx.stroke()
-  ctx.beginPath(); ctx.arc(0, 0, 38, 0, Math.PI * 2); ctx.stroke()
-  ctx.textAlign = 'center'; ctx.font = `13px ${TITLE}`; ctx.fillText('WORLD TOWER', 0, -12)
-  ctx.font = `19px ${TITLE}`; ctx.fillText('2027', 0, 9)
-  ctx.font = `12px ${TITLE}`; ctx.fillText('NEW YEAR', 0, 26)
-  ctx.restore()
 }
 
 // ───────── 맨 아래 — 행사 띠 ─────────
@@ -352,15 +357,11 @@ function band(ctx: Ctx) {
   ctx.fillStyle = b.bg; ctx.fillRect(0, y, READING_W, PRINT_BAND_H)
   // 위 금줄 두 가닥
   ctx.fillStyle = GOLD; ctx.fillRect(0, y, READING_W, 3); ctx.fillRect(0, y + 8, READING_W, 1)
-  const logo = art.logoCream
-  if (logo) {
-    const lh = 34, lw = lh * (logo.naturalWidth / logo.naturalHeight)
-    ctx.drawImage(logo, (READING_W - lw) / 2, y + 30, lw, lh)
-  }
-  ctx.fillStyle = b.ink; ctx.font = `24px ${TITLE}`
-  spaced(ctx, b.line1, READING_W / 2, y + (logo ? 96 : 66), 5, 'center')
-  ctx.globalAlpha = 0.78; ctx.font = `400 19px ${SANS}`; ctx.textAlign = 'center'
-  ctx.fillText(b.line2, READING_W / 2, y + (logo ? 128 : 108))
+  // 로고 없이 두 줄(로고는 엽서 맨 위에 이미 있다, 검토 O3)
+  ctx.fillStyle = b.ink; ctx.font = `30px ${TITLE}`
+  spaced(ctx, b.line1, READING_W / 2, y + 72, 6, 'center')
+  ctx.globalAlpha = 0.85; ctx.font = `500 23px ${SANS}`; ctx.textAlign = 'center'
+  ctx.fillText(b.line2, READING_W / 2, y + 114)
   ctx.globalAlpha = 1
 }
 
@@ -389,9 +390,7 @@ export function renderSajuPalmPrint(program: ProgramDef, input: SajuPalmPrintInp
   } else {
     ctx.fillStyle = RED; ctx.font = `60px ${TITLE}`; ctx.textAlign = 'center'; ctx.fillText('cine SALON', W / 2, 120)
   }
-  ctx.textAlign = 'center'; ctx.fillStyle = GOLD; ctx.font = `italic 30px ${SCRIPT}`
-  ctx.fillText('Salon Destiny · 2027 New Year', W / 2, 178)
-  ornament(ctx, W / 2, 202, 200)
+  ornament(ctx, W / 2, 190, 200)
 
   // 왼쪽 — 붉은 아치 문 안의 얼굴
   const top = 236
@@ -404,6 +403,12 @@ export function renderSajuPalmPrint(program: ProgramDef, input: SajuPalmPrintInp
   ctx.save(); arch(ctx, px, py, pw, ph); ctx.clip()
   ctx.fillStyle = '#2a1214'; ctx.fillRect(px, py, pw, ph)
   cover(ctx, input.photo, input.portrait ? null : input.focus, px, py, pw, ph)
+  // 찍은 사진(행사장 바탕이 그대로)은 가장자리를 와인빛으로 눌러 아치 문 안처럼(검토 O3)
+  if (!input.portrait) {
+    const v = ctx.createRadialGradient(px + pw / 2, py + ph * 0.42, pw * 0.32, px + pw / 2, py + ph * 0.42, ph * 0.72)
+    v.addColorStop(0, 'rgba(79, 18, 22, 0)'); v.addColorStop(1, 'rgba(79, 18, 22, 0.62)')
+    ctx.fillStyle = v; ctx.fillRect(px, py, pw, ph)
+  }
   ctx.restore()
   ctx.strokeStyle = GOLD; ctx.lineWidth = 2; arch(ctx, px + 6, py + 6, pw - 12, ph - 12); ctx.stroke()
   ctx.strokeStyle = 'rgba(227, 203, 156, 0.9)'; ctx.lineWidth = 2; arch(ctx, px - 4, py - 4, pw + 8, ph + 8); ctx.stroke()

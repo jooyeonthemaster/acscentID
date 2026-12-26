@@ -10,21 +10,22 @@
 //   만드는 중에는 셋을 함께 기다린다 — 보통 초상이 가장 늦다(NH 사주 하나와 같다). 손금 정밀 분석 그림(PalmChart)이 끝날 때까지는 보여 준다.
 // 얼굴은 설정(관리자 「이 프로그램 설정」 · 주소 &face=photo)으로 「찍은 사진 그대로」도 된다 — AI 그림 없음, 뒷사람은 흐리게.
 // 영상판(video-stage.tsx SAJU_PALM — 하율 · 소담 조각, 기기는 늘 · 데모는 &lab=video): 단계마다 장면을 알리고(report), 결과는 막이 걷히는 극장 무대(cine-reveal.tsx).
-// 행사 디자인(「CINE SALON」 — 버건디 벨벳 · 금테 · 전광판 · 티켓)은 lotte-cine.css 하나, 영상은 그대로(2026-12-25).
+// 행사 디자인(cine SALON 「살롱 데스티니」 — 크림 초대장 · 새틴 · 브랜드 RED/GOLD)은 lotte-cine.css 하나, 영상은 그대로(2026-12-25).
+// 2026-12-26 어사이드 1차 검토(design-review/lotte-cine-review/round-1): 글 줄이기 · 단추 줄 하나(왼쪽 보조 · 오른쪽 주) · 손 확인은 창 대신 카드 안 한 줄 ·
+//   저장 화면은 들어오면 바로 인쇄(cine-save.tsx) · 동의 · 저장 안내 글은 화면에 내지 않는다(사용자 결정).
 // 결과는 4×6 한 장(saju-palm-print.ts). 휴대폰 QR 페이지(/booth/photo/<token>?v=l)에는 그 한 장 + 자세한 풀이 세 장(사주 카드 · 손금 감정서 · 掌圖).
 
-import { AlertTriangle, Camera, Home, RefreshCw, RotateCcw } from 'lucide-react'
+import { AlertTriangle, Camera, Check, RefreshCw, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
-import { localSajuStory, READING_NOTICE, sajuViewOf, type ReadingStory, type SajuView } from '@/lib/booth/programs/reading'
+import { localSajuStory, sajuViewOf, type ReadingStory, type SajuView } from '@/lib/booth/programs/reading'
 import { palmReportOf, type PalmReport } from '@/lib/booth/programs/palm-reading'
 import type { FgBirth } from '@/lib/funground/saju-reading'
 import { preloadVision } from '@/app/kiosk/experience/kx-vision'
 import { readLotteSettings, type LotteSettings } from '@/lib/booth/lotte-cine/settings'
 import { LOTTE_CINE_ID } from '@/lib/booth/lotte-cine/brand'
-import { makePrintQr } from '@/lib/booth/print-qr'
 import { toRequestJpeg, type FlowCtx } from './flow'
-import { CaptureStep, SaveStep } from './PhotoFlow'
+import { CaptureStep } from './PhotoFlow'
 import { BirthStep } from './ReadingFlow'
 import { cutHand, type HandCutout } from './palm-cutout'
 import { scanPalm, type PalmScan } from './palm-scan'
@@ -35,8 +36,9 @@ import { loadSajuPrintAssets, renderSajuPrint } from './saju-print'
 import { loadSajuPalmPrintAssets, renderSajuPalmPrint } from './saju-palm-print'
 import { frontBoxOf, frontPeopleSource, readFront, type FrontRead } from './front-people'
 import { makeScreenQr, savePhoto, type SavedLink } from './save'
-import { Creative, Modal, PanelHead, Split, Stages, useElapsed } from './ui'
+import { PanelHead, Split, Stages, useElapsed } from './ui'
 import { CineReveal } from './cine-reveal'
+import { CineSave } from './cine-save'
 import { loadImage } from './video'
 import './palm.css'
 import './lotte-cine.css'
@@ -47,7 +49,7 @@ const shotUrl = (shot: Shot) => (shot instanceof HTMLCanvasElement ? shot.toData
 
 /** 손 촬영 문구(얼굴 촬영 문구는 catalog capture) */
 const PALM_CAPTURE: ProgramDef['capture'] = {
-  title: '먼저 손바닥을\n활짝 펴 보여 주세요', hint: '손바닥이 카메라를 보게, 손가락 끝까지 화면 안에 들어오게 · 한 손만 펴 주세요', people: 1, shots: 1,
+  title: '손바닥을 활짝 펴 주세요', hint: '한 손, 손가락 끝까지 화면 안에', people: 1, shots: 1,
 }
 
 interface SajuText { story: ReadingStory; saju: SajuView; engine: 'ai' | 'local' }
@@ -135,7 +137,9 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
   const [palmScan, setPalmScan] = useState<Promise<PalmScan | null> | null>(null)
   const [front, setFront] = useState<Promise<FrontRead | null> | null>(null)
   const [portrait, setPortrait] = useState<Promise<{ url: string | null; ms: number }> | null>(null)
-  const [palmWarning, setPalmWarning] = useState(false)
+  /** 손을 찾았나(손 사진을 찍자마자 잰다) — null 은 재는 중. 못 찾으면 확인 카드에 한 줄 · 단추를 「이대로 할게요 · 다시 찍기」로(창 없이, 검토 E2) */
+  const [palmFound, setPalmFound] = useState<boolean | null>(null)
+  const palmTurn = useRef(0)
   const [made, setMade] = useState<Made | null>(null)
   /** 손 촬영 화면은 손 문구로 — 촬영 부품(CaptureStep)이 program.capture 를 읽는다 */
   const palmCtx = useMemo<FlowCtx>(() => ({ ...ctx, program: { ...program, capture: PALM_CAPTURE } }), [ctx, program])
@@ -164,13 +168,15 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
   }
   const setPalm = (_: number, shot: Shot | null) => {
     setPalmShot({ shot, url: shot ? shotUrl(shot) : null })
-    setPalmScan(shot ? scanPalm(shot).catch((e) => { console.warn('[lotte-cine] 손 재기', e instanceof Error ? e.message : e); return null }) : null)
-    setPalmWarning(false)
+    const turn = ++palmTurn.current
+    const scan = shot ? scanPalm(shot).catch((e) => { console.warn('[lotte-cine] 손 재기', e instanceof Error ? e.message : e); return null }) : null
+    setPalmScan(scan)
+    setPalmFound(null)
+    void scan?.then((r) => { if (palmTurn.current === turn) setPalmFound(Boolean(r)) })
   }
   const afterPalm = async () => {
-    // 손금은 손이 보여야 — 못 찾으면 한 번 다시 찍기를 권한다(그래도 이 사진으로 갈 수 있다)
-    if (palmScan && !palmWarning && !(await palmScan)) { setPalmWarning(true); return }
-    setPalmWarning(false)
+    // 손금은 손이 보여야 — 못 찾으면 카드 안 한 줄로 다시 찍기를 권한다(그래도 「이대로 할게요」로 갈 수 있다)
+    if (palmScan && !(await palmScan)) { setPalmFound(false); return }
     setStep('face')
   }
   const setFace = (_: number, shot: Shot | null) => {
@@ -185,28 +191,31 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
 
   return (
     <>
-      {step === 'birth' && <BirthStep initial={birth} single={video} onBack={ctx.requestHome} onNext={onBirth} />}
+      {step === 'birth' && <BirthStep initial={birth} single={video} lean onBack={ctx.requestHome} onNext={onBirth} />}
       {step === 'palm' && (
-        <>
-          <CaptureStep ctx={palmCtx} shots={[palmShot.shot]} shotUrls={[palmShot.url]} setShot={setPalm} onNext={() => void afterPalm()} track="hand" />
-          {!palmShot.shot && <button type="button" className="pg-btn pg-btn--line pg-sp-back" onClick={() => setStep('birth')}>← 생년월일 고치기</button>}
-          {palmWarning && (
-            <Modal label="손바닥을 다시 찍어 주세요" onClose={() => setPalmWarning(false)}>
-              <h3>손바닥이 잘 안 보여요</h3>
-              <p>손가락을 펴고 손바닥이 카메라를 보게 다시 찍으면 손금을 그어 드려요.</p>
+        <CaptureStep
+          ctx={palmCtx} shots={[palmShot.shot]} shotUrls={[palmShot.url]} setShot={setPalm} onNext={() => void afterPalm()} track="hand"
+          panel={{
+            back: { label: '← 생년월일', onClick: () => setStep('birth') },
+            hint: <p className="pg-sp-hint">{PALM_CAPTURE.hint}</p>,
+            doneTitle: '이 손으로 할까요?',
+            doneNote: palmFound === false
+              ? <p className="pg-sp-check" data-state="bad" role="alert"><AlertTriangle size={22} aria-hidden="true" />손바닥이 잘 안 보여요 · 손가락을 펴고 다시 찍어 주세요</p>
+              : <p className="pg-sp-check" data-state={palmFound ? 'ok' : 'wait'} role="status"><Check size={22} aria-hidden="true" />{palmFound ? '손금을 잘 찾았어요' : '손금을 찾는 중…'}</p>,
+            doneActions: palmFound === false ? (
               <div className="pg-actions">
-                <button type="button" className="pg-btn pg-btn--line pg-btn--grow" onClick={() => setStep('face')}>이 사진으로 할게요</button>
+                <button type="button" className="pg-btn pg-btn--line" onClick={() => setStep('face')}>이대로 할게요</button>
                 <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setPalm(0, null)}><RotateCcw size={20} />다시 찍기</button>
               </div>
-            </Modal>
-          )}
-        </>
+            ) : undefined,
+          }}
+        />
       )}
       {step === 'face' && (
-        <>
-          <CaptureStep ctx={ctx} shots={[faceShot.shot]} shotUrls={[faceShot.url]} setShot={setFace} onNext={() => setStep('generating')} />
-          {!faceShot.shot && <button type="button" className="pg-btn pg-btn--line pg-sp-back" onClick={() => setStep('palm')}>← 손 다시 찍기</button>}
-        </>
+        <CaptureStep
+          ctx={ctx} shots={[faceShot.shot]} shotUrls={[faceShot.url]} setShot={setFace} onNext={() => setStep('generating')}
+          panel={{ back: { label: '← 손 다시', onClick: () => setStep('palm') }, hint: <p className="pg-sp-hint">{program.capture.hint}</p>, doneTitle: '이 사진으로 할까요?' }}
+        />
       )}
       {step === 'generating' && faceShot.shot && birth && saju && (
         <Generate
@@ -219,26 +228,23 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
       {step === 'result' && made && video && <>
         {/* 내려온 막 — 이동하는 동안 보이고, 결과에 도착해 새틴 막이 걷힐 때 사라진다(book-panel.css pg-book-only · lotte-cine.css) */}
         <Split className="pg-book-only" visual={<div />}>{null}</Split>
-        <CineReveal card={made.print} eyebrow={made.palm ? '만세력으로 세운 사주 · 손으로 잰 손금' : '만세력으로 세운 사주'} keyword={made.story.keyword} title={made.story.title} onHome={ctx.requestHome} onPrint={() => setStep('save')} />
+        <CineReveal card={made.print} keyword={made.story.keyword} title={made.story.title} onRetake={restart} onPrint={() => setStep('save')} />
       </>}
       {step === 'result' && made && !video && (
         <Split className="pg-result pg-reading-result pg-sp-result" visual={<div className="pg-print-preview"><img src={made.print} alt="인화될 2027 신년운세 엽서" width={600} height={900} /></div>}>
-          <PanelHead title={program.result.title} sub={program.result.sub} eyebrow={made.palm ? `손 ${made.palm.measured}곳을 재어 본 손금 · 만세력으로 세운 사주` : '만세력으로 세운 사주'} />
-          <div className="pg-reading-story">
-            <b>{made.story.keyword}</b>
-            <span>{made.story.title}</span>
-          </div>
+          {/* 키워드가 제목(머리말 · 「나의 2027 신년운세 엽서」 · QR 안내 · 「자세히」 줄은 뺐다 — 검토 T4) */}
+          <header className="pg-head pg-reading-story">
+            <h2>{made.story.keyword}</h2>
+            <p>{made.story.title}</p>
+          </header>
           <dl className="pg-sp-facts">
-            <div><dt>사주</dt><dd>{made.saju.zodiac}띠 · {made.saju.dayMaster.gan}({made.saju.dayMaster.hanja}) 일간 · {made.saju.dayMaster.image}</dd></div>
-            {made.palm && <div><dt>손금</dt><dd>{made.palm.hero.title}</dd></div>}
-            <div><dt>자세히</dt><dd>사주 카드 · 손금 감정서는 저장 화면의 QR로 휴대폰에서 봐요</dd></div>
+            <div><dt>사주</dt><dd>{made.saju.zodiac}띠 · {made.saju.dayMaster.image}</dd></div>
+            {made.palm && <div><dt>손금</dt><dd>{plainTitle(made.palm.hero.title)}</dd></div>}
           </dl>
-          <Creative text={program.creative} />
           <div className="pg-actions">
             <button type="button" className="pg-btn pg-btn--line" onClick={restart}><Camera size={20} />다시 찍기</button>
-            <button type="button" className="pg-btn pg-btn--line" onClick={ctx.requestHome}><Home size={20} />처음으로</button>
+            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}>엽서 뽑기<span aria-hidden="true">→</span></button>
           </div>
-          <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>
         </Split>
       )}
       {step === 'save' && made && <SaveFor ctx={ctx} made={made} printQr={settings.printQr} />}
@@ -257,9 +263,11 @@ function SaveFor({ ctx, made, printQr }: { ctx: FlowCtx; made: Made; printQr: bo
     job.catch(() => { if (once.current?.job === job) once.current = null })
     return job
   }, [ctx, made])
-  const withQr = useCallback(async (url: string) => made.render((await makePrintQr(url)).image), [made])
-  return <SaveStep ctx={ctx} image={made.print} link={link} printWithQr={printQr ? withQr : undefined} previewPrinted />
+  return <CineSave ctx={ctx} made={made} link={link} printQr={printQr} />
 }
+
+/** 손금 이름 앞 한자 낱말을 뺀다(「天紋 감정선이 빼어난 손」 → 「감정선이 빼어난 손」, 검토 T2) */
+const plainTitle = (title: string) => title.replace(/^[\u4e00-\u9fff]+\s*/, '')
 
 // ───────────────────────── 생성 ─────────────────────────
 
@@ -325,7 +333,7 @@ function Generate({ ctx, faceUrl, palmShot, palmUrl, saju, palmScan, front, port
         const timing = { total: Date.now() - started, portrait: art?.ms ?? null, painted: Boolean(painted), engine: text.engine, face: settings.face, people: fr ? { front: fr.front.length, back: fr.back.length } : null }
         console.log('[lotte-cine] 결과까지', JSON.stringify(timing))
         ;(window as unknown as { __lotteTiming?: unknown }).__lotteTiming = timing
-        doneRef.current({ print, render: (qr) => renderSajuPalmPrint(program, { ...input, qr }), parts, story: text.story, saju: text.saju, palm: palmDone?.report ?? null, portrait: Boolean(painted), engine: text.engine })
+        doneRef.current({ print, render: (qr) => renderSajuPalmPrint(program, { ...input, qr, more: parts.length }), parts, story: text.story, saju: text.saju, palm: palmDone?.report ?? null, portrait: Boolean(painted), engine: text.engine })
       } catch (cause) {
         if (stop) return
         console.warn('[lotte-cine] 만들기', cause)
@@ -354,17 +362,14 @@ function Generate({ ctx, faceUrl, palmShot, palmUrl, saju, palmScan, front, port
     )
   }
   return (
-    <Split className="pg-generating" visual={<div className="pg-scan"><figure className="pg-photo-frame"><img src={faceUrl} alt="촬영한 사진" /></figure><i aria-hidden="true" /></div>}>
-      <PanelHead title={program.generating.title} sub={program.generating.sub} />
-      {palm && palmUrl ? <PalmChart scan={palm.scan} photo={palmUrl} report={palm.report} /> : <>
-        <div className="pg-reading-wait" role="status" aria-live="polite">
-          <p className="pg-reading-elapsed">{elapsed}<span>초</span></p>
-          <i className="pg-reading-line" aria-hidden="true" />
-          <p>{settings.face === 'ai' ? '초상까지 보통 15~20초 걸려요' : '보통 10~15초 걸려요'}</p>
-        </div>
+    // 손금이 그어지는 그림(작은 숫자 · 한자 이름은 lotte-cine.css 가 숨긴다) + 세 칸 진행 + 지난 초(검토 D2 · E5). 안내 글 없음
+    <Split className="pg-generating pg-sp-generating" visual={<div className="pg-scan"><figure className="pg-photo-frame"><img src={faceUrl} alt="촬영한 사진" /></figure><i aria-hidden="true" /></div>}>
+      <PanelHead title={program.generating.title} />
+      {palm && palmUrl && <PalmChart scan={palm.scan} photo={palmUrl} report={palm.report} />}
+      <div className="pg-sp-progress" role="status" aria-live="polite">
         <Stages labels={program.generating.stages} active={stage} />
-      </>}
-      <Creative text={READING_NOTICE} />
+        <p className="pg-reading-elapsed">{elapsed}<span>초 · 20초쯤 걸려요</span></p>
+      </div>
     </Split>
   )
 }
