@@ -108,6 +108,25 @@
 .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-start > .pg-panel > .pg-btn--hero { position: relative; align-self: stretch; width: 100%; min-height: 84px; height: 84px; margin: 6px 0 0; font-size: 26px; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-start > .pg-panel > .pg-btn--hero::after { content: ''; position: absolute; inset: -6px; border-radius: 14px; border: 2px solid rgba(153, 43, 47, .55); animation: cs-ring 1.8s ease-out infinite; pointer-events: none; }
 @keyframes cs-ring { from { opacity: .9; transform: scale(.98); } to { opacity: 0; transform: scale(1.06, 1.25); } }
+/* 시작 단추 빛(2026-12-27 사용자 「터치를 유도하는 힘이 약하다 · 글로우」) — 따뜻한 붉은 · 금빛 후광이 숨 쉬듯 커졌다 작아지고, 빛 띠가 3.2초마다 한 번 훑는다 */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-start > .pg-panel > .pg-btn--hero,
+.pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-start > .pg-panel > .pg-btn--hero {
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 236, 200, .42) 50%, transparent 62%) no-repeat, linear-gradient(180deg, #a93a3c, var(--cs-red) 55%, #7c2427);
+  background-size: 260% 100%, 100% 100%; background-position: 150% 0, 0 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 226, 180, .45), inset 0 1px 0 rgba(255, 240, 215, .35), 0 0 18px 2px rgba(214, 72, 62, .45), 0 0 44px 8px rgba(232, 176, 96, .28), 0 10px 22px rgba(110, 30, 30, .35);
+  animation: cs-glow 2.4s ease-in-out infinite, cs-shine 3.2s ease-in-out infinite;
+  text-shadow: 0 0 12px rgba(255, 226, 190, .55);
+}
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-start > .pg-panel > .pg-btn--hero::after { border-color: rgba(222, 150, 90, .85); box-shadow: 0 0 14px rgba(232, 160, 90, .55); }
+@keyframes cs-glow {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgba(255, 226, 180, .45), inset 0 1px 0 rgba(255, 240, 215, .35), 0 0 14px 1px rgba(214, 72, 62, .38), 0 0 30px 4px rgba(232, 176, 96, .18), 0 10px 22px rgba(110, 30, 30, .35); }
+  50% { box-shadow: inset 0 0 0 1px rgba(255, 226, 180, .6), inset 0 1px 0 rgba(255, 240, 215, .45), 0 0 26px 5px rgba(222, 78, 64, .62), 0 0 64px 16px rgba(240, 184, 100, .4), 0 10px 22px rgba(110, 30, 30, .35); }
+}
+@keyframes cs-shine { 0%, 45% { background-position: 150% 0, 0 0; } 85%, 100% { background-position: -50% 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pg.pg[data-program='lotte-cine-saju-palm'] .pg-start > .pg-panel > .pg-btn--hero,
+  .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-start > .pg-panel > .pg-btn--hero { animation: none; }
+}
 /* 기본판 왼쪽 — 행사 키비주얼(무대 막 · 로고)을 금테 액자에(아래 글줄 없음) */
 .pg.pg[data-program='lotte-cine-saju-palm']:not([data-video]) .pg-start .pg-visual {
   position: relative; z-index: 1; pointer-events: none; max-width: 540px; padding: 10px; background: var(--cs-wine); border-radius: 14px;
@@ -282,12 +301,13 @@
 .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-start > .pg-panel > .pg-wordmark { width: min(70%, 290px); }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-start .pg-headline,
 .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-start > .pg-panel > .pg-headline { font-size: 40px; line-height: 1.15; }
-.pg.pg[data-program='lotte-cine-saju-palm'] .cs-sample { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .cs-sample { flex: 1 1 0; min-height: 0; align-self: stretch; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .cs-sample figure { position: relative; flex: 1 1 0; min-height: 0; margin: 0; display: grid; place-items: center; container-type: size; width: 100%; }
-.pg.pg[data-program='lotte-cine-saju-palm'] .cs-sample img { display: block; max-height: 100cqh; max-width: 70cqw; width: auto; height: auto; rotate: -3deg; border-radius: 3px; box-shadow: 0 0 0 1px rgba(189, 155, 106, .7), 0 14px 30px rgba(80, 30, 20, .3); }
-.pg.pg[data-program='lotte-cine-saju-palm'] .cs-sample figcaption { position: absolute; right: 8%; bottom: 6%; padding: 6px 14px; border-radius: 999px; background: var(--cs-card); box-shadow: inset 0 0 0 1px rgba(189, 155, 106, .8), 0 4px 10px rgba(80, 30, 20, .18); font-size: 15px; font-weight: 700; color: var(--cs-red); }
-.pg.pg[data-program='lotte-cine-saju-palm'] .cs-sample ul { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.pg.pg[data-program='lotte-cine-saju-palm'] .cs-sample li { padding: 6px 14px; border-radius: 999px; background: #f3e7d6; font-size: 15px; font-weight: 600; color: var(--cs-brown); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .cs-strips { display: flex; align-items: center; justify-content: center; gap: 7cqw; width: 100%; height: 100%; padding-bottom: 17cqh; box-sizing: border-box; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .cs-strips img { display: block; flex: none; max-width: none; height: min(80cqh, 96cqw); width: auto; aspect-ratio: 1 / 3; border-radius: 3px; box-shadow: 0 0 0 1px rgba(189, 155, 106, .7), 0 14px 30px rgba(80, 30, 20, .3); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .cs-strips img:first-child { rotate: -4deg; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .cs-strips img:last-child { rotate: 3deg; translate: 0 2%; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .cs-sample figcaption { position: absolute; left: 50%; bottom: 0; translate: -50% 0; white-space: nowrap; padding: 6px 14px; border-radius: 999px; background: var(--cs-card); box-shadow: inset 0 0 0 1px rgba(189, 155, 106, .8), 0 4px 10px rgba(80, 30, 20, .18); font-size: 15px; font-weight: 700; color: var(--cs-red); }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-start > .pg-panel > .pg-btn--hero,
 .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-start > .pg-panel > .pg-btn--hero { min-height: 88px; height: 88px; margin-top: 4px; }
 
