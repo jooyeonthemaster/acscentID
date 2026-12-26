@@ -320,10 +320,10 @@ const LOTTE_CINE: VideoPlan = {
     'lens>mirror': { src: 'move-lens-mirror', out: 2, in: 5, len: 8, walk: LOTTE_WALK },
     // 벨벳 막을 지나 어두운 영사실로
     'mirror>projector': { src: 'move-mirror-projector', out: 2, in: 5, len: 8, walk: LOTTE_WALK },
-    // 영사기 빛줄기를 따라 막이 열린 상영관으로
-    'projector>screen': { src: 'move-projector-screen', out: 3, in: 5, len: 8, walk: LOTTE_WALK },
-    // 고개 숙여 인사 → 레드카펫을 따라 다시 아치 문으로
-    'screen>door': { src: 'move-screen-door', out: 3, in: 5, len: 8, walk: LOTTE_WALK },
+    // 2026-12-27 결과는 일인칭 상영관 — 서아가 「이쪽으로」 손짓하고 걸어 나감(~2.5초) → 벨벳 막을 지나 통로를 걸어 내려감 → 자리에 앉고 불이 낮아짐(5.5초~)
+    'projector>screen': { src: 'move-projector-screen', out: 2.5, in: 5.5, len: 8, walk: 1.2 }, // 앉고 불이 꺼지는 끝은 서두르지 않게(다른 이동은 2.1배)
+    // 불이 다시 켜지고 일어나(~1.5초) 통로 · 복도를 지나 → 아치 문 앞에 서아가 걸어 들어와 손 흔듦(5.5초~)
+    'screen>door': { src: 'move-screen-door', out: 1.5, in: 5.5, len: 8, walk: LOTTE_WALK },
   },
   // 서아(2026-12-27 Gemini 3.8 Flash TTS · Aoede 목소리 · 「20대 중반 안내원 · 맑고 상냥 · 차분」 말투 지시, 오픈라우터 롯데 키) — 대사는 docs/lotte-cine-saju-palm.md 「영상판」
   talks: ['door', 'ticket', 'lens', 'mirror', 'projector', 'screen'],

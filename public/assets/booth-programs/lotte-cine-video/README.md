@@ -16,3 +16,5 @@
 - 만든 것: Gemini 3 Pro Image(시트 · 그림) · Wan 3.0 1080p(영상 24개, $13.92) · Gemini 3.8 Flash TTS Aoede(목소리 — 12/27 20대 여성 목소리로, Jisoo → Achernar → Aoede) · Sync lipsync-2 · ElevenLabs Music(배경음악 — 12/26 테너 색소폰 lotte-sax-a 76초 반복). 키 B2B_LOTTECINE_PROD_DONGJU.
 - 이음매(check-video seams 51곳) 1.7~2.3/255, 빈 프레임 0, 누른 뒤 이동까지 0.85~1.4초.
 - 원본: `design-review/lotte-cine-art/`(시트 · 그림 · `lotte-clips.json` · `clips/` · `talk/` · `tools/lotte-art.mjs` · `tools/encode-lotte.sh`), 배경음악 원본 `design-review/nh-booth-bgm/bgm/lotte-sax-a.mp3`(옛 트럼펫 곡 lotte-cine.mp3).
+
+- 12/27 결과 장면(screen)을 일인칭 상영관으로 다시 만듦 — screen.webp · hi/idle-screen · move-projector-screen · move-screen-door(Wan 3.0 1080p $3.36), talk-screen 은 hi-screen + 목소리. 원본 design-review/lotte-cine-art/lotte-clips-cinema.json.

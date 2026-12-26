@@ -2,8 +2,9 @@
 /* eslint-disable @next/next/no-img-element -- 방금 만든 인화 원판(data:)을 그대로 보여 준다 */
 
 // 롯데시네마 cine SALON 「AI 신년운세」(사주 + 손금) 영상판 결과 — 상영관 큰 스크린에 영사(2026-12-26 사용자 「영화 스크린에 상영되는 것처럼 · 필름 그레인」):
-//   결과 장면(막이 열린 상영관)에 도착하면(ProgramApp data-arrived) 객석 불이 살짝 어두워지고 → 서아가 손으로 가리키는 빈 스크린에
-//   옛 필름 리더(3 · 2 · 1)가 돌고 → 신년운세 필름과 타이틀 카드가 깜빡이며 비친다. 영사 중에는 필름 그레인 · 흠집 · 깜빡임 · 미세한 흔들림이 계속.
+//   2026-12-27 결과 장면은 일인칭 — 영사실에서 막을 지나 상영관 통로를 걸어 내려가 자리에 앉고 불이 꺼진다(이동 영상 move-projector-screen, 서아 없음).
+//   좌석에 도착하면(ProgramApp data-arrived) 객석이 더 어두워지고 → 정면 빈 스크린에 옛 필름 리더(3 · 2 · 1)가 돌고 →
+//   필름이 위에서 휙휙 감겨 내려와 덜컥 맞물리며(「촤라락」) 신년운세가 깜빡이며 비친다. 영사 중에는 필름 그레인 · 흠집 · 깜빡임 · 미세한 흔들림이 계속.
 //   스크린 자리는 장면 그림(s6-screen) 기준 화면 비율 — 렌즈 · 거울 카메라 원(--round-*)과 같은 방식(16:9 화면).
 //   단추 둘은 다른 화면 카드의 단추와 같은 자리(오른쪽 아래) — 결과 → 저장으로 넘어가도 단추가 움직이지 않게(검토 B2). 모양 · 시간은 lotte-cine.css(.cr).
 import { Camera } from 'lucide-react'
@@ -44,7 +45,7 @@ export function CineReveal({ card, keyword, title, lines, onRetake, onPrint }: {
       </div>
       <div className="cr-bar">
         <div className="cr-actions">
-          {/* 서아가 「엽서가 나왔어요」라고 말한다 — 대사가 끝날 즈음부터 「엽서 받기」 둘레에 번지는 고리(2026-12-26 어사이드 2차 V4) */}
+          {/* 서아 목소리(화면 밖)가 「엽서가 나왔어요」라고 말한다 — 대사가 끝날 즈음부터 「엽서 받기」 둘레에 번지는 고리(2026-12-26 어사이드 2차 V4) */}
           <button type="button" className="pg-btn pg-btn--line" onClick={onRetake}><Camera size={20} />얼굴 다시 찍기</button>
           <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onPrint}>엽서 받기<span aria-hidden="true">→</span></button>
         </div>
