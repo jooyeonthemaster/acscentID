@@ -104,6 +104,8 @@ export async function framePerson(still: HTMLCanvasElement, { aspect, head, last
 function onScreen(src: HTMLElement): boolean {
   if (document.hidden || document.documentElement.hasAttribute('data-fgv-moving')) return false
   if (document.querySelector('.pg:is([data-video], [data-cheese], [data-tone], [data-skin], [data-idol]):not([data-arrived])')) return false
+  // 롯데 사주 + 손금 — 도착 뒤 길잡이 대사 동안(ProgramApp data-hold, 2026-12-26). 다른 화면에는 이 표시가 없다
+  if (document.querySelector('.pg[data-hold]')) return false
   const cam = src.getBoundingClientRect()
   const area = cam.width * cam.height
   if (!area) return false

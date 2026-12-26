@@ -305,6 +305,8 @@ const IDOL: VideoPlan = {
  * → 영사실(만드는 중) → 막이 열린 작은 상영관(결과 · 인화) → 인사하고 다시 아치 문. 원본 design-review/lotte-cine-art(시트 · 그림 · spec lotte-clips.json · clips · talk)
  * 이동이 없는 짝(뒤로 가기 · 다시 찍기)은 천천히 겹쳐 넘긴다(dissolve).
  */
+/** 롯데 이동 영상 걷는 빠르기 — 보통(1.5)의 1.4배. 장면 사이 카드 없는 시간 4.6~6.8초를 줄인다(2026-12-26 어사이드 2차 V1 · 사용자 결정) */
+const LOTTE_WALK = 2.1
 const LOTTE_CINE: VideoPlan = {
   base: '/assets/booth-programs/lotte-cine-video',
   start: 'door', firstFlow: 'ticket',
@@ -313,15 +315,15 @@ const LOTTE_CINE: VideoPlan = {
   idles: 2,
   moves: {
     // 0.5초 간격 프레임으로 잰 out · in(2026-12-26) — 손짓하고 걸어 나감 → 일인칭으로 살롱 복도 → 왼쪽에서 걸어 들어옴
-    'door>ticket': { src: 'move-door-ticket', out: 3, in: 5, len: 8 },
-    'ticket>lens': { src: 'move-ticket-lens', out: 3, in: 5, len: 8 },
-    'lens>mirror': { src: 'move-lens-mirror', out: 2, in: 5, len: 8 },
+    'door>ticket': { src: 'move-door-ticket', out: 3, in: 5, len: 8, walk: LOTTE_WALK },
+    'ticket>lens': { src: 'move-ticket-lens', out: 3, in: 5, len: 8, walk: LOTTE_WALK },
+    'lens>mirror': { src: 'move-lens-mirror', out: 2, in: 5, len: 8, walk: LOTTE_WALK },
     // 벨벳 막을 지나 어두운 영사실로
-    'mirror>projector': { src: 'move-mirror-projector', out: 2, in: 5, len: 8 },
+    'mirror>projector': { src: 'move-mirror-projector', out: 2, in: 5, len: 8, walk: LOTTE_WALK },
     // 영사기 빛줄기를 따라 막이 열린 상영관으로
-    'projector>screen': { src: 'move-projector-screen', out: 3, in: 5, len: 8 },
+    'projector>screen': { src: 'move-projector-screen', out: 3, in: 5, len: 8, walk: LOTTE_WALK },
     // 고개 숙여 인사 → 레드카펫을 따라 다시 아치 문으로
-    'screen>door': { src: 'move-screen-door', out: 3, in: 5, len: 8 },
+    'screen>door': { src: 'move-screen-door', out: 3, in: 5, len: 8, walk: LOTTE_WALK },
   },
   // 서아(ElevenLabs Jisoo iWLjl1zCuqXRkW6494ve) — 대사는 docs/lotte-cine-saju-palm.md 「영상판」
   talks: ['door', 'ticket', 'lens', 'mirror', 'projector', 'screen'],

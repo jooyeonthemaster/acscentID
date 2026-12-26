@@ -47,10 +47,14 @@ type Step = 'birth' | 'palm' | 'face' | 'generating' | 'result' | 'save'
 type Shot = HTMLCanvasElement | HTMLImageElement
 const shotUrl = (shot: Shot) => (shot instanceof HTMLCanvasElement ? shot.toDataURL('image/jpeg', 0.88) : shot.src)
 
-/** 손 촬영 문구(얼굴 촬영 문구는 catalog capture) */
-const PALM_CAPTURE: ProgramDef['capture'] = {
-  title: '손바닥을 활짝 펴 주세요', hint: '한 손, 손가락 끝까지 화면 안에', people: 1, shots: 1,
-}
+/** 손 촬영 문구(얼굴 촬영 문구는 catalog capture) — 제목은 한 줄로, 영상판은 카메라가 렌즈(원) 안이라 「원 안에」(2026-12-26 어사이드 2차 T1) */
+const palmCapture = (video: boolean): ProgramDef['capture'] => ({
+  title: '손바닥을 펴 주세요', hint: video ? '손가락 끝까지 원 안에' : '손가락 끝까지 화면 안에', people: 1, shots: 1,
+})
+/** 만드는 중 — 남은 초를 이 값에서 센다(화면이 바뀐 때부터 결과가 다 될 때까지 실측 약 20~24초, 2026-12-26 어사이드 2차 T2) */
+const MAKE_S = 24
+/** 장면을 옮기는 동안 아래 띠 「다음 · ○○」(영상판, 덮개 대신 — 2026-12-26 어사이드 2차 V1 · 사용자 결정) */
+const NEXT_LABEL: Record<Step, string> = { birth: '생년월일', palm: '손바닥 촬영', face: '얼굴 촬영', generating: '신년운세 쓰기', result: '엽서 보기', save: '엽서 받기' }
 
 interface SajuText { story: ReadingStory; saju: SajuView; engine: 'ai' | 'local' }
 interface PalmDone { scan: PalmScan; report: PalmReport }
@@ -141,8 +145,6 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
   const [palmFound, setPalmFound] = useState<boolean | null>(null)
   const palmTurn = useRef(0)
   const [made, setMade] = useState<Made | null>(null)
-  /** 손 촬영 화면은 손 문구로 — 촬영 부품(CaptureStep)이 program.capture 를 읽는다 */
-  const palmCtx = useMemo<FlowCtx>(() => ({ ...ctx, program: { ...program, capture: PALM_CAPTURE } }), [ctx, program])
 
   // 사진 읽는 도구 · 글꼴을 미리(첫 손님도 기다리지 않게)
   useEffect(() => {
@@ -154,6 +156,9 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
   const { setStep: showStep, setDirty, report } = ctx
   /** 영상판 — 장면은 VIDEO_PLANS['lotte-cine-saju-palm'] 의 steps(단계 이름 그대로) */
   const video = Boolean(report)
+  /** 손 촬영 화면은 손 문구로 — 촬영 부품(CaptureStep)이 program.capture 를 읽는다 */
+  const PALM_CAPTURE = useMemo(() => palmCapture(video), [video])
+  const palmCtx = useMemo<FlowCtx>(() => ({ ...ctx, program: { ...program, capture: PALM_CAPTURE } }), [ctx, program, PALM_CAPTURE])
   // 그리기 전에 알린다 — 새 단계 화면이 장면보다 먼저 보이지 않게(ReadingFlow 와 같다)
   useLayoutEffect(() => { report?.(step, null) }, [report, step])
   // ① 생년월일 ② 손 · 얼굴 촬영(만드는 중까지) ③ 카드
@@ -187,7 +192,8 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
     // 찍자마자 초상을 시작한다(NH 사주와 같다 — 「이 사진으로」를 누르는 동안 그린다). 표 하나로 초상 2장까지, 넘으면 찍은 사진으로
     setPortrait(shot && read && settings.face === 'ai' ? requestPortrait(ctx, shot, read) : null)
   }
-  const restart = () => { setMade(null); setPalm(0, null); setFace(0, null); setStep('palm') }
+  // 결과에서 다시 찍기는 얼굴만 — 손 사진 · 손금은 그대로(다시 찍고 싶은 건 거의 얼굴 사진, 2026-12-26 어사이드 2차 C3)
+  const restart = () => { setMade(null); setFace(0, null); setStep('face') }
 
   return (
     <>
@@ -198,9 +204,10 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
           panel={{
             back: { label: '← 생년월일', onClick: () => setStep('birth') },
             hint: <p className="pg-sp-hint">{PALM_CAPTURE.hint}</p>,
-            doneTitle: '이 손으로 할까요?',
+            // 못 찾았으면 제목이 곧 경고(제목 「이 손으로 할까요?」와 빨간 줄이 서로 다른 말을 하지 않게, 2026-12-26 어사이드 2차 T4)
+            doneTitle: palmFound === false ? '손금이 잘 안 보여요' : '이 손으로 할까요?',
             doneNote: palmFound === false
-              ? <p className="pg-sp-check" data-state="bad" role="alert"><AlertTriangle size={22} aria-hidden="true" />손바닥이 잘 안 보여요 · 손가락을 펴고 다시 찍어 주세요</p>
+              ? <p className="pg-sp-check" data-state="bad" role="alert"><AlertTriangle size={22} aria-hidden="true" />손가락을 펴고 다시 찍어 주세요</p>
               : <p className="pg-sp-check" data-state={palmFound ? 'ok' : 'wait'} role="status"><Check size={22} aria-hidden="true" />{palmFound ? '손금을 잘 찾았어요' : '손금을 찾는 중…'}</p>,
             doneActions: palmFound === false ? (
               <div className="pg-actions">
@@ -242,12 +249,14 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
             {made.palm && <div><dt>손금</dt><dd>{plainTitle(made.palm.hero.title)}</dd></div>}
           </dl>
           <div className="pg-actions">
-            <button type="button" className="pg-btn pg-btn--line" onClick={restart}><Camera size={20} />다시 찍기</button>
-            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}>엽서 뽑기<span aria-hidden="true">→</span></button>
+            <button type="button" className="pg-btn pg-btn--line" onClick={restart}><Camera size={20} />얼굴 다시 찍기</button>
+            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}>엽서 받기<span aria-hidden="true">→</span></button>
           </div>
         </Split>
       )}
       {step === 'save' && made && <SaveFor ctx={ctx} made={made} printQr={settings.printQr} />}
+      {/* 영상판 — 장면을 옮기는 동안(도착 전) 카드 자리 맨 아래 띠 「다음 · ○○」 + 진행 막대. 단계마다 새로(막대가 처음부터) */}
+      {video && <p key={step} className="cs-next" aria-hidden="true"><small>다음</small><b>{NEXT_LABEL[step]}</b><i /></p>}
     </>
   )
 }
@@ -362,13 +371,14 @@ function Generate({ ctx, faceUrl, palmShot, palmUrl, saju, palmScan, front, port
     )
   }
   return (
-    // 손금이 그어지는 그림(작은 숫자 · 한자 이름은 lotte-cine.css 가 숨긴다) + 세 칸 진행 + 지난 초(검토 D2 · E5). 안내 글 없음
+    // 손금이 그어지는 그림(작은 숫자 · 한자 이름은 lotte-cine.css 가 숨긴다) + 세 칸 진행 + 남은 초(검토 D2 · E5 · 2차 T2). 안내 글 없음
     <Split className="pg-generating pg-sp-generating" visual={<div className="pg-scan"><figure className="pg-photo-frame"><img src={faceUrl} alt="촬영한 사진" /></figure><i aria-hidden="true" /></div>}>
       <PanelHead title={program.generating.title} />
       {palm && palmUrl && <PalmChart scan={palm.scan} photo={palmUrl} report={palm.report} />}
       <div className="pg-sp-progress" role="status" aria-live="polite">
         <Stages labels={program.generating.stages} active={stage} />
-        <p className="pg-reading-elapsed">{elapsed}<span>초 · 20초쯤 걸려요</span></p>
+        {/* 지난 초 대신 남은 초 — 「20초쯤」이 실제보다 짧았다(2026-12-26 어사이드 2차 T2) */}
+        <p className="pg-reading-elapsed">{elapsed < MAKE_S ? <><span>약</span>{MAKE_S - elapsed}<span>초 남았어요</span></> : <span>거의 다 됐어요</span>}</p>
       </div>
     </Split>
   )

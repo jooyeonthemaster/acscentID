@@ -395,7 +395,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
     const id = window.setInterval(() => {
       if (robotVoice.talking) { since = 0; return }
       // 영상판 — 영상이 촬영 장면에 도착해 카메라 패널이 뜬 뒤부터 잰다(도착 전엔 손님이 카메라 · 숫자를 못 본다). 패널이 떠오르는 동안까지 1.5초
-      if ((autoFace || (autoHand && video)) && !document.querySelector('.pg[data-arrived]')) { since = 0; return }
+      //   사주 + 손금(롯데)은 도착 뒤 2.5초(data-hold)까지 기다린다 — 길잡이 대사를 끝까지 듣게(2026-12-26 어사이드 2차 V2)
+      if ((autoFace || (autoHand && video)) && (!document.querySelector('.pg[data-arrived]') || document.querySelector('.pg[data-hold]'))) { since = 0; return }
       since ||= Date.now()
       if (Date.now() - since < (autoFace || autoHand ? 1500 : 1000)) return
       window.clearInterval(id)
@@ -460,7 +461,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
           {camera.state === 'starting' && <p className="pg-cam-note">카메라를 켜는 중…</p>}
           {/* 영상판 사주는 카메라가 둥근 구리거울 안에 떠서, 이 표시가 거울 속 버튼처럼 보였다 — 그리지 않는다(2026-11-18 사용자 지시) */}
           {camera.state === 'ready' && !camInRound && !(track === 'face' && faceState) && !((fge || idolAuto || comboFace) && (fgAuto || count !== null)) && <p className="pg-cam-ready"><i />카메라 준비 완료</p>}
-          <FgAutoHint state={idolAuto && count === 0 ? 'wait' : fgAuto} />
+          {/* 사주 + 손금(롯데)은 카메라 위 알약 대신 카드 안 한 줄(손 촬영과 같은 자리 · 같은 모양, 2026-12-26 어사이드 2차 T6) */}
+          {!comboFace && <FgAutoHint state={idolAuto && count === 0 ? 'wait' : fgAuto} />}
           {track === 'face' && camera.state === 'ready' && faceState && count === null && <p className="pg-face-state" data-state={faceState} role="status"><i aria-hidden="true" />{FACE_STATE_TEXT[faceState]}</p>}
           {need > 1 && <p className="pg-cam-turn">{active === 0 ? '첫 번째 사람' : '두 번째 사람'} · 촬영 중</p>}
           {count !== null && count > 0 && <b className="pg-count" aria-live="assertive">{count}</b>}
@@ -502,6 +504,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
       {/* 펀그라운드 — 큰 숫자만(0 이 되는 순간의 큰 「찰칵」은 뺐다, 2026-12-08 사용자 지시) */}
       {fge && count !== null && <b className="pgf-count" aria-hidden="true">{count || ''}</b>}
       {track === 'hand' && !done && camera.state === 'ready' && handState && <p className="pg-hand-state" data-state={handState} role="status"><i aria-hidden="true" />{HAND_STATE_TEXT[handState]}{autoHand && handState === 'ok' && count === null ? ' · 그대로 있으면 찍혀요' : ''}</p>}
+      {comboFace && !done && camera.state === 'ready' && fgAuto && count === null && <p className="pg-hand-state" data-state={fgAuto === 'ok' ? 'ok' : 'wait'} role="status"><i aria-hidden="true" />{fgAuto === 'ok' ? '좋아요, 그대로 있으면 찍혀요' : '화면을 똑바로 보면 자동으로 찍혀요'}</p>}
       {camInPanel && visual}
       {faceWarning && <p className="pg-warn" role="alert"><AlertTriangle size={18} aria-hidden="true" />{faceWarning}</p>}
       {error && <p className="pg-error-text" role="alert">{error}</p>}

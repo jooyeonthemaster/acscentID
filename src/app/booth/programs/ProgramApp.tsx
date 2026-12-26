@@ -34,7 +34,7 @@ import { MovieFlow } from './MovieFlow'
 import { StripFlow } from './StripFlow'
 import { ReadingFlow } from './ReadingFlow'
 import { SajuPalmFlow } from './SajuPalmFlow'
-import { LotteAttract } from './LotteAttract'
+import { LotteAttract, LotteSample } from './LotteAttract'
 import { PolicyFlow } from './PolicyFlow'
 import { FamilyFlow } from './FamilyFlow'
 import { TojeongFlow } from './TojeongFlow'
@@ -69,6 +69,8 @@ const BASE_W = 1280
 const BASE_H = 720
 /** 손님 손이 멈춘 뒤 확인 창까지 / 확인 창에서 처음으로까지 */
 const IDLE_MS = 45_000
+/** 사주 + 손금(롯데) — 장면 도착 뒤 자동 촬영을 기다리는 시간(길잡이 대사 약 4초 중 앞부분. 손이 「좋아요」로 1.5초 더 이어져야 센다) */
+const COMBO_HOLD_MS = 2500
 const IDLE_PROMPT_S = 30
 /** 한복 로봇 대기화면(RobotStandby) — 사주 · 관상 · 손금 영상판만. 첫 화면에서 이만큼 손이 없으면 눈만 남은 얼굴로(2026-12-08 사용자 지시).
  *  시험할 때는 주소에 &standby=<초> */
@@ -162,6 +164,18 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
   }, [plan, picked, demo])
   /** 영상이 도착한 장면 — 결과 패널은 족자를 다 걸어 펼친 뒤(결과 장면 도착)에 나타난다(video-stage.css data-arrived) */
   const [arrived, setArrived] = useState<string | null>(null)
+  /** 사주 + 손금(롯데) — 장면에 도착한 뒤 HOLD_MS 동안은 자동 촬영을 세지 않는다(길잡이 대사를 끝까지 듣게, 2026-12-26 어사이드 2차 V2). .pg[data-hold] */
+  const [hold, setHold] = useState<string | null>(null)
+  const holdOn = Boolean(program.reading?.combo)
+  // 영상은 조각(대기 4초)마다 도착을 다시 알린다 — 새 장면에 왔을 때만 잰다
+  const arrivedRef = useRef<string | null>(null)
+  const onArrive = useCallback((at: string) => {
+    setArrived(at)
+    if (!holdOn || arrivedRef.current === at) return
+    arrivedRef.current = at
+    setHold(at)
+    window.setTimeout(() => setHold((h) => (h === at ? null : h)), COMBO_HOLD_MS)
+  }, [holdOn])
   const screenSettings = useScreenBackgrounds('booth')
   const { baseSettings, synced } = screenSettings
   const passRequired = !demo && boothPassRequired(baseSettings)
@@ -327,10 +341,10 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
   }
 
   return (
-    <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-quiet={program.quiet ? '' : undefined} data-site={fge ? 'funground' : undefined} data-fgv={fgVideo ? '' : undefined} data-video={(plan && !later && !cheese && !tone && !skin && !idolVideo) || robotOn ? '' : undefined} data-robot={robotOn ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-tone={tone ? '' : undefined} data-skin={skin ? '' : undefined} data-idol={idolVideo ? '' : undefined} data-sticker={sticker ? '' : undefined} data-scene={(cheese || tone || skin || idolVideo || (plan && program.reading?.combo)) && scene ? scene : undefined} data-arrived={(plan && scene && arrived === scene) || robotOn ? '' : undefined}>
+    <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-quiet={program.quiet ? '' : undefined} data-site={fge ? 'funground' : undefined} data-fgv={fgVideo ? '' : undefined} data-video={(plan && !later && !cheese && !tone && !skin && !idolVideo) || robotOn ? '' : undefined} data-robot={robotOn ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-tone={tone ? '' : undefined} data-skin={skin ? '' : undefined} data-idol={idolVideo ? '' : undefined} data-sticker={sticker ? '' : undefined} data-scene={(cheese || tone || skin || idolVideo || (plan && program.reading?.combo)) && scene ? scene : undefined} data-arrived={(plan && scene && arrived === scene) || robotOn ? '' : undefined} data-hold={plan && hold && hold === arrived ? '' : undefined}>
       <div className="pg-stage" style={{ '--pg-scale': scale } as CSSProperties}>
         {robotOn && <RobotStage kind={ROBOT_KIND[program.id]!} step={screen === 'flow' ? flowView.step || 'start' : 'start'} mute={standby || admin} wakes={wakes} cue={cue} seen={passer.seen} />}
-        {plan && scene && <VideoStage plan={plan} scene={scene} overlay={flowView.overlay} onArrive={setArrived} mute={standby || ((cheeseFg || sticker) && !fgActive)} wake={wakes} nonstop={picked} />}
+        {plan && scene && <VideoStage plan={plan} scene={scene} overlay={flowView.overlay} onArrive={onArrive} mute={standby || ((cheeseFg || sticker) && !fgActive)} wake={wakes} nonstop={picked} />}
         {fgVideo && <FgVideo mode="stage" program="dream" step={screen === 'flow' ? fgStep : 'start'} match=".pg-body :is(.pgf-split, .pg-split) > :first-child" />}
         {/* ANSAN(띠지 kind)은 축제 공식 웹사이트 디자인(AsvParts · asv.css) */}
         {program.kind === 'strip' && !later
@@ -338,7 +352,7 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
           : fge ? <FgeTopBar step={screen === 'start' ? 1 : screen === 'pass' ? 2 : step} onHome={requestHome} />
             : <TopBar program={program} screen={screen} step={step} onHome={requestHome} onHelp={() => setHelp(true)} />}
         <main className="pg-body"><PlainText.Provider value={Boolean(plan) || robotOn}><QuietText.Provider value={Boolean(program.quiet)}>
-          {screen === 'start' && (later ? <LaterStart program={program} onStart={start} /> : cheese ? <CheeseStart program={program} onStart={start} /> : tone ? <ToneStart program={program} onStart={start} /> : skin ? <SkinStart program={program} onStart={start} /> : program.kind === 'strip' ? <AsvStart program={program} onStart={start} /> : fge ? <FgeStart program={program} art={fge} onStart={start} /> : HOUSING_SCREENS.has(program.id) ? <HousingStart program={program} onStart={start} onHelp={() => setHelp(true)} /> : <StartScreen program={program} onStart={start} plain={Boolean(plan) || robotOn} quiet={Boolean(program.quiet)} lead={idolVideo} steps={Boolean(program.reading?.combo)} event={program.reading?.combo ? <LotteAttract onStart={start} /> : undefined} />)}
+          {screen === 'start' && (later ? <LaterStart program={program} onStart={start} /> : cheese ? <CheeseStart program={program} onStart={start} /> : tone ? <ToneStart program={program} onStart={start} /> : skin ? <SkinStart program={program} onStart={start} /> : program.kind === 'strip' ? <AsvStart program={program} onStart={start} /> : fge ? <FgeStart program={program} art={fge} onStart={start} /> : HOUSING_SCREENS.has(program.id) ? <HousingStart program={program} onStart={start} onHelp={() => setHelp(true)} /> : <StartScreen program={program} onStart={start} plain={Boolean(plan) || robotOn} quiet={Boolean(program.quiet)} lead={idolVideo} steps={Boolean(program.reading?.combo)} event={program.reading?.combo ? <LotteAttract onStart={start} /> : undefined} sample={program.reading?.combo ? <LotteSample /> : undefined} />)}
           {screen === 'pass' && <PassScreen onBack={home} onTicket={(t) => { ticketRef.current = t; setScreen('flow') }} />}
           {screen === 'flow' && (
             cheese ? <CheeseFlow key={session} ctx={ctx} />
@@ -403,7 +417,7 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
                 ? `화면을 똑바로 보면 자동으로 찍혀요(촬영하기 단추를 눌러도 돼요).${tone || skin ? ' 한 명씩 찍을 때 가장 정확해요.' : ''}`
                 : '화면의 가이드 안에 얼굴이 들어오게 서 주세요. 타이머가 끝나면 찍혀요.'}</li>
               {!program.reading?.combo && <li><ImageIcon size={22} />카메라가 안 되면 휴대폰 사진으로도 할 수 있어요.</li>}
-              <li><Sparkles size={22} />{program.kind === 'studio' ? '네 컷을 이어서 찍어요(컷마다 카운트다운). 다 찍으면 프레임을 고르고 4×6 사진으로 뽑아요.' : tone ? '안경 · 모자를 벗고 얼굴 앞에서 빛이 오게 서면 색을 더 정확히 재요. 진단은 보통 10~20초 걸려요.' : skin ? '앞머리를 넘기고 화장을 지운 맨 얼굴이면 더 정확해요. 분석은 보통 10~20초 걸리고, 의학적 진단이 아니에요.' : program.kind === 'strip' ? '미래 사진 세 장은 보통 30~40초 걸려요. 4명까지 함께 찍을 수 있고, 아기는 안고 찍어도 돼요.' : program.kind === 'photo' ? 'AI 사진은 보통 20~40초 걸려요. 실패해도 찍은 사진과 옵션은 그대로예요.' : program.kind === 'policy' ? '내 집 사진은 보통 20~40초 걸려요. 사진을 못 만들면 찍은 사진으로 처방전을 만들어 드려요.' : program.kind === 'tojeong' ? '명당 우리 집 사진은 보통 20~40초 걸려요. 사진을 못 만들면 찍은 사진으로 토정비결을 만들어 드려요.' : program.kind === 'family' ? '10년 뒤 가족사진은 보통 30~40초 걸려요. 4명까지 함께 찍을 수 있고, 아기는 안고 찍어도 돼요.' : program.kind === 'reading' ? (program.reading?.combo ? '엽서는 20초쯤 뒤에 나와요. 자세한 풀이는 QR로 봐요.' : program.id === 'nh-face' ? '초상과 새해 이야기는 보통 10~20초면 나와요. 초상을 못 그리면 찍은 사진을 옛 사진 빛깔로 넣어 드려요.' : '새해 이야기는 보통 5~10초면 나와요. 사진은 그대로 새해 카드에 들어가요(AI가 그림을 새로 그리지 않아요).') : '영상은 길이만큼 시간이 걸려요. 완성되면 QR로 휴대폰에 받아요.'}</li>
+              <li><Sparkles size={22} />{program.kind === 'studio' ? '네 컷을 이어서 찍어요(컷마다 카운트다운). 다 찍으면 프레임을 고르고 4×6 사진으로 뽑아요.' : tone ? '안경 · 모자를 벗고 얼굴 앞에서 빛이 오게 서면 색을 더 정확히 재요. 진단은 보통 10~20초 걸려요.' : skin ? '앞머리를 넘기고 화장을 지운 맨 얼굴이면 더 정확해요. 분석은 보통 10~20초 걸리고, 의학적 진단이 아니에요.' : program.kind === 'strip' ? '미래 사진 세 장은 보통 30~40초 걸려요. 4명까지 함께 찍을 수 있고, 아기는 안고 찍어도 돼요.' : program.kind === 'photo' ? 'AI 사진은 보통 20~40초 걸려요. 실패해도 찍은 사진과 옵션은 그대로예요.' : program.kind === 'policy' ? '내 집 사진은 보통 20~40초 걸려요. 사진을 못 만들면 찍은 사진으로 처방전을 만들어 드려요.' : program.kind === 'tojeong' ? '명당 우리 집 사진은 보통 20~40초 걸려요. 사진을 못 만들면 찍은 사진으로 토정비결을 만들어 드려요.' : program.kind === 'family' ? '10년 뒤 가족사진은 보통 30~40초 걸려요. 4명까지 함께 찍을 수 있고, 아기는 안고 찍어도 돼요.' : program.kind === 'reading' ? (program.reading?.combo ? '결과를 보고 「엽서 받기」를 누르면 1분쯤 뒤 엽서가 나와요.' : program.id === 'nh-face' ? '초상과 새해 이야기는 보통 10~20초면 나와요. 초상을 못 그리면 찍은 사진을 옛 사진 빛깔로 넣어 드려요.' : '새해 이야기는 보통 5~10초면 나와요. 사진은 그대로 새해 카드에 들어가요(AI가 그림을 새로 그리지 않아요).') : '영상은 길이만큼 시간이 걸려요. 완성되면 QR로 휴대폰에 받아요.'}</li>
               <li><CircleHelp size={22} />{program.kind === 'strip' || program.kind === 'reading' || program.kind === 'policy' || program.kind === 'tojeong' || program.kind === 'family' ? '문제가 계속되면 부스 운영 스태프에게 말씀해 주세요.' : '문제가 계속되면 매장 직원에게 말씀해 주세요.'}</li>
             </ul>
             )}
@@ -445,7 +459,7 @@ function TopBar({ program, screen, step, onHome, onHelp }: { program: ProgramDef
 
 /** plain — 영상판: 이름 · 워드마크 · 제목 · 시작 버튼만(소개 문장 · 단계 · 안내 없음, 2026-11-18 사용자 지시).
  *  quiet — HOME FIT!: 작은 설명 글(머리말 · 소개 문장 · 안내)만 빼고 단계는 둔다(책 표지 없음, 2026-12-02 사용자 지시) */
-function StartScreen({ program, onStart, plain = false, quiet = false, lead = false, steps = false, event }: { program: ProgramDef; onStart: () => void; plain?: boolean; quiet?: boolean; lead?: boolean; /** 영상판이어도 단계 세 칸(롯데시네마 사주 + 손금 — 2026-12-26 어사이드 검토 C2 「무엇을 하는 곳인지 3초 안에」) */ steps?: boolean; /** 행사 자리(롯데시네마 사주 + 손금 — LotteAttract: 화면 어디를 눌러도 시작) */ event?: ReactNode }) {
+function StartScreen({ program, onStart, plain = false, quiet = false, lead = false, steps = false, event, sample }: { program: ProgramDef; onStart: () => void; plain?: boolean; quiet?: boolean; lead?: boolean; /** 영상판이어도 단계 세 칸(롯데시네마 사주 + 손금 — 2026-12-26 어사이드 검토 C2 「무엇을 하는 곳인지 3초 안에」) */ steps?: boolean; /** 행사 자리(롯데시네마 사주 + 손금 — LotteAttract: 화면 어디를 눌러도 시작) */ event?: ReactNode; /** 단계 세 칸 대신 받을 것 견본(롯데시네마 — 엽서 견본 · 시간, 2026-12-26 어사이드 2차 C1) */ sample?: ReactNode }) {
   return (
     <div className={`pg-split pg-start${event ? ' pg-start--event' : ''}`}>
       {event}
@@ -463,12 +477,13 @@ function StartScreen({ program, onStart, plain = false, quiet = false, lead = fa
         <h1 className="pg-headline">{program.headline.split('\n').map((l, i) => <span key={i}>{l}</span>)}</h1>
         {/* IDOL! 영상판 — 영상판이어도 소개 한 줄은 둔다(2026-12-23 어사이드 점검 B8 — 「뭘 하는 곳인지」) */}
         {plain && lead && <p className="pg-lead">{program.lead}</p>}
-        {plain && steps && <ol className="pg-flow-steps">{program.steps.map((s, i) => <li key={s}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
+        {sample}
+        {plain && steps && !sample && <ol className="pg-flow-steps">{program.steps.map((s, i) => <li key={s}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
         {!plain && <>
           {!quiet && <p className="pg-lead">{program.lead}</p>}
-          <ol className="pg-flow-steps">
+          {!sample && <ol className="pg-flow-steps">
             {program.steps.map((s, i) => <li key={s}><i>{i + 1}</i><span>{s}</span></li>)}
-          </ol>
+          </ol>}
           {program.creative && !quiet && <p className="pg-creative">{program.creative}</p>}
         </>}
         <button type="button" className="pg-btn pg-btn--accent pg-btn--hero" onClick={onStart}>{program.startCta}<span aria-hidden="true">→</span></button>

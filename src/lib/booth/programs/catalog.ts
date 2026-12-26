@@ -876,7 +876,7 @@ export const PROGRAMS: ProgramDef[] = [
     // 얼굴 촬영 문구(손 촬영 문구는 SajuPalmFlow 의 PALM_CAPTURE)
     capture: { title: '이제 얼굴을 찍어요', hint: '둘이 함께 서도 돼요', people: 1, shots: 1 },
     options: { title: '', sub: '', cta: '', groups: [] },
-    generating: { title: '2027 신년운세를\n쓰고 있어요', sub: '', stages: ['손금 긋기', '사주 세우기', '엽서 그리기'] },
+    generating: { title: '신년운세를 쓰고 있어요', sub: '', stages: ['손금 긋기', '사주 세우기', '엽서 그리기'] }, // 한 줄 — 손금 그림을 크게(2026-12-26 어사이드 2차 C5)
     result: { title: '나의 2027 신년운세', sub: '' },
     save: { title: '엽서가 나오고 있어요', sub: '' },
     creative: 'AI가 그린 창작 초상과 재미로 보는 사주 · 손금 이야기예요. 생년월일은 이야기를 만드는 데만 쓰고 저장하지 않아요. 손은 이 기기 안에서만 재요',

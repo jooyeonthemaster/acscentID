@@ -25,8 +25,9 @@ export function CineReveal({ card, keyword, title, onRetake, onPrint }: {
           </header>
           <div className="cr-card"><img src={card} alt="인화될 2027 신년운세 엽서" width={1200} height={1800} /></div>
           <div className="cr-actions">
-            <button type="button" className="pg-btn pg-btn--line" onClick={onRetake}><Camera size={20} />다시 찍기</button>
-            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onPrint}>엽서 뽑기<span aria-hidden="true">→</span></button>
+            {/* 서아가 「엽서 받아 가세요」라고 말한다 — 단추 글을 같게, 대사가 끝날 즈음부터 번지는 고리(2026-12-26 어사이드 2차 V4 · 사용자 결정) */}
+            <button type="button" className="pg-btn pg-btn--line" onClick={onRetake}><Camera size={20} />얼굴 다시 찍기</button>
+            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onPrint}>엽서 받기<span aria-hidden="true">→</span></button>
           </div>
         </div>
         <i className="cr-curtain cr-curtain--l" aria-hidden="true" />

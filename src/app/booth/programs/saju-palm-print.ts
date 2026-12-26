@@ -275,7 +275,9 @@ function palmBlock(ctx: Ctx, palm: NonNullable<SajuPalmPrintInput['palm']>, x: n
   cy += 76
   cy += para(ctx, meaning(r.hero.reading), `25px ${MYEONGJO}`, BODY, 36, tx, cy, tw, true, 2)
   cy += 6
-  para(ctx, r.hero.tip, `24px ${MYEONGJO}`, RED, 34, tx, cy, tw, true, 2)
+  // 남은 높이만큼만(풀이가 두 줄이면 한마디는 한 줄) — 아래 금줄 · 엽서 칸을 넘지 않게
+  const room = Math.floor((y + h - cy + 6) / 34)
+  if (room > 0) para(ctx, r.hero.tip, `24px ${MYEONGJO}`, RED, 34, tx, cy, tw, true, Math.min(2, room))
 }
 
 /** 손을 못 잰 손님(손바닥이 안 보였는데 「이 사진으로」) — 손금 칸에는 손 모양 대신 짧은 안내 */
@@ -312,7 +314,8 @@ function stamp(ctx: Ctx, x: number, y: number, w: number, h: number) {
 }
 
 function postcard(ctx: Ctx, input: SajuPalmPrintInput, x: number, y: number, w: number, h: number) {
-  const sw = 214, sh = 250, sx = x + w - sw, sy = y + 4
+  // 우표 칸 · QR 을 키웠다(QR 150 → 186px = 약 16mm, 휴대폰으로 멀리서도 읽히게 — 2026-12-26 어사이드 2차 D5)
+  const sw = 236, sh = 282, sx = x + w - sw, sy = y + 4
   const textW = sx - x - 46
   // 제목 줄
   ctx.fillStyle = RED; ctx.font = `30px ${TITLE}`
@@ -335,15 +338,15 @@ function postcard(ctx: Ctx, input: SajuPalmPrintInput, x: number, y: number, w: 
   // 우표 칸 — QR(인쇄본) 또는 살롱 인장
   stamp(ctx, sx, sy, sw, sh)
   ctx.textAlign = 'center'; ctx.fillStyle = GOLD; ctx.font = `15px ${TITLE}`
-  spaced(ctx, 'TIMBRE', sx + sw / 2, sy + 36, 4, 'center')
+  spaced(ctx, 'TIMBRE', sx + sw / 2, sy + 34, 4, 'center')
   if (input.qr) {
-    const q = 150, qx = sx + (sw - q) / 2, qy = sy + 46
+    const q = 186, qx = sx + (sw - q) / 2, qy = sy + 44
     ctx.drawImage(input.qr, qx, qy, q, q)
     ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.font = `600 21px ${SANS}`
     ctx.fillText(input.more ? `풀이 ${input.more}장 더 보기` : '풀이 더 보기', sx + sw / 2, sy + sh - 22, sw - 28)
   } else if (art.seal) {
-    const s = 150
-    ctx.drawImage(art.seal, sx + (sw - s) / 2, sy + 56, s, s)
+    const s = 160
+    ctx.drawImage(art.seal, sx + (sw - s) / 2, sy + 60, s, s)
   } else {
     ctx.fillStyle = RED; ctx.font = `italic 44px ${SCRIPT}`; ctx.fillText('Salon', sx + sw / 2, sy + sh / 2 + 16)
   }
@@ -399,7 +402,8 @@ export function renderSajuPalmPrint(program: ProgramDef, input: SajuPalmPrintInp
 
   // 왼쪽 — 붉은 아치 문 안의 얼굴
   const top = 236
-  const px = M + 10, pw = 500, ph = 740, py = top
+  // 아치 높이 740 → 708 — 아래 우표 칸(QR)을 키운 만큼(2026-12-26 어사이드 2차 D5)
+  const px = M + 10, pw = 500, ph = 708, py = top
   ctx.save()
   ctx.shadowColor = 'rgba(80, 30, 30, 0.3)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8
   ctx.fillStyle = DRED; arch(ctx, px - 14, py - 14, pw + 28, ph + 28); ctx.fill()
@@ -435,13 +439,13 @@ export function renderSajuPalmPrint(program: ProgramDef, input: SajuPalmPrintInp
   y += 18
 
   // 아래 — 손금
-  const footTop = paperH - 44 - 280
+  const footTop = paperH - 44 - 312
   if (input.palm) palmBlock(ctx, input.palm, M, y, W - M * 2, footTop - y - 22)
   else palmMissing(ctx, M, y, W - M * 2)
 
   // 엽서 뒷면 — CARTE POSTALE · 행운 · 덕담 · 안내 | 우표(QR 또는 인장)
   ornament(ctx, W / 2, footTop - 4, W / 2 - M)
-  postcard(ctx, input, M, footTop + 16, W - M * 2, 260)
+  postcard(ctx, input, M, footTop + 16, W - M * 2, 292)
 
   // 맨 아래 — 롯데시네마 행사 띠
   band(ctx)

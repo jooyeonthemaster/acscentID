@@ -11,5 +11,6 @@
 | ribbon.png | cineSALON-ribbon-postcard 앞면 오른쪽 위 새틴 리본 — 바탕을 빼고 오림 |
 | satin.jpg | cineSALON-postcard 앞면 붉은 새틴(로고 없는 아래쪽) |
 | kv-stage.jpg | 오픈 이벤트 PSD 맨 위 키비주얼(무대 막 · 로고) |
+| sample-postcard.jpg | 시작 카드 엽서 견본(400×600) — 우리가 뽑은 4×6 인화 미리보기(QR 없는 판 · 인장). 얼굴은 가상 손님(AI 인물, design-review/face-sbs-video/guest/guest-w30.jpg). 인화 모양이 바뀌면 다시 뽑는다 |
 
 브랜드 색: GOLD #BD9B6A(PANTONE 874C) · RED #992B2F(7622C) · D RED #81292B(1815C) — 로고 제안서 3쪽.

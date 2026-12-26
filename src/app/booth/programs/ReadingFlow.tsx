@@ -14,7 +14,7 @@
 //   서버는 잰 비율로 정해진 표대로 풀고(face-reading.ts, 귀만 AI 가 사진을 본다), 만드는 중에는 손님 얼굴로 그린 상도(FaceChart)가 그어지고,
 //   결과는 「관상 감정서」(face-print.ts — 초상 · 상도 · 오관 · 삼정 · 궁 · 유년). 얼굴을 못 찾으면 예전 새해 이야기 길로.
 
-import { AlertTriangle, Camera, Check, Clock, Delete, Home, Printer, RefreshCw, RotateCcw } from 'lucide-react'
+import { AlertTriangle, Camera, Check, Clock, Delete, Home, Printer, RefreshCw, RotateCcw, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { optionOf } from '@/lib/booth/programs/catalog'
 import {
@@ -768,7 +768,9 @@ export function BirthStep({ initial, onBack, onNext, onAsk, single = false, roll
       {hourOpen && (
         <Modal label="태어난 시간" onClose={() => setHourOpen(false)}>
           <h3>태어난 시간</h3>
-          <p>{lean ? '모르면 「모름」을 누르세요.' : '모르시면 「모름」으로 두셔도 돼요. 세 기둥으로 이야기를 만들어요.'}</p>
+          {/* lean(롯데) — 「모름」 단추가 바로 아래라 안내 줄은 빼고, 고른 시간 그대로 닫는 단추를 둔다(2026-12-26 어사이드 2차 T5 · B4) */}
+          {lean ? <button type="button" className="pg-modal-x" aria-label="닫기" onClick={() => setHourOpen(false)}><X size={24} aria-hidden="true" /></button>
+            : <p>모르시면 「모름」으로 두셔도 돼요. 세 기둥으로 이야기를 만들어요.</p>}
           <div className="pg-birth-hours">
             <button type="button" aria-pressed={hourIndex == null} onClick={() => { setHourIndex(null); setHourOpen(false) }}>모름</button>
             {FG_HOURS.map((h, i) => <button key={h.label} type="button" aria-pressed={hourIndex === i} onClick={() => { setHourIndex(i); setHourOpen(false) }}><b>{h.label}</b><small>{h.range}</small></button>)}

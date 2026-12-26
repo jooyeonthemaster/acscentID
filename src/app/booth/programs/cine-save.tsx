@@ -5,7 +5,8 @@
 //   · 들어오면 바로 한 장 인쇄(인화지 QR 을 켰으면 QR 넣은 판이 준비된 뒤). 결과 화면 단추가 「엽서 뽑기」라 단추 글과 동작이 맞다
 //   · 맨 위 상태 줄 하나: 「1분쯤 뒤 아래 출구에서 나와요」 — 실패하면 「인쇄가 안 됐어요 · 직원을 불러 주세요」 + 단추 줄 왼쪽 「다시 인쇄」
 //   · QR 카드: 「풀이 N장 더 보기」(휴대폰 페이지 = 엽서 + 사주 카드 · 손금 감정서)
-//   · 주 단추 「완료」 하나 — 확인 창 없이 처음으로(다 끝낸 손님에게 「저장하지 않은 결과는…」은 틀린 말, 검토 Q4)
+//   · 주 단추 「완료」 하나(카드 폭 꽉) — 확인 창 없이 처음으로(다 끝낸 손님에게 「저장하지 않은 결과는…」은 틀린 말, 검토 Q4)
+//   · 인쇄를 보낸 뒤 30초면 저절로 처음으로 — 엽서를 받고 그냥 가면 앞사람 QR 이 75초 남았다(2026-12-26 어사이드 2차 C4 · 사용자 결정). 「완료」 아래 남은 시간 막대
 import { AlertTriangle, ArrowRight, Loader2, Printer, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { makePrintQr } from '@/lib/booth/print-qr'
@@ -14,6 +15,9 @@ import type { FlowCtx } from './flow'
 import type { SavedLink } from './save'
 import { useDonePress, usePrint, useSavedLink } from './SavePanel'
 import { PanelHead, Split } from './ui'
+
+/** 인쇄를 보낸 뒤 처음으로 돌아가기까지(초) */
+const LEAVE_S = 30
 
 interface CineMade {
   print: string
@@ -50,6 +54,14 @@ export function CineSave({ ctx, made, link, printQr }: { ctx: FlowCtx; made: Cin
   const retry = useCallback(() => void print(true), [print])
   const failed = printer.state === 'failed'
   const more = made.parts.length
+  // 인쇄를 보낸 뒤 LEAVE_S 초면 처음으로(인쇄가 안 됐으면 기다린다 — 직원이 올 수 있게. 그때는 보통 무입력 창이 처리)
+  const leaving = printer.state === 'sent'
+  const { home } = ctx
+  useEffect(() => {
+    if (!leaving) return
+    const t = window.setTimeout(home, LEAVE_S * 1000)
+    return () => window.clearTimeout(t)
+  }, [leaving, home])
 
   return (
     <Split className="pg-save pg-sp-save" visual={<div className="pg-print-preview"><img src={printImage ?? made.print} alt="인화될 2027 신년운세 엽서" width={600} height={900} /></div>}>
@@ -80,6 +92,7 @@ export function CineSave({ ctx, made, link, printQr }: { ctx: FlowCtx; made: Cin
         {failed && <button type="button" className="pg-btn pg-btn--line" onClick={retry}><RotateCcw size={20} />다시 인쇄</button>}
         <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={done}>완료<ArrowRight size={22} aria-hidden="true" /></button>
       </div>
+      {leaving && <i className="cs-leave" style={{ animationDuration: `${LEAVE_S}s` }} aria-hidden="true" />}
       <div className="pg-print-area" aria-hidden="true"><img src={printImage ?? made.print} alt="" /></div>
     </Split>
   )
