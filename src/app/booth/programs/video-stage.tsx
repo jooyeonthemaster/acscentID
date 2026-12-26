@@ -325,7 +325,7 @@ const LOTTE_CINE: VideoPlan = {
     // 고개 숙여 인사 → 레드카펫을 따라 다시 아치 문으로
     'screen>door': { src: 'move-screen-door', out: 3, in: 5, len: 8, walk: LOTTE_WALK },
   },
-  // 서아(2026-12-26 밤 Gemini 3.8 Flash TTS · Achernar 목소리 · 차분한 안내원 말투 지시, 오픈라우터 롯데 키) — 대사는 docs/lotte-cine-saju-palm.md 「영상판」
+  // 서아(2026-12-27 Gemini 3.8 Flash TTS · Aoede 목소리 · 「20대 중반 안내원 · 맑고 상냥 · 차분」 말투 지시, 오픈라우터 롯데 키) — 대사는 docs/lotte-cine-saju-palm.md 「영상판」
   talks: ['door', 'ticket', 'lens', 'mirror', 'projector', 'screen'],
   // 대사 녹음 약 -11.7 LUFS(사주 하율 -11 과 비슷) → 0.45 로 약 -18
   voice: 0.45,
