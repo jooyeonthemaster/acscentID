@@ -277,7 +277,14 @@ export interface CapturePanel {
   /** 찍은 뒤 단추 줄을 통째로(손을 못 찾았을 때 「이대로 할게요 · 다시 찍기」) */
   doneActions?: ReactNode
   /** 연속 촬영 — 첫 컷 뒤 more 장을 짧게 세며 더 찍고(카메라가 켜진 채), 모두(첫 컷 포함)를 onShots 로 넘긴다. 첫 컷이 이 칸의 사진(2026-12-26 롯데 2×6 필름 — 얼굴 세 컷) */
-  burst?: { more: number; onShots: (shots: Shot[]) => void }
+  burst?: {
+    more: number
+    onShots: (shots: Shot[]) => void
+    /** 안내 말(2026-12-27 롯데 「기습적으로 찍는다 · 안내가 먼저」) — intro 첫 컷 세기 전 · next 다음 컷 · last 마지막 컷 */
+    say?: (k: BurstCue) => void
+    /** 안내를 띄워 두는 시간(ms) — 그 뒤에 3 · 2 · 1 */
+    waits?: Partial<Record<BurstCue, number>>
+  }
 }
 
 export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track, panel }: {
@@ -317,6 +324,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
   const [flash, setFlash] = useState(false)
   /** 연속 촬영 중 몇 번째 컷인가(panel.burst) — 카메라 위 「2 / 3」 */
   const [burstNo, setBurstNo] = useState<number | null>(null)
+  /** 연속 촬영 안내(세기 전) — 이 동안은 큰 숫자 대신 안내 글 */
+  const [burstMsg, setBurstMsg] = useState<BurstCue | null>(null)
   // 새해 이야기(reading)는 체크 상자 없이 「촬영하기」를 누르면 동의한 것으로 본다(안내 문구만 둔다, 2026-11-17 사용자 지시 — ANSAN 과 같은 방식)
   /** 주거복지대전 프로그램 — 체크 상자 · 타이머 없이 바로 촬영. 동의 문구는 화면에 내지 않는다(2026-12-07 사용자: 「동의 문구는 싹다 삭제해도 돼」, 버튼도 「촬영하기」) */
   const consentRows = program.kind === 'policy' ? POLICY_CONSENT : program.consent
@@ -341,8 +350,14 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
     // 펀그라운드 — 6종 같이 5초(2026-12-21 사용자 지시)
     const n = fge ? FG_SHOT_COUNT_S : delay
     setCount(n)
+    // 연속 촬영 — 먼저 「세 컷을 이어서 찍어요」 안내를 띄우고 말한 뒤에 세기 시작
+    const lead = panel?.burst ? (panel.burst.waits?.intro ?? 2500) : 0
+    if (panel?.burst) {
+      setBurstNo(1); setBurstMsg('intro'); panel.burst.say?.('intro')
+      timers.current.push(window.setTimeout(() => setBurstMsg(null), lead))
+    }
     for (let i = 1; i <= n; i++) {
-      timers.current.push(window.setTimeout(() => setCount(n - i > 0 ? n - i : 0), i * 1000))
+      timers.current.push(window.setTimeout(() => setCount(n - i > 0 ? n - i : 0), lead + i * 1000))
     }
     timers.current.push(window.setTimeout(async () => {
       setFlash(true)
@@ -357,8 +372,12 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
           const all = [still]
           const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms))
           for (let k = 0; k < burst.more; k++) {
-            setBurstNo(k + 2)
-            for (let c = 2; c >= 1; c--) { setCount(c); await wait(800) }
+            // 컷 사이 — 「좋아요! 두 번째 컷」 안내 · 말 → 3 · 2 · 1(기습 촬영처럼 느껴지지 않게, 2026-12-27)
+            const cue: BurstCue = k === burst.more - 1 ? 'last' : 'next'
+            setBurstNo(k + 2); setBurstMsg(cue); burst.say?.(cue)
+            await wait(burst.waits?.[cue] ?? 1500)
+            setBurstMsg(null)
+            for (let c = 3; c >= 1; c--) { setCount(c); await wait(1000) }
             setCount(0); setFlash(true); window.setTimeout(() => setFlash(false), 260)
             all.push(await camera.still())
           }
@@ -389,8 +408,9 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
         setError(friendlyError(cause, '촬영하지 못했어요.'))
       } finally {
         setCount(null)
+        setBurstMsg(null)
       }
-    }, n * 1000 + 50))
+    }, lead + n * 1000 + 50))
   }, [count, camera, consentOk, done, delay, active, setShot, program.capture.people, program.capture.group, need, fge, idolAuto, handSource, panel?.burst])
 
   // 로봇판 자동 촬영(2026-12-09 사용자 지시: 얼굴이 제대로 들어오면 자동으로, 음성으로도 안내) — 얼굴 · 손 상태가 「좋아요」로 1초 이어지면
@@ -484,7 +504,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
           {track === 'face' && camera.state === 'ready' && faceState && count === null && <p className="pg-face-state" data-state={faceState} role="status"><i aria-hidden="true" />{FACE_STATE_TEXT[faceState]}</p>}
           {need > 1 && <p className="pg-cam-turn">{active === 0 ? '첫 번째 사람' : '두 번째 사람'} · 촬영 중</p>}
           {panel?.burst && count !== null && <p className="pg-cam-turn pg-cam-burst">{burstNo ?? 1} / {panel.burst.more + 1}</p>}
-          {count !== null && count > 0 && <b className="pg-count" aria-live="assertive">{count}</b>}
+          {panel?.burst && burstMsg && <BurstNote cue={burstMsg} no={burstNo ?? 1} total={panel.burst.more + 1} />}
+          {count !== null && count > 0 && !burstMsg && <b className="pg-count" aria-live="assertive">{count}</b>}
         </div>
       )}
       {fgWhole && (
@@ -519,7 +540,9 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
         sub={done ? (panel?.doneTitle ? undefined : '마음에 들면 다음으로, 아니면 다시 찍을 수 있어요') : panel?.hint ? undefined : program.capture.hint}
         eyebrow={need > 1 ? `${shots.filter(Boolean).length} / ${need}` : fge ? '02 / 촬영' : undefined}
       />
-      {!done && panel?.hint}
+      {!done && !(panel?.burst && count !== null) && panel?.hint}
+      {/* 연속 촬영 — 카드에도 크게: 지금 몇 번째 컷인지 · 안내 · 세는 숫자(카메라 위 글은 작아 잘 안 읽혔다, 2026-12-27) */}
+      {panel?.burst && !done && count !== null && <BurstCard cue={burstMsg} no={burstNo ?? 1} total={panel.burst.more + 1} count={count} />}
       {/* 펀그라운드 — 큰 숫자만(0 이 되는 순간의 큰 「찰칵」은 뺐다, 2026-12-08 사용자 지시) */}
       {fge && count !== null && <b className="pgf-count" aria-hidden="true">{count || ''}</b>}
       {track === 'hand' && !done && camera.state === 'ready' && handState && <p className="pg-hand-state" data-state={handState} role="status"><i aria-hidden="true" />{HAND_STATE_TEXT[handState]}{autoHand && handState === 'ok' && count === null ? ' · 그대로 있으면 찍혀요' : ''}</p>}
@@ -911,3 +934,32 @@ export function SaveStep({ ctx, image, printNow = false, link, printWithQr, prev
   )
 }
 
+
+export type BurstCue = 'intro' | 'next' | 'last'
+const KO_COUNT = ['', '한', '두', '세', '네', '다섯']
+const ORD = ['', '첫', '두', '세', '네', '다섯']
+const burstText = (cue: BurstCue, no: number, total: number) => cue === 'intro' ? [`${KO_COUNT[total] ?? total} 컷을 이어서 찍어요`, '컷마다 표정을 바꿔 보세요']
+  : cue === 'last' ? ['마지막 컷이에요', '가장 마음에 드는 표정으로'] : [`좋아요! ${ORD[no] ?? no} 번째 컷`, '이번엔 다른 표정으로']
+/** 연속 촬영 — 카드 안 큰 안내. 안내 중엔 안내 글, 세는 동안엔 「○ 번째 컷」 + 숫자 · 컷 칸(찍은 칸 채움) */
+function BurstCard({ cue, no, total, count }: { cue: BurstCue | null; no: number; total: number; count: number }) {
+  const [title, sub] = cue ? burstText(cue, no, total) : [`${ORD[no] ?? no} 번째 컷`, count > 0 ? '곧 찍어요' : '찰칵!']
+  return (
+    <div className="pg-burst-card" role="status" aria-live="polite">
+      <ol aria-label={`${total}컷 중 ${no}번째`}>{Array.from({ length: total }, (_, k) => <li key={k} data-done={k < no - 1 || undefined} data-now={k === no - 1 || undefined}>{k + 1}</li>)}</ol>
+      <b key={title}>{title}</b>
+      <span>{sub}</span>
+      {!cue && count > 0 && <em key={count}>{count}</em>}
+    </div>
+  )
+}
+/** 연속 촬영 안내 — 카메라 위 가운데. 점은 찍은 컷(채움) · 남은 컷 */
+function BurstNote({ cue, no, total }: { cue: BurstCue; no: number; total: number }) {
+  const [title, sub] = burstText(cue, no, total)
+  return (
+    <div className="pg-burst-note" role="status" aria-live="assertive" key={cue + no}>
+      <b>{title}</b>
+      <span>{sub}</span>
+      <i aria-hidden="true">{Array.from({ length: total }, (_, k) => <em key={k} data-done={k < no - 1 || undefined} data-now={k === no - 1 || undefined} />)}</i>
+    </div>
+  )
+}

@@ -25,7 +25,7 @@ import { preloadVision } from '@/app/kiosk/experience/kx-vision'
 import { readLotteSettings, type LotteSettings } from '@/lib/booth/lotte-cine/settings'
 import { LOTTE_CINE_ID } from '@/lib/booth/lotte-cine/brand'
 import { toRequestJpeg, type FlowCtx } from './flow'
-import { CaptureStep } from './PhotoFlow'
+import { CaptureStep, type BurstCue } from './PhotoFlow'
 import { BirthStep } from './ReadingFlow'
 import { cutHand, type HandCutout } from './palm-cutout'
 import { scanPalm, type PalmScan } from './palm-scan'
@@ -141,7 +141,21 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
   const [faceShot, setFaceShot] = useState<{ shot: Shot | null; url: string | null }>({ shot: null, url: null })
   /** 얼굴 세 컷(연속 촬영) — 2×6 필름 왼쪽 줄(2026-12-26 사용자 「내 얼굴 3장과 손바닥 1장」). 첫 컷 = faceShot */
   const [faces, setFaces] = useState<string[]>([])
-  const faceBurst = useMemo(() => ({ more: 2, onShots: (all: Shot[]) => setFaces(all.map(shotUrl)) }), [])
+  // 얼굴 세 컷 — 찍기 전 「세 컷을 이어서 찍어요」, 컷 사이 「두 번째 컷 · 마지막 컷」을 글과 서아 목소리로 먼저 알린다(2026-12-27 사용자 「기습적으로 찍는다」)
+  const sayer = useRef<HTMLAudioElement | null>(null)
+  useEffect(() => () => sayer.current?.pause(), [])
+  const faceBurst = useMemo(() => ({
+    more: 2,
+    onShots: (all: Shot[]) => setFaces(all.map(shotUrl)),
+    // 말 길이: 들어가기 4.9초(앞 문장이 끝나면 세기 시작) · 두 번째 2.0초 · 마지막 1.4초
+    waits: { intro: 4000, next: 2200, last: 1800 },
+    say: (k: BurstCue) => {
+      if (typeof Audio === 'undefined') return
+      const a = (sayer.current ??= new Audio())
+      a.pause(); a.src = `/assets/booth-programs/lotte-cine-video/burst-${k}.mp3`; a.volume = 0.45
+      a.play().catch(() => undefined)
+    },
+  }), [])
   const [saju, setSaju] = useState<Promise<SajuText> | null>(null)
   const [palmScan, setPalmScan] = useState<Promise<PalmScan | null> | null>(null)
   const [front, setFront] = useState<Promise<FrontRead | null> | null>(null)

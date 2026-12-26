@@ -447,3 +447,24 @@
 .cr-lines { margin: 4px 0 0; padding: 10px 0 0; list-style: none; border-top: 1px solid rgba(201, 166, 110, .5); display: grid; gap: 5px; }
 .cr-lines li { font-family: 'nh-myeongjo', 'Noto Serif KR', serif; font-size: 14px; line-height: 1.45; color: #efe0c4; text-wrap: pretty; }
 .cr-salon { margin-top: 4px; font-size: 13px; }
+
+/* 얼굴 세 컷 안내(2026-12-27 「기습적으로 찍는다 · 안내가 먼저」) — 세기 전 카메라 위 가운데에 「세 컷을 이어서 찍어요」 · 컷 사이 「좋아요! 두 번째 컷」 · 점 셋(찍은 컷 · 지금 컷) */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 0 12%; text-align: center; pointer-events: none;
+  background: rgba(24, 5, 8, .86); border-radius: 50%; color: #fbf0dc; animation: cs-burst-in .3s ease-out both; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note b { font-family: var(--cs-title); font-weight: 400; font-size: clamp(24px, 2.4vw, 40px); line-height: 1.2; text-wrap: balance; text-shadow: 0 2px 14px rgba(0, 0, 0, .5); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note span { font: 600 clamp(15px, 1.3vw, 22px)/1.35 var(--cs-sans); color: #ecd6b0; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note i { display: flex; gap: 10px; margin-top: 6px; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note em { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #d9b47a; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note em[data-done] { background: #d9b47a; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note em[data-now] { background: #fbf0dc; border-color: #fbf0dc; box-shadow: 0 0 0 4px rgba(251, 240, 220, .25); animation: cs-burst-now 1s ease-in-out infinite; }
+@keyframes cs-burst-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cs-burst-now { 50% { box-shadow: 0 0 0 8px rgba(251, 240, 220, .1); } }
+/* 카드 안 큰 안내 — 컷 칸 셋(찍은 칸 금색 · 지금 칸 빨강) · 큰 제목 · 한 줄 · 세는 숫자 */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-card { display: grid; justify-items: center; gap: 10px; margin: auto 0; padding: 22px 16px; border-radius: 16px; background: #f6ecdd; box-shadow: inset 0 0 0 1px rgba(189, 155, 106, .6); text-align: center; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-card ol { display: flex; gap: 12px; margin: 0 0 4px; padding: 0; list-style: none; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-card li { display: grid; place-items: center; width: 54px; height: 40px; border-radius: 6px; border: 2px solid rgba(189, 155, 106, .9); font: 700 18px/1 var(--cs-sans); color: #b39468; background: #fffaf2; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-card li[data-done] { background: #d9b47a; border-color: #d9b47a; color: #fff; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-card li[data-now] { background: var(--cs-red); border-color: var(--cs-red); color: #fff6ec; box-shadow: 0 0 0 4px rgba(153, 43, 47, .18); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-card b { font-family: var(--cs-title); font-weight: 400; font-size: 34px; line-height: 1.2; color: var(--cs-red); animation: cs-burst-in .3s ease-out both; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-card span { font: 600 19px/1.35 var(--cs-sans); color: var(--cs-brown); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-card em { font: 700 64px/1 Georgia, 'Times New Roman', serif; font-style: normal; color: var(--cs-red); animation: cs-burst-in .25s ease-out both; }
