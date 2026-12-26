@@ -44,8 +44,10 @@ SAJU!(nh-saju)와 PALM!(nh-palm)을 한 부스에서 이어 하는 새 프로그
 | projector | 새해 운세를 영사하고 있어요. |
 | screen | 새해 운세 엽서가 나왔어요. |
 
-목소리(2026-12-26 「경박하다」 → 차분한 판): ElevenLabs Jisoo · eleven_multilingual_v2 · 안정 0.8 · 0.9배속(door · ticket · projector · screen).
-ElevenLabs 달 한도(30,004자)가 2027-01-17 까지 바닥이라 lens · mirror 는 이 녹음을 참고로 보내 Fish Audio(오픈라우터, 롯데 키)로 같은 목소리를 본떴다 — 화자 점수 0.78 · 0.74(ElevenLabs 같은 목소리끼리 0.76~0.91), 이퀄라이저 · 소리 크기 맞춤. 도구 `design-review/lotte-cine-art/tools/`(tts-calm.mjs · calm-voice.sh · fish-calm.py), 옛 v3 판 `talk/_v3-old`.
+목소리(2026-12-26 밤 Achernar 로 바꿈): 「경박하다」 → 먼저 ElevenLabs Jisoo 차분한 판(안정 0.8 · 0.9배속)으로 바꿨으나 「안 바뀐 것 같다」 — 재 보니 같은 목소리라 음높이가 오히려 186→200 Hz(door) 처럼 그대로거나 높았다.
+그래서 Gemini 3.8 Flash TTS(오픈라우터 `google/gemini-3.8-flash-tts`, 롯데 키)로 목소리 자체를 바꿨다 — Achernar, 말투 지시 「고급 영화관 살롱의 안내원 · 낮고 부드럽게 · 천천히 · 문장 끝은 내려 맺는다」. 음높이 약 175 Hz(이전 200~211 Hz), 줄마다 2.5~3.7초.
+각 줄 앞 0.1~0.25초 띄워 4초로 맞춘 뒤 hi-<장면>.mp4 에 Sync lipsync-2. 받아쓰기 6줄 모두 대본과 같음(door 는 「씨네 살롱 신년 운세예요」로 띄어 써야 「신연은세요」로 안 들림), 이음매 talk → idle-1 1.9~2.1.
+도구 `design-review/lotte-cine-art/tools/gemini-calm.mjs`, 후보 비교 `talk/calm2/compare.html`, 이전 판 `talk/_jisoo-calm` · `talk/_v3-old`.
 배경음악은 옛 영화관 라운지 재즈 — 숨 섞인 부드러운 테너 색소폰 · 피아노 · 업라이트 베이스(76초 반복, 128k). 2026-12-26 「관악기(약음 트럼펫)가 깨져 들린다」 → 바꿈(3kHz 위 날카로운 소리 약 8dB 적음, 원본 `design-review/nh-booth-bgm/bgm/lotte-sax-a.mp3`, 옛 곡 `lotte-cine-trumpet-old.m4a`). 비용(롯데 키 B2B_LOTTECINE_PROD_DONGJU): 그림 약 $1.8 · 영상 $13.92.
 확인: 이음매 51곳 1.7~2.3/255 · 빈 프레임 0 · 누른 뒤 이동까지 0.85~1.4초 · 처음 → 인쇄 따라가기(가짜 응답 · 1920).
 
