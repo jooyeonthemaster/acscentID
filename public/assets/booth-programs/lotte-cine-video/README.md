@@ -13,6 +13,6 @@
 | screen | 결과 · 인화 | 막이 열린 작은 상영관 |
 
 - 장면마다 `hi-` · `idle-<장면>-1|2`(4초) · `talk-<장면>`(hi 에 대사 립싱크, 소리 있음) · 이동 `move-<떠나는>-<도착>`(8초) · 장면 그림 `<장면>.webp` · 배경음악 `bgm.m4a`.
-- 만든 것: Gemini 3 Pro Image(시트 · 그림) · Wan 3.0 1080p(영상 24개, $13.92) · ElevenLabs Jisoo(목소리) · Sync lipsync-2 · ElevenLabs Music(배경음악). 키 B2B_LOTTECINE_PROD_DONGJU.
+- 만든 것: Gemini 3 Pro Image(시트 · 그림) · Wan 3.0 1080p(영상 24개, $13.92) · ElevenLabs Jisoo(목소리 — 12/26 차분한 판, lens · mirror 는 Fish Audio 로 본뜸) · Sync lipsync-2 · ElevenLabs Music(배경음악 — 12/26 테너 색소폰 lotte-sax-a 76초 반복). 키 B2B_LOTTECINE_PROD_DONGJU.
 - 이음매(check-video seams 51곳) 1.7~2.3/255, 빈 프레임 0, 누른 뒤 이동까지 0.85~1.4초.
-- 원본: `design-review/lotte-cine-art/`(시트 · 그림 · `lotte-clips.json` · `clips/` · `talk/` · `tools/lotte-art.mjs` · `tools/encode-lotte.sh`), 배경음악 원본 `design-review/nh-booth-bgm/bgm/lotte-cine.mp3`.
+- 원본: `design-review/lotte-cine-art/`(시트 · 그림 · `lotte-clips.json` · `clips/` · `talk/` · `tools/lotte-art.mjs` · `tools/encode-lotte.sh`), 배경음악 원본 `design-review/nh-booth-bgm/bgm/lotte-sax-a.mp3`(옛 트럼펫 곡 lotte-cine.mp3).

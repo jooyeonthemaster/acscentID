@@ -1,14 +1,15 @@
 'use client'
 /* eslint-disable @next/next/no-img-element -- 방금 만든 인화 원판(data:)을 그대로 보여 준다 */
 
-// 롯데시네마 cine SALON 「AI 신년운세」(사주 + 손금) 영상판 결과 — 족자(saju-scroll.tsx) 대신 초대장(2026-12-25, 고객 행사 자료의 결):
-//   결과 장면(해돋이)에 도착하면(ProgramApp data-arrived) 크림 초대장 카드가 떠오르고 → 붉은 새틴 막이 양옆으로 걷히며 → 키워드 · 신년운세 엽서 · 단추가 떠오른다.
-//   자리 · 크기는 다른 화면 카드(.pg-panel)와 같다 — 결과 → 저장으로 넘어가도 단추가 움직이지 않게(2026-12-26 어사이드 검토 B2). 모양 · 시간은 lotte-cine.css(.cr).
-//   영어 장식(Special 2027 Event) · 머리말 · 카드 리본 · 인장은 뺐다(검토 O1 · D3 — 엽서 그림 안에 리본 · 인장이 이미 있다).
+// 롯데시네마 cine SALON 「AI 신년운세」(사주 + 손금) 영상판 결과 — 상영관 큰 스크린에 영사(2026-12-26 사용자 「영화 스크린에 상영되는 것처럼 · 필름 그레인」):
+//   결과 장면(막이 열린 상영관)에 도착하면(ProgramApp data-arrived) 객석 불이 살짝 어두워지고 → 서아가 손으로 가리키는 빈 스크린에
+//   옛 필름 리더(3 · 2 · 1)가 돌고 → 신년운세 필름과 타이틀 카드가 깜빡이며 비친다. 영사 중에는 필름 그레인 · 흠집 · 깜빡임 · 미세한 흔들림이 계속.
+//   스크린 자리는 장면 그림(s6-screen) 기준 화면 비율 — 렌즈 · 거울 카메라 원(--round-*)과 같은 방식(16:9 화면).
+//   단추 둘은 다른 화면 카드의 단추와 같은 자리(오른쪽 아래) — 결과 → 저장으로 넘어가도 단추가 움직이지 않게(검토 B2). 모양 · 시간은 lotte-cine.css(.cr).
 import { Camera } from 'lucide-react'
 
 export function CineReveal({ card, keyword, title, onRetake, onPrint }: {
-  /** 인화될 4×6 신년운세 엽서(세로 1200×1800) */
+  /** 인화될 4×6 신년운세 필름(세로 1200×1800) */
   card: string
   keyword: string
   title: string
@@ -16,22 +17,34 @@ export function CineReveal({ card, keyword, title, onRetake, onPrint }: {
   onPrint: () => void
 }) {
   return (
-    <div className="cr" role="dialog" aria-label={`2027 AI 신년운세 엽서 — ${keyword}`}>
-      <div className="cr-frame">
-        <div className="cr-stage">
-          <header className="cr-head">
-            <h2 data-long={[...keyword].length > 8 || undefined}>{keyword}</h2>
-            <p className="cr-title">{title}</p>
-          </header>
-          <div className="cr-card"><img src={card} alt="인화될 2027 신년운세 엽서" width={1200} height={1800} /></div>
-          <div className="cr-actions">
-            {/* 서아가 「엽서 받아 가세요」라고 말한다 — 단추 글을 같게, 대사가 끝날 즈음부터 번지는 고리(2026-12-26 어사이드 2차 V4 · 사용자 결정) */}
-            <button type="button" className="pg-btn pg-btn--line" onClick={onRetake}><Camera size={20} />얼굴 다시 찍기</button>
-            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onPrint}>엽서 받기<span aria-hidden="true">→</span></button>
+    <div className="cr" role="dialog" aria-label={`2027 AI 신년운세 — ${keyword}`}>
+      {/* 객석 불이 어두워짐 · 영사기 빛줄기(관객 뒤 영사실에서 스크린으로) */}
+      <i className="cr-dim" aria-hidden="true" />
+      <i className="cr-beam" aria-hidden="true" />
+      <div className="cr-screen">
+        <div className="cr-film">
+          <div className="cr-picture">
+            <div className="cr-card"><img src={card} alt="인화될 2027 신년운세 필름" width={1200} height={1800} /></div>
+            <header className="cr-head">
+              <small>2027 신년운세</small>
+              <h2 data-long={[...keyword].length > 6 || undefined}>{keyword}</h2>
+              <p className="cr-title">{title}</p>
+              <span className="cr-salon">cine SALON</span>
+            </header>
           </div>
+          {/* 옛 필름 리더 — 원 · 십자선 · 도는 부채꼴 · 3 2 1 */}
+          <div className="cr-leader" aria-hidden="true"><b>3</b><b>2</b><b>1</b></div>
+          <i className="cr-grain" aria-hidden="true" />
+          <i className="cr-scratch" aria-hidden="true" />
+          <i className="cr-hot" aria-hidden="true" />
         </div>
-        <i className="cr-curtain cr-curtain--l" aria-hidden="true" />
-        <i className="cr-curtain cr-curtain--r" aria-hidden="true" />
+      </div>
+      <div className="cr-bar">
+        <div className="cr-actions">
+          {/* 서아가 「엽서가 나왔어요」라고 말한다 — 대사가 끝날 즈음부터 「엽서 받기」 둘레에 번지는 고리(2026-12-26 어사이드 2차 V4) */}
+          <button type="button" className="pg-btn pg-btn--line" onClick={onRetake}><Camera size={20} />얼굴 다시 찍기</button>
+          <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onPrint}>엽서 받기<span aria-hidden="true">→</span></button>
+        </div>
       </div>
     </div>
   )

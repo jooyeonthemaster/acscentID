@@ -325,11 +325,11 @@ const LOTTE_CINE: VideoPlan = {
     // 고개 숙여 인사 → 레드카펫을 따라 다시 아치 문으로
     'screen>door': { src: 'move-screen-door', out: 3, in: 5, len: 8, walk: LOTTE_WALK },
   },
-  // 서아(ElevenLabs Jisoo iWLjl1zCuqXRkW6494ve) — 대사는 docs/lotte-cine-saju-palm.md 「영상판」
+  // 서아(ElevenLabs Jisoo iWLjl1zCuqXRkW6494ve · 2026-12-26 차분한 판 eleven_multilingual_v2 안정 0.8 · 0.9배속, 렌즈 · 거울 줄은 Fish Audio 로 같은 목소리 본뜸) — 대사는 docs/lotte-cine-saju-palm.md 「영상판」
   talks: ['door', 'ticket', 'lens', 'mirror', 'projector', 'screen'],
   // 대사 녹음 약 -11.7 LUFS(사주 하율 -11 과 비슷) → 0.45 로 약 -18
   voice: 0.45,
-  // 옛 영화관 라운지 재즈 — 피아노 · 업라이트 베이스 · 현악 · 약음 트럼펫(design-review/nh-booth-bgm lotte-cine)
+  // 옛 영화관 라운지 재즈 — 숨 섞인 부드러운 테너 색소폰 · 피아노 · 업라이트 베이스(2026-12-26 「관악기 소리가 깨진다」 → 트럼펫 곡에서 바꿈, design-review/nh-booth-bgm lotte-sax-a, 76초 반복)
   bgm: 'bgm.m4a',
   dissolve: 900,
 }
