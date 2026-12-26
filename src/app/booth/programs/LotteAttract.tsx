@@ -27,7 +27,7 @@ export function LotteSample() {
       </figure>
       <ul>
         <li>약 2분</li>
-        <li>4×6 엽서 1장 인화</li>
+        <li>2×6 필름 사진 2장</li>
       </ul>
     </div>
   )

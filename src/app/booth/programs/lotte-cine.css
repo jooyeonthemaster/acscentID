@@ -405,3 +405,21 @@
 /* 시작 카드도 다른 카드와 같은 위 끝(66px) — 제목줄 아래 6px 띄움(2026-12-26 「오른쪽 창 크기 일정」) */
 .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-start > .pg-panel { margin-top: 6px; height: calc(100% - 6px); max-height: calc(100% - 6px); }
 
+
+/* 얼굴 세 컷(연속 촬영, 2026-12-26 2×6 필름) — 확인 카드의 작은 그림 세 장 · 촬영 중 「2 / 3」 */
+.pg.pg[data-program='lotte-cine-saju-palm'] .cs-faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .cs-faces img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; box-shadow: 0 0 0 1.5px var(--cs-gold); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-cam-burst { position: absolute; top: 14%; left: 50%; translate: -50% 0; margin: 0; padding: 6px 16px; border-radius: 999px; background: rgba(36, 6, 9, .78); color: #fbf0dc; font: 600 20px/1.2 var(--cs-sans); letter-spacing: .08em; z-index: 3; }
+
+/* 스크린 — 2×6 필름(2026-12-26): 원판 왼쪽 반(사진 네 컷 줄)만 세워 비추고, 운세 3~4문장은 타이틀 카드에 바로 */
+.cr-picture { grid-template-columns: auto 1fr; gap: 6%; padding: 4% 6% 4% 5%; }
+.cr-picture { grid-template-rows: 100%; }
+.cr-card { position: relative; height: 100%; width: auto; aspect-ratio: 1 / 3; overflow: hidden; container-type: normal; }
+.cr-card img { position: absolute; top: 0; left: 0; width: 200%; max-width: none; height: 100%; object-fit: fill; }
+.cr-head { justify-items: start; text-align: left; gap: 6px; }
+.cr-head h2 { font-size: 36px; }
+.cr-head h2[data-long] { font-size: 28px; }
+.cr-title { padding-top: 0; border-top: 0; font-size: 14px; }
+.cr-lines { margin: 4px 0 0; padding: 10px 0 0; list-style: none; border-top: 1px solid rgba(201, 166, 110, .5); display: grid; gap: 5px; }
+.cr-lines li { font-family: 'nh-myeongjo', 'Noto Serif KR', serif; font-size: 14.5px; line-height: 1.45; color: #efe0c4; text-wrap: pretty; }
+.cr-salon { margin-top: 4px; font-size: 13px; }

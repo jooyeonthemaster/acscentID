@@ -40,7 +40,8 @@ export function CineSave({ ctx, made, link, printQr }: { ctx: FlowCtx; made: Cin
     return () => { alive = false }
   }, [printQr, savedLink, made])
   const printImage = !printQr ? made.print : qrPrint && qrPrint.of === savedLink?.url ? qrPrint.image : saved.error ? made.print : null
-  const printer = usePrint(printImage, () => markShot({ printed: true }))
+  // 2×6 필름 두 줄 — 프린터 2인치 자르기로 가운데를 자른다(ANSAN 과 같은 방식, 2026-12-26)
+  const printer = usePrint(printImage, () => markShot({ printed: true }), { cut: '2inch' })
   useEffect(() => { if (savedLink) { markShot({ downloaded: true }); setDirty(false) } }, [savedLink, markShot, setDirty])
   // 들어올 때 한 번만(인쇄본이 준비되면)
   const sentOnce = useRef(false)

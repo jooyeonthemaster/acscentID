@@ -276,6 +276,8 @@ export interface CapturePanel {
   doneNote?: ReactNode
   /** 찍은 뒤 단추 줄을 통째로(손을 못 찾았을 때 「이대로 할게요 · 다시 찍기」) */
   doneActions?: ReactNode
+  /** 연속 촬영 — 첫 컷 뒤 more 장을 짧게 세며 더 찍고(카메라가 켜진 채), 모두(첫 컷 포함)를 onShots 로 넘긴다. 첫 컷이 이 칸의 사진(2026-12-26 롯데 2×6 필름 — 얼굴 세 컷) */
+  burst?: { more: number; onShots: (shots: Shot[]) => void }
 }
 
 export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track, panel }: {
@@ -313,6 +315,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
   const { source: camSource, liveRef: camLive, videoRef: camVideo } = camera
   const handSource = useCallback(() => (camSource === 'dslr' ? camLive.current : camVideo.current), [camSource, camLive, camVideo])
   const [flash, setFlash] = useState(false)
+  /** 연속 촬영 중 몇 번째 컷인가(panel.burst) — 카메라 위 「2 / 3」 */
+  const [burstNo, setBurstNo] = useState<number | null>(null)
   // 새해 이야기(reading)는 체크 상자 없이 「촬영하기」를 누르면 동의한 것으로 본다(안내 문구만 둔다, 2026-11-17 사용자 지시 — ANSAN 과 같은 방식)
   /** 주거복지대전 프로그램 — 체크 상자 · 타이머 없이 바로 촬영. 동의 문구는 화면에 내지 않는다(2026-12-07 사용자: 「동의 문구는 싹다 삭제해도 돼」, 버튼도 「촬영하기」) */
   const consentRows = program.kind === 'policy' ? POLICY_CONSENT : program.consent
@@ -347,6 +351,20 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
         // IDOL! 영상판 — 그 한 명을 찾아 크기를 맞춘다. 화면에 보인 만큼만 쓴다(칸 밖에 선 일행이 AI 메이크업 사진에 같이 들어가지 않게, 2026-12-23)
         const seen = idolAuto ? handSource()?.getBoundingClientRect() : null
         const still = seen ? (await framePerson(await camera.still(CANON_EDGE), { aspect: seen.width / seen.height, head: 0.5 })).pic : await camera.still()
+        // 연속 촬영(롯데 얼굴 세 컷) — 카메라가 켜진 채 2초씩 세며 더 찍는다. 다 찍은 뒤에 이 칸을 채운다(채우면 카메라가 꺼진다)
+        const burst = panel?.burst
+        if (burst && burst.more > 0) {
+          const all = [still]
+          const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms))
+          for (let k = 0; k < burst.more; k++) {
+            setBurstNo(k + 2)
+            for (let c = 2; c >= 1; c--) { setCount(c); await wait(800) }
+            setCount(0); setFlash(true); window.setTimeout(() => setFlash(false), 260)
+            all.push(await camera.still())
+          }
+          setBurstNo(null)
+          burst.onShots(all)
+        }
         setShot(active, still)
         // 펀그라운드 — 얼굴 세기를 기다리지 않고 바로 확인 화면으로. 기다리면 모델이 늦을 때 단추가 숨은 채 멈추고 무입력 복귀도 안 된다(2026-12-17). 안내는 뒤에 붙인다
         if (fge) {
@@ -373,7 +391,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
         setCount(null)
       }
     }, n * 1000 + 50))
-  }, [count, camera, consentOk, done, delay, active, setShot, program.capture.people, program.capture.group, need, fge, idolAuto, handSource])
+  }, [count, camera, consentOk, done, delay, active, setShot, program.capture.people, program.capture.group, need, fge, idolAuto, handSource, panel?.burst])
 
   // 로봇판 자동 촬영(2026-12-09 사용자 지시: 얼굴이 제대로 들어오면 자동으로, 음성으로도 안내) — 얼굴 · 손 상태가 「좋아요」로 1초 이어지면
   // 로봇이 「좋아요, 바로 찍을게요」 하고 3초를 센다(촬영하기를 누른 것과 같다). 로봇이 안내 · 띠 이야기를 하는 동안은 기다렸다가 말이 끝난 뒤부터 1초를 잰다
@@ -465,6 +483,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
           {!comboFace && <FgAutoHint state={idolAuto && count === 0 ? 'wait' : fgAuto} />}
           {track === 'face' && camera.state === 'ready' && faceState && count === null && <p className="pg-face-state" data-state={faceState} role="status"><i aria-hidden="true" />{FACE_STATE_TEXT[faceState]}</p>}
           {need > 1 && <p className="pg-cam-turn">{active === 0 ? '첫 번째 사람' : '두 번째 사람'} · 촬영 중</p>}
+          {panel?.burst && count !== null && <p className="pg-cam-turn pg-cam-burst">{burstNo ?? 1} / {panel.burst.more + 1}</p>}
           {count !== null && count > 0 && <b className="pg-count" aria-live="assertive">{count}</b>}
         </div>
       )}
