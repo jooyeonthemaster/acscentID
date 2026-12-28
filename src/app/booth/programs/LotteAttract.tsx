@@ -18,6 +18,7 @@ export function LotteAttract({ onStart }: { onStart: () => void }) {
 
 /** 시작 카드 가운데 — 받을 인화 견본(단계 세 칸 대신, 2026-12-26 어사이드 2차 C1 · 목업 A). 시간 · 받는 것 알약은 12/27 뺐다(사용자 「쓸데없는 뱃지」).
  *  견본은 가상 손님(AI 인물) 사진으로 만든 것 — public/assets/booth-programs/lotte-cine/README.md
+ *  2026-12-28 아래 알약 글(「이런 사진 두 장을 드려요」) 없앰(사용자 요청)
  *  2026-12-27 4×6 한 장 대신 실제로 잘려 나오는 2×6 두 줄(얼굴 세 컷 + 손바닥 | 운세)을 따로 보인다(사용자 요청) */
 export function LotteSample() {
   return (
@@ -27,7 +28,6 @@ export function LotteSample() {
           <img src="/assets/booth-programs/lotte-cine/sample-strip-photo.jpg" alt="얼굴 세 컷과 손바닥 사진 견본" width={300} height={900} />
           <img src="/assets/booth-programs/lotte-cine/sample-strip-fortune.jpg" alt="신년운세 사진 견본" width={300} height={900} />
         </div>
-        <figcaption>이런 사진 두 장을 드려요</figcaption>
       </figure>
     </div>
   )

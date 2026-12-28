@@ -303,11 +303,10 @@
 .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-start > .pg-panel > .pg-headline { font-size: 40px; line-height: 1.15; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .cs-sample { flex: 1 1 0; min-height: 0; align-self: stretch; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .cs-sample figure { position: relative; flex: 1 1 0; min-height: 0; margin: 0; display: grid; place-items: center; container-type: size; width: 100%; }
-.pg.pg[data-program='lotte-cine-saju-palm'] .cs-strips { display: flex; align-items: center; justify-content: center; gap: 7cqw; width: 100%; height: 100%; padding-bottom: 17cqh; box-sizing: border-box; }
-.pg.pg[data-program='lotte-cine-saju-palm'] .cs-strips img { display: block; flex: none; max-width: none; height: min(80cqh, 96cqw); width: auto; aspect-ratio: 1 / 3; border-radius: 3px; box-shadow: 0 0 0 1px rgba(189, 155, 106, .7), 0 14px 30px rgba(80, 30, 20, .3); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .cs-strips { display: flex; align-items: center; justify-content: center; gap: 7cqw; width: 100%; height: 100%; box-sizing: border-box; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .cs-strips img { display: block; flex: none; max-width: none; height: min(88cqh, 96cqw); width: auto; aspect-ratio: 1 / 3; border-radius: 3px; box-shadow: 0 0 0 1px rgba(189, 155, 106, .7), 0 14px 30px rgba(80, 30, 20, .3); }
 .pg.pg[data-program='lotte-cine-saju-palm'] .cs-strips img:first-child { rotate: -4deg; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .cs-strips img:last-child { rotate: 3deg; translate: 0 2%; }
-.pg.pg[data-program='lotte-cine-saju-palm'] .cs-sample figcaption { position: absolute; left: 50%; bottom: 0; translate: -50% 0; white-space: nowrap; padding: 6px 14px; border-radius: 999px; background: var(--cs-card); box-shadow: inset 0 0 0 1px rgba(189, 155, 106, .8), 0 4px 10px rgba(80, 30, 20, .18); font-size: 15px; font-weight: 700; color: var(--cs-red); }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-start > .pg-panel > .pg-btn--hero,
 .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-start > .pg-panel > .pg-btn--hero { min-height: 88px; height: 88px; margin-top: 4px; }
 
