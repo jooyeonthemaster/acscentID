@@ -449,11 +449,11 @@
 .cr-salon { margin-top: 4px; font-size: 13px; }
 
 /* 얼굴 세 컷 안내(2026-12-27 「기습적으로 찍는다 · 안내가 먼저」) — 세기 전 카메라 위 가운데에 「세 컷을 이어서 찍어요」 · 컷 사이 「좋아요! 두 번째 컷」 · 점 셋(찍은 컷 · 지금 컷) */
-.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 0 12%; text-align: center; pointer-events: none;
-  background: rgba(24, 5, 8, .86); border-radius: 50%; color: #fbf0dc; animation: cs-burst-in .3s ease-out both; }
-.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note b { font-family: var(--cs-title); font-weight: 400; font-size: clamp(24px, 2.4vw, 40px); line-height: 1.2; text-wrap: balance; text-shadow: 0 2px 14px rgba(0, 0, 0, .5); }
-.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note span { font: 600 clamp(15px, 1.3vw, 22px)/1.35 var(--cs-sans); color: #ecd6b0; }
-.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note i { display: flex; gap: 10px; margin-top: 6px; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note { position: absolute; inset: auto 0 0; height: 38%; z-index: 4; display: grid; align-content: end; justify-items: center; gap: 4px; padding: 0 18% 7%; text-align: center; pointer-events: none;
+  background: linear-gradient(rgba(24, 5, 8, 0), rgba(24, 5, 8, .8) 45%); color: #fbf0dc; animation: cs-burst-in .3s ease-out both; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note b { font-family: var(--cs-title); font-weight: 400; font-size: clamp(20px, 1.9vw, 32px); line-height: 1.2; text-wrap: balance; text-shadow: 0 2px 14px rgba(0, 0, 0, .5); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note span { display: none; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note i { display: flex; gap: 10px; margin-top: 2px; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note em { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #d9b47a; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note em[data-done] { background: #d9b47a; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-note em[data-now] { background: #fbf0dc; border-color: #fbf0dc; box-shadow: 0 0 0 4px rgba(251, 240, 220, .25); animation: cs-burst-now 1s ease-in-out infinite; }
@@ -468,3 +468,37 @@
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-card b { font-family: var(--cs-title); font-weight: 400; font-size: 34px; line-height: 1.2; color: var(--cs-red); animation: cs-burst-in .3s ease-out both; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-card span { font: 600 19px/1.35 var(--cs-sans); color: var(--cs-brown); }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-burst-card em { font: 700 64px/1 Georgia, 'Times New Roman', serif; font-style: normal; color: var(--cs-red); animation: cs-burst-in .25s ease-out both; }
+
+/* 「이 사진으로」 저절로 넘어가기(2026-12-28 사용자 「5초 타이머」) — 단추 안 띠가 왼쪽부터 차오르고, 오른쪽 둥근 칸에 남은 초 */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-btn--auto { position: relative; overflow: hidden; isolation: isolate; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-auto-fill { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(255, 236, 205, .0), rgba(255, 236, 205, .22)); transform-origin: left center; transform: scaleX(0); animation: cs-auto-fill var(--auto, 5s) linear forwards; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-auto-left { display: inline-grid; place-items: center; min-width: 1.7em; height: 1.7em; margin-left: .25em; border-radius: 999px; background: rgba(255, 240, 220, .2); box-shadow: inset 0 0 0 1.5px rgba(255, 236, 205, .6); font-variant-numeric: tabular-nums; font-size: .82em; }
+@keyframes cs-auto-fill { to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .pg.pg[data-program='lotte-cine-saju-palm'] .pg-auto-fill { animation: none; } }
+
+/* 2026-12-28 「얼굴이 타이머에 가려서 안 보인다」 — 거울 안 셋둘하나는 아래 작은 둥근 칸으로(큰 숫자 · 안내는 오른쪽 카드에), 「2 / 3」은 맨 위 가장자리 */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-cam .pg-count {
+  inset: auto auto 5% 50%; translate: -50% 0; width: 21%; aspect-ratio: 1; border-radius: 50%;
+  font-size: clamp(40px, 4vw, 68px); line-height: 1; background: rgba(36, 6, 9, .74); box-shadow: inset 0 0 0 2px rgba(217, 180, 122, .85), 0 4px 16px rgba(0, 0, 0, .35);
+}
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-cam .pg-count::before { width: 100%; max-height: none; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-cam-burst { top: 4%; bottom: auto; height: auto; padding: 3px 12px; font-size: 16px; }
+
+/* 분장 거울 전구 — 얼굴을 찾기 전 빨강, 정면을 보면 초록(2026-12-28 사용자). 장면 영상의 흰 전구 위에 같은 크기의 빛을 얹는다 */
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-bulbs { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: visible; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-bulbs i {
+  position: absolute; width: 9%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  --b-core: #ffc2b8; --b-mid: #f2261c; --b-glow: rgba(240, 40, 30, .6);
+  background: radial-gradient(circle, var(--b-core) 0 22%, var(--b-mid) 48%, rgba(0, 0, 0, 0) 72%);
+  box-shadow: 0 0 22px 6px var(--b-glow);
+  transition: --b-core .35s ease, --b-mid .35s ease, --b-glow .35s ease;
+  animation: cs-bulb-in .4s ease-out both;
+}
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-bulbs[data-state='ok'] i { --b-core: #e8ffe9; --b-mid: #2fd866; --b-glow: rgba(47, 216, 102, .6); }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-bulbs[data-state='wait'] i { animation: cs-bulb-in .4s ease-out both, cs-bulb-wait 1.6s ease-in-out .4s infinite; }
+@property --b-core { syntax: '<color>'; inherits: false; initial-value: #ffffff; }
+@property --b-mid { syntax: '<color>'; inherits: false; initial-value: #ffffff; }
+@property --b-glow { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@keyframes cs-bulb-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cs-bulb-wait { 50% { opacity: .72; } }
+@media (prefers-reduced-motion: reduce) { .pg.pg[data-program='lotte-cine-saju-palm'] .pg-bulbs i { animation: none !important; } }

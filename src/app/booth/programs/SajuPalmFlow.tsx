@@ -26,6 +26,13 @@ import { readLotteSettings, type LotteSettings } from '@/lib/booth/lotte-cine/se
 import { LOTTE_CINE_ID } from '@/lib/booth/lotte-cine/brand'
 import { toRequestJpeg, type FlowCtx } from './flow'
 import { CaptureStep, type BurstCue } from './PhotoFlow'
+
+/** 분장 거울 전구 열여섯 중 서아 팔에 가리지 않는 열셋 — 장면 그림 s4-mirror-1080.jpg 에서 잰 가운데(카메라 반지름 1 기준, 2026-12-28).
+ *  225 · 247.5 · 270도(왼쪽 아래)는 서아 팔 · 어깨 뒤라 그리지 않는다 */
+const MIRROR_BULBS = [
+  [358.9, 1.198], [21, 1.187], [43.4, 1.171], [66.1, 1.153], [89.1, 1.139], [112.3, 1.138], [135.4, 1.147],
+  [158.5, 1.162], [181, 1.176], [203.4, 1.179], [292.9, 1.192], [314.9, 1.201], [336.9, 1.201],
+].map(([a, r]) => ({ a, r }))
 import { BirthStep } from './ReadingFlow'
 import { cutHand, type HandCutout } from './palm-cutout'
 import { scanPalm, type PalmScan } from './palm-scan'
@@ -235,6 +242,8 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
                 <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setPalm(0, null)}><RotateCcw size={20} />다시 찍기</button>
               </div>
             ) : undefined,
+            // 손금을 찾았으면 5초 뒤 저절로 얼굴로(2026-12-28 사용자) — 찾는 중 · 못 찾음일 때는 기다린다
+            autoNext: palmFound === true ? 5 : undefined,
           }}
         />
       )}
@@ -248,6 +257,8 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
             // 세 컷 작은 그림 — 필름에 이 순서로 들어간다
             doneNote: faces.length > 1 ? <div className="cs-faces" aria-label="찍은 세 컷">{faces.map((u, i) => <img key={i} src={u} alt={`${i + 1}번째 컷`} />)}</div> : undefined,
             burst: faceBurst,
+            autoNext: 5,
+            bulbs: video ? MIRROR_BULBS : undefined,
           }}
         />
       )}

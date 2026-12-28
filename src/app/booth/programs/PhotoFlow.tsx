@@ -4,7 +4,7 @@
 // 생성 실패 때는 찍은 사진·고른 옵션을 그대로 두고 다시 만들기 / 스타일 바꾸기를 준다.
 
 import { AlertTriangle, Camera, CameraOff, Check, Download, ImagePlus, Loader2, Printer, RefreshCw, RotateCcw, Smartphone, Sparkles, Timer, UserRound, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { defaultChoices, optionOf, type ProgramId, type ProgramOptionGroup } from '@/lib/booth/programs/catalog'
 import { PICK_MODE } from '@/lib/booth/modes'
@@ -264,6 +264,30 @@ function PrintPreview({ src }: { src: string }) {
 
 // ───────────────────────── 촬영 ─────────────────────────
 
+/** 「이 사진으로」 + 저절로 넘어가기 — seconds 가 지나면 onNext 한 번(누르면 바로). 단추 안 띠가 차오르고 남은 초를 보인다 */
+function AutoNextButton({ seconds, onNext }: { seconds: number; onNext: () => void }) {
+  const [left, setLeft] = useState(seconds)
+  const fired = useRef(false)
+  const next = useRef(onNext)
+  useEffect(() => { next.current = onNext }, [onNext])
+  useEffect(() => {
+    const t0 = Date.now()
+    const id = window.setInterval(() => {
+      const l = Math.max(0, seconds - Math.floor((Date.now() - t0) / 1000))
+      setLeft(l)
+      if (l === 0 && !fired.current) { fired.current = true; window.clearInterval(id); next.current() }
+    }, 200)
+    return () => window.clearInterval(id)
+  }, [seconds])
+  const go = () => { if (fired.current) return; fired.current = true; next.current() }
+  return (
+    <button type="button" className="pg-btn pg-btn--accent pg-btn--grow pg-btn--auto" onClick={go} style={{ '--auto': `${seconds}s` } as CSSProperties}>
+      <span className="pg-auto-fill" aria-hidden="true" />
+      이 사진으로<span className="pg-auto-left" aria-label={`${left}초 뒤 저절로 넘어가요`}>{left}</span>
+    </button>
+  )
+}
+
 /** 롯데시네마 사주 + 손금(reading.combo) 촬영 패널 — 2026-12-26 어사이드 검토 B1 · B3 · E2: 단추 줄 하나(왼쪽 뒤로 · 오른쪽 촬영), 확인 화면 제목 · 손 확인 한 줄 · 단추 바꾸기 */
 export interface CapturePanel {
   /** 단추 줄 왼쪽 보조 — 「← 생년월일」 · 「← 손 다시」(카드 밖에 떠 있던 뒤로 단추 대신) */
@@ -276,6 +300,10 @@ export interface CapturePanel {
   doneNote?: ReactNode
   /** 찍은 뒤 단추 줄을 통째로(손을 못 찾았을 때 「이대로 할게요 · 다시 찍기」) */
   doneActions?: ReactNode
+  /** 거울 전구(영상판 둥근 카메라 둘레) — 카메라 지름의 반을 1로 둔 자리(a 도 · r 배). 얼굴을 찾기 전 빨강, 정면이면 초록(2026-12-28 롯데 사용자) */
+  bulbs?: { a: number; r: number }[]
+  /** 찍은 뒤 「이 사진으로」를 안 눌러도 이 초가 지나면 저절로 넘어간다 — 단추에 남은 초 · 차오르는 띠(2026-12-28 롯데 사용자 「5초 타이머」) */
+  autoNext?: number
   /** 연속 촬영 — 첫 컷 뒤 more 장을 짧게 세며 더 찍고(카메라가 켜진 채), 모두(첫 컷 포함)를 onShots 로 넘긴다. 첫 컷이 이 칸의 사진(2026-12-26 롯데 2×6 필름 — 얼굴 세 컷) */
   burst?: {
     more: number
@@ -489,6 +517,11 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
           )}
         </figure>
       ))}
+      {panel?.bulbs && !done && camera.state === 'ready' && (
+        <div className="pg-bulbs" data-state={count !== null || fgAuto === 'ok' ? 'ok' : 'wait'} aria-hidden="true">
+          {panel.bulbs.map((b, k) => <i key={k} style={{ left: `${50 + Math.sin((b.a * Math.PI) / 180) * b.r * 50}%`, top: `${50 - Math.cos((b.a * Math.PI) / 180) * b.r * 50}%` }} />)}
+        </div>
+      )}
       {!done && (
         <div className="pg-cam pg-cam--live" data-live data-hand={track === 'hand' && camera.state === 'ready' ? handState ?? undefined : undefined} data-face={track === 'face' && camera.state === 'ready' ? faceState ?? undefined : undefined} style={{ gridColumn: active + 1, gridRow: 1 }}>
           <video ref={camera.videoRef} muted playsInline autoPlay className="pg-cam-video" hidden={camera.source === 'dslr'} />
@@ -618,7 +651,9 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
         {panel?.doneActions ?? (
           <div className="pg-actions">
             <button type="button" className="pg-btn pg-btn--line" onClick={() => shots.forEach((_, i) => retake(i))}><RotateCcw size={20} />{fge || ctx.robot || idolAuto || combo ? '다시 찍기' : '모두 다시 촬영'}</button>
-            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onNext}>이 사진으로<span aria-hidden="true">→</span></button>
+            {panel?.autoNext
+              ? <AutoNextButton key={panel.autoNext} seconds={panel.autoNext} onNext={onNext} />
+              : <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onNext}>이 사진으로<span aria-hidden="true">→</span></button>}
           </div>
         )}
       </>}
