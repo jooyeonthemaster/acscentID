@@ -10,7 +10,7 @@
 import { Camera } from 'lucide-react'
 
 export function CineReveal({ card, keyword, title, lines, onRetake, onPrint }: {
-  /** 인화 원판(1200×1800 — 왼쪽 반이 사진 네 컷 필름, 오른쪽 반이 눕힌 운세 필름). 스크린에는 사진 줄만 세워 비춘다 */
+  /** 인화 원판(1200×1800 — 왼쪽 반이 사진 네 컷 줄, 오른쪽 반이 눕힌 운세 줄). 스크린에는 사진 줄만 세워 비춘다 */
   card: string
   keyword: string
   title: string
@@ -27,7 +27,7 @@ export function CineReveal({ card, keyword, title, lines, onRetake, onPrint }: {
       <div className="cr-screen">
         <div className="cr-film">
           <div className="cr-picture">
-            <div className="cr-card"><img src={card} alt="인화될 2027 신년운세 필름(얼굴 세 컷 · 손바닥)" width={1200} height={1800} /></div>
+            <div className="cr-card"><img src={card} alt="인화될 2027 신년운세 사진 줄(얼굴 세 컷 · 손바닥)" width={1200} height={1800} /></div>
             <header className="cr-head">
               <small>2027 신년운세</small>
               <h2 data-long={[...keyword].length > 6 || undefined}>{keyword}</h2>

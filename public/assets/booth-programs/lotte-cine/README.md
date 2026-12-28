@@ -11,6 +11,6 @@
 | ribbon.png | cineSALON-ribbon-postcard 앞면 오른쪽 위 새틴 리본 — 바탕을 빼고 오림 |
 | satin.jpg | cineSALON-postcard 앞면 붉은 새틴(로고 없는 아래쪽) |
 | kv-stage.jpg | 오픈 이벤트 PSD 맨 위 키비주얼(무대 막 · 로고) |
-| sample-strip-photo.jpg · sample-strip-fortune.jpg | 시작 카드 인화 견본 두 장(각 300×900, 12/27 4×6 한 장 sample-postcard.jpg 대신) — 우리가 뽑은 4×6 인화 미리보기(design-review/lotte-cine-review/round-2/strip2x6/b2-print-preview.jpg)를 2인치로 잘린 두 줄로 나눈 것(얼굴 세 컷 + 손바닥 · 운세). 얼굴은 가상 손님(AI 인물, design-review/face-sbs-video/guest/guest-w30.jpg). 인화 모양이 바뀌면 다시 뽑는다 |
+| sample-strip-photo.jpg · sample-strip-fortune.jpg | 시작 카드 인화 견본 두 장(각 300×900, 12/27 4×6 한 장 sample-postcard.jpg 대신) — 우리가 뽑은 4×6 인화 미리보기(12/28 크림 아치판 — design-review/lotte-cine-review/goods-2/g2-print-preview.jpg)를 2인치로 잘린 두 줄로 나눈 것(얼굴 세 컷 + 손바닥 · 운세). 얼굴은 가상 손님(AI 인물, design-review/face-sbs-video/guest/guest-w30.jpg). 인화 모양이 바뀌면 다시 뽑는다 |
 
 브랜드 색: GOLD #BD9B6A(PANTONE 874C) · RED #992B2F(7622C) · D RED #81292B(1815C) — 로고 제안서 3쪽.
