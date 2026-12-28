@@ -82,6 +82,8 @@ export interface AlertSettings {
   closedDays: number[]
   /** 신호가 이만큼(분) 끊기면 꺼짐 알림 */
   offlineMin: number
+  /** 요일마다 다른 시간(0 = 일요일) — 있으면 그 요일은 open · close 대신 이것(2026-12-25 재능대: 토 14~17 · 일 14~19) */
+  byDay?: Partial<Record<number, { open: string; close: string }>>
 }
 /** 서버가 맡겨 둔 원격 명령 — 번호(id)는 서버 시각, 기기는 applied 보다 큰 번호만 한다 */
 export interface DeviceControl {
@@ -100,12 +102,18 @@ export function cleanAlerts(raw: unknown): AlertSettings {
   const v = (raw && typeof raw === 'object' ? raw : {}) as Partial<AlertSettings>
   const days = Array.isArray(v.closedDays) ? [...new Set(v.closedDays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : []
   const offline = Number(v.offlineMin)
+  const byDay: NonNullable<AlertSettings['byDay']> = {}
+  for (const [k, h] of Object.entries(v.byDay && typeof v.byDay === 'object' ? v.byDay : {})) {
+    const d = Number(k)
+    if (Number.isInteger(d) && d >= 0 && d <= 6 && h && HHMM.test(String(h.open)) && HHMM.test(String(h.close))) byDay[d] = { open: h.open, close: h.close }
+  }
   return {
     enabled: v.enabled !== false,
     open: typeof v.open === 'string' && HHMM.test(v.open) ? v.open : DEFAULT_ALERTS.open,
     close: typeof v.close === 'string' && HHMM.test(v.close) ? v.close : DEFAULT_ALERTS.close,
     closedDays: days as number[],
     offlineMin: Number.isFinite(offline) ? Math.min(180, Math.max(5, Math.round(offline))) : DEFAULT_ALERTS.offlineMin,
+    ...(Object.keys(byDay).length ? { byDay } : {}),
   }
 }
 
@@ -119,7 +127,8 @@ const toMinute = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.s
 export function withinHours(a: AlertSettings, ts: number): boolean {
   const { day, minute } = kstClock(ts)
   if (a.closedDays.includes(day)) return false
-  const open = toMinute(a.open), close = toMinute(a.close)
+  const h = a.byDay?.[day] ?? a
+  const open = toMinute(h.open), close = toMinute(h.close)
   return open <= close ? minute >= open && minute < close : minute >= open || minute < close
 }
 

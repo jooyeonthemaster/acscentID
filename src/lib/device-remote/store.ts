@@ -63,6 +63,22 @@ export async function writeJson(path: string, value: unknown) {
   if (error) throw new DeviceStoreError('기기 기록을 저장하지 못했어요.')
 }
 
+/** 폴더(prefix) 안에서 만든 지 maxAgeMs 넘은 파일을 지운다 — 한 번에 100개까지. 지운 수 */
+export async function removeOlder(prefix: string, maxAgeMs: number): Promise<number> {
+  const { data, error } = await bucket().list(prefix, { limit: 100, sortBy: { column: 'created_at', order: 'asc' } })
+  if (error || !data) return 0
+  const old = data.filter((f) => f.created_at && Date.now() - Date.parse(f.created_at) > maxAgeMs).map((f) => `${prefix}/${f.name}`)
+  if (!old.length) return 0
+  const { error: removeError } = await bucket().remove(old)
+  return removeError ? 0 : old.length
+}
+
+/** 지우기(없으면 그냥 지나간다) */
+export async function removeJson(path: string) {
+  const { error } = await bucket().remove([path])
+  if (error) throw new DeviceStoreError('기기 기록을 지우지 못했어요.')
+}
+
 const p = (device: string, name: string) => `${device}/${name}.json`
 
 export const readStatus = (device: string) => readJson<StoredStatus>(p(device, 'status'))

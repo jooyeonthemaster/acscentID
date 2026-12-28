@@ -3,11 +3,12 @@
 // 사무실 상황판 화면 — 사무실 모니터에 늘 켜 두는 한 장(1920×1080 기준, 노트북도 됨).
 //   15초마다 서버가 만든 지금 상태(snapshot)와 기록(log)을 읽는다. 영업 시간 안의 새 문제가 있으면 화면 가득 경고 + 관련 기록 + 경고음,
 //   「확인했어요」를 누를 때까지(이 브라우저에 기억). 노션 알림은 서버가 따로 보낸다 — 이 화면이 꺼져 있어도 간다.
+//   「메모 남기고 알림 해제」(2026-12-25)는 서버에 남는다 — 모든 상황판에서 경고가 멈추고, 노션도 더 안 보내고, 카드는 회색, 메모는 기록에.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ago, DEFAULT_ALERTS, type AlertSettings } from '@/lib/device-remote/shared'
 import {
-  DAY_NAMES, HEALTH_LABEL, problemAckKey, THUMB_STALE_MS,
-  type Health, type ThumbRef, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type MonitorTargetConfig, type TargetDef, type TargetView,
+  DAY_NAMES, DISMISS_MEMO_MAX, DISMISS_PRESETS, HEALTH_LABEL, problemAckKey, THUMB_STALE_MS,
+  type CostView, type Health, type ThumbRef, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type MonitorTargetConfig, type TargetDef, type TargetView,
 } from '@/lib/ops-monitor/shared'
 import './ops-monitor.css'
 
@@ -28,6 +29,9 @@ const STALE_MS = 4 * 60_000
 const ACK_KEY = 'ops-monitor-acked-v1'
 const SOUND_KEY = 'ops-monitor-sound-v1'
 const ALARM_EVERY_MS = 15_000
+/** AI 비용 — 1분마다 다시 · 표는 두 달 */
+const COST_POLL_MS = 60_000
+const COST_DAYS = 62
 
 const hm = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ts))
 const hms = (ts: number) => new Intl.DateTimeFormat('ko', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date(ts))
@@ -110,6 +114,11 @@ export function OpsMonitor() {
   const [toast, setToast] = useState('')
   const [zoom, setZoom] = useState<{ t: ThumbRef; name: string } | null>(null)
   const [results, setResults] = useState<TargetDef | null>(null)
+  /** 「메모 남기고 알림 해제」 창 — 문제 여럿을 한 메모로(경고 창에서 모두) */
+  const [dismiss, setDismiss] = useState<{ view: TargetView; p: MonitorProblem }[] | null>(null)
+  /** AI 비용 — 비용 비밀번호로 연 브라우저만(null = 잠김). 창: unlock 비밀번호 · table 날짜별 표 */
+  const [cost, setCost] = useState<CostView | null>(null)
+  const [costWin, setCostWin] = useState<'unlock' | 'table' | null>(null)
   const alarm = useAlarm()
   useWakeLock(phase === 'ready')
 
@@ -123,6 +132,19 @@ export function OpsMonitor() {
       setPhase('ready')
     } catch { setFails((n) => n + 1) }
   }, [])
+
+  const loadCost = useCallback(async () => {
+    const res = await fetch(`/api/ops-monitor/cost?days=${COST_DAYS}`, { cache: 'no-store' }).catch(() => null)
+    if (!res) return
+    if (res.status === 401) { setCost(null); return }
+    if (res.ok) setCost((await res.json()) as CostView)
+  }, [])
+  useEffect(() => {
+    if (phase !== 'ready') return
+    void loadCost()
+    const t = window.setInterval(() => void loadCost(), COST_POLL_MS)
+    return () => window.clearInterval(t)
+  }, [phase, loadCost])
 
   useEffect(() => {
     void load()
@@ -145,11 +167,13 @@ export function OpsMonitor() {
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(''), 4000); return () => window.clearTimeout(t) }, [toast])
 
   const defs = useMemo(() => new Map((data?.targets ?? []).map((t) => [t.id, t])), [data?.targets])
-  const views = useMemo(() => data?.snapshot?.targets ?? [], [data?.snapshot])
+  /** 상황판에 보이기를 끈 기기(2026-12-28 — 행사가 끝난 현장) — 카드 · 경고에서 뺀다 */
+  const hiddenIds = useMemo(() => new Set((data?.targets ?? []).filter((t) => data?.config.targets[t.id]?.shown === false).map((t) => t.id)), [data?.targets, data?.config])
+  const views = useMemo(() => (data?.snapshot?.targets ?? []).filter((v) => !hiddenIds.has(v.id)), [data?.snapshot, hiddenIds])
 
   // 경고 — 영업 시간 안(live) 문제 중 아직 「확인」 안 한 것
-  const alerts = useMemo(() => views.flatMap((v) => (v.live ? v.problems.map((p) => ({ view: v, p, key: problemAckKey(v.id, p) })) : [])).filter((a) => !acked[a.key]), [views, acked])
-  const openCount = views.reduce((n, v) => n + v.problems.length, 0)
+  const alerts = useMemo(() => views.flatMap((v) => (v.live ? v.problems.filter((p) => !p.dismissed).map((p) => ({ view: v, p, key: problemAckKey(v.id, p) })) : [])).filter((a) => !acked[a.key]), [views, acked])
+  const openCount = views.reduce((n, v) => n + v.problems.filter((p) => !p.dismissed).length, 0)
   const warnCount = views.filter((v) => v.health === 'warn').length
   const stale = data?.snapshot ? now - data.snapshot.at > STALE_MS : phase === 'ready'
 
@@ -171,11 +195,36 @@ export function OpsMonitor() {
     setAcked(next)
     try { localStorage.setItem(ACK_KEY, JSON.stringify(next)) } catch { /* 저장 못 함 */ }
   }
+  /** 서버에 해제 · 해제 취소를 남기고 바로 새 상태를 받는다 */
+  const sendDismiss = async (list: { view: TargetView; p: MonitorProblem }[], memo: string | null) => {
+    for (const { view, p } of list) {
+      const { status, json } = await api({ action: memo === null ? 'undismiss' : 'dismiss', target: view.id, key: p.key, since: p.since, memo })
+      if (status !== 200) throw new Error(String(json.error ?? status))
+    }
+    await load()
+    setToast(memo === null ? '알림 해제를 취소했어요. 다시 경고하고 노션으로 알려요.' : `알림 ${list.length}건을 해제했어요. 메모는 기록에 남았어요.`)
+  }
+  const undismiss = (view: TargetView, p: MonitorProblem) => {
+    if (!window.confirm(`「${p.title}」 알림 해제를 취소할까요? 다시 경고가 울리고 노션으로 알려요.`)) return
+    sendDismiss([{ view, p }], null).catch((error) => setToast(`취소하지 못했어요: ${error instanceof Error ? error.message : ''}`))
+  }
   const toggleSound = () => {
     const v = !sound
     setSound(v)
     alarm.unlock()
     try { localStorage.setItem(SOUND_KEY, v ? 'on' : 'off') } catch { /* 저장 못 함 */ }
+  }
+  /** 묶음(현장) 하나를 상황판에서 끄거나 다시 켠다 — 서버가 저장 · 기록 · 바로 한 번 확인 */
+  const setShown = async (group: string, shown: boolean) => {
+    if (!data) return
+    const ids = data.targets.filter((t) => t.group === group).map((t) => t.id)
+    if (!shown && !window.confirm(`「${group}」을 상황판에서 끌까요?\n\n카드가 사라지고 감시 · 경고 · 노션 알림이 멈춰요. 기록 · 결과물 · AI 비용은 그대로 남고, 아래 「꺼 둔 현장」에서 언제든 다시 켤 수 있어요.`)) return
+    try {
+      const { status, json } = await api({ action: 'show', targets: ids, shown })
+      if (status !== 200) throw new Error(String(json.error ?? status))
+      await load()
+      setToast(shown ? `「${group}」을 다시 켰어요. 지금부터 다시 감시해요.` : `「${group}」을 상황판에서 껐어요.`)
+    } catch (error) { setToast(`바꾸지 못했어요: ${error instanceof Error ? error.message : ''}`) }
   }
   const checkNow = async () => {
     setChecking(true)
@@ -192,7 +241,9 @@ export function OpsMonitor() {
   if (!data) return null
 
   const overall: Health = alerts.length || views.some((v) => v.health === 'bad') ? 'bad' : warnCount || stale ? 'warn' : 'ok'
-  const groups = [...new Set(data.targets.map((t) => t.group))]
+  const shownTargets = data.targets.filter((t) => !hiddenIds.has(t.id))
+  const groups = [...new Set(shownTargets.map((t) => t.group))]
+  const hiddenGroups = [...new Set(data.targets.filter((t) => hiddenIds.has(t.id)).map((t) => t.group))]
 
   return (
     <div className={`om${alerts.length ? ' om--alarm' : ''}`}>
@@ -212,6 +263,7 @@ export function OpsMonitor() {
         <div className="om-tools">
           <button type="button" className="om-btn" onClick={checkNow} disabled={checking}>{checking ? '확인 중…' : '지금 확인'}</button>
           <button type="button" className={`om-btn${sound ? '' : ' om-btn--off'}`} onClick={toggleSound} aria-pressed={sound}>{sound ? (alarm.ready ? '🔔 소리 켜짐' : '🔈 눌러서 소리 켜기') : '🔕 소리 꺼짐'}</button>
+          <button type="button" className="om-btn" onClick={() => setCostWin(cost ? 'table' : 'unlock')}>{cost ? 'AI 비용' : '🔒 AI 비용'}</button>
           <button type="button" className="om-btn" onClick={() => setSettings(true)}>설정</button>
         </div>
       </header>
@@ -228,16 +280,30 @@ export function OpsMonitor() {
         <section className="om-boards" aria-label="기기">
           {groups.map((g) => (
             // 기기 한 대짜리 묶음(별내 · 사이니지)은 한 줄에 같이 — 썸네일이 들어가도 1920×1080 한 화면에
-            <div key={g} className="om-group" style={{ '--span': Math.min(3, data.targets.filter((t) => t.group === g).length) } as CSSProperties}>
-              <h2>{g}</h2>
+            <div key={g} className="om-group" style={{ '--span': Math.min(3, shownTargets.filter((t) => t.group === g).length) } as CSSProperties}>
+              <h2>
+                {g}
+                {cost && <GroupCost cost={cost} targets={shownTargets.filter((t) => t.group === g).map((t) => t.id)} onOpen={() => setCostWin('table')} />}
+                <button type="button" className={`om-group-off${cost ? '' : ' om-group-off--alone'}`} onClick={() => void setShown(g, false)} title="행사가 끝난 현장을 상황판에서 숨겨요">끄기</button>
+              </h2>
               <div className="om-cards">
-                {data.targets.filter((t) => t.group === g).map((t) => {
+                {shownTargets.filter((t) => t.group === g).map((t) => {
                   const v = views.find((x) => x.id === t.id)
-                  return <Card key={t.id} def={t} view={v} now={now} acked={acked} onZoom={(th) => setZoom({ t: th, name: `${t.group} ${t.label}` })} onResults={t.type === 'signage' ? undefined : () => setResults(t)} />
+                  return <Card key={t.id} def={t} view={v} now={now} acked={acked} onZoom={(th) => setZoom({ t: th, name: `${t.group} ${t.label}` })} onResults={t.type === 'signage' ? undefined : () => setResults(t)}
+                    onDismiss={(view, p) => setDismiss([{ view, p }])} onUndismiss={undismiss} />
                 })}
               </div>
             </div>
           ))}
+          {!groups.length && <p className="om-soft om-boards-empty">상황판에 켠 현장이 없어요. 아래 「꺼 둔 현장」에서 켜 주세요.</p>}
+          {hiddenGroups.length > 0 && (
+            <div className="om-hidden" aria-label="꺼 둔 현장">
+              <span>꺼 둔 현장</span>
+              {hiddenGroups.map((g) => (
+                <button key={g} type="button" className="om-hidden-chip" onClick={() => void setShown(g, true)} title="다시 상황판에 보이고 감시해요">{g} <b>다시 켜기</b></button>
+              ))}
+            </div>
+          )}
         </section>
         <LogPanel
           data={data} defs={defs} filter={logFilter} setFilter={setLogFilter} now={now} who={logWho} setWho={setLogWho}
@@ -245,7 +311,8 @@ export function OpsMonitor() {
         />
       </main>
 
-      {alerts.length > 0 && <AlarmOverlay alerts={alerts} log={data.logDay === kstDay(now) ? data.log : []} defs={defs} now={now} onAck={ackAll} soundReady={alarm.ready && sound} />}
+      {alerts.length > 0 && !dismiss && <AlarmOverlay alerts={alerts} log={data.logDay === kstDay(now) ? data.log : []} defs={defs} now={now} onAck={ackAll} onDismiss={(list) => setDismiss(list)} soundReady={alarm.ready && sound} />}
+      {dismiss && <DismissDialog list={dismiss} defs={defs} onClose={() => setDismiss(null)} onSend={async (memo) => { await sendDismiss(dismiss, memo); setDismiss(null) }} />}
       {settings && <Settings data={data} onClose={() => setSettings(false)} onSaved={(msg) => { setToast(msg); void load() }} onLogout={async () => { await api({ action: 'logout' }); setSettings(false); setPhase('login') }} />}
       {zoom && (
         <div className="om-zoom" role="dialog" aria-label={`${zoom.name} 화면`} onClick={() => setZoom(null)}>
@@ -257,6 +324,8 @@ export function OpsMonitor() {
         </div>
       )}
       {results && <ResultsDialog def={results} onClose={() => setResults(null)} />}
+      {costWin === 'unlock' && <CostUnlock onClose={() => setCostWin(null)} onDone={async () => { await loadCost(); setCostWin('table') }} />}
+      {costWin === 'table' && cost && <CostDialog cost={cost} onClose={() => setCostWin(null)} onLock={async () => { await fetch('/api/ops-monitor/cost', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'lock' }) }).catch(() => null); setCost(null); setCostWin(null); setToast('AI 비용을 잠갔어요.') }} />}
       {toast && <p className="om-toast" role="status">{toast}</p>}
     </div>
   )
@@ -317,7 +386,10 @@ function Thumbs({ def, view, now, onZoom }: { def: TargetDef; view: TargetView |
   )
 }
 
-function Card({ def, view, now, acked, onZoom, onResults }: { def: TargetDef; view: TargetView | undefined; now: number; acked: Record<string, number>; onZoom: (t: ThumbRef) => void; onResults?: () => void }) {
+function Card({ def, view, now, acked, onZoom, onResults, onDismiss, onUndismiss }: {
+  def: TargetDef; view: TargetView | undefined; now: number; acked: Record<string, number>; onZoom: (t: ThumbRef) => void; onResults?: () => void
+  onDismiss: (view: TargetView, p: MonitorProblem) => void; onUndismiss: (view: TargetView, p: MonitorProblem) => void
+}) {
   const health: Health = view?.health ?? 'unknown'
   // 카드를 누르면 이 기기 결과물(미리보기 · 내려받기) — 안의 썸네일 · 링크 · 단추는 제 할 일만(2026-12-23)
   const open = onResults ? (e: React.MouseEvent) => { if (!(e.target as HTMLElement).closest('button, a, summary, input, select')) onResults() } : undefined
@@ -335,11 +407,19 @@ function Card({ def, view, now, acked, onZoom, onResults }: { def: TargetDef; vi
       <p className="om-summary">{view?.summary ?? '아직 확인 전이에요'}</p>
       {view && view.problems.length > 0 && (
         <ul className="om-problems">
-          {view.problems.map((p) => (
+          {view.problems.map((p) => p.dismissed ? (
+            <li key={p.key} className="om-problem--muted">
+              <strong>{p.title}</strong>
+              <span>{hm(p.since)}부터 · {hm(p.dismissed.at)}에 알림 해제</span>
+              {p.dismissed.memo && <em className="om-memo">메모 · {p.dismissed.memo}</em>}
+              <button type="button" className="om-btn om-btn--sm om-problem-act" onClick={() => onUndismiss(view, p)}>해제 취소</button>
+            </li>
+          ) : (
             <li key={p.key}>
               <strong>{p.title}</strong>
               <span>{hm(p.since)}부터 · {p.external ? '별내 원격 관리가 노션 알림 보냄' : p.alerted ? '노션 알림 보냄' : view.live ? '알림 대기 중' : '영업 시간 밖 · 영업 시간에 알림'}{acked[problemAckKey(view.id, p)] ? ' · 확인함' : ''}</span>
               {p.message && <em>{p.message}</em>}
+              <button type="button" className="om-btn om-btn--sm om-problem-act" onClick={() => onDismiss(view, p)}>메모 남기고 알림 해제</button>
             </li>
           ))}
         </ul>
@@ -446,7 +526,10 @@ function LogPanel({ data, defs, filter, setFilter, now, who, setWho, setDay, ful
   )
 }
 
-function AlarmOverlay({ alerts, log, defs, now, onAck, soundReady }: { alerts: { view: TargetView; p: MonitorProblem; key: string }[]; log: MonitorLogEntry[]; defs: Map<string, TargetDef>; now: number; onAck: () => void; soundReady: boolean }) {
+function AlarmOverlay({ alerts, log, defs, now, onAck, onDismiss, soundReady }: {
+  alerts: { view: TargetView; p: MonitorProblem; key: string }[]; log: MonitorLogEntry[]; defs: Map<string, TargetDef>; now: number
+  onAck: () => void; onDismiss: (list: { view: TargetView; p: MonitorProblem }[]) => void; soundReady: boolean
+}) {
   const ids = new Set(alerts.map((a) => a.view.id))
   const related = [...log].reverse().filter((e) => ids.has(e.target)).slice(0, 10)
   return (
@@ -467,7 +550,10 @@ function AlarmOverlay({ alerts, log, defs, now, onAck, soundReady }: { alerts: {
                 <div className="om-alarm-who">{d ? `${d.group} · ${d.label}` : view.id}<span>{hm(p.since)}부터 ({ago(p.since, now)})</span></div>
                 <strong>{p.title}</strong>
                 <p>{p.message}</p>
-                {d && <a href={d.link} target="_blank" rel="noreferrer">{d.linkLabel} 열기 ↗</a>}
+                <div className="om-alarm-acts">
+                  {d && <a href={d.link} target="_blank" rel="noreferrer">{d.linkLabel} 열기 ↗</a>}
+                  <button type="button" className="om-btn om-btn--sm" onClick={() => onDismiss([{ view, p }])}>이것만 메모 남기고 해제</button>
+                </div>
               </li>
             )
           })}
@@ -478,9 +564,48 @@ function AlarmOverlay({ alerts, log, defs, now, onAck, soundReady }: { alerts: {
             <ol>{related.map((e) => <LogLine key={e.id} e={e} defs={defs} />)}</ol>
           </div>
         )}
-        <button type="button" className="om-btn om-btn--primary om-alarm-ack" onClick={onAck} autoFocus>확인했어요 · 경고 끄기</button>
-        <p className="om-soft om-alarm-note">복구될 때까지 카드는 빨간색으로 남아요. 같은 장애가 다시 생기면 또 울려요.</p>
+        <div className="om-alarm-btns">
+          <button type="button" className="om-btn om-btn--primary om-alarm-ack" onClick={() => onDismiss(alerts.map(({ view, p }) => ({ view, p })))} autoFocus>메모 남기고 알림 해제</button>
+          <button type="button" className="om-btn om-alarm-ack-only" onClick={onAck}>확인만 · 이 화면 경고 끄기</button>
+        </div>
+        <p className="om-soft om-alarm-note">「알림 해제」는 모든 상황판에서 경고와 노션 알림을 멈추고 카드를 회색으로 바꿔요. 메모는 기록에 남아요. 「확인만」은 이 화면 경고만 끄고, 카드는 복구될 때까지 빨간색이에요. 둘 다 같은 장애가 새로 생기면 다시 울려요.</p>
       </div>
+    </div>
+  )
+}
+
+/** 메모 남기고 알림 해제 — 메모는 기록 · 카드에 남는다 */
+function DismissDialog({ list, defs, onClose, onSend }: { list: { view: TargetView; p: MonitorProblem }[]; defs: Map<string, TargetDef>; onClose: () => void; onSend: (memo: string) => Promise<void> }) {
+  const [memo, setMemo] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!memo.trim()) { setError('메모를 적어 주세요. 무엇 때문에 해제하는지 기록에 남아요.'); return }
+    setBusy(true); setError('')
+    try { await onSend(memo.trim()) } catch (err) { setError(`해제하지 못했어요: ${err instanceof Error ? err.message : ''}`); setBusy(false) }
+  }
+  return (
+    <div className="om-dismiss" role="dialog" aria-modal="true" aria-labelledby="om-dismiss-title" onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}>
+      <form className="om-dismiss-box" onSubmit={submit}>
+        <h2 id="om-dismiss-title">메모 남기고 알림 해제{list.length > 1 ? ` · ${list.length}건` : ''}</h2>
+        <ul className="om-dismiss-list">
+          {list.map(({ view, p }) => {
+            const d = defs.get(view.id)
+            return <li key={`${view.id}:${p.key}`}><b>{d ? `${d.group} · ${d.label}` : view.id}</b><span>{p.title} · {hm(p.since)}부터</span></li>
+          })}
+        </ul>
+        <div className="om-dismiss-presets" role="group" aria-label="자주 쓰는 메모">
+          {DISMISS_PRESETS.map((m) => <button key={m} type="button" className="om-btn om-btn--sm" aria-pressed={memo === m} onClick={() => { setMemo(m); setError('') }}>{m}</button>)}
+        </div>
+        <textarea value={memo} onChange={(e) => { setMemo(e.target.value); setError('') }} maxLength={DISMISS_MEMO_MAX} rows={3} autoFocus placeholder="예) 행사를 일찍 마쳐서 현장에서 PC를 껐어요" aria-label="메모" />
+        <p className="om-soft">경고와 노션 알림이 멈추고 카드는 회색 「알림 해제」로 바뀌어요. 기기가 복구되면 평소처럼 닫히고, 같은 문제가 새로 생기면 다시 울려요.</p>
+        {error && <p className="om-error" role="alert">{error}</p>}
+        <footer>
+          <button type="button" className="om-btn" onClick={onClose} disabled={busy}>닫기</button>
+          <button type="submit" className="om-btn om-btn--primary" disabled={busy}>{busy ? '해제하는 중…' : '알림 해제'}</button>
+        </footer>
+      </form>
     </div>
   )
 }
@@ -514,17 +639,18 @@ function Settings({ data, onClose, onSaved, onLogout }: { data: Data; onClose: (
           <h2 id="om-set-title">상황판 설정</h2>
           <button type="button" className="om-btn" onClick={onClose}>닫기</button>
         </header>
-        <p className="om-soft">노션 알림은 「알림 시간」 안에만 보내요. 알림 시간 밖에 생긴 장애는 알림 시간이 되면 보내요.</p>
+        <p className="om-soft">노션 알림은 「알림 시간」 안에만 보내요. 알림 시간 밖에 생긴 장애는 알림 시간이 되면 보내요. 「상황판에 보이기」를 끄면 카드가 사라지고 감시 · 노션 알림도 멈춰요(행사가 끝난 현장).</p>
         <div className="om-set-list">
           {data.targets.map((t) => {
             const c = targets[t.id]
             if (!c) return null
             const fg = t.type === 'funground'
             return (
-              <section key={t.id} className="om-set">
+              <section key={t.id} className={`om-set${c.shown ? '' : ' om-set--hidden'}`}>
                 <header>
-                  <h3>{t.group} · {t.label}</h3>
-                  <label className="om-switch"><input type="checkbox" checked={c.enabled} onChange={(e) => setTargets((x) => ({ ...x, [t.id]: { ...c, enabled: e.target.checked } }))} /> 상황판 감시</label>
+                  <h3>{t.group} · {t.label}{c.shown ? '' : <small> · 상황판에서 꺼 둠</small>}</h3>
+                  <label className="om-switch"><input type="checkbox" checked={c.shown} onChange={(e) => setTargets((x) => ({ ...x, [t.id]: { ...c, shown: e.target.checked } }))} /> 상황판에 보이기</label>
+                  <label className="om-switch"><input type="checkbox" checked={c.enabled} disabled={!c.shown} onChange={(e) => setTargets((x) => ({ ...x, [t.id]: { ...c, enabled: e.target.checked } }))} /> 상황판 감시</label>
                 </header>
                 {fg ? (
                   <p className="om-soft">별내 알림 시간 · 노션 알림은 <a href={t.link} target="_blank" rel="noreferrer">별내 원격 관리</a>의 알림 설정을 따라요. 여기서 끄면 이 화면 경고만 꺼져요.</p>
@@ -539,6 +665,7 @@ function Settings({ data, onClose, onSaved, onLogout }: { data: Data; onClose: (
                         <label key={d}><input type="checkbox" checked={c.alerts.closedDays.includes(i)} onChange={(e) => setAlerts(t.id, { closedDays: e.target.checked ? [...c.alerts.closedDays, i] : c.alerts.closedDays.filter((x) => x !== i) })} />{d}</label>
                       ))}
                     </span>
+                    <ByDayHours alerts={c.alerts} onChange={(byDay) => setAlerts(t.id, { byDay })} />
                   </div>
                 )}
                 {t.type === 'signage' && (
@@ -710,6 +837,148 @@ function ResultsDialog({ def, onClose }: { def: TargetDef; onClose: () => void }
           </figure>
         </div>
       )}
+    </div>
+  )
+}
+
+/** 요일마다 다른 알림 시간 — 요일을 누르면 그날만 따로(누르지 않은 요일은 위 알림 시간) */
+function ByDayHours({ alerts, onChange }: { alerts: AlertSettings; onChange: (byDay: AlertSettings['byDay']) => void }) {
+  const byDay = alerts.byDay ?? {}
+  const set = (i: number, h: { open: string; close: string } | null) => {
+    const next = { ...byDay }
+    if (h) next[i] = h
+    else delete next[i]
+    onChange(next)
+  }
+  return (
+    <div className="om-byday" role="group" aria-label="요일마다 다른 알림 시간">
+      <span>요일마다 다른 시간</span>
+      {DAY_NAMES.map((d, i) => {
+        const h = byDay[i]
+        if (alerts.closedDays.includes(i)) return null
+        return h ? (
+          <span key={d} className="om-byday-on">
+            <button type="button" className="om-btn om-btn--sm" aria-pressed onClick={() => set(i, null)} aria-label={`${d}요일 따로 정한 시간 빼기`}>{d}</button>
+            <input type="time" value={h.open} onChange={(e) => set(i, { ...h, open: e.target.value })} aria-label={`${d}요일 시작`} />~<input type="time" value={h.close} onChange={(e) => set(i, { ...h, close: e.target.value })} aria-label={`${d}요일 끝`} />
+          </span>
+        ) : <button key={d} type="button" className="om-btn om-btn--sm" aria-pressed={false} onClick={() => set(i, { open: alerts.open, close: alerts.close })}>{d}</button>
+      })}
+    </div>
+  )
+}
+
+// ───────────── AI 비용(2026-12-25) — 비용 비밀번호로 연 브라우저에서만. 키 전체 사용액(시험 · 제작 포함)
+
+const usd = (n: number) => `$${n < 10 ? n.toFixed(2) : n.toFixed(1)}`
+const krw = (n: number, rate: number) => `${Math.round(n * rate).toLocaleString('ko-KR')}원`
+
+/** 묶음 제목 옆 — 오늘 이 묶음 키가 쓴 돈 */
+function GroupCost({ cost, targets, onOpen }: { cost: CostView; targets: string[]; onOpen: () => void }) {
+  const src = cost.sources.filter((s) => s.targets.some((t) => targets.includes(t)))
+  if (!src.length) return null
+  const today = cost.days.find((d) => d.day === cost.today)
+  const sum = src.reduce((n, s) => n + (today?.by[s.id]?.usd ?? 0), 0)
+  return <button type="button" className="om-group-cost" onClick={onOpen} title="AI 비용 표 열기">오늘 AI {krw(sum, cost.rate)} <small>{usd(sum)}</small></button>
+}
+
+function CostUnlock({ onClose, onDone }: { onClose: () => void; onDone: () => Promise<void> }) {
+  const [pw, setPw] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setBusy(true); setError('')
+    const res = await fetch('/api/ops-monitor/cost', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'unlock', password: pw }) }).catch(() => null)
+    const json = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : { error: '서버에 연결하지 못했어요.' }
+    if (res?.ok) { await onDone(); return }
+    setBusy(false); setPw(''); setError(json.error ?? '열지 못했어요.')
+  }
+  return (
+    <div className="om-dismiss" role="dialog" aria-modal="true" aria-labelledby="om-cost-lock" onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}>
+      <form className="om-dismiss-box om-cost-lock" onSubmit={submit}>
+        <h2 id="om-cost-lock">AI 비용 열기</h2>
+        <p className="om-soft">상황판 비밀번호와 다른 비용 비밀번호예요. 이 브라우저에서 한 번 열면 30일 동안 유지돼요.</p>
+        <input type="password" inputMode="numeric" autoComplete="off" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} placeholder="비용 비밀번호" aria-label="비용 비밀번호" />
+        {error && <p className="om-error" role="alert">{error}</p>}
+        <footer>
+          <button type="button" className="om-btn" onClick={onClose} disabled={busy}>닫기</button>
+          <button type="submit" className="om-btn om-btn--primary" disabled={busy || pw.length < 4}>{busy ? '여는 중…' : '열기'}</button>
+        </footer>
+      </form>
+    </div>
+  )
+}
+
+function CostDialog({ cost, onClose, onLock }: { cost: CostView; onClose: () => void; onLock: () => void }) {
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [onClose])
+  const { sources, rate } = cost
+  const total = (by: Record<string, { usd: number }>) => sources.reduce((n, s) => n + (by[s.id]?.usd ?? 0), 0)
+  // 달마다 합계
+  const months = new Map<string, Record<string, number>>()
+  for (const d of cost.days) {
+    const m = months.get(d.day.slice(0, 7)) ?? {}
+    for (const s of sources) m[s.id] = (m[s.id] ?? 0) + (d.by[s.id]?.usd ?? 0)
+    months.set(d.day.slice(0, 7), m)
+  }
+  const sumOf = (by: Record<string, number>) => Object.values(by).reduce((a, b) => a + b, 0)
+  const rows = cost.days.filter((d) => total(d.by) > 0 || d.day === cost.today)
+  return (
+    <div className="om-res" role="dialog" aria-modal="true" aria-labelledby="om-cost-title">
+      <header className="om-res-head">
+        <div>
+          <h2 id="om-cost-title">AI 비용 · 현장마다 날짜별</h2>
+          <p className="om-soft">현장 전용 오픈라우터 키가 쓴 돈 전부예요(시험 · 제작 포함). 1달러 {rate.toLocaleString('ko-KR')}원(ERP 기본값)으로 셈해요. 12/24까지는 ERP 기록, 그 뒤는 상황판이 1분마다 잰 값이에요.</p>
+        </div>
+        <div className="om-res-actions">
+          <button type="button" className="om-btn" onClick={onLock}>🔒 잠그기</button>
+          <button type="button" className="om-btn om-btn--primary" onClick={onClose}>닫기</button>
+        </div>
+      </header>
+      <div className="om-res-body">
+        <div className="om-cost-keys">
+          {sources.map((s) => {
+            const k = cost.last[s.id]
+            const today = cost.days.find((d) => d.day === cost.today)?.by[s.id]
+            return (
+              <div key={s.id} className="om-cost-key">
+                <b>{s.label}</b>
+                <strong>오늘 {krw(today?.usd ?? 0, rate)} <small>{usd(today?.usd ?? 0)}</small></strong>
+                <span>{s.keyName}{k?.limit ? ` · 한도 ${usd(k.limit)} 중 남은 ${usd(k.remaining ?? 0)}` : ''}</span>
+              </div>
+            )
+          })}
+        </div>
+        <table className="om-cost-table">
+          <thead>
+            <tr><th>날짜</th>{sources.map((s) => <th key={s.id}>{s.label}</th>)}<th>합계</th></tr>
+          </thead>
+          <tbody>
+            {[...months.entries()].map(([m, by]) => (
+              <tr key={`m-${m}`} className="om-cost-month">
+                <td>{Number(m.slice(5))}월 합계{m === cost.today.slice(0, 7) ? '(지금까지)' : ''}</td>
+                {sources.map((s) => <td key={s.id}>{by[s.id] ? <>{krw(by[s.id], rate)}<small>{usd(by[s.id])}</small></> : '—'}</td>)}
+                <td>{krw(sumOf(by), rate)}<small>{usd(sumOf(by))}</small></td>
+              </tr>
+            ))}
+            {rows.map((d) => (
+              <tr key={d.day}>
+                <td>{d.day === cost.today ? '오늘' : `${Number(d.day.slice(5, 7))}/${Number(d.day.slice(8))}`} <small>{DAY_NAMES[new Date(`${d.day}T12:00:00+09:00`).getDay()]}</small></td>
+                {sources.map((s) => {
+                  const c = d.by[s.id]
+                  if (!c || !(c.usd > 0)) return <td key={s.id} className="om-cost-zero">—</td>
+                  return <td key={s.id}>{krw(c.usd, rate)}<small>{usd(c.usd)}{c.requests ? ` · ${c.requests.toLocaleString('ko-KR')}회` : ''}{c.from ? ` · ${hm(c.from)}부터` : ''}</small></td>
+                })}
+                <td>{krw(total(d.by), rate)}<small>{usd(total(d.by))}</small></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="om-soft om-cost-note">「n회」는 ERP 기록에만 있어요(AI 요청 수). 「hh:mm부터」는 그날 그 시각부터 잰 값이라 그 전 사용액은 빠져 있어요. 사이니지는 AI를 쓰지 않아요.</p>
+      </div>
     </div>
   )
 }

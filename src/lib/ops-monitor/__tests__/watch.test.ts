@@ -1,12 +1,14 @@
 // 사무실 상황판 판단 규칙 — 1분마다 같은 기억(memory)으로 이어 돌렸을 때 문제를 열고 · 알리고 · 닫는지
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { judgeBooth, judgeJimff, judgeSignage, thumbsOf, Tracker, type Outgoing } from '../watch'
-import { emptyMemory, type TargetMemory } from '../store'
+import { advanceCost } from '../cost'
+import { applyDismissals, judgeBooth, judgeJimff, judgeSignage, thumbsOf, Tracker, type Outgoing } from '../watch'
+import { cleanConfig, emptyMemory, type TargetMemory } from '../store'
 import { MONITOR_TARGETS, mediaThumbFile, screenThumbFile, THUMB_FILE, type BoothBeatFile, type BoothBeatStatus, type DeviceAct, type MonitorLogEntry } from '../shared'
 import type { OpsStatus } from '@/lib/booth/jimff/ops'
 import type { SignageHello, SignageProbe } from '../probe'
-import { DEFAULT_ALERTS } from '@/lib/device-remote/shared'
+import { cleanAlerts, DEFAULT_ALERTS, withinHours } from '@/lib/device-remote/shared'
+import { hoursLabel, type CostFile, type MonitorDismissal, type TargetView } from '../shared'
 
 const MIN = 60_000
 // 한국 시간 2026-12-23 14:00(영업 시간 안) · 21:00(밖)
@@ -316,4 +318,90 @@ test('부스 — 화면이 닫히며 보낸 신호는 「화면 닫힘」, 앱�
   const r2 = run('jeiu-pick', emptyMemory(), DAY + MIN, true, (t) => judgeBooth(t, cfg, two, noActs))
   assert.match(r2.summary, /TONE! 체험 중/)
   assert.equal(r2.health, 'warn')
+})
+
+// 상황판 「메모 남기고 알림 해제」(2026-12-25) — 크론이 판단(judge)한 뒤 붙인다
+function runD(mem: TargetMemory, now: number, file: BoothBeatFile, dismissals: MonitorDismissal[]) {
+  const logs: MonitorLogEntry[] = [], out: Outgoing[] = []
+  const t = new Tracker(def('jeiu-pick'), mem, now, true, logs, out)
+  t.dismissals = dismissals
+  const r = judgeBooth(t, cfg, file, { fresh: [], recent: [] })
+  const view: TargetView = { id: 'jeiu-pick', ...r, details: t.details, problems: Object.values(mem.open), live: true, hours: '' }
+  applyDismissals(t, view)
+  return { view, logs, out }
+}
+
+test('알림 해제 — 메모와 함께 해제하면 회색 · 노션 안 보냄 · 기록 한 줄, 취소하면 다시, 복구 뒤 새 문제는 다시 울림', () => {
+  const mem = emptyMemory()
+  const quiet = boothFile(DAY)
+  const open = runD(mem, DAY + 11 * MIN, quiet, [])
+  assert.equal(open.view.health, 'bad')
+  const p = open.view.problems[0]
+  assert.equal(p.key, 'offline')
+  const d: MonitorDismissal = { target: 'jeiu-pick', key: 'offline', since: p.since, at: DAY + 12 * MIN, memo: '행사를 일찍 마쳤어요' }
+  const muted = runD(mem, DAY + 13 * MIN, quiet, [d])
+  assert.equal(muted.view.health, 'muted')
+  assert.match(muted.view.summary, /알림 해제 · 부스 응답 없음 — 행사를 일찍 마쳤어요/)
+  assert.deepEqual(muted.view.problems[0].dismissed, { at: d.at, memo: d.memo })
+  assert.equal(muted.logs.filter((e) => e.kind === 'dismiss').length, 1)
+  // 다음 확인 — 기록은 다시 안 적고, 쿨다운이 지나도 노션으로 안 보낸다
+  const later = runD(mem, DAY + 60 * MIN, quiet, [d])
+  assert.equal(later.logs.filter((e) => e.kind === 'dismiss').length, 0)
+  assert.equal(later.out.length, 0)
+  assert.equal(later.view.health, 'muted')
+  // 해제 취소
+  const back = runD(mem, DAY + 61 * MIN, quiet, [])
+  assert.equal(back.view.health, 'bad')
+  assert.equal(back.view.problems[0].dismissed, undefined)
+  assert.equal(back.logs.filter((e) => e.kind === 'dismiss' && /취소/.test(e.title)).length, 1)
+  // 다시 해제 → 복구 → 새로 끊기면 새 문제라 다시 울린다
+  runD(mem, DAY + 62 * MIN, quiet, [d])
+  const ok = runD(mem, DAY + 63 * MIN, boothFile(DAY + 63 * MIN), [d])
+  assert.equal(ok.view.problems.length, 0)
+  assert.equal(ok.view.health, 'ok')
+  const again = runD(mem, DAY + 80 * MIN, boothFile(DAY + 63 * MIN), [d])
+  assert.equal(again.view.health, 'bad')
+  assert.equal(again.view.problems[0].dismissed, undefined)
+})
+
+test('요일마다 다른 알림 시간 — 재능대 토 14~17 · 일 14~19', () => {
+  const a = cleanAlerts({ ...DEFAULT_ALERTS, open: '14:00', close: '19:00', byDay: { 6: { open: '14:00', close: '17:00' }, 0: { open: '14:00', close: '19:00' }, 9: { open: 'x', close: 'y' } } })
+  assert.deepEqual(Object.keys(a.byDay ?? {}), ['0', '6'])
+  const kst = (d: string, hm: string) => Date.parse(`${d}T${hm}:00+09:00`)
+  assert.equal(withinHours(a, kst('2026-12-26', '16:30')), true)   // 토
+  assert.equal(withinHours(a, kst('2026-12-26', '17:30')), false)  // 토 17시 뒤
+  assert.equal(withinHours(a, kst('2026-12-27', '18:30')), true)   // 일
+  assert.equal(withinHours(a, kst('2026-12-26', '13:30')), false)
+  assert.match(hoursLabel(a), /토 14:00~17:00/)
+  assert.equal(cleanAlerts(DEFAULT_ALERTS).byDay, undefined)
+})
+
+test('AI 비용 — 처음은 한국 9시(UTC 0시)부터 어림, 다음 날은 전날 마지막 값부터, 키를 갈아도 센 것은 지킨다', () => {
+  const file: CostFile = { days: {}, last: {} }
+  const kst = (d: string, hm: string) => Date.parse(`${d}T${hm}:00+09:00`)
+  advanceCost(file, 'jeiu', { usage: 22.7, daily: 7.4, limit: 250, remaining: 227.3 }, kst('2026-12-25', '17:30'))
+  assert.equal(file.days['2026-12-25'].jeiu.usd, 7.4)
+  assert.equal(file.days['2026-12-25'].jeiu.from, kst('2026-12-25', '09:00'))
+  advanceCost(file, 'jeiu', { usage: 23.2, daily: 7.9, limit: 250, remaining: 226.8 }, kst('2026-12-25', '23:59'))
+  assert.equal(file.days['2026-12-25'].jeiu.usd, 7.9)
+  advanceCost(file, 'jeiu', { usage: 25.2, daily: 2, limit: 250, remaining: 224.8 }, kst('2026-12-26', '15:00'))
+  assert.equal(file.days['2026-12-26'].jeiu.usd, 2)
+  assert.equal(file.days['2026-12-26'].jeiu.from, kst('2026-12-26', '00:00'))
+  advanceCost(file, 'jeiu', { usage: 0.5, daily: 0.5, limit: 250, remaining: 249.5 }, kst('2026-12-26', '15:10'))
+  assert.equal(file.days['2026-12-26'].jeiu.usd, 2)
+  advanceCost(file, 'jeiu', { usage: 1.5, daily: 1.5, limit: 250, remaining: 248.5 }, kst('2026-12-26', '15:20'))
+  assert.equal(file.days['2026-12-26'].jeiu.usd, 3)
+  // 한국 새벽에 처음 재면 지금부터
+  const f2: CostFile = { days: {}, last: {} }
+  advanceCost(f2, 'x', { usage: 10, daily: 4, limit: null, remaining: null }, kst('2026-12-26', '03:00'))
+  assert.equal(f2.days['2026-12-26'].x.usd, 0)
+})
+
+test('상황판에 보이기 — 옛 설정(shown 없음)은 켜짐, 끈 것만 꺼짐 · 다른 설정은 그대로', () => {
+  const c = cleanConfig({ targets: { 'jeiu-pick': { enabled: true, shown: false, alerts: { ...cfg, open: '14:00' } }, 'jimff-stage': { enabled: false, alerts: cfg } } })
+  assert.equal(c.targets['jeiu-pick'].shown, false)
+  assert.equal(c.targets['jeiu-pick'].alerts.open, '14:00')
+  assert.equal(c.targets['jimff-stage'].shown, true)
+  assert.equal(c.targets['jimff-stage'].enabled, false)
+  assert.equal(c.targets['funground-byeollae'].shown, true)
 })

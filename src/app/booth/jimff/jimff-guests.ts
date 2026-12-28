@@ -10,7 +10,7 @@ import { faceReportOf, PALACES, type FaceReport, type PalaceReading } from '@/li
 import { localSajuStory, sajuNatureOf, sajuViewOf, sajuYearOf, type SajuView } from '@/lib/booth/programs/reading'
 import type { FgBirth } from '@/lib/funground/saju-reading'
 import { scanFace } from '../programs/face-scan'
-import { bgTurn, findFaces, pickGuests } from './jimff-face'
+import { bgTurn, findFaces, guestFaces } from './jimff-face'
 import { faceShow, type ShowResult } from '@/lib/booth/robot-show/reading'
 import { jimffTold, markJimffTold, palaceVariety, sajuExtraOf, type SajuExtra } from './jimff-variety'
 
@@ -66,7 +66,7 @@ export function readGuestSaju(births: (FgBirth | null)[] | undefined): GuestSaju
 
 /** 한 컷의 손님 얼굴 — 사람 수를 알면 그만큼(큰 것부터), 왼쪽부터 */
 async function guestsIn(shot: HTMLCanvasElement, people: number | null): Promise<P[][]> {
-  const found = pickGuests(await findFaces(shot, people ?? 0, true))
+  const found = guestFaces(shot, await findFaces(shot, people ?? 0, true))
   const kept = people ? [...found].sort((a, b) => faceW(b) - faceW(a)).slice(0, people) : found.slice(0, 4)
   return kept.sort((a, b) => a[1].x - b[1].x)
 }

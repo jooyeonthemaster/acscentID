@@ -41,3 +41,31 @@ export async function tryMonitorPassword(v: unknown): Promise<{ ok: true } | { o
   await new Promise((r) => setTimeout(r, 800))
   return { ok: false, status: 401, error: '비밀번호가 맞지 않아요.' }
 }
+
+// ───────────── AI 비용 칸(2026-12-25) — 상황판 비밀번호(현장 직원도 안다)와 따로, 사무실만 아는 OPS_MONITOR_COST_PASSWORD 로 한 번 더 연다
+export const COST_COOKIE = 'ops_monitor_cost'
+const costPassword = () => process.env.OPS_MONITOR_COST_PASSWORD || ''
+export const costConfigured = () => costPassword().length >= 4
+const costSign = (exp: number) => createHmac('sha256', createHash('sha256').update(`ops-cost:${costPassword()}:${process.env.SUPABASE_SERVICE_ROLE_KEY || ''}`).digest()).update(`ops-cost:v1:${exp}`).digest('base64url')
+
+export function hasCost(request: NextRequest): boolean {
+  if (!costConfigured() || !hasMonitor(request)) return false
+  const [expS, sig] = (request.cookies.get(COST_COOKIE)?.value ?? '').split('.')
+  const exp = Number(expS)
+  return Number.isFinite(exp) && exp * 1000 > Date.now() && Boolean(sig) && same(sig, costSign(exp))
+}
+export function setCostCookie(response: NextResponse, on: boolean) {
+  const exp = Math.floor(Date.now() / 1000) + TTL_S
+  response.cookies.set({ name: COST_COOKIE, value: on ? `${exp}.${costSign(exp)}` : '', httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: '/api/ops-monitor', maxAge: on ? TTL_S : 0 })
+}
+export async function tryCostPassword(v: unknown): Promise<{ ok: true } | { ok: false; status: 401 | 429 | 503; error: string }> {
+  if (!costConfigured()) return { ok: false, status: 503, error: '비용 비밀번호가 설정되지 않았어요.' }
+  const now = Date.now()
+  const fails = (await readLoginFails().catch(() => [])).filter((t) => now - t < ALL_WINDOW)
+  if (fails.length >= ALL_MAX) return { ok: false, status: 429, error: '여러 번 틀려 한 시간 동안 막혔어요.' }
+  const good = typeof v === 'string' && same(createHash('sha256').update(v).digest('hex'), createHash('sha256').update(costPassword()).digest('hex'))
+  if (good) return { ok: true }
+  await writeLoginFails([...fails, now].slice(-ALL_MAX * 2)).catch(() => {})
+  await new Promise((r) => setTimeout(r, 800))
+  return { ok: false, status: 401, error: '비용 비밀번호가 맞지 않아요.' }
+}

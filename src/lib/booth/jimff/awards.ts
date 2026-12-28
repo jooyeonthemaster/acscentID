@@ -70,12 +70,21 @@ export const BODY_REF_PATH = '/assets/booth-programs/jimff/body-ref.jpg'
 // 2026-12-23 사용자 「합성본의 배경이 다 제각각인데, 딱 옷만 합성해주면 안 돼?」 — 손님은 실제 포토존(JIMFFLEX 백월) 앞에서 찍으니
 //   배경은 사진 1 그대로 두고 옷만 바꾼다. 포토존 판(예전 사진 2)은 더 보내지 않는다(그것을 보고 백월을 새로 그려 컷마다 달라졌다).
 //   뒤로 지나가는 사람만은 계속 지운다 — 남으면 기기 검사(낯선 사람)에서 떨어져 원본이 나간다. 사진 2 = 얼굴 확대(있을 때)
-export function editPrompt(season: JimffSeason, faceRef: boolean): string {
+/**
+ * 지시문에 고른 인원을 적을까 — 2026-12-25 현장 342팀에서 「손님이 빠짐」(AI 가 사람을 지움)이 24컷으로 가장 흔한 실패였다.
+ * 품질 시험(design-review/jimff-two-review/speed-1225) 결과로 켜고 끈다
+ */
+export const PEOPLE_IN_PROMPT = false
+const peopleLine = (n: number) =>
+  `There are exactly ${n} guest${n > 1 ? 's' : ''} in image 1. The result must show all ${n} of them, each in the same place — never remove, merge, crop out or hide anyone, including small children and anyone at the edge of the frame or partly behind another guest.`
+
+export function editPrompt(season: JimffSeason, faceRef: boolean, people = 0): string {
   return [
     'Edit image 1, a photo of guests at a film-festival photo booth. This is a careful photo EDIT that changes ONLY THE CLOTHES — not a new picture.',
     'The guests are the people standing in front, closest to the camera. KEEP EXACTLY AS IN IMAGE 1: the camera framing, crop and zoom, and every guest — same number of guests, same position and size in the frame, same pose, proportions, head angle, face, expression, hair, hats and caps, glasses, hands and hand gestures. Do not move, resize, reshape or re-pose anyone, do not zoom out to show more of the body, and do not redraw or retouch any face. Objects in front of the guests or in their hands stay as they are.',
     'KEEP THE BACKGROUND EXACTLY AS IN IMAGE 1: the photo wall, its lettering and logos, lights, floor, carpet and everything else behind and around the guests stay pixel-for-pixel the same — same colours, brightness, position and scale. Do not redraw, restyle, relight, blur or extend the background, and do not add anything to it.',
     `CHANGE ONLY THE CLOTHES: dress each guest in ${SEASONS[season].outfit}, following each person's pose, with realistic folds and shadows. Gowns have elegant high or boat necklines with sleeves or covered shoulders. Children, if any, wear age-appropriate formal outfits. Replace coats, padding, scarves and bags. Keep every hat, cap, beanie and hair accessory EXACTLY as in image 1 — same shape, colour and position on the head; never take headwear off and never reveal hair or forehead hidden under it.`,
+    ...(people > 0 ? [peopleLine(people)] : []),
     'The only other change: anyone behind or beside the guests in image 1 — passers-by, people waiting in line, staff, people in the distance — is removed completely, and the spot is filled with the same background that continues around them. Do not turn them into other guests. The only people in the result are the guests.',
     'Light the new clothes with the light already in image 1 so they blend in naturally. Photorealistic, sharp. No extra text, watermark or logos.',
     ...(faceRef ? ["Image 2 is a reference only: a sharp close-up of the same guests' faces cut from image 1 (same left-to-right order). Do not paste image 2 into the picture or add it as an extra face — use it only so that every face in the result stays faithful to it: same face shape, eyes, eyebrows, nose, lips, skin tone, age and hairstyle."] : []),

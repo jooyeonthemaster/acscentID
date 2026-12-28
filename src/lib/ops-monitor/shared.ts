@@ -37,7 +37,7 @@ export const MONITOR_TARGETS: TargetDef[] = [
 ]
 export const targetDef = (id: string) => MONITOR_TARGETS.find((t) => t.id === id) ?? null
 
-/** 일반 포토부스 — 운영 모드 → 상황판 기기(이 모드로 도는 부스 화면만 신호를 보낸다). 행사가 끝나면 상황판 설정에서 감시를 끄거나 여기서 뺀다 */
+/** 일반 포토부스 — 운영 모드 → 상황판 기기(이 모드로 도는 부스 화면만 신호를 보낸다). 행사가 끝나면 상황판에서 그 현장을 「끄기」(설정 · 묶음 제목 옆) */
 export const BOOTH_TARGET_OF_MODE: Record<string, string> = { 'pick-beauty': 'jeiu-pick' }
 /** 개발 서버의 시험 부스 — 운영 기기 기록과 섞이지 않게 로컬 화면은 이 이름으로 보낸다 */
 export const BOOTH_TEST_TARGET = 'zz-booth-test'
@@ -75,9 +75,10 @@ export interface BoothBeatStatus {
 export const boothBeatPath = (target: string) => `ops-monitor/booth/${target}.json`
 export interface BoothBeatFile { units: Record<string, { status: BoothBeatStatus; receivedAt: number }> }
 
-/** ok 정상 · warn 살펴볼 것(알림 없음) · bad 문제 · off 영업 시간 밖이라 꺼져 있음 · unknown 아직 모름 · paused 감시 끔 · quit 관리자가 스스로 앱을 끔(문제 아님) */
-export type Health = 'ok' | 'warn' | 'bad' | 'off' | 'unknown' | 'paused' | 'quit'
-export const HEALTH_LABEL: Record<Health, string> = { ok: '정상', warn: '확인 필요', bad: '장애', off: '영업 시간 밖', unknown: '응답 대기 중', paused: '감시 꺼짐', quit: '앱 종료됨' }
+/** ok 정상 · warn 살펴볼 것(알림 없음) · bad 문제 · off 영업 시간 밖이라 꺼져 있음 · unknown 아직 모름 · paused 감시 끔 · quit 관리자가 스스로 앱을 끔(문제 아님)
+ *  muted 열린 문제를 상황판에서 메모와 함께 모두 「알림 해제」함(2026-12-25 사용자 — 행사를 일찍 마친 부스 등) */
+export type Health = 'ok' | 'warn' | 'bad' | 'off' | 'unknown' | 'paused' | 'quit' | 'muted'
+export const HEALTH_LABEL: Record<Health, string> = { ok: '정상', warn: '확인 필요', bad: '장애', off: '영업 시간 밖', unknown: '응답 대기 중', paused: '감시 꺼짐', quit: '앱 종료됨', muted: '알림 해제' }
 
 /** ERP(노션)가 받는 종류 — screen 은 화면 · 송출(ERP 2026-12-23 더함) */
 export type MonitorKind = 'offline' | 'camera' | 'printer' | 'print-fail' | 'api-fail' | 'screen' | 'test'
@@ -94,6 +95,8 @@ export interface MonitorProblem {
   alerted: boolean
   /** 별내처럼 다른 곳이 알리는 문제 */
   external?: boolean
+  /** 상황판에서 메모를 남기고 알림을 해제함 — 경고 창 · 경고음 · 노션을 멈추고 카드는 회색. 복구되면 평소처럼 닫히고, 새로 생기면 다시 울린다 */
+  dismissed?: { at: number; memo: string }
 }
 
 export interface MonitorDetail { label: string; value: string; tone?: 'ok' | 'warn' | 'bad' }
@@ -152,24 +155,33 @@ export interface MonitorLogEntry {
   error?: string
 }
 
-/** 상황판 설정 — 기기마다 감시 켬 · 알림 시간(별내는 별내 원격 관리 설정을 따른다) */
-export interface MonitorTargetConfig { enabled: boolean; alerts: AlertSettings }
+/** 상황판 설정 — 기기마다 감시 켬 · 알림 시간(별내는 별내 원격 관리 설정을 따른다)
+ *  shown = 상황판에 보이기(2026-12-28 사용자 「재능대 행사 마감 — 상황판에서 지우고 싶어, 온오프」). 끄면 카드가 사라지고 확인 · 경고 · 노션도 멈춘다.
+ *  기록 · 결과물 · AI 비용 표는 그대로 남고, 다시 켜면 다음 확인부터 돌아온다 */
+export interface MonitorTargetConfig { enabled: boolean; shown: boolean; alerts: AlertSettings }
 export interface MonitorConfig {
   targets: Record<string, MonitorTargetConfig>
   /** 사이니지 원격 코드(사이니지 앱 설정 탭의 8자리) */
   signage: Record<string, { code: string }>
 }
-export const DEFAULT_TARGET_CONFIG: MonitorTargetConfig = { enabled: true, alerts: { ...DEFAULT_ALERTS, offlineMin: 10 } }
+export const DEFAULT_TARGET_CONFIG: MonitorTargetConfig = { enabled: true, shown: true, alerts: { ...DEFAULT_ALERTS, offlineMin: 10 } }
 export const SIGNAGE_CODE = /^[A-Z2-9]{4}-[A-Z2-9]{4}$/
 
 export const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토']
 export function hoursLabel(a: AlertSettings): string {
   const off = a.closedDays.length ? ` · 쉬는 날 ${a.closedDays.map((d) => DAY_NAMES[d]).join('')}` : ''
-  return `${a.open}~${a.close}${off}`
+  const days = Object.entries(a.byDay ?? {}).filter(([d]) => !a.closedDays.includes(Number(d))).map(([d, h]) => ` · ${DAY_NAMES[Number(d)]} ${h!.open}~${h!.close}`).join('')
+  return `${a.open}~${a.close}${days}${off}`
 }
 
 /** 문제 하나의 상황판 확인 표 — 같은 문제가 다시 열리면(since 가 바뀌면) 다시 울린다 */
 export const problemAckKey = (target: string, p: Pick<MonitorProblem, 'key' | 'since'>) => `${target}:${p.key}:${p.since}`
+
+/** 상황판 「메모 남기고 알림 해제」 하나(2026-12-25) — 저장소 ops-monitor/dismiss.json, 크론이 다음 확인부터 그 문제에 붙인다 */
+export interface MonitorDismissal { target: string; key: string; since: number; at: number; memo: string }
+export const DISMISS_MEMO_MAX = 200
+/** 메모 빨리 쓰기 */
+export const DISMISS_PRESETS = ['행사를 일찍 마쳤어요', '현장에서 일부러 껐어요', '현장에 알렸어요 · 조치 중', '시험 중이에요']
 
 // ───────────── 기기가 한 일(action) — 기기가 적어 두면 서버가 받아 기록에 옮긴다
 
@@ -258,4 +270,52 @@ export function actLine(a: DeviceAct): { title: string; message: string } {
   const prog = a.program ? ` · ${a.program.toUpperCase()}` : ''
   const took = a.ms !== undefined ? ` · ${a.ms < 1000 ? `${a.ms}ms` : `${(a.ms / 1000).toFixed(1)}초`}` : ''
   return { title: `${a.ok ? '✓' : '✗'} ${what}${prog}`, message: `${a.detail}${took}` }
+}
+
+// ───────────── AI 비용(2026-12-25 사용자 「일자별로 각 기기가 쓴 API 비용 · 대시보드에도 바로」)
+// 기기마다 전용 오픈라우터 키가 있어 키 사용액 = 그 현장 비용(시험 · 제작으로 쓴 것도 들어간다). 사이니지는 AI 를 안 쓴다.
+// 상황판 비밀번호(현장 직원도 안다)와 따로 비용 비밀번호로 열어야 보인다 — 화면에 원가 표시 금지(12/24)의 상황판 예외(12/25 사용자 선택).
+
+export interface CostSource {
+  id: string
+  label: string
+  /** 운영 환경 변수 이름(키 값은 서버에서만) */
+  keyEnv: string
+  /** 오픈라우터 · ERP 에서 보이는 키 이름 */
+  keyName: string
+  /** 이 키를 쓰는 상황판 기기 — 같은 묶음(group)이다 */
+  targets: string[]
+}
+export const COST_SOURCES: CostSource[] = [
+  { id: 'funground', label: '펀그라운드 별내', keyEnv: 'OPENROUTER_FUNGROUND_API_KEY', keyName: 'STUDIO_FUNGROUND_DONGJU', targets: ['funground-byeollae'] },
+  { id: 'jimff', label: 'JIMFFLEX 포토부스', keyEnv: 'OPENROUTER_JIMFF_API_KEY', keyName: 'B2B_JIMFF_PROD_DONGJU', targets: ['jimff-stage', 'jimff-touch', 'jimff-desk'] },
+  { id: 'jeiu', label: '재능대 뷰티 포토부스', keyEnv: 'OPENROUTER_JEIU_API_KEY', keyName: 'B2B_JEIU_PROD_DONGJU', targets: ['jeiu-pick'] },
+]
+/** 크레딧 1달러 — ERP 「API 비용」 기본값(DEFAULT_KRW_PER_USD)과 같게 */
+export const KRW_PER_USD = 1430
+
+/** 한 현장의 하루(한국 날짜) — erp: ERP 가 오픈라우터 시간별 기록으로 센 것 · live: 상황판 크론이 1분마다 키 누적 사용액을 재서 뺀 것 */
+export interface CostDay {
+  usd: number
+  requests?: number
+  src: 'erp' | 'live'
+  /** live — 그날 첫 누적 사용액 · 재기 시작한 때(그날 0시보다 늦으면 그 전 사용액은 빠져 있다) */
+  start?: number
+  from?: number
+}
+export interface CostKeyNow { usage: number; at: number; limit: number | null; remaining: number | null }
+export interface CostFile {
+  /** 날짜 → 현장(CostSource.id) → 하루 */
+  days: Record<string, Record<string, CostDay>>
+  /** 현장마다 마지막으로 잰 키 상태 */
+  last: Record<string, CostKeyNow>
+}
+export const costPath = 'ops-monitor/cost.json'
+/** 상황판에 보내는 비용 — 비용 비밀번호로만 */
+export interface CostView {
+  sources: { id: string; label: string; keyName: string; targets: string[] }[]
+  days: { day: string; by: Record<string, CostDay> }[]
+  last: Record<string, CostKeyNow>
+  today: string
+  rate: number
 }

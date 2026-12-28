@@ -26,6 +26,8 @@ export const GOLD = '#efc163'
 export const DISPLAY = `'JIMFF Display', '${JIMFF_FONT}', Pretendard, sans-serif`
 export const LATIN = `'JIMFF Cinzel', '${JIMFF_FONT}', serif`
 const RF = '/assets/booth-programs/jimff/redfilm/'
+/** AI 시상식 띠 맨 위 한 줄(2026-12-27 사용자 「맨 아래 『제천국제음악영화제 JIMFFLEX AWARDS』로」) — 한글은 JIMFF Display 에 없어 Pretendard 800 으로 그려진다 */
+export const AWARD_TITLE = '제천국제음악영화제 JIMFFLEX AWARDS'
 /** 받아 둔 그림 — 종이 질감 · 금빛 불꽃 */
 const art: { grain?: HTMLImageElement; burst?: HTMLImageElement; paper?: HTMLImageElement } = {}
 /** 폰 결과지(영화 티켓) 종이 타일 — loadJimffFonts 뒤에 있다 */
@@ -79,7 +81,8 @@ export async function loadJimffFonts() {
   }
   await Promise.all([
     ...['400', '500', '600', '700'].map((w) => document.fonts.load(`${w} 40px '${JIMFF_FONT}'`).catch(() => undefined)),
-    document.fonts.load(`800 40px 'JIMFF Display'`, 'JIMFFLEX AWARDS').catch(() => undefined),
+    document.fonts.load(`800 40px 'JIMFF Display'`, 'JIMFFLEX AWARDS'),
+    document.fonts.load(`800 40px '${JIMFF_FONT}'`, AWARD_TITLE).catch(() => undefined),
     document.fonts.load(`600 40px 'JIMFF Cinzel'`, 'JECHEON 2026').catch(() => undefined),
     pic('grain', 'grain.png'), pic('burst', 'burst-b.webp'), pic('paper', 'ticket-paper.jpg'),
     loadTicketFonts(),
@@ -197,12 +200,14 @@ function fitLabel(ctx: Ctx, value: string, x: number, y: number, size: number, m
 }
 
 /** 크림 입체 글자(무대 화면 큰 글자와 같은 모양) — 가는 크림 줄 · 짙은 빨강 일곱 겹 · 크림 면. 돌려주는 값은 글자 폭 */
-export function emboss(ctx: Ctx, value: string, x: number, y: number, size: number, align: CanvasTextAlign = 'left', spacing = 0) {
+export function emboss(ctx: Ctx, value: string, x: number, y: number, size: number, align: CanvasTextAlign = 'left', spacing = 0, maxW = Infinity) {
   ctx.save()
-  ctx.font = `800 ${size}px ${DISPLAY}`
   ctx.textAlign = align
   ctx.textBaseline = 'middle'
   ;(ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${spacing}px`
+  // maxW 를 주면 넘칠 때 글자를 줄인다(겹 그림자도 글자 크기에 맞춰 같이 준다)
+  ctx.font = `800 ${size}px ${DISPLAY}`
+  while (size > 16 && ctx.measureText(value).width > maxW) { size -= 1; ctx.font = `800 ${size}px ${DISPLAY}` }
   const at = (k: number) => [x + 0.0078 * k * size, y + 0.0115 * k * size] as const
   ctx.fillStyle = 'rgba(248, 239, 221, 0.62)'; ctx.fillText(value, ...at(7))
   ctx.fillStyle = DEEP
@@ -280,7 +285,7 @@ function drawAwardBand(ctx: Ctx, award: NonNullable<JimffPrintInput['award']>, d
   const x = SIDE + 8
   const end = placeQr(ctx, qr)
   const maxW = end - x - 12
-  emboss(ctx, 'JIMFFLEX AWARDS', x, fromBottom(254), 40, 'left', 2)
+  emboss(ctx, AWARD_TITLE, x, fromBottom(254), 40, 'left', 2, maxW)
   fitLabel(ctx, `${date} · ${award.band}`, x, fromBottom(202), 22, maxW, GOLD, 500)
   ctx.save(); ctx.fillStyle = GOLD; ctx.translate(x + 9, fromBottom(154)); ctx.rotate(Math.PI / 4); ctx.fillRect(-7, -7, 14, 14); ctx.restore()
   fitLabel(ctx, award.title, x + 32, fromBottom(154), 36, maxW - 32, CREAM, 700)
@@ -321,7 +326,7 @@ function drawPairBand(ctx: Ctx, award: JimffPrintInput['award'], date: string, q
   const { x0, x1 } = placeQrPair(ctx, qrs)
   const cx = PW / 2, maxW = x1 - x0
   if (award) {
-    emboss(ctx, 'JIMFFLEX AWARDS', cx, fromBottom(262), 40, 'center', 2)
+    emboss(ctx, AWARD_TITLE, cx, fromBottom(262), 40, 'center', 2, maxW)
     fitCenter(ctx, `${date} · ${award.band}`, cx, fromBottom(210), 22, maxW, GOLD, 500)
     const titleW = fitCenter(ctx, award.title, cx + 16, fromBottom(160), 36, maxW - 40, CREAM, 700)
     ctx.save(); ctx.fillStyle = GOLD; ctx.translate(cx + 16 - titleW / 2 - 24, fromBottom(160)); ctx.rotate(Math.PI / 4); ctx.fillRect(-7, -7, 14, 14); ctx.restore()

@@ -51,9 +51,33 @@ const ATTEMPTS: Record<JimffAiModel, [ImageModelKey, number][]> = {
  * 여러 컷은 인화지 4분의 1 · 2분의 1 칸이라 832×1248 로 넉넉하다. 한 컷은 인화지 한 면이라 2K 그대로
  */
 function attemptsFor(model: JimffAiModel, cuts: number): [ImageModelKey, number][] {
-  if (model === 'mid' && cuts >= 2) return [['nano-banana-3-1k', 75_000], ['flux-3', 80_000]]
+  if (model === 'mid' && cuts >= 2) return MID_MULTI
+  if (model === 'mid') return MID_ONE
   return ATTEMPTS[model]
 }
+
+/**
+ * mid(기본) 예비 순서 — 2026-12-25 속도 · 오류 연구(design-review/jimff-two-review/speed-1225):
+ *   예비 FLUX.3 는 이 지시문을 늘 검열로 막아(12/18~ 모든 컷) 예비 구실을 못 했다 → Nano Banana 를 한 번 더, 그래도 안 되면 Seedream.
+ *   이틀 375건에서 Nano Banana 한 컷은 중앙 11초 · 99% 22초 · 최장 38초라 첫 시도 55초면 넉넉하다. 합(+402 기다림)이 라우트 180초 안
+ */
+const MID_MULTI: [ImageModelKey, number][] = [['nano-banana-3-1k', 55_000], ['nano-banana-3-1k', 35_000], ['seedream-5-flash', 25_000]]
+const MID_ONE: [ImageModelKey, number][] = [['nano-banana-3', 60_000], ['nano-banana-3-1k', 35_000], ['seedream-5-flash', 25_000]]
+
+/**
+ * 402(잔액 · 진행 중 예산) 기다림 — 네 컷이 같은 박자로 다시 보내 또 막히던 것(12/25 19:41: 3 · 6초 뒤 네 컷이 함께 다시 → 또 402 → 11초 만에 0장).
+ * 길게 · 컷마다 조금씩 어긋나게
+ */
+const budgetWaits = () => [4_000, 8_000, 12_000].map((ms) => ms + Math.round(Math.random() * 2_000))
+
+/**
+ * 늦는 컷 겹쳐 보내기 — 한 컷이 이만큼 지나도 안 오면 같은 요청을 하나 더 보내 먼저 온 것을 쓴다(늦은 쪽은 끊는다).
+ * 한 팀은 네 컷 중 가장 늦은 컷을 기다린다(중앙 13초 · 90% 18초, 한 컷 90% 14초) — 겹쳐 보내는 컷은 약 1할, 비용 약 +5~10%.
+ * 402 를 받은 지 2분 안이면 겹쳐 보내지 않는다(진행 중 예산을 더 쓰지 않게)
+ */
+const HEDGE_MS = 16_000
+const BUDGET_QUIET_MS = 120_000
+let lastBudgetAt = 0
 
 /**
  * 부스로 돌려보내는 그림은 JPEG — 모델이 준 PNG 네 장을 그대로 보내면 응답이 10MB 를 넘어
@@ -61,7 +85,8 @@ function attemptsFor(model: JimffAiModel, cuts: number): [ImageModelKey, number]
  * 긴 변 · 품질은 컷 수로 — 한 컷은 인화지 한 면(1800 · 90), 여러 컷은 인화지 4분의 1 칸이라 1200 · 85(네 컷 2.2MB → 0.9MB).
  * 2026-12-22 저녁 운영: 2.2MB 응답이 와이파이에서 두 번 끊겨 다시 요청(+30~40초). 부스는 받은 그림을 찍은 컷 크기로 키워 확인한다(JimffApp fitShot)
  */
-export const sendEdge = (cuts: number): { edge: number; quality: number } => (cuts >= 2 ? { edge: 1200, quality: 85 } : { edge: 1800, quality: 90 })
+/** 2026-12-25: 여러 컷은 AI 원래 크기(1K 832×1248) 그대로 q80 — 1200 으로 줄여 다시 만들던 것을 한 번만, 장당 약 150KB(부스가 찍은 컷 크기로 키운다) */
+export const sendEdge = (cuts: number): { edge: number; quality: number } => (cuts >= 2 ? { edge: 1248, quality: 80 } : { edge: 1800, quality: 90 })
 
 async function toJpeg(url: string, cuts: number): Promise<string> {
   if (!url.startsWith('data:')) return url
@@ -73,18 +98,36 @@ async function toJpeg(url: string, cuts: number): Promise<string> {
   return `data:image/jpeg;base64,${jpeg.toString('base64')}`
 }
 
-export async function dressOne(photo: string, refs: string[], season: JimffSeason, model: JimffAiModel, label: string, wide = false, face: string | null = null, cuts = 1): Promise<string | null> {
+export async function dressOne(photo: string, refs: string[], season: JimffSeason, model: JimffAiModel, label: string, wide = false, face: string | null = null, cuts = 1, people = 0): Promise<string | null> {
+  const attempts = attemptsFor(model, cuts)
+  const one = (tries: [ImageModelKey, number][], signal: AbortSignal, tag = '') => generateWithModels({
+    key: { value: key(), title: "AC'SCENT photobooth jimff" }, log: 'jimff-outfit',
+    attempts: tries,
+    // 옷만 바꾸기(editPrompt, 2026-12-23) — 사진 1 · 얼굴 확대. 배경은 사진 1 그대로라 포토존 판(refs)은 보내지 않는다.
+    //   비율은 찍은 컷과 같게(세로 2:3 · 가로 3:2) — 사람 자리가 그대로여야 기기에서 원본 얼굴을 제자리에 덮는다
+    prompt: editPrompt(season, Boolean(face), people), photos: face ? [photo, face] : [photo], label: `${label} 옷${face ? ' 얼굴참고' : ''}${tag}`, aspect: wide ? '3:2' : '2:3',
+    budgetWaits: budgetWaits(), signal, onBudget: () => { lastBudgetAt = Date.now() }, raw: true,
+  })
+  const first = new AbortController(), second = new AbortController()
   try {
-    const made = await generateWithModels({
-      key: { value: key(), title: "AC'SCENT photobooth jimff" }, log: 'jimff-outfit',
-      attempts: attemptsFor(model, cuts),
-      // 옷만 바꾸기(editPrompt, 2026-12-23) — 사진 1 · 얼굴 확대. 배경은 사진 1 그대로라 포토존 판(refs)은 보내지 않는다.
-      //   비율은 찍은 컷과 같게(세로 2:3 · 가로 3:2) — 사람 자리가 그대로여야 기기에서 원본 얼굴을 제자리에 덮는다
-      prompt: editPrompt(season, Boolean(face)), photos: face ? [photo, face] : [photo], label: face ? `${label} 옷 얼굴참고` : `${label} 옷`, aspect: wide ? '3:2' : '2:3',
+    const main = one(attempts, first.signal)
+    // 늦는 컷만 같은 요청을 하나 더(첫 모델 하나만) — 먼저 온 것을 쓰고 다른 쪽은 끊는다
+    const hedge = new Promise<Awaited<typeof main>>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (Date.now() - lastBudgetAt < BUDGET_QUIET_MS) { reject(new Error('겹쳐 보내기 쉼(402)')); return }
+        console.log('[jimff-outfit] 겹쳐 보냄', label, `${HEDGE_MS / 1000}s`)
+        one([attempts[0]], second.signal, ' 겹침').then(resolve, reject)
+      }, HEDGE_MS)
+      main.then(() => clearTimeout(timer), () => { /* 첫 요청이 실패해도 겹친 요청은 그대로 기다린다 */ })
+      // 첫 요청이 HEDGE_MS 전에 끝나면 겹쳐 보내지 않는다(위에서 timer 를 끈다) — 그때 이 약속은 끝나지 않지만 Promise.any 가 main 으로 끝난다
     })
+    const made = await Promise.any([main, hedge])
+    first.abort(); second.abort()
     return await toJpeg(made.image, cuts)
   } catch (error) {
-    console.error('[jimff-outfit] 실패', label, error instanceof Error ? error.message : error)
+    first.abort(); second.abort()
+    const why = error instanceof AggregateError ? error.errors.map((e) => (e instanceof Error ? e.message : String(e))).join(' / ') : error instanceof Error ? error.message : String(error)
+    console.error('[jimff-outfit] 실패', label, why)
     return null
   }
 }
@@ -100,12 +143,19 @@ export async function writeAward(photo: string, season: JimffSeason): Promise<{ 
   return { award: fallbackAward(), ai: false }
 }
 
-export async function makeJimffAwards(photos: string[], season: JimffSeason, model: JimffAiModel, origin: string, wide = false, faces: (string | null)[] = []) {
+/**
+ * onCut: 컷마다 끝나는 대로(부스가 먼저 온 컷부터 얼굴 확인 — 2026-12-25 속도 연구 C-1). 실패한 컷은 null 로 알린다.
+ * people: 부스에서 고른 인원(지시문에 사람 수를 적는다, 0 이면 안 적음)
+ */
+export async function makeJimffAwards(photos: string[], season: JimffSeason, model: JimffAiModel, origin: string, wide = false, faces: (string | null)[] = [], onCut?: (k: number, image: string | null) => void, people = 0) {
   if (!jimffConfigured()) throw new IdolError('이 부스의 AI 키가 아직 설정되지 않았어요. 평상복 사진으로 인화해요.', 503)
   const started = Date.now()
   const refs: string[] = [] // 옷만 바꾸기(2026-12-23) — 포토존 판을 받지 않는다
   const [images, award] = await Promise.all([
-    Promise.all(photos.map((p, i) => dressOne(p, refs, season, model, `${season} ${i + 1}/${photos.length}${wide ? ' 가로' : ''}`, wide, faces[i] ?? null, photos.length))),
+    Promise.all(photos.map((p, i) => dressOne(p, refs, season, model, `${season} ${i + 1}/${photos.length}${wide ? ' 가로' : ''}`, wide, faces[i] ?? null, photos.length, people).then((image) => {
+      try { onCut?.(i, image) } catch { /* 부스가 끊겨도 나머지 컷 · 저장은 이어서 */ }
+      return image
+    }))),
     writeAward(photos[0], season),
   ])
   console.log('[jimff] 완료', season, `${images.filter(Boolean).length}/${photos.length}장`, `수상 ${award.ai ? 'AI' : '기본'}`, `${Math.round((Date.now() - started) / 1000)}s`, `응답 ${Math.round(images.reduce((n, i) => n + (i?.length ?? 0), 0) / 1024)}KB`)

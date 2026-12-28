@@ -81,12 +81,15 @@ interface ImageKey { value: string; title: string }
 const isDataImage = (value: string) => /^data:image\/(jpeg|png|webp);base64,/.test(value)
 
 /** OpenRouter images API — Seedream 등. 받은 그림이 주소면 내려받아 data URL 로 */
-async function requestImagesApi(model: string, prompt: string, refs: string[], aspect: string, timeout: number, key: ImageKey, extra: Record<string, unknown> = {}): Promise<ImageReply> {
+/** 제한 시간 + 부르는 쪽 취소(겹쳐 보낸 요청 중 늦은 쪽 끊기 — jimff) */
+const limitSignal = (timeout: number, signal?: AbortSignal): AbortSignal => (signal ? AbortSignal.any([AbortSignal.timeout(timeout), signal]) : AbortSignal.timeout(timeout))
+
+async function requestImagesApi(model: string, prompt: string, refs: string[], aspect: string, timeout: number, key: ImageKey, extra: Record<string, unknown> = {}, signal?: AbortSignal): Promise<ImageReply> {
   const res = await fetch('https://openrouter.ai/api/v1/images', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key.value}`, 'Content-Type': 'application/json', 'X-Title': key.title },
     body: JSON.stringify({ model, prompt, aspect_ratio: aspect, ...extra, input_references: refs.map((url) => ({ type: 'image_url', image_url: { url } })) }),
-    signal: AbortSignal.timeout(timeout),
+    signal: limitSignal(timeout, signal),
   })
   const raw = await res.text()
   let data: { data?: { b64_json?: string; url?: string }[]; usage?: { cost?: number }; error?: { message?: string } }
@@ -105,7 +108,7 @@ async function requestImagesApi(model: string, prompt: string, refs: string[], a
 }
 
 /** OpenRouter chat completions(이미지 출력) — Gemini 이미지 모델. 부스 공통 요청(idol-generate.ts requestImage)과 같은 모양 */
-async function requestChatImage(model: string, prompt: string, refs: string[], aspect: string, timeout: number, key: ImageKey): Promise<ImageReply> {
+async function requestChatImage(model: string, prompt: string, refs: string[], aspect: string, timeout: number, key: ImageKey, signal?: AbortSignal): Promise<ImageReply> {
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key.value}`, 'Content-Type': 'application/json', 'X-Title': key.title },
@@ -117,7 +120,7 @@ async function requestChatImage(model: string, prompt: string, refs: string[], a
       usage: { include: true },
       messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, ...refs.map((url) => ({ type: 'image_url', image_url: { url } }))] }],
     }),
-    signal: AbortSignal.timeout(timeout),
+    signal: limitSignal(timeout, signal),
   })
   const raw = await res.text()
   let data: { choices?: { finish_reason?: string; message?: { images?: { image_url?: { url?: string } }[] } }[]; usage?: { cost?: number }; error?: { message?: string } }
@@ -162,7 +165,7 @@ export type ImageAspect = '2:3' | '3:2' | '3:4' | '4:3' | '9:16' | '16:9' | '1:1
  * 모델 순서대로 한 장 — 실패 · 시간 초과면 다음 모델. 받은 그림은 JPEG(긴 변 1800 이하)로.
  * 손님 사진은 기록하지 않고 모델 · 요약(label) · 걸린 시간 · usage.cost 만 남긴다
  */
-export async function generateWithModels({ key, log, attempts, prompt, photos, label, aspect = '2:3', extra }: {
+export async function generateWithModels({ key, log, attempts, prompt, photos, label, aspect = '2:3', extra, budgetWaits: waits, signal, onBudget, raw = false }: {
   key: ImageKey
   /** 로그 머리말 */
   log: string
@@ -173,6 +176,14 @@ export async function generateWithModels({ key, log, attempts, prompt, photos, l
   aspect?: ImageAspect
   /** images API 에 더 보낼 값(예: GPT Image quality 'high') — chat API 모델에는 보내지 않는다 */
   extra?: Record<string, unknown>
+  /** 402(잔액 · 진행 중 예산)일 때 같은 모델로 다시 보내기 전 기다림(차례대로). 없으면 [3초, 6초] */
+  budgetWaits?: number[]
+  /** 부르는 쪽 취소 — 취소되면 다음 모델로 넘어가지 않고 바로 실패 */
+  signal?: AbortSignal
+  /** 402 를 받을 때마다(부르는 쪽이 겹쳐 보내기를 쉰다 — jimff) */
+  onBudget?: () => void
+  /** true 면 받은 그림을 다시 JPEG 로 만들지 않고 그대로(부르는 쪽이 크기 · 품질을 정한다) */
+  raw?: boolean
 }): Promise<GeneratedImage> {
   if (!photos.length || photos.some((p) => !isDataImage(p) || p.length > 3_000_000)) throw new IdolError('사진 형식이 올바르지 않아요.', 400)
   const started = Date.now()
@@ -181,25 +192,29 @@ export async function generateWithModels({ key, log, attempts, prompt, photos, l
   // 잔액 · 진행 중 예산 부족(402)이면 같은 모델로 기다렸다가 다시(한 번 부를 때 모두 합쳐 두 번 · 3초 → 6초, 2026-12-23).
   // 바로 다음 모델로 가면 같은 이유로 곧장 또 거절됐다. 다시 보낼 때의 제한 시간은 그 모델 몫에서 이미 쓴 시간 · 기다린 시간을 뺀 만큼 —
   // 그래서 모두 합친 최악 시간이 attempts 합계를 넘지 않는다(경로 maxDuration 60초에 55초를 쓰는 곳이 있다). 남은 몫이 10초 아래면 다시 보내지 않는다
-  const budgetWaits = [3_000, 6_000]
+  const budgetWaits = [...(waits ?? [3_000, 6_000])]
   const queue = [...attempts]
   while (queue.length) {
+    if (signal?.aborted) break
     const [modelKey, timeout] = queue.shift()!
     const model: ImageModel = IMAGE_MODELS[modelKey]
     const t0 = Date.now()
     let reply: ImageReply
     try {
       reply = model.api === 'images'
-        ? await requestImagesApi(model.id, prompt, photos, aspect, timeout, key, { ...model.params, ...extra })
-        : await requestChatImage(model.id, prompt, photos, aspect, timeout, key)
+        ? await requestImagesApi(model.id, prompt, photos, aspect, timeout, key, { ...model.params, ...extra }, signal)
+        : await requestChatImage(model.id, prompt, photos, aspect, timeout, key, signal)
     } catch (error) {
       reply = { url: null, cost: null, error: error instanceof Error ? error.message : String(error) }
     }
     if (reply.cost !== null) { spent += reply.cost; anyCost = true }
     const took = `${Math.round((Date.now() - t0) / 1000)}s`
     if (!reply.url) {
+      if (signal?.aborted) { console.log(`[${log}] 그만둠`, model.id, label, took); break }
       console.error(`[${log}] 실패`, model.id, label, took, `cost=${reply.cost ?? '-'}`, reply.error?.slice(0, 200))
-      const wait = reply.error && isOpenRouterBudgetError(reply.error) ? budgetWaits[0] : undefined
+      const budget = Boolean(reply.error && isOpenRouterBudgetError(reply.error))
+      if (budget) onBudget?.()
+      const wait = budget ? budgetWaits[0] : undefined
       const left = wait ? timeout - (Date.now() - t0) - wait : 0
       if (wait && left >= 10_000) {
         budgetWaits.shift()
@@ -208,6 +223,12 @@ export async function generateWithModels({ key, log, attempts, prompt, photos, l
         queue.unshift([modelKey, left])
       }
       continue
+    }
+    const seconds0 = Math.round((Date.now() - started) / 100) / 10
+    const cost0 = anyCost ? Math.round(spent * 100000) / 100000 : null
+    if (raw) {
+      console.log(`[${log}] 생성`, model.id, label, took, `cost=${cost0 ?? '-'}`)
+      return { image: reply.url, model: model.id, cost: cost0, seconds: seconds0 }
     }
     // 응답 크기(4.5MB 제한)와 부스 전송을 줄이려 JPEG 로 — 긴 변 1800 이하(부스 공통과 같다)
     const jpeg = await sharp(Buffer.from(reply.url.slice(reply.url.indexOf(',') + 1), 'base64'))
@@ -219,7 +240,7 @@ export async function generateWithModels({ key, log, attempts, prompt, photos, l
     console.log(`[${log}] 생성`, model.id, label, took, `cost=${cost ?? '-'}`)
     return { image: `data:image/jpeg;base64,${jpeg.toString('base64')}`, model: model.id, cost, seconds }
   }
-  throw new IdolError('AI 사진을 만들지 못했어요.', 502)
+  throw new IdolError(signal?.aborted ? 'AI 요청을 그만뒀어요.' : 'AI 사진을 만들지 못했어요.', 502)
 }
 
 /**
