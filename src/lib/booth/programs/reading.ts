@@ -334,3 +334,87 @@ export function readFacts(raw: unknown): ReadingFacts {
 }
 
 export const isFaceTopic = (v: unknown): v is FaceTopic => typeof v === 'string' && FACE_TOPICS.some((t) => t.id === v)
+
+// ───────── 롯데시네마 사주 + 손금(reading.combo) 전용 — nh-saju 는 그대로 ─────────
+// 2026-12-28 「너무 일관된 결과만 나오지 않는지」 점검(40명 실호출): AI 글이 글자 수 상한(줄 48 · 덕담 30자)을 넘겨 세 번 다 거절된 것이 19/40 —
+// 그 손님은 미리 쓴 문장(일간 10가지에 묶여 결과가 딱 10가지)으로 갔다. 붙은 21건도 제목 「2027 정미년 사주 이야기」가 10건,
+// 키워드에 「정재」 같은 사주 용어가 섞였다. → 목표 길이를 상한보다 짧게 · 제목 · 키워드 규칙을 더하고, 미리 쓴 문장도 생년월일로 갈래를 늘린다.
+
+const COMBO_RULES = [
+  '# 이 행사(영화관 살롱의 신년운세 엽서)에서 더 지킬 것 — 위 규칙보다 우선',
+  '- 길이는 넉넉히 짧게: keyword 3~7자(띄어쓰기 포함), title 8~16자, lines 는 각각 한 문장 25~40자, wish 12~24자. 넘치면 버려진다.',
+  '- keyword: 이 손님의 2027년을 그린 자연 · 사물 · 영화 장면 비유 두세 낱말. 예시(이 낱말을 그대로 쓰지 말 것 — 결만 참고): 막 오른 무대, 첫눈 내린 숲, 노을 진 항구, 별 뜬 객석. 일간 비유를 그대로 옮기지 말고 2027년 흐름(해의 천간이 주는 것)을 섞어 새로 짓는다. 사주 용어(일간 · 오행 · 십성 이름: 비견 · 겁재 · 식신 · 상관 · 편재 · 정재 · 편관 · 정관 · 편인 · 정인), 쉼표, 「~의 해」는 쓰지 않는다.',
+  '- title: 2027년의 흐름을 한 구절로(결만 참고: 오래 준비한 일이 막을 올리는 해). 「볕이 드는 해」처럼 흔한 끝맺음만 되풀이하지 않는다. 「사주」 「이야기」 「2027」 「정미년」은 쓰지 않는다.',
+  '- 첫 줄은 일간 비유로 시작하되 매번 같은 틀(「~처럼 ~해요」)만 쓰지 말고 문장 모양을 바꾼다.',
+].join('\n')
+
+export function buildComboReadingPrompt(input: ReadingInput): string {
+  return `${buildReadingPrompt(input)}\n\n${COMBO_RULES}`
+}
+
+const COMBO_JARGON = /비견|겁재|식신|상관|편재|정재|편관|정관|편인|정인|일간|오행|용신|십성/
+/** 상한을 넘긴 줄이 두 문장 이상이면 넘치지 않는 앞 문장까지만 — 버리고 다시 받는 것보다 낫다(점검 2차: 실패 5건 중 4건이 줄 길이) */
+function fitLine(line: unknown, max: number): unknown {
+  if (typeof line !== 'string' || [...line.trim()].length <= max) return line
+  let out = ''
+  for (const part of line.trim().match(/[^.!?。]+[.!?。]?/g) ?? []) {
+    const next = (out + part).trim()
+    if ([...next].length > max) break
+    out = next + ' '
+  }
+  return out.trim() || line
+}
+export function parseComboStory(value: unknown): ReadingStory {
+  const v = value && typeof value === 'object' ? { ...(value as Record<string, unknown>) } : value
+  if (v && typeof v === 'object' && Array.isArray((v as Record<string, unknown>).lines)) {
+    const o = v as Record<string, unknown>
+    o.lines = (o.lines as unknown[]).map((l) => fitLine(l, STORY_MAX.line))
+    o.wish = fitLine(o.wish, STORY_MAX.wish)
+  }
+  const story = parseStory(v, 'nh-saju')
+  if (COMBO_JARGON.test(story.keyword) || COMBO_JARGON.test(story.title)) throw new Error('keyword · title 에 사주 용어(정재 · 일간 같은 말)를 쓰지 않는다.')
+  if (/사주|이야기|정미년|2027/.test(story.title)) throw new Error('title 에 「사주」 「이야기」 「2027」 「정미년」을 쓰지 않는다. 2027년 흐름을 한 구절로.')
+  return story
+}
+
+/** 미리 쓴 문장 갈래 — 일간마다 키워드 셋, 해의 흐름(십성)마다 제목 셋, 첫 줄 틀 셋을 생년월일 · 시로 고른다(10가지 → 90가지 안팎) */
+const COMBO_KEYWORDS: Record<Gan, [string, string, string]> = {
+  갑: ['곧은 큰 나무', '하늘로 뻗는 가지', '새순 돋는 나무'],
+  을: ['유연한 덩굴', '담장 넘는 덩굴', '바람 타는 풀잎'],
+  병: ['환한 한낮의 해', '무대를 비추는 빛', '정오의 햇살'],
+  정: ['따뜻한 등불', '오래 타는 촛불', '첫 장면의 등불'],
+  무: ['든든한 큰 산', '볕 드는 산마루', '구름 위 봉우리'],
+  기: ['너른 들판', '이삭 여문 들녘', '봄을 품은 밭'],
+  경: ['단단한 바위', '볕 드는 바위', '다듬어진 원석'],
+  신: ['빛나는 보석', '반짝이는 은반지', '빛을 모은 수정'],
+  임: ['깊은 강', '바다로 가는 강', '달빛 비친 물결'],
+  계: ['반가운 단비', '새벽 이슬', '들판 적시는 비'],
+}
+const COMBO_TITLES: Record<Sipseong, [string, string]> = {
+  비견: ['내 색이 또렷해지는 해', '나답게 걸어가는 해'],
+  겁재: ['함께라서 멀리 가는 해', '손잡고 달리는 해'],
+  식신: ['좋아하는 일이 열매 맺는 해', '즐거움이 결과가 되는 해'],
+  상관: ['생각이 무대에 오르는 해', '내 목소리가 닿는 해'],
+  편재: ['발걸음이 넓어지는 해', '새 무대로 나서는 해'],
+  정재: ['차곡차곡 곳간이 차는 해', '한 걸음씩 손에 잡히는 해'],
+  편관: ['벅찬 일이 나를 키우는 해', '큰 역할을 맡는 해'],
+  정관: ['믿음이 이름이 되는 해', '맡은 자리가 빛나는 해'],
+  편인: ['새 관심이 피어나는 해', '낯선 배움이 반가운 해'],
+  정인: ['좋은 조언이 찾아오는 해', '배움이 힘이 되는 해'],
+}
+export function localComboStory(v: SajuView, birth: FgBirth): ReadingStory {
+  const base = localSajuStory(v)
+  const dm = DAY_MASTER[v.dayMaster.gan]
+  const seed = ((birth.year * 13 + birth.month) * 37 + birth.day) * 13 + (birth.hourIndex ?? 12)
+  const first = [
+    base.lines[0],
+    `${dm.image}처럼, ${dm.good}`,
+    `${dm.image} 같은 ${v.dayMaster.gan}(${v.dayMaster.hanja}) 일간이라 ${dm.good}`,
+  ][seed % 3]
+  return {
+    ...base,
+    keyword: COMBO_KEYWORDS[v.dayMaster.gan][Math.floor(seed / 3) % 3],
+    title: [base.title, ...COMBO_TITLES[v.sipseong]][Math.floor(seed / 9) % 3],
+    lines: [first, base.lines[1], base.lines[2]],
+  }
+}

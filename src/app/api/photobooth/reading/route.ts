@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { findProgram } from '@/lib/booth/programs/catalog'
-import { buildReadingPrompt, isFaceTopic, isReadingProgram, localStory, parseStory, readFacts, sajuViewOf, type ReadingInput, type ReadingStory } from '@/lib/booth/programs/reading'
+import { buildComboReadingPrompt, buildReadingPrompt, isFaceTopic, isReadingProgram, localComboStory, localStory, parseComboStory, parseStory, readFacts, sajuViewOf, type ReadingInput, type ReadingStory } from '@/lib/booth/programs/reading'
 import { EAR_PROMPT, faceReportOf, faceStoryOf, isAgeBand, isMood, isPalace, parseEar, readFaceMeasure, type EarTraits } from '@/lib/booth/programs/face-reading'
 import { palmReportOf, palmStoryOf, readPalmMeasure } from '@/lib/booth/programs/palm-reading'
 import { parseFgBirth } from '@/lib/funground/saju-reading'
@@ -48,8 +48,10 @@ export async function POST(request: NextRequest) {
       if (!isFaceTopic(body?.topic)) return NextResponse.json({ error: '이야기 주제를 골라 주세요.' }, { status: 400 })
       input.topic = body.topic
     }
+    const combo = Boolean(found?.reading?.combo)
+    let birth: ReturnType<typeof parseFgBirth> | null = null
     if (program.id === 'nh-saju') {
-      try { input.saju = sajuViewOf(parseFgBirth(body?.birth)) } catch (error) {
+      try { birth = parseFgBirth(body?.birth); input.saju = sajuViewOf(birth) } catch (error) {
         return NextResponse.json({ error: error instanceof Error ? error.message : '생년월일을 확인해 주세요.' }, { status: 400 })
       }
     }
@@ -90,7 +92,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ story: palmStoryOf(report), engine: 'local' }, { headers: { 'Cache-Control': 'no-store' } })
     }
 
-    const local = localStory(input)
+    // 롯데(combo)는 미리 쓴 문장도 생년월일로 갈래를 늘리고, AI 지시 · 검사를 더한다(2026-12-28 다양성 점검, reading.ts 「롯데시네마 … 전용」)
+    const local = combo && input.saju && birth ? localComboStory(input.saju, birth) : localStory(input)
     const reply = (story: ReadingStory, engine: 'ai' | 'local') => NextResponse.json({ story, engine, ...(input.saju ? { saju: input.saju } : {}) }, { headers: { 'Cache-Control': 'no-store' } })
     const now = Date.now()
     if (now - minuteStart > 60_000) { minuteStart = now; minuteCount = 0 }
@@ -101,8 +104,8 @@ export async function POST(request: NextRequest) {
 
     const started = Date.now()
     const ai = generateParsed<ReadingStory>({
-      requestId, prompt: buildReadingPrompt(input), image: photo ?? undefined, temperature: 0.8, lang: 'ko', model: MODEL,
-      parse: (text) => parseStory(extractJsonObject(text), input.program),
+      requestId, prompt: combo ? buildComboReadingPrompt(input) : buildReadingPrompt(input), image: photo ?? undefined, temperature: 0.8, lang: 'ko', model: MODEL,
+      parse: (text) => (combo ? parseComboStory(extractJsonObject(text)) : parseStory(extractJsonObject(text), input.program)),
     })
     const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), AI_WAIT_MS))
     const story = await Promise.race([ai.catch((error) => { console.error(`[${requestId}] AI 실패:`, error instanceof Error ? error.message.slice(0, 300) : error); return null }), late])

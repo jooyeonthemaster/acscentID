@@ -140,19 +140,31 @@ function stamp(d = new Date()): { date: string; time: string } {
   return { date: `${d.getFullYear()}. ${p(d.getMonth() + 1)}. ${p(d.getDate())}`, time: `${p(d.getHours())}:${p(d.getMinutes())}` }
 }
 
-/** 운세 3~4문장 — 사주 이야기(앞 · 둘째 줄)에서 둘, 손금 풀이 · 한마디에서 하나씩(손을 못 쟀으면 사주 셋째 줄 · 덕담) */
+/** 운세 3~4문장 — 사주 이야기(앞 · 둘째 줄)에서 둘, 손금 풀이 · 한마디에서 하나씩(손을 못 쟀으면 사주 셋째 줄 · 덕담)
+ *  2026-12-28 「너무 일관된 결과」 점검 — 손금 한마디가 주인공 손금(12가지)에 묶여 위 세 가지가 손님 57%였다 →
+ *  한마디는 주인공 손금 · 손 모양 · 엄지 · 검지와 약지 · 새끼손가락의 tip 가운데 손 측정값으로 하나 고른다(같은 손이면 화면 · 인화가 같은 줄) */
 export function fortuneSentences(story: ReadingStory, palm: SajuPalmPrintInput['palm']): string[] {
   const split = (t: string) => (t.match(/[^.!?。]+[.!?。]?/g) ?? []).map((x) => x.trim()).filter((x) => x.length > 1)
   const saju = [...split(story.lines[0] ?? ''), ...split(story.lines[1] ?? '')]
   const out = saju.slice(0, 2)
   if (palm) {
-    out.push(...split(meaning(palm.report.hero.reading)).slice(0, 1))
-    out.push(...split(palm.report.hero.tip).slice(0, 1))
+    const r = palm.report
+    out.push(...split(meaning(r.hero.reading)).slice(0, 1))
+    const tips = [...new Set([r.hero.tip, r.shape.tip, r.fingers.thumb.tip, r.fingers.indexRing.tip, r.fingers.little.tip].map((t) => split(t ?? '')[0]).filter(Boolean))]
+    out.push(tips[handSeed(palm) % tips.length] ?? split(r.hero.tip)[0])
   } else {
     out.push(...split(story.lines[2] ?? '').slice(0, 1))
   }
   if (out.length < 3) out.push(...saju.slice(2), story.wish)
   return out.slice(0, 4)
+}
+
+/** 손 측정값으로 만든 작은 수 — 같은 손이면 늘 같다(화면 · 인화 · 휴대폰이 어긋나지 않게) */
+function handSeed(palm: NonNullable<SajuPalmPrintInput['palm']>): number {
+  const v = (palm.scan?.measure?.values ?? {}) as Record<string, number | undefined>
+  let h = 0
+  for (const k of ['palmRatio', 'fingerRatio', 'thumbAngle', 'spread', 'headSlope', 'lifeArc']) h = (h * 31 + Math.round((v[k] ?? 0) * 1000)) >>> 0
+  return h
 }
 
 // ───────── ① 왼쪽 줄 — 사진 네 컷(세로) ─────────

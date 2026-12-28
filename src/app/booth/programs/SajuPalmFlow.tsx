@@ -18,7 +18,7 @@
 import { AlertTriangle, Camera, Check, RefreshCw, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
-import { localSajuStory, sajuViewOf, type ReadingStory, type SajuView } from '@/lib/booth/programs/reading'
+import { localComboStory, sajuViewOf, type ReadingStory, type SajuView } from '@/lib/booth/programs/reading'
 import { palmReportOf, type PalmReport } from '@/lib/booth/programs/palm-reading'
 import type { FgBirth } from '@/lib/funground/saju-reading'
 import { preloadVision } from '@/app/kiosk/experience/kx-vision'
@@ -68,7 +68,7 @@ interface PalmDone { scan: PalmScan; report: PalmReport }
 
 /** 사주 글 — 실패해도 미리 쓴 문장(무인 운영: 손님을 막지 않는다) */
 async function requestSaju(ctx: FlowCtx, birth: FgBirth): Promise<SajuText> {
-  const local = (): SajuText => { const saju = sajuViewOf(birth); return { story: localSajuStory(saju), saju, engine: 'local' } }
+  const local = (): SajuText => { const saju = sajuViewOf(birth); return { story: localComboStory(saju, birth), saju, engine: 'local' } }
   try {
     const ticket = await ctx.getTicket()
     const res = await fetch('/api/photobooth/reading', {
