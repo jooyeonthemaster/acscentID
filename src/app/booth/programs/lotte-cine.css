@@ -355,6 +355,12 @@
    스크린 자리: 장면 그림 s6-screen 에서 서아 손끝 오른쪽 빈 벽(가로 45~84% · 세로 10~86%) — 16:9 화면 비율(렌즈 · 거울 원 --round-* 와 같은 방식)
    시간표(도착 data-arrived 부터): 0~.9초 객석 불 어두워짐 · .5초 스크린에 빛 · .6~2.1초 리더 3 2 1 · 2.1초 번쩍 → 필름이 깜빡이며 비침 · 1.2초 단추 줄 */
 .cr { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+/* 2026-12-28 결과 스크린이 작다(사용자) → 좌석에 앉으면(data-arrived) 카메라가 스크린으로 다가간다: 장면 영상(.vs)과 빛줄기 · 스크린(.cr-room)을 같은 점을 기준으로 1.45배.
+   스크린(가로 26.9~73.1% · 세로 20.5~68%)이 가로 16.5~83.5% · 세로 10~79% 로 — 위 제목줄 아래, 오른쪽 아래 단추 줄 위. 일어나 나가면(장면이 바뀜) 같은 빠르기로 물러난다 */
+.pg[data-video][data-program='lotte-cine-saju-palm'] .vs { transform-origin: 50% 43.8%; transition: transform .9s cubic-bezier(.3, 0, .2, 1); }
+.pg[data-video][data-program='lotte-cine-saju-palm'][data-scene='screen'][data-arrived]:has(.cr) .vs { transform: scale(1.45); } /* 결과가 비치는 동안만 — 저장(엽서 받기 뒤)으로 넘어가면 빈 스크린이니 물러난다 */
+.cr-room { position: fixed; inset: 0; pointer-events: none; transform-origin: 50% 43.8%; transition: transform .9s cubic-bezier(.3, 0, .2, 1); }
+.pg[data-arrived] .cr-room { transform: scale(1.45); }
 /* 2026-12-27 결과 장면을 일인칭 좌석 상영관으로(사용자 「관객이 되어 들어가 착석 → 불이 꺼지며 영사 · 캐릭터 없어도 됨」) — 장면 그림 s6-screen 의 스크린: 가로 26.9~73.1% · 세로 20.5~68%(1.73:1) */
 .cr-dim { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse 34% 38% at 50% 44%, transparent 60%, rgba(6, 2, 3, .55) 100%), linear-gradient(rgba(6, 2, 3, .28), rgba(6, 2, 3, .28)); }
 .cr-beam { position: fixed; inset: 0; pointer-events: none; opacity: 0; clip-path: polygon(45% 0, 55% 0, 74% 20%, 74% 69%, 26% 69%, 26% 20%); background: radial-gradient(ellipse 14% 30% at 50% 0%, rgba(255, 238, 205, .22), transparent 75%), radial-gradient(ellipse 40% 30% at 50% 40%, rgba(255, 232, 196, .1), transparent 75%); filter: blur(12px); mix-blend-mode: screen; }
@@ -480,7 +486,7 @@
 /* 분장 거울 전구 — 얼굴을 찾기 전 빨강, 정면을 보면 초록(2026-12-28 사용자). 장면 영상의 흰 전구 위에 같은 크기의 빛을 얹는다 */
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-bulbs { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: visible; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-bulbs i {
-  position: absolute; width: 9%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  position: absolute; width: 8%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
   --b-core: #ffc2b8; --b-mid: #f2261c; --b-glow: rgba(240, 40, 30, .6);
   background: radial-gradient(circle, var(--b-core) 0 22%, var(--b-mid) 48%, rgba(0, 0, 0, 0) 72%);
   box-shadow: 0 0 22px 6px var(--b-glow);

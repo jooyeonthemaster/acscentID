@@ -316,10 +316,11 @@ const LOTTE_CINE: VideoPlan = {
   moves: {
     // 0.5초 간격 프레임으로 잰 out · in(2026-12-26) — 손짓하고 걸어 나감 → 일인칭으로 살롱 복도 → 왼쪽에서 걸어 들어옴
     'door>ticket': { src: 'move-door-ticket', out: 3, in: 5, len: 8, walk: LOTTE_WALK },
-    'ticket>lens': { src: 'move-ticket-lens', out: 3, in: 5, len: 8, walk: LOTTE_WALK },
+    // 2026-12-28 렌즈 · 거울을 키워 다시 만든 이동(0.5초 간격으로 잰 out · in)
+    'ticket>lens': { src: 'move-ticket-lens', out: 2.5, in: 5.5, len: 8, walk: LOTTE_WALK },
     'lens>mirror': { src: 'move-lens-mirror', out: 2, in: 5, len: 8, walk: LOTTE_WALK },
     // 벨벳 막을 지나 어두운 영사실로
-    'mirror>projector': { src: 'move-mirror-projector', out: 2, in: 5, len: 8, walk: LOTTE_WALK },
+    'mirror>projector': { src: 'move-mirror-projector', out: 2.5, in: 5.5, len: 8, walk: LOTTE_WALK },
     // 2026-12-27 결과는 일인칭 상영관 — 서아가 「이쪽으로」 손짓하고 걸어 나감(~2.5초) → 벨벳 막을 지나 통로를 걸어 내려감 → 자리에 앉고 불이 낮아짐(5.5초~)
     'projector>screen': { src: 'move-projector-screen', out: 2.5, in: 5.5, len: 8, walk: 1.2 }, // 앉고 불이 꺼지는 끝은 서두르지 않게(다른 이동은 2.1배)
     // 불이 다시 켜지고 일어나(~1.5초) 통로 · 복도를 지나 → 아치 문 앞에 서아가 걸어 들어와 손 흔듦(5.5초~)

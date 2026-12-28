@@ -23,6 +23,8 @@ export function CineReveal({ card, keyword, title, lines, onRetake, onPrint }: {
     <div className="cr" role="dialog" aria-label={`2027 AI 신년운세 — ${keyword}`}>
       {/* 객석 불이 어두워짐 · 영사기 빛줄기(관객 뒤 영사실에서 스크린으로) */}
       <i className="cr-dim" aria-hidden="true" />
+      {/* 2026-12-28 앉으면 카메라가 스크린 쪽으로 1.45배 다가간다(사용자 「결과 화면이 너무 작다」) — 빛줄기 · 스크린은 장면 영상(.vs)과 같은 비율로 함께 커지게 한 겹(.cr-room)에 */}
+      <div className="cr-room">
       <i className="cr-beam" aria-hidden="true" />
       <div className="cr-screen">
         <div className="cr-film">
@@ -42,6 +44,7 @@ export function CineReveal({ card, keyword, title, lines, onRetake, onPrint }: {
           <i className="cr-scratch" aria-hidden="true" />
           <i className="cr-hot" aria-hidden="true" />
         </div>
+      </div>
       </div>
       <div className="cr-bar">
         <div className="cr-actions">

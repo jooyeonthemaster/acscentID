@@ -7,8 +7,8 @@
 |---|---|---|
 | door | 시작 | 전구 아치 문 앞 |
 | ticket | 생년월일 | 사진 벽 매표 데스크 |
-| lens | 손바닥 | 벨벳 의자 옆 금테 큰 렌즈(카메라가 렌즈 안 — 가운데 682 · 466, 유리 지름 약 490) |
-| mirror | 얼굴 | 전구 두른 둥근 분장 거울(가운데 684 · 530, 유리 지름 약 480) |
+| lens | 손바닥 | 벨벳 의자 옆 금테 큰 렌즈(카메라가 렌즈 안 — 12/28 키운 판: 가운데 39.6% · 53%, 지름 40.3%) |
+| mirror | 얼굴 | 전구 두른 둥근 분장 거울(12/28 키운 판: 가운데 39.3% · 52.9%, 지름 40.5%) |
 | projector | 만드는 중 | 영사실 |
 | screen | 결과 · 인화 | 막이 열린 작은 상영관 |
 
@@ -18,3 +18,5 @@
 - 원본: `design-review/lotte-cine-art/`(시트 · 그림 · `lotte-clips.json` · `clips/` · `talk/` · `tools/lotte-art.mjs` · `tools/encode-lotte.sh`), 배경음악 원본 `design-review/nh-booth-bgm/bgm/lotte-sax-a.mp3`(옛 트럼펫 곡 lotte-cine.mp3).
 
 - 12/27 결과 장면(screen)을 일인칭 상영관으로 다시 만듦 — screen.webp · hi/idle-screen · move-projector-screen · move-screen-door(Wan 3.0 1080p $3.36), talk-screen 은 hi-screen + 목소리. 원본 design-review/lotte-cine-art/lotte-clips-cinema.json.
+
+- 12/28 렌즈 · 거울을 키움(사용자 「거울이 너무 작다 · 2배쯤」) — 장면 그림 s3b-lens · s4b-mirror(Gemini 3 Pro Image $0.98, 후보 9장 중 골라 자르고 맞춤), hi · idle 둘 · 이동 ticket>lens · lens>mirror · mirror>projector(Wan 3.0 1080p $5.76), talk-lens · talk-mirror 는 같은 목소리를 새 hi 에 Sync lipsync-2. 지름 약 1.66배(오른쪽 카드 앞에서 멈춤), 이음매 21곳 1.7~2.3. 원본 design-review/lotte-cine-art/big · clips-big · lotte-clips-big.json · tools/lotte-art-big.mjs · encode-lotte-big.sh.

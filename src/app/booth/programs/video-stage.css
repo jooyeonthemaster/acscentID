@@ -83,8 +83,10 @@
 .pg[data-video][data-program='nh-palm'] { --round-x: 42.3%; --round-y: 48.1%; --round-w: 28.1%; --round-rim: rgba(196, 150, 92, .9); }
 /* 사주 + 손금(롯데시네마 cine SALON, 2026-12-26 새 영상) — 장면마다 둥근 자리(1920×1080 기준 잰 값):
    손은 금테 큰 렌즈(가운데 682 · 466, 유리 지름 약 490), 얼굴은 전구 분장 거울(가운데 684 · 530, 유리 지름 약 480) */
-.pg[data-video][data-program='lotte-cine-saju-palm'][data-scene='lens'] { --round-x: 35.5%; --round-y: 43.1%; --round-w: 25%; --round-rim: #bd9b6a; }
-.pg[data-video][data-program='lotte-cine-saju-palm'][data-scene='mirror'] { --round-x: 35.6%; --round-y: 49.1%; --round-w: 24.4%; --round-rim: #bd9b6a; }
+/* 롯데 렌즈 · 거울 — 2026-12-28 사용자 「거울이 너무 작다 · 2배쯤」 → 장면을 다시 그려 지름 약 1.66배(넓이 2.8배). 오른쪽 카드(가로 60.6%~) 앞에서 멈춘다.
+   그림 s3b-lens-1080.jpg · s4b-mirror-1080.jpg(design-review/lotte-cine-art) 유리 원에 맞춤 */
+.pg[data-video][data-program='lotte-cine-saju-palm'][data-scene='lens'] { --round-x: 39.6%; --round-y: 53%; --round-w: 40.3%; --round-rim: #bd9b6a; }
+.pg[data-video][data-program='lotte-cine-saju-palm'][data-scene='mirror'] { --round-x: 39.3%; --round-y: 52.9%; --round-w: 40.5%; --round-rim: #bd9b6a; }
 .pg[data-video]:is([data-program='nh-saju'], [data-program='nh-palm'], [data-program='lotte-cine-saju-palm']) .pg-capture-step .pg-capture { position: fixed; left: var(--round-x); top: var(--round-y); width: var(--round-w); height: auto; aspect-ratio: 1; translate: -50% -50%; display: grid; grid-template: 1fr / 1fr; }
 /* 찍은 사진 칸 · 카메라 칸은 거울 하나에 겹친다 */
 .pg[data-video]:is([data-program='nh-saju'], [data-program='nh-palm'], [data-program='lotte-cine-saju-palm']) .pg-capture-step .pg-capture > * { grid-area: 1 / 1 !important; }
