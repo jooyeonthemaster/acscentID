@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { advanceCost } from '../cost'
 import { applyDismissals, judgeBooth, judgeJimff, judgeSignage, thumbsOf, Tracker, type Outgoing } from '../watch'
-import { emptyMemory, type TargetMemory } from '../store'
+import { cleanConfig, emptyMemory, type TargetMemory } from '../store'
 import { MONITOR_TARGETS, mediaThumbFile, screenThumbFile, THUMB_FILE, type BoothBeatFile, type BoothBeatStatus, type DeviceAct, type MonitorLogEntry } from '../shared'
 import type { OpsStatus } from '@/lib/booth/jimff/ops'
 import type { SignageHello, SignageProbe } from '../probe'
@@ -395,4 +395,13 @@ test('AI 비용 — 처음은 한국 9시(UTC 0시)부터 어림, 다음 날은 
   const f2: CostFile = { days: {}, last: {} }
   advanceCost(f2, 'x', { usage: 10, daily: 4, limit: null, remaining: null }, kst('2026-12-26', '03:00'))
   assert.equal(f2.days['2026-12-26'].x.usd, 0)
+})
+
+test('상황판에 보이기 — 옛 설정(shown 없음)은 켜짐, 끈 것만 꺼짐 · 다른 설정은 그대로', () => {
+  const c = cleanConfig({ targets: { 'jeiu-pick': { enabled: true, shown: false, alerts: { ...cfg, open: '14:00' } }, 'jimff-stage': { enabled: false, alerts: cfg } } })
+  assert.equal(c.targets['jeiu-pick'].shown, false)
+  assert.equal(c.targets['jeiu-pick'].alerts.open, '14:00')
+  assert.equal(c.targets['jimff-stage'].shown, true)
+  assert.equal(c.targets['jimff-stage'].enabled, false)
+  assert.equal(c.targets['funground-byeollae'].shown, true)
 })

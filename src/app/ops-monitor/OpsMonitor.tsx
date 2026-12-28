@@ -167,7 +167,9 @@ export function OpsMonitor() {
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(''), 4000); return () => window.clearTimeout(t) }, [toast])
 
   const defs = useMemo(() => new Map((data?.targets ?? []).map((t) => [t.id, t])), [data?.targets])
-  const views = useMemo(() => data?.snapshot?.targets ?? [], [data?.snapshot])
+  /** 상황판에 보이기를 끈 기기(2026-12-28 — 행사가 끝난 현장) — 카드 · 경고에서 뺀다 */
+  const hiddenIds = useMemo(() => new Set((data?.targets ?? []).filter((t) => data?.config.targets[t.id]?.shown === false).map((t) => t.id)), [data?.targets, data?.config])
+  const views = useMemo(() => (data?.snapshot?.targets ?? []).filter((v) => !hiddenIds.has(v.id)), [data?.snapshot, hiddenIds])
 
   // 경고 — 영업 시간 안(live) 문제 중 아직 「확인」 안 한 것
   const alerts = useMemo(() => views.flatMap((v) => (v.live ? v.problems.filter((p) => !p.dismissed).map((p) => ({ view: v, p, key: problemAckKey(v.id, p) })) : [])).filter((a) => !acked[a.key]), [views, acked])
@@ -212,6 +214,18 @@ export function OpsMonitor() {
     alarm.unlock()
     try { localStorage.setItem(SOUND_KEY, v ? 'on' : 'off') } catch { /* 저장 못 함 */ }
   }
+  /** 묶음(현장) 하나를 상황판에서 끄거나 다시 켠다 — 서버가 저장 · 기록 · 바로 한 번 확인 */
+  const setShown = async (group: string, shown: boolean) => {
+    if (!data) return
+    const ids = data.targets.filter((t) => t.group === group).map((t) => t.id)
+    if (!shown && !window.confirm(`「${group}」을 상황판에서 끌까요?\n\n카드가 사라지고 감시 · 경고 · 노션 알림이 멈춰요. 기록 · 결과물 · AI 비용은 그대로 남고, 아래 「꺼 둔 현장」에서 언제든 다시 켤 수 있어요.`)) return
+    try {
+      const { status, json } = await api({ action: 'show', targets: ids, shown })
+      if (status !== 200) throw new Error(String(json.error ?? status))
+      await load()
+      setToast(shown ? `「${group}」을 다시 켰어요. 지금부터 다시 감시해요.` : `「${group}」을 상황판에서 껐어요.`)
+    } catch (error) { setToast(`바꾸지 못했어요: ${error instanceof Error ? error.message : ''}`) }
+  }
   const checkNow = async () => {
     setChecking(true)
     try {
@@ -227,7 +241,9 @@ export function OpsMonitor() {
   if (!data) return null
 
   const overall: Health = alerts.length || views.some((v) => v.health === 'bad') ? 'bad' : warnCount || stale ? 'warn' : 'ok'
-  const groups = [...new Set(data.targets.map((t) => t.group))]
+  const shownTargets = data.targets.filter((t) => !hiddenIds.has(t.id))
+  const groups = [...new Set(shownTargets.map((t) => t.group))]
+  const hiddenGroups = [...new Set(data.targets.filter((t) => hiddenIds.has(t.id)).map((t) => t.group))]
 
   return (
     <div className={`om${alerts.length ? ' om--alarm' : ''}`}>
@@ -264,10 +280,14 @@ export function OpsMonitor() {
         <section className="om-boards" aria-label="기기">
           {groups.map((g) => (
             // 기기 한 대짜리 묶음(별내 · 사이니지)은 한 줄에 같이 — 썸네일이 들어가도 1920×1080 한 화면에
-            <div key={g} className="om-group" style={{ '--span': Math.min(3, data.targets.filter((t) => t.group === g).length) } as CSSProperties}>
-              <h2>{g}{cost && <GroupCost cost={cost} targets={data.targets.filter((t) => t.group === g).map((t) => t.id)} onOpen={() => setCostWin('table')} />}</h2>
+            <div key={g} className="om-group" style={{ '--span': Math.min(3, shownTargets.filter((t) => t.group === g).length) } as CSSProperties}>
+              <h2>
+                {g}
+                {cost && <GroupCost cost={cost} targets={shownTargets.filter((t) => t.group === g).map((t) => t.id)} onOpen={() => setCostWin('table')} />}
+                <button type="button" className={`om-group-off${cost ? '' : ' om-group-off--alone'}`} onClick={() => void setShown(g, false)} title="행사가 끝난 현장을 상황판에서 숨겨요">끄기</button>
+              </h2>
               <div className="om-cards">
-                {data.targets.filter((t) => t.group === g).map((t) => {
+                {shownTargets.filter((t) => t.group === g).map((t) => {
                   const v = views.find((x) => x.id === t.id)
                   return <Card key={t.id} def={t} view={v} now={now} acked={acked} onZoom={(th) => setZoom({ t: th, name: `${t.group} ${t.label}` })} onResults={t.type === 'signage' ? undefined : () => setResults(t)}
                     onDismiss={(view, p) => setDismiss([{ view, p }])} onUndismiss={undismiss} />
@@ -275,6 +295,15 @@ export function OpsMonitor() {
               </div>
             </div>
           ))}
+          {!groups.length && <p className="om-soft om-boards-empty">상황판에 켠 현장이 없어요. 아래 「꺼 둔 현장」에서 켜 주세요.</p>}
+          {hiddenGroups.length > 0 && (
+            <div className="om-hidden" aria-label="꺼 둔 현장">
+              <span>꺼 둔 현장</span>
+              {hiddenGroups.map((g) => (
+                <button key={g} type="button" className="om-hidden-chip" onClick={() => void setShown(g, true)} title="다시 상황판에 보이고 감시해요">{g} <b>다시 켜기</b></button>
+              ))}
+            </div>
+          )}
         </section>
         <LogPanel
           data={data} defs={defs} filter={logFilter} setFilter={setLogFilter} now={now} who={logWho} setWho={setLogWho}
@@ -610,17 +639,18 @@ function Settings({ data, onClose, onSaved, onLogout }: { data: Data; onClose: (
           <h2 id="om-set-title">상황판 설정</h2>
           <button type="button" className="om-btn" onClick={onClose}>닫기</button>
         </header>
-        <p className="om-soft">노션 알림은 「알림 시간」 안에만 보내요. 알림 시간 밖에 생긴 장애는 알림 시간이 되면 보내요.</p>
+        <p className="om-soft">노션 알림은 「알림 시간」 안에만 보내요. 알림 시간 밖에 생긴 장애는 알림 시간이 되면 보내요. 「상황판에 보이기」를 끄면 카드가 사라지고 감시 · 노션 알림도 멈춰요(행사가 끝난 현장).</p>
         <div className="om-set-list">
           {data.targets.map((t) => {
             const c = targets[t.id]
             if (!c) return null
             const fg = t.type === 'funground'
             return (
-              <section key={t.id} className="om-set">
+              <section key={t.id} className={`om-set${c.shown ? '' : ' om-set--hidden'}`}>
                 <header>
-                  <h3>{t.group} · {t.label}</h3>
-                  <label className="om-switch"><input type="checkbox" checked={c.enabled} onChange={(e) => setTargets((x) => ({ ...x, [t.id]: { ...c, enabled: e.target.checked } }))} /> 상황판 감시</label>
+                  <h3>{t.group} · {t.label}{c.shown ? '' : <small> · 상황판에서 꺼 둠</small>}</h3>
+                  <label className="om-switch"><input type="checkbox" checked={c.shown} onChange={(e) => setTargets((x) => ({ ...x, [t.id]: { ...c, shown: e.target.checked } }))} /> 상황판에 보이기</label>
+                  <label className="om-switch"><input type="checkbox" checked={c.enabled} disabled={!c.shown} onChange={(e) => setTargets((x) => ({ ...x, [t.id]: { ...c, enabled: e.target.checked } }))} /> 상황판 감시</label>
                 </header>
                 {fg ? (
                   <p className="om-soft">별내 알림 시간 · 노션 알림은 <a href={t.link} target="_blank" rel="noreferrer">별내 원격 관리</a>의 알림 설정을 따라요. 여기서 끄면 이 화면 경고만 꺼져요.</p>

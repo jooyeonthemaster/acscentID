@@ -150,13 +150,15 @@ async function probeSignage(sb: RealtimeClient, code: string, has: (mediaId: str
 }
 
 /** 한 번에 — 실시간 연결 하나로 JIMFFLEX · 사이니지 여러 대를 같이 */
-export async function probeAll(signage: Record<string, string>, hasThumb: (target: string, mediaId: string) => boolean = () => true): Promise<{ jimff: JimffProbe; signage: Record<string, SignageProbe> }> {
+export async function probeAll(signage: Record<string, string>, hasThumb: (target: string, mediaId: string) => boolean = () => true, jimffOn = true): Promise<{ jimff: JimffProbe; signage: Record<string, SignageProbe> }> {
+  // 물을 기기가 하나도 없으면(모두 상황판에서 끔) 채널에 붙지도 않는다
+  if (!jimffOn && !Object.keys(signage).length) return { jimff: { ok: true, devices: [] }, signage: {} }
   let sb: RealtimeClient | null = null
   try {
     sb = await client()
     const s = sb
     const [jimff, ...sg] = await Promise.all([
-      probeJimff(s),
+      jimffOn ? probeJimff(s) : Promise.resolve<JimffProbe>({ ok: true, devices: [] }),
       ...Object.entries(signage).map(([id, code]) => probeSignage(s, code, (m) => hasThumb(id, m))),
     ])
     const ids = Object.keys(signage)

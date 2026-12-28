@@ -561,12 +561,14 @@ export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: num
   const [config, memory, inbox, dismissals] = await Promise.all([readConfig(), readMemory(), readInbox(), readDismissals()])
   const dismissOf = (id: string) => dismissals.filter((d) => d.target === id)
   const signageCodes: Record<string, string> = {}
-  for (const [id, s] of Object.entries(config.signage)) if (config.targets[id]?.enabled) signageCodes[id] = s.code
+  for (const [id, s] of Object.entries(config.signage)) if (config.targets[id]?.enabled && config.targets[id]?.shown) signageCodes[id] = s.code
   // 상황판 썸네일 — 받아 둔 그림 목록(이름 → 올라온 때). 사이니지는 처음 보는 것만 PC 에 청한다
   const thumbTimes = await listFolderTimes(THUMB_DIR).catch(() => ({} as Record<string, number>))
+  // JIMFFLEX 기기를 모두 상황판에서 껐으면 채널 · 결과 저장소에 묻지 않는다
+  const jimffOn = MONITOR_TARGETS.some((d) => d.type === 'jimff' && config.targets[d.id]?.shown)
   const [probes, jimffGuests] = await Promise.all([
-    probeAll(signageCodes, (target, mediaId) => mediaThumbFile(target, mediaId) in thumbTimes),
-    readJimffGuests(Date.now()).catch(() => null),
+    probeAll(signageCodes, (target, mediaId) => mediaThumbFile(target, mediaId) in thumbTimes, jimffOn),
+    jimffOn ? readJimffGuests(Date.now()).catch(() => null) : Promise.resolve(null),
     // AI 비용 — 현장 키 누적 사용액을 재서 날짜별로(비용 비밀번호로만 보인다). 실패해도 확인은 이어 간다
     updateCosts().then((e) => { if (e) console.error('[ops-watch]', e) }, (e) => console.error('[ops-watch] AI 비용 저장 실패', e instanceof Error ? e.message : e)),
   ])
@@ -597,6 +599,8 @@ export async function runWatch(): Promise<{ snapshot: MonitorSnapshot; sent: num
     const cfg = config.targets[def.id]
     const mem: TargetMemory = { ...emptyMemory(), ...(memory.targets[def.id] ?? {}) }
     memory.targets[def.id] = mem
+    // 상황판에서 끈 기기 — 묻지도 판단하지도 않는다(카드 · 경고 · 노션 없음). 기억은 그대로 두어 다시 켜면 이어 간다
+    if (!cfg.shown) continue
     try {
       if (def.type === 'funground') {
         const t = new Tracker(def, mem, now, false, logs, out)

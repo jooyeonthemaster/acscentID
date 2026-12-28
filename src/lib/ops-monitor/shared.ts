@@ -37,7 +37,7 @@ export const MONITOR_TARGETS: TargetDef[] = [
 ]
 export const targetDef = (id: string) => MONITOR_TARGETS.find((t) => t.id === id) ?? null
 
-/** 일반 포토부스 — 운영 모드 → 상황판 기기(이 모드로 도는 부스 화면만 신호를 보낸다). 행사가 끝나면 상황판 설정에서 감시를 끄거나 여기서 뺀다 */
+/** 일반 포토부스 — 운영 모드 → 상황판 기기(이 모드로 도는 부스 화면만 신호를 보낸다). 행사가 끝나면 상황판에서 그 현장을 「끄기」(설정 · 묶음 제목 옆) */
 export const BOOTH_TARGET_OF_MODE: Record<string, string> = { 'pick-beauty': 'jeiu-pick' }
 /** 개발 서버의 시험 부스 — 운영 기기 기록과 섞이지 않게 로컬 화면은 이 이름으로 보낸다 */
 export const BOOTH_TEST_TARGET = 'zz-booth-test'
@@ -155,14 +155,16 @@ export interface MonitorLogEntry {
   error?: string
 }
 
-/** 상황판 설정 — 기기마다 감시 켬 · 알림 시간(별내는 별내 원격 관리 설정을 따른다) */
-export interface MonitorTargetConfig { enabled: boolean; alerts: AlertSettings }
+/** 상황판 설정 — 기기마다 감시 켬 · 알림 시간(별내는 별내 원격 관리 설정을 따른다)
+ *  shown = 상황판에 보이기(2026-12-28 사용자 「재능대 행사 마감 — 상황판에서 지우고 싶어, 온오프」). 끄면 카드가 사라지고 확인 · 경고 · 노션도 멈춘다.
+ *  기록 · 결과물 · AI 비용 표는 그대로 남고, 다시 켜면 다음 확인부터 돌아온다 */
+export interface MonitorTargetConfig { enabled: boolean; shown: boolean; alerts: AlertSettings }
 export interface MonitorConfig {
   targets: Record<string, MonitorTargetConfig>
   /** 사이니지 원격 코드(사이니지 앱 설정 탭의 8자리) */
   signage: Record<string, { code: string }>
 }
-export const DEFAULT_TARGET_CONFIG: MonitorTargetConfig = { enabled: true, alerts: { ...DEFAULT_ALERTS, offlineMin: 10 } }
+export const DEFAULT_TARGET_CONFIG: MonitorTargetConfig = { enabled: true, shown: true, alerts: { ...DEFAULT_ALERTS, offlineMin: 10 } }
 export const SIGNAGE_CODE = /^[A-Z2-9]{4}-[A-Z2-9]{4}$/
 
 export const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토']

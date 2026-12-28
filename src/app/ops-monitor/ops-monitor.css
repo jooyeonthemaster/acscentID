@@ -333,3 +333,17 @@
 .om-cost-month td { background: var(--om-panel); font-weight: 800; }
 .om-cost-zero { color: var(--om-line); }
 .om-cost-note { margin-top: 12px; font-size: 13px; }
+
+/* 상황판에서 끄기 · 다시 켜기(2026-12-28 — 행사가 끝난 현장) */
+.om-group-off { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--om-line); background: transparent; color: var(--om-soft); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0; cursor: pointer; opacity: .55; }
+.om-group-off:hover, .om-group-off:focus-visible { opacity: 1; color: var(--om-ink); }
+.om-group-off--alone { margin-left: auto; }
+.om-hidden { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--om-soft); }
+.om-hidden > span { font-weight: 700; }
+.om-hidden-chip { padding: 4px 12px; border-radius: 999px; border: 1px dashed var(--om-line); background: transparent; color: var(--om-soft); font: inherit; font-size: 13px; cursor: pointer; }
+.om-hidden-chip b { margin-left: 6px; color: var(--om-ink); }
+.om-hidden-chip:hover { border-style: solid; }
+.om-boards-empty { grid-column: 1 / -1; padding: 24px 0; }
+.om-set > header h3 { flex: 1; }
+.om-set h3 small { font-size: 13px; font-weight: 600; color: var(--om-soft); }
+.om-set--hidden > :not(header) { opacity: .45; }
