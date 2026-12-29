@@ -294,3 +294,14 @@ CARTE POSTALE(행운 · 덕담 · 「재미로 보는 새해 운세예요」) | 
 - **화면**: 상영관 스크린 · 저장 화면 · 영상판 아닌 결과 모두 세운 두 줄(위 사주 · 아래 손금)을 그대로(타이틀 카드 글 없앰). 시작 카드 견본도 가로 두 장(`sample-strip-saju.jpg` · `sample-strip-palm.jpg`).
 - 렌더 · 확인 `design-review/lotte-cine-review/two-1229/`(혼자 · 둘 · 견본).
 
+
+## 시네살롱 전용 앱(2026-12-29)
+
+사용자 지시 「시네살롱용 앱 — 딱 이 프로그램만 열리게. 최신 프로그램이 일반 앱 · 이 앱 둘 다 반영. 관리자 비번은 시네살롱 앱에서 4자리 2580」.
+
+- **같은 웹 · 같은 앱 코드.** 전용 앱은 일반 포토부스 앱과 같은 앱(latest.json 자동 업데이트)이고, 시작 주소만 `/booth?only=lotte-cine-saju-palm&k=<설치 기기 키>` 다. 롯데 프로그램을 고쳐 배포하면 일반 앱 · 전용 앱이 함께 바뀐다.
+- **이 프로그램만** — `src/lib/booth/locked-app.ts`. 주소의 `only` 가 있으면 `readDeviceBoothMode()` 가 늘 그 모드를 낸다(기기에 다른 프로그램을 골라 둔 적이 있어도). 관리자 홈의 「프로그램 바꾸기」 · 「내 묶음」 · 「최근에 쓴 프로그램」이 빠지고 「이 앱은 이 프로그램만 열어요」. 같은 창 안에서는 sessionStorage 로 이어진다.
+- **관리자 비밀번호 4자리 2580** — 키패드가 4자리(`AdminPin length`), 확인은 서버가 설치 기기 키 `dv-lotte-cine` 의 기기 비밀번호로(`device-pin.ts` · 운영 버킷 `device-config/lotte-cine/admin-pin.json`). 바꾸기 · 지우기: `node scripts/device-pin.mjs set lotte-cine <4~6자리>` · `reset lotte-cine`. 인터넷이 끊기면 앱 config 의 `adminPin`(2580)으로 연다. 단, 화면을 아예 못 불러와 앱의 끊김 화면(offline.html)이 뜨면 그 키패드는 아직 6자리라 Ctrl+Shift+F12 로 끈다(앱 새 버전을 올릴 때 고침).
+- 일반 포토부스 앱(주소에 only 없음)은 그대로 — 6자리 공통 비밀번호, 프로그램 바꾸기 있음.
+- **설치 파일** — 맥에서 `node tools/booth-app/build-lotte-setup.mjs --out <폴더>`(본 저장소 tools/booth-app, git 제외 로컬 도구 · 별내 설치를 본뜸). 설치 폴더 `C:\ACSCENT-CineSalon` · `ACSCENT-CineSalon.exe` · 데이터 폴더 appId `acscent-cinesalon`(일반 앱과 안 섞임) · 바로가기 「시네살롱 신년운세」(cine SALON 아이콘) · 시작프로그램 등록. 같은 PC 에 일반 앱이 로그인 때 함께 켜지면 카메라를 다퉈 — 설치 중 물어보고 그 자동 시작만 `C:\ACSCENT-CineSalon\startup-off` 로 뺀다. 캐논 DLL · DNP 드라이버가 들어 있어 공개 주소에 올리지 않는다(B2B PJ-2612-19/작업자료/앱설치파일_시네살롱_1229).
+- 설치 기기 키는 `tools/booth-app/release/.lotte-device-key`(git 제외)에만 있다.

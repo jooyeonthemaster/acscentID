@@ -3,6 +3,7 @@
 // 포토부스 관리자 창의 화면들(2026-12-09 개편) — 홈 · 프로그램 고르기 · 내 묶음 · 운영 안내. 옛 설정 화면(운영 모드 범위 · 화면 크기 ·
 // 디자인 · 배경)은 「화면 · 기기 설정」으로 그대로 남는다(BoothAdminDialog). 창 틀(RetroWindow)과 색 변수(--rt-*)는 그 창 것을 쓴다.
 
+import { lockedBoothMode } from '@/lib/booth/locked-app'
 import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, BarChart3, Check, ChevronRight, Clock3, FolderOpen, FolderPlus, Laptop, LayoutGrid, Megaphone, Play, Plus, Printer, RefreshCw, Settings2, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { hasProgramSettings, isComboMode, isShellMode } from './ProgramSettings'
@@ -62,7 +63,9 @@ function VideoBadge() {
 export function AdminHome({ ctx }: { ctx: AdminCtx }) {
   const info = modeInfo(ctx.current)
   const current = ctx.current
-  const recent = useMemo(() => readRecentModes().filter((id) => id !== current).slice(0, 4), [current])
+  // 프로그램 하나만 여는 전용 앱(시네살롱 앱) — 프로그램 바꾸기 · 묶음 · 최근 프로그램을 뺀다(locked-app.ts)
+  const [locked] = useState(() => Boolean(lockedBoothMode()))
+  const recent = useMemo(() => (locked ? [] : readRecentModes().filter((id) => id !== current).slice(0, 4)), [current, locked])
   const n = ctx.notice
   const stats = useBoothStats()
   const [today] = useState(() => kstDay(Date.now()))
@@ -74,11 +77,11 @@ export function AdminHome({ ctx }: { ctx: AdminCtx }) {
         <Thumb info={info} size="lg" />
         <h3 className="bad-now-name"><em>{info.wordmark}</em> {info.name} {info.video && <VideoBadge />}</h3>
         <p className="bad-now-sub">
-          {ctx.deviceMode ? '이 부스만 따로 고른 프로그램이에요.' : '모든 부스 공통 프로그램을 따라요.'} 앱을 다시 시작해도 이 프로그램이 열려요.
+          {locked ? '이 앱은 이 프로그램만 열어요.' : ctx.deviceMode ? '이 부스만 따로 고른 프로그램이에요.' : '모든 부스 공통 프로그램을 따라요.'} 앱을 다시 시작해도 이 프로그램이 열려요.
         </p>
         {hasProgramSettings(ctx.current) && (
           <button type="button" className="rt-btn bad-now-settings" disabled={ctx.offline} onClick={() => ctx.openSettings(ctx.current)}>
-            <SlidersHorizontal size={20} aria-hidden="true" /> 이 프로그램 설정{isShellMode(ctx.current) ? '(디자인 · 배경 · 프레임)' : isComboMode(ctx.current) ? '(카드 얼굴 · 인화지 QR)' : '(인화 장수)'}
+            <SlidersHorizontal size={20} aria-hidden="true" /> 이 프로그램 설정{isShellMode(ctx.current) ? '(디자인 · 배경 · 프레임)' : isComboMode(ctx.current) ? '(인화지 QR)' : '(인화 장수)'}
           </button>
         )}
         <button type="button" className="bad-now-stats" onClick={() => ctx.go('stats')}>
@@ -95,8 +98,12 @@ export function AdminHome({ ctx }: { ctx: AdminCtx }) {
         )}
       </section>
       <div className="bad-tiles">
-        <AdminTile primary blocked={ctx.offline} icon={<LayoutGrid aria-hidden="true" />} title="프로그램 바꾸기" sub={`${MODE_INFOS.length}종 · 누르면 이 부스에서 바로 시작`} onClick={() => ctx.go('programs')} />
-        <AdminTile blocked={ctx.offline} icon={<FolderOpen aria-hidden="true" />} title="내 묶음" sub={`${ctx.folders.folders.length ? `${ctx.folders.folders.length}개 · ` : ''}데모 날 보여 줄 프로그램 모음 · 모든 부스 공통`} onClick={() => ctx.go('folders')} />
+        {!locked && (
+          <>
+            <AdminTile primary blocked={ctx.offline} icon={<LayoutGrid aria-hidden="true" />} title="프로그램 바꾸기" sub={`${MODE_INFOS.length}종 · 누르면 이 부스에서 바로 시작`} onClick={() => ctx.go('programs')} />
+            <AdminTile blocked={ctx.offline} icon={<FolderOpen aria-hidden="true" />} title="내 묶음" sub={`${ctx.folders.folders.length ? `${ctx.folders.folders.length}개 · ` : ''}데모 날 보여 줄 프로그램 모음 · 모든 부스 공통`} onClick={() => ctx.go('folders')} />
+          </>
+        )}
         <AdminTile on={n.active} icon={<Megaphone aria-hidden="true" />} title="운영 안내 화면" sub={n.active ? `표시 중 · ${n.title}` : '휴식 · 점검 · 식사 · 운영 종료 · 재개 타이머'} onClick={() => ctx.go('notice')} />
         <AdminTile icon={<Settings2 aria-hidden="true" />} title="이 기기 설정" sub="부스 이름 · 카메라 · 소리 · 자동 복귀 시간 · 화면 크기 · 기기 점검" onClick={() => ctx.go('settings')} />
         <AdminTile wide blocked={ctx.offline} icon={<Printer aria-hidden="true" />} title="샘플 인쇄" sub="새로 만든 4×6 카드 샘플을 이 부스 프린터로 바로 인쇄해요" onClick={() => ctx.go('samples')} />

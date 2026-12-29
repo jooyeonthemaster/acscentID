@@ -9,6 +9,7 @@ import { findKioskMode } from '@/lib/kiosk/modes'
 import { useDeviceKioskMode, writeDeviceKioskMode } from '@/lib/kiosk/device-mode'
 import { findBoothMode } from '@/lib/booth/modes'
 import { readDeviceBoothMode, subscribeDeviceBoothMode } from '@/lib/booth/device-mode'
+import { lockedDeviceKey } from '@/lib/booth/locked-app'
 import { parsePassSettings } from '@/lib/booth/pass-policy'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { currentBoothModeId, useProgramLook, writeProgramLook } from '@/lib/booth/device-look'
@@ -112,7 +113,7 @@ export function useScreenBackgrounds(target: ScreenTarget) {
 
   const unlock = useCallback(async (pin: string) => {
     const response = await fetch('/api/screen-backgrounds/unlock', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, device: lockedDeviceKey() ?? undefined }),
       signal: AbortSignal.timeout(12000),
     })
     if (response.status === 401) return false

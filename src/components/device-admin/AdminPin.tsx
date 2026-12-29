@@ -1,7 +1,7 @@
 'use client'
 
-// 관리자 비밀번호 6자리 — 포토부스 · 키오스크가 같은 키패드를 쓴다(앱의 끊김 화면 offline.html 도 같은 배열 · 같은 말).
-// 여섯 자리가 차면 바로 확인한다. 실제 키보드 숫자 · Backspace 도 된다.
+// 관리자 비밀번호 6자리(시네살롱 전용 앱은 4자리) — 포토부스 · 키오스크가 같은 키패드를 쓴다(앱의 끊김 화면 offline.html 도 같은 배열 · 같은 말).
+// 자리가 다 차면 바로 확인한다. 실제 키보드 숫자 · Backspace 도 된다.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorStatus, errorText } from '@/components/kiosk-admin/admin-ui'
@@ -18,14 +18,15 @@ type Outcome =
   | 'unknown'
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '닫기', '0', '지우기'] as const
-const LENGTH = 6
 
-export function AdminPin({ unlock, checkOnDevice, reauth = false, onDone, onClose }: {
+export function AdminPin({ unlock, checkOnDevice, reauth = false, length: LENGTH = 6, onDone, onClose }: {
   unlock: (pin: string) => Promise<boolean>
   /** 인터넷이 안 될 때 앱에 물어본다. 앱이 아니면 null */
   checkOnDevice: (pin: string) => Promise<DevicePinCheck | null>
   /** 인증 10분이 지나 다시 받는 중 */
   reauth?: boolean
+  /** 자릿수 — 시네살롱 전용 앱은 4(locked-app.ts), 그 밖은 6 */
+  length?: number
   onDone: (outcome: Outcome) => void
   onClose: () => void
 }) {
@@ -79,7 +80,7 @@ export function AdminPin({ unlock, checkOnDevice, reauth = false, onDone, onClos
     } finally {
       if (!stale()) { setPin(''); setChecking(false) }
     }
-  }, [pin, checking, waitSec, unlock, checkOnDevice, onDone, onClose])
+  }, [pin, checking, waitSec, unlock, checkOnDevice, onDone, onClose, LENGTH])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -94,7 +95,7 @@ export function AdminPin({ unlock, checkOnDevice, reauth = false, onDone, onClos
   return (
     <div className="dpin">
       <h2>관리자 비밀번호</h2>
-      <p>{reauth ? '인증하고 10분이 지났어요. 6자리를 다시 눌러 주세요' : '6자리를 눌러 주세요'}</p>
+      <p>{reauth ? `인증하고 10분이 지났어요. ${LENGTH}자리를 다시 눌러 주세요` : `${LENGTH}자리를 눌러 주세요`}</p>
       <div className="dpin-dots" role="img" aria-label={`${pin.length}자리 입력됨`}>
         {Array.from({ length: LENGTH }, (_, index) => <i key={index} data-on={index < pin.length || undefined} />)}
       </div>

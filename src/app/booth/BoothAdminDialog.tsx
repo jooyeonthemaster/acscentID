@@ -14,6 +14,7 @@ import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import type { useScreenBackgrounds } from '@/lib/screen-backgrounds/use-screen-backgrounds'
 import { findBoothMode } from '@/lib/booth/modes'
 import { writeDeviceBoothMode } from '@/lib/booth/device-mode'
+import { adminPinLength } from '@/lib/booth/locked-app'
 import { useMarkBoothAdminOpen } from '@/lib/booth/admin-bus'
 import { useBoothNotice } from '@/lib/booth/notice'
 import { AdminHome, FolderView, NoticeEditor, ProgramPicker, VIEW_TITLES, type AdminCtx, type AdminView } from './admin/AdminViews'
@@ -76,7 +77,7 @@ export function BoothAdminDialog({ screen, onClose, extra }: {
   return (
     <AdminFrame device="booth" name={boothName} label="포토부스 관리자" size={auth === 'pin' ? 'pin' : 'full'} focusKey={auth} onClose={onClose} overlay={quitNode}>
       {auth === 'pin' ? (
-        <AdminPin unlock={unlock} checkOnDevice={checkPinOnBooth} onDone={onPin} onClose={onClose} />
+        <AdminPin unlock={unlock} checkOnDevice={checkPinOnBooth} length={adminPinLength()} onDone={onPin} onClose={onClose} />
       ) : (
         <AdminBody
           key={auth}

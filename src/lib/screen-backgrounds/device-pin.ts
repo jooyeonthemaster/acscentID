@@ -13,6 +13,8 @@ import { BackgroundError } from './store'
 export const DEVICE_CONFIG_BUCKET = 'device-config'
 const pinPath = (device: string) => `${device}/admin-pin.json`
 const PIN = /^\d{6}$/
+/** 맥에서 정한 기기 비밀번호(scripts/device-pin.mjs set) — 시네살롱 전용 앱은 4자리(2026-12-29) */
+const SAVED_PIN = /^\d{4,6}$/
 
 interface SavedPin { salt: string; hash: string; updatedAt: number }
 
@@ -45,7 +47,7 @@ export async function correctPinFor(deviceKey: unknown, pin: unknown): Promise<b
   const device = readDeviceKey(deviceKey)
   const saved = device ? await readDevicePin(device) : null
   if (!saved) return correctDevicePin(pin)
-  return typeof pin === 'string' && PIN.test(pin) && same(hashPin(pin, saved.salt), saved.hash)
+  return typeof pin === 'string' && SAVED_PIN.test(pin) && same(hashPin(pin, saved.salt), saved.hash)
 }
 
 /** 이 기기의 비밀번호를 정한다(null = 지우고 공통 비밀번호로) */

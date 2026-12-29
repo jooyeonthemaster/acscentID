@@ -8,6 +8,7 @@
 
 import { BOOTH_MODE_IDS } from './modes'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
+import { lockedBoothMode } from './locked-app'
 
 const KEY = 'acscent-booth-device-mode-v1'
 /** 설치 파일에서 고른 시작 프로그램을 어디까지 받아 적었나(고른 때) */
@@ -40,13 +41,16 @@ export function takeShellStartMode() {
 takeShellStartMode()
 
 /** 이 부스에 따로 고른 운영 모드 — 없거나 없어진 모드면 null(모든 부스 공통 운영 모드를 따른다) */
+// 프로그램 하나만 여는 전용 앱(locked-app.ts — 시네살롱 앱)은 늘 그 프로그램
 export function readDeviceBoothMode(): string | null {
-  return readStored()?.mode ?? null
+  return lockedBoothMode() ?? readStored()?.mode ?? null
 }
 
 /** 무료 AI 생성 표를 받을 때 내는 서버 증표 */
 export function readDeviceBoothToken(): string | null {
-  return readStored()?.token || null
+  const stored = readStored()
+  const locked = lockedBoothMode()
+  return (locked && stored?.mode !== locked ? '' : stored?.token) || null
 }
 
 function notify() { listeners.forEach((fn) => fn()) }

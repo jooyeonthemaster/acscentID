@@ -24,7 +24,7 @@ export function isShellMode(id: string): boolean {
   return !mode.program && mode.id !== ROBOT_SHOW_MODE && mode.id !== PICK_MODE && mode.id !== JIMFF_MODE
 }
 
-/** 롯데시네마 사주 + 손금 — 카드 얼굴(AI 초상 · 찍은 사진) · 인화지 QR */
+/** 롯데시네마 사주 + 손금 — 인화지 QR */
 export const isComboMode = (id: string): boolean => Boolean(findProgram(findBoothMode(id).program)?.reading?.combo)
 
 /** 「프로그램 설정」이 있는 모드 */
