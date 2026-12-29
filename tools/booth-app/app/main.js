@@ -993,6 +993,8 @@ ipcMain.handle('booth:print', async (event, imageDataUrl, options) => {
   const PRINT_ANSWER_MS = 6000
   const started = Date.now()
   log('인쇄 시작', `copies=${copies}`, options && options.cut ? `cut=${options.cut}` : '')
+  photoPrinting++ // 남은 인화 장수는 다 뽑을 때까지 묻지 않는다(프린터가 자료를 받는 중)
+  lastPrintAt = Date.now()
   return new Promise((resolve) => {
     let answered = false
     const answer = (value) => {
@@ -1007,6 +1009,9 @@ ipcMain.handle('booth:print', async (event, imageDataUrl, options) => {
     }, PRINT_ANSWER_MS)
     execFile('powershell.exe', args, { windowsHide: true, timeout: 180000 }, (error, stdout, stderr) => {
       fs.unlink(file, () => {})
+      photoPrinting = Math.max(0, photoPrinting - 1)
+      lastPrintAt = Date.now()
+      mediaAfterPrint()
       const out = String(stdout || '').trim()
       const took = `${((Date.now() - started) / 1000).toFixed(1)}s`
       if (!error && /^printed\|/m.test(out)) {
@@ -1021,6 +1026,46 @@ ipcMain.handle('booth:print', async (event, imageDataUrl, options) => {
     })
   })
 })
+
+// ───── 남은 인화 장수(2026-12-29 사용자 「관리자 창에서 프린터랑 소통해서 인화 장수가 몇 장 남았는지」 — JIMFFLEX 데스크 것을 옮김) ─────
+// DNP 프린터에 USB 로 직접 묻는다(dnp-media.ps1 — INFO MQTY). 윈도우 인쇄 대기열은 대답을 못 받아서 usbprint 장치 길을 연다.
+// 인쇄 중 · 인쇄 뒤 60초는 묻지 않는다(대기열이 아직 자료를 보내는 중일 수 있다) — 그동안은 마지막 값.
+let photoPrinting = 0
+let lastPrintAt = 0
+let mediaRun = null
+let mediaCache = null // { ok, left, full, at, error }
+let mediaTimer = null
+const MEDIA_QUIET_MS = 60000
+function dnpMedia(force = false) {
+  if (process.platform !== 'win32') return Promise.resolve({ ok: false, left: null, full: null, at: Date.now(), error: '윈도우에서만 물어요' })
+  if (mediaRun) return mediaRun
+  if (!force && mediaCache && Date.now() - mediaCache.at < 30000) return Promise.resolve(mediaCache)
+  if (photoPrinting > 0 || Date.now() - lastPrintAt < MEDIA_QUIET_MS) return Promise.resolve(mediaCache ? { ...mediaCache, busy: true } : { ok: false, left: null, full: null, at: Date.now(), busy: true, error: '인쇄 중' })
+  mediaRun = runPs(['-File', path.join(__dirname, 'dnp-media.ps1')], 15000).then(({ error, out, err }) => {
+    const line = String(out || '').trim().split(/\r?\n/).pop() || ''
+    const m = /^media\|(\d+)\|(-?\d+)\|/.exec(line)
+    const next = m
+      ? { ok: true, left: Number(m[1]), full: Number(m[2]) > 0 ? Number(m[2]) : null, at: Date.now(), error: null }
+      : {
+          ok: false, left: null, full: null, at: Date.now(),
+          error: (line.startsWith('none')
+            ? `DNP 사진 프린터를 USB 로 찾지 못했어요 (${line.replace(/^none\|?/, '') || '목록 없음'})`
+            : line.startsWith('fail|') ? line.slice(5)
+            : error?.killed ? '프린터 확인이 15초 안에 끝나지 않았어요'
+            : (String(err || '').trim().split(/\r?\n/).find(Boolean) || error?.message || line || '프린터 확인 결과가 비어 있어요')).slice(0, 300),
+        }
+    if (!mediaCache || mediaCache.left !== next.left || mediaCache.ok !== next.ok) log('남은 인화 장수', next.ok ? `${next.left}${next.full ? ` / ${next.full}` : ''}장` : `모름 — ${next.error}`)
+    mediaCache = next
+    return next
+  }).finally(() => { mediaRun = null })
+  return mediaRun
+}
+/** 뽑고 나면 조용해진 뒤(60초 + 5초) 다시 묻는다 */
+function mediaAfterPrint() {
+  clearTimeout(mediaTimer)
+  mediaTimer = setTimeout(() => { if (photoPrinting === 0) void dnpMedia(true) }, MEDIA_QUIET_MS + 5000)
+}
+ipcMain.handle('booth:printer-media', (_e, force) => dnpMedia(Boolean(force)))
 
 ipcMain.handle('booth:quit', () => {
   // 응답을 먼저 돌려주고 끈다

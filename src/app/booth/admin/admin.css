@@ -518,3 +518,10 @@ textarea.bad-input { line-height: 1.5; }
 /* 고른 선택지의 체크 배지(오른쪽 위)가 글자를 덮지 않게 */
 .bad-common-opts .rt-choice[aria-pressed='true'],
 .bad-common-opts .rt-choice[aria-checked='true'] { padding-right: 40px; }
+
+/* ── 홈 — 남은 인화지(앱 1.2.10~) ── */
+.bad-now-paper { flex-wrap: wrap; }
+.bad-now-paper small { font-size: 13px; color: var(--rt-ink-faint); font-weight: 600; }
+.bad-now-paper .bad-now-paper-why { flex: 1 1 200px; min-width: 0; line-height: 1.35; color: var(--rt-ink-soft); }
+.bad-now-paper em { font-style: normal; font-size: 13px; font-weight: 800; color: #fff; background: #c2261b; padding: 2px 8px; }
+.bad-now-paper[data-low] b { color: #c2261b; }

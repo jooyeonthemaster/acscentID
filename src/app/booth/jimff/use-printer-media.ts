@@ -17,9 +17,9 @@ import { noteAct } from '@/lib/ops-monitor/acts-client'
 /** 이만큼 아래면 빨갛게 — 롤 갈 준비(4x6 장수) */
 export const PAPER_LOW = 50
 
-/** 프린터가 센 숫자 하나가 4x6 몇 장인가 — 4x6 롤(새 롤 400)만 1, 6x8 롤(200) · 모르면 2 */
+/** 프린터가 센 숫자 하나가 4x6 몇 장인가 — 4x6 롤(새 롤 DS620 400 · DS-RX1 700)이면 1, 6x8 롤(200 · 350) · 모르면 2 */
 export function sheetsPerCount(full: number | null | undefined): 1 | 2 {
-  return full === 400 ? 1 : 2
+  return full === 400 || full === 700 ? 1 : 2
 }
 
 /** 프린터 대답 → 4x6 로 뽑을 수 있는 장수 */
@@ -29,6 +29,8 @@ export function printableSheets(m: Pick<PrinterMedia, 'left' | 'full'>): number 
 
 export interface PrinterPaper {
   left: number | null
+  /** 프린터가 말한 그대로 — 남은 숫자 · 새 롤 숫자(모르면 null) */
+  raw: { count: number; full: number | null } | null
   /** 장수를 모를 때 이유(확인 중이면 '확인 중') */
   why: string | null
   /** 지금 바로 다시 묻기 */
@@ -38,6 +40,7 @@ export interface PrinterPaper {
 export function usePrinterPaper(enabled = true): PrinterPaper {
   const [left, setLeft] = useState<number | null>(null)
   const [why, setWhy] = useState<string | null>('확인 중')
+  const [raw, setRaw] = useState<PrinterPaper['raw']>(null)
   const askRef = useRef<(force?: boolean) => void>(() => undefined)
   /** 지난번 프린터 숫자 — 바뀐 때만 기록에 적는다 */
   const lastRaw = useRef<number | null>(null)
@@ -60,7 +63,7 @@ export function usePrinterPaper(enabled = true): PrinterPaper {
             else noteAct('paper', true, `인화 가능 ${sheets}장(${raw})`)
             lastRaw.current = m.left
           }
-          setLeft(sheets); setWhy(null)
+          setLeft(sheets); setWhy(null); setRaw({ count: m.left, full: m.full })
         }
         else if (!m.busy) { setLeft(null); setWhy(m.error || '프린터가 대답하지 않았어요.') } // 인쇄 중이라 못 물었으면 보이던 값을 그대로 둔다
       }).catch((e: unknown) => { if (alive) { setLeft(null); setWhy(e instanceof Error ? e.message : '앱에 묻지 못했어요.') } })
@@ -71,7 +74,7 @@ export function usePrinterPaper(enabled = true): PrinterPaper {
     return () => { alive = false; window.clearInterval(timer) }
   }, [enabled])
   const recheck = useCallback(() => askRef.current(true), [])
-  return { left, why: left === null ? why : null, recheck }
+  return { left, raw: left === null ? null : raw, why: left === null ? why : null, recheck }
 }
 
 export function usePrinterLeft(enabled = true): number | null {

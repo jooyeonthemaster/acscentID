@@ -15,6 +15,8 @@ import { NoticeCard, useNow } from './NoticeScreen'
 import { AdminTile } from '@/components/device-admin/AdminFrame'
 import './admin.css'
 import { kstDay, summarize, useBoothStats } from '@/lib/booth/stats'
+import { getBoothShell } from '@/lib/photobooth/booth-shell'
+import { PAPER_LOW, usePrinterPaper } from '../jimff/use-printer-media'
 
 export type AdminView = 'home' | 'programs' | 'folders' | 'notice' | 'settings' | 'program' | 'stats' | 'remote' | 'samples'
 
@@ -85,6 +87,7 @@ export function AdminHome({ ctx }: { ctx: AdminCtx }) {
           <b>손님 {todayCell.start}</b><b>완성 {todayCell.done}</b><b>인화 {todayCell.print}장</b>
           <ChevronRight size={20} aria-hidden="true" />
         </button>
+        <PaperLeft />
         {n.active && (
           <button type="button" className="bad-now-notice" onClick={() => ctx.go('notice')}>
             <Megaphone size={18} aria-hidden="true" /> 손님 화면에 「{n.title}」 안내 표시 중
@@ -119,6 +122,31 @@ export function AdminHome({ ctx }: { ctx: AdminCtx }) {
       )}
       {ctx.switchError && <p className="bad-error" role="alert">{ctx.switchError}</p>}
     </div>
+  )
+}
+
+/** 남은 인화지 — 앱이 DNP 프린터에 USB 로 직접 묻는다(앱 1.2.10~, 2026-12-29 사용자 「관리자 창에서 인화 장수가 몇 장 남았는지」).
+ *  4x6 장수로 보인다(6x8 롤이면 프린터 숫자 × 2). 누르면 지금 다시 묻는다. 브라우저로 연 관리자 창에서는 숨긴다 */
+function PaperLeft() {
+  const [inApp] = useState(() => typeof window !== 'undefined' && Boolean(getBoothShell()))
+  const paper = usePrinterPaper(inApp)
+  if (!inApp) return null
+  const low = paper.left !== null && paper.left < PAPER_LOW
+  return (
+    <button type="button" className="bad-now-stats bad-now-paper" data-low={low ? '' : undefined} onClick={paper.recheck} title="누르면 프린터에 다시 물어요">
+      <Printer size={22} aria-hidden="true" />
+      <span>남은 인화지</span>
+      {paper.left !== null ? (
+        <>
+          <b>{paper.left}장</b>
+          {low && <em>곧 롤 교체</em>}
+          {paper.raw && <small>프린터 {paper.raw.count}{paper.raw.full ? ` / 새 롤 ${paper.raw.full}` : ''}</small>}
+        </>
+      ) : (
+        <small className="bad-now-paper-why">{paper.why ?? '확인 중'}</small>
+      )}
+      <RefreshCw size={18} aria-hidden="true" />
+    </button>
   )
 }
 
