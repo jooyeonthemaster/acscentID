@@ -15,6 +15,7 @@ import type { ReadingStory, SajuView } from '@/lib/booth/programs/reading'
 import type { HandCutout } from './palm-cutout'
 import type { PalmScan } from './palm-scan'
 import { drawHand, meaning } from './palm-print'
+import { LOTTE_PALM_LINES, LOTTE_PALM_TIPS } from './lotte-palm-lines'
 import { grain } from './portrait-print'
 import { READING_H, READING_W, wrap } from './reading-print'
 
@@ -152,15 +153,30 @@ export function fortuneSentences(story: ReadingStory, palm: SajuPalmPrintInput['
   const saju = [...split(story.lines[0] ?? ''), ...split(story.lines[1] ?? '')]
   const out = saju.slice(0, 2)
   if (palm) {
+    // 2026-12-29 겹침 점검 — 셋째 줄이 주인공 손금 풀이(12가지)에 묶여 가상 손님 55%가 같은 문장이었다 →
+    //   손의 여덟 자리 가운데 하나(주인공 손금은 두 배)를 고르고, 그 자리 말 네 가지(lotte-palm-lines.ts) 가운데 하나.
+    //   넷째 줄(한마디)도 여덟 자리 tip 가운데 셋째 줄과 다른 자리에서. 손 측정값 + 사주 글로 고르니 같은 손 · 같은 글이면 화면 · 인화가 같다
     const r = palm.report
-    out.push(...split(meaning(r.hero.reading)).slice(0, 1))
-    const tips = [...new Set([r.hero.tip, r.shape.tip, r.fingers.thumb.tip, r.fingers.indexRing.tip, r.fingers.little.tip].map((t) => split(t ?? '')[0]).filter(Boolean))]
-    out.push(tips[handSeed(palm) % tips.length] ?? split(r.hero.tip)[0])
+    const seed = (handSeed(palm) ^ textSeed(`${story.keyword}|${story.title}|${story.lines[0] ?? ''}`)) >>> 0
+    const spots = [r.hero, r.hero, r.lines.life, r.lines.head, r.lines.heart, r.lines.fate, r.shape, r.fingers.thumb, r.fingers.indexRing, r.fingers.little]
+    const spot = spots[seed % spots.length]
+    const said = LOTTE_PALM_LINES[spot.key]
+    out.push(said?.length ? said[Math.floor(seed / spots.length) % said.length] : split(meaning(spot.reading))[0] ?? split(meaning(r.hero.reading))[0])
+    const tips = [...new Set([r.hero, r.lines.life, r.lines.head, r.lines.heart, r.lines.fate, r.shape, r.fingers.thumb, r.fingers.indexRing, r.fingers.little]
+      .filter((v) => v !== spot).flatMap((v) => LOTTE_PALM_TIPS[v.key] ?? [split(v.tip ?? '')[0]]).filter(Boolean))]
+    out.push(tips[Math.floor(seed / 97) % tips.length] ?? split(r.hero.tip)[0])
   } else {
     out.push(...split(story.lines[2] ?? '').slice(0, 1))
   }
   if (out.length < 3) out.push(...saju.slice(2), story.wish)
   return out.slice(0, 4)
+}
+
+/** 글로 만든 수(FNV-1a) — 같은 손이라도 사람(사주 글)이 다르면 다른 줄 */
+function textSeed(t: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193) >>> 0
+  return h
 }
 
 /** 손 측정값으로 만든 작은 수 — 같은 손이면 늘 같다(화면 · 인화 · 휴대폰이 어긋나지 않게) */
