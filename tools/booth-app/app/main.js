@@ -535,11 +535,18 @@ function createWindow() {
 // ── 별내 체험기 앱 아이콘(1.2.8 — 2026-12-21 사용자 지시 「앱 아이콘: 파란 라운드 사각형 안 카메라 + 오른쪽 아래 한글 별내」)
 // 시작 주소가 펀그라운드 시작 화면이면 별내 아이콘(funground.ico)으로 창을 띄우고, 바탕화면 · 시작프로그램 바로가기 아이콘도 바꾼다(이미 깔린 기기 포함).
 const isFungroundApp = /\/booth-demo\/funground\//.test(String(config.appUrl || ''))
-const APP_ICON = path.join(__dirname, isFungroundApp && fs.existsSync(path.join(__dirname, 'funground.ico')) ? 'funground.ico' : 'booth.ico')
+// 롯데시네마 cine SALON 전용 앱(1.2.12 — 2026-12-30 사용자 「작업 표시줄 아이콘도 이거 전용으로」) — 설치 파일(build-lotte-setup.mjs)이 appId acscent-cinesalon · 시작 주소 ?only=lotte-cine-saju-palm 로 깐다.
+// 창 · 작업 표시줄 · 바로가기 모두 cinesalon.ico(짐플렉스 아이콘 틀: 버건디 · 금 테두리 · 필름 릴 · 「신년운세」)
+const isCineSalonApp = config.appId === 'acscent-cinesalon' || /[?&]only=lotte-cine-saju-palm(?:&|$)/.test(String(config.appUrl || ''))
+const iconFile = isCineSalonApp ? 'cinesalon.ico' : isFungroundApp ? 'funground.ico' : 'booth.ico'
+const APP_ICON = path.join(__dirname, fs.existsSync(path.join(__dirname, iconFile)) ? iconFile : 'booth.ico')
+// 작업 표시줄에서 일반 포토부스 앱과 따로 묶이게(같은 PC 에 둘 다 있어도 아이콘이 섞이지 않는다)
+if (isCineSalonApp && process.platform === 'win32') app.setAppUserModelId('com.acscent.cinesalon')
 
 function refreshShortcutIcons() {
-  if (process.platform !== 'win32' || !isFungroundApp) return
-  const folders = [app.getPath('desktop'), path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup')]
+  if (process.platform !== 'win32' || !(isFungroundApp || isCineSalonApp)) return
+  let changed = 0
+  const folders = [app.getPath('desktop'), path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup'), path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'Desktop')]
   for (const dir of folders) {
     let names = []
     try { names = fs.readdirSync(dir).filter((n) => n.toLowerCase().endsWith('.lnk')) } catch { continue }
@@ -549,13 +556,15 @@ function refreshShortcutIcons() {
         const link = shell.readShortcutLink(file)
         if (path.resolve(link.target || '').toLowerCase() !== path.resolve(process.execPath).toLowerCase()) continue
         if (path.resolve(link.icon || '').toLowerCase() === APP_ICON.toLowerCase()) continue
-        shell.writeShortcutLink(file, 'update', { icon: APP_ICON, iconIndex: 0 })
+        if (shell.writeShortcutLink(file, 'update', { icon: APP_ICON, iconIndex: 0, ...(isCineSalonApp ? { appUserModelId: 'com.acscent.cinesalon' } : {}) })) changed++
         log('바로가기 아이콘 바꿈', file)
       } catch (e) {
         log('바로가기 아이콘 못 바꿈', file, e.message)
       }
     }
   }
+  // 윈도우는 아이콘을 경로로 기억한다 — 바꿨으면 아이콘 캐시를 새로 읽힌다(짐플렉스와 같은 방법)
+  if (changed) execFile(path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'ie4uinit.exe'), ['-show'], { windowsHide: true, timeout: 15000 }, () => {})
 }
 
 // ── 사진 프린터 연결(1.2.8 — 원격 관리 · 알림용). 앱 설정 프린터(없으면 윈도우 기본 프린터)를 윈도우에 묻는다. 1분 동안 기억

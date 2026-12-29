@@ -8,6 +8,7 @@ export const APP_FILES = [
   ['offline.html', 'app/offline.html'],
   ['booth.ico', 'app/booth.ico'],
   ['funground.ico', 'app/funground.ico'],
+  ['cinesalon.ico', 'app/cinesalon.ico'],
   ['print-photo.ps1', 'app/print-photo.ps1'],
   ['raw-print.ps1', 'app/raw-print.ps1'],
   ['serial-probe.ps1', 'app/serial-probe.ps1'],
