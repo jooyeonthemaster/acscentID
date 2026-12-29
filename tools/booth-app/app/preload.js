@@ -40,6 +40,8 @@ contextBridge.exposeInMainWorld('boothShell', {
   offlineRetry: () => ipcRenderer.invoke('booth:offline-retry'),
   /** 사진 프린터 연결(1.2.8) — { state: ok · offline · missing · error, name, detail } */
   printerStatus: () => ipcRenderer.invoke('booth:printer-status'),
+  /** 남은 인화 장수(1.2.10, DNP 프린터에 USB 로 직접) — { ok, left, full, at, error, busy } */
+  printerMedia: (force) => ipcRenderer.invoke('booth:printer-media', Boolean(force)),
   /** 화면 배율 (1 = 100%) */
   setZoom: (factor) => ipcRenderer.invoke('booth:set-zoom', factor),
 })

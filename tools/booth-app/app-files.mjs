@@ -12,6 +12,7 @@ export const APP_FILES = [
   ['raw-print.ps1', 'app/raw-print.ps1'],
   ['serial-probe.ps1', 'app/serial-probe.ps1'],
   ['usb-print.ps1', 'app/usb-print.ps1'],
+  ['dnp-media.ps1', 'app/dnp-media.ps1'],
   ['strip-devmode.b64', 'app/strip-devmode.b64'],
   // 기기 점검 상황판(config startPage 'diag' 일 때만 열림 — 「포토부스 테스트」)
   ['diag.html', 'app/diag.html'],
