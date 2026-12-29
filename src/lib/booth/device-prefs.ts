@@ -12,6 +12,10 @@ export interface DevicePrefs {
   cameraLabel: string
   /** 소리 크기 0~1 — 영상 대사 · 배경음악 · 효과음 모두에 곱한다(device-audio.ts) */
   volume: number
+  /** 배경음악 크기 0~1(5% 단위) — 「이 기기 설정」 밀대(2026-12-29 사용자 지시). 영상판 배경음악(stage-bgm.ts)에 volume 과 함께 곱한다 */
+  musicVolume: number
+  /** 목소리 · 효과음 크기 0~1(5% 단위) — 배경음악이 아닌 모든 소리에 volume 과 함께 곱한다 */
+  voiceVolume: number
   /** 손님 손이 멈추고 「계속할까요?」가 뜨기까지(초). 0 = 화면 기본(프로그램 45초 · 매장 30초) */
   idleSec: number
   /** 첫 화면에서 대기화면(한복 로봇 등)이 켜지기까지(초). 0 = 기본 60초 */
@@ -20,10 +24,16 @@ export interface DevicePrefs {
 
 const KEY = 'acscent-booth-device-prefs-v1'
 export const BOOTH_NAME_MAX = 20
-export const DEFAULT_DEVICE_PREFS: DevicePrefs = { name: '', cameraId: '', cameraLabel: '', volume: 1, idleSec: 0, standbySec: 0 }
+export const DEFAULT_DEVICE_PREFS: DevicePrefs = { name: '', cameraId: '', cameraLabel: '', volume: 1, musicVolume: 1, voiceVolume: 1, idleSec: 0, standbySec: 0 }
 export const VOLUME_CHOICES = [0, 0.25, 0.5, 0.75, 1] as const
 export const IDLE_CHOICES = [0, 30, 45, 60, 90, 120] as const
 export const STANDBY_CHOICES = [0, 30, 60, 120, 300] as const
+
+/** 밀대 값 — 0~1, 5% 단위. 없으면 fallback */
+export function level(value: unknown, fallback: number) {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : fallback
+  return Math.round(Math.max(0, Math.min(1, n)) * 20) / 20
+}
 
 function pick<T extends number>(value: unknown, choices: readonly T[], fallback: T): T {
   return choices.includes(value as T) ? (value as T) : fallback
@@ -37,6 +47,8 @@ export function normalizeDevicePrefs(raw: unknown): DevicePrefs {
     cameraId: text(r.cameraId, 200),
     cameraLabel: text(r.cameraLabel, 120),
     volume: pick(r.volume, VOLUME_CHOICES, 1),
+    musicVolume: level(r.musicVolume, 1),
+    voiceVolume: level(r.voiceVolume, 1),
     idleSec: pick(r.idleSec, IDLE_CHOICES, 0),
     standbySec: pick(r.standbySec, STANDBY_CHOICES, 0),
   }

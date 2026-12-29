@@ -9,6 +9,7 @@
 
 import { useEffect } from 'react'
 import { keptUrl } from './kept-files'
+import { markMusicContext } from '@/lib/booth/device-audio'
 
 const BASE = 0.3
 const DUCK = 0.1
@@ -41,6 +42,8 @@ function ctx() {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctx) return null
     ac = new Ctx()
+    // 이 소리 장치는 배경음악만 — 「이 기기 설정」 배경음악 밀대를 따른다(device-audio.ts)
+    markMusicContext(ac)
     master = ac.createGain()
     master.gain.value = BASE * level
     master.connect(ac.destination)

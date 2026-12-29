@@ -1,13 +1,13 @@
 'use client'
 
 // 관리자 창 「이 기기 설정」 — 프로그램과 상관없이 이 부스에만 쓰는 공통 설정(2026-12-09 사용자 지시).
-//   부스 이름 · 카메라 · 소리 크기 · 돌아가는 시간 · 대기화면 시간 · 화면 크기 · 기기 점검 · 부스 앱 · 다시 불러오기.
+//   부스 이름 · 카메라 · 배경음악 · 목소리 크기(밀대) · 돌아가는 시간 · 대기화면 시간 · 화면 크기 · 기기 점검 · 부스 앱 · 다시 불러오기.
 //   값은 이 기기 localStorage(src/lib/booth/device-prefs.ts). 화면 크기만 부스 앱(config.json)에 저장된다.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Camera, RefreshCw, Stethoscope, Volume2 } from 'lucide-react'
+import { Camera, Mic, Music, RefreshCw, Stethoscope, Volume2 } from 'lucide-react'
 import {
-  BOOTH_NAME_MAX, IDLE_CHOICES, STANDBY_CHOICES, VOLUME_CHOICES, useDevicePrefs, writeDevicePrefs,
+  BOOTH_NAME_MAX, IDLE_CHOICES, STANDBY_CHOICES, VOLUME_CHOICES, level, useDevicePrefs, writeDevicePrefs,
 } from '@/lib/booth/device-prefs'
 import { playTestTone } from '@/lib/booth/device-audio'
 import { UpdateCheckButton } from '@/components/screen/UpdateCheck'
@@ -31,6 +31,41 @@ async function listCameras(): Promise<Cam[]> {
     } catch { /* 권한 없음 — 번호로 보인다 */ }
   }
   return cams.map((c, i) => ({ id: c.deviceId, label: c.label || `카메라 ${i + 1}` }))
+}
+
+/**
+ * 배경음악 · 목소리 크기 밀대 두 개(2026-12-29 사용자 지시 「이 기기 설정에서 배경음악과 목소리 음량을 슬라이드바로」).
+ * 보이는 값 = 실제로 나는 크기(예전 「소리 크기」 × 각 밀대). 밀대를 움직이면 소리 크기는 100% 로 접고 두 값만 남긴다.
+ * 배경음악 = 영상판 배경음악(stage-bgm.ts), 목소리 = 길잡이 대사 · 안내 목소리 · 효과음(device-audio.ts). 움직이는 대로 바로 들린다.
+ */
+function MixRow() {
+  const prefs = useDevicePrefs()
+  const music = level(prefs.volume * prefs.musicVolume, 1)
+  const voice = level(prefs.volume * prefs.voiceVolume, 1)
+  const save = (next: { music?: number; voice?: number }) => {
+    try { writeDevicePrefs({ volume: 1, musicVolume: next.music ?? music, voiceVolume: next.voice ?? voice }) } catch { /* 저장 공간 없음 */ }
+  }
+  const slider = (label: string, icon: ReactNode, value: number, onChange: (v: number) => void, extra?: ReactNode) => (
+    <div className="bad-mix">
+      <span className="bad-mix-name">{icon} {label}</span>
+      <input
+        type="range" className="rt-range bad-mix-range" min={0} max={100} step={5} value={Math.round(value * 100)}
+        aria-label={`${label} 크기`} aria-valuetext={value === 0 ? '끔' : `${Math.round(value * 100)}%`}
+        onChange={(e) => onChange(Number(e.currentTarget.value) / 100)}
+      />
+      <output className="bad-mix-value">{value === 0 ? '끔' : `${Math.round(value * 100)}%`}</output>
+      {extra ?? <span aria-hidden="true" />}
+    </div>
+  )
+  return (
+    <section className="bad-common-row bad-common-row--wide">
+      <b><Volume2 size={20} aria-hidden="true" /> 소리 크기</b>
+      {slider('배경음악', <Music size={18} aria-hidden="true" />, music, (v) => save({ music: v }))}
+      {slider('목소리', <Mic size={18} aria-hidden="true" />, voice, (v) => save({ voice: v }),
+        <button type="button" className="rt-btn bad-mix-test" onClick={playTestTone}>소리 시험</button>)}
+      <span className="bad-note">움직이는 대로 바로 들려요. 목소리 밀대는 길잡이 대사 · 안내 목소리 · 효과음에, 배경음악 밀대는 화면에 깔린 음악에만 적용돼요. 이 기기에만 저장돼요.</span>
+    </section>
+  )
 }
 
 function CameraRow() {
@@ -117,7 +152,7 @@ function NameRow() {
 }
 
 /** 「이 기기 설정」의 줄 — 펀그라운드 별내 체험기처럼 일부만 쓰는 기기가 고른다(2026-12-18) */
-export type DeviceRow = 'name' | 'volume' | 'camera' | 'auto' | 'idle' | 'standby' | 'zoom' | 'diag' | 'update' | 'reload'
+export type DeviceRow = 'name' | 'volume' | 'mix' | 'camera' | 'auto' | 'idle' | 'standby' | 'zoom' | 'diag' | 'update' | 'reload'
 
 export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, rows, diagBack, children }: {
   screenZoom: number | null
@@ -134,7 +169,8 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, 
 }) {
   const prefs = useDevicePrefs()
   const set = (patch: Parameters<typeof writeDevicePrefs>[0]) => { try { writeDevicePrefs(patch) } catch { /* 저장 공간 없음 */ } }
-  const show = (row: DeviceRow) => !rows || rows.includes(row)
+  // 줄을 정하지 않은 포토부스 관리자 창은 「소리 크기」 단추 대신 밀대 두 개(mix). 별내 체험기는 rows 로 'volume' 을 고른다
+  const show = (row: DeviceRow) => (rows ? rows.includes(row) : row !== 'volume')
   const fg = useFgSettings()
   return (
     <div className="bad-common rt-scroll">
@@ -151,6 +187,7 @@ export function DeviceCommon({ screenZoom, onZoom, appVersion, offline = false, 
         </div>
         <span className="bad-note">길잡이 목소리 · 배경음악 · 효과음에 모두 바로 적용돼요.</span>
       </section>}
+      {show('mix') && <MixRow />}
       {show('camera') && <CameraRow />}
       {/* 자동 촬영 — 별내 체험기와 같은 값(acscent-fg-device-settings-v1). TONE! · SKIN! · IDOL! · CHEESE! 등이 따른다(2026-12-23 사용자 결정 D4) */}
       {show('auto') && <section className="bad-common-row">

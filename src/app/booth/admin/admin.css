@@ -525,3 +525,11 @@ textarea.bad-input { line-height: 1.5; }
 .bad-now-paper .bad-now-paper-why { flex: 1 1 200px; min-width: 0; line-height: 1.35; color: var(--rt-ink-soft); }
 .bad-now-paper em { font-style: normal; font-size: 13px; font-weight: 800; color: #fff; background: #c2261b; padding: 2px 8px; }
 .bad-now-paper[data-low] b { color: #c2261b; }
+
+/* 「이 기기 설정」 배경음악 · 목소리 밀대(2026-12-29) */
+.bad-mix { display: grid; grid-template-columns: 7.5em 1fr 4em 7.5em; align-items: center; gap: 14px; min-height: 56px; }
+.bad-mix-name { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 600; color: var(--rt-ink); }
+.bad-mix-name svg { color: var(--rt-blue-600); }
+.bad-mix-range { width: 100%; height: 40px; cursor: pointer; touch-action: none; }
+.bad-mix-value { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; color: var(--rt-ink); }
+.bad-mix-test { min-height: 48px; white-space: nowrap; }

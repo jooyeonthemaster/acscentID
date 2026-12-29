@@ -305,3 +305,10 @@ CARTE POSTALE(행운 · 덕담 · 「재미로 보는 새해 운세예요」) | 
 - 일반 포토부스 앱(주소에 only 없음)은 그대로 — 6자리 공통 비밀번호, 프로그램 바꾸기 있음.
 - **설치 파일** — 맥에서 `node tools/booth-app/build-lotte-setup.mjs --out <폴더>`(본 저장소 tools/booth-app, git 제외 로컬 도구 · 별내 설치를 본뜸). 설치 폴더 `C:\ACSCENT-CineSalon` · `ACSCENT-CineSalon.exe` · 데이터 폴더 appId `acscent-cinesalon`(일반 앱과 안 섞임) · 바로가기 「시네살롱 신년운세」(cine SALON 아이콘) · 시작프로그램 등록. 같은 PC 에 일반 앱이 로그인 때 함께 켜지면 카메라를 다퉈 — 설치 중 물어보고 그 자동 시작만 `C:\ACSCENT-CineSalon\startup-off` 로 뺀다. 캐논 DLL · DNP 드라이버가 들어 있어 공개 주소에 올리지 않는다(B2B PJ-2612-19/작업자료/앱설치파일_시네살롱_1229).
 - 설치 기기 키는 `tools/booth-app/release/.lotte-device-key`(git 제외)에만 있다.
+
+## 이 기기 설정 — 배경음악 · 목소리 밀대(2026-12-29)
+
+사용자 지시 「이 기기 설정에서 둘 다 배경음악과 목소리 음량을 슬라이드바로」. 포토부스 관리자 창(일반 앱 · 시네살롱 앱 같은 화면)의 「소리 크기」 단추 다섯 개를 밀대 두 개로 바꿨다(별내 체험기는 rows 로 예전 단추 그대로).
+- 배경음악 밀대: 영상판 배경음악(stage-bgm.ts 가 만든 소리 장치를 markMusicContext 로 표시) · 목소리 밀대: 그 밖의 모든 소리(길잡이 대사 영상 · 안내 목소리 · 효과음). 0~100%, 5% 단위, 움직이는 대로 바로 적용(device-audio.ts).
+- 값은 이 기기 localStorage(device-prefs musicVolume · voiceVolume). 예전 「소리 크기」를 골라 둔 기기는 밀대가 그 값으로 보이고, 밀대를 움직이면 소리 크기는 100% 로 접는다.
+- 점검: 콘솔 `__deviceAudio()` · `__stageBgm()`. 확인 도구 design-review/lotte-cine-review/tools/mix-check.cjs.
