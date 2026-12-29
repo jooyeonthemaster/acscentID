@@ -16,14 +16,15 @@ export function LotteAttract({ onStart }: { onStart: () => void }) {
  *  2026-12-28 아래 알약 글(「이런 사진 두 장을 드려요」) 없앰(사용자 요청)
  *  2026-12-27 4×6 한 장 대신 실제로 잘려 나오는 2×6 두 줄(얼굴 네 컷 | 손금 + 운세, 2026-12-29 배치)을 따로 보인다(사용자 요청)
  *  2026-12-29 어사이드 3차 6-2(목업 m4 · 사용자 결정): 사진 줄은 세우고 운세 줄은 가로로 눕혀 글이 바로 서게(세로로 누운 글이 「깨진 띠」처럼 보였다).
+ *  2026-12-29 밤 결과지 두 장 모두 가로(사주 · 손금) — 견본도 가로 두 줄을 살짝 엇갈려 위아래로.
  *  견본 QR 은 읽히지 않는 무늬(진짜 QR 이 개발 주소로 읽혔다), 날짜는 2027. 01. 01 */
 export function LotteSample() {
   return (
     <div className="cs-sample">
       <figure>
         <div className="cs-strips">
-          <img className="cs-strip-photo" src="/assets/booth-programs/lotte-cine/sample-strip-photo.jpg?v=1229d" alt="얼굴 네 컷 사진 견본" width={300} height={900} />
-          <img className="cs-strip-fortune" src="/assets/booth-programs/lotte-cine/sample-strip-fortune.jpg?v=1229d" alt="손금 · 신년운세 사진 견본" width={900} height={300} />
+          <img className="cs-strip-saju" src="/assets/booth-programs/lotte-cine/sample-strip-saju.jpg?v=1229e" alt="사주 결과지 견본" width={900} height={300} />
+          <img className="cs-strip-palm" src="/assets/booth-programs/lotte-cine/sample-strip-palm.jpg?v=1229e" alt="손금 결과지 견본" width={900} height={300} />
         </div>
       </figure>
     </div>

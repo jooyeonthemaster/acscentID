@@ -494,11 +494,24 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
     armed: (Boolean(fge) || idolAuto || comboFace) && !ctx.robot && !autoFace && count === null && !done && !phone && camera.state === 'ready' && consentOk,
     source: handSource,
     onShoot: shoot,
-    solo: idolAuto,
+    // 롯데 사주 + 손금 얼굴도 한 사람만 — 둘 이상이 카메라 앞에 서면 세지 않는다(2026-12-29 밤 사용자 「한 번에 한 분씩만」)
+    solo: idolAuto || comboFace,
     cell: idolAuto,
     // 롯데 사주 + 손금 얼굴 — 도착 뒤 2.5초를 이미 기다린다. 4.2초를 더 기다려 초록 전구 · 「그대로 있으면 찍혀요」 뒤 5초가 멈춘 것 같았다(어사이드 3차 2-2)
     warmupMs: comboFace ? 1000 : undefined,
   })
+
+  // 롯데 얼굴 — 둘 이상이 잡히면 서아 목소리 「한 번에 한 분씩만 할 수 있어요」(글은 카메라 아래 줄). 계속 둘이면 8초마다 한 번
+  const crowd = comboFace && fgAuto === 'many' && count === null && !done
+  useEffect(() => {
+    if (!crowd || typeof Audio === 'undefined') return
+    const voice = new Audio('/assets/booth-programs/lotte-cine-video/one-at-a-time.mp3')
+    voice.volume = 0.45
+    const say = () => { voice.currentTime = 0; void voice.play().catch(() => undefined) }
+    say()
+    const id = window.setInterval(say, 8000)
+    return () => { window.clearInterval(id); voice.pause() }
+  }, [crowd])
 
   const retake = (i: number) => { faceCheck.current += 1; setShot(i, null); setFaceWarning(null) }
   /** 휴대폰에서 받은 사진을 빈 칸부터(빈 칸이 없으면 앞에서부터) 채운다 */
@@ -592,7 +605,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
       {/* 펀그라운드 — 큰 숫자만(0 이 되는 순간의 큰 「찰칵」은 뺐다, 2026-12-08 사용자 지시) */}
       {fge && count !== null && <b className="pgf-count" aria-hidden="true">{count || ''}</b>}
       {track === 'hand' && !done && camera.state === 'ready' && handState && <p className="pg-hand-state" data-state={handState} role="status"><i aria-hidden="true" />{HAND_STATE_TEXT[handState]}{autoHand && handState === 'ok' && count === null ? ' · 그대로 있으면 찍혀요' : ''}</p>}
-      {comboFace && !done && camera.state === 'ready' && fgAuto && count === null && <p className="pg-hand-state" data-state={fgAuto === 'ok' ? 'ok' : 'wait'} role="status"><i aria-hidden="true" />{fgAuto === 'ok' ? '좋아요, 그대로 있으면 찍혀요' : '화면을 똑바로 보면 자동으로 찍혀요'}</p>}
+      {comboFace && !done && camera.state === 'ready' && fgAuto && count === null && <p className="pg-hand-state" data-state={fgAuto === 'ok' ? 'ok' : fgAuto === 'many' ? 'bad' : 'wait'} role="status"><i aria-hidden="true" />{fgAuto === 'ok' ? '좋아요, 그대로 있으면 찍혀요' : fgAuto === 'many' ? '한 번에 한 분씩만 할 수 있어요' : '화면을 똑바로 보면 자동으로 찍혀요'}</p>}
       {camInPanel && visual}
       {faceWarning && <p className="pg-warn" role="alert"><AlertTriangle size={18} aria-hidden="true" />{faceWarning}</p>}
       {error && <p className="pg-error-text" role="alert">{error}</p>}
@@ -637,7 +650,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
                   <ImagePlus size={20} />휴대폰 사진
                 </button>
               )}
-              <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" data-counting={combo && count !== null ? '' : undefined} onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consentOk}>
+              <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" data-counting={combo && count !== null ? '' : undefined} onClick={shoot} disabled={count !== null || camera.state !== 'ready' || !consentOk || crowd}>
                 <Camera size={22} />{count !== null ? (combo ? '찍는 중…' : `${count || '찰칵'}…`) : '촬영하기'}
               </button>
             </div>

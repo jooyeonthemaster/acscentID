@@ -4,7 +4,7 @@
 // 롯데시네마 cine SALON 「AI 신년운세」(사주 + 손금) 저장 · 인화 화면 — 공용 SaveStep 대신(2026-12-26 어사이드 검토 C1 · 사용자 결정 「들어오면 바로 인쇄」).
 //   · 들어오면 바로 한 장 인쇄(인화지 QR 을 켰으면 QR 넣은 판이 준비된 뒤). 결과 화면 단추가 「엽서 뽑기」라 단추 글과 동작이 맞다
 //   · 맨 위 상태 줄 하나: 「1분쯤 뒤 아래 출구에서 나와요」 — 실패하면 「인쇄가 안 됐어요 · 직원을 불러 주세요」 + 단추 줄 왼쪽 「다시 인쇄」
-//   · QR 카드: 「풀이 N장 더 보기」(휴대폰 페이지 = 엽서 + 사주 카드 · 손금 감정서)
+//   · QR 카드: 「휴대폰에 두 장 저장」(휴대폰 페이지 = 사주 · 손금 결과지 두 장만, 2026-12-29 밤)
 //   · 주 단추 「완료」 하나(카드 폭 꽉) — 확인 창 없이 처음으로(다 끝낸 손님에게 「저장하지 않은 결과는…」은 틀린 말, 검토 Q4)
 //   · 인쇄를 보낸 뒤 30초면 저절로 처음으로 — 엽서를 받고 그냥 가면 앞사람 QR 이 75초 남았다(2026-12-26 어사이드 2차 C4 · 사용자 결정). 「완료」 아래 남은 시간 막대
 import { AlertTriangle, ArrowRight, Loader2, Printer, RotateCcw } from 'lucide-react'
@@ -22,7 +22,8 @@ const LEAVE_S = 30
 interface CineMade {
   print: string
   render: (qr: HTMLImageElement | null) => string
-  parts: { part: string }[]
+  /** 화면용 — 세운 두 줄(사주 · 손금) */
+  view: string
 }
 
 export function CineSave({ ctx, made, link, printQr }: { ctx: FlowCtx; made: CineMade; link: () => Promise<SavedLink>; printQr: boolean }) {
@@ -54,7 +55,6 @@ export function CineSave({ ctx, made, link, printQr }: { ctx: FlowCtx; made: Cin
   const done = useDonePress(ctx.home)
   const retry = useCallback(() => void print(true), [print])
   const failed = printer.state === 'failed'
-  const more = made.parts.length
   // 인쇄를 보낸 뒤 LEAVE_S 초면 처음으로(인쇄가 안 됐으면 기다린다 — 직원이 올 수 있게. 그때는 보통 무입력 창이 처리)
   const leaving = printer.state === 'sent'
   const { home } = ctx
@@ -69,10 +69,10 @@ export function CineSave({ ctx, made, link, printQr }: { ctx: FlowCtx; made: Cin
         카드(Split) 밖에 둔다 — 카드 안은 움직임(transform)이 있어 화면 기준 자리가 어긋났다 */}
     {ctx.report && (
       <div className="cs-save-screen" aria-hidden="true">
-        <div className="cs-save-film"><img src={printImage ?? made.print} alt="" /><i /></div>
+        <div className="cs-save-film"><img src={made.view} alt="" /><i /></div>
       </div>
     )}
-    <Split className="pg-save pg-sp-save" visual={<div className="pg-print-preview"><img src={printImage ?? made.print} alt="인화될 2027 신년운세 사진" width={600} height={900} /></div>}>
+    <Split className="pg-save pg-sp-save" visual={<div className="pg-print-preview"><img src={made.view} alt="인화될 사주 · 손금 결과지 두 장" width={900} height={620} /></div>}>
       <PanelHead title={failed ? '인쇄가 안 됐어요' : program.save.title} />
       <p className="pg-sp-print" data-state={failed ? 'bad' : printer.state} role="status">
         {failed ? <AlertTriangle size={26} aria-hidden="true" /> : <Printer size={26} aria-hidden="true" />}
@@ -81,12 +81,12 @@ export function CineSave({ ctx, made, link, printQr }: { ctx: FlowCtx; made: Cin
           {!failed && <i aria-hidden="true" />}
         </span>
       </p>
-      <section className="pg-card pg-sp-qr" aria-label="자세한 풀이 QR">
+      <section className="pg-card pg-sp-qr" aria-label="휴대폰 저장 QR">
         <div className="pg-qr-code">
-          {savedLink ? <img src={savedLink.qr} alt="자세한 풀이 QR" width={220} height={220} /> : saved.error ? <AlertTriangle size={44} aria-hidden="true" /> : <Loader2 className="pg-spin" size={44} aria-hidden="true" />}
+          {savedLink ? <img src={savedLink.qr} alt="휴대폰 저장 QR" width={220} height={220} /> : saved.error ? <AlertTriangle size={44} aria-hidden="true" /> : <Loader2 className="pg-spin" size={44} aria-hidden="true" />}
         </div>
         <div>
-          <b>{more ? `풀이 ${more}장 더 보기` : '휴대폰에 저장'}</b>
+          <b>휴대폰에 두 장 저장</b>
           {saved.error ? <>
             <p className="pg-error-text" role="alert">{saved.error}</p>
             <button type="button" className="pg-btn pg-btn--line" onClick={() => void saved.retry()}><RotateCcw size={18} />다시 시도</button>

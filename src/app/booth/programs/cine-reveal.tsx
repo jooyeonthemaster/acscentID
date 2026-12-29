@@ -9,13 +9,10 @@
 //   단추 둘은 다른 화면 카드의 단추와 같은 자리(오른쪽 아래) — 결과 → 저장으로 넘어가도 단추가 움직이지 않게(검토 B2). 모양 · 시간은 lotte-cine.css(.cr).
 import { Camera } from 'lucide-react'
 
-export function CineReveal({ card, keyword, title, lines, onRetake, onPrint }: {
-  /** 인화 원판(1200×1800 — 왼쪽 반이 사진 네 컷 줄, 오른쪽 반이 눕힌 운세 줄). 스크린에는 사진 줄만 세워 비춘다 */
-  card: string
+export function CineReveal({ strips, keyword, onRetake, onPrint }: {
+  /** 세운 두 줄(1800×600 — 사주 · 손금). 스크린(1.73:1)에 위아래로 그대로 비춘다(2026-12-29 밤 결과지 두 장 모두 가로 — 글이 줄 안에 있어 타이틀 카드는 없앰) */
+  strips: [string, string]
   keyword: string
-  title: string
-  /** 운세 3~4문장 — 타이틀 카드에 바로 읽히게(인화 운세 줄은 누워 있어 스크린에서 안 읽힌다) */
-  lines: string[]
   onRetake: () => void
   onPrint: () => void
 }) {
@@ -28,14 +25,9 @@ export function CineReveal({ card, keyword, title, lines, onRetake, onPrint }: {
       <i className="cr-beam" aria-hidden="true" />
       <div className="cr-screen">
         <div className="cr-film">
-          <div className="cr-picture">
-            <div className="cr-card"><img src={card} alt="인화될 2027 신년운세 사진 줄(얼굴 네 컷 · 손금 운세)" width={1200} height={1800} /></div>
-            <header className="cr-head">
-              <small>2027 신년운세</small>
-              <h2 data-long={[...keyword].length > 6 || undefined}>{keyword}</h2>
-              <p className="cr-title">{title}</p>
-              <ol className="cr-lines">{lines.map((l, i) => <li key={i}>{l}</li>)}</ol>
-            </header>
+          <div className="cr-picture cr-picture--strips">
+            <img src={strips[0]} alt="사주 결과지" width={1800} height={600} />
+            <img src={strips[1]} alt="손금 결과지" width={1800} height={600} />
           </div>
           {/* 옛 필름 리더 — 원 · 십자선 · 도는 부채꼴 · 3 2 1 */}
           <div className="cr-leader" aria-hidden="true"><b>3</b><b>2</b><b>1</b></div>

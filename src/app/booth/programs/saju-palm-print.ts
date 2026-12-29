@@ -1,14 +1,14 @@
 'use client'
 
-// cine SALON 「AI 신년운세」(롯데시네마 lotte-cine-saju-palm · 사주 + 손금) 인화 원판 — 검은 바탕 위 35mm 필름 두 줄(2×6 × 2).
+// cine SALON 「AI 신년운세」(롯데시네마 lotte-cine-saju-palm · 사주 + 손금) 인화 원판 — 검은 바탕 위 35mm 필름 두 줄(2×6 × 2), 둘 다 가로.
 //   원판은 4×6(1200×1800) 그대로 — 프린터 '2 inch cut'(cine-save.tsx 가 cut '2inch' 로 보낸다)이 가운데(x 600)를 잘라 2×6 두 장이 된다.
-//   2026-12-26 사용자: 「하나는 얼굴 3장과 손바닥 1장 이미지만 4컷 아래로, 두 번째 장에 운세를 — 가로로 긴 쪽으로, 3~4문장」
-//   2026-12-29 실제 인화를 보고 사용자: 「테두리 여백이 안 맞는다 · 테두리를 없애자」 → 「검은 바탕에 35mm 필름 스트립 두 장, 그 위에 결과물이 나오는 것처럼」
-//     (12/28 크림 상영권 · 아치 창 판은 git 기록에). 바탕이 끝까지 검정이라 자르는 자리가 밀려도 여백 차이가 보이지 않는다. 테두리 선은 넣지 않는다.
-//   2026-12-29 저녁 사용자: 「4컷을 쭉 이어지게 얼굴 사진, 손금은 그 가로 결과물에 · 옷 합성은 필요 없다」 → 얼굴 네 컷 · 손바닥은 오른쪽 줄 첫 칸 · AI 초상 없음
-//   ① 왼쪽 줄(600×1800, 세로): 검은 바탕 · 필름 · 양옆 구멍 · 가장자리 글씨 / cine SALON / 얼굴 네 컷(연속 촬영) / 찍은 날 · LOTTE CINEMA
-//   ② 오른쪽 줄(600×1800 을 눕혀 1800×600 으로 그린다): 구멍은 위아래 / 손바닥 한 칸(오린 손 + 금빛 손금 + 주인공 손금 점선 동그라미) · 운세 한 칸(키워드 · 3~4문장) · 어두운 QR 칸(QR 하나만)
-// 화면 미리보기 = 폰 저장 = 인쇄 원판(같은 JPEG). 인화지 QR 을 켜면 인쇄본만 반쪽표에 QR 이 들어간다(QR 은 폰 저장 사진의 주소라 폰 사진에는 넣을 수 없다).
+//   2026-12-29 밤 사용자: 「결과지 두 장 둘 다 가로 — 하나는 사주, 하나는 손금 · 사주 결과물에는 찍은 얼굴 사진 · 얼굴은 한 컷」
+//     (그 전 판 — 왼쪽 세로 줄 얼굴 네 컷 · 오른쪽 가로 줄 손바닥 + 운세 — 은 git 기록에)
+//   ① 사주 줄(원판 왼쪽 반): 얼굴 사진 한 칸 · 사주 풀이 칸(키워드 · 한 줄 · 3~4문장) · 사주 네 기둥 칸(cine SALON · 원국 · 띠)
+//   ② 손금 줄(원판 오른쪽 반): 손바닥 한 칸(오린 손 + 금빛 손금 + 주인공 손금 점선 동그라미) · 손금 풀이 칸 · QR 칸(찍은 날 · QR · LOTTE CINEMA)
+//   두 줄 모두 1800×600 으로 그린다(v=0 바깥 변 · v=600 자르는 쪽). 원판에는 왼쪽 줄은 왼쪽으로(-90도), 오른쪽 줄은 오른쪽으로(+90도) 눕혀
+//   글 윗머리가 늘 바깥 변 쪽 — 프린터가 바깥 네 변을 30px 자르고 칼이 x 590 쯤에 드는 버릇(CROP)에 두 줄이 같은 여백으로 맞는다.
+//   휴대폰 · 화면에는 같은 줄을 세워서(눕히지 않고) 한 장씩 — renderSajuPalmStrip.
 
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
 import type { PalmReport } from '@/lib/booth/programs/palm-reading'
@@ -34,27 +34,18 @@ const HOLE = '#ece2d2'
 const EDGE = '#d99a3e'
 const CREAM = '#f3e6cf'
 
-/** 맨 아래 안내 한 줄 — 개인정보 · 동의 글은 넣지 않는다(2026-12-26 사용자 「넣지마」) */
-export const SAJU_PALM_NOTICE = '재미로 보는 새해 운세예요'
-
 export interface SajuPalmPrintInput {
-  /** 첫 컷(뒷사람 흐림) — 네 컷을 못 받았을 때 대신 */
+  /** 사주 줄 얼굴 칸 — 찍은 사진 한 컷(뒷사람 흐림) */
   photo: Pic
-  /** 옛 AI 초상 표시 — 롯데는 2026-12-29부터 늘 false(찍은 사진 그대로) */
-  portrait: boolean
-  /** 얼굴(들) 가운데(0~1) — 네 컷 모두 이 자리로 자른다 */
+  /** 얼굴(들) 가운데(0~1) — 칸에 이 자리로 자른다 */
   focus: { x: number; y: number } | null
   story: ReadingStory
   saju: SajuView
   palm: { report: PalmReport; scan: PalmScan; cut: HandCutout | null } | null
-  /** 얼굴 네 컷(연속 촬영) — 왼쪽 줄 1~4칸 */
-  shots: Pic[]
-  /** 손바닥 사진 — 오린 손이 없을 때 오른쪽 줄 첫 칸에 그대로 */
+  /** 손바닥 사진 — 오린 손이 없을 때 손금 줄 첫 칸에 그대로 */
   palmPhoto: Pic | null
-  /** 인쇄본 QR(그림) — 없으면 반쪽표에 인장 */
+  /** 인쇄본 QR(그림) — 없으면 손금 줄 셋째 칸에 인장 */
   qr?: HTMLImageElement | null
-  /** QR 로 더 볼 수 있는 풀이 장 수(「풀이 N장 더 보기」) */
-  more?: number
 }
 
 const ART = '/assets/booth-programs/lotte-cine'
@@ -147,31 +138,49 @@ const PERF_W = 36, PERF_H = 24, PERF_STEP = 50
  *  구멍 · 글씨 · 로고를 모두 바깥 변에서 48px 넘게 들이고, 남는 여백이 그 버릇대로 잘렸을 때 양쪽이 비슷하게 남도록 놓는다. */
 const CROP = 30
 
-/** 운세 3~4문장 — 사주 이야기(앞 · 둘째 줄)에서 둘, 손금 풀이 · 한마디에서 하나씩(손을 못 쟀으면 사주 셋째 줄 · 덕담)
- *  2026-12-28 「너무 일관된 결과」 점검 — 손금 한마디가 주인공 손금(12가지)에 묶여 위 세 가지가 손님 57%였다 →
- *  한마디는 주인공 손금 · 손 모양 · 엄지 · 검지와 약지 · 새끼손가락의 tip 가운데 손 측정값으로 하나 고른다(같은 손이면 화면 · 인화가 같은 줄) */
-export function fortuneSentences(story: ReadingStory, palm: SajuPalmPrintInput['palm']): string[] {
-  const split = (t: string) => (t.match(/[^.!?。]+[.!?。]?/g) ?? []).map((x) => x.trim()).filter((x) => x.length > 1)
-  const saju = [...split(story.lines[0] ?? ''), ...split(story.lines[1] ?? '')]
-  const out = saju.slice(0, 2)
-  if (palm) {
-    // 2026-12-29 겹침 점검 — 셋째 줄이 주인공 손금 풀이(12가지)에 묶여 가상 손님 55%가 같은 문장이었다 →
-    //   손의 여덟 자리 가운데 하나(주인공 손금은 두 배)를 고르고, 그 자리 말 네 가지(lotte-palm-lines.ts) 가운데 하나.
-    //   넷째 줄(한마디)도 여덟 자리 tip 가운데 셋째 줄과 다른 자리에서. 손 측정값 + 사주 글로 고르니 같은 손 · 같은 글이면 화면 · 인화가 같다
-    const r = palm.report
-    const seed = (handSeed(palm) ^ textSeed(`${story.keyword}|${story.title}|${story.lines[0] ?? ''}`)) >>> 0
-    const spots = [r.hero, r.hero, r.lines.life, r.lines.head, r.lines.heart, r.lines.fate, r.shape, r.fingers.thumb, r.fingers.indexRing, r.fingers.little]
-    const spot = spots[seed % spots.length]
-    const said = LOTTE_PALM_LINES[spot.key]
-    out.push(said?.length ? said[Math.floor(seed / spots.length) % said.length] : split(meaning(spot.reading))[0] ?? split(meaning(r.hero.reading))[0])
-    const tips = [...new Set([r.hero, r.lines.life, r.lines.head, r.lines.heart, r.lines.fate, r.shape, r.fingers.thumb, r.fingers.indexRing, r.fingers.little]
-      .filter((v) => v !== spot).flatMap((v) => LOTTE_PALM_TIPS[v.key] ?? [split(v.tip ?? '')[0]]).filter(Boolean))]
-    out.push(tips[Math.floor(seed / 97) % tips.length] ?? split(r.hero.tip)[0])
-  } else {
-    out.push(...split(story.lines[2] ?? '').slice(0, 1))
-  }
-  if (out.length < 3) out.push(...saju.slice(2), story.wish)
+
+/** 사주 풀이 3~4문장 — 사주 이야기 세 줄에서(모자라면 덕담) */
+export function sajuSentences(story: ReadingStory): string[] {
+  const out = story.lines.flatMap(split)
+  if (out.length < 3) out.push(story.wish)
   return out.slice(0, 4)
+}
+
+const split = (t: string) => (t.match(/[^.!?。]+[.!?。]?/g) ?? []).map((x) => x.trim()).filter((x) => x.length > 1)
+
+/** 손을 못 쟀을 때(「이대로 할게요」) 손금 줄 글 — 손바닥 사진만 들어간다 */
+const PALM_FALLBACK = ['손바닥에 새해의 길이 고르게 펼쳐져 있어요.', '지금 손에 쥔 것을 아끼면 더 큰 복이 들어와요.', '두 손으로 하는 일마다 정성이 묻어나는 해예요.']
+
+/** 손금 풀이 3~4문장 — 손의 여덟 자리(손금 넷 · 손 모양 · 엄지 · 검지와 약지 · 새끼) 가운데 세 자리를 골라 그 자리 말(lotte-palm-lines.ts) 하나씩,
+ *  넷째는 고른 자리 밖의 한마디. 주인공 손금(가장 뚜렷한 줄 — 손바닥 그림의 점선 동그라미)은 두 배로 자주 뽑힌다.
+ *  손 측정값 + 사주 글로 고르니 같은 손 · 같은 글이면 화면 · 인화 · 휴대폰이 같은 줄(2026-12-29 겹침 점검 뒤 판을 손금 한 줄 → 손금 한 장으로 넓힘) */
+export function palmSentences(story: ReadingStory, palm: SajuPalmPrintInput['palm']): string[] {
+  if (!palm) return PALM_FALLBACK
+  const r = palm.report
+  let seed = (handSeed(palm) ^ textSeed(`${story.keyword}|${story.title}|${story.lines[0] ?? ''}`)) >>> 0
+  const next = (n: number) => { const k = seed % n; seed = Math.floor(seed / n) || textSeed(String(seed + n)); return k }
+  // 주인공 손금은 두 번 넣어 더 자주 — 늘 첫 줄로 두면 첫 줄이 손님 17%에게 같았다(가상 손님 300명, 2026-12-29 밤)
+  const pool: { key: string; reading: string; tip?: string }[] = [r.hero, r.hero, r.lines.life, r.lines.head, r.lines.heart, r.lines.fate, r.shape, r.fingers.thumb, r.fingers.indexRing, r.fingers.little]
+  const picked: typeof pool = []
+  while (picked.length < 3 && pool.length) {
+    const v = pool.splice(next(pool.length), 1)[0]
+    if (!picked.some((x) => x.key === v.key)) picked.push(v)
+  }
+  const others = pool.filter((v) => !picked.some((x) => x.key === v.key))
+  const out = picked.map((v) => {
+    const said = LOTTE_PALM_LINES[v.key]
+    return said?.length ? said[next(said.length)] : split(meaning(v.reading))[0]
+  }).filter(Boolean)
+  const tips = [...new Set(others.flatMap((v) => LOTTE_PALM_TIPS[v.key] ?? [split(v.tip ?? '')[0]]).filter(Boolean))]
+  if (tips.length) out.push(tips[next(tips.length)])
+  return [...new Set(out)].slice(0, 4)
+}
+
+/** 손금 줄 큰 글씨 — 주인공 손금 이름(앞 한자 낱말은 뺀다: 「天紋 감정선이 빼어난 손」 → 「감정선이 빼어난 손」) */
+export function palmKeyword(palm: SajuPalmPrintInput['palm']): { keyword: string; title: string } {
+  if (!palm) return { keyword: '새해의 손', title: '두 손에 담긴 정미년' }
+  const r = palm.report
+  return { keyword: r.hero.title.replace(/^[\u4e00-\u9fff]+\s*/, ''), title: r.shape.ko }
 }
 
 /** 글로 만든 수(FNV-1a) — 같은 손이라도 사람(사주 글)이 다르면 다른 줄 */
@@ -190,53 +199,6 @@ function handSeed(palm: NonNullable<SajuPalmPrintInput['palm']>): number {
 }
 
 
-// ───────── ① 왼쪽 줄 — 사진 네 컷(세로) ─────────
-
-function photoStrip(ctx: Ctx, input: SajuPalmPrintInput) {
-  const W = 600, H = READING_H
-  filmBase(ctx, W, H, true)
-  ctx.fillStyle = HOLE
-  // 구멍 34줄을 위아래 가운데에(63 ~ 1737) — 프린터가 30px 씩 잘라도 양끝 33px 가 남는다.
-  //   옆은 바깥 50 ~ 86(잘린 뒤 20px 남음) · 자르는 쪽 532 ~ 568(칼 590 이면 22px · 600 이면 32px)
-  for (let y = 63; y + PERF_H <= H - 63; y += PERF_STEP) {
-    roundRect(ctx, CROP + 20, y, PERF_W, PERF_H, 6); ctx.fill()
-    roundRect(ctx, 532, y, PERF_W, PERF_H, 6); ctx.fill()
-  }
-  // 네 칸 자리 — 가로 가운데 310 = 잘린 뒤 남는 줄(30 ~ 590)의 가운데
-  const fx = 110, fw = 400, top = 122, bottom = H - 140, gap = 18
-  const mid = fx + fw / 2
-  // 맨 위 — cine SALON
-  if (art.logoCream) {
-    const lw = 190, lh = lw * (art.logoCream.naturalHeight / art.logoCream.naturalWidth)
-    ctx.drawImage(art.logoCream, mid - lw / 2, 64, lw, lh)
-  } else {
-    ctx.fillStyle = CREAM; ctx.font = `36px ${TITLE}`; ctx.textAlign = 'center'; ctx.fillText('cine SALON', mid, 100)
-  }
-  // 네 칸 — 얼굴 네 컷을 이어서(필름 한 줄처럼)
-  const fh = (bottom - top - gap * 3) / 4
-  const frames = [0, 1, 2, 3].map((i) => ({ x: fx, y: top + i * (fh + gap), w: fw, h: fh }))
-  frames.forEach((f, i) => {
-    const pic = input.shots[i] ?? input.shots[0] ?? input.photo
-    filmFrame(ctx, f.x, f.y, f.w, f.h, () => cover(ctx, pic, input.focus, f.x, f.y, f.w, f.h))
-  })
-  // 가장자리 글씨 — 왼쪽 필름 이름, 오른쪽 칸 번호
-  edgeText(ctx, 'CINE SALON 2027  ◆  SAFETY FILM  ◆  5063', 92, top + 20, Math.PI / 2)
-  edgeText(ctx, 'CINE SALON 2027  ◆  SAFETY FILM  ◆  5063', 92, top + fh * 2 + gap * 2 + 20, Math.PI / 2)
-  frames.forEach((f, i) => {
-    edgeText(ctx, `▸ ${i + 1}`, 515, f.y + 14, Math.PI / 2)
-    edgeText(ctx, `${i + 1}A`, 515, f.y + f.h / 2 + 6, Math.PI / 2)
-  })
-  // 맨 아래 — 찍은 날 · 롯데시네마
-  const { date } = stamp()
-  ctx.fillStyle = CREAM; ctx.font = `22px ${MYEONGJO}`
-  spaced(ctx, date, mid, H - 100, 3, 'center')
-  if (art.lotte) {
-    const lh = 24, lw = lh * (art.lotte.naturalWidth / art.lotte.naturalHeight)
-    ctx.drawImage(art.lotte, mid - lw / 2, H - 84, lw, lh)
-  } else {
-    ctx.fillStyle = CREAM; ctx.font = `20px ${TITLE}`; spaced(ctx, 'LOTTE CINEMA', mid, H - 64, 4, 'center')
-  }
-}
 
 /** 손바닥 한 칸 — 오린 손 + 손금(어두운 와인빛 바탕). 손을 못 오렸으면 손바닥 사진 그대로, 사진도 없으면 빈 와인빛 */
 function palmCell(ctx: Ctx, input: SajuPalmPrintInput, f: { x: number; y: number; w: number; h: number }) {
@@ -265,42 +227,54 @@ function palmCell(ctx: Ctx, input: SajuPalmPrintInput, f: { x: number; y: number
   }
 }
 
-// ───────── ② 오른쪽 줄 — 운세(눕혀서 1800×600, v=0 바깥 · v=600 자르는 쪽) ─────────
 
-function fortuneStrip(ctx: Ctx, input: SajuPalmPrintInput) {
-  const L = READING_H, S = 600
+// ───────── 필름 한 줄(1800×600, v=0 바깥 · v=600 자르는 쪽) ─────────
+
+const L = READING_H, S = 600
+const TOP = 100, CELL_H = 436
+/** 세 칸 — 그림 360 · 글 1000 · 끝 칸(양끝 60px, 잘린 뒤 30px) */
+const CELL_A = { x: 60, y: TOP, w: 360, h: CELL_H }
+const CELL_B = { x: CELL_A.x + CELL_A.w + 20, y: TOP, w: 1000, h: CELL_H }
+const CELL_C = { x: CELL_B.x + CELL_B.w + 20, y: TOP, w: L - (CELL_B.x + CELL_B.w + 20) - 60, h: CELL_H }
+
+/** 줄 바탕 · 구멍 · 가장자리 글씨 — 구멍 34개를 길이 가운데에(57 ~ 1743, 잘린 뒤 양끝 27px).
+ *  옆은 바깥 50 ~ 74(잘린 뒤 20px) · 자르는 쪽 562 ~ 586(칼 590 이면 이 줄에 10px 가 더 붙어 24px · 600 이면 14px) */
+function stripBase(ctx: Ctx, first: number) {
   filmBase(ctx, L, S, false)
   ctx.fillStyle = HOLE
-  // 구멍 34개를 길이 가운데에(57 ~ 1743, 잘린 뒤 양끝 27px).
-  //   옆은 바깥 50 ~ 74(잘린 뒤 20px) · 자르는 쪽 562 ~ 586(칼 590 이면 이 줄에 10px 가 더 붙어 24px · 600 이면 14px)
   for (let u = 57; u + PERF_W <= L - 57; u += PERF_STEP) {
     roundRect(ctx, u, CROP + 20, PERF_W, PERF_H, 6); ctx.fill()
     roundRect(ctx, u, 562, PERF_W, PERF_H, 6); ctx.fill()
   }
-  const top = 100, h = 436
+  ;[CELL_A, CELL_B, CELL_C].forEach((f, i) => edgeText(ctx, `▸ ${first + i}   ${first + i}A`, f.x + 6, TOP - 12, 0))
+  edgeText(ctx, 'CINE SALON 2027  ◆  SAFETY FILM  ◆  5063', 76, TOP + CELL_H + 18, 0)
+}
 
-  // 손바닥 칸 — 양끝 60px(잘린 뒤 30px). 세로로 긴 칸이라 손이 크게 든다
-  const a = { x: 60, y: top, w: 360, h }
-  filmFrame(ctx, a.x, a.y, a.w, a.h, () => palmCell(ctx, input, a))
-
-  // 운세 칸 — 필름 위 자막(테두리 선 없이)
-  const b = { x: a.x + a.w + 20, y: top, w: 1000, h }
+/** 어두운 칸 바탕(테두리 선 없이) */
+function darkCell(ctx: Ctx, f: { x: number; y: number; w: number; h: number }, glow = true) {
   ctx.save()
-  roundRect(ctx, b.x, b.y, b.w, b.h, 10); ctx.clip()
-  const g = ctx.createRadialGradient(b.x + b.w * 0.5, b.y + b.h * 0.45, 40, b.x + b.w * 0.5, b.y + b.h * 0.45, b.w * 0.6)
-  g.addColorStop(0, '#2e1f18'); g.addColorStop(1, '#120c0a')
-  ctx.fillStyle = g; ctx.fillRect(b.x, b.y, b.w, b.h)
-  grain(ctx, b.x, b.y, b.w, b.h, 1600, 0.07)
+  roundRect(ctx, f.x, f.y, f.w, f.h, 10); ctx.clip()
+  if (glow) {
+    const g = ctx.createRadialGradient(f.x + f.w * 0.5, f.y + f.h * 0.45, 40, f.x + f.w * 0.5, f.y + f.h * 0.45, f.w * 0.6)
+    g.addColorStop(0, '#2e1f18'); g.addColorStop(1, '#120c0a')
+    ctx.fillStyle = g
+  } else ctx.fillStyle = '#120c0a'
+  ctx.fillRect(f.x, f.y, f.w, f.h)
+  grain(ctx, f.x, f.y, f.w, f.h, Math.round((f.w * f.h) / 270), 0.07)
   ctx.restore()
+}
+
+/** 풀이 칸 — 머리(작은 주황 줄) · 키워드 + 한 줄 · 금빛 선 · 3~4문장을 칸 세로 가운데에 */
+function readingCell(ctx: Ctx, kicker: string, keyword: string, title: string, sentences: string[]) {
+  const b = CELL_B
+  darkCell(ctx, b)
   const tx = b.x + 48, tw = b.w - 96
-  // 머리 · 키워드 · 한 줄 · 금빛 선 · 3~4문장 — 한 덩어리를 칸 세로 가운데에
-  ctx.font = `${70}px ${TITLE}`
   let size = 70
-  while (size > 52 && ctx.measureText(input.story.keyword).width > tw * 0.6) { size -= 4; ctx.font = `${size}px ${TITLE}` }
-  const sentences = fortuneSentences(input.story, input.palm)
+  ctx.font = `${size}px ${TITLE}`
+  while (size > 46 && ctx.measureText(keyword).width > tw * 0.62) { size -= 4; ctx.font = `${size}px ${TITLE}` }
   const head = 30 + size + 20 + 22
   const room = b.h - 44 - head
-  // 운세 글 34 → 38px 에서 시작(2.9mm 는 기념품으로 작다, 3차 9번) — 길면 아래에서 22까지 줄여 맞춘다
+  // 글 38px 에서 시작(2.9mm 는 기념품으로 작다, 어사이드 3차 9번) — 길면 22까지 줄여 맞춘다
   let fs = 38, lh = 55, lines: string[] = []
   for (; fs >= 22; fs -= 1) {
     lh = Math.round(fs * 1.45)
@@ -311,56 +285,109 @@ function fortuneStrip(ctx: Ctx, input: SajuPalmPrintInput) {
   const shown = lines.slice(0, Math.floor(room / lh))
   let ty = b.y + Math.max(20, (b.h - head - shown.length * lh) / 2)
   ctx.fillStyle = EDGE; ctx.font = `600 17px ${SANS}`
-  spaced(ctx, '살롱 데스티니  ·  2027 丁未年 신년운세', tx, ty + 16, 4)
+  spaced(ctx, kicker, tx, ty + 16, 4)
   ty += 30
   ctx.font = `${size}px ${TITLE}`; ctx.fillStyle = '#fbf0dc'; ctx.textAlign = 'left'
-  ctx.fillText(input.story.keyword, tx, ty + size * 0.92, tw * 0.6)
-  const kw = Math.min(tw * 0.6, ctx.measureText(input.story.keyword).width)
+  ctx.fillText(keyword, tx, ty + size * 0.92, tw * 0.62)
+  const kw = Math.min(tw * 0.62, ctx.measureText(keyword).width)
   ctx.fillStyle = '#d8c3a0'; ctx.font = `26px ${MYEONGJO}`
-  ctx.fillText(input.story.title, tx + kw + 26, ty + size * 0.86, tw - kw - 26)
+  ctx.fillText(title, tx + kw + 26, ty + size * 0.86, tw - kw - 26)
   ty += size + 20
   ctx.fillStyle = 'rgba(201, 166, 110, 0.6)'; ctx.fillRect(tx, ty, 120, 3)
   ty += 22
   ctx.fillStyle = CREAM; ctx.font = `${fs}px ${MYEONGJO}`
   shown.forEach((l, i) => ctx.fillText(l, tx, ty + lh * (i + 0.78), tw))
+}
 
-  // QR 칸 — 운세 칸과 같은 어두운 칸에 QR 하나만(2026-12-29 사용자 「어두운 배경으로 단순하게 QR만」).
-  //   QR 은 흰 바탕이 있어야 휴대폰이 읽는다 — 흰 둥근 판(조용한 여백 포함) 하나만 얹는다. QR 이 없으면(인화지 QR 끔) 인장.
-  const c = { x: b.x + b.w + 20, y: top, w: L - (b.x + b.w + 20) - 60, h }
-  ctx.save()
-  roundRect(ctx, c.x, c.y, c.w, c.h, 10); ctx.clip()
-  ctx.fillStyle = '#120c0a'; ctx.fillRect(c.x, c.y, c.w, c.h)
-  grain(ctx, c.x, c.y, c.w, c.h, 300, 0.07)
-  ctx.restore()
+/** ① 사주 줄 — 얼굴 · 사주 풀이 · 네 기둥 */
+function sajuStrip(ctx: Ctx, input: SajuPalmPrintInput) {
+  stripBase(ctx, 1)
+  const a = CELL_A
+  filmFrame(ctx, a.x, a.y, a.w, a.h, () => cover(ctx, input.photo, input.focus, a.x, a.y, a.w, a.h))
+  readingCell(ctx, '살롱 데스티니  ·  2027 丁未年 사주', input.story.keyword, input.story.title, sajuSentences(input.story))
+  // 네 기둥 — 위 cine SALON, 가운데 원국(시 · 일 · 월 · 년, 천간 위 · 지지 아래), 아래 띠 · 일간
+  const c = CELL_C
+  darkCell(ctx, c, false)
+  const cx = c.x + c.w / 2
+  if (art.logoCream) {
+    const lw = 150, lh = lw * (art.logoCream.naturalHeight / art.logoCream.naturalWidth)
+    ctx.drawImage(art.logoCream, cx - lw / 2, c.y + 34, lw, lh)
+  } else {
+    ctx.fillStyle = CREAM; ctx.font = `28px ${TITLE}`; ctx.textAlign = 'center'; ctx.fillText('cine SALON', cx, c.y + 62); ctx.textAlign = 'left'
+  }
+  // 태어난 시를 모르면 시주는 빼고 세 기둥(「—」 가 명조체로 「一」 처럼 보였다)
+  const cols = input.saju.pillars.filter((p) => p.hanja).slice(0, 4)
+  const colW = 56, x0 = cx - (cols.length * colW) / 2
+  const y0 = c.y + 130
+  ctx.textAlign = 'center'
+  cols.forEach((p, i) => {
+    const x = x0 + colW * i + colW / 2
+    const [gan, ji] = [...(p.hanja ?? '')]
+    ctx.fillStyle = 'rgba(201, 166, 110, 0.25)'; roundRect(ctx, x - 23, y0 - 6, 46, 150, 6); ctx.fill()
+    ctx.fillStyle = '#fbf0dc'; ctx.font = `44px ${MYEONGJO}`
+    ctx.fillText(gan, x, y0 + 48); ctx.fillText(ji, x, y0 + 116)
+    ctx.fillStyle = '#c9a66e'; ctx.font = `600 16px ${SANS}`
+    ctx.fillText(p.label, x, y0 + 176)
+  })
+  ctx.fillStyle = CREAM; ctx.font = `24px ${MYEONGJO}`
+  ctx.fillText(`${input.saju.zodiac}띠 · ${input.saju.dayMaster.hanja} 일간`, cx, c.y + c.h - 40, c.w - 30)
+  ctx.textAlign = 'left'
+}
+
+/** ② 손금 줄 — 손바닥 · 손금 풀이 · QR(찍은 날 · QR · LOTTE CINEMA). QR 이 없으면(인화지 QR 끔 · 휴대폰 사진) 인장 */
+function palmStrip(ctx: Ctx, input: SajuPalmPrintInput) {
+  stripBase(ctx, 4)
+  const a = CELL_A
+  filmFrame(ctx, a.x, a.y, a.w, a.h, () => palmCell(ctx, input, a))
+  const { keyword, title } = palmKeyword(input.palm)
+  readingCell(ctx, '살롱 데스티니  ·  2027 丁未年 손금', keyword, title, palmSentences(input.story, input.palm))
+  // QR 은 흰 바탕이 있어야 휴대폰이 읽는다 — 흰 둥근 판(조용한 여백 포함) 하나만 얹는다(2026-12-29 사용자 「어두운 배경으로 단순하게 QR만」)
+  const c = CELL_C
+  darkCell(ctx, c, false)
   const cx = c.x + c.w / 2, cy = c.y + c.h / 2
+  ctx.fillStyle = CREAM; ctx.font = `20px ${MYEONGJO}`
+  spaced(ctx, stamp().date, cx, c.y + 46, 3, 'center')
   if (input.qr) {
-    // 흰 여백 약 3.2칸 → 4칸 넘게(바로 옆이 검정이라 휴대폰이 테를 잘못 잡지 않게, 3차 8번)
-    const q = Math.min(c.w, c.h) - 72, pad = 20
+    const q = Math.min(c.w, c.h) - 92, pad = 20
     roundRect(ctx, cx - q / 2 - pad, cy - q / 2 - pad, q + pad * 2, q + pad * 2, 10); ctx.fillStyle = '#ffffff'; ctx.fill()
     ctx.drawImage(input.qr, cx - q / 2, cy - q / 2, q, q)
   } else if (art.seal) {
     const s = 150; ctx.globalAlpha = 0.85; ctx.drawImage(art.seal, cx - s / 2, cy - s / 2, s, s); ctx.globalAlpha = 1
   }
-
-  // 가장자리 글씨(바깥쪽 구멍과 칸 사이 · 자르는 쪽 구멍과 칸 사이)
-  ;[a, b, c].forEach((f, i) => edgeText(ctx, `▸ ${i + 5}   ${i + 5}A`, f.x + 6, top - 12, 0))
-  edgeText(ctx, 'CINE SALON 2027  ◆  SAFETY FILM  ◆  5063', 76, top + h + 18, 0)
+  if (art.lotte) {
+    const lh = 22, lw = lh * (art.lotte.naturalWidth / art.lotte.naturalHeight)
+    ctx.drawImage(art.lotte, cx - lw / 2, c.y + c.h - 52, lw, lh)
+  } else {
+    ctx.fillStyle = CREAM; ctx.font = `18px ${TITLE}`; spaced(ctx, 'LOTTE CINEMA', cx, c.y + c.h - 34, 4, 'center')
+  }
 }
 
+/** 인쇄 원판 4×6 — 왼쪽 반에 사주 줄(왼쪽으로 눕힘), 오른쪽 반에 손금 줄(오른쪽으로 눕힘). 두 줄 모두 글 윗머리가 바깥 변 */
 export function renderSajuPalmPrint(program: ProgramDef, input: SajuPalmPrintInput): string {
   void program
   const canvas = document.createElement('canvas')
   canvas.width = READING_W; canvas.height = READING_H
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
-  // ① 왼쪽 줄
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 600, READING_H); ctx.clip()
-  photoStrip(ctx, input)
+  ctx.translate(0, READING_H); ctx.rotate(-Math.PI / 2)
+  sajuStrip(ctx, input)
   ctx.restore()
-  // ② 오른쪽 줄 — 눕혀 그린다(긴 쪽이 가로, 글 윗머리가 바깥쪽 = 줄을 왼쪽으로 돌려 읽는다)
   ctx.save(); ctx.beginPath(); ctx.rect(600, 0, 600, READING_H); ctx.clip()
   ctx.translate(READING_W, 0); ctx.rotate(Math.PI / 2)
-  fortuneStrip(ctx, input)
+  palmStrip(ctx, input)
   ctx.restore()
+  const out = canvas.toDataURL('image/jpeg', 0.92)
+  canvas.width = canvas.height = 0
+  return out
+}
+
+/** 한 줄을 세워서(1800×600) — 휴대폰 저장 · 화면용. QR 은 넣지 않는다(휴대폰 사진의 주소라) */
+export function renderSajuPalmStrip(kind: 'saju' | 'palm', input: SajuPalmPrintInput): string {
+  const canvas = document.createElement('canvas')
+  canvas.width = L; canvas.height = S
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  if (kind === 'saju') sajuStrip(ctx, input)
+  else palmStrip(ctx, { ...input, qr: null })
   const out = canvas.toDataURL('image/jpeg', 0.92)
   canvas.width = canvas.height = 0
   return out

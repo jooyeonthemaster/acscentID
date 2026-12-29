@@ -6,14 +6,14 @@
 // 기다림을 줄이려고 미리 시작한다:
 //   · 생년월일을 넣자마자 사주 글(/api/photobooth/reading — nh-saju 와 같은 엔진 · 10초 넘으면 미리 쓴 문장)
 //   · 손 사진을 찍자마자 손 · 손금 재기(palm-scan.ts — 기기 안, AI 없음)
-//   · 얼굴 네 컷을 찍자마자 앞사람 찾기(front-people.ts) — 뒷사람은 흐리게
+//   · 얼굴 한 컷을 찍자마자 앞사람 찾기(front-people.ts) — 뒷사람은 흐리게. 카메라 앞에 둘 이상이면 찍지 않고 「한 번에 한 분씩만 할 수 있어요」(PhotoFlow 롯데 얼굴, 2026-12-29 밤)
 //   만드는 중에는 셋을 함께 기다린다. 손금 정밀 분석 그림(PalmChart)이 끝날 때까지는 보여 준다.
 // 얼굴은 늘 찍은 사진 그대로 — AI 사주 초상(옷 합성)은 2026-12-29 뺐다(사용자 「옷 합성하는 것도 필요가 없어」). 관리자 「카드 얼굴」 설정도 없앰.
 // 영상판(video-stage.tsx LOTTE_CINE — 살롱 안내원 서아의 옛 영화관 살롱 조각, 2026-12-26 새 영상, 기기는 늘 · 데모는 &lab=video): 단계마다 장면을 알리고(report), 결과는 막이 걷히는 극장 무대(cine-reveal.tsx).
 // 행사 디자인(cine SALON 「살롱 데스티니」 — 크림 초대장 · 새틴 · 브랜드 RED/GOLD)은 lotte-cine.css 하나, 영상은 그대로(2026-12-25).
 // 2026-12-26 어사이드 1차 검토(design-review/lotte-cine-review/round-1): 글 줄이기 · 단추 줄 하나(왼쪽 보조 · 오른쪽 주) · 손 확인은 창 대신 카드 안 한 줄 ·
 //   저장 화면은 들어오면 바로 인쇄(cine-save.tsx) · 동의 · 저장 안내 글은 화면에 내지 않는다(사용자 결정).
-// 결과는 4×6 한 장(saju-palm-print.ts). 휴대폰 QR 페이지(/booth/photo/<token>?v=l)에는 그 한 장 + 자세한 풀이 세 장(사주 카드 · 손금 감정서 · 掌圖).
+// 결과는 4×6 한 장(saju-palm-print.ts) = 잘라 나오는 가로 두 줄(사주 · 손금). 휴대폰 QR 페이지(/booth/photo/<token>?v=l)에는 그 두 줄만 세워서 한 장씩 저장(2026-12-29 밤 사용자 「사주 풀이 · 손금 감정서는 필요 없고 결과지 두 장만」).
 
 import { AlertTriangle, Camera, Check, RefreshCw, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -24,7 +24,7 @@ import type { FgBirth } from '@/lib/funground/saju-reading'
 import { preloadVision } from '@/app/kiosk/experience/kx-vision'
 import { readLotteSettings, type LotteSettings } from '@/lib/booth/lotte-cine/settings'
 import type { FlowCtx } from './flow'
-import { CaptureStep, type BurstCue } from './PhotoFlow'
+import { CaptureStep } from './PhotoFlow'
 
 /** 분장 거울 전구 열여섯 중 서아에 가리지 않는 열하나 — 장면 그림 s4b-mirror-1080.jpg(2026-12-28 거울을 키운 판)에서 잰 가운데(카메라 반지름 1 기준).
  *  225 · 247.5 · 270 · 291도(왼쪽)는 서아 머리 · 어깨 뒤거나 대기 영상에서 서아가 몸을 기울이면 얼굴에 겹쳐 그리지 않는다.
@@ -37,10 +37,8 @@ import { BirthStep } from './ReadingFlow'
 import { cutHand, type HandCutout } from './palm-cutout'
 import { scanPalm, type PalmScan } from './palm-scan'
 import { PALM_ANALYSIS_MS, PalmChart } from './PalmChart'
-import { renderPalmPrint } from './palm-print'
 import { loadReadingPrintAssets } from './reading-print'
-import { loadSajuPrintAssets, renderSajuPrint } from './saju-print'
-import { fortuneSentences, loadSajuPalmPrintAssets, renderSajuPalmPrint } from './saju-palm-print'
+import { loadSajuPalmPrintAssets, renderSajuPalmPrint, renderSajuPalmStrip } from './saju-palm-print'
 import { frontBoxOf, frontPeopleSource, readFront, type FrontRead } from './front-people'
 import { makeScreenQr, savePhoto, type SavedLink } from './save'
 import { PanelHead, Split, Stages, useElapsed } from './ui'
@@ -85,22 +83,21 @@ async function requestSaju(ctx: FlowCtx, birth: FgBirth): Promise<SajuText> {
 }
 
 interface Made {
-  /** 4×6 원판(QR 없음) — 화면 미리보기 = 폰 저장 */
+  /** 4×6 원판(QR 없음) — 인화지 QR 을 끄면 이것을 인쇄 */
   print: string
   /** 인쇄본 — QR 을 넣어 다시 그린다 */
   render: (qr: HTMLImageElement | null) => string
-  /** 휴대폰 자세한 풀이(s1 사주 카드 · p1 손금 감정서 · p2 掌圖) */
-  parts: { part: string; jpeg: string }[]
+  /** 세운 두 줄(1800×600) — 휴대폰 저장(사주 = 사진 · 손금 = p1) */
+  strips: { saju: string; palm: string }
+  /** 화면용 — 세운 두 줄을 위아래로(1800×1240) */
+  view: string
   story: ReadingStory
-  /** 운세 3~4문장(인화 오른쪽 줄과 같은 글) — 상영관 스크린 타이틀 카드에도 */
-  fortune: string[]
   saju: SajuView
   palm: PalmReport | null
-  portrait: boolean
   engine: 'ai' | 'local'
 }
 
-/** 휴대폰 자세한 풀이 한 장 — 방금 올린 사진 토큰에 덧붙인다(/api/photobooth/result group · part) */
+/** 휴대폰 둘째 장(손금 줄) — 방금 올린 사진 토큰에 덧붙인다(/api/photobooth/result group · part) */
 async function savePart(ticket: string, jpeg: string, group: string, part: string): Promise<void> {
   const res = await fetch('/api/photobooth/result', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(45_000),
@@ -109,11 +106,11 @@ async function savePart(ticket: string, jpeg: string, group: string, part: strin
   if (!res.ok) throw new Error(`풀이 올리기 실패 (${res.status})`)
 }
 
-/** 폰 결과 페이지 = 4×6 한 장 + 자세한 풀이(?v=l). 화면 QR 과 인화지 QR 이 같은 주소 */
+/** 폰 결과 페이지 = 사주 줄(사진) + 손금 줄(p1), ?v=l. 화면 QR 과 인화지 QR 이 같은 주소 */
 async function saveWithParts(ticket: string, made: Made): Promise<SavedLink> {
-  const saved = await savePhoto(ticket, made.print)
-  // 풀이는 사진 뒤에(같은 토큰에 덧붙인다). 못 올려도 사진은 받을 수 있다
-  await Promise.all(made.parts.map((p) => savePart(ticket, p.jpeg, saved.token, p.part).catch((e) => console.warn('[lotte-cine]', p.part, e instanceof Error ? e.message : e))))
+  const saved = await savePhoto(ticket, made.strips.saju)
+  // 손금 줄은 사진 뒤에(같은 토큰에 덧붙인다). 못 올려도 사주 줄은 받을 수 있다
+  await savePart(ticket, made.strips.palm, saved.token, 'p1').catch((e) => console.warn('[lotte-cine] p1', e instanceof Error ? e.message : e))
   const url = `${saved.url}&v=l`
   return { ...saved, url, qr: await makeScreenQr(url) }
 }
@@ -125,29 +122,6 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
   const [birth, setBirth] = useState<FgBirth | null>(null)
   const [palmShot, setPalmShot] = useState<{ shot: Shot | null; url: string | null }>({ shot: null, url: null })
   const [faceShot, setFaceShot] = useState<{ shot: Shot | null; url: string | null }>({ shot: null, url: null })
-  /** 얼굴 네 컷(연속 촬영) — 2×6 필름 왼쪽 줄 네 칸(2026-12-29 사용자 「4컷을 쭉 이어지게 얼굴」, 손바닥은 오른쪽 가로 줄로). 첫 컷 = faceShot */
-  const [faces, setFaces] = useState<string[]>([])
-  // 얼굴 네 컷 — 찍기 전 「네 컷을 이어서 찍어요」, 컷 사이 「두 번째 · 세 번째 · 마지막 컷」을 글과 서아 목소리로 먼저 알린다(2026-12-27 사용자 「기습적으로 찍는다」)
-  const sayer = useRef<HTMLAudioElement | null>(null)
-  useEffect(() => () => sayer.current?.pause(), [])
-  const faceBurst = useMemo(() => ({
-    more: 3,
-    onShots: (all: Shot[]) => setFaces(all.map(shotUrl)),
-    // 2026-12-29 사용자 「세 컷 찍을 때 너무 느려 답답하다」 — 약 17초 → 약 10초.
-    //   들어가기 말은 앞 문장 「세 컷을 이어서 찍어요」만(2.5초, 뒤 문장은 화면 글로) · 컷 사이는 안내 1초 남짓 뒤 2 · 1(0.8초씩) — 말 끝이 세기와 살짝 겹친다.
-    //   말 길이: 들어가기 2.5초 · 두 번째 2.0초 · 세 번째 1.9초 · 마지막 1.3초(2026-12-29 네 컷 · 녹음 앞 무음 0.05초로 다듬음) — 네 컷 약 12초
-    waits: { intro: 2300, next: 1100, last: 900 },
-    count: 2,
-    step: 800,
-    say: (k: BurstCue, no: number) => {
-      if (typeof Audio === 'undefined') return
-      const a = (sayer.current ??= new Audio())
-      // 녹음 넷 모두 -16 LUFS(영상 대사와 같음) → 영상판 대사 크기(LOTTE_CINE.voice)와 같은 0.45
-      const name = k === 'next' && no === 3 ? 'third' : k
-      a.pause(); a.src = `/assets/booth-programs/lotte-cine-video/burst-${name}.mp3`; a.volume = 0.45
-      a.play().catch(() => undefined)
-    },
-  }), [])
   const [saju, setSaju] = useState<Promise<SajuText> | null>(null)
   const [palmScan, setPalmScan] = useState<Promise<PalmScan | null> | null>(null)
   const [front, setFront] = useState<Promise<FrontRead | null> | null>(null)
@@ -159,7 +133,7 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
   // 사진 읽는 도구 · 글꼴을 미리(첫 손님도 기다리지 않게)
   useEffect(() => {
     const stops = [preloadVision('faces'), preloadVision('hand')]
-    void loadReadingPrintAssets(program.id); void loadSajuPrintAssets(program.id); void loadSajuPalmPrintAssets()
+    void loadReadingPrintAssets(program.id); void loadSajuPalmPrintAssets()
     return () => stops.forEach((stop) => stop())
   }, [program.id])
 
@@ -205,7 +179,6 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
   }
   const setFace = (_: number, shot: Shot | null) => {
     const url = shot ? shotUrl(shot) : null
-    if (!shot) setFaces([])
     setFaceShot({ shot, url })
     const read = url ? readFront(url) : null
     setFront(read)
@@ -243,11 +216,9 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
           ctx={ctx} shots={[faceShot.shot]} shotUrls={[faceShot.url]} setShot={setFace} onNext={() => setStep('generating')}
           panel={{
             back: { label: '← 손 다시', onClick: () => setStep('palm') },
-            hint: <p className="pg-sp-hint">네 컷을 이어서 찍어요 · 컷마다 표정을 바꿔 보세요</p>,
-            doneTitle: '이 네 컷으로 할까요?',
-            // 네 컷 작은 그림 — 필름에 이 순서로 들어간다
-            doneNote: faces.length > 1 ? <div className="cs-faces" aria-label="찍은 네 컷">{faces.map((u, i) => <img key={i} src={u} alt={`${i + 1}번째 컷`} />)}</div> : undefined,
-            burst: faceBurst,
+            // 얼굴은 한 컷 — 사주 줄 첫 칸(2026-12-29 밤 사용자 「얼굴은 딱 한 컷 · 한 사람씩만」)
+            hint: <p className="pg-sp-hint">한 분씩 · 화면을 똑바로 보면 찍혀요</p>,
+            doneTitle: '이 사진으로 할까요?',
             autoNext: 5,
             bulbs: video ? MIRROR_BULBS : undefined,
           }}
@@ -255,7 +226,7 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
       )}
       {step === 'generating' && faceShot.shot && birth && saju && (
         <Generate
-          ctx={ctx} faceUrl={faceShot.url!} faceUrls={faces.length ? faces : [faceShot.url!]} palmShot={palmShot.shot} palmUrl={palmShot.url}
+          ctx={ctx} faceUrl={faceShot.url!} palmShot={palmShot.shot} palmUrl={palmShot.url}
           saju={saju} palmScan={palmScan} front={front}
           onDone={(m) => { setMade(m); setStep('result'); ctx.onResult() }}
           onBack={() => { setFace(0, null); setStep('face') }}
@@ -264,10 +235,10 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
       {step === 'result' && made && video && <>
         {/* 내려온 막 — 이동하는 동안 보이고, 결과에 도착해 새틴 막이 걷힐 때 사라진다(book-panel.css pg-book-only · lotte-cine.css) */}
         <Split className="pg-book-only" visual={<div />}>{null}</Split>
-        <CineReveal card={made.print} keyword={made.story.keyword} title={made.story.title} lines={made.fortune} onRetake={restart} onPrint={() => setStep('save')} />
+        <CineReveal strips={[made.strips.saju, made.strips.palm]} keyword={made.story.keyword} onRetake={restart} onPrint={() => setStep('save')} />
       </>}
       {step === 'result' && made && !video && (
-        <Split className="pg-result pg-reading-result pg-sp-result" visual={<div className="pg-print-preview"><img src={made.print} alt="인화될 2027 신년운세 사진" width={600} height={900} /></div>}>
+        <Split className="pg-result pg-reading-result pg-sp-result" visual={<div className="pg-print-preview"><img src={made.view} alt="인화될 사주 · 손금 결과지 두 장" width={900} height={620} /></div>}>
           {/* 키워드가 제목(머리말 · 「나의 2027 신년운세 엽서」 · QR 안내 · 「자세히」 줄은 뺐다 — 검토 T4) */}
           <header className="pg-head pg-reading-story">
             <h2>{made.story.keyword}</h2>
@@ -304,16 +275,27 @@ function SaveFor({ ctx, made, printQr }: { ctx: FlowCtx; made: Made; printQr: bo
   return <CineSave ctx={ctx} made={made} link={link} printQr={printQr} />
 }
 
+/** 화면용 — 세운 두 줄(사주 위 · 손금 아래)을 한 장으로(1800×1240, 사이 40px 검정) */
+async function stackStrips(saju: string, palm: string): Promise<string> {
+  const [a, b] = await Promise.all([loadImage(saju), loadImage(palm)])
+  const c = document.createElement('canvas')
+  c.width = 1800; c.height = 1240
+  const g = c.getContext('2d')!
+  g.fillStyle = '#070605'; g.fillRect(0, 0, c.width, c.height)
+  g.drawImage(a, 0, 0, 1800, 600); g.drawImage(b, 0, 640, 1800, 600)
+  const out = c.toDataURL('image/jpeg', 0.9)
+  c.width = c.height = 0
+  return out
+}
+
 /** 손금 이름 앞 한자 낱말을 뺀다(「天紋 감정선이 빼어난 손」 → 「감정선이 빼어난 손」, 검토 T2) */
 const plainTitle = (title: string) => title.replace(/^[\u4e00-\u9fff]+\s*/, '')
 
 // ───────────────────────── 생성 ─────────────────────────
 
-function Generate({ ctx, faceUrl, faceUrls, palmShot, palmUrl, saju, palmScan, front, onDone, onBack }: {
+function Generate({ ctx, faceUrl, palmShot, palmUrl, saju, palmScan, front, onDone, onBack }: {
   ctx: FlowCtx
   faceUrl: string
-  /** 얼굴 네 컷(필름 왼쪽 줄) — 첫 컷 = faceUrl */
-  faceUrls: string[]
   palmShot: Shot | null
   palmUrl: string | null
   saju: Promise<SajuText>
@@ -347,15 +329,12 @@ function Generate({ ctx, faceUrl, faceUrls, palmShot, palmUrl, saju, palmScan, f
         setStage(1)
         // 글꼴 · 손 오리기를 함께
         const [, handCut, faceImage] = await Promise.all([
-          Promise.all([loadReadingPrintAssets(program.id), loadSajuPrintAssets(program.id), loadSajuPalmPrintAssets()]),
+          Promise.all([loadReadingPrintAssets(program.id), loadSajuPalmPrintAssets()]),
           palmDone && palmShot ? cutHand(palmShot, palmDone.scan).catch((e) => { console.warn('[lotte-cine] 손 오리기', e instanceof Error ? e.message : e); return null as HandCutout | null }) : Promise.resolve(null),
           loadImage(faceUrl),
         ])
-        // 필름 왼쪽 줄 — 네 컷(못 받은 컷은 첫 컷으로) · 오른쪽 줄 첫 칸 손바닥(오린 손이 없을 때 사진)
-        const [shots, palmPhoto] = await Promise.all([
-          Promise.all(faceUrls.slice(0, 4).map((u) => loadImage(u).catch(() => faceImage))),
-          palmUrl ? loadImage(palmUrl).catch(() => null) : Promise.resolve(null),
-        ])
+        // 손금 줄 첫 칸 — 오린 손이 없을 때 손바닥 사진
+        const palmPhoto = palmUrl ? await loadImage(palmUrl).catch(() => null) : null
         if (stop) return
         setStage(2)
         // 찍은 사진 그대로 — 뒷사람은 흐리게, 얼굴(들) 가운데로
@@ -363,21 +342,17 @@ function Generate({ ctx, faceUrl, faceUrls, palmShot, palmUrl, saju, palmScan, f
         const fb = frontBoxOf(fr)
         const focus = fb ? { x: (fb.x0 + fb.x1) / 2, y: (fb.y0 + fb.y1) / 2 } : null
         const palmInput = palmDone ? { report: palmDone.report, scan: palmDone.scan, cut: handCut } : null
-        // 네 컷도 뒷사람은 흐리게 — 손님이 들고 가는 인화물에 모르는 사람 얼굴이 또렷이 남았다(2026-12-29 어사이드 3차 9-1 · 사용자 결정).
-        //   앞사람 자리는 첫 컷에서 찾은 것(컷 사이는 2초 남짓이라 거의 그대로)
-        const strip = (shots.length ? shots : [faceImage]).map((pic) => frontPeopleSource(pic, fr))
-        const input = { photo, portrait: false, focus, story: text.story, saju: text.saju, palm: palmInput, shots: strip, palmPhoto }
+        const input = { photo, focus, story: text.story, saju: text.saju, palm: palmInput, palmPhoto }
         const print = renderSajuPalmPrint(program, input)
-        // 휴대폰 자세한 풀이 — SAJU! 사주 카드(한지) · PALM! 손금 감정서 · 掌圖 그대로(맨 아래 한 줄은 롯데 띠 문구, nh-awards/brand.ts)
-        const parts = [{ part: 's1', jpeg: renderSajuPrint(program, 1, { photo, focus, story: text.story, saju: text.saju, tag: `${text.saju.zodiac}띠 · ${text.saju.dayMaster.gan}(${text.saju.dayMaster.hanja}) 일간`, portrait: false }) }]
-        if (palmInput) parts.push({ part: 'p1', jpeg: renderPalmPrint(program, 0, palmInput) }, { part: 'p2', jpeg: renderPalmPrint(program, 1, palmInput) })
+        const strips = { saju: renderSajuPalmStrip('saju', input), palm: renderSajuPalmStrip('palm', input) }
+        const view = await stackStrips(strips.saju, strips.palm)
         // 손금 정밀 분석(PalmChart)이 다 지나간 뒤에 결과로 — 손님이 손금이 그어지는 것을 끝까지 본다
         if (palmDone) { const rest = PALM_ANALYSIS_MS - (Date.now() - started); if (rest > 0) await new Promise((r) => window.setTimeout(r, rest)) }
         if (stop) return
         const timing = { total: Date.now() - started, engine: text.engine, people: fr ? { front: fr.front.length, back: fr.back.length } : null }
         console.log('[lotte-cine] 결과까지', JSON.stringify(timing))
         ;(window as unknown as { __lotteTiming?: unknown }).__lotteTiming = timing
-        doneRef.current({ print, render: (qr) => renderSajuPalmPrint(program, { ...input, qr, more: parts.length }), parts, story: text.story, fortune: fortuneSentences(text.story, palmInput), saju: text.saju, palm: palmDone?.report ?? null, portrait: false, engine: text.engine })
+        doneRef.current({ print, render: (qr) => renderSajuPalmPrint(program, { ...input, qr }), strips, view, story: text.story, saju: text.saju, palm: palmDone?.report ?? null, engine: text.engine })
       } catch (cause) {
         if (stop) return
         console.warn('[lotte-cine] 만들기', cause)

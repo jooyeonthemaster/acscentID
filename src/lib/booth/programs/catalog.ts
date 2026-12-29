@@ -867,21 +867,21 @@ export const PROGRAMS: ProgramDef[] = [
     card: { tag: 'PALM!', desc: '손바닥을 펴고 한 컷 — 손 모양 · 손가락 · 세 큰 손금을 재어, 내 손만 오린 손금 감정서를 4×6 으로.', color: '#3b4a7a', badges: ['손 실측', '손금 감정서', '4×6 인화'] },
   },
   // ───── 롯데시네마 월드타워 cine SALON 오픈 이벤트 03 「살롱 데스티니」 AI 신년운세존(2026-12-31 ~ 2027-01-10 · 포토부스 1대 무인) — 사주 + 손금 이어 하기 ─────
-  // 생년월일 → 손 촬영 → 얼굴 네 컷 → (손금 · 사주 글을 함께, AI 초상 없음 2026-12-29) → 4×6 한 장(saju-palm-print.ts) · 자세한 풀이는 QR. 행사 문구 자리는 src/lib/booth/lotte-cine/brand.ts
+  // 생년월일 → 손 촬영 → 얼굴 한 컷(한 사람만) → (손금 · 사주 글을 함께, AI 초상 없음) → 4×6 한 장 = 가로 두 줄(사주 · 손금, 2026-12-29 밤)(saju-palm-print.ts) · 자세한 풀이는 QR. 행사 문구 자리는 src/lib/booth/lotte-cine/brand.ts
   {
     id: 'lotte-cine-saju-palm', kind: 'reading', event: true, reading: { subject: 'palm', birth: true, combo: true }, name: '살롱 데스티니 · AI 신년운세', wordmark: 'cine SALON',
     headline: '27년의 염원을 담은\nAI 신년운세', lead: '생년월일을 넣고 손바닥 · 얼굴을 한 컷씩 찍으면, 사주와 손금을 함께 풀어 내 얼굴이 담긴 신년운세 사진으로 인화해 드려요',
     // 2026-12-26 어사이드 1차 검토 — 화면 글은 「큰 제목 하나 + 지금 할 일 한 줄 + 단추」만(lead · creative 는 시작 · 결과 화면에 안 낸다, lotte-cine.css)
     steps: ['생년월일', '손바닥 · 얼굴', '사진 인화'], startCta: '신년운세 보기', // 「엽서」 → 「사진」(실제는 2×6 필름 두 줄, 2026-12-29 어사이드 3차 Q1 · 사용자 결정)
     // 얼굴 촬영 문구(손 촬영 문구는 SajuPalmFlow 의 PALM_CAPTURE)
-    capture: { title: '이제 얼굴을 찍어요', hint: '둘이 함께 서도 돼요', people: 1, shots: 1 },
+    capture: { title: '이제 얼굴을 찍어요', hint: '한 번에 한 분씩 찍어요', people: 1, shots: 1 }, // 2026-12-29 밤 한 사람만(둘 이상이면 안 찍힘)
     options: { title: '', sub: '', cta: '', groups: [] },
     generating: { title: '신년운세를 쓰고 있어요', sub: '', stages: ['손금 긋기', '사주 세우기', '사진 그리기'] }, // 한 줄 — 손금 그림을 크게(2026-12-26 어사이드 2차 C5)
     result: { title: '나의 2027 신년운세', sub: '' },
     save: { title: '사진이 나오고 있어요', sub: '' },
     creative: '재미로 보는 사주 · 손금 이야기예요. 생년월일은 이야기를 만드는 데만 쓰고 저장하지 않아요. 손은 이 기기 안에서만 재요',
     intro: '/assets/booth-programs/lotte-cine/kv-stage.jpg', script: '2027 丁未年', designs: ['신년운세 필름 사진', '신년운세 필름 사진'],
-    card: { tag: 'cine SALON', desc: '생년월일 · 손바닥 · 얼굴 네 컷 — 얼굴 네 컷과 손금 · 사주 운세를 cine SALON 필름 사진 두 줄(2×6)로, 자세한 풀이는 QR로.', color: '#992b2f', badges: ['얼굴 네 컷', '만세력 · 손금 실측', '2×6 두 줄 · QR'] },
+    card: { tag: 'cine SALON', desc: '생년월일 · 손바닥 · 얼굴 한 컷 — 사주 결과지(내 얼굴 사진)와 손금 결과지를 cine SALON 필름 두 줄(2×6 가로)로, 휴대폰에도 두 장.', color: '#992b2f', badges: ['한 사람씩', '만세력 · 손금 실측', '2×6 가로 두 장 · QR'] },
   },
   // ───── 주거복지대전(2026-12-16 · 양재 aT센터) 로봇 부스 — 사주 대신 주거 처방(event: 운영 모드는 modes.ts 행사 항목, 데모 랜딩에는 넣지 않음) ─────
   // 문항 · 정책 · 처방 규칙은 housing-policy.ts, 흐름 PolicyFlow.tsx, 인화 policy-print.ts. 화면 · 인화 크기는 로봇 부스에서 쓰려던 nh-saju 와 같다(1280×720 · 4×6)

@@ -113,25 +113,20 @@ export default async function BoothPhotoPage({
       />
     )
   }
-  // 롯데시네마 cine SALON AI 신년운세(사주 + 손금, ?v=l, 2026-12-25) — 인화한 4×6 신년운세 엽서 한 장 → 자세한 풀이(사주 카드 s1 · 손금 감정서 p1 · 掌圖 p2). 7일 토큰
+  // 롯데시네마 cine SALON AI 신년운세(사주 + 손금, ?v=l, 2026-12-25) — 2026-12-29 밤부터 인화한 결과지 두 장(가로)만: 사주(사진) · 손금(p1), 한 장씩 저장.
+  //   그 전 토큰(4×6 + 사주 카드 s1 · 손금 감정서 p1 · 掌圖 p2)은 행사 전 시험분이라 따로 가르지 않는다. 7일 토큰
   if (query.v === 'l' && token.length === 28) {
-    // 단추(카드 · 사주 · 손금) 차례대로 — 사주 먼저, 손금 둘
-    const parts = (await listParts(token, 'l')).sort((a, b) => (a[0] === b[0] ? 0 : a[0] === 's' ? -1 : 1) || Number(a.slice(1)) - Number(b.slice(1)))
+    const parts = await listParts(token, 'l')
     const stamp = token.slice(-6)
-    const LABEL: Record<string, string> = { s1: '사주 풀이 · 2027 정미년', p1: '손금 감정서', p2: '손금 그림' }
-    const items = parts.map((part) => ({
-      src: resultPhotoImagePath(token, false, part), download: resultPhotoImagePath(token, true, part), fileName: `saju-palm-${stamp}-${part}.jpg`,
-      label: LABEL[part] ?? '', anchor: part === 's1' ? 'saju' : part === 'p1' ? 'palm' : undefined,
-    }))
+    const palm = parts.includes('p1') ? [{ src: resultPhotoImagePath(token, false, 'p1'), download: resultPhotoImagePath(token, true, 'p1'), fileName: `lotte-palm-${stamp}.jpg`, label: '손금', anchor: 'palm' }] : []
     return (
       <ReportList
         look="salon" photoFirst
         title="나의 2027 신년운세"
-        // 2026-12-26 어사이드 검토 T5 — 영어 작은 줄 빼고 한 줄로
-        sub={`사진과 풀이 ${items.length}장 · ${formatResultKeep(ttlHours)} 동안 볼 수 있어요`}
-        jumps={[{ id: 'card', label: '사진' }, ...(parts.includes('s1') ? [{ id: 'saju', label: '사주' }] : []), ...(parts.includes('p1') ? [{ id: 'palm', label: '손금' }] : [])]}
-        items={items}
-        photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `saju-palm-${stamp}.jpg`, label: '신년운세 사진', anchor: 'card' }}
+        sub={`결과지 ${1 + palm.length}장 · ${formatResultKeep(ttlHours)} 동안 볼 수 있어요`}
+        jumps={palm.length ? [{ id: 'saju', label: '사주' }, { id: 'palm', label: '손금' }] : undefined}
+        items={palm}
+        photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `lotte-saju-${stamp}.jpg`, label: '사주', anchor: 'saju' }}
       />
     )
   }

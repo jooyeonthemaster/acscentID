@@ -152,7 +152,8 @@ function WaitPhoto({ item, until, fallback }: { item: Item; until: number; fallb
 /** look 'salon' — 롯데시네마 cine SALON 「살롱 데스티니」 AI 신년운세(?v=l, 2026-12-25): 크림 엽서 바탕 · 붉은 새틴 띠 · 금줄, 인화 엽서를 맨 위에(photoFirst), kicker 는 맨 위 작은 줄 */
 export default function ReportList({ title, items, photo, photoWait, sub, jumps, faces, look, kicker, photoFirst = false }: { title: string; items: Item[]; photo: Item; photoWait?: { until: number; fallback: Item }; sub?: string; jumps?: { id: string; label: string }[]; faces?: { src: string; anchor: string }[]; look?: 'salon'; kicker?: string; photoFirst?: boolean }) {
   if (look === 'salon') {
-    const card = <Saveable item={photo} tall={false} salon film />
+    // 2026-12-29 밤 — 결과지 두 장이 모두 세운 가로 줄(1800×600)이라 돌려 보여 줄 것 없이 그대로(film 판은 안 씀)
+    const card = <Saveable item={photo} tall={false} salon />
     return (
       <div lang="ko" className="min-h-svh bg-[#f8efe4] text-[#3b2622] flex flex-col items-center gap-10 pb-12 text-center">
         <header className="w-full px-3 pt-7 pb-8 bg-[#81292b] text-[#f8efe4] shadow-[inset_0_-3px_0_#bd9b6a,inset_0_-8px_0_#81292b,inset_0_-9px_0_rgba(189,155,106,0.6)]"
