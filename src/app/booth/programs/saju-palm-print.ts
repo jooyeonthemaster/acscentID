@@ -4,14 +4,15 @@
 //   원판은 4×6(1200×1800) 그대로 — 프린터 '2 inch cut'(cine-save.tsx 가 cut '2inch' 로 보낸다)이 가운데(x 600)를 잘라 2×6 두 장이 된다.
 //   2026-12-29 밤 사용자: 「결과지 두 장 둘 다 가로 — 하나는 사주, 하나는 손금 · 사주 결과물에는 찍은 얼굴 사진 · 얼굴은 한 컷」
 //     (그 전 판 — 왼쪽 세로 줄 얼굴 네 컷 · 오른쪽 가로 줄 손바닥 + 운세 — 은 git 기록에)
-//   ① 사주 줄(원판 왼쪽 반): 얼굴 사진 한 칸 · 사주 풀이 칸(키워드 · 한 줄 · 3~4문장) · 사주 네 기둥 칸(cine SALON · 원국 · 띠)
-//   ② 손금 줄(원판 오른쪽 반): 손바닥 한 칸(오린 손 + 금빛 손금 + 주인공 손금 점선 동그라미) · 손금 풀이 칸 · QR 칸(찍은 날 · QR · LOTTE CINEMA)
+//   두 줄이 같은 틀(12-29 밤 인화 본 사용자 「두 장 일관되게」): [그림 | 풀이(같은 글 크기) | 기둥 넷 + 같은 QR(위 cine SALON · 찍은 날, 아래 띠 · 일간(손 모양) · LOTTE CINEMA)]
+//   ① 사주 줄(원판 왼쪽 반): 얼굴 사진 · 사주 풀이 · 원국(일주 금빛)
+//   ② 손금 줄(원판 오른쪽 반): 손바닥(오린 손 + 금빛 손금 + 주인공 손금 점선 동그라미) · 손금 풀이 · 손금 네 선(주인공 금빛)
 //   두 줄 모두 1800×600 으로 그린다(v=0 바깥 변 · v=600 자르는 쪽). 원판에는 왼쪽 줄은 왼쪽으로(-90도), 오른쪽 줄은 오른쪽으로(+90도) 눕혀
 //   글 윗머리가 늘 바깥 변 쪽 — 프린터가 바깥 네 변을 30px 자르고 칼이 x 590 쯤에 드는 버릇(CROP)에 두 줄이 같은 여백으로 맞는다.
 //   휴대폰 · 화면에는 같은 줄을 세워서(눕히지 않고) 한 장씩 — renderSajuPalmStrip.
 
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
-import type { PalmReport } from '@/lib/booth/programs/palm-reading'
+import { LINE_NAMES, type PalmReport } from '@/lib/booth/programs/palm-reading'
 import type { ReadingStory, SajuView } from '@/lib/booth/programs/reading'
 import type { HandCutout } from './palm-cutout'
 import type { PalmScan } from './palm-scan'
@@ -44,7 +45,7 @@ export interface SajuPalmPrintInput {
   palm: { report: PalmReport; scan: PalmScan; cut: HandCutout | null } | null
   /** 손바닥 사진 — 오린 손이 없을 때 손금 줄 첫 칸에 그대로 */
   palmPhoto: Pic | null
-  /** 인쇄본 QR(그림) — 없으면 손금 줄 셋째 칸에 인장 */
+  /** 인쇄본 QR(그림) — 두 줄 끝 칸에 같은 QR. 없으면 인장 */
   qr?: HTMLImageElement | null
 }
 
@@ -229,13 +230,14 @@ function palmCell(ctx: Ctx, input: SajuPalmPrintInput, f: { x: number; y: number
 
 
 // ───────── 필름 한 줄(1800×600, v=0 바깥 · v=600 자르는 쪽) ─────────
+// 2026-12-29 밤 인화 본 사용자 「사주 쪽 여백 정렬이 안 맞고, 손금과 글자 크기 · 칸 비율이 다르다 · 둘 다 오른쪽에 같은 QR · 일주 월주 년주는 그 왼쪽 · 두 장 일관되게」
+//   → 두 줄이 같은 틀: [그림 360 | 풀이 820 | 끝 칸 480 = 기둥 넷(사주 원국 · 손금 네 선) + 같은 QR]. 키워드 · 글 크기도 두 줄이 같은 값(layoutOf)
 
 const L = READING_H, S = 600
 const TOP = 100, CELL_H = 436
-/** 세 칸 — 그림 360 · 글 1000 · 끝 칸(양끝 60px, 잘린 뒤 30px) */
 const CELL_A = { x: 60, y: TOP, w: 360, h: CELL_H }
-const CELL_B = { x: CELL_A.x + CELL_A.w + 20, y: TOP, w: 1000, h: CELL_H }
-const CELL_C = { x: CELL_B.x + CELL_B.w + 20, y: TOP, w: L - (CELL_B.x + CELL_B.w + 20) - 60, h: CELL_H }
+const CELL_C = { x: L - 60 - 480, y: TOP, w: 480, h: CELL_H }
+const CELL_B = { x: CELL_A.x + CELL_A.w + 20, y: TOP, w: CELL_C.x - 20 - (CELL_A.x + CELL_A.w + 20), h: CELL_H }
 
 /** 줄 바탕 · 구멍 · 가장자리 글씨 — 구멍 34개를 길이 가운데에(57 ~ 1743, 잘린 뒤 양끝 27px).
  *  옆은 바깥 50 ~ 74(잘린 뒤 20px) · 자르는 쪽 562 ~ 586(칼 590 이면 이 줄에 10px 가 더 붙어 24px · 600 이면 14px) */
@@ -264,102 +266,148 @@ function darkCell(ctx: Ctx, f: { x: number; y: number; w: number; h: number }, g
   ctx.restore()
 }
 
-/** 풀이 칸 — 머리(작은 주황 줄) · 키워드 + 한 줄 · 금빛 선 · 3~4문장을 칸 세로 가운데에 */
-function readingCell(ctx: Ctx, kicker: string, keyword: string, title: string, sentences: string[]) {
-  const b = CELL_B
-  darkCell(ctx, b)
-  const tx = b.x + 48, tw = b.w - 96
-  let size = 70
-  ctx.font = `${size}px ${TITLE}`
-  while (size > 46 && ctx.measureText(keyword).width > tw * 0.62) { size -= 4; ctx.font = `${size}px ${TITLE}` }
-  const head = 30 + size + 20 + 22
-  const room = b.h - 44 - head
-  // 글 38px 에서 시작(2.9mm 는 기념품으로 작다, 어사이드 3차 9번) — 길면 22까지 줄여 맞춘다
-  let fs = 38, lh = 55, lines: string[] = []
-  for (; fs >= 22; fs -= 1) {
-    lh = Math.round(fs * 1.45)
-    ctx.font = `${fs}px ${MYEONGJO}`
-    lines = sentences.flatMap((t) => wrap(ctx, t, tw))
-    if (lines.length * lh <= room) break
+/** 풀이 칸 안 — 글 왼쪽 · 너비 · 위 여백(머리 줄 윗선이 두 줄에서 같은 자리) */
+const PAD = 44
+const TEXT_X = CELL_B.x + PAD, TEXT_W = CELL_B.w - PAD * 2
+const HEAD_TOP = CELL_B.y + 40
+const KW_MAX = 64, KW_MIN = 44
+const FS_MAX = 36, FS_MIN = 28
+const lineH = (fs: number) => Math.round(fs * 1.45)
+const headH = (kw: number) => 28 + kw + 16 + 20
+const roomOf = (kw: number) => CELL_B.y + CELL_B.h - 34 - (HEAD_TOP + headH(kw))
+
+interface Reading { kicker: string; keyword: string; title: string; sentences: string[] }
+interface Layout { kw: number; fs: number; saju: string[]; palm: string[] }
+
+function readings(input: SajuPalmPrintInput): { saju: Reading; palm: Reading } {
+  const { keyword, title } = palmKeyword(input.palm)
+  return {
+    saju: { kicker: '살롱 데스티니  ·  2027 丁未年 사주', keyword: input.story.keyword, title: input.story.title, sentences: sajuSentences(input.story) },
+    palm: { kicker: '살롱 데스티니  ·  2027 丁未年 손금', keyword, title, sentences: palmSentences(input.story, input.palm) },
   }
-  const shown = lines.slice(0, Math.floor(room / lh))
-  let ty = b.y + Math.max(20, (b.h - head - shown.length * lh) / 2)
-  ctx.fillStyle = EDGE; ctx.font = `600 17px ${SANS}`
-  spaced(ctx, kicker, tx, ty + 16, 4)
-  ty += 30
-  ctx.font = `${size}px ${TITLE}`; ctx.fillStyle = '#fbf0dc'; ctx.textAlign = 'left'
-  ctx.fillText(keyword, tx, ty + size * 0.92, tw * 0.62)
-  const kw = Math.min(tw * 0.62, ctx.measureText(keyword).width)
-  ctx.fillStyle = '#d8c3a0'; ctx.font = `26px ${MYEONGJO}`
-  ctx.fillText(title, tx + kw + 26, ty + size * 0.86, tw - kw - 26)
-  ty += size + 20
-  ctx.fillStyle = 'rgba(201, 166, 110, 0.6)'; ctx.fillRect(tx, ty, 120, 3)
-  ty += 22
-  ctx.fillStyle = CREAM; ctx.font = `${fs}px ${MYEONGJO}`
-  shown.forEach((l, i) => ctx.fillText(l, tx, ty + lh * (i + 0.78), tw))
 }
 
-/** ① 사주 줄 — 얼굴 · 사주 풀이 · 네 기둥 */
-function sajuStrip(ctx: Ctx, input: SajuPalmPrintInput) {
-  stripBase(ctx, 1)
-  const a = CELL_A
-  filmFrame(ctx, a.x, a.y, a.w, a.h, () => cover(ctx, input.photo, input.focus, a.x, a.y, a.w, a.h))
-  readingCell(ctx, '살롱 데스티니  ·  2027 丁未年 사주', input.story.keyword, input.story.title, sajuSentences(input.story))
-  // 네 기둥 — 위 cine SALON, 가운데 원국(시 · 일 · 월 · 년, 천간 위 · 지지 아래), 아래 띠 · 일간
+/** 두 줄이 함께 쓰는 키워드 · 글 크기 — 두 풀이가 다 들어가는 가장 큰 값(글은 36 → 28). 28 에서도 넘치면 뒤 문장을 통째로 덜어 낸다(문장 중간에서 끊지 않게) */
+function layoutOf(ctx: Ctx, r: { saju: Reading; palm: Reading }): Layout {
+  let kw = KW_MAX
+  const kwFits = (k: number) => [r.saju, r.palm].every((x) => { ctx.font = `${k}px ${TITLE}`; return ctx.measureText(x.keyword).width <= TEXT_W * 0.66 })
+  while (kw > KW_MIN && !kwFits(kw)) kw -= 2
+  const room = roomOf(kw)
+  const linesOf = (sentences: string[], fs: number) => { ctx.font = `${fs}px ${MYEONGJO}`; return sentences.flatMap((t) => wrap(ctx, t, TEXT_W)) }
+  const fits = (sentences: string[], fs: number) => linesOf(sentences, fs).length * lineH(fs) <= room
+  let fs = FS_MAX
+  while (fs > FS_MIN && !(fits(r.saju.sentences, fs) && fits(r.palm.sentences, fs))) fs -= 1
+  const trim = (sentences: string[]) => { let out = sentences; while (out.length > 1 && !fits(out, fs)) out = out.slice(0, -1); return linesOf(out, fs).slice(0, Math.floor(room / lineH(fs))) }
+  return { kw, fs, saju: trim(r.saju.sentences), palm: trim(r.palm.sentences) }
+}
+
+/** 풀이 칸 — 머리(작은 주황 줄) · 키워드 + 한 줄 · 금빛 선 · 글. 두 줄이 같은 자리 · 같은 크기 */
+function readingCell(ctx: Ctx, r: Reading, lines: string[], lay: Layout) {
+  const b = CELL_B
+  darkCell(ctx, b)
+  const tx = TEXT_X, tw = TEXT_W
+  let ty = HEAD_TOP
+  ctx.fillStyle = EDGE; ctx.font = `600 17px ${SANS}`; ctx.textAlign = 'left'
+  spaced(ctx, r.kicker, tx, ty + 16, 4)
+  ty += 28
+  ctx.font = `${lay.kw}px ${TITLE}`; ctx.fillStyle = '#fbf0dc'
+  ctx.fillText(r.keyword, tx, ty + lay.kw * 0.92, tw * 0.66)
+  const kwW = Math.min(tw * 0.66, ctx.measureText(r.keyword).width)
+  ctx.fillStyle = '#d8c3a0'; ctx.font = `26px ${MYEONGJO}`
+  ctx.fillText(r.title, tx + kwW + 24, ty + lay.kw * 0.86, tw - kwW - 24)
+  ty += lay.kw + 16
+  ctx.fillStyle = 'rgba(201, 166, 110, 0.6)'; ctx.fillRect(tx, ty, 120, 3)
+  ty += 20
+  const lh = lineH(lay.fs)
+  ctx.fillStyle = CREAM; ctx.font = `${lay.fs}px ${MYEONGJO}`
+  lines.forEach((l, i) => ctx.fillText(l, tx, ty + lh * (i + 0.8), tw))
+}
+
+/** 끝 칸 — 왼쪽 기둥 넷(사주 원국 · 손금 선) · 오른쪽 같은 QR. 위: cine SALON | 찍은 날, 아래: 띠 · 일간(손 모양) | LOTTE CINEMA */
+const COL_W = 46, COL_GAP = 8, COL_H = 132
+const ZONE_L = { x: CELL_C.x + 24, w: 4 * COL_W + 3 * COL_GAP }
+const ZONE_R = { x: ZONE_L.x + ZONE_L.w + 26, w: CELL_C.x + CELL_C.w - 24 - (ZONE_L.x + ZONE_L.w + 26) }
+interface Pillar { top: string; bottom: string; label: string; hot: boolean }
+
+function endCell(ctx: Ctx, input: SajuPalmPrintInput, cols: Pillar[], foot: string) {
   const c = CELL_C
   darkCell(ctx, c, false)
-  const cx = c.x + c.w / 2
+  const midY = c.y + c.h / 2
+  const lcx = ZONE_L.x + ZONE_L.w / 2, rcx = ZONE_R.x + ZONE_R.w / 2
+  // 위 줄 — 같은 높이
+  const topY = c.y + 50
   if (art.logoCream) {
-    const lw = 150, lh = lw * (art.logoCream.naturalHeight / art.logoCream.naturalWidth)
-    ctx.drawImage(art.logoCream, cx - lw / 2, c.y + 34, lw, lh)
+    const lw = 138, lh = lw * (art.logoCream.naturalHeight / art.logoCream.naturalWidth)
+    ctx.drawImage(art.logoCream, lcx - lw / 2, topY - lh * 0.8, lw, lh)
   } else {
-    ctx.fillStyle = CREAM; ctx.font = `28px ${TITLE}`; ctx.textAlign = 'center'; ctx.fillText('cine SALON', cx, c.y + 62); ctx.textAlign = 'left'
+    ctx.fillStyle = CREAM; ctx.font = `26px ${TITLE}`; ctx.textAlign = 'center'; ctx.fillText('cine SALON', lcx, topY); ctx.textAlign = 'left'
   }
-  // 태어난 시를 모르면 시주는 빼고 세 기둥(「—」 가 명조체로 「一」 처럼 보였다)
-  const cols = input.saju.pillars.filter((p) => p.hanja).slice(0, 4)
-  const colW = 56, x0 = cx - (cols.length * colW) / 2
-  const y0 = c.y + 130
+  ctx.fillStyle = CREAM; ctx.font = `20px ${MYEONGJO}`
+  spaced(ctx, stamp().date, rcx, topY, 3, 'center')
+  // 기둥 — 위아래 두 글자(천간 · 지지 / 선 이름 두 글자), 아래 이름. 주인공(일주 · 주인공 손금)은 금빛 판
+  const block = COL_H + 34
+  const y0 = midY - block / 2
+  const x0 = lcx - (cols.length * COL_W + (cols.length - 1) * COL_GAP) / 2
   ctx.textAlign = 'center'
   cols.forEach((p, i) => {
-    const x = x0 + colW * i + colW / 2
-    const [gan, ji] = [...(p.hanja ?? '')]
-    ctx.fillStyle = 'rgba(201, 166, 110, 0.25)'; roundRect(ctx, x - 23, y0 - 6, 46, 150, 6); ctx.fill()
-    ctx.fillStyle = '#fbf0dc'; ctx.font = `44px ${MYEONGJO}`
-    ctx.fillText(gan, x, y0 + 48); ctx.fillText(ji, x, y0 + 116)
-    ctx.fillStyle = '#c9a66e'; ctx.font = `600 16px ${SANS}`
-    ctx.fillText(p.label, x, y0 + 176)
+    const x = x0 + i * (COL_W + COL_GAP) + COL_W / 2
+    ctx.fillStyle = p.hot ? 'rgba(232, 196, 128, 0.92)' : 'rgba(201, 166, 110, 0.25)'
+    roundRect(ctx, x - COL_W / 2, y0, COL_W, COL_H, 6); ctx.fill()
+    ctx.fillStyle = p.hot ? '#2a160f' : '#fbf0dc'; ctx.font = `40px ${MYEONGJO}`
+    ctx.fillText(p.top, x, y0 + 52); ctx.fillText(p.bottom, x, y0 + 112)
+    ctx.fillStyle = '#c9a66e'; ctx.font = `600 15px ${SANS}`
+    ctx.fillText(p.label, x, y0 + COL_H + 26)
   })
-  ctx.fillStyle = CREAM; ctx.font = `24px ${MYEONGJO}`
-  ctx.fillText(`${input.saju.zodiac}띠 · ${input.saju.dayMaster.hanja} 일간`, cx, c.y + c.h - 40, c.w - 30)
+  // QR — 흰 둥근 판(조용한 여백 포함). 없으면(휴대폰 사진 · 인화지 QR 끔) 인장
+  const q = 176, pad = 16
+  if (input.qr) {
+    roundRect(ctx, rcx - q / 2 - pad, midY - q / 2 - pad, q + pad * 2, q + pad * 2, 10); ctx.fillStyle = '#ffffff'; ctx.fill()
+    ctx.drawImage(input.qr, rcx - q / 2, midY - q / 2, q, q)
+  } else if (art.seal) {
+    const sz = 140; ctx.globalAlpha = 0.85; ctx.drawImage(art.seal, rcx - sz / 2, midY - sz / 2, sz, sz); ctx.globalAlpha = 1
+  }
+  // 아래 줄 — 같은 높이
+  const footY = c.y + c.h - 38
+  ctx.fillStyle = CREAM; ctx.font = `22px ${MYEONGJO}`
+  ctx.fillText(foot, lcx, footY, ZONE_L.w + 20)
+  if (art.lotte) {
+    const lh = 20, lw = lh * (art.lotte.naturalWidth / art.lotte.naturalHeight)
+    ctx.drawImage(art.lotte, rcx - lw / 2, footY - lh + 3, lw, lh)
+  } else {
+    ctx.font = `16px ${TITLE}`; spaced(ctx, 'LOTTE CINEMA', rcx, footY, 4, 'center')
+  }
   ctx.textAlign = 'left'
 }
 
-/** ② 손금 줄 — 손바닥 · 손금 풀이 · QR(찍은 날 · QR · LOTTE CINEMA). QR 이 없으면(인화지 QR 끔 · 휴대폰 사진) 인장 */
-function palmStrip(ctx: Ctx, input: SajuPalmPrintInput) {
+/** ① 사주 줄 — 얼굴 · 사주 풀이 · 원국(태어난 시를 모르면 세 기둥) + QR */
+function sajuStrip(ctx: Ctx, input: SajuPalmPrintInput, lay: Layout) {
+  stripBase(ctx, 1)
+  const a = CELL_A
+  filmFrame(ctx, a.x, a.y, a.w, a.h, () => cover(ctx, input.photo, input.focus, a.x, a.y, a.w, a.h))
+  readingCell(ctx, readings(input).saju, lay.saju, lay)
+  // 「—」 가 명조체로 「一」 처럼 보여 모르는 기둥은 뺀다
+  const cols = input.saju.pillars.filter((p) => p.hanja).slice(0, 4).map((p) => {
+    const [top = '', bottom = ''] = [...(p.hanja ?? '')]
+    return { top, bottom, label: p.label, hot: p.label === '일주' }
+  })
+  endCell(ctx, input, cols, `${input.saju.zodiac}띠 · ${input.saju.dayMaster.hanja} 일간`)
+}
+
+/** ② 손금 줄 — 손바닥 · 손금 풀이 · 손금 네 선(운명선은 있을 때만, 주인공 손금 금빛) + 같은 QR */
+function palmStrip(ctx: Ctx, input: SajuPalmPrintInput, lay: Layout) {
   stripBase(ctx, 4)
   const a = CELL_A
   filmFrame(ctx, a.x, a.y, a.w, a.h, () => palmCell(ctx, input, a))
-  const { keyword, title } = palmKeyword(input.palm)
-  readingCell(ctx, '살롱 데스티니  ·  2027 丁未年 손금', keyword, title, palmSentences(input.story, input.palm))
-  // QR 은 흰 바탕이 있어야 휴대폰이 읽는다 — 흰 둥근 판(조용한 여백 포함) 하나만 얹는다(2026-12-29 사용자 「어두운 배경으로 단순하게 QR만」)
-  const c = CELL_C
-  darkCell(ctx, c, false)
-  const cx = c.x + c.w / 2, cy = c.y + c.h / 2
-  ctx.fillStyle = CREAM; ctx.font = `20px ${MYEONGJO}`
-  spaced(ctx, stamp().date, cx, c.y + 46, 3, 'center')
-  if (input.qr) {
-    const q = Math.min(c.w, c.h) - 92, pad = 20
-    roundRect(ctx, cx - q / 2 - pad, cy - q / 2 - pad, q + pad * 2, q + pad * 2, 10); ctx.fillStyle = '#ffffff'; ctx.fill()
-    ctx.drawImage(input.qr, cx - q / 2, cy - q / 2, q, q)
-  } else if (art.seal) {
-    const s = 150; ctx.globalAlpha = 0.85; ctx.drawImage(art.seal, cx - s / 2, cy - s / 2, s, s); ctx.globalAlpha = 1
-  }
-  if (art.lotte) {
-    const lh = 22, lw = lh * (art.lotte.naturalWidth / art.lotte.naturalHeight)
-    ctx.drawImage(art.lotte, cx - lw / 2, c.y + c.h - 52, lw, lh)
-  } else {
-    ctx.fillStyle = CREAM; ctx.font = `18px ${TITLE}`; spaced(ctx, 'LOTTE CINEMA', cx, c.y + c.h - 34, 4, 'center')
-  }
+  const r = readings(input).palm
+  readingCell(ctx, r, lay.palm, lay)
+  const hero = input.palm?.report.hero.line
+  const fate = Boolean(input.palm?.scan.lines.find((l) => l.id === 'fate')?.present) || hero === 'fate'
+  const ids = (['life', 'head', 'heart', ...(fate ? ['fate'] as const : [])] as const)
+  const cols = ids.map((id) => {
+    const [top = '', bottom = ''] = [...LINE_NAMES[id].hanja]
+    return { top, bottom, label: LINE_NAMES[id].ko, hot: id === hero }
+  })
+  endCell(ctx, input, cols, r.title || '손금')
 }
 
 /** 인쇄 원판 4×6 — 왼쪽 반에 사주 줄(왼쪽으로 눕힘), 오른쪽 반에 손금 줄(오른쪽으로 눕힘). 두 줄 모두 글 윗머리가 바깥 변 */
@@ -368,13 +416,14 @@ export function renderSajuPalmPrint(program: ProgramDef, input: SajuPalmPrintInp
   const canvas = document.createElement('canvas')
   canvas.width = READING_W; canvas.height = READING_H
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  const lay = layoutOf(ctx, readings(input))
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 600, READING_H); ctx.clip()
   ctx.translate(0, READING_H); ctx.rotate(-Math.PI / 2)
-  sajuStrip(ctx, input)
+  sajuStrip(ctx, input, lay)
   ctx.restore()
   ctx.save(); ctx.beginPath(); ctx.rect(600, 0, 600, READING_H); ctx.clip()
   ctx.translate(READING_W, 0); ctx.rotate(Math.PI / 2)
-  palmStrip(ctx, input)
+  palmStrip(ctx, input, lay)
   ctx.restore()
   const out = canvas.toDataURL('image/jpeg', 0.92)
   canvas.width = canvas.height = 0
@@ -386,8 +435,10 @@ export function renderSajuPalmStrip(kind: 'saju' | 'palm', input: SajuPalmPrintI
   const canvas = document.createElement('canvas')
   canvas.width = L; canvas.height = S
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
-  if (kind === 'saju') sajuStrip(ctx, input)
-  else palmStrip(ctx, { ...input, qr: null })
+  // 두 장이 같은 글 크기가 되게 — 인화본과 같은 값(layoutOf)
+  const lay = layoutOf(ctx, readings(input))
+  if (kind === 'saju') sajuStrip(ctx, { ...input, qr: null }, lay)
+  else palmStrip(ctx, { ...input, qr: null }, lay)
   const out = canvas.toDataURL('image/jpeg', 0.92)
   canvas.width = canvas.height = 0
   return out

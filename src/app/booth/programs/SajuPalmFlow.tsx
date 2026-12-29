@@ -384,7 +384,7 @@ function Generate({ ctx, faceUrl, palmShot, palmUrl, saju, palmScan, front, onDo
     // 손금이 그어지는 그림(작은 숫자 · 한자 이름은 lotte-cine.css 가 숨긴다) + 세 칸 진행 + 남은 초(검토 D2 · E5 · 2차 T2). 안내 글 없음
     <Split className="pg-generating pg-sp-generating" visual={<div className="pg-scan"><figure className="pg-photo-frame"><img src={faceUrl} alt="촬영한 사진" /></figure><i aria-hidden="true" /></div>}>
       <PanelHead title={program.generating.title} />
-      {palm && palmUrl && <PalmChart scan={palm.scan} photo={palmUrl} report={palm.report} />}
+      {palm && palmUrl && <PalmChart scan={palm.scan} photo={palmUrl} report={palm.report} bare />}
       <div className="pg-sp-progress" role="status" aria-live="polite">
         <Stages labels={program.generating.stages} active={stage} />
         {/* 지난 초 대신 남은 초 — 「20초쯤」이 실제보다 짧았다(2026-12-26 어사이드 2차 T2) */}

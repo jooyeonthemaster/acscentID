@@ -18,7 +18,10 @@ import { useStageBgm } from './stage-bgm'
 import './video-stage.css'
 
 /** 이동 영상 — out: 인물이 화면 밖으로 다 나간 초, in: 들어오기 시작하는 초(둘 다 len 이면 걷는 빠르기로 내내), walk: 걷는 앞뒤 빠르기 */
-export type Move = { src: string; out: number; in: number; len: number; walk?: number }
+export type Move = { src: string; out: number; in: number; len: number; walk?: number
+  /** 붉은 막으로 넘기기(초) — 이동 영상 위로 양옆 막(curtain-left · right.webp)이 이만큼에 걸쳐 닫히면 영상을 끝까지 틀지 않고 도착 장면으로,
+   *  막 뒤에서 도착 조각이 그려지면 막이 열린다. 이동 영상 끝이 도착 그림과 안 맞을 때(롯데 거울 → 영사기, 2026-12-29 「그전 영상과 잘 안 붙어」) */
+  curtain?: number }
 
 export interface VideoPlan {
   /** 그림 · 영상 폴더 */
@@ -325,8 +328,8 @@ const LOTTE_CINE: VideoPlan = {
     // 2026-12-28 렌즈 · 거울을 키워 다시 만든 이동(0.5초 간격으로 잰 out · in)
     'ticket>lens': { src: 'move-ticket-lens', out: 2.5, in: 5.5, len: 8, walk: LOTTE_WALK },
     'lens>mirror': { src: 'move-lens-mirror', out: 2, in: 5, len: 8, walk: LOTTE_WALK },
-    // 벨벳 막을 지나 어두운 영사실로
-    'mirror>projector': { src: 'move-mirror-projector', out: 2.5, in: 5.5, len: 8, walk: LOTTE_WALK },
+    // 벨벳 막을 지나 어두운 영사실로 — 영상 끝(어두운 방)이 영사기 장면(밝은 방)과 안 붙어(2026-12-29 사용자) 붉은 막이 1.4초에 걸쳐 닫히고, 막 뒤에서 영사기 장면이 열린다
+    'mirror>projector': { src: 'move-mirror-projector', out: 2.5, in: 5.5, len: 8, walk: LOTTE_WALK, curtain: 1.4 },
     // 2026-12-27 결과는 일인칭 상영관 — 서아가 「이쪽으로」 손짓하고 걸어 나감(~2.5초) → 벨벳 막을 지나 통로를 걸어 내려감 → 자리에 앉고 불이 낮아짐(5.5초~)
     'projector>screen': { src: 'move-projector-screen', out: 2.5, in: 5.5, len: 8, walk: 1.6 }, // 앉고 불이 꺼지는 끝은 서두르지 않게(다른 이동보다 느리게 — 1.2 → 1.6, 3차 2-3)
     // 불이 다시 켜지고 일어나(~1.5초) 통로 · 복도를 지나 → 아치 문 앞에 서아가 걸어 들어와 손 흔듦(5.5초~)
@@ -384,7 +387,9 @@ const BEAT_S = 4
 /** 대사 소리 들어오고 나가는 시간(초) — 말은 0.25초에 시작해 3.4~3.9초에 끝난다 */
 const VOICE_IN_S = 0.7
 const VOICE_OUT_S = 0.7
-const moveMs = (m: Move) => { const w = m.walk ?? WALK_RATE; return Math.round(1000 * (m.out / w + (m.in - m.out) / FAST_RATE + (m.len - m.in) / w)) }
+const moveMs = (m: Move) => { if (m.curtain) return Math.round(m.curtain * 1000); const w = m.walk ?? WALK_RATE; return Math.round(1000 * (m.out / w + (m.in - m.out) / FAST_RATE + (m.len - m.in) / w)) }
+/** 막이 열리는 시간(ms) — .vs-curtain 의 열림과 같게 */
+const CURTAIN_OPEN_MS = 1100
 
 /** 조각 하나 — at: 이 조각이 끝나는 장면(이동 영상이면 도착) · from: 이동 영상이 떠난 장면 · id: 틀어 온 차례(겹의 key) · sound: 소리 있는 대사 조각 */
 type Clip = { src: string; at: string; from?: string; move?: Move; id: number; sound?: boolean; /** 이동 영상 없이 다른 장면으로 넘어온 조각(VideoPlan.dissolve) */ cut?: boolean }
@@ -412,7 +417,7 @@ const baseOf = (plan: VideoPlan, name: string) => plan.shared?.[name] ?? plan.ba
 const picUrl = (plan: VideoPlan, name: string) => `${baseOf(plan, name)}/${name}.webp`
 const clipUrl = (plan: VideoPlan, name: string) => `${baseOf(plan, name)}/${name}.mp4`
 /** 이 계획이 쓰는 장소 그림 / 영상 주소 */
-export const planPics = (plan: VideoPlan) => [...new Set(Object.values(plan.pics))].map((p) => picUrl(plan, p))
+export const planPics = (plan: VideoPlan) => [...[...new Set(Object.values(plan.pics))].map((p) => picUrl(plan, p)), ...(Object.values(plan.moves).some((m) => m.curtain) ? [`${plan.base}/curtain-left.webp`, `${plan.base}/curtain-right.webp`] : [])]
 export const planClips = (plan: VideoPlan) => [...Object.values(plan.moves).map((m) => m.src), ...(plan.talks ?? []).map((s) => `talk-${s}`), ...Object.keys(plan.pics).flatMap((s) => [`hi-${s}`, ...Array.from({ length: plan.idles }, (_, i) => `idle-${s}-${i + 1}`)])].map((v) => clipUrl(plan, v))
 
 /** 한 번에 미리 받는 영상 수 */
@@ -450,20 +455,28 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
   nonstop?: boolean
 }) {
   /** prev: 지금 조각이 그려질 때까지 마지막 프레임을 붙드는 앞 조각 · cur: 트는 조각 · pick: 다음 대기 · on: cur 가 그려졌다 · talk: 다음에 대사를 한 번 더 · stuck: cur 가 안 나온다(nonstop) */
-  const [st, setSt] = useState<{ prev: Clip | null; cur: Clip; pick: number; on: boolean; talk: boolean; stuck?: boolean }>(() => ({ prev: null, cur: hi(scene, 0), pick: 0, on: false, talk: false }))
+  /** curtain: 막 뒤에서 그려지면 막을 열 조각(id) */
+  const [st, setSt] = useState<{ prev: Clip | null; cur: Clip; pick: number; on: boolean; talk: boolean; stuck?: boolean; curtain?: number }>(() => ({ prev: null, cur: hi(scene, 0), pick: 0, on: false, talk: false }))
   const { prev, cur } = st
   // 배경음악 — 길잡이가 말하는 조각 동안 작게, 대기화면이 덮으면 끔
   useStageBgm(plan.bgm && !mute ? bgmSrc(plan) : null, Boolean(cur.sound))
   const next = after(plan, cur, scene, st.pick, st.talk)
   // nonstop: 그려진 적 없는 조각을 prev 로 두면 마지막으로 보이던 그림까지 사라져 까매진다
-  const ended = (id: number, n: Clip) => setSt((x) => (x.cur.id === id ? { prev: nonstop && !x.on ? x.prev : x.cur, cur: n, pick: Math.floor(Math.random() * plan.idles), on: false, talk: x.talk && !n.sound } : x))
+  const ended = (id: number, n: Clip) => setSt((x) => (x.cur.id === id ? { prev: nonstop && !x.on ? x.prev : x.cur, cur: n, pick: Math.floor(Math.random() * plan.idles), on: false, talk: x.talk && !n.sound, curtain: x.cur.move?.curtain ? n.id : x.curtain === n.id ? x.curtain : undefined } : x))
   // 깨어남 — 다음 조각을 대사로(이미 말하는 중이면 그대로)
   const [lastWake, setLastWake] = useState(wake)
   if (wake !== lastWake) { setLastWake(wake); if (!cur.sound) setSt((x) => ({ ...x, talk: true })) }
   const shown = (id: number) => setSt((x) => (x.cur.id === id ? { ...x, prev: null, on: true } : x))
   const endRef = useRef(ended)
   useEffect(() => { endRef.current = ended })
-  useEffect(() => { if (st.on && !cur.move) onArrive?.(cur.at) }, [st.on, cur, onArrive])
+  // 막이 열리는 동안은 도착이 아니다 — 다 열린 뒤에 화면 글이 뜬다
+  const opening = st.curtain === cur.id
+  useEffect(() => { if (st.on && !cur.move && !opening) onArrive?.(cur.at) }, [st.on, cur, onArrive, opening])
+  useEffect(() => {
+    if (!opening || !st.on) return
+    const t = window.setTimeout(() => setSt((x) => (x.curtain === cur.id ? { ...x, curtain: undefined } : x)), CURTAIN_OPEN_MS)
+    return () => window.clearTimeout(t)
+  }, [opening, st.on, cur.id])
   // 안전장치 — 영상이 멈추거나 안 받아지면 다음 조각으로
   useEffect(() => {
     const ms = (cur.move ? moveMs(cur.move) : BEAT_S * 1000) + 3000
@@ -514,6 +527,13 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
         fade={cur.cut ? plan.dissolve : undefined}
         onShown={() => shown(cur.id)} onEnd={() => ended(cur.id, next)} onFail={nonstop ? () => (st.on ? ended(cur.id, next) : stuck(cur.id)) : undefined} />
       <Film key={key(next)} base={baseOf(plan, next.src)} src={next.src} play={false} sound={false} />
+      {(cur.move?.curtain || opening) && (
+        <div key="curtain" className="vs-curtain" data-phase={cur.move?.curtain ? 'close' : st.on ? 'open' : 'shut'}
+          style={{ ['--close' as string]: `${moveMs(cur.move ?? { src: '', out: 0, in: 0, len: 0, curtain: 1 })}ms`, ['--open' as string]: `${CURTAIN_OPEN_MS}ms` } as CSSProperties}>
+          <i style={{ backgroundImage: `url(${keptUrl(`${plan.base}/curtain-left.webp`)})` }} />
+          <i style={{ backgroundImage: `url(${keptUrl(`${plan.base}/curtain-right.webp`)})` }} />
+        </div>
+      )}
       {frame && art && (staying || leaving) && (
         <SilkArt key={art.art} frame={frame} art={art} video={topVideo} leaving={leaving}
           style={{ left: pct(frame.x, 1920), top: pct(frame.y, 1080), width: pct(frame.w, 1920), height: pct(frame.h, 1080) } as CSSProperties} />
@@ -598,16 +618,19 @@ function Film({ base, src, play, finish = false, finishRate = FINISH_MAX_RATE, m
     const v = ref.current
     if (!v || !play) return
     let raf = 0, told = false, at = -1, since = 0
+    const start = performance.now()
     const tick = () => {
       const now = performance.now()
       if (v.currentTime !== at) { at = v.currentTime; since = now }
       else if (now - since > PATIENCE_MS) { since = now; cb.current.onFail?.() }
-      if (!told && Number.isFinite(v.duration) && v.duration > 0 && !v.paused && (v.duration - v.currentTime) / (v.playbackRate || 1) <= LEAD_S) { told = true; cb.current.onEnd?.() }
+      // 막으로 넘기는 이동 — 막이 다 닫힌 때(move.curtain 초) 끝났다고 알린다(영상 뒷부분은 막 뒤라 보이지 않는다)
+      if (!told && move?.curtain && v.currentTime > 0 && now - start >= move.curtain * 1000) { told = true; cb.current.onEnd?.() }
+      if (!told && !move?.curtain && Number.isFinite(v.duration) && v.duration > 0 && !v.paused && (v.duration - v.currentTime) / (v.playbackRate || 1) <= LEAD_S) { told = true; cb.current.onEnd?.() }
       if (!told) raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [play])
+  }, [play, move])
 
   // 마저 틀기 — 누른 순간 남은 몫으로 빠르기를 정하고 끝까지 유지, 0.2초쯤에 걸쳐 올린다(대사 소리는 위에서 줄인다)
   useEffect(() => {

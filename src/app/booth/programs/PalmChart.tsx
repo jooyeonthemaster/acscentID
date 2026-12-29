@@ -17,7 +17,11 @@ export const PALM_ANALYSIS_MS = 16_500
 const BONES = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [0, 17, 18, 19, 20], [5, 9, 13, 17]]
 const path = (pts: { x: number; y: number }[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
 
-export function PalmChart({ scan, photo, report }: { scan: PalmScan; photo: string; report: PalmReport | null }) {
+export function PalmChart({ scan, photo, report, bare = false }: {
+  scan: PalmScan; photo: string; report: PalmReport | null
+  /** 이름표 · 잰 값 칸 없이 손만 가운데에(롯데시네마 사주 + 손금 — 2026-12-29 「손금 줄 긋는 그림이 가운데가 안 맞아」: 숨긴 양옆 칸 너비가 달라 손이 왼쪽으로 쏠렸다) */
+  bare?: boolean
+}) {
   const [phase, setPhase] = useState(0)
   useEffect(() => {
     const timers = PALM_ANALYSIS.slice(1).map(([, at], i) => window.setTimeout(() => setPhase(i + 1), at * 1000))
@@ -29,7 +33,9 @@ export function PalmChart({ scan, photo, report }: { scan: PalmScan; photo: stri
   const size = Math.max(x1 - x0, y1 - y0)
   const unit = size / 100
   // 왼쪽 이름표 칸 + 손 둘레 + 오른쪽 숫자 칸
-  const vb = { x: x0 - unit * 44, y: y0 - unit * 6, w: x1 - x0 + unit * 104, h: y1 - y0 + unit * 14 }
+  const vb = bare
+    ? { x: x0 - unit * 8, y: y0 - unit * 6, w: x1 - x0 + unit * 16, h: y1 - y0 + unit * 14 }
+    : { x: x0 - unit * 44, y: y0 - unit * 6, w: x1 - x0 + unit * 104, h: y1 - y0 + unit * 14 }
   const v = scan.measure.values
   const line = (id: string) => scan.lines.find((l) => l.id === id)
   // 이름표 — 왼쪽 칸에 위에서부터, 선의 한 점까지 가는 줄(관상 상도와 같은 꼴)
@@ -81,7 +87,7 @@ export function PalmChart({ scan, photo, report }: { scan: PalmScan; photo: stri
           return <path d={path(l.pts.slice(0, l.end + 1))} pathLength={1} className={`pg-palm-chart-line pg-palm-chart-line--fate${l.present ? '' : ' pg-palm-chart-line--faint'}`} style={{ strokeWidth: unit * (l.present ? 0.8 : 0.5) }} />
         })()}
         {/* 손금 이름표 — 왼쪽 칸, 원전과 대조하면 유형 이름이 붙는다 */}
-        {phase >= 3 && tags.map((t, i) => {
+        {!bare && phase >= 3 && tags.map((t, i) => {
           if (t.id === 'fate' && phase < 4) return null
           const type = phase >= 5 && report ? report.lines[t.id].type : null
           return (
@@ -94,7 +100,7 @@ export function PalmChart({ scan, photo, report }: { scan: PalmScan; photo: stri
           )
         })}
         {/* 잰 값 — 오른쪽 칸 */}
-        {callouts.map((c, i) => phase >= c.phase && (
+        {!bare && callouts.map((c, i) => phase >= c.phase && (
           <text key={c.text} x={rx} y={y0 + unit * (6 + i * 9)} fontSize={unit * 4} className="pg-palm-chart-value" style={{ animationDelay: `${(i % 4) * 0.35}s` }}>{c.text}</text>
         ))}
       </svg>

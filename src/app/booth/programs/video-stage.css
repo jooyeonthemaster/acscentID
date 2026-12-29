@@ -231,3 +231,21 @@
 .pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-parts small { font-family: 'nh-myeongjo', 'Noto Serif KR', serif; font-size: 13px; color: var(--pg-muted); }
 .pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-advice { margin: 8px 4px 10px; font-family: 'nh-myeongjo', 'Noto Serif KR', serif; font-size: 17px; line-height: 1.4; text-align: center; color: var(--pg-ink); word-break: keep-all; }
 .pg[data-video][data-program='nh-face'][data-kind] .pg-face-summary .pg-face-summary-advice b { margin-right: 6px; font-family: 'nh-hanja', 'Noto Serif KR', serif; font-weight: 400; color: var(--pg-accent); }
+
+/* 붉은 막 넘기기(Move.curtain, 2026-12-29 롯데 거울 → 영사기) — 양옆 막이 가운데로 닫히고(close), 막 뒤에서 다음 장면이 그려지면 열린다(open).
+   막은 살짝 출렁이며(가운데 쪽 끝이 늦게) 닫히고, 맞닿는 가장자리에 그림자를 둬 두 폭이 겹친 것처럼 */
+.vs-curtain { position: absolute; inset: 0; z-index: 3; overflow: hidden; }
+.vs-curtain i { position: absolute; top: -1%; bottom: -1%; width: 51.5%; background-size: cover; background-repeat: no-repeat; filter: brightness(.96);
+  box-shadow: 0 0 60px 20px rgba(20, 2, 4, .55); }
+.vs-curtain i:first-child { left: 0; background-position: right center; transform-origin: 0 50%; }
+.vs-curtain i:last-child { right: 0; background-position: left center; transform-origin: 100% 50%; }
+.vs-curtain i::after { content: ''; position: absolute; top: 0; bottom: 0; width: 18%; pointer-events: none; }
+.vs-curtain i:first-child::after { right: 0; background: linear-gradient(90deg, transparent, rgba(30, 3, 6, .55)); }
+.vs-curtain i:last-child::after { left: 0; background: linear-gradient(270deg, transparent, rgba(30, 3, 6, .55)); }
+.vs-curtain[data-phase='close'] i:first-child { animation: vs-curtain-l var(--close) cubic-bezier(.45, .05, .25, 1) both; }
+.vs-curtain[data-phase='close'] i:last-child { animation: vs-curtain-r var(--close) cubic-bezier(.45, .05, .25, 1) both; }
+.vs-curtain[data-phase='open'] i:first-child { animation: vs-curtain-l var(--open) cubic-bezier(.5, 0, .3, 1) reverse both; }
+.vs-curtain[data-phase='open'] i:last-child { animation: vs-curtain-r var(--open) cubic-bezier(.5, 0, .3, 1) reverse both; }
+@keyframes vs-curtain-l { from { transform: translateX(-104%) scaleX(.86); } 85% { transform: translateX(1%) scaleX(1.01); } to { transform: none; } }
+@keyframes vs-curtain-r { from { transform: translateX(104%) scaleX(.86); } 85% { transform: translateX(-1%) scaleX(1.01); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .vs-curtain[data-phase] i { animation-duration: .01ms !important; } }
