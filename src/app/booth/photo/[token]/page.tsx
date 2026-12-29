@@ -128,10 +128,10 @@ export default async function BoothPhotoPage({
         look="salon" photoFirst
         title="나의 2027 신년운세"
         // 2026-12-26 어사이드 검토 T5 — 영어 작은 줄 빼고 한 줄로
-        sub={`엽서와 풀이 ${items.length}장 · ${formatResultKeep(ttlHours)} 동안 볼 수 있어요`}
-        jumps={[{ id: 'card', label: '엽서' }, ...(parts.includes('s1') ? [{ id: 'saju', label: '사주' }] : []), ...(parts.includes('p1') ? [{ id: 'palm', label: '손금' }] : [])]}
+        sub={`사진과 풀이 ${items.length}장 · ${formatResultKeep(ttlHours)} 동안 볼 수 있어요`}
+        jumps={[{ id: 'card', label: '사진' }, ...(parts.includes('s1') ? [{ id: 'saju', label: '사주' }] : []), ...(parts.includes('p1') ? [{ id: 'palm', label: '손금' }] : [])]}
         items={items}
-        photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `saju-palm-${stamp}.jpg`, label: '신년운세 엽서', anchor: 'card' }}
+        photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `saju-palm-${stamp}.jpg`, label: '신년운세 사진', anchor: 'card' }}
       />
     )
   }

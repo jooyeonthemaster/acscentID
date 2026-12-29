@@ -91,7 +91,10 @@ function curve(ctx: Ctx, pts: Pt[]) {
 }
 
 /** 오린 손을 상자에 맞춰 그리고(한지빛으로 살짝 데움), 손금을 붓빛으로 긋는다. 손금마다 이름표를 붙일 점(인쇄 좌표)을 돌려준다 */
-export function drawHand(ctx: Ctx, input: PalmPrintInput, bx: number, by: number, bw: number, bh: number, middle = false): Partial<Record<LineKey, Pt>> {
+/** 손금 긋는 모양 — 없으면 감정서 붓빛(LINE_INK) 그대로. 롯데 필름 인화(saju-palm-print.ts)는 가늘게 · 금빛 */
+export interface HandLook { ink?: Partial<Record<LineKey, string>>; width?: number; halo?: string }
+
+export function drawHand(ctx: Ctx, input: PalmPrintInput, bx: number, by: number, bw: number, bh: number, middle = false, look: HandLook = {}): Partial<Record<LineKey, Pt>> {
   const { scan, cut } = input
   // 오린 그림이 없으면 21점 둘레로만 — 스캔 좌표를 그대로 세운 틀
   const xs = scan.marks.map((p) => p.x), ys = scan.marks.map((p) => p.y)
@@ -137,8 +140,9 @@ export function drawHand(ctx: Ctx, input: PalmPrintInput, bx: number, by: number
     if (pts.length < 2) continue
     ctx.save()
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'
-    ctx.strokeStyle = 'rgba(250, 242, 224, 0.85)'; ctx.lineWidth = unit * (0.95 + l.clarity * 0.5); curve(ctx, pts)
-    ctx.strokeStyle = LINE_INK[id]; ctx.lineWidth = unit * (0.5 + l.clarity * 0.45); curve(ctx, pts)
+    const wk = look.width ?? 1
+    ctx.strokeStyle = look.halo ?? 'rgba(250, 242, 224, 0.85)'; ctx.lineWidth = unit * (0.95 + l.clarity * 0.5) * wk; curve(ctx, pts)
+    ctx.strokeStyle = look.ink?.[id] ?? LINE_INK[id]; ctx.lineWidth = unit * (0.5 + l.clarity * 0.45) * wk; curve(ctx, pts)
     ctx.restore()
     anchors[id] = pts[Math.floor(pts.length * (id === 'heart' ? 0.3 : 0.55))]
   }

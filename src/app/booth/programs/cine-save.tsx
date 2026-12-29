@@ -64,8 +64,15 @@ export function CineSave({ ctx, made, link, printQr }: { ctx: FlowCtx; made: Cin
     return () => window.clearTimeout(t)
   }, [leaving, home])
 
-  return (
-    <Split className="pg-save pg-sp-save" visual={<div className="pg-print-preview"><img src={printImage ?? made.print} alt="인화될 2027 신년운세 엽서" width={600} height={900} /></div>}>
+  return (<>
+    {/* 영상판 — 인쇄를 기다리는 1분 동안 왼쪽 빈 스크린에 방금 만든 인화물(두 줄)을 영사한다(2026-12-29 어사이드 3차 3-2 · 목업 m3).
+        카드(Split) 밖에 둔다 — 카드 안은 움직임(transform)이 있어 화면 기준 자리가 어긋났다 */}
+    {ctx.report && (
+      <div className="cs-save-screen" aria-hidden="true">
+        <div className="cs-save-film"><img src={printImage ?? made.print} alt="" /><i /></div>
+      </div>
+    )}
+    <Split className="pg-save pg-sp-save" visual={<div className="pg-print-preview"><img src={printImage ?? made.print} alt="인화될 2027 신년운세 사진" width={600} height={900} /></div>}>
       <PanelHead title={failed ? '인쇄가 안 됐어요' : program.save.title} />
       <p className="pg-sp-print" data-state={failed ? 'bad' : printer.state} role="status">
         {failed ? <AlertTriangle size={26} aria-hidden="true" /> : <Printer size={26} aria-hidden="true" />}
@@ -94,7 +101,8 @@ export function CineSave({ ctx, made, link, printQr }: { ctx: FlowCtx; made: Cin
         <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={done}>완료<ArrowRight size={22} aria-hidden="true" /></button>
       </div>
       {leaving && <i className="cs-leave" style={{ animationDuration: `${LEAVE_S}s` }} aria-hidden="true" />}
+
       <div className="pg-print-area" aria-hidden="true"><img src={printImage ?? made.print} alt="" /></div>
     </Split>
-  )
+  </>)
 }

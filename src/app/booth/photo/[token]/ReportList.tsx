@@ -13,7 +13,8 @@ function isIOS() {
   return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 }
 
-function Saveable({ item, tall, salon = false, quiet = false }: { item: Item; tall: boolean; /** 롯데시네마 cine SALON — 크림 엽서 바탕이라 제목 · 단추를 브랜드 빨강(#992B2F)으로 */ salon?: boolean; /** salon 의 둘째 장부터 — 저장 단추를 금테 선으로(빨강 칸은 맨 위 엽서 하나만, 검토 T5) */ quiet?: boolean }) {
+function Saveable({ item, tall, salon = false, quiet = false, film = false }: { item: Item; tall: boolean; /** 롯데시네마 cine SALON — 크림 엽서 바탕이라 제목 · 단추를 브랜드 빨강(#992B2F)으로 */ salon?: boolean; /** salon 의 둘째 장부터 — 저장 단추를 금테 선으로(빨강 칸은 맨 위 엽서 하나만, 검토 T5) */ quiet?: boolean;
+  /** 롯데 2×6 필름 두 줄 원판 — 저장 단추를 그림 위로(첫 화면 안에), 그림 아래에 운세 줄을 가로로 돌려 한 번 더(저장 파일은 원판 그대로, 2026-12-29 어사이드 3차 8) */ film?: boolean }) {
   const [loaded, setLoaded] = useState(false)
   const [missing, setMissing] = useState(false)
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
@@ -39,9 +40,17 @@ function Saveable({ item, tall, salon = false, quiet = false }: { item: Item; ta
     setState('saved')
   }
   if (missing) return null
+  const button = (
+    <button type="button" onClick={save} disabled={!loaded || state === 'saving'}
+      className={`${film ? 'mb-3' : 'mt-3'} flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-lg font-bold disabled:opacity-50 ${salon ? (quiet ? 'border-2 border-[#bd9b6a] text-[#992b2f]' : 'bg-[#992b2f] text-[#f8efe4]') : 'bg-white text-neutral-950'}`}>
+      {state === 'saving' ? <Loader2 className="w-5 h-5 animate-spin" /> : state === 'saved' ? <Check className="w-5 h-5" /> : <Download className="w-5 h-5" />}
+      {state === 'saved' ? '저장했어요' : state === 'failed' ? '다시 눌러 저장' : '이 장 저장하기'}
+    </button>
+  )
   return (
     <section id={item.anchor} className="w-full max-w-md scroll-mt-6">
       {item.label && <h2 className={`mb-3 text-left text-lg font-bold break-keep ${salon ? 'text-[#992b2f]' : 'text-[#efc163]'}`}>{item.label}</h2>}
+      {film && button}
       <div className="relative w-full">
         {!loaded && <div className={`${tall ? 'aspect-[1/3]' : 'aspect-[2/3]'} w-full rounded-2xl bg-white/5 flex items-center justify-center`}><Loader2 className="w-8 h-8 animate-spin text-white/40" /></div>}
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -52,11 +61,14 @@ function Saveable({ item, tall, salon = false, quiet = false }: { item: Item; ta
           className={`w-full h-auto rounded-2xl shadow-2xl ${loaded ? '' : 'absolute inset-0 opacity-0'}`}
         />
       </div>
-      <button type="button" onClick={save} disabled={!loaded || state === 'saving'}
-        className={`mt-3 flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-lg font-bold disabled:opacity-50 ${salon ? (quiet ? 'border-2 border-[#bd9b6a] text-[#992b2f]' : 'bg-[#992b2f] text-[#f8efe4]') : 'bg-white text-neutral-950'}`}>
-        {state === 'saving' ? <Loader2 className="w-5 h-5 animate-spin" /> : state === 'saved' ? <Check className="w-5 h-5" /> : <Download className="w-5 h-5" />}
-        {state === 'saved' ? '저장했어요' : state === 'failed' ? '다시 눌러 저장' : '이 장 저장하기'}
-      </button>
+      {/* 운세 줄(원판 오른쪽 반, 눕혀 그렸다)을 바로 세워 — 휴대폰을 돌리지 않고 읽게 */}
+      {film && loaded && (
+        <div className="relative mt-3 w-full aspect-[3/1] overflow-hidden rounded-xl shadow-xl" aria-label="운세 줄">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={item.src} alt="" className="absolute left-0 top-0 h-auto max-w-none" style={{ width: '66.667%', transformOrigin: '0 0', transform: 'translateY(66.667%) rotate(-90deg)' }} />
+        </div>
+      )}
+      {!film && button}
     </section>
   )
 }
@@ -140,7 +152,7 @@ function WaitPhoto({ item, until, fallback }: { item: Item; until: number; fallb
 /** look 'salon' — 롯데시네마 cine SALON 「살롱 데스티니」 AI 신년운세(?v=l, 2026-12-25): 크림 엽서 바탕 · 붉은 새틴 띠 · 금줄, 인화 엽서를 맨 위에(photoFirst), kicker 는 맨 위 작은 줄 */
 export default function ReportList({ title, items, photo, photoWait, sub, jumps, faces, look, kicker, photoFirst = false }: { title: string; items: Item[]; photo: Item; photoWait?: { until: number; fallback: Item }; sub?: string; jumps?: { id: string; label: string }[]; faces?: { src: string; anchor: string }[]; look?: 'salon'; kicker?: string; photoFirst?: boolean }) {
   if (look === 'salon') {
-    const card = <Saveable item={photo} tall={false} salon />
+    const card = <Saveable item={photo} tall={false} salon film />
     return (
       <div lang="ko" className="min-h-svh bg-[#f8efe4] text-[#3b2622] flex flex-col items-center gap-10 pb-12 text-center">
         <header className="w-full px-3 pt-7 pb-8 bg-[#81292b] text-[#f8efe4] shadow-[inset_0_-3px_0_#bd9b6a,inset_0_-8px_0_#81292b,inset_0_-9px_0_rgba(189,155,106,0.6)]"

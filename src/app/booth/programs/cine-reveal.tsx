@@ -35,7 +35,6 @@ export function CineReveal({ card, keyword, title, lines, onRetake, onPrint }: {
               <h2 data-long={[...keyword].length > 6 || undefined}>{keyword}</h2>
               <p className="cr-title">{title}</p>
               <ol className="cr-lines">{lines.map((l, i) => <li key={i}>{l}</li>)}</ol>
-              <span className="cr-salon">cine SALON</span>
             </header>
           </div>
           {/* 옛 필름 리더 — 원 · 십자선 · 도는 부채꼴 · 3 2 1 */}
@@ -48,9 +47,9 @@ export function CineReveal({ card, keyword, title, lines, onRetake, onPrint }: {
       </div>
       <div className="cr-bar">
         <div className="cr-actions">
-          {/* 서아 목소리(화면 밖)가 「엽서가 나왔어요」라고 말한다 — 대사가 끝날 즈음부터 「엽서 받기」 둘레에 번지는 고리(2026-12-26 어사이드 2차 V4) */}
+          {/* 서아 목소리(화면 밖)가 「사진이 나왔어요」라고 말한다 — 대사가 끝날 즈음부터 「사진 받기」 둘레에 번지는 고리(2026-12-26 어사이드 2차 V4 · 12-29 「엽서」 → 「사진」) */}
           <button type="button" className="pg-btn pg-btn--line" onClick={onRetake}><Camera size={20} />얼굴 다시 찍기</button>
-          <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onPrint}>엽서 받기<span aria-hidden="true">→</span></button>
+          <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={onPrint}>사진 받기<span aria-hidden="true">→</span></button>
         </div>
       </div>
     </div>

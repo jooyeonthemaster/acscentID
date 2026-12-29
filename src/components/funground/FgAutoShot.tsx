@@ -121,7 +121,7 @@ function onScreen(src: HTMLElement): boolean {
  * armed 인 동안 얼굴을 보다가 정면이 이어지면 onShoot 을 한 번 부른다. 다시 부르려면 armed 가 꺼졌다 켜져야 한다
  * (셋을 세는 동안 · 찍은 사진을 보는 동안 꺼진다). 돌려주는 값은 안내 글(FgAutoHint)용 — 꺼져 있으면 null
  */
-export function useFgAutoShot({ armed, source, onShoot, solo = false, cell = false }: {
+export function useFgAutoShot({ armed, source, onShoot, solo = false, cell = false, warmupMs = WARMUP_MS }: {
   /** 카메라가 켜져 있고, 세는 중 · 찍는 중이 아니고, 손님이 촬영 화면을 보고 있을 때 */
   armed: boolean
   /** 지금 미리보기 — 웹캠 video 또는 캐논 라이브뷰 canvas */
@@ -132,6 +132,8 @@ export function useFgAutoShot({ armed, source, onShoot, solo = false, cell = fal
   /** TONE! · SKIN! · IDOL!(2026-12-23 사용자 지시) — 손님에게 보이는 칸 안에서만 얼굴을 찾는다(칸 밖 일행은 무시 · 멀리서도 찾음).
    *  처음에는 「한 걸음 뒤로」를 띄우고, 머리나 턱이 잘리면 찍지 않는다. 끄면 예전 그대로(별내) */
   cell?: boolean
+  /** 칸이 보인 뒤 찍지 않는 시간(ms, 기본 WARMUP_MS) — 롯데 사주 + 손금은 도착 뒤 2.5초(data-hold)를 이미 기다리니 1초(2026-12-29 어사이드 3차 2-2) */
+  warmupMs?: number
 }): FgAutoState | null {
   // 이 기기 설정 「자동 촬영」이 꺼져 있으면 얼굴을 보지 않는다 — 안내 줄도 없다(촬영하기 단추로만)
   const on = useFgSettings().autoShot
@@ -181,13 +183,13 @@ export function useFgAutoShot({ armed, source, onShoot, solo = false, cell = fal
           const fit = marks ? headFit(marks) : 'ok'
           if (fit !== 'ok') { next = fit; frontal = false }
           // 방금 화면을 누른 손님은 붙어 서 있다 — 찍기 전 기다리는 동안 물러나게
-          else if ((!shownAt || now - shownAt < WARMUP_MS) && (!marks || faceShare(marks) > CLOSE)) next = 'back'
+          else if ((!shownAt || now - shownAt < warmupMs) && (!marks || faceShare(marks) > CLOSE)) next = 'back'
           else if (!marks) next = 'none'
         }
         setState(!visible ? null : next)
         if (visible) shownAt ||= now
         else shownAt = 0
-        if (!frontal || !shownAt || now - shownAt < WARMUP_MS) since = 0
+        if (!frontal || !shownAt || now - shownAt < warmupMs) since = 0
         else since ||= now
         if (since && now - since >= HOLD_MS) {
           alive = false
@@ -201,7 +203,7 @@ export function useFgAutoShot({ armed, source, onShoot, solo = false, cell = fal
     }
     timer = window.setTimeout(tick, 0)
     return () => { alive = false; window.clearTimeout(timer); setState(null) }
-  }, [live, solo, cell])
+  }, [live, solo, cell, warmupMs])
 
   // 카메라 칸이 처음 드러나면 길잡이가 「정면을 바라보면 자동으로 찍혀요.」(2026-12-22 사용자 지시) — 자동 촬영이 켜져 있을 때만 · 한 손님에게 한 번 ·
   // 하던 말(창가 안내 등)은 끊지 않고 끝난 뒤에. 소리를 켠 프로그램만(fg-sound)

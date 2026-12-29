@@ -51,6 +51,8 @@ export interface VideoPlan {
   voices?: Record<string, number>
   /** 이동 영상 없이 넘어가는 장면(다른 곳 · 다른 길잡이)으로는 이만큼(ms) 천천히 겹쳐 넘긴다 — 없으면 예전 그대로(FADE_MS) */
   dissolve?: number
+  /** 버튼을 누른 뒤 지금 조각 마저 틀기의 가장 빠른 배속 — 없으면 FINISH_MAX_RATE(2). 롯데 사주 + 손금은 3(2026-12-29 어사이드 3차 2-3) */
+  finishRate?: number
 }
 
 /** 족자에 그릴 것 — AI 초상(painted) · 없으면 인화물, 그리고 화제(붓글씨 한 줄) */
@@ -305,11 +307,13 @@ const IDOL: VideoPlan = {
  * → 영사실(만드는 중) → 막이 열린 작은 상영관(결과 · 인화) → 인사하고 다시 아치 문. 원본 design-review/lotte-cine-art(시트 · 그림 · spec lotte-clips.json · clips · talk)
  * 이동이 없는 짝(뒤로 가기 · 다시 찍기)은 천천히 겹쳐 넘긴다(dissolve).
  */
-/** 롯데 이동 영상 걷는 빠르기 — 보통(1.5)의 1.4배. 장면 사이 카드 없는 시간 4.6~6.8초를 줄인다(2026-12-26 어사이드 2차 V1 · 사용자 결정) */
-const LOTTE_WALK = 2.1
+/** 롯데 이동 영상 걷는 빠르기 — 보통(1.5)의 1.4배. 장면 사이 카드 없는 시간 4.6~6.8초를 줄인다(2026-12-26 어사이드 2차 V1 · 사용자 결정).
+ *  2026-12-29 어사이드 3차 2-3: 이동 다섯 번이 처음부터 인쇄까지의 1/3(26.6초) → 2.1 → 2.5, 마저 틀기 최대 3배(finishRate) */
+const LOTTE_WALK = 2.5
 const LOTTE_CINE: VideoPlan = {
   base: '/assets/booth-programs/lotte-cine-video',
   start: 'door', firstFlow: 'ticket',
+  finishRate: 3,
   steps: { birth: 'ticket', palm: 'lens', face: 'mirror', generating: 'projector', result: 'screen', save: 'screen' },
   pics: { door: 'door', ticket: 'ticket', lens: 'lens', mirror: 'mirror', projector: 'projector', screen: 'screen' },
   idles: 2,
@@ -322,7 +326,7 @@ const LOTTE_CINE: VideoPlan = {
     // 벨벳 막을 지나 어두운 영사실로
     'mirror>projector': { src: 'move-mirror-projector', out: 2.5, in: 5.5, len: 8, walk: LOTTE_WALK },
     // 2026-12-27 결과는 일인칭 상영관 — 서아가 「이쪽으로」 손짓하고 걸어 나감(~2.5초) → 벨벳 막을 지나 통로를 걸어 내려감 → 자리에 앉고 불이 낮아짐(5.5초~)
-    'projector>screen': { src: 'move-projector-screen', out: 2.5, in: 5.5, len: 8, walk: 1.2 }, // 앉고 불이 꺼지는 끝은 서두르지 않게(다른 이동은 2.1배)
+    'projector>screen': { src: 'move-projector-screen', out: 2.5, in: 5.5, len: 8, walk: 1.6 }, // 앉고 불이 꺼지는 끝은 서두르지 않게(다른 이동보다 느리게 — 1.2 → 1.6, 3차 2-3)
     // 불이 다시 켜지고 일어나(~1.5초) 통로 · 복도를 지나 → 아치 문 앞에 서아가 걸어 들어와 손 흔듦(5.5초~)
     'screen>door': { src: 'move-screen-door', out: 1.5, in: 5.5, len: 8, walk: LOTTE_WALK },
   },
@@ -502,7 +506,7 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
       {(!nonstop || plateOn) && <img className="vs-v vs-plate" src={nonstop ? plateOn! : plateUrl} alt="" draggable={false} />}
       {nonstop && plateOn !== plateUrl && <img key={plateUrl} hidden src={plateUrl} alt="" onLoad={() => setPlateOn(plateUrl)} />}
       {prev && <Film key={key(prev)} base={baseOf(plan, prev.src)} src={prev.src} play move={prev.move} sound={false} />}
-      <Film key={key(cur)} base={baseOf(plan, cur.src)} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene} sound={Boolean(cur.sound) && !mute} gain={plan.voices?.[cur.at] ?? plan.voice ?? 1}
+      <Film key={key(cur)} base={baseOf(plan, cur.src)} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene} finishRate={plan.finishRate} sound={Boolean(cur.sound) && !mute} gain={plan.voices?.[cur.at] ?? plan.voice ?? 1}
         fade={cur.cut ? plan.dissolve : undefined}
         onShown={() => shown(cur.id)} onEnd={() => ended(cur.id, next)} onFail={nonstop ? () => (st.on ? ended(cur.id, next) : stuck(cur.id)) : undefined} />
       <Film key={key(next)} base={baseOf(plan, next.src)} src={next.src} play={false} sound={false} />
@@ -523,8 +527,10 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
  * 영상 한 겹 — 미리 받아 첫 프레임에 멈춰 있다가 play 가 되면 한 번 튼다. 첫 프레임이 실제로 그려진 뒤에야 보인다(그 전엔 아래 겹이 보인다).
  * finish: 남은 몫이 길면 조금 빨리 · move: 걷는 앞뒤는 walk, 길은 FAST_RATE
  */
-function Film({ base, src, play, finish = false, move, sound = false, gain = 1, fade, onShown, onEnd, onFail }: {
+function Film({ base, src, play, finish = false, finishRate = FINISH_MAX_RATE, move, sound = false, gain = 1, fade, onShown, onEnd, onFail }: {
   base: string; src: string; play: boolean; finish?: boolean; move?: Move
+  /** 마저 틀기 가장 빠른 배속(VideoPlan.finishRate) */
+  finishRate?: number
   /** 겹쳐 오는 시간(ms) — 없으면 FADE_MS(.vs-film 의 transition) */
   fade?: number
   /** 소리 내기(대사 조각) — 브라우저가 소리 있는 자동재생을 막으면 소리 없이 튼다(화면이 멈추지 않게) */
@@ -603,13 +609,13 @@ function Film({ base, src, play, finish = false, move, sound = false, gain = 1, 
     if (!v || !finish) return
     let raf = 0, want = 0
     const tick = () => {
-      if (!want && Number.isFinite(v.duration)) want = Math.min(FINISH_MAX_RATE, Math.max(1, (v.duration - v.currentTime) / FINISH_S))
+      if (!want && Number.isFinite(v.duration)) want = Math.min(finishRate, Math.max(1, (v.duration - v.currentTime) / FINISH_S))
       if (want && Math.abs(want - v.playbackRate) > 0.02) v.playbackRate = Math.abs(want - v.playbackRate) < 0.1 ? want : v.playbackRate + (want - v.playbackRate) * 0.25
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [finish])
+  }, [finish, finishRate])
 
   // 이동 영상 빠르기 — 걷는 앞뒤 / 길
   useEffect(() => {

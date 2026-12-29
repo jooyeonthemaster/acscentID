@@ -27,11 +27,12 @@ import { LOTTE_CINE_ID } from '@/lib/booth/lotte-cine/brand'
 import { toRequestJpeg, type FlowCtx } from './flow'
 import { CaptureStep, type BurstCue } from './PhotoFlow'
 
-/** 분장 거울 전구 열여섯 중 서아에 가리지 않는 열둘 — 장면 그림 s4b-mirror-1080.jpg(2026-12-28 거울을 키운 판)에서 잰 가운데(카메라 반지름 1 기준).
- *  225 · 247.5 · 270 · 291도(왼쪽)는 서아 머리 · 어깨 뒤거나 대기 영상에서 서아가 몸을 기울이면 얼굴에 겹쳐 그리지 않는다 */
+/** 분장 거울 전구 열여섯 중 서아에 가리지 않는 열하나 — 장면 그림 s4b-mirror-1080.jpg(2026-12-28 거울을 키운 판)에서 잰 가운데(카메라 반지름 1 기준).
+ *  225 · 247.5 · 270 · 291도(왼쪽)는 서아 머리 · 어깨 뒤거나 대기 영상에서 서아가 몸을 기울이면 얼굴에 겹쳐 그리지 않는다.
+ *  313.8도도 뺐다 — 서아가 거울 쪽으로 기울 때 이마 위에 얹혔다(2026-12-29 어사이드 3차 7번) */
 const MIRROR_BULBS = [
   [358.6, 1.161], [21.3, 1.148], [44.2, 1.134], [67.5, 1.122], [91.1, 1.125], [114.5, 1.141], [137.5, 1.176],
-  [159.7, 1.209], [181.1, 1.23], [202.5, 1.226], [313.8, 1.168], [336.3, 1.165],
+  [159.7, 1.209], [181.1, 1.23], [202.5, 1.226], [336.3, 1.165],
 ].map(([a, r]) => ({ a, r }))
 import { BirthStep } from './ReadingFlow'
 import { cutHand, type HandCutout } from './palm-cutout'
@@ -61,7 +62,7 @@ const palmCapture = (video: boolean): ProgramDef['capture'] => ({
 /** 만드는 중 — 남은 초를 이 값에서 센다(화면이 바뀐 때부터 결과가 다 될 때까지 실측 약 20~24초, 2026-12-26 어사이드 2차 T2) */
 const MAKE_S = 24
 /** 장면을 옮기는 동안 아래 띠 「다음 · ○○」(영상판, 덮개 대신 — 2026-12-26 어사이드 2차 V1 · 사용자 결정) */
-const NEXT_LABEL: Record<Step, string> = { birth: '생년월일', palm: '손바닥 촬영', face: '얼굴 촬영', generating: '신년운세 쓰기', result: '엽서 보기', save: '엽서 받기' }
+const NEXT_LABEL: Record<Step, string> = { birth: '생년월일', palm: '손바닥 촬영', face: '얼굴 촬영', generating: '신년운세 쓰기', result: '운세 보기', save: '사진 받기' }
 
 interface SajuText { story: ReadingStory; saju: SajuView; engine: 'ai' | 'local' }
 interface PalmDone { scan: PalmScan; report: PalmReport }
@@ -194,6 +195,15 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
   // ① 생년월일 ② 손 · 얼굴 촬영(만드는 중까지) ③ 카드
   useEffect(() => { showStep(step === 'birth' ? 1 : step === 'result' || step === 'save' ? 3 : 2) }, [step, showStep])
   useEffect(() => { setDirty(step !== 'birth' || Boolean(birth)) }, [step, birth, setDirty])
+  // 무입력 시간(45초)은 단계가 바뀔 때마다 새로 — 자동 촬영 · 5초 저절로 넘김은 「손 댄 것」이 아니라, 결과를 읽기 시작한 지 23초 만에
+  //   「계속 이용하고 계신가요?」가 결과를 덮었다(2026-12-29 어사이드 3차 2-1). 결과는 상영관에 앉아 영사가 시작될 때(약 8초 뒤) 한 번 더
+  const { stay } = ctx
+  useEffect(() => {
+    stay?.()
+    if (step !== 'result') return
+    const t = window.setTimeout(() => stay?.(), 8000)
+    return () => window.clearTimeout(t)
+  }, [step, stay])
 
   const onBirth = (b: FgBirth) => {
     setBirth(b)
@@ -280,7 +290,7 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
         <CineReveal card={made.print} keyword={made.story.keyword} title={made.story.title} lines={made.fortune} onRetake={restart} onPrint={() => setStep('save')} />
       </>}
       {step === 'result' && made && !video && (
-        <Split className="pg-result pg-reading-result pg-sp-result" visual={<div className="pg-print-preview"><img src={made.print} alt="인화될 2027 신년운세 엽서" width={600} height={900} /></div>}>
+        <Split className="pg-result pg-reading-result pg-sp-result" visual={<div className="pg-print-preview"><img src={made.print} alt="인화될 2027 신년운세 사진" width={600} height={900} /></div>}>
           {/* 키워드가 제목(머리말 · 「나의 2027 신년운세 엽서」 · QR 안내 · 「자세히」 줄은 뺐다 — 검토 T4) */}
           <header className="pg-head pg-reading-story">
             <h2>{made.story.keyword}</h2>
@@ -292,7 +302,7 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
           </dl>
           <div className="pg-actions">
             <button type="button" className="pg-btn pg-btn--line" onClick={restart}><Camera size={20} />얼굴 다시 찍기</button>
-            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}>엽서 받기<span aria-hidden="true">→</span></button>
+            <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}>사진 받기<span aria-hidden="true">→</span></button>
           </div>
         </Split>
       )}
@@ -380,7 +390,10 @@ function Generate({ ctx, faceUrl, faceUrls, palmShot, palmUrl, saju, palmScan, f
         const fb = frontBoxOf(fr)
         const focus = painted ? null : fb ? { x: (fb.x0 + fb.x1) / 2, y: (fb.y0 + fb.y1) / 2 } : null
         const palmInput = palmDone ? { report: palmDone.report, scan: palmDone.scan, cut: handCut } : null
-        const input = { photo, portrait: Boolean(painted), focus, story: text.story, saju: text.saju, palm: palmInput, shots: shots.length ? shots : [faceImage], palmPhoto }
+        // 세 컷도 뒷사람은 흐리게 — 손님이 들고 가는 인화물에 모르는 사람 얼굴이 또렷이 남았다(2026-12-29 어사이드 3차 9-1 · 사용자 결정).
+        //   앞사람 자리는 첫 컷에서 찾은 것(세 컷은 1~2초 사이라 거의 그대로)
+        const strip = (shots.length ? shots : [faceImage]).map((pic) => frontPeopleSource(pic, fr))
+        const input = { photo, portrait: Boolean(painted), focus, story: text.story, saju: text.saju, palm: palmInput, shots: strip, palmPhoto }
         const print = renderSajuPalmPrint(program, input)
         // 휴대폰 자세한 풀이 — SAJU! 사주 카드(한지) · PALM! 손금 감정서 · 掌圖 그대로(맨 아래 한 줄은 롯데 띠 문구, nh-awards/brand.ts)
         const parts = [{ part: 's1', jpeg: renderSajuPrint(program, 1, { photo, focus, story: text.story, saju: text.saju, tag: `${text.saju.zodiac}띠 · ${text.saju.dayMaster.gan}(${text.saju.dayMaster.hanja}) 일간`, portrait: Boolean(painted) }) }]
@@ -395,7 +408,7 @@ function Generate({ ctx, faceUrl, faceUrls, palmShot, palmUrl, saju, palmScan, f
       } catch (cause) {
         if (stop) return
         console.warn('[lotte-cine] 만들기', cause)
-        setError(cause instanceof Error ? cause.message : '신년운세 엽서를 만들지 못했어요.')
+        setError(cause instanceof Error ? cause.message : '신년운세 사진을 만들지 못했어요.')
       } finally {
         ctx.setBusy(false)
       }

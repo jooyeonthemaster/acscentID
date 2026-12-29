@@ -173,7 +173,8 @@ function photoStrip(ctx: Ctx, input: SajuPalmPrintInput) {
   const W = 600, H = READING_H
   filmBase(ctx, W, H, true)
   ctx.fillStyle = HOLE
-  for (let y = 16; y + PERF_H < H - 10; y += PERF_STEP) {
+  // 구멍 줄 위아래 여백을 같게(38px · 3.2mm) — 위 1.35mm · 아래 5.1mm 로 쏠려 「여백이 안 맞는다」와 같은 결이었다(2026-12-29 어사이드 3차 5번)
+  for (let y = 38; y + PERF_H < H - 10; y += PERF_STEP) {
     roundRect(ctx, 18, y, PERF_W, PERF_H, 6); ctx.fill()
     roundRect(ctx, W - 28 - PERF_W, y, PERF_W, PERF_H, 6); ctx.fill()
   }
@@ -199,15 +200,20 @@ function photoStrip(ctx: Ctx, input: SajuPalmPrintInput) {
       const g = ctx.createRadialGradient(pf.x + pf.w / 2, pf.y + pf.h / 2, 20, pf.x + pf.w / 2, pf.y + pf.h / 2, pf.w * 0.7)
       g.addColorStop(0, '#4a1d1f'); g.addColorStop(1, '#1d0c0c')
       ctx.fillStyle = g; ctx.fillRect(pf.x, pf.y, pf.w, pf.h)
-      const anchors = drawHand(ctx, { report: input.palm.report, scan: input.palm.scan, cut: input.palm.cut }, pf.x + 14, pf.y + 12, pf.w - 28, pf.h - 24, true)
-      const a = anchors[input.palm.report.hero.line]
+      // 손금은 가늘게(2/3) · 금빛 — 주인공 손금만 밝은 금, 나머지는 옅은 금. 굵은 빨강 · 파랑 · 주황이 어린이 그림 같았다(2026-12-29 어사이드 3차 6-3)
+      const hero = input.palm.report.hero.line
+      const pale = 'rgba(226, 196, 140, 0.8)'
+      const ink = { life: pale, head: pale, heart: pale, fate: pale, [hero]: '#f6d58c' }
+      const anchors = drawHand(ctx, { report: input.palm.report, scan: input.palm.scan, cut: input.palm.cut }, pf.x + 14, pf.y + 16, pf.w - 28, pf.h - 32, true, { ink, width: 0.66, halo: 'rgba(40, 14, 12, 0.55)' })
+      const a = anchors[hero]
       if (a) {
+        // 주인공 손금 — 크림색 점선 동그라미(빨강은 자주 바탕에서 안 보였다)
         ctx.save(); ctx.lineCap = 'round'
         ctx.translate(a.x, a.y); ctx.rotate(-0.25)
-        ctx.strokeStyle = 'rgba(250, 242, 224, 0.75)'; ctx.lineWidth = 8
-        ctx.beginPath(); ctx.ellipse(0, 0, 50, 32, 0, 0.2, Math.PI * 2 + 0.55); ctx.stroke()
-        ctx.strokeStyle = '#d0262b'; ctx.lineWidth = 4
-        ctx.beginPath(); ctx.ellipse(0, 0, 50, 32, 0, 0.2, Math.PI * 2 + 0.55); ctx.stroke()
+        ctx.strokeStyle = 'rgba(20, 6, 6, 0.45)'; ctx.lineWidth = 6
+        ctx.beginPath(); ctx.ellipse(0, 0, 50, 32, 0, 0, Math.PI * 2); ctx.stroke()
+        ctx.setLineDash([9, 8]); ctx.strokeStyle = '#f6ead2'; ctx.lineWidth = 3.5
+        ctx.beginPath(); ctx.ellipse(0, 0, 50, 32, 0, 0, Math.PI * 2); ctx.stroke()
         ctx.restore()
       }
     } else if (input.palmPhoto) {
@@ -239,7 +245,8 @@ function fortuneStrip(ctx: Ctx, input: SajuPalmPrintInput) {
   const L = READING_H, S = 600
   filmBase(ctx, L, S, false)
   ctx.fillStyle = HOLE
-  for (let u = 18; u + PERF_W < L - 10; u += PERF_STEP) {
+  // 양끝 32px 씩 같게 — 두 줄 구멍 가운데가 50 + 50k 로 나란하다(3차 5번)
+  for (let u = 32; u + PERF_W < L - 10; u += PERF_STEP) {
     roundRect(ctx, u, 18, PERF_W, PERF_H, 6); ctx.fill()
     roundRect(ctx, u, S - 28 - PERF_H, PERF_W, PERF_H, 6); ctx.fill()
   }
@@ -266,9 +273,10 @@ function fortuneStrip(ctx: Ctx, input: SajuPalmPrintInput) {
   const sentences = fortuneSentences(input.story, input.palm)
   const head = 30 + size + 20 + 22
   const room = b.h - 44 - head
-  let fs = 34, lh = 52, lines: string[] = []
+  // 운세 글 34 → 38px 에서 시작(2.9mm 는 기념품으로 작다, 3차 9번) — 길면 아래에서 22까지 줄여 맞춘다
+  let fs = 38, lh = 55, lines: string[] = []
   for (; fs >= 22; fs -= 1) {
-    lh = Math.round(fs * 1.5)
+    lh = Math.round(fs * 1.45)
     ctx.font = `${fs}px ${MYEONGJO}`
     lines = sentences.flatMap((t) => wrap(ctx, t, tw))
     if (lines.length * lh <= room) break
@@ -299,7 +307,8 @@ function fortuneStrip(ctx: Ctx, input: SajuPalmPrintInput) {
   ctx.restore()
   const cx = c.x + c.w / 2, cy = c.y + c.h / 2
   if (input.qr) {
-    const q = Math.min(c.w, c.h) - 64, pad = 12
+    // 흰 여백 약 3.2칸 → 4칸 넘게(바로 옆이 검정이라 휴대폰이 테를 잘못 잡지 않게, 3차 8번)
+    const q = Math.min(c.w, c.h) - 72, pad = 20
     roundRect(ctx, cx - q / 2 - pad, cy - q / 2 - pad, q + pad * 2, q + pad * 2, 10); ctx.fillStyle = '#ffffff'; ctx.fill()
     ctx.drawImage(input.qr, cx - q / 2, cy - q / 2, q, q)
   } else if (art.seal) {
