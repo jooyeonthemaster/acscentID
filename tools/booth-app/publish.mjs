@@ -15,6 +15,16 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { APP_FILES } from './app-files.mjs'
 
+// 롯데시네마 cine SALON 행사 중(2026-12-31 ~ 2027-01-10, 한국 시간)에는 새 앱을 내지 않는다 — 무인 부스가 밤에 스스로 업데이트한다(2026-12-30).
+//   꼭 내야 하면 사용자에게 먼저 허락을 받고 LOTTE_PUSH_OK=1 node tools/booth-app/publish.mjs …
+{
+  const today = Number(new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10).replaceAll('-', ''))
+  if (today >= 20261231 && today <= 20270110 && process.env.LOTTE_PUSH_OK !== '1') {
+    console.error('✋ 롯데시네마 cine SALON 행사 중(12/31~1/10)이라 새 앱을 내지 않아요. 꼭 필요하면 사용자 허락 뒤 LOTTE_PUSH_OK=1 로.')
+    process.exit(1)
+  }
+}
+
 const here = path.dirname(fileURLToPath(import.meta.url))
 const OUT = path.join(here, '../../public/booth-app')
 const KEY = process.env.ACSCENT_BOOTH_UPDATE_KEY || path.join(os.homedir(), '.config/acscent/booth-app-update-ed25519.pem')

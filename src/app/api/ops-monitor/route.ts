@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { cleanAlerts } from '@/lib/device-remote/shared'
 import { hasMonitor, monitorConfigured, setMonitorCookie, tryMonitorPassword } from '@/lib/ops-monitor/auth'
 import { randomBytes } from 'node:crypto'
-import { DISMISS_MEMO_MAX, MONITOR_TARGETS, SIGNAGE_CODE, type MonitorConfig } from '@/lib/ops-monitor/shared'
+import { BOOTH_CMD_LABEL, boothCmdPath, DISMISS_MEMO_MAX, isBoothCmd, isBoothTarget, MONITOR_TARGETS, SIGNAGE_CODE, type BoothCmdFile, type MonitorConfig } from '@/lib/ops-monitor/shared'
+import { writeJson } from '@/lib/device-remote/store'
 import { appendLog, LOG_DAY, logDayOf, readConfig, readDayLog, readDismissals, readSnapshot, writeConfig, writeDismissals } from '@/lib/ops-monitor/store'
 import { runWatch, sendTestAlert } from '@/lib/ops-monitor/watch'
 
@@ -12,6 +13,7 @@ import { runWatch, sendTestAlert } from '@/lib/ops-monitor/watch'
 //   POST { action: 'login', password } · { action: 'logout' } · { action: 'check' }(지금 확인) · { action: 'config', config } · { action: 'test' }(노션 시험)
 //        { action: 'dismiss', target, key, since, memo }(메모 남기고 알림 해제) · { action: 'undismiss', target, key, since }(해제 취소) — 저장 뒤 바로 한 번 확인한다
 //        { action: 'show', targets: [기기 id], shown }(상황판에 보이기 켜고 끄기, 2026-12-28) — 다른 설정은 그대로, 기록에 한 줄 남기고 바로 한 번 확인한다
+//        { action: 'boothCmd', target, cmd }(포토부스 원격 명령, 2026-12-30) — 부스가 다음 1분 신호에서 받아 한 번만 한다(10분 지나면 버림)
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -97,6 +99,19 @@ export async function POST(request: NextRequest) {
       })))
       const r = await runWatch()
       return NextResponse.json({ ok: true, config: publicConfig(config), snapshot: r.snapshot }, { headers: NO_STORE })
+    }
+    if (action === 'boothCmd') {
+      const target = String(body?.target ?? '')
+      const cmd = body?.cmd
+      if (!isBoothTarget(target) || !isBoothCmd(cmd)) return NextResponse.json({ error: '보낼 부스나 명령을 찾지 못했어요.' }, { status: 400, headers: NO_STORE })
+      const now = Date.now()
+      const file: BoothCmdFile = { id: now.toString(36) + randomBytes(4).toString('hex'), cmd, at: now }
+      await writeJson(boothCmdPath(target), file)
+      await appendLog([{
+        id: now.toString(36) + randomBytes(3).toString('hex'), at: now, target, level: 'info', kind: 'remote',
+        title: `원격 명령 보냄 · ${BOOTH_CMD_LABEL[cmd]}`, message: '부스가 1분 안에 받아서 해요. 10분 안에 못 받으면 버려요.',
+      }])
+      return NextResponse.json({ ok: true, cmd: file }, { headers: NO_STORE })
     }
     if (action === 'test') {
       const r = await sendTestAlert()

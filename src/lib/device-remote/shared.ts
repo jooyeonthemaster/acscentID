@@ -123,12 +123,20 @@ export function kstClock(ts: number) {
   return { day: d.getUTCDay(), minute: d.getUTCHours() * 60 + d.getUTCMinutes() }
 }
 const toMinute = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3))
+/** 지금(한국 시간)이 from~to 안인가 — 자정을 넘는 구간(22:30~08:30)도 */
+export function inKstWindow(from: string, to: string, ts: number): boolean {
+  const { minute } = kstClock(ts)
+  const a = toMinute(from), b = toMinute(to)
+  return a <= b ? minute >= a && minute < b : minute >= a || minute < b
+}
 /** 지금이 알림 보낼 영업 시간인가 */
 export function withinHours(a: AlertSettings, ts: number): boolean {
   const { day, minute } = kstClock(ts)
   if (a.closedDays.includes(day)) return false
   const h = a.byDay?.[day] ?? a
   const open = toMinute(h.open), close = toMinute(h.close)
+  // 여는 때 = 닫는 때 → 하루 내내(24시간 알림, 2026-12-30 롯데)
+  if (open === close) return true
   return open <= close ? minute >= open && minute < close : minute >= open || minute < close
 }
 

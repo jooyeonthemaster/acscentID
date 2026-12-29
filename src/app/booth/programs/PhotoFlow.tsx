@@ -11,6 +11,7 @@ import { PICK_MODE } from '@/lib/booth/modes'
 import { countFaces } from '@/lib/booth/face-detect'
 import { CANON_EDGE, useCamera } from './use-camera'
 import { resetMirrorUnder, setMirrorUnder } from './mirror-under'
+import { keptUrl } from './kept-files'
 import { toRequestJpeg, useAlbum, type FlowCtx } from './flow'
 import { loadCanvasFonts } from './fonts'
 import { loadPrintArt, renderProgramPrint, type PrintInput } from './print-designs'
@@ -532,7 +533,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
   const crowd = comboFace && fgAuto === 'many' && count === null && !done
   useEffect(() => {
     if (!crowd || typeof Audio === 'undefined') return
-    const voice = new Audio('/assets/booth-programs/lotte-cine-video/one-at-a-time.mp3')
+    const voice = new Audio(keptUrl('/assets/booth-programs/lotte-cine-video/one-at-a-time.mp3'))
     voice.volume = 0.45
     const say = () => { voice.currentTime = 0; void voice.play().catch(() => undefined) }
     say()

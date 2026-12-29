@@ -26,6 +26,13 @@ export interface TargetDef {
   linkLabel: string
   /** 처음 알림 시간(한국 시간) — 상황판 설정에서 아직 안 바꾼 기기만. 없으면 10~19시 */
   hours?: { open: string; close: string }
+  /** 꺼 두어도 되는 시간(한국 시간) — 이 동안 부스가 꺼져 있으면 「꺼짐」 알림을 보내지 않고 회색으로(밤에 전원을 끄는 현장, 2026-12-30 롯데).
+   *  이 시간이 끝나도 안 켜져 있으면 그때 알린다(켜는 것을 잊었을 때) */
+  offOk?: { from: string; to: string }
+  /** 손님이 이만큼(분) 없으면 알린다 — 이 시간(한국 시간) 안에서만. 화면이 멈췄거나 터치가 안 되는 것을 잡는다 */
+  idleAlert?: { minutes: number; from: string; to: string }
+  /** 행사 끝(이 날짜부터, 한국 날짜) — 감시 · 알림을 저절로 멈춘다 */
+  until?: string
 }
 
 /** 상황판이 보는 기기 — 새 현장을 붙이면 여기에 */
@@ -36,7 +43,9 @@ export const MONITOR_TARGETS: TargetDef[] = [
   { id: 'jimff-desk', type: 'jimff', role: 'desk', group: 'JIMFFLEX 포토부스', label: '안내데스크 · 인화', place: '제천 JIMFFLEX 홍보부스', link: 'https://jimfflex.vercel.app/admin', linkLabel: 'JIMFFLEX 통합 관리자' },
   { id: 'jimff-signage', type: 'signage', group: 'JIMFFLEX 사이니지', label: '사이니지 PC · 화면 2대', place: '제천 JIMFFLEX 홍보부스', link: 'https://jimfflex.vercel.app/signage/', linkLabel: '사이니지 원격' },
   { id: 'jeiu-pick', type: 'booth', group: '재능대 상상플랫폼 팝업', label: '뷰티 포토부스', place: '인천 재능대 · TONE! SKIN! IDOL! 고르기 · 12/25~27', link: 'https://www.acscent.co.kr/booth?mode=pick-beauty&demo=1', linkLabel: '고르기 화면 데모' },
-  { id: 'lotte-cine', type: 'booth', group: '롯데시네마 cine SALON', label: '사주+손금 포토부스', place: '롯데월드몰 롯데시네마 월드타워 · 살롱 데스티니 · 12/31~1/10', link: 'https://www.acscent.co.kr/booth?mode=lotte-cine-saju-palm&demo=1&lab=video', linkLabel: '부스 화면 데모', hours: { open: '09:00', close: '22:00' } },
+  { id: 'lotte-cine', type: 'booth', group: '롯데시네마 cine SALON', label: '사주+손금 포토부스', place: '롯데월드몰 롯데시네마 월드타워 · 살롱 데스티니 · 12/31~1/10', link: 'https://www.acscent.co.kr/booth?mode=lotte-cine-saju-palm&demo=1&lab=video', linkLabel: '부스 화면 데모',
+    // 2026-12-30 사용자: 알림은 24시간 · 밤에는 전원을 끌 수도 있다 → 밤(21:30~09:15)에 꺼져 있는 것은 알리지 않는다(9:15 에도 안 켜져 있으면 알림)
+    hours: { open: '00:00', close: '00:00' }, offOk: { from: '21:30', to: '09:15' }, idleAlert: { minutes: 150, from: '10:30', to: '21:00' }, until: '2027-01-11' },
 ]
 export const targetDef = (id: string) => MONITOR_TARGETS.find((t) => t.id === id) ?? null
 
@@ -69,14 +78,26 @@ export interface BoothBeatStatus {
   printer: string | null
   printerState: 'ok' | 'offline' | 'missing' | 'error' | null
   printerDetail: string | null
-  /** 오늘(한국 날짜) 이 기기에서 — 프로그램마다 시작한 손님 · 인화 장수 */
-  today: { day: string; starts: Record<string, number>; prints: number; printFails: number }
+  /** 남은 인화지(4x6 장수) — 앱이 USB 로 프린터에 직접 물은 것(앱 1.2.10~). 못 물으면 left null · why 에 이유(2026-12-30 롯데 원격 대비) */
+  paper?: { left: number | null; roll: string | null; why: string | null; at: number } | null
+  /** 오늘(한국 날짜) 이 기기에서 — 프로그램마다 시작한 손님 · 인화 장수 · AI 글(ai 전체 · local 미리 쓴 글로 대신한 수, 롯데) */
+  today: { day: string; starts: Record<string, number>; prints: number; printFails: number; ai?: number; aiLocal?: number }
+  /** 지금 화면이 시작된 때(시작 화면이 아닌 단계가 오래 이어지면 멈춘 것) */
+  screenSince?: number
   lastGuestAt: number | null
   lastPrintAt: number | null
   screenSize?: string
   /** 화면이 닫히며 보낸 마지막 신호 */
   closing?: { at: number; reason: string } | null
 }
+/** 사무실 상황판 → 부스 원격 명령(2026-12-30 롯데 원격 대비). 부스는 다음 신호(1분 안)의 대답으로 받아 한 번 한다 */
+export type BoothCmd = 'reload' | 'update' | 'restart-app' | 'reboot-pc'
+export const BOOTH_CMD_LABEL: Record<BoothCmd, string> = { reload: '화면 다시 불러오기', update: '앱 업데이트', 'restart-app': '앱 다시 켜기', 'reboot-pc': 'PC 다시 시작' }
+export const isBoothCmd = (v: unknown): v is BoothCmd => typeof v === 'string' && v in BOOTH_CMD_LABEL
+/** 이보다 오래된 명령은 버린다(꺼져 있던 부스가 켜지자마자 옛 명령을 하지 않게) */
+export const BOOTH_CMD_TTL_MS = 10 * 60_000
+export interface BoothCmdFile { id: string; cmd: BoothCmd; at: number; ackAt?: number; ackUnit?: string }
+export const boothCmdPath = (target: string) => `ops-monitor/booth-cmd/${target}.json`
 /** 저장 — 부스 화면마다 마지막 상태(서버가 받은 때) */
 export const boothBeatPath = (target: string) => `ops-monitor/booth/${target}.json`
 export interface BoothBeatFile { units: Record<string, { status: BoothBeatStatus; receivedAt: number }> }
@@ -177,7 +198,7 @@ export const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토']
 export function hoursLabel(a: AlertSettings): string {
   const off = a.closedDays.length ? ` · 쉬는 날 ${a.closedDays.map((d) => DAY_NAMES[d]).join('')}` : ''
   const days = Object.entries(a.byDay ?? {}).filter(([d]) => !a.closedDays.includes(Number(d))).map(([d, h]) => ` · ${DAY_NAMES[Number(d)]} ${h!.open}~${h!.close}`).join('')
-  return `${a.open}~${a.close}${days}${off}`
+  return `${a.open === a.close ? '24시간' : `${a.open}~${a.close}`}${days}${off}`
 }
 
 /** 문제 하나의 상황판 확인 표 — 같은 문제가 다시 열리면(since 가 바뀌면) 다시 울린다 */
@@ -195,7 +216,7 @@ export const DISMISS_PRESETS = ['행사를 일찍 마쳤어요', '현장에서 �
 export interface DeviceAct { at: number; src: string; kind: string; ok: boolean; detail: string; program?: string; ms?: number }
 
 export const ACT_KIND_LABEL: Record<string, string> = {
-  api: '서버 요청', shot: '촬영', print: '인화', paper: '인화지', start: '체험 시작', end: '체험 종료', step: '화면', remote: '원격 명령', state: '상태',
+  api: '서버 요청', ai: 'AI 글', shot: '촬영', print: '인화', paper: '인화지', start: '체험 시작', end: '체험 종료', step: '화면', remote: '원격 명령', state: '상태',
 }
 
 /** 기록할 만하지 않은 반복 요청(몇 초마다 묻는 것 · 기기 신호 · 관리 채널) */

@@ -7,8 +7,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ago, DEFAULT_ALERTS, type AlertSettings } from '@/lib/device-remote/shared'
 import {
-  DAY_NAMES, DISMISS_MEMO_MAX, DISMISS_PRESETS, HEALTH_LABEL, problemAckKey, THUMB_STALE_MS,
-  type CostView, type Health, type ThumbRef, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type MonitorTargetConfig, type TargetDef, type TargetView,
+  BOOTH_CMD_LABEL, DAY_NAMES, DISMISS_MEMO_MAX, DISMISS_PRESETS, HEALTH_LABEL, problemAckKey, THUMB_STALE_MS,
+  type BoothCmd, type CostView, type Health, type ThumbRef, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type MonitorTargetConfig, type TargetDef, type TargetView,
 } from '@/lib/ops-monitor/shared'
 import './ops-monitor.css'
 
@@ -226,6 +226,19 @@ export function OpsMonitor() {
       setToast(shown ? `「${group}」을 다시 켰어요. 지금부터 다시 감시해요.` : `「${group}」을 상황판에서 껐어요.`)
     } catch (error) { setToast(`바꾸지 못했어요: ${error instanceof Error ? error.message : ''}`) }
   }
+  /** 포토부스 원격 명령 — 서버에 적어 두면 부스가 다음 1분 신호에서 받아 한다 */
+  const sendCmd = async (t: TargetDef, cmd: BoothCmd) => {
+    const label = BOOTH_CMD_LABEL[cmd]
+    const warn = cmd === 'reboot-pc' ? '\n\nPC 가 15초 뒤 꺼졌다 켜져요. 다시 켜지는 데 2~3분 걸리고, 자동 로그인이 안 돼 있으면 현장에서 로그인해야 해요.'
+      : cmd === 'restart-app' ? '\n\n앱이 꺼졌다 바로 다시 켜져요(인쇄 중이면 끝난 뒤).' : ''
+    if (!window.confirm(`${t.group} ${t.label}에 「${label}」을 보낼까요?${warn}`)) return
+    try {
+      const { status, json } = await api({ action: 'boothCmd', target: t.id, cmd })
+      if (status !== 200) throw new Error(String(json.error ?? status))
+      setToast(`「${label}」을 보냈어요. 부스가 1분 안에 해요.`)
+      void load()
+    } catch (error) { setToast(`보내지 못했어요: ${error instanceof Error ? error.message : ''}`) }
+  }
   const checkNow = async () => {
     setChecking(true)
     try {
@@ -290,7 +303,7 @@ export function OpsMonitor() {
                 {shownTargets.filter((t) => t.group === g).map((t) => {
                   const v = views.find((x) => x.id === t.id)
                   return <Card key={t.id} def={t} view={v} now={now} acked={acked} onZoom={(th) => setZoom({ t: th, name: `${t.group} ${t.label}` })} onResults={t.type === 'signage' ? undefined : () => setResults(t)}
-                    onDismiss={(view, p) => setDismiss([{ view, p }])} onUndismiss={undismiss} />
+                    onDismiss={(view, p) => setDismiss([{ view, p }])} onUndismiss={undismiss} onCmd={t.type === 'booth' ? (cmd) => void sendCmd(t, cmd) : undefined} />
                 })}
               </div>
             </div>
@@ -386,9 +399,10 @@ function Thumbs({ def, view, now, onZoom }: { def: TargetDef; view: TargetView |
   )
 }
 
-function Card({ def, view, now, acked, onZoom, onResults, onDismiss, onUndismiss }: {
+function Card({ def, view, now, acked, onZoom, onResults, onDismiss, onUndismiss, onCmd }: {
   def: TargetDef; view: TargetView | undefined; now: number; acked: Record<string, number>; onZoom: (t: ThumbRef) => void; onResults?: () => void
   onDismiss: (view: TargetView, p: MonitorProblem) => void; onUndismiss: (view: TargetView, p: MonitorProblem) => void
+  onCmd?: (cmd: BoothCmd) => void
 }) {
   const health: Health = view?.health ?? 'unknown'
   // 카드를 누르면 이 기기 결과물(미리보기 · 내려받기) — 안의 썸네일 · 링크 · 단추는 제 할 일만(2026-12-23)
@@ -440,6 +454,17 @@ function Card({ def, view, now, acked, onZoom, onResults, onDismiss, onUndismiss
         {onResults && <button type="button" className="om-card-results" onClick={onResults}>결과물 보기</button>}
         <a href={def.link} target="_blank" rel="noreferrer">{def.linkLabel} ↗</a>
       </footer>
+      {onCmd && (
+        <details className="om-cmd">
+          <summary>원격 명령</summary>
+          <p>부스가 1분 안에 받아서 해요. 손님이 체험 중이면 끝날 때까지 기다려요(한 화면에 3분 넘게 멈춰 있으면 바로 해요). 10분 안에 못 받으면 버려요.</p>
+          <div>
+            {(Object.keys(BOOTH_CMD_LABEL) as BoothCmd[]).map((c) => (
+              <button key={c} type="button" className={`om-btn om-btn--sm${c === 'reboot-pc' ? ' om-cmd--hard' : ''}`} onClick={() => onCmd(c)}>{BOOTH_CMD_LABEL[c]}</button>
+            ))}
+          </div>
+        </details>
+      )}
     </article>
   )
 }

@@ -1,7 +1,7 @@
 import { after, NextResponse, type NextRequest } from 'next/server'
 import { appendActs, readJson, writeJson } from '@/lib/device-remote/store'
 import { markDeviceResult } from '@/lib/ops-monitor/results'
-import { BOOTH_UNIT, boothBeatPath, cleanActs, isBoothTarget, type BoothBeatFile, type BoothBeatStatus } from '@/lib/ops-monitor/shared'
+import { BOOTH_CMD_TTL_MS, BOOTH_UNIT, boothBeatPath, boothCmdPath, cleanActs, isBoothTarget, type BoothBeatFile, type BoothBeatStatus, type BoothCmdFile } from '@/lib/ops-monitor/shared'
 
 // 일반 포토부스 신호(2026-12-25 재능대 상상플랫폼 팝업 — 사용자 「현장 기기 상황판에도 추가」).
 //   부스 화면(lib/ops-monitor/booth-beat.ts)이 1분마다 보낸다:
@@ -29,6 +29,8 @@ function cleanStatus(raw: unknown): BoothBeatStatus | null {
     for (const [k, v] of Object.entries(today.starts)) if (/^[a-z-]{2,24}$/.test(k) && num(v) !== null) starts[k] = Math.max(0, Math.min(9999, Math.round(v as number)))
   }
   const closing = s.closing && typeof s.closing === 'object' ? s.closing as Record<string, unknown> : null
+  const paper = s.paper && typeof s.paper === 'object' ? s.paper as Record<string, unknown> : null
+  const count = (v: unknown) => Math.max(0, Math.min(9999, Math.round(num(v) ?? 0)))
   const ps = s.printerState
   return {
     at: num(s.at) ?? 0,
@@ -36,6 +38,9 @@ function cleanStatus(raw: unknown): BoothBeatStatus | null {
     app: str(s.app, 20) || null,
     web: str(s.web, 60) || null,
     inApp: s.inApp === true,
+    // 전용 앱 이름 · 하나만 여는 프로그램 — 빠져 있어 상황판에 「일반 포토부스 앱」으로 보였다(2026-12-30 고침)
+    appName: str(s.appName, 40) || null,
+    locked: str(s.locked, 40) || null,
     screen: str(s.screen, 24) || 'pick',
     camera: cam ? { reachable: cam.reachable === true, connected: cam.connected === true, model: str(cam.model, 60) || null, error: str(cam.error, 160) || null, seen: cam.seen === true } : null,
     printer: str(s.printer, 80) || null,
@@ -46,7 +51,10 @@ function cleanStatus(raw: unknown): BoothBeatStatus | null {
       starts,
       prints: Math.max(0, Math.min(9999, Math.round(num(today.prints) ?? 0))),
       printFails: Math.max(0, Math.min(9999, Math.round(num(today.printFails) ?? 0))),
+      ...(num(today.ai) !== null ? { ai: count(today.ai), aiLocal: count(today.aiLocal) } : {}),
     },
+    paper: paper ? { left: num(paper.left) === null ? null : count(paper.left), roll: str(paper.roll, 20) || null, why: str(paper.why, 120) || null, at: num(paper.at) ?? 0 } : null,
+    screenSince: num(s.screenSince) ?? undefined,
     lastGuestAt: num(s.lastGuestAt),
     lastPrintAt: num(s.lastPrintAt),
     screenSize: str(s.screenSize, 20) || undefined,
@@ -85,7 +93,14 @@ export async function POST(request: NextRequest) {
         }
       })
     }
-    return NextResponse.json({ now, ...(ackActs ? { ackActs } : {}), ...(results.length ? { ackResults: results.length } : {}) })
+    // 상황판 원격 명령 — 부스가 했다고 알리면(ackCmd) 닫고, 아직이면 대답에 싣는다(10분 지난 것은 버림)
+    let cmd: { id: string; cmd: BoothCmdFile['cmd'] } | null = null
+    const pending = await readJson<BoothCmdFile>(boothCmdPath(target)).catch(() => null)
+    if (pending && !pending.ackAt) {
+      if (typeof body.ackCmd === 'string' && body.ackCmd === pending.id) await writeJson(boothCmdPath(target), { ...pending, ackAt: now, ackUnit: unit } satisfies BoothCmdFile)
+      else if (now - pending.at < BOOTH_CMD_TTL_MS && status.inApp) cmd = { id: pending.id, cmd: pending.cmd }
+    }
+    return NextResponse.json({ now, ...(ackActs ? { ackActs } : {}), ...(results.length ? { ackResults: results.length } : {}), ...(cmd ? { cmd } : {}) })
   } catch (error) {
     console.error('[booth-beat]', target, error instanceof Error ? error.message : error)
     return NextResponse.json({ error: '기록을 저장하지 못했어요.' }, { status: 503 })

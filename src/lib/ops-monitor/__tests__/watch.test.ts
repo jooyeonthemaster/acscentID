@@ -418,3 +418,41 @@ test('상황판에 보이기 — 옛 설정(shown 없음)은 켜짐, 끈 것만 
   assert.equal(c.targets['jimff-stage'].enabled, false)
   assert.equal(c.targets['funground-byeollae'].shown, true)
 })
+
+// ───────────── 롯데시네마 cine SALON(무인 · 밤에 끌 수 있음, 2026-12-30)
+
+test('롯데 — 밤(21:30~09:15)에 꺼지면 알리지 않고, 09:15 지나도 안 켜지면 알림', () => {
+  const lcfg = { ...cfg, open: '00:00', close: '00:00' }
+  const off = Date.UTC(2026, 11, 31, 13, 0) // 한국 22:00
+  const mem = emptyMemory()
+  const night = run('lotte-cine', mem, off + 60 * MIN, true, (t) => judgeBooth(t, lcfg, boothFile(off), noActs))
+  assert.equal(night.health, 'off')
+  assert.equal(night.out.length, 0)
+  const morning = Date.UTC(2027, 0, 1, 0, 20) // 한국 09:20
+  const late = run('lotte-cine', mem, morning, true, (t) => judgeBooth(t, lcfg, boothFile(off), noActs))
+  assert.equal(late.out.length, 1)
+  assert.equal(late.out[0].kind, 'offline')
+})
+
+test('롯데 — 인화지 30장 아래면 알림 · 100장 아래는 노랑만, 한 단계 15분 넘으면 화면 멈춤', () => {
+  const now = Date.UTC(2027, 0, 2, 5, 0) // 한국 14:00
+  const few = run('lotte-cine', emptyMemory(), now, true, (t) => judgeBooth(t, cfg, boothFile(now, { paper: { left: 25, roll: '6x4 700장', why: null, at: now } }), noActs))
+  assert.equal(few.out.length, 1)
+  assert.equal(few.out[0].kind, 'printer')
+  const some = run('lotte-cine', emptyMemory(), now, true, (t) => judgeBooth(t, cfg, boothFile(now, { paper: { left: 80, roll: '6x4 700장', why: null, at: now } }), noActs))
+  assert.equal(some.out.length, 0)
+  assert.equal(some.health, 'warn')
+  const stuck = run('lotte-cine', emptyMemory(), now, true, (t) => judgeBooth(t, cfg, boothFile(now, { screen: 'lotte-cine-saju-palm', screenSince: now - 20 * MIN }), noActs))
+  assert.equal(stuck.out[0]?.kind, 'screen')
+  const fine = run('lotte-cine', emptyMemory(), now, true, (t) => judgeBooth(t, cfg, boothFile(now, { screen: 'lotte-cine-saju-palm', screenSince: now - 2 * MIN }), noActs))
+  assert.equal(fine.out.length, 0)
+})
+
+test('롯데 — 키 남은 한도 10% 아래면 알림(금액은 안 씀)', () => {
+  const now = Date.UTC(2027, 0, 2, 5, 0)
+  const low = run('lotte-cine', emptyMemory(), now, true, (t) => judgeBooth(t, cfg, boothFile(now), noActs, { limit: 1000, remaining: 60 }))
+  assert.equal(low.out.length, 1)
+  assert.ok(!/\$|달러|\d+원/.test(low.out[0].message))
+  const ok = run('lotte-cine', emptyMemory(), now, true, (t) => judgeBooth(t, cfg, boothFile(now), noActs, { limit: 1000, remaining: 900 }))
+  assert.equal(ok.out.length, 0)
+})

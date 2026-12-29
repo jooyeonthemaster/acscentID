@@ -29,6 +29,9 @@ contextBridge.exposeInMainWorld('boothShell', {
   /** 카메라를 놓고 앱 종료 */
   quit: () => ipcRenderer.invoke('booth:quit'),
   reload: () => ipcRenderer.invoke('booth:reload'),
+  /** 사무실 상황판 원격 명령 — 앱 다시 켜기 · PC 다시 시작(1.2.13 부터) */
+  restart: () => ipcRenderer.invoke('booth:restart'),
+  reboot: () => ipcRenderer.invoke('booth:reboot'),
   /** 관리자 창 「최신 버전으로 업데이트」 — 새 앱 버전이 있으면 설치하고 다시 켠다, 없으면 화면만 새로 연다 */
   update: () => ipcRenderer.invoke('booth:update'),
   /** 서버가 맞다고 한 관리자 비밀번호를 이 기기에 해시로 남긴다 — 인터넷이 끊겨도 앱을 종료할 수 있게 */
@@ -238,3 +241,6 @@ if (gate.on || gate.watermark) {
     for (const t of ['pointerdown', 'keydown', 'touchstart', 'wheel']) window.addEventListener(t, touch, { capture: true, passive: true })
   }
 }
+
+// 앱 · 윈도우가 꺼질 때 — 화면(booth-beat)이 상황판에 까닭을 남긴다(1.2.13 부터)
+ipcRenderer.on('booth:closing', (_e, reason) => { try { window.dispatchEvent(new CustomEvent('booth-closing', { detail: String(reason || '') })) } catch { /* 없음 */ } })

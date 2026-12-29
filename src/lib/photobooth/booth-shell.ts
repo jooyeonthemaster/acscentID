@@ -68,6 +68,9 @@ export interface BoothShell {
   /** 카메라를 놓고 앱 종료 */
   quit(): Promise<{ ok: boolean }>
   reload(): Promise<{ ok: boolean }>
+  /** 사무실 상황판 원격 명령 — 앱 다시 켜기 · PC 다시 시작(1.2.13 부터, 예전 앱엔 없다) */
+  restart?(): Promise<{ ok: boolean }>
+  reboot?(): Promise<{ ok: boolean; error?: string }>
   /** 새 앱 버전이 있으면 설치하고 앱을 다시 켠다, 없으면 화면만 새로 연다 — 되면 돌아오지 않는다(1.2.0 부터, 예전 앱엔 없다) */
   update?(): Promise<{ ok: boolean; error?: string }>
   /** 서버가 맞다고 한 관리자 비밀번호를 기기에 해시로 남긴다 — 인터넷이 끊겨도 앱을 종료할 수 있게(1.2.2 부터) */

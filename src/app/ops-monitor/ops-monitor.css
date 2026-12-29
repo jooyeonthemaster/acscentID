@@ -286,6 +286,15 @@
 .om-card--click:hover { border-color: #3a4558; }
 .om-card-results { font: inherit; font-size: 13px; color: var(--om-accent); background: none; border: 0; padding: 0; cursor: pointer; }
 .om-card-results:hover { text-decoration: underline; }
+/* 포토부스 원격 명령(2026-12-30) */
+.om-cmd { margin-top: 10px; border-top: 1px dashed var(--om-line); padding-top: 8px; font-size: 13px; }
+.om-cmd > summary { cursor: pointer; color: var(--om-accent); list-style: none; }
+.om-cmd > summary::-webkit-details-marker { display: none; }
+.om-cmd > summary::before { content: '▸ '; }
+.om-cmd[open] > summary::before { content: '▾ '; }
+.om-cmd p { margin: 6px 0; color: var(--om-soft); line-height: 1.45; }
+.om-cmd div { display: flex; flex-wrap: wrap; gap: 6px; }
+.om-cmd .om-cmd--hard { color: var(--om-bad); }
 .om-res { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; gap: 12px; padding: 22px 28px; background: var(--om-bg, #0c0f14); }
 .om-res-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .om-res-head h2 { font-size: 24px; }

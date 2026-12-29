@@ -303,6 +303,8 @@ async function quitApp(reason) {
   if (quitting) return
   quitting = true
   log('종료:', reason)
+  try { win?.webContents.send('booth:closing', `앱 끔(${reason})`) } catch { /* 없음 */ }
+  await new Promise((r) => setTimeout(r, 300))
   globalShortcut.unregisterAll()
   await stopBridge()
   app.exit(0)
@@ -491,6 +493,8 @@ function createWindow() {
     win.show()
     win.focus()
   })
+  // 윈도우가 꺼질 때 — 화면에 알려 상황판에 「PC 끔」으로 남기게(밤에 전원을 끄는 현장, 2026-12-30 롯데)
+  win.on('session-end', () => { try { win.webContents.send('booth:closing', 'PC 끔(윈도우 종료)') } catch { /* 없음 */ } })
   win.setMenu(null)
 
   const wc = win.webContents
@@ -1104,9 +1108,11 @@ function savedPin() {
 function checkPin(pin) {
   const saved = config.adminPin ? null : savedPin()
   if (!config.adminPin && !saved) return { known: false, ok: true }
+  // 몇 자리인지 — 기억한 길이, 예전 파일은 전용 앱(4자리) · 일반(6자리)
+  const len = config.adminPin ? String(config.adminPin).length : Number.isInteger(saved.len) ? saved.len : isCineSalonApp ? 4 : 6
   const waitSec = Math.ceil((pinLockedUntil - Date.now()) / 1000)
-  if (waitSec > 0) return { known: true, ok: false, waitSec }
-  if (!pin) return { known: true, ok: false }
+  if (waitSec > 0) return { known: true, ok: false, waitSec, len }
+  if (!pin) return { known: true, ok: false, len }
   if (saved ? samePin(hashPin(pin, saved.salt), saved.hash) : samePin(String(pin), String(config.adminPin))) {
     pinFails = 0
     return { known: true, ok: true }
@@ -1123,9 +1129,10 @@ ipcMain.handle('booth:remember-pin', (_e, pin) => {
   if (typeof pin !== 'string' || !/^\d{4,12}$/.test(pin)) return { ok: false }
   try {
     const saved = savedPin()
-    if (saved && samePin(hashPin(pin, saved.salt), saved.hash)) return { ok: true }
+    if (saved && saved.len === pin.length && samePin(hashPin(pin, saved.salt), saved.hash)) return { ok: true }
     const salt = crypto.randomBytes(16).toString('base64')
-    fs.writeFileSync(PIN_PATH, JSON.stringify({ salt, hash: hashPin(pin, salt) }), 'utf8')
+    // len — 끊김 화면 숫자판이 몇 자리를 받을지(cine SALON 전용 앱은 4자리, 2026-12-30)
+    fs.writeFileSync(PIN_PATH, JSON.stringify({ salt, hash: hashPin(pin, salt), len: pin.length }), 'utf8')
     log('관리자 비밀번호 기억(해시) — 인터넷이 끊겨도 앱 종료 가능')
     return { ok: true }
   } catch (e) {
@@ -1143,6 +1150,26 @@ ipcMain.handle('booth:offline-retry', async () => ({ ok: await retryNow() }))
 ipcMain.handle('booth:reload', () => {
   loadBooth()
   return { ok: true }
+})
+
+// ── 사무실 상황판의 원격 명령(2026-12-30 롯데 원격 대비) — 화면이 서버 신호의 대답으로 받아 부른다(lib/ops-monitor/booth-beat.ts)
+/** 앱 다시 켜기 — 카메라 연결 프로그램까지 새로(인쇄 중이면 마저 뽑고, 최대 20초) */
+ipcMain.handle('booth:restart', async () => {
+  if (quitting) return { ok: false }
+  log('원격 명령 — 앱 다시 켜기')
+  await Promise.race([printQueue, new Promise((r) => setTimeout(r, 20000))])
+  app.relaunch()
+  setTimeout(() => quitApp('원격 다시 켜기'), 150)
+  return { ok: true }
+})
+/** PC 다시 시작 — 윈도우가 15초 뒤 다시 켠다(자동 로그인 · 시작 프로그램으로 앱이 다시 뜬다) */
+ipcMain.handle('booth:reboot', async () => {
+  if (process.platform !== 'win32') return { ok: false, error: '윈도우가 아니에요' }
+  log('원격 명령 — PC 다시 시작')
+  await Promise.race([printQueue, new Promise((r) => setTimeout(r, 20000))])
+  return await new Promise((resolve) => execFile('shutdown', ['/r', '/f', '/t', '15', '/c', '사무실 상황판 원격 명령 — PC 를 다시 시작해요'], { windowsHide: true, timeout: 10000 }, (e) => {
+    if (e) { log('PC 다시 시작 실패:', e.message); resolve({ ok: false, error: e.message }) } else resolve({ ok: true })
+  }))
 })
 
 /**

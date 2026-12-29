@@ -23,6 +23,7 @@ import { palmReportOf, type PalmReport } from '@/lib/booth/programs/palm-reading
 import type { FgBirth } from '@/lib/funground/saju-reading'
 import { preloadVision } from '@/app/kiosk/experience/kx-vision'
 import { readLotteSettings, type LotteSettings } from '@/lib/booth/lotte-cine/settings'
+import { noteAct } from '@/lib/ops-monitor/acts-client'
 import type { FlowCtx } from './flow'
 import { CaptureStep } from './PhotoFlow'
 import { BirthStep } from './ReadingFlow'
@@ -53,12 +54,12 @@ const MAKE_S = 24
 /** 장면을 옮기는 동안 아래 띠 「다음 · ○○」(영상판, 덮개 대신 — 2026-12-26 어사이드 2차 V1 · 사용자 결정) */
 const NEXT_LABEL: Record<Step, string> = { birth: '생년월일', palm: '손바닥 촬영', face: '얼굴 촬영', generating: '신년운세 쓰기', result: '운세 보기', save: '사진 받기' }
 
-interface SajuText { story: ReadingStory; saju: SajuView; engine: 'ai' | 'local' }
+interface SajuText { story: ReadingStory; saju: SajuView; engine: 'ai' | 'local'; /** 미리 쓴 글로 대신한 까닭(상황판 기록) */ why?: string }
 interface PalmDone { scan: PalmScan; report: PalmReport }
 
 /** 사주 글 — 실패해도 미리 쓴 문장(무인 운영: 손님을 막지 않는다) */
 async function requestSaju(ctx: FlowCtx, birth: FgBirth): Promise<SajuText> {
-  const local = (): SajuText => { const saju = sajuViewOf(birth); return { story: localComboStory(saju, birth), saju, engine: 'local' } }
+  const local = (why: string): SajuText => { const saju = sajuViewOf(birth); return { story: localComboStory(saju, birth), saju, engine: 'local', why } }
   try {
     const ticket = await ctx.getTicket()
     const res = await fetch('/api/photobooth/reading', {
@@ -66,11 +67,11 @@ async function requestSaju(ctx: FlowCtx, birth: FgBirth): Promise<SajuText> {
       body: JSON.stringify({ ticket, program: ctx.program.id, birth, facts: {} }),
     })
     const data = await res.json().catch(() => ({}))
-    if (!res.ok || !data.story) { console.warn('[lotte-cine] 사주 글', res.status, data.error); return local() }
-    return { story: data.story as ReadingStory, saju: (data.saju as SajuView | undefined) ?? sajuViewOf(birth), engine: data.engine === 'ai' ? 'ai' : 'local' }
+    if (!res.ok || !data.story) { console.warn('[lotte-cine] 사주 글', res.status, data.error); return local(`서버 ${res.status}${data.error ? ` · ${String(data.error).slice(0, 80)}` : ''}`) }
+    return { story: data.story as ReadingStory, saju: (data.saju as SajuView | undefined) ?? sajuViewOf(birth), engine: data.engine === 'ai' ? 'ai' : 'local', why: data.engine === 'ai' ? undefined : '서버가 미리 쓴 글을 줌(AI 응답 실패 · 형식 틀림)' }
   } catch (error) {
     console.warn('[lotte-cine] 사주 글', error instanceof Error ? error.message : error)
-    return local()
+    return local(error instanceof Error && error.name === 'TimeoutError' ? '15초 안에 응답 없음' : '연결 실패')
   }
 }
 
@@ -344,6 +345,8 @@ function Generate({ ctx, faceUrl, palmShot, palmUrl, saju, palmScan, front, onDo
         if (stop) return
         const timing = { total: Date.now() - started, engine: text.engine, people: fr ? { front: fr.front.length, back: fr.back.length } : null }
         console.log('[lotte-cine] 결과까지', JSON.stringify(timing))
+        // 상황판 「AI 풀이」 — 미리 쓴 글로 대신한 것이 몰리면 키 · 인터넷을 보라고 알린다(ops-monitor watch.ts ai-local)
+        noteAct('ai', text.engine === 'ai', text.engine === 'ai' ? 'AI 풀이 받음' : `미리 쓴 글로 대신 — ${text.why ?? '까닭 모름'}`, { program: program.id })
         ;(window as unknown as { __lotteTiming?: unknown }).__lotteTiming = timing
         doneRef.current({ print, render: (qr) => renderSajuPalmPrint(program, { ...input, qr }), strips, view, story: text.story, saju: text.saju, palm: palmDone?.report ?? null, engine: text.engine })
       } catch (cause) {

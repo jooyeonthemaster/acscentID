@@ -18,6 +18,8 @@ import { PanelHead, Split } from './ui'
 
 /** 인쇄를 보낸 뒤 처음으로 돌아가기까지(초) */
 const LEAVE_S = 30
+/** 인화지 QR 을 기다리는 가장 긴 시간 — 올리기가 늦으면(현장 인터넷이 느림) QR 없이 먼저 인쇄한다. 화면 QR 은 올라가는 대로 나온다(2026-12-30 원격 기기 대비) */
+const QR_WAIT_MS = 20_000
 
 interface CineMade {
   print: string
@@ -40,7 +42,13 @@ export function CineSave({ ctx, made, link, printQr }: { ctx: FlowCtx; made: Cin
       .catch((cause) => { console.warn('[lotte-cine] QR 인쇄본을 그리지 못했어요:', cause); if (alive) setQrPrint({ of: savedLink.url, image: made.print }) })
     return () => { alive = false }
   }, [printQr, savedLink, made])
-  const printImage = !printQr ? made.print : qrPrint && qrPrint.of === savedLink?.url ? qrPrint.image : saved.error ? made.print : null
+  const [qrLate, setQrLate] = useState(false)
+  useEffect(() => {
+    if (!printQr) return
+    const t = window.setTimeout(() => setQrLate(true), QR_WAIT_MS)
+    return () => window.clearTimeout(t)
+  }, [printQr])
+  const printImage = !printQr ? made.print : qrPrint && qrPrint.of === savedLink?.url ? qrPrint.image : saved.error || qrLate ? made.print : null
   // 2×6 필름 두 줄 — 프린터 2인치 자르기로 가운데를 자른다(ANSAN 과 같은 방식, 2026-12-26)
   const printer = usePrint(printImage, () => markShot({ printed: true }), { cut: '2inch' })
   useEffect(() => { if (savedLink) { markShot({ downloaded: true }); setDirty(false) } }, [savedLink, markShot, setDirty])
