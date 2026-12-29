@@ -42,7 +42,8 @@ export interface JimffShell {
 }
 
 /** left: 남은 인화 장수 · full: 새 롤 장수(모르면 null) · busy: 인쇄 중이라 마지막 값 · ok false 면 못 물음(error) */
-export interface PrinterMedia { ok: boolean; left: number | null; full: number | null; at: number; error: string | null; busy?: boolean }
+/** media — 프린터에 들어 있는 롤 종류(DNP INFO MEDIA: 300 6x4 · 310 6x8 · 400 6x9 · 200 5x3.5 · 210 5x7), 앱 1.2.11~. 모르면 null */
+export interface PrinterMedia { ok: boolean; left: number | null; full: number | null; media?: number | null; at: number; error: string | null; busy?: boolean }
 
 export interface BoothShell {
   isShell: true

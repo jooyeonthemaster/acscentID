@@ -147,7 +147,7 @@ function PaperLeft() {
         <>
           <b>{paper.left}장</b>
           {low && <em>곧 롤 교체</em>}
-          {paper.raw && <small>프린터 {paper.raw.count}{paper.raw.full ? ` / 새 롤 ${paper.raw.full}` : ''}</small>}
+          {paper.raw && <small>프린터 {paper.raw.count}{paper.raw.full ? ` / 새 롤 ${paper.raw.full}` : ''}{paper.raw.roll ? ` · ${paper.raw.roll}` : ''}</small>}
         </>
       ) : (
         <small className="bad-now-paper-why">{paper.why ?? '확인 중'}</small>

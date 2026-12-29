@@ -2,7 +2,8 @@
 # 윈도우가 USB 프린터에 붙이는 기본 장치(usbprint.sys) 길을 파일처럼 열어 DNP 명령을 쓰고 대답을 읽는다 — usb-print.ps1 과 같은 길.
 #   명령: ESC P + 이름(6) + 값(16) + 길이(8) = 32바이트. 대답: 앞 8자리가 길이, 뒤가 내용.
 #   INFO MQTY → "MQTY0312"(남은 장수) · INFO MQTY_DEFAULT → "MQTD0400"(새 롤 장수) — ~/Developer/ds620-tester 와 같은 명령.
-#   powershell -File dnp-media.ps1   →  "media|<남은 장수>|<새 롤 장수, 모르면 -1>|<장치 길>" · 프린터가 없으면 "none|<보인 USB 인쇄 장치 · DNP 장치>" · 대답이 없으면 "fail|<이유>"
+#   INFO MEDIA → 들어 있는 롤 종류(300 6x4 · 310 6x8 …, 2026-12-30 사용자 「기기에 들어가 있는 걸 기준으로」)
+#   powershell -File dnp-media.ps1   →  "media|<남은 장수>|<새 롤 장수, 모르면 -1>|<롤 종류 코드, 모르면 -1>|<장치 길>" · 프린터가 없으면 "none|<보인 USB 인쇄 장치 · DNP 장치>" · 대답이 없으면 "fail|<이유>"
 # 인쇄 중에는 부르지 않는다(main.js 가 photoPrinting · 마지막 인쇄 시각으로 막는다). 프린터가 대답하지 않으면 4초 뒤 끊는다.
 # C# 은 윈도우 PowerShell 5.1 이 컴파일한다 — C# 5 문법까지만.
 param([int]$TimeoutMs = 4000)
@@ -134,6 +135,13 @@ public static class AcscentDnp {
     return int.TryParse(digits.ToString(), out v) ? v : -1;
   }
 
+  /** "MDA 310  " → 310 (앞 4글자 뒤 세 자리, 무광 끝자리 뗌). 못 읽으면 -1 */
+  public static int MediaCode(string s) {
+    if (s == null || s.Length < 7) return -1;
+    int v;
+    return int.TryParse(s.Substring(4, 3), out v) ? (v & ~1) : -1;
+  }
+
   public static string Media(int timeoutMs) {
     var paths = Paths();
     if (paths.Length == 0) return "none|USB 인쇄 장치 " + (Seen.Count == 0 ? "없음" : string.Join(" ", Seen.ToArray()));
@@ -147,7 +155,9 @@ public static class AcscentDnp {
         int left = Number(ans);
         if (left < 0) { last = "남은 장수 대답 없음" + (LastWhy != "" ? " — " + LastWhy : ans != null ? " — 대답 " + ans : ""); continue; }
         int full = Number(Ask(h, "INFO", "MQTY_DEFAULT", timeoutMs));
-        return "media|" + left + "|" + full + "|" + p.Replace("|", "/");
+        // 들어 있는 롤 — "MDA 310" 처럼 앞 4글자 뒤 세 자리, 끝자리는 무광 표시라 뗀다(300 6x4 · 310 6x8 · 400 6x9 · 200 5x3.5 · 210 5x7, ds620-tester 와 같음). 모르면 -1
+        int media = MediaCode(Ask(h, "INFO", "MEDIA", timeoutMs));
+        return "media|" + left + "|" + full + "|" + media + "|" + p.Replace("|", "/");
       } finally { CloseHandle(h); }
     }
     return "fail|" + last.Replace("|", "/");

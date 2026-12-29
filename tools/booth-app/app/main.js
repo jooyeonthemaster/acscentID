@@ -1043,9 +1043,10 @@ function dnpMedia(force = false) {
   if (photoPrinting > 0 || Date.now() - lastPrintAt < MEDIA_QUIET_MS) return Promise.resolve(mediaCache ? { ...mediaCache, busy: true } : { ok: false, left: null, full: null, at: Date.now(), busy: true, error: '인쇄 중' })
   mediaRun = runPs(['-File', path.join(__dirname, 'dnp-media.ps1')], 15000).then(({ error, out, err }) => {
     const line = String(out || '').trim().split(/\r?\n/).pop() || ''
-    const m = /^media\|(\d+)\|(-?\d+)\|/.exec(line)
+    // media|남은|새 롤|롤 종류|장치 — 롤 종류(INFO MEDIA, 1.2.11~)로 화면이 4x6 장수를 센다
+    const m = /^media\|(\d+)\|(-?\d+)\|(?:(-?\d+)\|)?/.exec(line)
     const next = m
-      ? { ok: true, left: Number(m[1]), full: Number(m[2]) > 0 ? Number(m[2]) : null, at: Date.now(), error: null }
+      ? { ok: true, left: Number(m[1]), full: Number(m[2]) > 0 ? Number(m[2]) : null, media: m[3] && Number(m[3]) > 0 ? Number(m[3]) : null, at: Date.now(), error: null }
       : {
           ok: false, left: null, full: null, at: Date.now(),
           error: (line.startsWith('none')
@@ -1054,7 +1055,7 @@ function dnpMedia(force = false) {
             : error?.killed ? '프린터 확인이 15초 안에 끝나지 않았어요'
             : (String(err || '').trim().split(/\r?\n/).find(Boolean) || error?.message || line || '프린터 확인 결과가 비어 있어요')).slice(0, 300),
         }
-    if (!mediaCache || mediaCache.left !== next.left || mediaCache.ok !== next.ok) log('남은 인화 장수', next.ok ? `${next.left}${next.full ? ` / ${next.full}` : ''}장` : `모름 — ${next.error}`)
+    if (!mediaCache || mediaCache.left !== next.left || mediaCache.ok !== next.ok) log('남은 인화 장수', next.ok ? `${next.left}${next.full ? ` / ${next.full}` : ''}장${next.media ? ` · 롤 ${next.media}` : ''}` : `모름 — ${next.error}`)
     mediaCache = next
     return next
   }).finally(() => { mediaRun = null })
