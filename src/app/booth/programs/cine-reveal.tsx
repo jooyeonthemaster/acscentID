@@ -29,7 +29,7 @@ export function CineReveal({ card, keyword, title, lines, onRetake, onPrint }: {
       <div className="cr-screen">
         <div className="cr-film">
           <div className="cr-picture">
-            <div className="cr-card"><img src={card} alt="인화될 2027 신년운세 사진 줄(얼굴 세 컷 · 손바닥)" width={1200} height={1800} /></div>
+            <div className="cr-card"><img src={card} alt="인화될 2027 신년운세 사진 줄(얼굴 네 컷 · 손금 운세)" width={1200} height={1800} /></div>
             <header className="cr-head">
               <small>2027 신년운세</small>
               <h2 data-long={[...keyword].length > 6 || undefined}>{keyword}</h2>

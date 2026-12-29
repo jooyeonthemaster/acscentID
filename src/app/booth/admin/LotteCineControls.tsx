@@ -12,15 +12,8 @@ export function LotteCineControls() {
   return (
     <section className="kmc" aria-label="사주 · 손금 설정">
       <div className="kmc-head">
-        <b>사주 · 손금 카드</b>
+        <b>사주 · 손금 인화</b>
         <span>이 부스만 · 다음 손님부터</span>
-      </div>
-      <div className="kmc-row kmc-row--wide">
-        <span>카드 얼굴</span>
-        <div className="kmc-seg" role="group" aria-label="카드 얼굴">
-          <button type="button" aria-pressed={value.face === 'ai'} onClick={() => set({ face: 'ai' })}>AI 사주 초상</button>
-          <button type="button" aria-pressed={value.face === 'photo'} onClick={() => set({ face: 'photo' })}>찍은 사진 그대로</button>
-        </div>
       </div>
       <div className="kmc-row kmc-row--wide">
         <span>인화지 QR</span>
@@ -29,9 +22,7 @@ export function LotteCineControls() {
           <button type="button" aria-pressed={!value.printQr} onClick={() => set({ printQr: false })}>끔</button>
         </div>
       </div>
-      <p className="kmc-note">{value.face === 'ai'
-        ? 'AI가 후광 · 구름 · 한복의 새해 초상을 그려요(손님당 한 장 · 기다림 15~20초). 뒤에 선 사람은 빼고 그려요. 초상을 못 받으면 찍은 사진으로 넣어요.'
-        : '찍은 사진을 그대로 넣어요(AI 그림 없음). 뒤에 선 사람은 흐리게 해요.'} {value.printQr ? '인화지 오른쪽 아래에 자세한 풀이 QR을 찍어요.' : 'QR은 화면에만 보여요(인화지에는 낙관).'}</p>
+      <p className="kmc-note">얼굴은 찍은 사진 그대로 넣고, 뒤에 선 사람은 흐리게 해요. {value.printQr ? '인화지 오른쪽 끝에 자세한 풀이 QR을 찍어요.' : 'QR은 화면에만 보여요.'}</p>
       {failed && <p className="kmc-error" role="alert">이 부스에 저장하지 못했어요.</p>}
     </section>
   )

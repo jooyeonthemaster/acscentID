@@ -22,3 +22,5 @@
 - 12/28 렌즈 · 거울을 키움(사용자 「거울이 너무 작다 · 2배쯤」) — 장면 그림 s3b-lens · s4b-mirror(Gemini 3 Pro Image $0.98, 후보 9장 중 골라 자르고 맞춤), hi · idle 둘 · 이동 ticket>lens · lens>mirror · mirror>projector(Wan 3.0 1080p $5.76), talk-lens · talk-mirror 는 같은 목소리를 새 hi 에 Sync lipsync-2. 지름 약 1.66배(오른쪽 카드 앞에서 멈춤), 이음매 21곳 1.7~2.3. 원본 design-review/lotte-cine-art/big · clips-big · lotte-clips-big.json · tools/lotte-art-big.mjs · encode-lotte-big.sh.
 - 12/29 talk-screen 목소리를 「새해 운세 사진이 나왔어요.」로 바꿈(「엽서」 → 「사진」, 어사이드 3차 Q1) — 영상은 그대로, 소리만 Gemini 3.8 Flash TTS Aoede(같은 말투 지시 · 롯데 키) 0.2초부터. 받아쓰기(Gemini) 확인. 원본 design-review/lotte-cine-art/talk/photo-word.
 - 12/29 burst-intro.mp3 는 앞 문장 「세 컷을 이어서 찍어요」만(2.5초).
+- 12/29 저녁 얼굴 네 컷: burst-intro.mp3 「이제 네 컷을 이어서 찍을게요」 · 새 burst-third.mp3 「좋아요. 세 번째 컷이에요」(원본 design-review/lotte-cine-art/talk/burst4).
+- 12/29 저녁 크기 맞춤: talk-*.mp4 6개 · burst-*.mp3 4개 모두 -16 LUFS · 첨두 -1.5 dBTP(talk 는 소리만 다시 · 영상 복사 · 4초 그대로, burst 는 앞 무음 0.05초). 맞추기 전 원본 design-review/lotte-cine-art/talk/before-norm-1229.

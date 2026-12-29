@@ -867,7 +867,7 @@ export const PROGRAMS: ProgramDef[] = [
     card: { tag: 'PALM!', desc: '손바닥을 펴고 한 컷 — 손 모양 · 손가락 · 세 큰 손금을 재어, 내 손만 오린 손금 감정서를 4×6 으로.', color: '#3b4a7a', badges: ['손 실측', '손금 감정서', '4×6 인화'] },
   },
   // ───── 롯데시네마 월드타워 cine SALON 오픈 이벤트 03 「살롱 데스티니」 AI 신년운세존(2026-12-31 ~ 2027-01-10 · 포토부스 1대 무인) — 사주 + 손금 이어 하기 ─────
-  // 생년월일 → 손 촬영 → 얼굴 촬영 → (손금 · 사주 글 · AI 초상을 함께) → 4×6 한 장(saju-palm-print.ts) · 자세한 풀이는 QR. 행사 문구 자리는 src/lib/booth/lotte-cine/brand.ts
+  // 생년월일 → 손 촬영 → 얼굴 네 컷 → (손금 · 사주 글을 함께, AI 초상 없음 2026-12-29) → 4×6 한 장(saju-palm-print.ts) · 자세한 풀이는 QR. 행사 문구 자리는 src/lib/booth/lotte-cine/brand.ts
   {
     id: 'lotte-cine-saju-palm', kind: 'reading', event: true, reading: { subject: 'palm', birth: true, combo: true }, name: '살롱 데스티니 · AI 신년운세', wordmark: 'cine SALON',
     headline: '27년의 염원을 담은\nAI 신년운세', lead: '생년월일을 넣고 손바닥 · 얼굴을 한 컷씩 찍으면, 사주와 손금을 함께 풀어 내 얼굴이 담긴 신년운세 사진으로 인화해 드려요',
@@ -879,9 +879,9 @@ export const PROGRAMS: ProgramDef[] = [
     generating: { title: '신년운세를 쓰고 있어요', sub: '', stages: ['손금 긋기', '사주 세우기', '사진 그리기'] }, // 한 줄 — 손금 그림을 크게(2026-12-26 어사이드 2차 C5)
     result: { title: '나의 2027 신년운세', sub: '' },
     save: { title: '사진이 나오고 있어요', sub: '' },
-    creative: 'AI가 그린 창작 초상과 재미로 보는 사주 · 손금 이야기예요. 생년월일은 이야기를 만드는 데만 쓰고 저장하지 않아요. 손은 이 기기 안에서만 재요',
+    creative: '재미로 보는 사주 · 손금 이야기예요. 생년월일은 이야기를 만드는 데만 쓰고 저장하지 않아요. 손은 이 기기 안에서만 재요',
     intro: '/assets/booth-programs/lotte-cine/kv-stage.jpg', script: '2027 丁未年', designs: ['신년운세 필름 사진', '신년운세 필름 사진'],
-    card: { tag: 'cine SALON', desc: '생년월일 · 손바닥 · 얼굴 세 컷 — 얼굴 세 컷 · 손바닥과 사주 · 손금 운세를 cine SALON 필름 사진 두 줄(2×6)로, 자세한 풀이는 QR로.', color: '#992b2f', badges: ['AI 살롱 초상', '만세력 · 손금 실측', '2×6 두 줄 · QR'] },
+    card: { tag: 'cine SALON', desc: '생년월일 · 손바닥 · 얼굴 네 컷 — 얼굴 네 컷과 손금 · 사주 운세를 cine SALON 필름 사진 두 줄(2×6)로, 자세한 풀이는 QR로.', color: '#992b2f', badges: ['얼굴 네 컷', '만세력 · 손금 실측', '2×6 두 줄 · QR'] },
   },
   // ───── 주거복지대전(2026-12-16 · 양재 aT센터) 로봇 부스 — 사주 대신 주거 처방(event: 운영 모드는 modes.ts 행사 항목, 데모 랜딩에는 넣지 않음) ─────
   // 문항 · 정책 · 처방 규칙은 housing-policy.ts, 흐름 PolicyFlow.tsx, 인화 policy-print.ts. 화면 · 인화 크기는 로봇 부스에서 쓰려던 nh-saju 와 같다(1280×720 · 4×6)

@@ -5,8 +5,9 @@
 //   2026-12-26 사용자: 「하나는 얼굴 3장과 손바닥 1장 이미지만 4컷 아래로, 두 번째 장에 운세를 — 가로로 긴 쪽으로, 3~4문장」
 //   2026-12-29 실제 인화를 보고 사용자: 「테두리 여백이 안 맞는다 · 테두리를 없애자」 → 「검은 바탕에 35mm 필름 스트립 두 장, 그 위에 결과물이 나오는 것처럼」
 //     (12/28 크림 상영권 · 아치 창 판은 git 기록에). 바탕이 끝까지 검정이라 자르는 자리가 밀려도 여백 차이가 보이지 않는다. 테두리 선은 넣지 않는다.
-//   ① 왼쪽 줄(600×1800, 세로): 검은 바탕 · 필름 · 양옆 구멍 · 가장자리 글씨 / cine SALON / 얼굴 세 컷 · 손바닥(오린 손 + 주인공 손금 빨간 동그라미) / 찍은 날 · LOTTE CINEMA
-//   ② 오른쪽 줄(600×1800 을 눕혀 1800×600 으로 그린다): 구멍은 위아래 / 초상 한 칸 · 운세 한 칸(키워드 · 3~4문장) · 어두운 QR 칸(QR 하나만)
+//   2026-12-29 저녁 사용자: 「4컷을 쭉 이어지게 얼굴 사진, 손금은 그 가로 결과물에 · 옷 합성은 필요 없다」 → 얼굴 네 컷 · 손바닥은 오른쪽 줄 첫 칸 · AI 초상 없음
+//   ① 왼쪽 줄(600×1800, 세로): 검은 바탕 · 필름 · 양옆 구멍 · 가장자리 글씨 / cine SALON / 얼굴 네 컷(연속 촬영) / 찍은 날 · LOTTE CINEMA
+//   ② 오른쪽 줄(600×1800 을 눕혀 1800×600 으로 그린다): 구멍은 위아래 / 손바닥 한 칸(오린 손 + 금빛 손금 + 주인공 손금 점선 동그라미) · 운세 한 칸(키워드 · 3~4문장) · 어두운 QR 칸(QR 하나만)
 // 화면 미리보기 = 폰 저장 = 인쇄 원판(같은 JPEG). 인화지 QR 을 켜면 인쇄본만 반쪽표에 QR 이 들어간다(QR 은 폰 저장 사진의 주소라 폰 사진에는 넣을 수 없다).
 
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
@@ -37,17 +38,18 @@ const CREAM = '#f3e6cf'
 export const SAJU_PALM_NOTICE = '재미로 보는 새해 운세예요'
 
 export interface SajuPalmPrintInput {
-  /** 초상 칸 — AI 초상(portrait true) 또는 찍은 사진(뒷사람 흐림) */
+  /** 첫 컷(뒷사람 흐림) — 네 컷을 못 받았을 때 대신 */
   photo: Pic
+  /** 옛 AI 초상 표시 — 롯데는 2026-12-29부터 늘 false(찍은 사진 그대로) */
   portrait: boolean
-  /** 찍은 사진일 때 얼굴(들) 가운데(0~1) — 세 컷 모두 이 자리로 자른다 */
+  /** 얼굴(들) 가운데(0~1) — 네 컷 모두 이 자리로 자른다 */
   focus: { x: number; y: number } | null
   story: ReadingStory
   saju: SajuView
   palm: { report: PalmReport; scan: PalmScan; cut: HandCutout | null } | null
-  /** 얼굴 세 컷(연속 촬영) — 왼쪽 줄 1~3칸 */
+  /** 얼굴 네 컷(연속 촬영) — 왼쪽 줄 1~4칸 */
   shots: Pic[]
-  /** 손바닥 사진 — 오린 손이 없을 때 4칸에 그대로 */
+  /** 손바닥 사진 — 오린 손이 없을 때 오른쪽 줄 첫 칸에 그대로 */
   palmPhoto: Pic | null
   /** 인쇄본 QR(그림) — 없으면 반쪽표에 인장 */
   qr?: HTMLImageElement | null
@@ -210,39 +212,12 @@ function photoStrip(ctx: Ctx, input: SajuPalmPrintInput) {
   } else {
     ctx.fillStyle = CREAM; ctx.font = `36px ${TITLE}`; ctx.textAlign = 'center'; ctx.fillText('cine SALON', mid, 100)
   }
-  // 네 칸 — 얼굴 세 컷 · 손바닥
+  // 네 칸 — 얼굴 네 컷을 이어서(필름 한 줄처럼)
   const fh = (bottom - top - gap * 3) / 4
   const frames = [0, 1, 2, 3].map((i) => ({ x: fx, y: top + i * (fh + gap), w: fw, h: fh }))
-  frames.slice(0, 3).forEach((f, i) => {
+  frames.forEach((f, i) => {
     const pic = input.shots[i] ?? input.shots[0] ?? input.photo
     filmFrame(ctx, f.x, f.y, f.w, f.h, () => cover(ctx, pic, input.focus, f.x, f.y, f.w, f.h))
-  })
-  const pf = frames[3]
-  filmFrame(ctx, pf.x, pf.y, pf.w, pf.h, () => {
-    if (input.palm?.cut) {
-      // 오린 손 + 손금 — 어두운 와인빛 바탕 위에, 주인공 손금은 빨간 색연필 동그라미 한 번
-      const g = ctx.createRadialGradient(pf.x + pf.w / 2, pf.y + pf.h / 2, 20, pf.x + pf.w / 2, pf.y + pf.h / 2, pf.w * 0.7)
-      g.addColorStop(0, '#4a1d1f'); g.addColorStop(1, '#1d0c0c')
-      ctx.fillStyle = g; ctx.fillRect(pf.x, pf.y, pf.w, pf.h)
-      // 손금은 가늘게(2/3) · 금빛 — 주인공 손금만 밝은 금, 나머지는 옅은 금. 굵은 빨강 · 파랑 · 주황이 어린이 그림 같았다(2026-12-29 어사이드 3차 6-3)
-      const hero = input.palm.report.hero.line
-      const pale = 'rgba(226, 196, 140, 0.8)'
-      const ink = { life: pale, head: pale, heart: pale, fate: pale, [hero]: '#f6d58c' }
-      const anchors = drawHand(ctx, { report: input.palm.report, scan: input.palm.scan, cut: input.palm.cut }, pf.x + 14, pf.y + 16, pf.w - 28, pf.h - 32, true, { ink, width: 0.66, halo: 'rgba(40, 14, 12, 0.55)' })
-      const a = anchors[hero]
-      if (a) {
-        // 주인공 손금 — 크림색 점선 동그라미(빨강은 자주 바탕에서 안 보였다)
-        ctx.save(); ctx.lineCap = 'round'
-        ctx.translate(a.x, a.y); ctx.rotate(-0.25)
-        ctx.strokeStyle = 'rgba(20, 6, 6, 0.45)'; ctx.lineWidth = 6
-        ctx.beginPath(); ctx.ellipse(0, 0, 50, 32, 0, 0, Math.PI * 2); ctx.stroke()
-        ctx.setLineDash([9, 8]); ctx.strokeStyle = '#f6ead2'; ctx.lineWidth = 3.5
-        ctx.beginPath(); ctx.ellipse(0, 0, 50, 32, 0, 0, Math.PI * 2); ctx.stroke()
-        ctx.restore()
-      }
-    } else if (input.palmPhoto) {
-      cover(ctx, input.palmPhoto, null, pf.x, pf.y, pf.w, pf.h)
-    }
   })
   // 가장자리 글씨 — 왼쪽 필름 이름, 오른쪽 칸 번호
   edgeText(ctx, 'CINE SALON 2027  ◆  SAFETY FILM  ◆  5063', 92, top + 20, Math.PI / 2)
@@ -263,6 +238,33 @@ function photoStrip(ctx: Ctx, input: SajuPalmPrintInput) {
   }
 }
 
+/** 손바닥 한 칸 — 오린 손 + 손금(어두운 와인빛 바탕). 손을 못 오렸으면 손바닥 사진 그대로, 사진도 없으면 빈 와인빛 */
+function palmCell(ctx: Ctx, input: SajuPalmPrintInput, f: { x: number; y: number; w: number; h: number }) {
+  const g = ctx.createRadialGradient(f.x + f.w / 2, f.y + f.h / 2, 20, f.x + f.w / 2, f.y + f.h / 2, Math.max(f.w, f.h) * 0.7)
+  g.addColorStop(0, '#4a1d1f'); g.addColorStop(1, '#1d0c0c')
+  ctx.fillStyle = g; ctx.fillRect(f.x, f.y, f.w, f.h)
+  if (input.palm?.cut) {
+    // 손금은 가늘게(2/3) · 금빛 — 주인공 손금만 밝은 금, 나머지는 옅은 금. 굵은 빨강 · 파랑 · 주황이 어린이 그림 같았다(2026-12-29 어사이드 3차 6-3)
+    const hero = input.palm.report.hero.line
+    const pale = 'rgba(226, 196, 140, 0.8)'
+    const ink = { life: pale, head: pale, heart: pale, fate: pale, [hero]: '#f6d58c' }
+    const anchors = drawHand(ctx, { report: input.palm.report, scan: input.palm.scan, cut: input.palm.cut }, f.x + 14, f.y + 16, f.w - 28, f.h - 32, true, { ink, width: 0.66, halo: 'rgba(40, 14, 12, 0.55)' })
+    const at = anchors[hero]
+    if (at) {
+      // 주인공 손금 — 크림색 점선 동그라미(빨강은 자주 바탕에서 안 보였다)
+      ctx.save(); ctx.lineCap = 'round'
+      ctx.translate(at.x, at.y); ctx.rotate(-0.25)
+      ctx.strokeStyle = 'rgba(20, 6, 6, 0.45)'; ctx.lineWidth = 6
+      ctx.beginPath(); ctx.ellipse(0, 0, 50, 32, 0, 0, Math.PI * 2); ctx.stroke()
+      ctx.setLineDash([9, 8]); ctx.strokeStyle = '#f6ead2'; ctx.lineWidth = 3.5
+      ctx.beginPath(); ctx.ellipse(0, 0, 50, 32, 0, 0, Math.PI * 2); ctx.stroke()
+      ctx.restore()
+    }
+  } else if (input.palmPhoto) {
+    cover(ctx, input.palmPhoto, null, f.x, f.y, f.w, f.h)
+  }
+}
+
 // ───────── ② 오른쪽 줄 — 운세(눕혀서 1800×600, v=0 바깥 · v=600 자르는 쪽) ─────────
 
 function fortuneStrip(ctx: Ctx, input: SajuPalmPrintInput) {
@@ -277,9 +279,9 @@ function fortuneStrip(ctx: Ctx, input: SajuPalmPrintInput) {
   }
   const top = 100, h = 436
 
-  // 초상 칸 — 양끝 60px(잘린 뒤 30px)
+  // 손바닥 칸 — 양끝 60px(잘린 뒤 30px). 세로로 긴 칸이라 손이 크게 든다
   const a = { x: 60, y: top, w: 360, h }
-  filmFrame(ctx, a.x, a.y, a.w, a.h, () => cover(ctx, input.photo, input.portrait ? null : input.focus, a.x, a.y, a.w, a.h))
+  filmFrame(ctx, a.x, a.y, a.w, a.h, () => palmCell(ctx, input, a))
 
   // 운세 칸 — 필름 위 자막(테두리 선 없이)
   const b = { x: a.x + a.w + 20, y: top, w: 1000, h }

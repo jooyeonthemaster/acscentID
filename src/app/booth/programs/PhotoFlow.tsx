@@ -308,8 +308,9 @@ export interface CapturePanel {
   burst?: {
     more: number
     onShots: (shots: Shot[]) => void
-    /** 안내 말(2026-12-27 롯데 「기습적으로 찍는다 · 안내가 먼저」) — intro 첫 컷 세기 전 · next 다음 컷 · last 마지막 컷 */
-    say?: (k: BurstCue) => void
+    /** 안내 말(2026-12-27 롯데 「기습적으로 찍는다 · 안내가 먼저」) — intro 첫 컷 세기 전 · next 다음 컷 · last 마지막 컷.
+     *  no = 이번 컷 번호(1 = 들어가기, 2 부터 컷 사이) — 같은 next 라도 두 번째 · 세 번째 목소리를 따로 고른다(2026-12-29 네 컷) */
+    say?: (k: BurstCue, no: number) => void
     /** 안내를 띄워 두는 시간(ms) — 그 뒤에 3 · 2 · 1 */
     waits?: Partial<Record<BurstCue, number>>
     /** 둘째 컷부터 세는 수(기본 3) · 한 칸 길이(ms, 기본 1000) — 롯데는 2 · 0.8초(2026-12-29 「세 컷이 너무 느려 답답하다」) */
@@ -386,7 +387,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
     // 연속 촬영 — 먼저 「세 컷을 이어서 찍어요」 안내를 띄우고 말한 뒤에 세기 시작
     const lead = panel?.burst ? (panel.burst.waits?.intro ?? 2500) : 0
     if (panel?.burst) {
-      setBurstNo(1); setBurstMsg('intro'); setBurstPics([]); panel.burst.say?.('intro')
+      setBurstNo(1); setBurstMsg('intro'); setBurstPics([]); panel.burst.say?.('intro', 1)
       timers.current.push(window.setTimeout(() => setBurstMsg(null), lead))
     }
     for (let i = 1; i <= n; i++) {
@@ -408,7 +409,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
           for (let k = 0; k < burst.more; k++) {
             // 컷 사이 — 「좋아요! 두 번째 컷」 안내 · 말 → 3 · 2 · 1(기습 촬영처럼 느껴지지 않게, 2026-12-27)
             const cue: BurstCue = k === burst.more - 1 ? 'last' : 'next'
-            setBurstNo(k + 2); setBurstMsg(cue); burst.say?.(cue)
+            setBurstNo(k + 2); setBurstMsg(cue); burst.say?.(cue, k + 2)
             await wait(burst.waits?.[cue] ?? 1500)
             setBurstMsg(null)
             for (let c = burst.count ?? 3; c >= 1; c--) { setCount(c); await wait(burst.step ?? 1000) }

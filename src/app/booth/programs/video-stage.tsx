@@ -53,6 +53,8 @@ export interface VideoPlan {
   dissolve?: number
   /** 버튼을 누른 뒤 지금 조각 마저 틀기의 가장 빠른 배속 — 없으면 FINISH_MAX_RATE(2). 롯데 사주 + 손금은 3(2026-12-29 어사이드 3차 2-3) */
   finishRate?: number
+  /** 대사 앞 소리 올리는 시간(초) — 없으면 VOICE_IN_S(0.7). 롯데 사주 + 손금은 말소리가 0.2초에 시작해 0.7초 올리면 첫 음절이 작게 들려 0.12(2026-12-29 「앞부분 음량이 작다」) */
+  voiceIn?: number
 }
 
 /** 족자에 그릴 것 — AI 초상(painted) · 없으면 인화물, 그리고 화제(붓글씨 한 줄) */
@@ -332,8 +334,10 @@ const LOTTE_CINE: VideoPlan = {
   },
   // 서아(2026-12-27 Gemini 3.8 Flash TTS · Aoede 목소리 · 「20대 중반 안내원 · 맑고 상냥 · 차분」 말투 지시, 오픈라우터 롯데 키) — 대사는 docs/lotte-cine-saju-palm.md 「영상판」
   talks: ['door', 'ticket', 'lens', 'mirror', 'projector', 'screen'],
-  // 대사 녹음 약 -11.7 LUFS(사주 하율 -11 과 비슷) → 0.45 로 약 -18
+  // 대사 녹음 6개 · 촬영 안내 4개 모두 -16 LUFS · 첨두 -1.5 dBTP 로 맞춤(2026-12-29 「음량이 들쑥날쑥」 — 전엔 -14 ~ -20) → 0.45.
+  //   촬영 안내(SajuPalmFlow burst-*.mp3)도 같은 0.45 로 튼다
   voice: 0.45,
+  voiceIn: 0.12,
   // 옛 영화관 라운지 재즈 — 숨 섞인 부드러운 테너 색소폰 · 피아노 · 업라이트 베이스(2026-12-26 「관악기 소리가 깨진다」 → 트럼펫 곡에서 바꿈, design-review/nh-booth-bgm lotte-sax-a, 76초 반복)
   bgm: 'bgm.m4a',
   dissolve: 900,
@@ -506,7 +510,7 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
       {(!nonstop || plateOn) && <img className="vs-v vs-plate" src={nonstop ? plateOn! : plateUrl} alt="" draggable={false} />}
       {nonstop && plateOn !== plateUrl && <img key={plateUrl} hidden src={plateUrl} alt="" onLoad={() => setPlateOn(plateUrl)} />}
       {prev && <Film key={key(prev)} base={baseOf(plan, prev.src)} src={prev.src} play move={prev.move} sound={false} />}
-      <Film key={key(cur)} base={baseOf(plan, cur.src)} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene} finishRate={plan.finishRate} sound={Boolean(cur.sound) && !mute} gain={plan.voices?.[cur.at] ?? plan.voice ?? 1}
+      <Film key={key(cur)} base={baseOf(plan, cur.src)} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene} finishRate={plan.finishRate} voiceIn={plan.voiceIn} sound={Boolean(cur.sound) && !mute} gain={plan.voices?.[cur.at] ?? plan.voice ?? 1}
         fade={cur.cut ? plan.dissolve : undefined}
         onShown={() => shown(cur.id)} onEnd={() => ended(cur.id, next)} onFail={nonstop ? () => (st.on ? ended(cur.id, next) : stuck(cur.id)) : undefined} />
       <Film key={key(next)} base={baseOf(plan, next.src)} src={next.src} play={false} sound={false} />
@@ -527,7 +531,7 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
  * 영상 한 겹 — 미리 받아 첫 프레임에 멈춰 있다가 play 가 되면 한 번 튼다. 첫 프레임이 실제로 그려진 뒤에야 보인다(그 전엔 아래 겹이 보인다).
  * finish: 남은 몫이 길면 조금 빨리 · move: 걷는 앞뒤는 walk, 길은 FAST_RATE
  */
-function Film({ base, src, play, finish = false, finishRate = FINISH_MAX_RATE, move, sound = false, gain = 1, fade, onShown, onEnd, onFail }: {
+function Film({ base, src, play, finish = false, finishRate = FINISH_MAX_RATE, move, sound = false, gain = 1, voiceIn = VOICE_IN_S, fade, onShown, onEnd, onFail }: {
   base: string; src: string; play: boolean; finish?: boolean; move?: Move
   /** 마저 틀기 가장 빠른 배속(VideoPlan.finishRate) */
   finishRate?: number
@@ -537,6 +541,8 @@ function Film({ base, src, play, finish = false, finishRate = FINISH_MAX_RATE, m
   sound?: boolean
   /** 대사 소리 크기(VideoPlan.voice) */
   gain?: number
+  /** 앞 소리 올리는 시간(초, VideoPlan.voiceIn) */
+  voiceIn?: number
   onShown?: () => void; onEnd?: () => void
   /** 영상을 못 틀었다 — 없으면 onEnd(예전 그대로) */
   onFail?: () => void
@@ -561,7 +567,7 @@ function Film({ base, src, play, finish = false, finishRate = FINISH_MAX_RATE, m
     const tick = () => {
       const t = v.currentTime, d = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : BEAT_S
       const leave = finish ? 1 - (performance.now() - from) / 250 : 1
-      const vol = gain * ease(t / VOICE_IN_S) * ease((d - t) / VOICE_OUT_S) * Math.max(0, leave)
+      const vol = gain * ease(t / voiceIn) * ease((d - t) / VOICE_OUT_S) * Math.max(0, leave)
       v.volume = Math.max(0, Math.min(1, vol))
       if (leave <= 0) { v.muted = true; return }
       if (v.muted && !blocked.current) v.muted = false
@@ -569,7 +575,7 @@ function Film({ base, src, play, finish = false, finishRate = FINISH_MAX_RATE, m
     }
     tick()
     return () => cancelAnimationFrame(raf)
-  }, [sound, finish, gain])
+  }, [sound, finish, gain, voiceIn])
 
   useEffect(() => {
     const v = ref.current

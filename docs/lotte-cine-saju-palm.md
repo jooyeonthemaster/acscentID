@@ -3,7 +3,7 @@
 롯데월드몰 · 2026.12.31 – 2027.1.10 · 무인 부스 1대(12.30 저녁 설치). ERP PJ-2612-19.
 SAJU!(nh-saju)와 PALM!(nh-palm)을 한 부스에서 이어 하는 새 프로그램. 기존 모드 동작은 바꾸지 않았다(공유 코드는 `reading.combo` 일 때만 갈라짐).
 
-- 모드 id: `lotte-cine-saju-palm` · 데모 `/booth?mode=lotte-cine-saju-palm&demo=1` (`&face=photo` · `&printqr=0` 로 설정 덮어쓰기)
+- 모드 id: `lotte-cine-saju-palm` · 데모 `/booth?mode=lotte-cine-saju-palm&demo=1` (`&printqr=0` 로 설정 덮어쓰기 · `&face=` 는 12/29 부터 안 씀)
 - 흐름: 생년월일 → 손바닥 촬영 → 얼굴 촬영 → 만드는 중 → 결과 → 저장 · 인화 (걸음 점 1 · 2 · 3)
 - 패스(표) 없음: `src/lib/booth/pass-policy.ts` 의 `PASS_FREE_BY_DEFAULT` 에서 빼면 유료
 
@@ -79,7 +79,7 @@ CARTE POSTALE(행운 · 덕담 · 「재미로 보는 새해 운세예요」) | 
 - 사진 그대로: 앞사람 머리 · 어깨 타원만 또렷, 바깥은 흐리고 옅게, 뒷사람 얼굴은 한 번 더 흐림.
 
 ## 관리자 설정(이 프로그램 설정)
-`src/app/booth/admin/LotteCineControls.tsx` — 카드 얼굴(AI 사주 초상 / 찍은 사진 그대로) · 인화지 QR(켬/끔). 기기 localStorage `acscent-booth-lotte-cine-v1`.
+`src/app/booth/admin/LotteCineControls.tsx` — 인화지 QR(켬/끔). 「카드 얼굴」은 2026-12-29 없앰(늘 찍은 사진). 기기 localStorage `acscent-booth-lotte-cine-v1`.
 
 ## PSD 가 오면
 `src/lib/booth/lotte-cine/brand.ts` 한 파일.
@@ -270,3 +270,14 @@ CARTE POSTALE(행운 · 덕담 · 「재미로 보는 새해 운세예요」) | 
   - 고르는 수 = 손 측정값 × 사주 글(키워드 · 제목 · 첫 줄) — 같은 손 · 같은 글이면 화면 · 인화가 같다.
   - 미리 쓴 문장 둘째 줄 — 십성마다 두 가지 더.
 - nh-palm(PALM!) · nh-saju · 로봇판 문장은 그대로. 가상 손 측정값은 기준값(PALM_NORMS) 둘레 무작위라 실제 손 분포와 다를 수 있다 — 행사 뒤 실제 인화 문장으로 다시 볼 것.
+
+## 얼굴 네 컷 · 손금은 운세 줄로 · AI 초상 없앰 · 목소리 크기 맞춤(2026-12-29 저녁)
+
+사용자 「4컷을 쭉 이어지게 해서 얼굴 사진, 손금은 가로로 된 결과물에 · 사진도 4장 · 옷 합성은 필요 없어 · 목소리 일관성 — 앞부분 음량이 작고 서로 들쑥날쑥」.
+- **인화물**(`saju-palm-print.ts`): ① 사진 줄 = 얼굴 네 컷만(칸 크기 · 자리 그대로) ② 운세 줄 첫 칸(360×436) = 손바닥(오린 손 + 금빛 손금 + 주인공 손금 크림 점선 동그라미 — 예전 사진 줄 넷째 칸 그림을 `palmCell` 로 옮김, 손을 못 오렸으면 손바닥 사진) · 운세 칸 · QR 칸은 그대로. 렌더 `design-review/lotte-cine-review/four-1229/`.
+- **네 컷 촬영**(`SajuPalmFlow` faceBurst `more: 3`): 「네 컷을 이어서 찍어요」 → 두 번째 · 세 번째 · 마지막. `PhotoFlow` burst `say(cue, no)` 에 컷 번호를 같이 넘겨(롯데만 쓰는 칸) 세 번째는 `burst-third.mp3`. 확인 카드 「이 네 컷으로 할까요?」 · 작은 그림 넷 · 촬영 카드 컷 칸 넷 한 줄(4:5). 거울 도착 → 네 컷 확인 약 16초.
+- **AI 초상 없앰**: 얼굴 찍을 때 `/api/photobooth/portrait` 를 부르지 않는다(비용 0 · 기다림은 손금 그림 16.5초가 결정). 인화 · 휴대폰 사주 카드(s1)는 찍은 첫 컷(뒷사람 흐림). 설정 `face` · 관리자 「카드 얼굴」 · `&face=` 없앰. portrait 라우트의 롯데 지시문은 남겨 둠(부르지 않음).
+- **목소리 크기**: 대사 영상 6개(talk-*.mp4, 영상은 그대로 복사 · 소리만 다시) · 촬영 안내 4개(burst-*.mp3)를 모두 -16 LUFS · 첨두 -1.5 dBTP 로 맞춤(전에는 -14 ~ -20). 촬영 안내는 앞 무음 0.05초로 다듬음. 원본 `design-review/lotte-cine-art/talk/before-norm-1229`, 새 녹음 `talk/burst4`(Gemini Aoede · 같은 말투 지시, 받아쓰기 확인).
+- **앞부분 작게 들림**: 영상판 재생기가 대사 앞 0.7초 동안 소리를 올려(`VOICE_IN_S`) 0.2초에 시작하는 첫 음절이 작았다 → `VideoPlan.voiceIn`(롯데 0.12초)을 새로 두고 다른 프로그램은 0.7 그대로. 대사 · 촬영 안내 모두 0.45 로 튼다.
+- 시작 카드 견본 두 줄 새 배치로(`?v=1229d`).
+
