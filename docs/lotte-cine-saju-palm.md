@@ -241,3 +241,11 @@ CARTE POSTALE(행운 · 덕담 · 「재미로 보는 새해 운세예요」) | 
   - 필름 몸은 자르는 쪽 끝까지 칠한다 — 칼이 밀리면 옆 줄의 검은 틈이 가는 띠로 묻어 나왔다.
 - 확인: `round-3/applied/align-sim-590.jpg` · `align-sim-600.jpg`(30px 잘라 내고 590 · 600 에서 자른 모습) — 네 변 구멍이 모두 온전하고 양옆 여백이 비슷하다. 실제 프린터 재확인 필요.
 - 시작 카드 견본(`sample-strip-*.jpg`)도 새 배치로 다시 만들었다(날짜 2027. 01. 01 · QR 은 아무 무늬, `?v=1229c`).
+
+## 사무실 상황판(2026-12-29 사용자 「롯데도 현장 기기 상황판에서 확인」)
+
+- 상황판 기기 `lotte-cine`(type booth, 묶음 「롯데시네마 cine SALON」) — `src/lib/ops-monitor/shared.ts` `MONITOR_TARGETS` · `BOOTH_TARGET_OF_MODE['lotte-cine-saju-palm']`.
+- 부스 화면(ProgramApp, 운영 모드 · 데모 아님)이 1분마다 `/api/ops-monitor/booth-beat` 로 지금 화면(시작 화면 · 체험 중 · 관리자 창) · 캐논 카메라 · 프린터 · 오늘 손님 · 인화 · 앱 버전 · 기기가 한 일(시작 · 처음으로 · 서버 요청 · 인화)을 보낸다. 재능대 고르기 부스(PickApp)와 같은 신호, 고르기 부스 안에서는 PickApp 이 켜므로 ProgramApp 은 켜지 않는다.
+- 알림: 응답 없음 10분 · 카메라 · 프린터 3분 · 인화 실패 15분 2번 · AI(reading · portrait) · 저장 실패 15분 3번. 노션 알림 시간은 상황판 설정에서 행사 시간에 맞춘다.
+- AI 비용 칸은 없다 — 롯데는 전용 키를 코드에 잇지 않고 reading(OPENROUTER_API_KEY) · portrait(NH 키 → 포토부스 키)를 같이 쓴다.
+- 행사가 끝나면 상황판 묶음 제목 옆 「끄기」.

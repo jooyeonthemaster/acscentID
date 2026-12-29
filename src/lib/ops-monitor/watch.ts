@@ -24,7 +24,7 @@ import {
   type InboxItem, type TargetMemory,
 } from './store'
 import {
-  actLine, boothBeatPath, hoursLabel, mediaThumbFile, MONITOR_TARGETS, PHASE_LABEL, problemAckKey, screenThumbFile, THUMB_DIR, TOUCH_VIEW,
+  actLine, boothBeatPath, COST_SOURCES, hoursLabel, mediaThumbFile, MONITOR_TARGETS, PHASE_LABEL, problemAckKey, screenThumbFile, THUMB_DIR, TOUCH_VIEW,
   type BoothBeatFile, type MonitorDismissal, type DeviceAct, type ThumbRef, type Health, type MonitorConfig, type MonitorDetail, type MonitorKind, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type TargetDef, type TargetView,
 } from './shared'
 
@@ -473,13 +473,17 @@ async function judgeFunground(t: Tracker, monitorOn: boolean): Promise<Pick<Targ
 
 // ───────────── 일반 포토부스(재능대 고르기 부스 등, 2026-12-25) — 부스 화면이 1분마다 보낸 상태(lib/ops-monitor/booth-beat.ts)
 
-const BOOTH_PROGRAM: Record<string, string> = { tone: 'TONE!', skin: 'SKIN!', 'idol-makeup': 'IDOL!' }
+const BOOTH_PROGRAM: Record<string, string> = { tone: 'TONE!', skin: 'SKIN!', 'idol-makeup': 'IDOL!', 'lotte-cine-saju-palm': '사주+손금' }
 const boothProgram = (id: string) => BOOTH_PROGRAM[id] ?? id.toUpperCase()
+/** AI 가 몰려 실패할 때 볼 키 — 행사 전용 키가 있으면 그 이름(롯데시네마는 부스 공용 키를 같이 쓴다) */
+const boothKeyLine = (id: string) => { const k = COST_SOURCES.find((c) => c.targets.includes(id))?.keyName; return k ? `행사 키(${k})` : '부스 AI 키(공용)' }
+/** 고르기 부스는 「고르는 화면」, 프로그램 하나짜리 부스는 「시작 화면」 */
+const boothIdle = (id: string) => (id === 'jeiu-pick' ? '고르는 화면' : '시작 화면')
 /** 신호가 이보다 오래되면 카메라 · 프린터는 이번에 판단하지 않는다(지난 값으로 장애를 세지 않게) */
 const BOOTH_FRESH_MS = 150_000
 const BOOTH_BURST_MS = 15 * 60_000
 /** AI · 저장 요청(실패가 몰리면 알릴 것) */
-const BOOTH_AI_API = /\/api\/photobooth\/(skin|tone|idol|program|result)|\/api\/kiosk\/share/
+const BOOTH_AI_API = /\/api\/photobooth\/(skin|tone|idol|program|result|reading|portrait)|\/api\/kiosk\/share/
 
 /** 부스 기기 일 — 지난번 읽은 뒤 것(기록에 옮길 것)과 최근 15분 것(실패가 몰렸나) */
 async function readBoothActs(device: string, mem: TargetMemory, now: number): Promise<{ fresh: DeviceAct[]; recent: DeviceAct[] }> {
@@ -531,13 +535,13 @@ export function judgeBooth(t: Tracker, cfg: AlertSettings, file: BoothBeatFile |
   if (printFails.length >= 2) t.burst('print-fail', 'print-fail', `인화 실패 ${printFails.length}번`, `최근 15분 동안 인화가 ${printFails.length}번 실패했어요(마지막: ${printFails[printFails.length - 1].detail.slice(0, 120)}). 프린터 용지 · 리본 · 전원을 확인해 주세요.`, COOLDOWN_MS)
   else t.expire('print-fail', COOLDOWN_MS)
   const apiFails = acts.recent.filter((a) => a.kind === 'api' && !a.ok && BOOTH_AI_API.test(a.detail))
-  if (apiFails.length >= 3) t.burst('api-fail', 'api-fail', `AI · 저장 실패 ${apiFails.length}번`, `최근 15분 동안 AI · 결과 저장 요청이 ${apiFails.length}번 실패했어요(마지막: ${apiFails[apiFails.length - 1].detail.slice(0, 120)}). 행사 키(B2B_JEIU_PROD_DONGJU) 한도와 현장 인터넷을 확인해 주세요.`, COOLDOWN_MS)
+  if (apiFails.length >= 3) t.burst('api-fail', 'api-fail', `AI · 저장 실패 ${apiFails.length}번`, `최근 15분 동안 AI · 결과 저장 요청이 ${apiFails.length}번 실패했어요(마지막: ${apiFails[apiFails.length - 1].detail.slice(0, 120)}). ${boothKeyLine(t.def.id)} 한도와 현장 인터넷을 확인해 주세요.`, COOLDOWN_MS)
   else t.expire('api-fail', COOLDOWN_MS)
 
   const today = st.today.day === KST_DAY(now) ? st.today : { starts: {} as Record<string, number>, prints: 0, printFails: 0 }
   const guests = Object.values(today.starts).reduce((a, b) => a + b, 0)
   const per = Object.entries(today.starts).filter(([, n]) => n > 0).map(([id, n]) => `${boothProgram(id)} ${n}`).join(' · ')
-  const nowLabel = closed ? '화면 닫힘' : st.screen === 'pick' ? '대기 중(고르는 화면)' : st.screen === 'admin' ? '관리자 창' : `${boothProgram(st.screen)} 체험 중`
+  const nowLabel = closed ? '화면 닫힘' : st.screen === 'pick' ? `대기 중(${boothIdle(t.def.id)})` : st.screen === 'admin' ? '관리자 창' : `${boothProgram(st.screen)} 체험 중`
   t.detail('지금', nowLabel, closed ? 'warn' : st.screen === 'admin' ? 'warn' : undefined)
   t.detail('오늘', `손님 ${guests}명${per ? `(${per})` : ''} · 인화 ${today.prints}장${today.printFails ? ` · 인화 실패 ${today.printFails}번` : ''}`, today.printFails ? 'warn' : undefined)
   t.detail('마지막 손님', lastGuestLine(st.lastGuestAt && KST_DAY(st.lastGuestAt) === KST_DAY(now) ? st.lastGuestAt : null, now))

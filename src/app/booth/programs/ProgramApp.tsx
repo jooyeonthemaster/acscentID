@@ -16,6 +16,9 @@ import { requestDemoTicket } from '@/lib/booth/demo'
 import { useScreenBackgrounds } from '@/lib/screen-backgrounds/use-screen-backgrounds'
 import { BoothAdminDialog } from '../BoothAdminDialog'
 import { useBoothAdminRequest } from '@/lib/booth/admin-bus'
+import { noteAct } from '@/lib/ops-monitor/acts-client'
+import { startBoothBeat } from '@/lib/ops-monitor/booth-beat'
+import { BOOTH_TARGET_OF_MODE, BOOTH_TEST_TARGET } from '@/lib/ops-monitor/shared'
 import { BoothWatermark } from '@/components/photobooth/BoothWatermark'
 import { FONT_VARS } from './fonts'
 import { logProgramShot, markProgramShot } from './save'
@@ -209,18 +212,34 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
     document.title = `${program.wordmark} ${program.name}`
   }, [program])
 
+  // 사무실 상황판(/ops-monitor) 신호 — 프로그램 하나로 도는 운영 부스(롯데시네마 사주+손금 등, 2026-12-29 사용자 「롯데도 현장 기기 상황판에서」).
+  //   상황판에 실린 모드(BOOTH_TARGET_OF_MODE)만, 데모 화면은 빼고. 고르기 부스(leave)는 PickApp 이 켠다
+  const beatScreen = useRef<string>('pick')
+  const beatSince = useRef(0)
+  useEffect(() => {
+    beatScreen.current = screen === 'start' ? 'pick' : id
+    if (screen !== 'start') beatSince.current = Date.now()
+  }, [screen, id])
+  const beatMode = modeId ?? (robot ? `${id}-robot` : id)
+  useEffect(() => {
+    if (demo || picked || !BOOTH_TARGET_OF_MODE[beatMode]) return
+    const target = process.env.NODE_ENV === 'production' ? BOOTH_TARGET_OF_MODE[beatMode] : BOOTH_TEST_TARGET
+    return startBoothBeat({ target, screen: () => beatScreen.current })
+  }, [demo, picked, beatMode])
+
   /** 다음 손님 — 흐름을 새로 싣고 표·기록을 버린다 */
   const leaveRef = useRef(leave)
   useEffect(() => { leaveRef.current = leave })
   const home = useCallback(() => {
     if (leaveRef.current) { leaveRef.current(); return }
+    if (beatScreen.current !== 'pick') noteAct('end', true, `처음으로 돌아옴 · ${Math.max(1, Math.round((Date.now() - beatSince.current) / 1000))}초 머묾`, { program: id })
     setScreen('start'); setSession((n) => n + 1); setStep(1); setFlowView({ step: '', overlay: null })
     setBusy(false); setDirty(false); setConfirmExit(false); setIdlePrompt(false); setHelp(false)
     ticketRef.current = null; shotRef.current = null
     if (touchStart) setStandby(true)
     // 펀그라운드 시작 화면(주소 from=start, iframe)에서 연 DREAM! · CHEESE! — 처음으로 · 무입력이면 시작 화면으로(2026-12-07)
     if (fgSite) fgReturnToStart()
-  }, [fgSite, touchStart])
+  }, [fgSite, touchStart, id])
   const requestHome = useCallback(() => {
     // 펀그라운드는 6종 공통 — 첫 화면이 아니면 늘 확인 창(2026-12-07)
     if (dirty || busy || (fgSite && screen !== 'start')) setConfirmExit(true)
@@ -336,6 +355,7 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
 
   const start = () => {
     if (!demo) countBoothStat('start')
+    if (!picked) noteAct('start', true, '시작 화면에서 시작', { program: id })
     if (passRequired) setScreen('pass')
     else setScreen('flow')
   }

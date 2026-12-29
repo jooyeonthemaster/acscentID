@@ -34,11 +34,12 @@ export const MONITOR_TARGETS: TargetDef[] = [
   { id: 'jimff-desk', type: 'jimff', role: 'desk', group: 'JIMFFLEX 포토부스', label: '안내데스크 · 인화', place: '제천 JIMFFLEX 홍보부스', link: 'https://jimfflex.vercel.app/admin', linkLabel: 'JIMFFLEX 통합 관리자' },
   { id: 'jimff-signage', type: 'signage', group: 'JIMFFLEX 사이니지', label: '사이니지 PC · 화면 2대', place: '제천 JIMFFLEX 홍보부스', link: 'https://jimfflex.vercel.app/signage/', linkLabel: '사이니지 원격' },
   { id: 'jeiu-pick', type: 'booth', group: '재능대 상상플랫폼 팝업', label: '뷰티 포토부스', place: '인천 재능대 · TONE! SKIN! IDOL! 고르기 · 12/25~27', link: 'https://www.acscent.co.kr/booth?mode=pick-beauty&demo=1', linkLabel: '고르기 화면 데모' },
+  { id: 'lotte-cine', type: 'booth', group: '롯데시네마 cine SALON', label: '사주+손금 포토부스', place: '롯데월드몰 롯데시네마 월드타워 · 살롱 데스티니 · 12/31~1/10', link: 'https://www.acscent.co.kr/booth?mode=lotte-cine-saju-palm&demo=1&lab=video', linkLabel: '부스 화면 데모' },
 ]
 export const targetDef = (id: string) => MONITOR_TARGETS.find((t) => t.id === id) ?? null
 
 /** 일반 포토부스 — 운영 모드 → 상황판 기기(이 모드로 도는 부스 화면만 신호를 보낸다). 행사가 끝나면 상황판에서 그 현장을 「끄기」(설정 · 묶음 제목 옆) */
-export const BOOTH_TARGET_OF_MODE: Record<string, string> = { 'pick-beauty': 'jeiu-pick' }
+export const BOOTH_TARGET_OF_MODE: Record<string, string> = { 'pick-beauty': 'jeiu-pick', 'lotte-cine-saju-palm': 'lotte-cine' }
 /** 개발 서버의 시험 부스 — 운영 기기 기록과 섞이지 않게 로컬 화면은 이 이름으로 보낸다 */
 export const BOOTH_TEST_TARGET = 'zz-booth-test'
 export const isBoothTarget = (id: string) => MONITOR_TARGETS.some((t) => t.id === id && t.type === 'booth') || (process.env.NODE_ENV !== 'production' && id === BOOTH_TEST_TARGET)
