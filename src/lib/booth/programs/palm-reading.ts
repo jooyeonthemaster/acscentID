@@ -84,6 +84,25 @@ export const PALM_NORMS: Partial<Record<keyof PalmValues, [number, number, numbe
   heartCurve: [0.05, 0.075, 0.1],
   lifeArc: [0.38, 0.48, 0.56],
 }
+/** 손 읽기 엔진을 못 띄울 때(인터넷이 끊긴 채 켜서 엔진 파일이 없음 등) — 사람 손에서 흔한 폭 안에서 섞어 고른 값.
+ *  부스는 손금 풀이를 「못 읽었어요」로 두지 않고 이 값으로 풀이를 고른다(2026-12-30 사용자 「인터넷이 끊겨도 AI 없이 결과가 랜덤으로」). 실제로 잰 손에는 쓰지 않는다 */
+export function randomPalmValues(rand: () => number = Math.random): PalmValues {
+  const v: PalmValues = {}
+  const between = (a: number, b: number) => a + rand() * (b - a)
+  for (const [k, n] of Object.entries(PALM_NORMS) as [keyof PalmValues, [number, number, number]][]) {
+    const w = n[2] - n[0]
+    v[k] = between(n[0] - w * 0.5, n[2] + w * 0.5)
+  }
+  v.heartEnd = between(-1, 1)
+  v.heartLen = between(0.7, 1.1)
+  v.headCurve = between(0, 0.12)
+  v.lifeReach = between(0.5, 1)
+  v.indexMiddle = between(0.86, 0.96)
+  v.thumbLen = between(0.6, 0.85)
+  v.joined = rand() < 0.5 ? 0 : between(0.03, 0.12)
+  for (const k of ['lifeClear', 'headClear', 'heartClear', 'fateClear'] as const) v[k] = between(0.15, 0.9)
+  return v
+}
 type Bin = 'L' | 'M' | 'H'
 export function binOf(id: keyof PalmValues, value: number | undefined): { bin: Bin; extreme: number } | null {
   const n = PALM_NORMS[id]

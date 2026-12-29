@@ -28,7 +28,7 @@ import type { FlowCtx } from './flow'
 import { CaptureStep } from './PhotoFlow'
 import { BirthStep } from './ReadingFlow'
 import { cutHand, type HandCutout } from './palm-cutout'
-import { scanPalm, type PalmScan } from './palm-scan'
+import { randomScan, scanPalm, type PalmScan } from './palm-scan'
 import { PALM_ANALYSIS_MS, PalmChart } from './PalmChart'
 import { loadReadingPrintAssets } from './reading-print'
 import { loadSajuPalmPrintAssets, renderSajuPalmPrint, renderSajuPalmStrip } from './saju-palm-print'
@@ -57,9 +57,23 @@ const NEXT_LABEL: Record<Step, string> = { birth: '생년월일', palm: '손바�
 interface SajuText { story: ReadingStory; saju: SajuView; engine: 'ai' | 'local'; /** 미리 쓴 글로 대신한 까닭(상황판 기록) */ why?: string }
 interface PalmDone { scan: PalmScan; report: PalmReport }
 
+/** 사주 글을 기다리는 가장 긴 시간(표 받기 + AI 글 모두) — 공유기는 되고 바깥 인터넷만 끊기면 기기는 연결된 줄 안다(2026-12-30) */
+const SAJU_WAIT_MS = 15_000
+
 /** 사주 글 — 실패해도 미리 쓴 문장(무인 운영: 손님을 막지 않는다) */
-async function requestSaju(ctx: FlowCtx, birth: FgBirth): Promise<SajuText> {
-  const local = (why: string): SajuText => { const saju = sajuViewOf(birth); return { story: localComboStory(saju, birth), saju, engine: 'local', why } }
+function requestSaju(ctx: FlowCtx, birth: FgBirth): Promise<SajuText> {
+  let timer = 0
+  const late = new Promise<SajuText>((resolve) => {
+    timer = window.setTimeout(() => { const saju = sajuViewOf(birth); resolve({ story: localComboStory(saju, birth, 1 + Math.floor(Math.random() * 1_000_000)), saju, engine: 'local', why: '15초 안에 응답 없음' }) }, SAJU_WAIT_MS)
+  })
+  return Promise.race([fetchSaju(ctx, birth), late]).finally(() => window.clearTimeout(timer))
+}
+
+async function fetchSaju(ctx: FlowCtx, birth: FgBirth): Promise<SajuText> {
+  // 미리 쓴 글은 손님마다 섞는다(같은 생일이어도 다른 조합 — 일간 · 십성마다 세 벌씩, 81가지). 사주 네 기둥 · 띠는 그대로 생일로 계산
+  const local = (why: string): SajuText => { const saju = sajuViewOf(birth); return { story: localComboStory(saju, birth, 1 + Math.floor(Math.random() * 1_000_000)), saju, engine: 'local', why } }
+  // 기기가 인터넷이 없다고 알면 기다리지 않는다
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return local('인터넷 끊김')
   try {
     const ticket = await ctx.getTicket()
     const res = await fetch('/api/photobooth/reading', {
@@ -160,7 +174,8 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
   const setPalm = (_: number, shot: Shot | null) => {
     setPalmShot({ shot, url: shot ? shotUrl(shot) : null })
     const turn = ++palmTurn.current
-    const scan = shot ? scanPalm(shot).catch((e) => { console.warn('[lotte-cine] 손 재기', e instanceof Error ? e.message : e); return null }) : null
+    // 엔진을 못 띄우면(인터넷이 끊긴 채 켜서 파일이 없음 등) 손님을 세우지 않고 섞은 손금 풀이로 — 손을 못 찾은 것(null)과 다르다(2026-12-30)
+    const scan = shot ? scanPalm(shot).catch((e) => { console.warn('[lotte-cine] 손 재기 — 섞은 풀이로', e instanceof Error ? e.message : e); return randomScan() }) : null
     setPalmScan(scan)
     setPalmFound(null)
     void scan?.then((r) => { if (palmTurn.current === turn) setPalmFound(Boolean(r)) })
@@ -317,14 +332,14 @@ function Generate({ ctx, faceUrl, palmShot, palmUrl, saju, palmScan, front, onDo
         // 손금은 대개 이미 끝나 있다(손 사진을 찍자마자 시작) — 바로 정밀 분석 그림을 그린다
         const ps = await (palmScan ?? Promise.resolve(null))
         const palmDone: PalmDone | null = ps ? { scan: ps, report: palmReportOf(ps.measure, Boolean(ps.lines.find((l) => l.id === 'fate')?.present)) } : null
-        if (palmDone && !stop) setPalm(palmDone)
+        if (palmDone && !ps?.random && !stop) setPalm(palmDone)
         const [text, fr] = await Promise.all([saju, front ?? readFront(faceUrl)])
         if (stop) return
         setStage(1)
         // 글꼴 · 손 오리기를 함께
         const [, handCut, faceImage] = await Promise.all([
           Promise.all([loadReadingPrintAssets(program.id), loadSajuPalmPrintAssets()]),
-          palmDone && palmShot ? cutHand(palmShot, palmDone.scan).catch((e) => { console.warn('[lotte-cine] 손 오리기', e instanceof Error ? e.message : e); return null as HandCutout | null }) : Promise.resolve(null),
+          palmDone && palmShot && !palmDone.scan.random ? cutHand(palmShot, palmDone.scan).catch((e) => { console.warn('[lotte-cine] 손 오리기', e instanceof Error ? e.message : e); return null as HandCutout | null }) : Promise.resolve(null),
           loadImage(faceUrl),
         ])
         // 손금 줄 첫 칸 — 오린 손이 없을 때 손바닥 사진

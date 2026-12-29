@@ -392,8 +392,9 @@ export function parseComboStory(value: unknown): ReadingStory {
 }
 
 /** 미리 쓴 문장(롯데) — 2026-12-30 근거가 보이는 틀(lotte-saju-lines.ts): 성향(일간) · 올해(십성) · 조심, 생년월일 · 시로 세 갈래씩 고른다 */
-export function localComboStory(v: SajuView, birth: FgBirth): ReadingStory {
-  const seed = ((birth.year * 13 + birth.month) * 37 + birth.day) * 13 + (birth.hourIndex ?? 12)
+/** salt — 0 이면 생일로만 고른다(같은 생일 = 같은 글). 부스가 인터넷 없이 쓸 때는 아무 수를 넣어 손님마다 섞는다(2026-12-30) */
+export function localComboStory(v: SajuView, birth: FgBirth, salt = 0): ReadingStory {
+  const seed = ((birth.year * 13 + birth.month) * 37 + birth.day) * 13 + (birth.hourIndex ?? 12) + salt
   const year = LOTTE_YEAR[v.sipseong]
   const pick = <T,>(list: readonly T[], k: number) => list[Math.floor(seed / k) % list.length]
   return {

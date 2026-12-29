@@ -24,6 +24,11 @@ import { FONT_VARS } from './fonts'
 import { logProgramShot, markProgramShot } from './save'
 import type { FlowCtx } from './flow'
 import { keepFiles, keepFirst, openKept } from './kept-files'
+import { registerBoothOffline } from './booth-offline'
+import { preloadVision } from '@/app/kiosk/experience/kx-vision'
+import { loadReadingPrintAssets } from './reading-print'
+import { loadSajuPalmPrintAssets } from './saju-palm-print'
+import { lockedBoothMode } from '@/lib/booth/locked-app'
 import { PhotoFlow } from './PhotoFlow'
 import { FgVideo, useFgVideoOn } from '@/components/funground/FgVideo'
 import { FG_COMMON_SAY, fgSfx, preloadFgVoice, resetFgCustomer, setFgVoiceProgram, useFgActive, useFgBgmLevel, useFgTapSound } from '@/components/funground/fg-sound'
@@ -174,8 +179,13 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
     let stop = false, timer = 0
     const keep = async () => { if (!stop && !(await keepFiles(files)) && !stop) timer = window.setTimeout(() => void keep(), 60_000) }
     void openKept(files).then(keep)
-    return () => { stop = true; window.clearTimeout(timer) }
-  }, [keepLotte, plan])
+    // 전용 앱이면 화면 사본(서비스 워커)도 — 끊긴 채 PC 를 켜거나 화면을 다시 불러도 부스가 뜬다(2026-12-30)
+    if (lockedBoothMode() === id) registerBoothOffline()
+    // 손 · 얼굴 읽기 엔진 · 인화 글꼴 · 그림도 첫 손님 전에 기기에 받아 둔다 — 켜자마자 인터넷이 끊겨도 자동 촬영 · 손금 재기 · 인화가 된다
+    const stops = [preloadVision('faces'), preloadVision('hand')]
+    void loadReadingPrintAssets(id).catch(() => undefined); void loadSajuPalmPrintAssets().catch(() => undefined)
+    return () => { stop = true; window.clearTimeout(timer); stops.forEach((s) => s()) }
+  }, [keepLotte, plan, id])
   /** 영상이 도착한 장면 — 결과 패널은 족자를 다 걸어 펼친 뒤(결과 장면 도착)에 나타난다(video-stage.css data-arrived) */
   const [arrived, setArrived] = useState<string | null>(null)
   /** 사주 + 손금(롯데) — 장면에 도착한 뒤 HOLD_MS 동안은 자동 촬영을 세지 않는다(길잡이 대사를 끝까지 듣게, 2026-12-26 어사이드 2차 V2). .pg[data-hold] */

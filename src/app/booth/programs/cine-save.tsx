@@ -48,6 +48,8 @@ export function CineSave({ ctx, made, link, printQr }: { ctx: FlowCtx; made: Cin
     const t = window.setTimeout(() => setQrLate(true), QR_WAIT_MS)
     return () => window.clearTimeout(t)
   }, [printQr])
+  /** 올리기가 인터넷 문제로 안 됨 — 손님에게는 인화지로 받으라고만(2026-12-30 끊김 대비) */
+  const offline = Boolean(saved.error) && ((typeof navigator !== 'undefined' && navigator.onLine === false) || saved.error!.startsWith('인터넷'))
   const printImage = !printQr ? made.print : qrPrint && qrPrint.of === savedLink?.url ? qrPrint.image : saved.error || qrLate ? made.print : null
   // 2×6 필름 두 줄 — 프린터 2인치 자르기로 가운데를 자른다(ANSAN 과 같은 방식, 2026-12-26)
   const printer = usePrint(printImage, () => markShot({ printed: true }), { cut: '2inch' })
@@ -96,7 +98,7 @@ export function CineSave({ ctx, made, link, printQr }: { ctx: FlowCtx; made: Cin
         <div>
           <b>휴대폰에 두 장 저장</b>
           {saved.error ? <>
-            <p className="pg-error-text" role="alert">{saved.error}</p>
+            <p className="pg-error-text" role="alert">{offline ? '인터넷이 잠시 끊겨 휴대폰 저장은 쉬어요 · 인화지로 받아 가세요' : saved.error}</p>
             <button type="button" className="pg-btn pg-btn--line" onClick={() => void saved.retry()}><RotateCcw size={18} />다시 시도</button>
           </> : savedLink ? <>
             <p>휴대폰 카메라로 찍으세요</p>

@@ -7,6 +7,7 @@
 // 4. 길을 따라 진하기가 이어지는 곳까지를 선의 끝으로 보고, 둘레보다 얼마나 진한지를 뚜렷함으로 잰다. 운명선은 옅으면 「없음」.
 
 import { loadVision } from '@/app/kiosk/experience/kx-vision'
+import { randomPalmValues } from '@/lib/booth/programs/palm-reading'
 import { frameOf, measureHand, toImage, toPalm, type PalmFrame, type PalmMeasure, type PalmProblem, type PalmValues, type Pt } from '@/lib/booth/programs/palm-measure'
 
 export type LineId = 'life' | 'head' | 'heart' | 'fate'
@@ -29,6 +30,19 @@ export interface PalmScan {
   lines: PalmLine[]
   width: number
   height: number
+  /** 엔진을 못 띄워 섞어 고른 값(randomScan) — 선 그림 · 손 오리기는 하지 않는다 */
+  random?: true
+}
+
+/** 손 읽기 엔진을 못 띄움 — 손금 풀이는 섞은 값으로(사진은 그대로 손금 줄 첫 칸에), 2026-12-30 */
+export function randomScan(): PalmScan {
+  const o = { x: 0, y: 0 }
+  return {
+    measure: { values: randomPalmValues(), hand: null, problems: [], count: 0 },
+    marks: [], frame: { o, u: o, v: o, k: 1, length: 0, width: 0 },
+    lines: Math.random() < 0.55 ? [{ id: 'fate', pts: [], end: 0, clarity: 0.5, present: true }] : [],
+    width: 0, height: 0, random: true,
+  }
 }
 
 // ───────── 손바닥을 편 격자 ─────────
