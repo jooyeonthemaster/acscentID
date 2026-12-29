@@ -98,13 +98,15 @@ export async function POST(request: NextRequest) {
     const now = Date.now()
     if (now - minuteStart > 60_000) { minuteStart = now; minuteCount = 0 }
     if (now - dayStart > 86_400_000) { dayStart = now; dayCount = 0 }
-    if (!process.env.OPENROUTER_API_KEY || minuteCount >= PER_MINUTE || dayCount >= PER_DAY) return reply(local, 'local')
+    // 롯데시네마(combo)는 행사 전용 키 OPENROUTER_LOTTECINE_API_KEY(오픈라우터 B2B_LOTTECINE_PROD_DONGJU)만 — 없으면 다른 키를 빌리지 않고 미리 쓴 문장(2026-12-29 사용자 「롯데 전용키를 붙여」)
+    const textKey = combo ? process.env.OPENROUTER_LOTTECINE_API_KEY || '' : process.env.OPENROUTER_API_KEY || ''
+    if (!textKey || minuteCount >= PER_MINUTE || dayCount >= PER_DAY) return reply(local, 'local')
     minuteCount++
     dayCount++
 
     const started = Date.now()
     const ai = generateParsed<ReadingStory>({
-      requestId, prompt: combo ? buildComboReadingPrompt(input) : buildReadingPrompt(input), image: photo ?? undefined, temperature: 0.8, lang: 'ko', model: MODEL,
+      requestId, prompt: combo ? buildComboReadingPrompt(input) : buildReadingPrompt(input), image: photo ?? undefined, temperature: 0.8, lang: 'ko', model: MODEL, ...(combo ? { apiKey: textKey } : {}),
       parse: (text) => (combo ? parseComboStory(extractJsonObject(text)) : parseStory(extractJsonObject(text), input.program)),
     })
     const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), AI_WAIT_MS))

@@ -48,7 +48,10 @@ export async function POST(request: NextRequest) {
     if (used >= PORTRAIT_USES) throw new IdolError('이번 이용권으로 만들 수 있는 초상을 다 만들었어요.', 429)
     // SBS 로봇 쇼(robot-show, show: 'robot')는 이 쇼 키로 — 없으면 원래 초상 키
     // JIMFFLEX 는 그 행사 키만 — 다른 키로 대신하지 않는다
-    const key = program.startsWith('jimff-') ? process.env.OPENROUTER_JIMFF_API_KEY ?? '' : (body?.show === 'robot' && process.env.OPENROUTER_ROBOT_SHOW_API_KEY) || portraitKey()
+    // 롯데시네마도 그 행사 키(B2B_LOTTECINE_PROD_DONGJU)만(2026-12-29) — 없으면 503, 부스는 찍은 사진으로 인화한다
+    const key = program.startsWith('jimff-') ? process.env.OPENROUTER_JIMFF_API_KEY ?? ''
+      : program === 'lotte-cine-saju-palm' ? process.env.OPENROUTER_LOTTECINE_API_KEY ?? ''
+        : (body?.show === 'robot' && process.env.OPENROUTER_ROBOT_SHOW_API_KEY) || portraitKey()
     if (!key) throw new IdolError('AI 초상 키가 아직 설정되지 않았어요.', 503)
     if (pass === DEMO_TICKET_OWNER) await takeDemoGeneration()
     made.set(payload, used + 1)

@@ -25,7 +25,7 @@ export function cleanConfig(raw: unknown): MonitorConfig {
   const targets: MonitorConfig['targets'] = {}
   for (const t of MONITOR_TARGETS) {
     const c = v.targets?.[t.id]
-    targets[t.id] = c ? { enabled: c.enabled !== false, shown: c.shown !== false, alerts: cleanAlerts(c.alerts) } : { ...DEFAULT_TARGET_CONFIG, alerts: { ...DEFAULT_TARGET_CONFIG.alerts } }
+    targets[t.id] = c ? { enabled: c.enabled !== false, shown: c.shown !== false, alerts: cleanAlerts(c.alerts) } : { ...DEFAULT_TARGET_CONFIG, alerts: { ...DEFAULT_TARGET_CONFIG.alerts, ...t.hours } }
   }
   const signage: MonitorConfig['signage'] = {}
   for (const t of MONITOR_TARGETS.filter((x) => x.type === 'signage')) {

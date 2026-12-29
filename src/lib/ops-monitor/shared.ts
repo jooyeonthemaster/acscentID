@@ -24,6 +24,8 @@ export interface TargetDef {
   /** 손댈 곳(원격 관리 화면) */
   link: string
   linkLabel: string
+  /** 처음 알림 시간(한국 시간) — 상황판 설정에서 아직 안 바꾼 기기만. 없으면 10~19시 */
+  hours?: { open: string; close: string }
 }
 
 /** 상황판이 보는 기기 — 새 현장을 붙이면 여기에 */
@@ -34,7 +36,7 @@ export const MONITOR_TARGETS: TargetDef[] = [
   { id: 'jimff-desk', type: 'jimff', role: 'desk', group: 'JIMFFLEX 포토부스', label: '안내데스크 · 인화', place: '제천 JIMFFLEX 홍보부스', link: 'https://jimfflex.vercel.app/admin', linkLabel: 'JIMFFLEX 통합 관리자' },
   { id: 'jimff-signage', type: 'signage', group: 'JIMFFLEX 사이니지', label: '사이니지 PC · 화면 2대', place: '제천 JIMFFLEX 홍보부스', link: 'https://jimfflex.vercel.app/signage/', linkLabel: '사이니지 원격' },
   { id: 'jeiu-pick', type: 'booth', group: '재능대 상상플랫폼 팝업', label: '뷰티 포토부스', place: '인천 재능대 · TONE! SKIN! IDOL! 고르기 · 12/25~27', link: 'https://www.acscent.co.kr/booth?mode=pick-beauty&demo=1', linkLabel: '고르기 화면 데모' },
-  { id: 'lotte-cine', type: 'booth', group: '롯데시네마 cine SALON', label: '사주+손금 포토부스', place: '롯데월드몰 롯데시네마 월드타워 · 살롱 데스티니 · 12/31~1/10', link: 'https://www.acscent.co.kr/booth?mode=lotte-cine-saju-palm&demo=1&lab=video', linkLabel: '부스 화면 데모' },
+  { id: 'lotte-cine', type: 'booth', group: '롯데시네마 cine SALON', label: '사주+손금 포토부스', place: '롯데월드몰 롯데시네마 월드타워 · 살롱 데스티니 · 12/31~1/10', link: 'https://www.acscent.co.kr/booth?mode=lotte-cine-saju-palm&demo=1&lab=video', linkLabel: '부스 화면 데모', hours: { open: '09:00', close: '22:00' } },
 ]
 export const targetDef = (id: string) => MONITOR_TARGETS.find((t) => t.id === id) ?? null
 
@@ -291,6 +293,7 @@ export const COST_SOURCES: CostSource[] = [
   { id: 'funground', label: '펀그라운드 별내', keyEnv: 'OPENROUTER_FUNGROUND_API_KEY', keyName: 'STUDIO_FUNGROUND_DONGJU', targets: ['funground-byeollae'] },
   { id: 'jimff', label: 'JIMFFLEX 포토부스', keyEnv: 'OPENROUTER_JIMFF_API_KEY', keyName: 'B2B_JIMFF_PROD_DONGJU', targets: ['jimff-stage', 'jimff-touch', 'jimff-desk'] },
   { id: 'jeiu', label: '재능대 뷰티 포토부스', keyEnv: 'OPENROUTER_JEIU_API_KEY', keyName: 'B2B_JEIU_PROD_DONGJU', targets: ['jeiu-pick'] },
+  { id: 'lottecine', label: '롯데시네마 사주+손금', keyEnv: 'OPENROUTER_LOTTECINE_API_KEY', keyName: 'B2B_LOTTECINE_PROD_DONGJU', targets: ['lotte-cine'] },
 ]
 /** 크레딧 1달러 — ERP 「API 비용」 기본값(DEFAULT_KRW_PER_USD)과 같게 */
 export const KRW_PER_USD = 1430

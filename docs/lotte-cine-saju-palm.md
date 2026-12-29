@@ -247,5 +247,6 @@ CARTE POSTALE(행운 · 덕담 · 「재미로 보는 새해 운세예요」) | 
 - 상황판 기기 `lotte-cine`(type booth, 묶음 「롯데시네마 cine SALON」) — `src/lib/ops-monitor/shared.ts` `MONITOR_TARGETS` · `BOOTH_TARGET_OF_MODE['lotte-cine-saju-palm']`.
 - 부스 화면(ProgramApp, 운영 모드 · 데모 아님)이 1분마다 `/api/ops-monitor/booth-beat` 로 지금 화면(시작 화면 · 체험 중 · 관리자 창) · 캐논 카메라 · 프린터 · 오늘 손님 · 인화 · 앱 버전 · 기기가 한 일(시작 · 처음으로 · 서버 요청 · 인화)을 보낸다. 재능대 고르기 부스(PickApp)와 같은 신호, 고르기 부스 안에서는 PickApp 이 켜므로 ProgramApp 은 켜지 않는다.
 - 알림: 응답 없음 10분 · 카메라 · 프린터 3분 · 인화 실패 15분 2번 · AI(reading · portrait) · 저장 실패 15분 3번. 노션 알림 시간은 상황판 설정에서 행사 시간에 맞춘다.
-- AI 비용 칸은 없다 — 롯데는 전용 키를 코드에 잇지 않고 reading(OPENROUTER_API_KEY) · portrait(NH 키 → 포토부스 키)를 같이 쓴다.
+- 노션 알림 시간 9~22시(`MONITOR_TARGETS` hours — 상황판 설정에서 바꾸면 그쪽이 이긴다).
+- AI 키(2026-12-29 사용자 「롯데 전용키를 붙여」): 운세 글(reading, combo) · AI 초상(portrait) 모두 `OPENROUTER_LOTTECINE_API_KEY`(오픈라우터 B2B_LOTTECINE_PROD_DONGJU, 한도 $250)만 — 없으면 다른 키를 빌리지 않는다(글은 미리 쓴 문장, 초상은 찍은 사진). Vercel 운영 env 에 넣음. 상황판 AI 비용 칸 「롯데시네마 사주+손금」.
 - 행사가 끝나면 상황판 묶음 제목 옆 「끄기」.
