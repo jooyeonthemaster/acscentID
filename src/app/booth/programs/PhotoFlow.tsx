@@ -312,6 +312,9 @@ export interface CapturePanel {
     say?: (k: BurstCue) => void
     /** 안내를 띄워 두는 시간(ms) — 그 뒤에 3 · 2 · 1 */
     waits?: Partial<Record<BurstCue, number>>
+    /** 둘째 컷부터 세는 수(기본 3) · 한 칸 길이(ms, 기본 1000) — 롯데는 2 · 0.8초(2026-12-29 「세 컷이 너무 느려 답답하다」) */
+    count?: number
+    step?: number
   }
 }
 
@@ -405,7 +408,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
             setBurstNo(k + 2); setBurstMsg(cue); burst.say?.(cue)
             await wait(burst.waits?.[cue] ?? 1500)
             setBurstMsg(null)
-            for (let c = 3; c >= 1; c--) { setCount(c); await wait(1000) }
+            for (let c = burst.count ?? 3; c >= 1; c--) { setCount(c); await wait(burst.step ?? 1000) }
             setCount(0); setFlash(true); window.setTimeout(() => setFlash(false), 260)
             all.push(await camera.still())
           }

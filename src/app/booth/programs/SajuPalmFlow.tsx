@@ -154,8 +154,12 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
   const faceBurst = useMemo(() => ({
     more: 2,
     onShots: (all: Shot[]) => setFaces(all.map(shotUrl)),
-    // 말 길이: 들어가기 4.9초(앞 문장이 끝나면 세기 시작) · 두 번째 2.0초 · 마지막 1.4초
-    waits: { intro: 4000, next: 2200, last: 1800 },
+    // 2026-12-29 사용자 「세 컷 찍을 때 너무 느려 답답하다」 — 약 17초 → 약 10초.
+    //   들어가기 말은 앞 문장 「세 컷을 이어서 찍어요」만(2.5초, 뒤 문장은 화면 글로) · 컷 사이는 안내 1초 남짓 뒤 2 · 1(0.8초씩) — 말 끝이 세기와 살짝 겹친다.
+    //   말 길이: 들어가기 2.5초 · 두 번째 2.0초 · 마지막 1.4초
+    waits: { intro: 2300, next: 1100, last: 900 },
+    count: 2,
+    step: 800,
     say: (k: BurstCue) => {
       if (typeof Audio === 'undefined') return
       const a = (sayer.current ??= new Audio())

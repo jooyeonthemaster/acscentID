@@ -6,7 +6,7 @@
 //   2026-12-29 실제 인화를 보고 사용자: 「테두리 여백이 안 맞는다 · 테두리를 없애자」 → 「검은 바탕에 35mm 필름 스트립 두 장, 그 위에 결과물이 나오는 것처럼」
 //     (12/28 크림 상영권 · 아치 창 판은 git 기록에). 바탕이 끝까지 검정이라 자르는 자리가 밀려도 여백 차이가 보이지 않는다. 테두리 선은 넣지 않는다.
 //   ① 왼쪽 줄(600×1800, 세로): 검은 바탕 · 필름 · 양옆 구멍 · 가장자리 글씨 / cine SALON / 얼굴 세 컷 · 손바닥(오린 손 + 주인공 손금 빨간 동그라미) / 찍은 날 · LOTTE CINEMA
-//   ② 오른쪽 줄(600×1800 을 눕혀 1800×600 으로 그린다): 구멍은 위아래 / 초상 한 칸 · 운세 한 칸(키워드 · 3~4문장) · 입장권 반쪽(QR · 찍은 시각 · 로고)
+//   ② 오른쪽 줄(600×1800 을 눕혀 1800×600 으로 그린다): 구멍은 위아래 / 초상 한 칸 · 운세 한 칸(키워드 · 3~4문장) · 어두운 QR 칸(QR 하나만)
 // 화면 미리보기 = 폰 저장 = 인쇄 원판(같은 JPEG). 인화지 QR 을 켜면 인쇄본만 반쪽표에 QR 이 들어간다(QR 은 폰 저장 사진의 주소라 폰 사진에는 넣을 수 없다).
 
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
@@ -31,10 +31,6 @@ const FILM = '#1b1512'
 const HOLE = '#ece2d2'
 const EDGE = '#d99a3e'
 const CREAM = '#f3e6cf'
-const PAPER = '#f6efe6'
-const INK = '#3b2622'
-const MUTE = '#8c7262'
-const RED = '#992b2f'
 
 /** 맨 아래 안내 한 줄 — 개인정보 · 동의 글은 넣지 않는다(2026-12-26 사용자 「넣지마」) */
 export const SAJU_PALM_NOTICE = '재미로 보는 새해 운세예요'
@@ -59,7 +55,7 @@ export interface SajuPalmPrintInput {
 }
 
 const ART = '/assets/booth-programs/lotte-cine'
-const art: Record<'logoCream' | 'seal' | 'lotte' | 'lotteDark', HTMLImageElement | null> = { logoCream: null, seal: null, lotte: null, lotteDark: null }
+const art: Record<'logoCream' | 'seal' | 'lotte', HTMLImageElement | null> = { logoCream: null, seal: null, lotte: null }
 let assets: Promise<void> | null = null
 /** 글꼴(카페24 클래식타입) · 행사 그림(로고 · 인장) — 처음 한 번 받아 둔다. 못 받으면 그림 없이 그린다 */
 export function loadSajuPalmPrintAssets(): Promise<void> {
@@ -70,8 +66,8 @@ export function loadSajuPalmPrintAssets(): Promise<void> {
   const font = (async () => {
     try { const f = new FontFace('csp-title', "url(/fonts/cafe24-classic/Cafe24ClassicType-Regular.woff2) format('woff2')"); await f.load(); document.fonts.add(f) } catch { /* 기본 글꼴 */ }
   })()
-  assets = Promise.all([font, img(`${ART}/logo-cream.png`), img(`${ART}/seal.png`), img(`${ART}/logo-lotte-cream.png`), img(`${ART}/logo-lotte-dark.png`)])
-    .then(([, logoCream, seal, lotte, lotteDark]) => { Object.assign(art, { logoCream, seal, lotte, lotteDark }) })
+  assets = Promise.all([font, img(`${ART}/logo-cream.png`), img(`${ART}/seal.png`), img(`${ART}/logo-lotte-cream.png`)])
+    .then(([, logoCream, seal, lotte]) => { Object.assign(art, { logoCream, seal, lotte }) })
   return assets
 }
 
@@ -293,33 +289,21 @@ function fortuneStrip(ctx: Ctx, input: SajuPalmPrintInput) {
   ctx.fillStyle = CREAM; ctx.font = `${fs}px ${MYEONGJO}`
   shown.forEach((l, i) => ctx.fillText(l, tx, ty + lh * (i + 0.78), tw))
 
-  // 입장권 반쪽 — 크림 종이 한 칸(QR 은 밝은 바탕이어야 읽힌다) · 테두리 선 없음
+  // QR 칸 — 운세 칸과 같은 어두운 칸에 QR 하나만(2026-12-29 사용자 「어두운 배경으로 단순하게 QR만」).
+  //   QR 은 흰 바탕이 있어야 휴대폰이 읽는다 — 흰 둥근 판(조용한 여백 포함) 하나만 얹는다. QR 이 없으면(인화지 QR 끔) 인장.
   const c = { x: b.x + b.w + 20, y: top, w: L - (b.x + b.w + 20) - 40, h }
   ctx.save()
-  roundRect(ctx, c.x, c.y, c.w, c.h, 10); ctx.fillStyle = PAPER; ctx.fill(); ctx.clip()
-  grain(ctx, c.x, c.y, c.w, c.h, 300, 0.05)
+  roundRect(ctx, c.x, c.y, c.w, c.h, 10); ctx.clip()
+  ctx.fillStyle = '#120c0a'; ctx.fillRect(c.x, c.y, c.w, c.h)
+  grain(ctx, c.x, c.y, c.w, c.h, 300, 0.07)
   ctx.restore()
-  const cx = c.x + c.w / 2
-  ctx.fillStyle = RED; ctx.font = `24px ${TITLE}`
-  spaced(ctx, 'ADMIT ONE', cx, c.y + 44, 4, 'center')
+  const cx = c.x + c.w / 2, cy = c.y + c.h / 2
   if (input.qr) {
-    const q = 176
-    ctx.drawImage(input.qr, cx - q / 2, c.y + 60, q, q)
-    ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.font = `600 19px ${SANS}`
-    ctx.fillText(input.more ? `풀이 ${input.more}장 더 보기` : '풀이 더 보기', cx, c.y + 60 + q + 28, c.w - 30)
+    const q = Math.min(c.w, c.h) - 64, pad = 12
+    roundRect(ctx, cx - q / 2 - pad, cy - q / 2 - pad, q + pad * 2, q + pad * 2, 10); ctx.fillStyle = '#ffffff'; ctx.fill()
+    ctx.drawImage(input.qr, cx - q / 2, cy - q / 2, q, q)
   } else if (art.seal) {
-    const s = 160; ctx.drawImage(art.seal, cx - s / 2, c.y + 70, s, s)
-  }
-  const { date, time } = stamp()
-  ctx.textAlign = 'center'; ctx.fillStyle = MUTE; ctx.font = `500 16px ${SANS}`
-  ctx.fillText(`${date}  ${time}`, cx, c.y + c.h - 82, c.w - 30)
-  ctx.fillText(SAJU_PALM_NOTICE, cx, c.y + c.h - 58, c.w - 30)
-  if (art.lotteDark) {
-    const ratio = art.lotteDark.naturalWidth / art.lotteDark.naturalHeight
-    const lw = Math.min(c.w - 56, 22 * ratio)
-    ctx.drawImage(art.lotteDark, cx - lw / 2, c.y + c.h - 40, lw, lw / ratio)
-  } else {
-    ctx.fillStyle = INK; ctx.font = `18px ${TITLE}`; spaced(ctx, 'LOTTE CINEMA', cx, c.y + c.h - 22, 3, 'center')
+    const s = 150; ctx.globalAlpha = 0.85; ctx.drawImage(art.seal, cx - s / 2, cy - s / 2, s, s); ctx.globalAlpha = 1
   }
 
   // 가장자리 글씨(바깥쪽 구멍과 칸 사이 · 자르는 쪽 구멍과 칸 사이)
