@@ -333,3 +333,19 @@ CARTE POSTALE(행운 · 덕담 · 「재미로 보는 새해 운세예요」) | 
   - 이 저장소 `next.config.ts` 가 /booth/photo · /booth/video 만 `frame-ancestors` 로 neander.co.kr(+ 미리보기 *.vercel.app · localhost)을 허락하고, 그 두 경로에는 X-Frame-Options 를 안 붙인다.
   - **배포 차례: neander 먼저 → acscent.** 반대면 QR 이 없는 페이지로 간다.
   - 확인 `design-review/lotte-cine-review/ne-1230/` (워크 `NEANDER=http://localhost:3160`).
+
+## 12-30 — 결과 글은 근거 있게 · 거울 앞 손 · 전구 열여섯 · neander 바닥글
+
+**결과 글(사용자 「무슨 말인지 모르겠다 · 근거가 있어?」)** — 실제 사주 · 손금 상담이 말하는 순서로 다시 씀. 감성 비유 없앰.
+- 사주 줄: 맨 위 작은 글씨 근거 「2027 丁未年 사주 · 庚金 일간 · 正官의 해」 → 큰 글씨(올해 흐름 4~9자) + 분야(「일 · 자리 · 평판」) → 머리말 붙은 네 줄 **성향**(일간 오행) · **올해**(2027 세운 십성의 뜻) · **조심** · **행운**(힘이 되는 오행 · 색 · 물건). 글 표 `src/lib/booth/programs/lotte-saju-lines.ts`(일간 10 × 3 · 십성 10 × 올해 3 · 조심 3 · 키워드 3).
+- AI 글(롯데 키 reading)도 같은 틀: `COMBO_RULES` — 줄마다 14~24자, 십성 이름 · 「일간」 같은 말은 줄에 쓰지 않음(근거 줄에만), 26자 넘거나 전문어면 버리고 미리 쓴 글로.
+- 손금 줄: 근거 「2027 丁未年 손금 · 바람형 손 · 감정선이 가장 뚜렷」 → 머리말 네 줄 **가장 뚜렷한 선** · **다른 선 하나** · **손 모양** · **새해**, 줄마다 「무엇을 봤는지 — 그래서 무슨 뜻인지」(「검지 밑까지 뻗어 — 정이 깊고 한결같아요.」). 표 `lotte-palm-lines.ts` `LOTTE_PALM_SEEN` · `LOTTE_PALM_MEANS` · `LOTTE_SHAPE_NAME`(땅형 · 바람형 · 불형 · 물형 · 고른 손). 긴 줄 29자 이하.
+- 인화지: 머리말(작은 금빛)을 왼쪽에 두고 글은 들여 씀(`saju-palm-print.ts` `Said` · `labelW`). 시작 카드 견본 두 장도 새 글로(`?v=1230a`, 날짜 2027. 01. 01 · QR 은 읽히지 않는 무늬).
+
+**거울(사용자 「손이 카메라 화면 뒤에 있어 · 초록 불이 일부 안 들어와」)**
+- 거울 조각 넷을 유리 · 전구 자리만 뚫린 알파 webm 으로(서아는 MODNet 매트로 남김). 영상 무대(`VideoStage`)가 영상 **밑에** 서아 없는 그림 · 카메라(찍은 뒤엔 사진) · 전구 빛 열여섯을 깐다(`MirrorUnderLayer`, 계획 `LOTTE_MIRROR`). 촬영 칸은 `panel.under` 로 카메라 흐름 · 사진 · 전구 상태를 `mirror-under.ts` 에 알리고 제 카메라 그림 · 테는 숨김(얼굴 찾기 · 셋둘하나 · 안내 줄은 그대로 위).
+- 결과: 서아 팔 · 손이 카메라 앞, 전구 열여섯 모두 빨강 → 초록(서아 머리 뒤 전구는 가린 만큼만). 예전 「서아에 가리는 다섯 개 뺌」(MIRROR_BULBS) 없앰.
+- 다른 프로그램 · 다른 장면은 그대로(`plan.under` 가 있는 롯데 계획의 거울 조각만 webm). 캐논 라이브뷰는 캔버스 `captureStream` 으로 같은 그림.
+- 만드는 법 `design-review/lotte-cine-review/matte`(frames → `tools/modnet.cjs` 매트 → `tools/compose.py clean` 깨끗한 그림 · 전구 자리 → `encode`).
+
+**neander 결과 페이지 바닥글(사용자 「모바일 사이트 왜 푸터가 없어」)** — 품은 결과 페이지가 화면 높이 iframe 안에서만 스크롤돼 바닥글까지 못 내려갔다. acscent `/booth/{photo,video}/[token]` 이 품겨 있으면 제 높이를 알리고(`EmbedHeight` — 화면 높이 꽉 채우기 끔), neander `BoothResultIframe` 이 그 높이로 늘린다(같은 출처만). 바깥 페이지 하나로 스크롤 → 결과 다음 바닥글(사업자 · 홈 링크). 배포는 neander 먼저, 그다음 acscent.

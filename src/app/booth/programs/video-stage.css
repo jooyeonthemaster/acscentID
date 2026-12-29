@@ -249,3 +249,25 @@
 @keyframes vs-curtain-l { from { transform: translateX(-104%) scaleX(.86); } 85% { transform: translateX(1%) scaleX(1.01); } to { transform: none; } }
 @keyframes vs-curtain-r { from { transform: translateX(104%) scaleX(.86); } 85% { transform: translateX(-1%) scaleX(1.01); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .vs-curtain[data-phase] i { animation-duration: .01ms !important; } }
+
+/* 거울 밑 겹(롯데 분장 거울, 2026-12-30 — video-stage.tsx MirrorUnderLayer). 영상 판(1920×1080)을 .vs-v 처럼 화면에 꽉 채우고(cover), 그 판 위 px 비율로 놓는다 */
+.vs-under { position: absolute; inset: 0; overflow: hidden; container-type: size; }
+.vs-under-box { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: max(100cqw, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; }
+.vs-under-clean { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.vs-under-cam { position: absolute; border-radius: 50%; overflow: hidden; background: #2a201a; }
+.vs-under-cam :is(video, img) { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vs-under-cam video[data-mirrored] { transform: scaleX(-1); }
+/* 전구 빛 — 예전 촬영 칸 전구(lotte-cine.css .pg-bulbs)와 같은 모양 · 크기(카메라 지름의 8% = 판 가로 3.24%) */
+.vs-under-bulbs i {
+  position: absolute; width: 3.24%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  --b-core: #ffc2b8; --b-mid: #f2261c; --b-glow: rgba(240, 40, 30, .6);
+  background: radial-gradient(circle, var(--b-core) 0 22%, var(--b-mid) 48%, rgba(0, 0, 0, 0) 72%);
+  box-shadow: 0 0 22px 6px var(--b-glow);
+  transition: --b-core .35s ease, --b-mid .35s ease, --b-glow .35s ease;
+  animation: vs-bulb-in .4s ease-out both;
+}
+.vs-under-bulbs[data-state='ok'] i { --b-core: #e8ffe9; --b-mid: #2fd866; --b-glow: rgba(47, 216, 102, .6); }
+.vs-under-bulbs[data-state='wait'] i { animation: vs-bulb-in .4s ease-out both, vs-bulb-wait 1.6s ease-in-out .4s infinite; }
+@keyframes vs-bulb-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vs-bulb-wait { 50% { opacity: .72; } }
+@media (prefers-reduced-motion: reduce) { .vs-under-bulbs i { animation: none !important; } }

@@ -23,8 +23,8 @@ export function LotteSample() {
     <div className="cs-sample">
       <figure>
         <div className="cs-strips">
-          <img className="cs-strip-saju" src="/assets/booth-programs/lotte-cine/sample-strip-saju.jpg?v=1229e" alt="사주 결과지 견본" width={900} height={300} />
-          <img className="cs-strip-palm" src="/assets/booth-programs/lotte-cine/sample-strip-palm.jpg?v=1229e" alt="손금 결과지 견본" width={900} height={300} />
+          <img className="cs-strip-saju" src="/assets/booth-programs/lotte-cine/sample-strip-saju.jpg?v=1230a" alt="사주 결과지 견본" width={900} height={300} />
+          <img className="cs-strip-palm" src="/assets/booth-programs/lotte-cine/sample-strip-palm.jpg?v=1230a" alt="손금 결과지 견본" width={900} height={300} />
         </div>
       </figure>
     </div>

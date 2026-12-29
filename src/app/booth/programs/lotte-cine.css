@@ -557,3 +557,8 @@
 .cr-picture.cr-picture--strips { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2.2%; padding: 2.5% 6%; }
 .cr-picture--strips img { display: block; width: 100%; height: auto; max-height: 47%; object-fit: contain; filter: sepia(.1) contrast(1.04) brightness(1.03); }
 .pg.pg .cs-save-film { aspect-ratio: 1800 / 1240; height: auto; width: 96%; max-height: 100%; }
+
+/* 거울 밑 겹을 쓰는 얼굴 촬영(panel.under, 2026-12-30) — 카메라 · 찍은 사진은 영상 밑(video-stage.css .vs-under)에 그려지니 이 칸의 그림 · 테 · 그림자는 숨긴다.
+   얼굴 찾기(숨은 video 를 읽는다) · 거울 안 셋둘하나 · 안내 줄은 그대로 위에 */
+.pg.pg[data-video][data-program='lotte-cine-saju-palm'] .pg-capture-step .pg-capture[data-under] .pg-cam { border-color: transparent; box-shadow: none; background: transparent; }
+.pg.pg[data-video][data-program='lotte-cine-saju-palm'] .pg-capture-step .pg-capture[data-under] .pg-cam > :is(video, canvas, img) { opacity: 0; }

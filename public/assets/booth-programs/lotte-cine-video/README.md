@@ -24,3 +24,4 @@
 - 12/29 burst-intro.mp3 는 앞 문장 「세 컷을 이어서 찍어요」만(2.5초).
 - 12/29 저녁 얼굴 네 컷: burst-intro.mp3 「이제 네 컷을 이어서 찍을게요」 · 새 burst-third.mp3 「좋아요. 세 번째 컷이에요」(원본 design-review/lotte-cine-art/talk/burst4).
 - 12/29 저녁 크기 맞춤: talk-*.mp4 6개 · burst-*.mp3 4개 모두 -16 LUFS · 첨두 -1.5 dBTP(talk 는 소리만 다시 · 영상 복사 · 4초 그대로, burst 는 앞 무음 0.05초). 맞추기 전 원본 design-review/lotte-cine-art/talk/before-norm-1229.
+- 12/30 거울 조각 넷(hi-mirror · idle-mirror-1 · idle-mirror-2 · talk-mirror)을 **알파 webm**(VP9 yuva420p, 각 0.7~1MB)으로 — 유리 · 전구 열여섯 자리만 뚫고 서아(MODNet 매트)는 남김. 화면은 그 밑에 `mirror-clean.webp`(서아 없는 그림, 네 조각 프레임 평균) · 카메라 · 전구 빛을 깐다(video-stage.tsx `LOTTE_MIRROR`) → 서아 손이 카메라 앞에, 전구는 서아에 가린 만큼만. 옛 mp4 는 영상이 안 될 때를 위해 남겨 둠(화면은 webm 만 씀). 만드는 법 design-review/lotte-cine-review/matte(tools/modnet.cjs 매트 → tools/compose.py clean · encode).

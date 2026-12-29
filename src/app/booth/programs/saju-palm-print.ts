@@ -17,7 +17,8 @@ import type { ReadingStory, SajuView } from '@/lib/booth/programs/reading'
 import type { HandCutout } from './palm-cutout'
 import type { PalmScan } from './palm-scan'
 import { drawHand, meaning } from './palm-print'
-import { LOTTE_PALM_LINES, LOTTE_PALM_TIPS } from './lotte-palm-lines'
+import { LOTTE_PALM_MEANS, LOTTE_PALM_SEEN, LOTTE_PALM_TIPS, LOTTE_SHAPE_NAME } from './lotte-palm-lines'
+import { lotteLuckyLine, lotteSajuBasis } from '@/lib/booth/programs/lotte-saju-lines'
 import { grain } from './portrait-print'
 import { READING_H, READING_W, wrap } from './reading-print'
 
@@ -140,48 +141,63 @@ const PERF_W = 36, PERF_H = 24, PERF_STEP = 50
 const CROP = 30
 
 
-/** 사주 풀이 3~4문장 — 사주 이야기 세 줄에서(모자라면 덕담) */
-export function sajuSentences(story: ReadingStory): string[] {
-  const out = story.lines.flatMap(split)
-  if (out.length < 3) out.push(story.wish)
-  return out.slice(0, 4)
+/** 풀이 한 줄 — 머리말(성향 · 올해 · 감정선 …) + 글. 인화지에서 머리말은 왼쪽 작은 금빛, 글은 그 오른쪽에 들여 쓴다(2026-12-30) */
+export interface Said { label: string; text: string }
+
+/** 사주 풀이 네 줄 — 성향(일간) · 올해(2027 십성) · 조심 · 행운(힘이 되는 오행). 근거(일간 · 십성)는 맨 위 작은 글씨(lotteSajuBasis) */
+export function sajuSentences(story: ReadingStory, saju?: Pick<SajuView, 'yongsin'>): Said[] {
+  const [nature, year, caution] = story.lines.map((l) => split(l)[0] ?? l)
+  const out: Said[] = [{ label: '성향', text: nature }, { label: '올해', text: year }, { label: '조심', text: caution }]
+  out.push(saju ? { label: '행운', text: lotteLuckyLine(saju.yongsin) } : { label: '한마디', text: story.wish })
+  return out.filter((x) => x.text)
 }
 
 const split = (t: string) => (t.match(/[^.!?。]+[.!?。]?/g) ?? []).map((x) => x.trim()).filter((x) => x.length > 1)
 
 /** 손을 못 쟀을 때(「이대로 할게요」) 손금 줄 글 — 손바닥 사진만 들어간다 */
-const PALM_FALLBACK = ['손바닥에 새해의 길이 고르게 펼쳐져 있어요.', '지금 손에 쥔 것을 아끼면 더 큰 복이 들어와요.', '두 손으로 하는 일마다 정성이 묻어나는 해예요.']
+const PALM_FALLBACK: Said[] = [
+  { label: '손바닥', text: '선을 다 읽지 못했어요 — 사진으로 남겨 드려요.' },
+  { label: '새해', text: '두 손으로 하는 일마다 정성이 묻어나는 해예요.' },
+]
 
-/** 손금 풀이 3~4문장 — 손의 여덟 자리(손금 넷 · 손 모양 · 엄지 · 검지와 약지 · 새끼) 가운데 세 자리를 골라 그 자리 말(lotte-palm-lines.ts) 하나씩,
- *  넷째는 고른 자리 밖의 한마디. 주인공 손금(가장 뚜렷한 줄 — 손바닥 그림의 점선 동그라미)은 두 배로 자주 뽑힌다.
- *  손 측정값 + 사주 글로 고르니 같은 손 · 같은 글이면 화면 · 인화 · 휴대폰이 같은 줄(2026-12-29 겹침 점검 뒤 판을 손금 한 줄 → 손금 한 장으로 넓힘) */
-export function palmSentences(story: ReadingStory, palm: SajuPalmPrintInput['palm']): string[] {
+/** 손금 풀이 네 줄 — 가장 뚜렷한 줄 · 다른 줄 하나 · 손 모양 · 새해 한마디. 「무엇을 봤는지 — 그래서 무슨 뜻인지」(2026-12-30 사용자 「근거가 있는 거야?」)
+ *  손 측정값 + 사주 글로 고르니 같은 손 · 같은 글이면 화면 · 인화 · 휴대폰이 같은 줄 */
+export function palmSentences(story: ReadingStory, palm: SajuPalmPrintInput['palm']): Said[] {
   if (!palm) return PALM_FALLBACK
   const r = palm.report
   let seed = (handSeed(palm) ^ textSeed(`${story.keyword}|${story.title}|${story.lines[0] ?? ''}`)) >>> 0
   const next = (n: number) => { const k = seed % n; seed = Math.floor(seed / n) || textSeed(String(seed + n)); return k }
-  // 주인공 손금은 두 번 넣어 더 자주 — 늘 첫 줄로 두면 첫 줄이 손님 17%에게 같았다(가상 손님 300명, 2026-12-29 밤)
-  const pool: { key: string; reading: string; tip?: string }[] = [r.hero, r.hero, r.lines.life, r.lines.head, r.lines.heart, r.lines.fate, r.shape, r.fingers.thumb, r.fingers.indexRing, r.fingers.little]
-  const picked: typeof pool = []
-  while (picked.length < 3 && pool.length) {
-    const v = pool.splice(next(pool.length), 1)[0]
-    if (!picked.some((x) => x.key === v.key)) picked.push(v)
+  const say = (key: string, fallback: string) => {
+    const seen = LOTTE_PALM_SEEN[key], means = LOTTE_PALM_MEANS[key]
+    return seen && means ? `${seen} — ${means[next(means.length)]}` : split(meaning(fallback))[0] ?? ''
   }
-  const others = pool.filter((v) => !picked.some((x) => x.key === v.key))
-  const out = picked.map((v) => {
-    const said = LOTTE_PALM_LINES[v.key]
-    return said?.length ? said[next(said.length)] : split(meaning(v.reading))[0]
-  }).filter(Boolean)
-  const tips = [...new Set(others.flatMap((v) => LOTTE_PALM_TIPS[v.key] ?? [split(v.tip ?? '')[0]]).filter(Boolean))]
-  if (tips.length) out.push(tips[next(tips.length)])
-  return [...new Set(out)].slice(0, 4)
+  const hero = r.hero.line
+  const fate = Boolean(palm.scan.lines.find((l) => l.id === 'fate')?.present)
+  const others = (['heart', 'head', 'life', ...(fate ? ['fate'] as const : [])] as const).filter((id) => id !== hero)
+  const second = others[next(others.length)]
+  const out: Said[] = [
+    { label: LINE_NAMES[hero].ko, text: say(r.lines[hero].key, r.lines[hero].reading) },
+    { label: LINE_NAMES[second].ko, text: say(r.lines[second].key, r.lines[second].reading) },
+    { label: '손 모양', text: say(r.shape.key, r.shape.reading) },
+  ]
+  // 새해 한마디 — 한 줄에 드는 것(24자 이하)만
+  const tips = [...new Set([r.hero, r.lines[second], r.shape, r.fingers.thumb, r.fingers.indexRing, r.fingers.little].flatMap((v) => LOTTE_PALM_TIPS[v.key] ?? []))].filter((t) => [...t].length <= 24)
+  if (tips.length) out.push({ label: '새해', text: tips[next(tips.length)] })
+  return out.filter((x) => x.text)
 }
 
-/** 손금 줄 큰 글씨 — 주인공 손금 이름(앞 한자 낱말은 뺀다: 「天紋 감정선이 빼어난 손」 → 「감정선이 빼어난 손」) */
+/** 손금 줄 큰 글씨 — 주인공 손금 이름(앞 한자 낱말은 뺀다: 「天紋 감정선이 빼어난 손」 → 「감정선이 빼어난 손」), 옆에 손 모양 이름(바람형 손) */
 export function palmKeyword(palm: SajuPalmPrintInput['palm']): { keyword: string; title: string } {
   if (!palm) return { keyword: '새해의 손', title: '두 손에 담긴 정미년' }
   const r = palm.report
-  return { keyword: r.hero.title.replace(/^[\u4e00-\u9fff]+\s*/, ''), title: r.shape.ko }
+  return { keyword: r.hero.title.replace(/^[\u4e00-\u9fff]+\s*/, ''), title: LOTTE_SHAPE_NAME[r.shape.key] ?? r.shape.ko }
+}
+
+/** 손금 줄 맨 위 작은 글씨(근거) — 「2027 丁未年 손금 · 바람형 손 · 감정선이 가장 뚜렷」 */
+function palmBasis(palm: SajuPalmPrintInput['palm']): string {
+  if (!palm) return '2027 丁未年 손금'
+  const r = palm.report
+  return `2027 丁未年 손금  ·  ${LOTTE_SHAPE_NAME[r.shape.key] ?? r.shape.ko}  ·  ${LINE_NAMES[r.hero.line].ko}이 가장 뚜렷`
 }
 
 /** 글로 만든 수(FNV-1a) — 같은 손이라도 사람(사주 글)이 다르면 다른 줄 */
@@ -276,39 +292,53 @@ const lineH = (fs: number) => Math.round(fs * 1.45)
 const headH = (kw: number) => 28 + kw + 16 + 20
 const roomOf = (kw: number) => CELL_B.y + CELL_B.h - 34 - (HEAD_TOP + headH(kw))
 
-interface Reading { kicker: string; keyword: string; title: string; sentences: string[] }
-interface Layout { kw: number; fs: number; saju: string[]; palm: string[] }
+interface Reading { kicker: string; keyword: string; title: string; sentences: Said[] }
+/** 줄바꿈한 한 줄 — 머리말은 그 글의 첫 줄에만 */
+interface Row { label: string; text: string }
+interface Layout { kw: number; fs: number; saju: Row[]; palm: Row[] }
 
 function readings(input: SajuPalmPrintInput): { saju: Reading; palm: Reading } {
   const { keyword, title } = palmKeyword(input.palm)
   return {
-    saju: { kicker: '살롱 데스티니  ·  2027 丁未年 사주', keyword: input.story.keyword, title: input.story.title, sentences: sajuSentences(input.story) },
-    palm: { kicker: '살롱 데스티니  ·  2027 丁未年 손금', keyword, title, sentences: palmSentences(input.story, input.palm) },
+    saju: { kicker: lotteSajuBasis(input.saju), keyword: input.story.keyword, title: input.story.title, sentences: sajuSentences(input.story, input.saju) },
+    palm: { kicker: palmBasis(input.palm), keyword, title, sentences: palmSentences(input.story, input.palm) },
   }
 }
 
-/** 두 줄이 함께 쓰는 키워드 · 글 크기 — 두 풀이가 다 들어가는 가장 큰 값(글은 36 → 28). 28 에서도 넘치면 뒤 문장을 통째로 덜어 낸다(문장 중간에서 끊지 않게) */
+/** 머리말 칸 — 가장 긴 머리말(「손 모양」 「한마디」) 너비 + 사이 */
+const labelFont = (fs: number) => `600 ${Math.round(fs * 0.7)}px ${SANS}`
+function labelW(ctx: Ctx, fs: number, all: Said[]): number {
+  ctx.font = labelFont(fs)
+  return Math.ceil(Math.max(...all.map((x) => ctx.measureText(x.label).width), 0)) + 18
+}
+
+/** 두 줄이 함께 쓰는 키워드 · 글 크기 — 두 풀이가 다 들어가는 가장 큰 값(글은 36 → 28). 28 에서도 넘치면 뒤 줄을 통째로 덜어 낸다(문장 중간에서 끊지 않게) */
 function layoutOf(ctx: Ctx, r: { saju: Reading; palm: Reading }): Layout {
   let kw = KW_MAX
   const kwFits = (k: number) => [r.saju, r.palm].every((x) => { ctx.font = `${k}px ${TITLE}`; return ctx.measureText(x.keyword).width <= TEXT_W * 0.66 })
   while (kw > KW_MIN && !kwFits(kw)) kw -= 2
   const room = roomOf(kw)
-  const linesOf = (sentences: string[], fs: number) => { ctx.font = `${fs}px ${MYEONGJO}`; return sentences.flatMap((t) => wrap(ctx, t, TEXT_W)) }
-  const fits = (sentences: string[], fs: number) => linesOf(sentences, fs).length * lineH(fs) <= room
+  const all = [...r.saju.sentences, ...r.palm.sentences]
+  const rowsOf = (said: Said[], fs: number): Row[] => {
+    const lw = labelW(ctx, fs, all)
+    ctx.font = `${fs}px ${MYEONGJO}`
+    return said.flatMap((x) => wrap(ctx, x.text, TEXT_W - lw).map((t, i) => ({ label: i ? '' : x.label, text: t })))
+  }
+  const fits = (said: Said[], fs: number) => rowsOf(said, fs).length * lineH(fs) <= room
   let fs = FS_MAX
   while (fs > FS_MIN && !(fits(r.saju.sentences, fs) && fits(r.palm.sentences, fs))) fs -= 1
-  const trim = (sentences: string[]) => { let out = sentences; while (out.length > 1 && !fits(out, fs)) out = out.slice(0, -1); return linesOf(out, fs).slice(0, Math.floor(room / lineH(fs))) }
+  const trim = (said: Said[]) => { let out = said; while (out.length > 1 && !fits(out, fs)) out = out.slice(0, -1); return rowsOf(out, fs).slice(0, Math.floor(room / lineH(fs))) }
   return { kw, fs, saju: trim(r.saju.sentences), palm: trim(r.palm.sentences) }
 }
 
-/** 풀이 칸 — 머리(작은 주황 줄) · 키워드 + 한 줄 · 금빛 선 · 글. 두 줄이 같은 자리 · 같은 크기 */
-function readingCell(ctx: Ctx, r: Reading, lines: string[], lay: Layout) {
+/** 풀이 칸 — 근거(작은 주황 줄) · 키워드 + 옆 글 · 금빛 선 · 머리말 붙은 풀이. 두 줄이 같은 자리 · 같은 크기 */
+function readingCell(ctx: Ctx, r: Reading, rows: Row[], lay: Layout, all: Said[]) {
   const b = CELL_B
   darkCell(ctx, b)
   const tx = TEXT_X, tw = TEXT_W
   let ty = HEAD_TOP
   ctx.fillStyle = EDGE; ctx.font = `600 17px ${SANS}`; ctx.textAlign = 'left'
-  spaced(ctx, r.kicker, tx, ty + 16, 4)
+  spaced(ctx, r.kicker, tx, ty + 16, 3)
   ty += 28
   ctx.font = `${lay.kw}px ${TITLE}`; ctx.fillStyle = '#fbf0dc'
   ctx.fillText(r.keyword, tx, ty + lay.kw * 0.92, tw * 0.66)
@@ -318,9 +348,13 @@ function readingCell(ctx: Ctx, r: Reading, lines: string[], lay: Layout) {
   ty += lay.kw + 16
   ctx.fillStyle = 'rgba(201, 166, 110, 0.6)'; ctx.fillRect(tx, ty, 120, 3)
   ty += 20
-  const lh = lineH(lay.fs)
-  ctx.fillStyle = CREAM; ctx.font = `${lay.fs}px ${MYEONGJO}`
-  lines.forEach((l, i) => ctx.fillText(l, tx, ty + lh * (i + 0.8), tw))
+  const lh = lineH(lay.fs), lw = labelW(ctx, lay.fs, all)
+  rows.forEach((row, i) => {
+    const base = ty + lh * (i + 0.8)
+    if (row.label) { ctx.fillStyle = EDGE; ctx.font = labelFont(lay.fs); ctx.fillText(row.label, tx, base - lay.fs * 0.04) }
+    ctx.fillStyle = CREAM; ctx.font = `${lay.fs}px ${MYEONGJO}`
+    ctx.fillText(row.text, tx + lw, base, tw - lw)
+  })
 }
 
 /** 끝 칸 — 왼쪽 기둥 넷(사주 원국 · 손금 선) · 오른쪽 같은 QR. 위: cine SALON | 찍은 날, 아래: 띠 · 일간(손 모양) | LOTTE CINEMA */
@@ -384,7 +418,8 @@ function sajuStrip(ctx: Ctx, input: SajuPalmPrintInput, lay: Layout) {
   stripBase(ctx, 1)
   const a = CELL_A
   filmFrame(ctx, a.x, a.y, a.w, a.h, () => cover(ctx, input.photo, input.focus, a.x, a.y, a.w, a.h))
-  readingCell(ctx, readings(input).saju, lay.saju, lay)
+  const rs = readings(input)
+  readingCell(ctx, rs.saju, lay.saju, lay, [...rs.saju.sentences, ...rs.palm.sentences])
   // 「—」 가 명조체로 「一」 처럼 보여 모르는 기둥은 뺀다
   const cols = input.saju.pillars.filter((p) => p.hanja).slice(0, 4).map((p) => {
     const [top = '', bottom = ''] = [...(p.hanja ?? '')]
@@ -398,8 +433,8 @@ function palmStrip(ctx: Ctx, input: SajuPalmPrintInput, lay: Layout) {
   stripBase(ctx, 4)
   const a = CELL_A
   filmFrame(ctx, a.x, a.y, a.w, a.h, () => palmCell(ctx, input, a))
-  const r = readings(input).palm
-  readingCell(ctx, r, lay.palm, lay)
+  const rs = readings(input), r = rs.palm
+  readingCell(ctx, r, lay.palm, lay, [...rs.saju.sentences, ...rs.palm.sentences])
   const hero = input.palm?.report.hero.line
   const fate = Boolean(input.palm?.scan.lines.find((l) => l.id === 'fate')?.present) || hero === 'fate'
   const ids = (['life', 'head', 'heart', ...(fate ? ['fate'] as const : [])] as const)

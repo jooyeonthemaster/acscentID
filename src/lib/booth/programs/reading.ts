@@ -14,6 +14,7 @@
 import { FORBIDDEN } from '@/lib/kiosk/expansion/ai'
 import { FG_ELEMENT_HANJA, FG_ELEMENT_WORD, FG_YEAR_GANJI, fgChartView, fgSajuChart, type FgBirth, type FgChartView } from '@/lib/funground/saju-reading'
 import { sipseongOf } from '@/lib/saju'
+import { LOTTE_NATURE, LOTTE_YEAR, lotteLuckyOf } from './lotte-saju-lines'
 import type { Element, Gan, SajuChart, Sipseong } from '@/lib/saju'
 
 export const READING_PROGRAMS = ['nh-face', 'nh-saju', 'nh-palm'] as const
@@ -341,11 +342,17 @@ export const isFaceTopic = (v: unknown): v is FaceTopic => typeof v === 'string'
 // 키워드에 「정재」 같은 사주 용어가 섞였다. → 목표 길이를 상한보다 짧게 · 제목 · 키워드 규칙을 더하고, 미리 쓴 문장도 생년월일로 갈래를 늘린다.
 
 const COMBO_RULES = [
-  '# 이 행사(영화관 살롱의 신년운세 엽서)에서 더 지킬 것 — 위 규칙보다 우선',
-  '- 길이는 넉넉히 짧게: keyword 3~7자(띄어쓰기 포함), title 8~16자, lines 는 각각 한 문장 25~40자, wish 12~24자. 넘치면 버려진다.',
-  '- keyword: 이 손님의 2027년을 그린 자연 · 사물 · 영화 장면 비유 두세 낱말. 예시(이 낱말을 그대로 쓰지 말 것 — 결만 참고): 막 오른 무대, 첫눈 내린 숲, 노을 진 항구, 별 뜬 객석. 일간 비유를 그대로 옮기지 말고 2027년 흐름(해의 천간이 주는 것)을 섞어 새로 짓는다. 사주 용어(일간 · 오행 · 십성 이름: 비견 · 겁재 · 식신 · 상관 · 편재 · 정재 · 편관 · 정관 · 편인 · 정인), 쉼표, 「~의 해」는 쓰지 않는다.',
-  '- title: 2027년의 흐름을 한 구절로(결만 참고: 오래 준비한 일이 막을 올리는 해). 「볕이 드는 해」처럼 흔한 끝맺음만 되풀이하지 않는다. 「사주」 「이야기」 「2027」 「정미년」은 쓰지 않는다.',
-  '- 첫 줄은 일간 비유로 시작하되 매번 같은 틀(「~처럼 ~해요」)만 쓰지 말고 문장 모양을 바꾼다.',
+  '# 이 행사(영화관 살롱의 신년운세 결과지)에서 더 지킬 것 — 위 규칙보다 우선',
+  '# 2026-12-30 사용자 「무슨 말인지 모르겠다 · 너무 감성적」 — 실제 사주 상담처럼, 계산한 원국(일간 · 2027년 십성 · 힘이 되는 오행)을 근거로 쉬운 말로 짚는다.',
+  '- 자연 · 영화 · 날씨 비유, 시적인 표현을 쓰지 않는다. 무엇이 어떻다는 말인지 바로 알 수 있게 쓴다.',
+  '- keyword: 2027년 흐름을 그대로 말하는 구절 4~9자(예: 인정받는 해, 차곡차곡 쌓는 해, 도전이 키우는 해). 위 원국의 2027년 십성 뜻에서 나와야 한다. 쉼표 · 사주 용어 이름은 쓰지 않는다.',
+  '- title: 그 해에 움직이는 분야 낱말 두세 개를 「 · 」로 이어 12자 이내(예: 일 · 자리 · 평판 / 꾸준한 돈 · 살림 / 배움 · 도움 · 문서).',
+  '- lines 는 각각 한 문장 14~24자, 존댓말(~요). 인화지에 한 줄씩 「성향 · 올해 · 조심」 머리말이 붙는다(머리말은 쓰지 않는다).',
+  '  · lines[0] 성향: 일간의 오행을 우리말과 한자로 밝히고(예: 쇠(金) 기운이라) 타고난 강점 하나.',
+  '  · lines[1] 올해: 2027년 십성이 이 사람에게 뜻하는 것(일 · 돈 · 사람 · 배움 중 해당하는 쪽)을 쉬운 말로 — 무엇이 늘고 커지는지.',
+  '  · lines[2] 조심: 그 해에 생기기 쉬운 일 하나(생활 · 돈 · 사람 사이), 겁주지 않고 담담하게.',
+  '- lines 에 십성 이름(비견 · 겁재 · 식신 · 상관 · 편재 · 정재 · 편관 · 정관 · 편인 · 정인)과 「일간」을 쓰지 않는다 — 근거는 인화지 맨 위에 따로 찍힌다.',
+  '- wish: 새해에 해 볼 작은 실천 한 줄 10~20자.',
 ].join('\n')
 
 export function buildComboReadingPrompt(input: ReadingInput): string {
@@ -353,6 +360,8 @@ export function buildComboReadingPrompt(input: ReadingInput): string {
 }
 
 const COMBO_JARGON = /비견|겁재|식신|상관|편재|정재|편관|정관|편인|정인|일간|오행|용신|십성/
+/** 롯데 사주 줄 한 문장 최대 글자 수(인화지 한 줄, 2026-12-30) */
+const COMBO_LINE_MAX = 26
 /** 상한을 넘긴 줄이 두 문장 이상이면 넘치지 않는 앞 문장까지만 — 버리고 다시 받는 것보다 낫다(점검 2차: 실패 5건 중 4건이 줄 길이) */
 function fitLine(line: unknown, max: number): unknown {
   if (typeof line !== 'string' || [...line.trim()].length <= max) return line
@@ -373,61 +382,25 @@ export function parseComboStory(value: unknown): ReadingStory {
   }
   const story = parseStory(v, 'nh-saju')
   if (COMBO_JARGON.test(story.keyword) || COMBO_JARGON.test(story.title)) throw new Error('keyword · title 에 사주 용어(정재 · 일간 같은 말)를 쓰지 않는다.')
+  // 인화지 한 칸에 한 줄씩(2026-12-30) — 길면 두 줄로 넘어가 뒤 줄(행운)이 잘린다
+  const long = story.lines.find((l) => [...l].length > COMBO_LINE_MAX)
+  if (long) throw new Error(`lines 는 각각 ${COMBO_LINE_MAX}자 이내 한 문장(지금 「${long}」 ${[...long].length}자).`)
+  if (story.lines.some((l) => COMBO_JARGON.test(l))) throw new Error('lines 에 십성 이름 · 「일간」을 쓰지 않는다.')
+  if ([...story.keyword].length > 9) throw new Error('keyword 는 9자 이내.')
   if (/사주|이야기|정미년|2027/.test(story.title)) throw new Error('title 에 「사주」 「이야기」 「2027」 「정미년」을 쓰지 않는다. 2027년 흐름을 한 구절로.')
   return story
 }
 
-/** 미리 쓴 문장 갈래 — 일간마다 키워드 셋, 해의 흐름(십성)마다 제목 셋, 첫 줄 틀 셋을 생년월일 · 시로 고른다(10가지 → 90가지 안팎) */
-const COMBO_KEYWORDS: Record<Gan, [string, string, string]> = {
-  갑: ['곧은 큰 나무', '하늘로 뻗는 가지', '새순 돋는 나무'],
-  을: ['유연한 덩굴', '담장 넘는 덩굴', '바람 타는 풀잎'],
-  병: ['환한 한낮의 해', '무대를 비추는 빛', '정오의 햇살'],
-  정: ['따뜻한 등불', '오래 타는 촛불', '첫 장면의 등불'],
-  무: ['든든한 큰 산', '볕 드는 산마루', '구름 위 봉우리'],
-  기: ['너른 들판', '이삭 여문 들녘', '봄을 품은 밭'],
-  경: ['단단한 바위', '볕 드는 바위', '다듬어진 원석'],
-  신: ['빛나는 보석', '반짝이는 은반지', '빛을 모은 수정'],
-  임: ['깊은 강', '바다로 가는 강', '달빛 비친 물결'],
-  계: ['반가운 단비', '새벽 이슬', '들판 적시는 비'],
-}
-const COMBO_TITLES: Record<Sipseong, [string, string]> = {
-  비견: ['내 색이 또렷해지는 해', '나답게 걸어가는 해'],
-  겁재: ['함께라서 멀리 가는 해', '손잡고 달리는 해'],
-  식신: ['좋아하는 일이 열매 맺는 해', '즐거움이 결과가 되는 해'],
-  상관: ['생각이 무대에 오르는 해', '내 목소리가 닿는 해'],
-  편재: ['발걸음이 넓어지는 해', '새 무대로 나서는 해'],
-  정재: ['차곡차곡 곳간이 차는 해', '한 걸음씩 손에 잡히는 해'],
-  편관: ['벅찬 일이 나를 키우는 해', '큰 역할을 맡는 해'],
-  정관: ['믿음이 이름이 되는 해', '맡은 자리가 빛나는 해'],
-  편인: ['새 관심이 피어나는 해', '낯선 배움이 반가운 해'],
-  정인: ['좋은 조언이 찾아오는 해', '배움이 힘이 되는 해'],
-}
-/** 롯데 미리 쓴 문장 둘째 줄 — 십성(10)마다 원래 한 줄뿐이라 AI 가 실패한 손님끼리 14% 가 같은 줄이었다(2026-12-29 겹침 점검) → 두 가지 더 */
-const COMBO_SECOND: Record<Sipseong, [string, string]> = {
-  비견: ['정미년에는 내 색깔이 또렷해져 나다운 선택이 힘을 얻어요. 남과 비교하기보다 내 속도를 믿어 보세요.', '정미년에는 혼자서도 해낼 수 있다는 자신감이 커져요. 내가 잘하는 것에 마음을 모아 보세요.'],
-  겁재: ['정미년에는 함께 뛰는 사람이 생겨 일이 한결 가벼워져요. 손을 내밀면 든든한 짝이 돼 줘요.', '정미년에는 혼자 끙끙대던 일도 같이하면 술술 풀려요. 팀으로 움직일 때 운이 커져요.'],
-  식신: ['정미년에는 즐기며 한 일이 눈에 보이는 열매가 돼요. 재미있는 일을 꾸준히 이어 가 보세요.', '정미년에는 손재주와 감각이 빛나 만드는 일마다 반응이 좋아요. 취미가 기회가 되기도 해요.'],
-  상관: ['정미년에는 내 생각을 꺼내 보일수록 길이 넓어져요. 표현을 아끼지 않으면 좋은 사람이 모여요.', '정미년에는 새로운 생각이 자꾸 떠올라요. 기록해 두면 한 해 끝에 큰 재산이 돼요.'],
-  편재: ['정미년에는 발이 닿는 곳마다 새 인연과 기회가 기다려요. 익숙한 곳을 벗어나 보세요.', '정미년에는 넓게 움직일수록 얻는 것이 많아요. 낯선 제안도 한 번은 들어 보세요.'],
-  정재: ['정미년에는 성실하게 쌓은 것이 하나씩 손에 잡혀요. 작은 계획을 꾸준히 지켜 보세요.', '정미년에는 꼼꼼함이 결실로 돌아와요. 차근차근 모으는 만큼 마음도 든든해져요.'],
-  편관: ['정미년에는 큰 숙제가 찾아오지만 해낼수록 단단해져요. 피하지 않는 용기가 나를 키워요.', '정미년에는 맡는 일이 커지며 실력이 한 뼘 자라요. 버거울 땐 도움을 청해도 좋아요.'],
-  정관: ['정미년에는 묵묵히 해 온 일이 인정받아요. 약속을 지키는 모습이 가장 큰 무기가 돼요.', '정미년에는 맡은 자리에서 이름이 빛나요. 반듯한 태도가 좋은 기회를 불러와요.'],
-  편인: ['정미년에는 새로운 배움에 마음이 끌려요. 낯선 분야도 한 걸음 들어가 보면 재미가 붙어요.', '정미년에는 남다른 관심이 특별한 재능이 돼요. 궁금한 것은 미루지 말고 파고들어 보세요.'],
-  정인: ['정미년에는 좋은 스승과 조언이 곁에 머물러요. 귀를 열면 길이 쉬워져요.', '정미년에는 배움이 마음을 든든하게 채워 줘요. 읽고 듣는 시간을 조금 더 늘려 보세요.'],
-}
+/** 미리 쓴 문장(롯데) — 2026-12-30 근거가 보이는 틀(lotte-saju-lines.ts): 성향(일간) · 올해(십성) · 조심, 생년월일 · 시로 세 갈래씩 고른다 */
 export function localComboStory(v: SajuView, birth: FgBirth): ReadingStory {
-  const base = localSajuStory(v)
-  const dm = DAY_MASTER[v.dayMaster.gan]
   const seed = ((birth.year * 13 + birth.month) * 37 + birth.day) * 13 + (birth.hourIndex ?? 12)
-  const first = [
-    base.lines[0],
-    `${dm.image}처럼, ${dm.good}`,
-    `${dm.image} 같은 ${v.dayMaster.gan}(${v.dayMaster.hanja}) 일간이라 ${dm.good}`,
-  ][seed % 3]
+  const year = LOTTE_YEAR[v.sipseong]
+  const pick = <T,>(list: readonly T[], k: number) => list[Math.floor(seed / k) % list.length]
   return {
-    ...base,
-    keyword: COMBO_KEYWORDS[v.dayMaster.gan][Math.floor(seed / 3) % 3],
-    title: [base.title, ...COMBO_TITLES[v.sipseong]][Math.floor(seed / 9) % 3],
-    lines: [first, [base.lines[1], ...COMBO_SECOND[v.sipseong]][Math.floor(seed / 27) % 3], base.lines[2]],
+    keyword: pick(year.keyword, 1),
+    title: year.title,
+    lines: [pick(LOTTE_NATURE[v.dayMaster.gan], 3), pick(year.year, 9), pick(year.caution, 27)],
+    lucky: lotteLuckyOf(v.yongsin),
+    wish: '새해 계획 하나를 적어 두고 시작해 보세요.',
   }
 }

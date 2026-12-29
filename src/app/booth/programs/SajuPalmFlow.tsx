@@ -25,14 +25,6 @@ import { preloadVision } from '@/app/kiosk/experience/kx-vision'
 import { readLotteSettings, type LotteSettings } from '@/lib/booth/lotte-cine/settings'
 import type { FlowCtx } from './flow'
 import { CaptureStep } from './PhotoFlow'
-
-/** 분장 거울 전구 열여섯 중 서아에 가리지 않는 열하나 — 장면 그림 s4b-mirror-1080.jpg(2026-12-28 거울을 키운 판)에서 잰 가운데(카메라 반지름 1 기준).
- *  225 · 247.5 · 270 · 291도(왼쪽)는 서아 머리 · 어깨 뒤거나 대기 영상에서 서아가 몸을 기울이면 얼굴에 겹쳐 그리지 않는다.
- *  313.8도도 뺐다 — 서아가 거울 쪽으로 기울 때 이마 위에 얹혔다(2026-12-29 어사이드 3차 7번) */
-const MIRROR_BULBS = [
-  [358.6, 1.161], [21.3, 1.148], [44.2, 1.134], [67.5, 1.122], [91.1, 1.125], [114.5, 1.141], [137.5, 1.176],
-  [159.7, 1.209], [181.1, 1.23], [202.5, 1.226], [336.3, 1.165],
-].map(([a, r]) => ({ a, r }))
 import { BirthStep } from './ReadingFlow'
 import { cutHand, type HandCutout } from './palm-cutout'
 import { scanPalm, type PalmScan } from './palm-scan'
@@ -220,7 +212,8 @@ export function SajuPalmFlow({ ctx }: { ctx: FlowCtx }) {
             hint: <p className="pg-sp-hint">한 분씩 · 화면을 똑바로 보면 찍혀요</p>,
             doneTitle: '이 사진으로 할까요?',
             autoNext: 5,
-            bulbs: video ? MIRROR_BULBS : undefined,
+            // 카메라 · 찍은 사진 · 전구 열여섯은 영상 밑에 — 거울 영상이 유리 · 전구 자리만 뚫린 알파 영상이라 서아 손이 카메라 앞에 오고 전구는 서아에 가린 만큼만(2026-12-30 사용자, video-stage.tsx LOTTE_MIRROR)
+            under: video,
           }}
         />
       )}

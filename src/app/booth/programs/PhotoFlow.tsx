@@ -10,6 +10,7 @@ import { defaultChoices, optionOf, type ProgramId, type ProgramOptionGroup } fro
 import { PICK_MODE } from '@/lib/booth/modes'
 import { countFaces } from '@/lib/booth/face-detect'
 import { CANON_EDGE, useCamera } from './use-camera'
+import { resetMirrorUnder, setMirrorUnder } from './mirror-under'
 import { toRequestJpeg, useAlbum, type FlowCtx } from './flow'
 import { loadCanvasFonts } from './fonts'
 import { loadPrintArt, renderProgramPrint, type PrintInput } from './print-designs'
@@ -302,6 +303,9 @@ export interface CapturePanel {
   doneActions?: ReactNode
   /** 거울 전구(영상판 둥근 카메라 둘레) — 카메라 지름의 반을 1로 둔 자리(a 도 · r 배). 얼굴을 찾기 전 빨강, 정면이면 초록(2026-12-28 롯데 사용자) */
   bulbs?: { a: number; r: number }[]
+  /** 카메라 · 찍은 사진 · 전구 빛을 영상 밑 겹으로(mirror-under.ts) — 거울 장면 영상이 유리 · 전구 자리만 뚫린 알파 영상이라 서아 손이 카메라 앞에 온다(2026-12-30 롯데 사용자).
+   *  켜면 이 칸의 카메라 그림 · 테 · 전구(bulbs)는 숨긴다(lotte-cine.css) — 얼굴 찾기 · 셋둘하나 · 안내는 그대로 */
+  under?: boolean
   /** 찍은 뒤 「이 사진으로」를 안 눌러도 이 초가 지나면 저절로 넘어간다 — 단추에 남은 초 · 차오르는 띠(2026-12-28 롯데 사용자 「5초 타이머」) */
   autoNext?: number
   /** 연속 촬영 — 첫 컷 뒤 more 장을 짧게 세며 더 찍고(카메라가 켜진 채), 모두(첫 컷 포함)를 onShots 로 넘긴다. 첫 컷이 이 칸의 사진(2026-12-26 롯데 2×6 필름 — 얼굴 세 컷) */
@@ -501,6 +505,29 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
     warmupMs: comboFace ? 1000 : undefined,
   })
 
+  // 영상 밑 겹(panel.under) — 카메라 흐름 · 찍은 사진 · 전구 빛을 알린다. 떠나도 사진은 남겨 둔다(지금 조각을 마저 트는 동안 거울에 사진이 남게), 새로 오면 비운다
+  const under = Boolean(panel?.under)
+  const firstUrl = shotUrls[0] ?? null
+  const underBulbs = !done && camera.state === 'ready' && (fgAuto !== null || count !== null) ? (count !== null || fgAuto === 'ok' ? 'ok' : 'wait') : null
+  const dslrFlow = useRef<{ canvas: HTMLCanvasElement; stream: MediaStream } | null>(null)
+  useEffect(() => {
+    if (!under) return
+    resetMirrorUnder()
+    return () => setMirrorUnder({ stream: null, bulbs: null })
+  }, [under])
+  useEffect(() => {
+    if (!under) return
+    let stream: MediaStream | null = null
+    if (!done && camera.state === 'ready') {
+      if (camera.source === 'dslr') {
+        const canvas = camera.liveRef.current
+        if (canvas && dslrFlow.current?.canvas !== canvas) dslrFlow.current = { canvas, stream: canvas.captureStream(30) }
+        stream = dslrFlow.current?.stream ?? null
+      } else stream = camera.stream
+    }
+    setMirrorUnder({ stream, mirrored: camera.source !== 'dslr', photo: firstUrl, bulbs: underBulbs })
+  }, [under, done, camera.state, camera.source, camera.stream, camera.liveRef, firstUrl, underBulbs])
+
   // 롯데 얼굴 — 둘 이상이 잡히면 서아 목소리 「한 번에 한 분씩만 할 수 있어요」(글은 카메라 아래 줄). 계속 둘이면 8초마다 한 번
   const crowd = comboFace && fgAuto === 'many' && count === null && !done
   useEffect(() => {
@@ -526,7 +553,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
   const fgWhole = Boolean(fge) && need === 1
   // 실시간 카메라는 한 요소로 둔다 — 두 사람 차례 촬영에서 칸마다 새 video 를 만들면 두 번째가 재생되지 않았다(2026-10-15 QA)
   const visual = (
-    <div className={`pg-capture pg-capture--${need}${fgWhole ? ' pgf-whole' : ''}`}>
+    <div className={`pg-capture pg-capture--${need}${fgWhole ? ' pgf-whole' : ''}`} data-under={under || undefined}>
       {Array.from({ length: need }, (_, i) => (
         <figure key={i} className="pg-cam" style={{ gridColumn: i + 1, gridRow: 1 }}>
           {shotUrls[i] ? (
@@ -543,7 +570,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
         </figure>
       ))}
       {/* 도착 뒤 기다리는 동안(fgAuto null)은 그리지 않는다 — 빨강이 「얼굴을 못 찾음」으로 읽혔다(어사이드 3차 7번) */}
-      {panel?.bulbs && !done && camera.state === 'ready' && (fgAuto !== null || count !== null) && (
+      {panel?.bulbs && !under && !done && camera.state === 'ready' && (fgAuto !== null || count !== null) && (
         <div className="pg-bulbs" data-state={count !== null || fgAuto === 'ok' ? 'ok' : 'wait'} aria-hidden="true">
           {panel.bulbs.map((b, k) => <i key={k} style={{ left: `${50 + Math.sin((b.a * Math.PI) / 180) * b.r * 50}%`, top: `${50 - Math.cos((b.a * Math.PI) / 180) * b.r * 50}%` }} />)}
         </div>

@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import type { ProgramId } from '@/lib/booth/programs/catalog'
 import { keptUrl } from './kept-files'
+import { useMirrorUnder } from './mirror-under'
 import { useStageBgm } from './stage-bgm'
 import './video-stage.css'
 
@@ -58,6 +59,20 @@ export interface VideoPlan {
   finishRate?: number
   /** 대사 앞 소리 올리는 시간(초) — 없으면 VOICE_IN_S(0.7). 롯데 사주 + 손금은 말소리가 0.2초에 시작해 0.7초 올리면 첫 음절이 작게 들려 0.12(2026-12-29 「앞부분 음량이 작다」) */
   voiceIn?: number
+  /** 영상 밑 겹(mirror-under.ts) — 이 조각들은 유리 · 전구 자리만 뚫린 알파 영상(webm)이고, 밑에 서아 없는 장면 그림 · 카메라(찍은 사진) · 전구 빛을 깐다.
+   *  롯데 분장 거울(2026-12-30 「손이 카메라 화면 뒤에 있다 · 초록 불이 일부 안 들어온다」). 1920×1080 기준 px */
+  under?: MirrorPlan
+}
+
+export interface MirrorPlan {
+  /** 알파 영상 조각 이름(확장자 없이 — .webm) */
+  clips: string[]
+  /** 서아 없는 장면 그림(base 안 .webp) */
+  clean: string
+  /** 카메라 원 가운데 · 지름 */
+  round: { x: number; y: number; d: number }
+  /** 전구 가운데 */
+  bulbs: { x: number; y: number }[]
 }
 
 /** 족자에 그릴 것 — AI 초상(painted) · 없으면 인화물, 그리고 화제(붓글씨 한 줄) */
@@ -315,6 +330,17 @@ const IDOL: VideoPlan = {
 /** 롯데 이동 영상 걷는 빠르기 — 보통(1.5)의 1.4배. 장면 사이 카드 없는 시간 4.6~6.8초를 줄인다(2026-12-26 어사이드 2차 V1 · 사용자 결정).
  *  2026-12-29 어사이드 3차 2-3: 이동 다섯 번이 처음부터 인쇄까지의 1/3(26.6초) → 2.1 → 2.5, 마저 틀기 최대 3배(finishRate) */
 const LOTTE_WALK = 2.5
+/** 분장 거울 — 거울 조각 넷을 MODNet 매트로 서아만 남기고 유리 · 전구 자리를 뚫었다(design-review/lotte-cine-review/matte/tools/compose.py, 2026-12-30).
+ *  밑 겹은 서아 없는 그림(mirror-clean) · 카메라 원(유리 안쪽보다 조금 크게 — 테 비탈은 영상이 덮는다) · 전구 열여섯(깨끗한 그림에서 잰 가운데, 247°는 늘 서아 뒤라 맞은편에서 옮김) */
+const LOTTE_MIRROR: MirrorPlan = {
+  clips: ['hi-mirror', 'idle-mirror-1', 'idle-mirror-2', 'talk-mirror'],
+  clean: 'mirror-clean',
+  round: { x: 754.6, y: 571.3, d: 784 },
+  bulbs: [
+    [743.9, 120], [916.7, 155.2], [1062.2, 255], [1157.9, 404.2], [1191.7, 579.4], [1158.6, 755.7], [1063.9, 908.6], [917.9, 1012.9],
+    [745.5, 1049.5], [572.7, 1012.9], [430, 905], [332, 757], [295.5, 589.1], [332.2, 406.2], [426.4, 257.2], [572.4, 156.3],
+  ].map(([x, y]) => ({ x, y })),
+}
 const LOTTE_CINE: VideoPlan = {
   base: '/assets/booth-programs/lotte-cine-video',
   start: 'door', firstFlow: 'ticket',
@@ -344,6 +370,7 @@ const LOTTE_CINE: VideoPlan = {
   // 옛 영화관 라운지 재즈 — 숨 섞인 부드러운 테너 색소폰 · 피아노 · 업라이트 베이스(2026-12-26 「관악기 소리가 깨진다」 → 트럼펫 곡에서 바꿈, design-review/nh-booth-bgm lotte-sax-a, 76초 반복)
   bgm: 'bgm.m4a',
   dissolve: 900,
+  under: LOTTE_MIRROR,
 }
 
 export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'nh-face': FACE, 'nh-saju': SAJU, 'nh-palm': PALM, later: LATER, cheese: CHEESE, tone: TONE, color: COLOR, skin: SKIN, 'idol-makeup': IDOL, 'lotte-cine-saju-palm': LOTTE_CINE }
@@ -415,9 +442,10 @@ export const bgmSrc = (plan: VideoPlan) => (plan.bgm!.startsWith('/') ? plan.bgm
 /** 그림 · 영상 이름(확장자 없이)이 있는 폴더 */
 const baseOf = (plan: VideoPlan, name: string) => plan.shared?.[name] ?? plan.base
 const picUrl = (plan: VideoPlan, name: string) => `${baseOf(plan, name)}/${name}.webp`
-const clipUrl = (plan: VideoPlan, name: string) => `${baseOf(plan, name)}/${name}.mp4`
+const clipExt = (plan: VideoPlan, name: string) => (plan.under?.clips.includes(name) ? 'webm' : 'mp4')
+const clipUrl = (plan: VideoPlan, name: string) => `${baseOf(plan, name)}/${name}.${clipExt(plan, name)}`
 /** 이 계획이 쓰는 장소 그림 / 영상 주소 */
-export const planPics = (plan: VideoPlan) => [...[...new Set(Object.values(plan.pics))].map((p) => picUrl(plan, p)), ...(Object.values(plan.moves).some((m) => m.curtain) ? [`${plan.base}/curtain-left.webp`, `${plan.base}/curtain-right.webp`] : [])]
+export const planPics = (plan: VideoPlan) => [...[...new Set(Object.values(plan.pics))].map((p) => picUrl(plan, p)), ...(Object.values(plan.moves).some((m) => m.curtain) ? [`${plan.base}/curtain-left.webp`, `${plan.base}/curtain-right.webp`] : []), ...(plan.under ? [picUrl(plan, plan.under.clean)] : [])]
 export const planClips = (plan: VideoPlan) => [...Object.values(plan.moves).map((m) => m.src), ...(plan.talks ?? []).map((s) => `talk-${s}`), ...Object.keys(plan.pics).flatMap((s) => [`hi-${s}`, ...Array.from({ length: plan.idles }, (_, i) => `idle-${s}-${i + 1}`)])].map((v) => clipUrl(plan, v))
 
 /** 한 번에 미리 받는 영상 수 */
@@ -522,11 +550,12 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
     <div className="vs" aria-hidden="true" ref={rootRef} data-nonstop={nonstop || undefined}>
       {(!nonstop || plateOn) && <img className="vs-v vs-plate" src={nonstop ? plateOn! : plateUrl} alt="" draggable={false} />}
       {nonstop && plateOn !== plateUrl && <img key={plateUrl} hidden src={plateUrl} alt="" onLoad={() => setPlateOn(plateUrl)} />}
-      {prev && <Film key={key(prev)} base={baseOf(plan, prev.src)} src={prev.src} play move={prev.move} sound={false} />}
-      <Film key={key(cur)} base={baseOf(plan, cur.src)} src={cur.src} play move={cur.move} finish={!cur.move && cur.at !== scene} finishRate={plan.finishRate} voiceIn={plan.voiceIn} sound={Boolean(cur.sound) && !mute} gain={plan.voices?.[cur.at] ?? plan.voice ?? 1}
+      {plan.under && [cur.src, prev?.src].some((c) => c && plan.under!.clips.includes(c)) && <MirrorUnderLayer plan={plan} under={plan.under} />}
+      {prev && <Film key={key(prev)} base={baseOf(plan, prev.src)} src={prev.src} ext={clipExt(plan, prev.src)} play move={prev.move} sound={false} />}
+      <Film key={key(cur)} base={baseOf(plan, cur.src)} src={cur.src} ext={clipExt(plan, cur.src)} play move={cur.move} finish={!cur.move && cur.at !== scene} finishRate={plan.finishRate} voiceIn={plan.voiceIn} sound={Boolean(cur.sound) && !mute} gain={plan.voices?.[cur.at] ?? plan.voice ?? 1}
         fade={cur.cut ? plan.dissolve : undefined}
         onShown={() => shown(cur.id)} onEnd={() => ended(cur.id, next)} onFail={nonstop ? () => (st.on ? ended(cur.id, next) : stuck(cur.id)) : undefined} />
-      <Film key={key(next)} base={baseOf(plan, next.src)} src={next.src} play={false} sound={false} />
+      <Film key={key(next)} base={baseOf(plan, next.src)} src={next.src} ext={clipExt(plan, next.src)} play={false} sound={false} />
       {(cur.move?.curtain || opening) && (
         <div key="curtain" className="vs-curtain" data-phase={cur.move?.curtain ? 'close' : st.on ? 'open' : 'shut'}
           style={{ ['--close' as string]: `${moveMs(cur.move ?? { src: '', out: 0, in: 0, len: 0, curtain: 1 })}ms`, ['--open' as string]: `${CURTAIN_OPEN_MS}ms` } as CSSProperties}>
@@ -547,12 +576,45 @@ export function VideoStage({ plan, scene, overlay, onArrive, mute = false, wake 
   )
 }
 
+/** 거울 밑 겹 — 서아 없는 장면 그림 위에 카메라(찍은 사진) 원 · 전구 빛. 영상과 같은 1920×1080 판을 화면에 꽉 채워(cover) 그린다 */
+function MirrorUnderLayer({ plan, under }: { plan: VideoPlan; under: MirrorPlan }) {
+  const m = useMirrorUnder()
+  const camRef = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const v = camRef.current
+    if (!v) return
+    if (v.srcObject !== m.stream) v.srcObject = m.stream
+    if (m.stream) void v.play().catch(() => undefined)
+  }, [m.stream, m.photo])
+  const pct = (v: number, of: number) => `${(v / of) * 100}%`
+  const { round } = under
+  return (
+    <div className="vs-under">
+      <div className="vs-under-box">
+        <img className="vs-under-clean" src={keptUrl(picUrl(plan, under.clean))} alt="" draggable={false} />
+        <div className="vs-under-cam" style={{ left: pct(round.x - round.d / 2, 1920), top: pct(round.y - round.d / 2, 1080), width: pct(round.d, 1920), height: pct(round.d, 1080) }}>
+          {m.photo
+            ? <img src={m.photo} alt="" draggable={false} />
+            : m.stream && <video ref={camRef} muted playsInline autoPlay data-mirrored={m.mirrored || undefined} />}
+        </div>
+        {m.bulbs && (
+          <div className="vs-under-bulbs" data-state={m.bulbs}>
+            {under.bulbs.map((b, k) => <i key={k} style={{ left: pct(b.x, 1920), top: pct(b.y, 1080) }} />)}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 /**
  * 영상 한 겹 — 미리 받아 첫 프레임에 멈춰 있다가 play 가 되면 한 번 튼다. 첫 프레임이 실제로 그려진 뒤에야 보인다(그 전엔 아래 겹이 보인다).
  * finish: 남은 몫이 길면 조금 빨리 · move: 걷는 앞뒤는 walk, 길은 FAST_RATE
  */
-function Film({ base, src, play, finish = false, finishRate = FINISH_MAX_RATE, move, sound = false, gain = 1, voiceIn = VOICE_IN_S, fade, onShown, onEnd, onFail }: {
+function Film({ base, src, ext = 'mp4', play, finish = false, finishRate = FINISH_MAX_RATE, move, sound = false, gain = 1, voiceIn = VOICE_IN_S, fade, onShown, onEnd, onFail }: {
   base: string; src: string; play: boolean; finish?: boolean; move?: Move
+  /** 파일 종류 — 알파 영상(거울 밑 겹)은 webm */
+  ext?: string
   /** 마저 틀기 가장 빠른 배속(VideoPlan.finishRate) */
   finishRate?: number
   /** 겹쳐 오는 시간(ms) — 없으면 FADE_MS(.vs-film 의 transition) */
@@ -569,7 +631,7 @@ function Film({ base, src, play, finish = false, finishRate = FINISH_MAX_RATE, m
 }) {
   const ref = useRef<HTMLVideoElement>(null)
   // 기기에 둔 파일이면 그것으로(고르기 부스, kept-files.ts) — 트는 도중 파일이 들어와도 주소를 바꾸지 않는다(처음부터 다시 돈다)
-  const url = useMemo(() => keptUrl(`${base}/${src}.mp4`), [base, src])
+  const url = useMemo(() => keptUrl(`${base}/${src}.${ext}`), [base, src, ext])
   const [seen, setSeen] = useState(false)
   /** 브라우저가 소리 있는 자동재생을 막아 소리 없이 틀었다 — 다시 켜지 않는다 */
   const blocked = useRef(false)
