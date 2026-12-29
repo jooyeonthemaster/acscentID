@@ -103,8 +103,9 @@ function spaced(ctx: Ctx, text: string, x: number, y: number, gap: number, align
 function filmBase(ctx: Ctx, w: number, h: number, vertical: boolean) {
   ctx.fillStyle = BLACK; ctx.fillRect(0, 0, w, h)
   ctx.fillStyle = FILM
-  if (vertical) ctx.fillRect(8, 0, w - 16, h)
-  else ctx.fillRect(0, 8, w, h - 16)
+  // 자르는 쪽(가운데 x 600)은 틈 없이 끝까지 — 칼이 10px 밀리면 옆 줄의 검은 틈이 가는 띠로 묻어 나왔다
+  if (vertical) ctx.fillRect(8, 0, w - 8, h)
+  else ctx.fillRect(0, 8, w, h - 8)
   grain(ctx, 0, 0, w, h, Math.round((w * h) / 240), 0.06)
 }
 
@@ -138,6 +139,10 @@ function stamp(d = new Date()): { date: string; time: string } {
 
 /** 구멍 — 바깥 가장자리 쪽 16px, 자르는 쪽은 28px 안(칼이 조금 밀려도 구멍이 덜 잘리게) */
 const PERF_W = 36, PERF_H = 24, PERF_STEP = 50
+/** 실제 인화(2026-12-29 사진)에서 잰 프린터 버릇 — 원판을 키워 바깥 네 변을 30px(2.5mm) 쯤 잘라 내고, 가운데 자르는 칼은 x 590 쯤(10px 왼쪽)에 든다.
+ *  그래서 바깥 구멍이 반쪽 나고 맨 위 구멍 줄 · 맨 아래 로고가 잘렸다(사용자 「두 번째 장 여백」 · 「위아래로도 잘려」).
+ *  구멍 · 글씨 · 로고를 모두 바깥 변에서 48px 넘게 들이고, 남는 여백이 그 버릇대로 잘렸을 때 양쪽이 비슷하게 남도록 놓는다. */
+const CROP = 30
 
 /** 운세 3~4문장 — 사주 이야기(앞 · 둘째 줄)에서 둘, 손금 풀이 · 한마디에서 하나씩(손을 못 쟀으면 사주 셋째 줄 · 덕담)
  *  2026-12-28 「너무 일관된 결과」 점검 — 손금 한마디가 주인공 손금(12가지)에 묶여 위 세 가지가 손님 57%였다 →
@@ -173,20 +178,23 @@ function photoStrip(ctx: Ctx, input: SajuPalmPrintInput) {
   const W = 600, H = READING_H
   filmBase(ctx, W, H, true)
   ctx.fillStyle = HOLE
-  // 구멍 줄 위아래 여백을 같게(38px · 3.2mm) — 위 1.35mm · 아래 5.1mm 로 쏠려 「여백이 안 맞는다」와 같은 결이었다(2026-12-29 어사이드 3차 5번)
-  for (let y = 38; y + PERF_H < H - 10; y += PERF_STEP) {
-    roundRect(ctx, 18, y, PERF_W, PERF_H, 6); ctx.fill()
-    roundRect(ctx, W - 28 - PERF_W, y, PERF_W, PERF_H, 6); ctx.fill()
+  // 구멍 34줄을 위아래 가운데에(63 ~ 1737) — 프린터가 30px 씩 잘라도 양끝 33px 가 남는다.
+  //   옆은 바깥 50 ~ 86(잘린 뒤 20px 남음) · 자르는 쪽 532 ~ 568(칼 590 이면 22px · 600 이면 32px)
+  for (let y = 63; y + PERF_H <= H - 63; y += PERF_STEP) {
+    roundRect(ctx, CROP + 20, y, PERF_W, PERF_H, 6); ctx.fill()
+    roundRect(ctx, 532, y, PERF_W, PERF_H, 6); ctx.fill()
   }
+  // 네 칸 자리 — 가로 가운데 310 = 잘린 뒤 남는 줄(30 ~ 590)의 가운데
+  const fx = 110, fw = 400, top = 122, bottom = H - 140, gap = 18
+  const mid = fx + fw / 2
   // 맨 위 — cine SALON
   if (art.logoCream) {
     const lw = 190, lh = lw * (art.logoCream.naturalHeight / art.logoCream.naturalWidth)
-    ctx.drawImage(art.logoCream, (W - lw) / 2, 30, lw, lh)
+    ctx.drawImage(art.logoCream, mid - lw / 2, 64, lw, lh)
   } else {
-    ctx.fillStyle = CREAM; ctx.font = `36px ${TITLE}`; ctx.textAlign = 'center'; ctx.fillText('cine SALON', W / 2, 66)
+    ctx.fillStyle = CREAM; ctx.font = `36px ${TITLE}`; ctx.textAlign = 'center'; ctx.fillText('cine SALON', mid, 100)
   }
   // 네 칸 — 얼굴 세 컷 · 손바닥
-  const fx = 74, fw = W - fx - 84, top = 104, bottom = H - 120, gap = 18
   const fh = (bottom - top - gap * 3) / 4
   const frames = [0, 1, 2, 3].map((i) => ({ x: fx, y: top + i * (fh + gap), w: fw, h: fh }))
   frames.slice(0, 3).forEach((f, i) => {
@@ -221,21 +229,21 @@ function photoStrip(ctx: Ctx, input: SajuPalmPrintInput) {
     }
   })
   // 가장자리 글씨 — 왼쪽 필름 이름, 오른쪽 칸 번호
-  edgeText(ctx, 'CINE SALON 2027  ◆  SAFETY FILM  ◆  5063', 64, top + 20, Math.PI / 2)
-  edgeText(ctx, 'CINE SALON 2027  ◆  SAFETY FILM  ◆  5063', 64, top + fh * 2 + gap * 2 + 20, Math.PI / 2)
+  edgeText(ctx, 'CINE SALON 2027  ◆  SAFETY FILM  ◆  5063', 92, top + 20, Math.PI / 2)
+  edgeText(ctx, 'CINE SALON 2027  ◆  SAFETY FILM  ◆  5063', 92, top + fh * 2 + gap * 2 + 20, Math.PI / 2)
   frames.forEach((f, i) => {
-    edgeText(ctx, `▸ ${i + 1}`, W - 72, f.y + 14, Math.PI / 2)
-    edgeText(ctx, `${i + 1}A`, W - 72, f.y + f.h / 2 + 6, Math.PI / 2)
+    edgeText(ctx, `▸ ${i + 1}`, 515, f.y + 14, Math.PI / 2)
+    edgeText(ctx, `${i + 1}A`, 515, f.y + f.h / 2 + 6, Math.PI / 2)
   })
   // 맨 아래 — 찍은 날 · 롯데시네마
   const { date } = stamp()
   ctx.fillStyle = CREAM; ctx.font = `22px ${MYEONGJO}`
-  spaced(ctx, date, fx + fw / 2, H - 76, 3, 'center')
+  spaced(ctx, date, mid, H - 100, 3, 'center')
   if (art.lotte) {
     const lh = 24, lw = lh * (art.lotte.naturalWidth / art.lotte.naturalHeight)
-    ctx.drawImage(art.lotte, fx + fw / 2 - lw / 2, H - 58, lw, lh)
+    ctx.drawImage(art.lotte, mid - lw / 2, H - 84, lw, lh)
   } else {
-    ctx.fillStyle = CREAM; ctx.font = `20px ${TITLE}`; spaced(ctx, 'LOTTE CINEMA', fx + fw / 2, H - 38, 4, 'center')
+    ctx.fillStyle = CREAM; ctx.font = `20px ${TITLE}`; spaced(ctx, 'LOTTE CINEMA', mid, H - 64, 4, 'center')
   }
 }
 
@@ -245,19 +253,20 @@ function fortuneStrip(ctx: Ctx, input: SajuPalmPrintInput) {
   const L = READING_H, S = 600
   filmBase(ctx, L, S, false)
   ctx.fillStyle = HOLE
-  // 양끝 32px 씩 같게 — 두 줄 구멍 가운데가 50 + 50k 로 나란하다(3차 5번)
-  for (let u = 32; u + PERF_W < L - 10; u += PERF_STEP) {
-    roundRect(ctx, u, 18, PERF_W, PERF_H, 6); ctx.fill()
-    roundRect(ctx, u, S - 28 - PERF_H, PERF_W, PERF_H, 6); ctx.fill()
+  // 구멍 34개를 길이 가운데에(57 ~ 1743, 잘린 뒤 양끝 27px).
+  //   옆은 바깥 50 ~ 74(잘린 뒤 20px) · 자르는 쪽 562 ~ 586(칼 590 이면 이 줄에 10px 가 더 붙어 24px · 600 이면 14px)
+  for (let u = 57; u + PERF_W <= L - 57; u += PERF_STEP) {
+    roundRect(ctx, u, CROP + 20, PERF_W, PERF_H, 6); ctx.fill()
+    roundRect(ctx, u, 562, PERF_W, PERF_H, 6); ctx.fill()
   }
-  const top = 70, h = S - top - 80
+  const top = 100, h = 436
 
-  // 초상 칸
-  const a = { x: 44, y: top, w: 360, h }
+  // 초상 칸 — 양끝 60px(잘린 뒤 30px)
+  const a = { x: 60, y: top, w: 360, h }
   filmFrame(ctx, a.x, a.y, a.w, a.h, () => cover(ctx, input.photo, input.portrait ? null : input.focus, a.x, a.y, a.w, a.h))
 
   // 운세 칸 — 필름 위 자막(테두리 선 없이)
-  const b = { x: a.x + a.w + 20, y: top, w: 1030, h }
+  const b = { x: a.x + a.w + 20, y: top, w: 1000, h }
   ctx.save()
   roundRect(ctx, b.x, b.y, b.w, b.h, 10); ctx.clip()
   const g = ctx.createRadialGradient(b.x + b.w * 0.5, b.y + b.h * 0.45, 40, b.x + b.w * 0.5, b.y + b.h * 0.45, b.w * 0.6)
@@ -299,7 +308,7 @@ function fortuneStrip(ctx: Ctx, input: SajuPalmPrintInput) {
 
   // QR 칸 — 운세 칸과 같은 어두운 칸에 QR 하나만(2026-12-29 사용자 「어두운 배경으로 단순하게 QR만」).
   //   QR 은 흰 바탕이 있어야 휴대폰이 읽는다 — 흰 둥근 판(조용한 여백 포함) 하나만 얹는다. QR 이 없으면(인화지 QR 끔) 인장.
-  const c = { x: b.x + b.w + 20, y: top, w: L - (b.x + b.w + 20) - 40, h }
+  const c = { x: b.x + b.w + 20, y: top, w: L - (b.x + b.w + 20) - 60, h }
   ctx.save()
   roundRect(ctx, c.x, c.y, c.w, c.h, 10); ctx.clip()
   ctx.fillStyle = '#120c0a'; ctx.fillRect(c.x, c.y, c.w, c.h)
@@ -316,8 +325,8 @@ function fortuneStrip(ctx: Ctx, input: SajuPalmPrintInput) {
   }
 
   // 가장자리 글씨(바깥쪽 구멍과 칸 사이 · 자르는 쪽 구멍과 칸 사이)
-  ;[a, b, c].forEach((f, i) => edgeText(ctx, `▸ ${i + 5}   ${i + 5}A`, f.x + 6, top - 14, 0))
-  edgeText(ctx, 'CINE SALON 2027  ◆  SAFETY FILM  ◆  5063', 60, top + h + 22, 0)
+  ;[a, b, c].forEach((f, i) => edgeText(ctx, `▸ ${i + 5}   ${i + 5}A`, f.x + 6, top - 12, 0))
+  edgeText(ctx, 'CINE SALON 2027  ◆  SAFETY FILM  ◆  5063', 76, top + h + 18, 0)
 }
 
 export function renderSajuPalmPrint(program: ProgramDef, input: SajuPalmPrintInput): string {

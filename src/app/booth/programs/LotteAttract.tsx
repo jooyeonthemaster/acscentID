@@ -22,8 +22,8 @@ export function LotteSample() {
     <div className="cs-sample">
       <figure>
         <div className="cs-strips">
-          <img className="cs-strip-photo" src="/assets/booth-programs/lotte-cine/sample-strip-photo.jpg?v=1229b" alt="얼굴 세 컷과 손바닥 사진 견본" width={300} height={900} />
-          <img className="cs-strip-fortune" src="/assets/booth-programs/lotte-cine/sample-strip-fortune.jpg?v=1229b" alt="신년운세 사진 견본" width={900} height={300} />
+          <img className="cs-strip-photo" src="/assets/booth-programs/lotte-cine/sample-strip-photo.jpg?v=1229c" alt="얼굴 세 컷과 손바닥 사진 견본" width={300} height={900} />
+          <img className="cs-strip-fortune" src="/assets/booth-programs/lotte-cine/sample-strip-fortune.jpg?v=1229c" alt="신년운세 사진 견본" width={900} height={300} />
         </div>
       </figure>
     </div>
