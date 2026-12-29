@@ -281,6 +281,19 @@ test('부스 — 정상이면 오늘 손님 · 인화 · 카메라 · 프린터,
   assert.equal(back.out[0]?.state, 'resolved')
 })
 
+test('부스 — 앱이 다시 켜져 옛 화면이 닫힘 신호 없이 사라지면 「같은 모드 화면」으로 세지 않고, 둘이 같이 돌면 센다', () => {
+  const now = DAY
+  const old = { status: boothStatus(now - 2 * MIN, { bootAt: now - 20 * MIN }), receivedAt: now - 2 * MIN }
+  const fresh = { status: boothStatus(now, { bootAt: now - 90_000 }), receivedAt: now }
+  let seen: string[] = []
+  const r = run('jeiu-pick', emptyMemory(), now, true, (t) => { const v = judgeBooth(t, cfg, { units: { old1234ab: old, new1234ab: fresh } }, noActs); seen = t.details.map((d) => d.label); return v })
+  assert.ok(!seen.includes('같은 모드 화면'))
+  assert.equal(r.health, 'ok')
+  const twin = { status: boothStatus(now - 30_000, { bootAt: now - 20 * MIN }), receivedAt: now - 30_000 }
+  run('jeiu-pick', emptyMemory(), now, true, (t) => { judgeBooth(t, cfg, { units: { old1234ab: twin, new1234ab: fresh } }, noActs); seen = t.details.map((d) => d.label) })
+  assert.ok(seen.includes('같은 모드 화면'))
+})
+
 test('부스 — 캐논 끊김 3분이면 카메라 장애, 웹캠 부스(브리지 못 봄)는 안 셈', () => {
   const mem = emptyMemory()
   const cam = { reachable: true, connected: false, model: null, error: 'no camera', seen: true }
