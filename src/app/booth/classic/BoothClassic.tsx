@@ -18,6 +18,7 @@
  */
 
 import { FramePicker } from '@/components/photobooth/FramePicker'
+import { shareOrigin } from '@/lib/photobooth/share-origin'
 import { IDOL_SHOT_EDGE, IdolConceptPicker, IdolDesignPicker, IdolStagePanel, useIdolStage } from '@/components/photobooth/IdolStage'
 import { drawIdolDesign } from '@/lib/booth/idol-layouts'
 import { makePrintQr, renderIdolPrint, uploadResultPhoto, type IdolPrintArgs } from '@/lib/booth/print-qr'
@@ -1648,7 +1649,7 @@ export function BoothClassic() {
           if (!shotIdRef.current) await logShot()
           if (!shotIdRef.current) throw new Error('촬영 기록이 없어요')
           const path = await uploadResultPhoto({ shotId: shotIdRef.current }, clean)
-          const url = withBoothLang(`${window.location.origin}${path}`, langRef.current)
+          const url = withBoothLang(`${shareOrigin()}${path}`, langRef.current)
           const qr = await makePrintQr(url)
           setResultUrl(renderIdolPrint(idolPrint, qr.image))
           setSaveQr({ url, qrDataUrl: qr.qrDataUrl })
@@ -1716,7 +1717,7 @@ export function BoothClassic() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.path) throw new Error(data.error || `업로드 실패 (${res.status})`)
-      const url = withBoothLang(`${window.location.origin}${data.path}`, langRef.current)
+      const url = withBoothLang(`${shareOrigin()}${data.path}`, langRef.current)
       const qrDataUrl = await QRCode.toDataURL(url, { width: 640, margin: 1 })
       setSaveQr({ url, qrDataUrl })
       setSaveQrOpen(true)

@@ -7,8 +7,8 @@
 //   두 줄이 같은 틀(12-29 밤 인화 본 사용자 「두 장 일관되게」): [그림 | 풀이(같은 글 크기) | 기둥 넷 + 같은 QR(위 cine SALON · 찍은 날, 아래 띠 · 일간(손 모양) · LOTTE CINEMA)]
 //   ① 사주 줄(원판 왼쪽 반): 얼굴 사진 · 사주 풀이 · 원국(일주 금빛)
 //   ② 손금 줄(원판 오른쪽 반): 손바닥(오린 손 + 금빛 손금 + 주인공 손금 점선 동그라미) · 손금 풀이 · 손금 네 선(주인공 금빛)
-//   두 줄 모두 1800×600 으로 그린다(v=0 바깥 변 · v=600 자르는 쪽). 원판에는 왼쪽 줄은 왼쪽으로(-90도), 오른쪽 줄은 오른쪽으로(+90도) 눕혀
-//   글 윗머리가 늘 바깥 변 쪽 — 프린터가 바깥 네 변을 30px 자르고 칼이 x 590 쯤에 드는 버릇(CROP)에 두 줄이 같은 여백으로 맞는다.
+//   두 줄 모두 1800×600 으로 그려 원판에 둘 다 같은 쪽(-90도)으로 눕힌다(12-29 현장 「방향이 달라 좌우 여백이 다르다」 — 전엔 왼쪽 -90 · 오른쪽 +90).
+//   프린터가 바깥 네 변을 30px 자르고 칼이 x 590 쯤에 드는 버릇(CROP) — 줄 세로로 보이는 자리는 예전과 같다(renderSajuPalmPrint).
 //   휴대폰 · 화면에는 같은 줄을 세워서(눕히지 않고) 한 장씩 — renderSajuPalmStrip.
 
 import type { ProgramDef } from '@/lib/booth/programs/catalog'
@@ -417,12 +417,17 @@ export function renderSajuPalmPrint(program: ProgramDef, input: SajuPalmPrintInp
   canvas.width = READING_W; canvas.height = READING_H
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   const lay = layoutOf(ctx, readings(input))
-  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 600, READING_H); ctx.clip()
+  // 두 줄을 같은 쪽으로 눕힌다(둘 다 -90도, 글 윗머리가 원판 왼쪽) — 2026-12-29 현장 인화 「서로 방향이 다르게 나와 가로로 놓으면 좌우 여백이 다르다」.
+  //   예전엔 왼쪽 줄 -90 · 오른쪽 줄 +90 이라 프린터가 원판 위아래를 다르게 자르면 두 장의 왼쪽 · 오른쪽 여백이 서로 반대로 달랐다. 같은 쪽이면 늘 같다.
+  //   줄 세로(v)로 보이는 자리는 예전과 같게 — 왼쪽 줄은 원판 x 30 ~ 590(v 30 ~ 590), 오른쪽 줄은 x 590 ~ 1170 이 v 30 ~ 610 이 되도록 x = 560 + v 에 그린다
+  //   (칼 x 590 · 바깥 30px 자름, CROP). v 600 ~ 610(원판 x 1160 ~ 1170)은 필름 색으로 미리 깐다
+  ctx.fillStyle = FILM; ctx.fillRect(1160, 0, READING_W - 1160, READING_H)
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 590, READING_H); ctx.clip()
   ctx.translate(0, READING_H); ctx.rotate(-Math.PI / 2)
   sajuStrip(ctx, input, lay)
   ctx.restore()
-  ctx.save(); ctx.beginPath(); ctx.rect(600, 0, 600, READING_H); ctx.clip()
-  ctx.translate(READING_W, 0); ctx.rotate(Math.PI / 2)
+  ctx.save(); ctx.beginPath(); ctx.rect(590, 0, READING_W - 590, READING_H); ctx.clip()
+  ctx.translate(560, READING_H); ctx.rotate(-Math.PI / 2)
   palmStrip(ctx, input, lay)
   ctx.restore()
   const out = canvas.toDataURL('image/jpeg', 0.92)

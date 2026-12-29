@@ -43,6 +43,9 @@ function takeUpdateDone(): { app: string | null } | null {
 }
 
 /** 지금 깔린 앱 버전 — 브라우저 · 안드로이드 앱이면 null */
+/** 화면 버전 — 웹을 배포할 때마다 바뀐다(next.config BUILD_STAMP, 한국 시간 월일.시분). 앱 업데이트(화면 새로 받기)마다 숫자가 바뀌어 보이게 */
+export const SCREEN_VERSION = process.env.NEXT_PUBLIC_BUILD_STAMP || ''
+
 function useAppVersion() {
   const [version, setVersion] = useState<string | null>(null)
   useEffect(() => {
@@ -200,7 +203,7 @@ export function UpdateDoneNotice() {
     <AdminPopup label="업데이트" focusKey="done" onClose={close}>
       <CheckCircle2 className="upd-icon" size={44} strokeWidth={2} aria-hidden="true" />
       <p className="qcf-title">업데이트를 마쳤어요</p>
-      <p className="qcf-desc" role="status">{done.app ? `앱 ${version ?? done.app} · 화면도 최신으로 바꿨어요.` : '화면을 최신으로 바꿨어요.'} 관리자 창은 다시 열어 주세요.</p>
+      <p className="qcf-desc" role="status">{done.app ? `앱 ${version ?? done.app} · 화면 버전 ${SCREEN_VERSION || '최신'}으로 바꿨어요.` : `화면 버전 ${SCREEN_VERSION || '최신'}으로 바꿨어요.`} 관리자 창은 다시 열어 주세요.</p>
       <div className="qcf-actions qcf-actions--one"><button type="button" className="qcf-btn qcf-btn--primary" data-autofocus onClick={close}>확인</button></div>
     </AdminPopup>
   )
@@ -209,7 +212,13 @@ export function UpdateDoneNotice() {
 /** 지금 앱 버전 글자 — 포토부스 관리자 홈 제목 옆. 앱이 아니면 안 보인다 */
 export function AppVersion({ className }: { className?: string }) {
   const version = useAppVersion()
-  return version ? <span className={className}>앱 버전 {version}{needsReinstall(version) ? ' · 옛 버전, 다시 설치 필요' : ''}</span> : null
+  if (!version && !SCREEN_VERSION) return null
+  return (
+    <span className={className}>
+      {version ? `앱 버전 ${version}` : ''}{version && SCREEN_VERSION ? ' · ' : ''}{SCREEN_VERSION ? `화면 버전 ${SCREEN_VERSION}` : ''}
+      {version && needsReinstall(version) ? ' · 옛 버전, 다시 설치 필요' : ''}
+    </span>
+  )
 }
 
 /** 키오스크 관리자 홈 맨 아래 줄 — 지금 버전과 「최신 버전으로 업데이트」 */
@@ -218,7 +227,7 @@ export function UpdateRow({ fallbackVersion }: { /** 윈도우 앱이 아닐 때
   return (
     <section className="upd-row" aria-label="버전과 업데이트">
       <div>
-        <b>{version ? `앱 버전 ${version}` : fallbackVersion || '브라우저'}</b>
+        <b>{version ? `앱 버전 ${version}` : fallbackVersion || '브라우저'}{SCREEN_VERSION ? ` · 화면 버전 ${SCREEN_VERSION}` : ''}</b>
         <span>누르면 바로 업데이트해요. 손님이 없을 때는 자동으로 업데이트돼요.</span>
       </div>
       <UpdateCheckButton className="rt-btn rt-btn--primary" />

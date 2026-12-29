@@ -18,6 +18,7 @@
  */
 
 import '@/components/mac/mac.css'
+import { shareOrigin } from '@/lib/photobooth/share-origin'
 import { macFontVars } from '@/components/mac/theme'
 import { FramePicker } from '@/components/photobooth/FramePicker'
 import { IDOL_SHOT_EDGE, IdolConceptPicker, IdolDesignPicker, IdolStagePanel, useIdolStage } from '@/components/photobooth/IdolStage'
@@ -1704,7 +1705,7 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
         const clean = renderIdolPrint(idolPrint, null)
         try {
           const path = await uploadResultPhoto(await uploadAuth(), clean)
-          const url = withBoothLang(`${window.location.origin}${path}`, langRef.current)
+          const url = withBoothLang(`${shareOrigin()}${path}`, langRef.current)
           const qr = await makePrintQr(url)
           setResultUrl(renderIdolPrint(idolPrint, qr.image))
           setSaveQr({ url, qrDataUrl: qr.qrDataUrl })
@@ -1765,7 +1766,7 @@ export function BoothClient({ design = 'retro' }: { design?: 'retro' | 'mac' }) 
     try {
       // 서버가 촬영 기록(데모는 데모 표)으로 요청을 확인한다 — 기록이 아직 없으면(네트워크 지연) 먼저 만든다
       const path = await uploadResultPhoto(await uploadAuth(), resultUrl)
-      const url = withBoothLang(`${window.location.origin}${path}`, langRef.current)
+      const url = withBoothLang(`${shareOrigin()}${path}`, langRef.current)
       const qrDataUrl = await QRCode.toDataURL(url, { width: 640, margin: 1 })
       setSaveQr({ url, qrDataUrl })
       setSaveQrOpen(true)

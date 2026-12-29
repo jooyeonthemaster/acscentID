@@ -55,6 +55,8 @@ export interface BoothShell {
     shell: string
     version: string
     appUrl: string
+    /** config appName(전용 앱 이름 — 「cine SALON 신년운세」) */
+    appName?: string
     printerName: string | null
     zoomFactor: number
   }>

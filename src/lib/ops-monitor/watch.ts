@@ -549,7 +549,9 @@ export function judgeBooth(t: Tracker, cfg: AlertSettings, file: BoothBeatFile |
   if (st.printerState) t.detail('프린터', `${PRINTER_LABEL[st.printerState]}${st.printer ? ` · ${st.printer}` : ''}`, st.printerState === 'ok' ? 'ok' : 'bad')
   if (!off && silent > 3 * 60_000) { t.detail('응답', `${silentMin}분째 없음`, 'warn'); warn = true }
   if (st.screen === 'admin') warn = true
-  t.detail('앱', st.app ?? '브라우저로 열림', st.inApp ? undefined : 'warn')
+  // 전용 앱(주소 only — 시네살롱 앱)이면 그 이름, 아니면 일반 포토부스 앱. 화면 버전(배포 번호)도 같이
+  const appKind = st.locked ? `${st.appName || '전용 앱'}(전용)` : '일반 포토부스 앱'
+  t.detail('앱', st.inApp ? `${appKind} ${st.app ?? ''}`.trim() : '브라우저로 열림', st.inApp ? undefined : 'warn')
   if (!st.inApp) warn = true
   // 다른 화면 — 지금 화면이 켜진 뒤에도 응답한 것만. 앱 업데이트 · 다시 켜기로 옛 화면이 닫힘 신호 없이 사라지면
   // 5분 동안 「2곳에서 실행 중」으로 잘못 떴다(2026-12-29 롯데 1.2.10 업데이트, 사용자 「2곳에서 실행중이라고 뜨는 이유」)

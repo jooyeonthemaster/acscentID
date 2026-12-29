@@ -7,6 +7,7 @@
 // 별내와 달리 원격 명령은 받지 않는다(보여 주기만). 데모 화면(?demo=1)에서는 켜지 않는다.
 
 import { boothAdminOpenNow } from '@/lib/booth/admin-bus'
+import { lockedBoothMode } from '@/lib/booth/locked-app'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { probeDslrBridge } from '@/lib/photobooth/dslr-bridge'
 import { deployIdOf } from '@/lib/device-update'
@@ -133,6 +134,8 @@ export function startBoothBeat(opts: BoothBeatOptions): () => void {
     const t = readToday()
     return {
       at: Date.now(), bootAt, app: info?.version ?? null, web, inApp: Boolean(shell),
+      // 전용 앱(시네살롱 등)인지 — 상황판 「앱」 줄에 앱 이름으로(2026-12-29 사용자 「상황판에 롯데용 앱으로 안 되어 있다」)
+      appName: info?.appName ?? null, locked: lockedBoothMode(),
       screen: boothAdminOpenNow() ? 'admin' : opts.screen(),
       camera,
       printer: info?.printerName ?? null,

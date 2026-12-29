@@ -59,6 +59,9 @@ export interface BoothBeatStatus {
   /** 화면(웹) 배포 번호 */
   web: string | null
   inApp: boolean
+  /** 앱 이름(config appName — 「cine SALON 신년운세」 등 전용 앱) · 이 화면이 하나만 여는 프로그램(전용 앱, locked-app.ts). 옛 화면은 없음 */
+  appName?: string | null
+  locked?: string | null
   /** pick(고르는 화면) · admin(관리자 창) · 프로그램 id(tone · skin · idol-makeup …) */
   screen: string
   /** 캐논 카메라 브리지 — 앱 밖이면 null. seen = 이번에 켠 뒤 브리지가 한 번이라도 답했나(웹캠 부스는 늘 false) */

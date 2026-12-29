@@ -4,6 +4,7 @@
 import QRCode from 'qrcode'
 import { FUNGROUND_SITE, isFungroundSite } from '@/lib/funground/demo'
 import { formatResultKeep, RESULT_PHOTO_SHORT_TTL_HOURS, RESULT_PHOTO_TTL_HOURS } from '@/lib/photobooth/result-photo'
+import { shareOrigin } from '@/lib/photobooth/share-origin'
 
 export interface SavedLink {
   /** 폰에서 여는 전체 주소(QR) */
@@ -45,7 +46,7 @@ export async function savePhoto(ticket: string, jpeg: string, site?: 'jimff', ti
   if (!res.ok) throw await readError(res, '사진을 올리지 못했어요.')
   const data = await res.json()
   // 프로그램 사진은 브랜드 표기 없이(plain=1) 보여 준다
-  const url = `${window.location.origin}${data.path}?plain=1`
+  const url = `${shareOrigin()}${data.path}?plain=1`
   return { url, qr: await makeScreenQr(url), token: String(data.token), kind: 'photo' }
 }
 
@@ -80,7 +81,7 @@ export async function saveVideo(ticket: string, blob: Blob, onProgress: (ratio: 
     xhr.send(blob)
   })
   onProgress(1)
-  const url = `${window.location.origin}${path}`
+  const url = `${shareOrigin()}${path}`
   return { url, qr: await makeScreenQr(url), token: String(token), kind: 'video' }
 }
 

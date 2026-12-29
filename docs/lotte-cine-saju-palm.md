@@ -320,3 +320,16 @@ CARTE POSTALE(행운 · 덕담 · 「재미로 보는 새해 운세예요」) | 
 - **결과 스크린**: 감겨 내려오기 · 미세 흔들림 · 깜빡임 · 흠집을 뺐다(사용자 「굳이 영사 화면처럼 흔들리게 하지 않아도」). 리더 3 · 2 · 1 뒤 차분히 밝아짐, 그레인은 멈춘 옅은 결.
 - **인화 두 장 같은 틀**(사용자 「사주 쪽 여백 · 글자 크기 · 칸 비율이 손금과 다르다 · 둘 다 오른쪽에 같은 QR · 일주 월주 년주는 그 왼쪽」): [그림 360 | 풀이 820 | 끝 칸 480]. 키워드 · 글 크기는 두 풀이가 다 들어가는 같은 값(layoutOf, 글 36 → 28, 넘치면 뒤 문장을 통째로 덜어 냄). 끝 칸은 두 장 모두 위 cine SALON · 찍은 날, 가운데 기둥 넷 + 같은 QR, 아래 띠 · 일간(손 모양) · LOTTE CINEMA. 사주는 원국(일주 금빛), 손금은 生命 · 頭腦 · 感情(· 運命) 선(주인공 손금 금빛). 휴대폰 · 화면용은 QR 대신 인장.
 - 확인: design-review/lotte-cine-review/three-1229(인화 · 결과) · curtain-1229(막 0.2초마다, `CURTAIN_SHOTS=1`).
+
+## 12-30 새벽 — 현장 사진 반영 · QR 주소 neander.co.kr
+
+- 저장 화면 QR 카드 제목 「휴대폰에 두 장 저장」이 카드 밖으로 나가던 것 — 제목이 줄을 바꿔 칸 안에 들어간다(`lotte-cine.css` `.pg-sp-qr`).
+- 인화 두 줄이 서로 반대로 돌아 나와 좌우 여백이 달랐다 → 두 줄 모두 같은 방향(-90°)으로 그린다(`saju-palm-print.ts` `renderSajuPalmPrint`). 칼 자리(x 590) · 바깥 30px 여백은 그대로.
+- 화면 버전 — 빌드할 때마다 바뀌는 한국 시간 「월일.시분」(`next.config.ts` `NEXT_PUBLIC_BUILD_STAMP`). 관리자 창에 「앱 버전 1.2.10 · 화면 버전 1230.0130」처럼 보인다(`UpdateCheck.tsx`).
+- 현장 기기 상황판 — 전용 앱이면 「앱: cine SALON 신년운세(전용) 1.2.10」, 일반 앱이면 「일반 포토부스 앱 1.2.10」(`booth-beat.ts` 가 appName · locked 를 보낸다).
+- 전용 앱 아이콘 — 짐플렉스 앱 아이콘 틀(버건디 · 금 테두리 두 겹 · 위 「✦ cine SALON ✦」 · 가운데 필름 릴 · 아래 금 알약 「신년운세」). 원본 B2B `작업자료/앱아이콘_시네살롱_1229`, 설치 파일은 `release/.lotte/cinesalon.ico` 로 바로가기 아이콘을 깐다.
+- **손님 QR 주소를 neander.co.kr 로**(사용자 「앞으로는 neander.co.kr, 네안데르 바닥글도 같이」) — 운영(acscent.co.kr)에서 만든 결과 QR 은 `https://neander.co.kr/booth/photo/<토큰>…` · `/booth/video/<토큰>`(`src/lib/photobooth/share-origin.ts`). 프로그램 · 일반 포토부스 · 클래식 부스 결과 모두. 휴대폰 → 부스 사진 올리기(/booth/upload · 앨범) · JIMFF(jimfflex 주소)는 그대로.
+  - neander 저장소 `src/app/[locale]/booth/{photo,video}/[token]` 이 이 저장소의 결과 페이지를 iframe 으로 품고, 위는 네안데르 머리글(로고 → 홈), 아래는 사업자 정보 바닥글. 아래쪽 연락 바는 /booth 에서 숨긴다.
+  - 이 저장소 `next.config.ts` 가 /booth/photo · /booth/video 만 `frame-ancestors` 로 neander.co.kr(+ 미리보기 *.vercel.app · localhost)을 허락하고, 그 두 경로에는 X-Frame-Options 를 안 붙인다.
+  - **배포 차례: neander 먼저 → acscent.** 반대면 QR 이 없는 페이지로 간다.
+  - 확인 `design-review/lotte-cine-review/ne-1230/` (워크 `NEANDER=http://localhost:3160`).

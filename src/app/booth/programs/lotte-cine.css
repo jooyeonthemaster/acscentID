@@ -229,9 +229,9 @@
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-sp-qr { display: flex; align-items: center; gap: 18px; padding: 16px; border-radius: 12px; border: 1px solid rgba(189, 155, 106, .7); background: #fffaf3; color: var(--cs-ink); }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-sp-qr .pg-qr-code { flex: none; display: grid; place-items: center; width: 150px; height: 150px; color: var(--cs-red); }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-sp-qr .pg-qr-code img { width: 150px; height: 150px; }
-.pg.pg[data-program='lotte-cine-saju-palm'] .pg-sp-qr > div:last-child { display: grid; gap: 6px; align-content: center; }
+.pg.pg[data-program='lotte-cine-saju-palm'] .pg-sp-qr > div:last-child { display: grid; gap: 6px; align-content: center; flex: 1 1 0; min-width: 0; }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-sp-qr b,
-.pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-sp-qr b { display: block; white-space: nowrap; font-family: var(--cs-title); font-weight: 400; font-size: 28px; line-height: 1.15; color: var(--cs-red); }
+.pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-sp-qr b { display: block; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; font-family: var(--cs-title); font-weight: 400; font-size: 28px; line-height: 1.15; color: var(--cs-red); } /* 부스 화면 배율에서 칸 밖으로 삐져나와(2026-12-29 현장 사진) 줄을 넘긴다 */
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-sp-qr p,
 .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-sp-qr p { margin: 0; font-size: 18px; font-weight: 600; color: var(--cs-ink); }
 .pg.pg[data-program='lotte-cine-saju-palm'] .pg-sp-qr small,
@@ -281,7 +281,7 @@
 .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-sp-qr .pg-qr-code,
 .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-sp-qr .pg-qr-code img { width: 128px; height: 128px; }
 .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-sp-qr > div:last-child { min-width: 0; }
-.pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-sp-qr b { font-size: 24px; }
+.pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-sp-qr b { font-size: 22px; }
 
 /* ═════════ 2026-12-26 어사이드 2차 검토(design-review/lotte-cine-review/round-2) ═════════ */
 /* 제목줄 — 늘 맨 위(시작 화면 투명 단추보다 위), 바탕을 짙게(밝은 벽 위 크림 로고 대비, D3). 시작 화면에서는 「처음으로」 숨김(T7) */
@@ -538,7 +538,7 @@
 /* 저장 QR 128 → 176px(목업 m3) — 글은 한 단계 작게 */
 .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-sp-qr .pg-qr-code,
 .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-sp-qr .pg-qr-code img { width: 176px; height: 176px; }
-.pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-sp-qr b { font-size: 24px; }
+.pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-sp-qr b { font-size: 22px; }
 .pg.pg.pg[data-video][data-program='lotte-cine-saju-palm'][data-kind] .pg-body .pg-sp-qr p { font-size: 17px; }
 
 /* 영상판 제목줄 단계 알약(생년월일 · 손바닥·얼굴 · 사진 인화) 숨김 — 아래 띠 「다음 · ○○」이 같은 일을 한다(2026-12-29 어사이드 3차 Q5 · 사용자 결정) */
