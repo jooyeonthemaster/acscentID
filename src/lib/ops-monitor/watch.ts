@@ -551,7 +551,9 @@ export function judgeBooth(t: Tracker, cfg: AlertSettings, file: BoothBeatFile |
   if (st.screen === 'admin') warn = true
   t.detail('앱', st.app ?? '브라우저로 열림', st.inApp ? undefined : 'warn')
   if (!st.inApp) warn = true
-  const others = units.filter((u) => u !== pick && now - u.receivedAt < 5 * 60_000)
+  // 다른 화면 — 지금 화면이 켜진 뒤에도 응답한 것만. 앱 업데이트 · 다시 켜기로 옛 화면이 닫힘 신호 없이 사라지면
+  // 5분 동안 「2곳에서 실행 중」으로 잘못 떴다(2026-12-29 롯데 1.2.10 업데이트, 사용자 「2곳에서 실행중이라고 뜨는 이유」)
+  const others = units.filter((u) => u !== pick && now - u.receivedAt < 5 * 60_000 && u.receivedAt > st.bootAt)
   if (others.length) { t.detail('같은 모드 화면', `${others.length + 1}곳에서 실행 중`, 'warn'); warn = true }
   const problems = t.finish()
   const summary = problems.length ? problems[0].title : closed ? `화면 닫힘 · ${hm(closed.at)}` : warn && silent > 3 * 60_000 ? `${silentMin}분째 응답 없음` : `${st.screen === 'pick' ? '대기 중' : nowLabel} · 오늘 ${guests}명`
