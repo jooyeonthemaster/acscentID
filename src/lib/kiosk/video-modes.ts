@@ -21,6 +21,8 @@ export const KIOSK_VIDEO_MODES: readonly KioskVideoMode[] = [
   { base: 'ai-color', label: 'AI 퍼스널 컬러 · 영상판', note: '컬러리스트 서하의 아틀리에 영상 · 사진 한 장으로 컬러 진단' },
   { base: 'studio-draw', label: '캐리커처 · 영상판', note: '거리 화가 모루의 화실 영상 · 건당 생성 비용' },
   { base: 'studio-makeup', label: '버추얼 메이크업 · 영상판', note: '백스테이지 아티스트 이안의 전구 거울 영상' },
+  { base: 'studio-career', label: 'NEXT! 미래 직업 탐색 · 영상판', note: '진로 탐험가 나래의 탐험소 영상 · 질문 일곱 개와 관상 사진' },
+  { base: 'ai-tarot', label: 'AI 타로 · 영상판', note: '타로 리더 루나의 등나무 찻집 영상 · 카드 세 장' },
 ]
 
 export const VIDEO_MODE_SUFFIX = '-video'

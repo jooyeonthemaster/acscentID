@@ -5,12 +5,10 @@
 /** 카드 이름 → 길잡이 */
 export const VIDEO_SOON_GUIDE: Record<string, string> = {
   'kwave-2026': '명리 조향사 소원',
-  'ai-tarot': '타로 리더 루나',
   'studio-nail': '네일 아티스트 보라',
   'studio-card': '그래픽 디자이너 준',
   'studio-skin': '스킨케어 연구원 이슬',
   'studio-voice': '사운드 엔지니어 도윤',
-  'studio-career': '진로 탐험가 나래',
   'studio-cocktail': '바텐더 미아',
   'studio-barista': '바리스타 하준',
   'studio-taste-dna': '미식 탐험가 단비',

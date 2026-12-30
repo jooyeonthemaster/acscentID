@@ -73,11 +73,12 @@ const single = (group: DemoGroup, ref: string, name?: string): DemoProgram => {
   return { id: ref, group, name: name ?? c.name, desc: c.desc, opens: [{ ...c, label: '열기' }] }
 }
 
-/** 대표 — 영상판까지 완성된 체험 12가지 */
+/** 대표 — 영상판까지 완성된 체험 14가지 */
 export const FEATURED: DemoProgram[] = [
   program('saju', 'fortune', '사주', '생년월일과 사진 한 컷으로 새해 사주를 풀어 사주 카드로 뽑아 줘요.', [['b:event-nh-saju-video', '영상판'], ['b:event-nh-saju', '기본판'], ['b:event-nh-saju-robot', '로봇판'], ['k:kwave-2026', '사주 향 처방']]),
   program('face', 'fortune', '관상', '얼굴을 부위별로 재고, 옛 관상 법칙으로 하나씩 풀어 줘요.', [['b:event-nh-face-video', '영상판'], ['b:event-nh-face', '기본판'], ['b:event-nh-face-robot', '로봇판'], ['k:studio-face', '기본판']]),
   program('palm', 'fortune', '손금', '손바닥을 찍으면 손금을 따라 그리고, 선마다 뜻을 들려줘요.', [['b:event-nh-palm-video', '영상판'], ['b:event-nh-palm', '기본판'], ['b:event-nh-palm-robot', '로봇판'], ['k:studio-palm', '기본판']]),
+  program('tarot', 'fortune', '타로', '직접 고른 카드 세 장으로 과거 · 현재 · 미래를 이어 읽어 줘요.', [['k:ai-tarot-video', '영상판'], ['k:ai-tarot', '기본판']]),
   program('color', 'beauty', '퍼스널 컬러', '사진 한 장으로 피부색과 머리색을 재서 어울리는 색을 찾아 줘요.', [['b:program-tone', '영상판'], ['k:ai-color-video', '영상판'], ['k:ai-color', '기본판']]),
   program('skin', 'beauty', '피부 분석', '얼굴 한 장으로 피부 상태를 살펴 결과지와 관리 방법을 줘요.', [['b:program-skin', '영상판'], ['k:studio-skin', '기본판']]),
   program('makeup', 'beauty', '메이크업', '거울처럼 비추는 화면에서 립 · 아이 · 헤어 색을 바로 올려 봐요.', [['k:studio-makeup-video', '영상판'], ['k:studio-makeup', '기본판']]),
@@ -87,11 +88,11 @@ export const FEATURED: DemoProgram[] = [
   program('scent', 'taste', 'AI 조향사', '사진과 답변으로 어울리는 향을 찾아 향수 레시피를 뽑아 줘요.', [['k:ai-perfumer-video', '영상판'], ['k:ai-perfumer', '기본판'], ['k:ai-perfumer-harin', '이야기판']]),
   program('sommelier', 'taste', '소믈리에', '포도밭에서 시음실까지 걸으며 취향에 맞는 와인 한 병을 골라요.', [['k:sommelier-nh-video', '영상판'], ['k:studio-sommelier', '기본판']]),
   program('cheese', 'cut', '네 컷 사진', 'AI를 기다리지 않는 네 컷 포토부스. 프레임을 골라 바로 인화해요.', [['b:program-cheese', '영상판']]),
+  program('career', 'play', '미래 직업', '질문 여덟 개와 사진으로 탐색해 볼 직업을 찾아 영수증으로 뽑아 줘요.', [['k:studio-career-video', '영상판'], ['k:studio-career', '기본판']]),
 ]
 
 /** 기본 프로그램 — 영상판이 아직 없는 체험 */
 export const MORE: DemoProgram[] = [
-  single('fortune', 'k:ai-tarot'),
   program('lucky', 'fortune', '운세 뽑기', '통을 흔들어 막대를 뽑으면 운세지가 영수증으로 나와요.', [['k:studio-fortune', '기본판'], ['k:studio-fortune-sangtong', '산통판']]),
   single('beauty', 'k:studio-nail'),
   single('beauty', 'k:studio-style-profiler'),
@@ -115,7 +116,6 @@ export const MORE: DemoProgram[] = [
   single('taste', 'k:studio-travel'),
   single('cut', 'b:program-music-video'),
   single('cut', 'b:program-memory-movie'),
-  single('play', 'k:studio-career'),
   single('play', 'k:studio-team'),
   single('play', 'k:studio-couple'),
   single('play', 'k:studio-card'),

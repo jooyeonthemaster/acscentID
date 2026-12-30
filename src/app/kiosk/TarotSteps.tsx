@@ -20,7 +20,7 @@ import './tarot-motion.css'
 
 export type TarotStep = 'topic' | 'question' | 'cards'
 
-const TOPIC_ICONS = { general: Sparkles, love: Heart, career: BriefcaseBusiness, money: Coins, self: Sprout }
+export const TOPIC_ICONS = { general: Sparkles, love: Heart, career: BriefcaseBusiness, money: Coins, self: Sprout }
 
 /** 타로 한 판의 상태 — 주제·질문·섞은 덱·고른 자리. 키오스크 화면이 들고 있다가 처음으로 돌아갈 때 reset 한다 */
 export function useTarotSession() {
@@ -172,7 +172,7 @@ const MOTION_COPY: Record<KioskLang, { shuffling: string; cutting: string; deali
  *  · 다시 섞기: 펼친 카드와 고른 카드가 가운데 더미로 모인 뒤 섞기 → 컷 → 다시 나눠 주기.
  *  · 펼치기: 덱이 걷히고 → 세 장이 가운데로 커지며 미끄러져 와 → 한 장씩 들려 뒤집힌다.
  */
-function TarotCardSelection({ session, tx, labels, lang, pill, onPrev, onNext, revealedDesc }: {
+export function TarotCardSelection({ session, tx, labels, lang, pill, onPrev, onNext, revealedDesc }: {
   session: TarotSession
   tx: TarotText
   labels: { prev: string; next: string }

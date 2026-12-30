@@ -348,3 +348,11 @@ STORE ADMIN 운영 모드에서 **AC'SCENT WOW 매장**을 누르면 `mode` 가 
 - 부스 화면 자체는 한국어 전용이다(키오스크처럼 언어를 고르지 않는다). 행사 모드의 새 문구(대기 화면·룩 이름·설명·인화물)만 영어를 함께 쓴다.
 - 메이크업은 얼굴 모양을 따라 그리는 것이라 실제 화장처럼 보이지만, 옆얼굴이 심하거나 손·머리카락이 이목구비를 가리면 그 부분은 어색할 수 있다. 실시간 화면은 전체를 한 번에 보기 때문에 멀리 선 작은 얼굴은 인화물에서만 입혀질 수 있다.
 - 이용권(구매 특전) 흐름은 모드와 무관하게 그대로다 — 행사장에서 무료 체험으로 돌리려면 마스터 번호를 쓰거나 카운터 발급을 쓴다.
+
+## NEXT! · TAROT! 영상판 (2026-12-31)
+
+- 주소 `/kiosk?mode=studio-career&lab=video`(진로 탐험가 나래) · `/kiosk?mode=ai-tarot&lab=video`(타로 리더 루나, `&mock=1` 이면 AI 없이). 기본판은 그대로.
+- 질문 · 직업 고르기 · 관상 · AI 풀이(NEXT!), 카드 섞기 · 뽑기 · AI 풀이(TAROT!)는 기본판과 같은 코드 · 같은 API. 화면만 `experience/career/CareerVideo.tsx` · `video/TarotVideo.tsx`.
+- 결과는 길잡이 옆에 영수증이 풀려 내려오는 `video/slip.tsx`, 인쇄는 `video/video-receipt.ts`.
+- 영상 장면 · 이동 표는 `video/plans.ts`, 에셋 설명은 `public/assets/kiosk-video/{next,tarot}/README.md`.
+- 목소리 · 배경음악은 없다(다른 키오스크 영상판과 같음).

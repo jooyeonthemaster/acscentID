@@ -1,10 +1,10 @@
-// 키오스크 영상판 — COLOR! 서하 · DRAW! 모루 · MAKEUP! 이안(2026-11-18). 영상 계획(KxVideoPlan)과 미리보기 흐름(단계 · 대사 · 버튼).
+// 키오스크 영상판 — COLOR! 서하 · DRAW! 모루 · MAKEUP! 이안(2026-11-18) · NEXT! 나래 · TAROT! 루나(2026-12-31, 원본 design-review/four-video). 영상 계획(KxVideoPlan)과 미리보기 흐름(단계 · 대사 · 버튼).
 // 영상 · 그림: public/assets/kiosk-video/<프로그램>/(원본 design-review/kiosk-cast, 만든 도구 tools/make-specs.mjs · kiosk-video-flow 스킬).
 // 이동 영상 out · in 은 0.5초 간격 밀착 인화로 잰 값. 걷지 않는 이동(같은 자리에서 자세만 바꿈)은 out = in = len.
 
 import type { KxRect, KxVideoPlan } from './stage'
 
-export type KxVideoProgram = 'color' | 'draw' | 'makeup'
+export type KxVideoProgram = 'color' | 'draw' | 'makeup' | 'next' | 'tarot'
 
 export interface FlowStep {
   scene: string
@@ -119,5 +119,47 @@ export const VIDEO_PROGRAMS: Record<KxVideoProgram, VideoProgram> = {
       runway: { scene: 'runway', line: '무대 나갈 준비 끝! 진짜 예쁘다.', note: '사진은 가상 인물 견본이에요', choices: [{ label: '다음 손님', go: 'curtain', main: true }] },
     },
     art: () => '/assets/kiosk-video/makeup/sample.webp',
+  },
+  next: {
+    id: 'next', tag: 'NEXT!', name: '미래 직업 탐색', guide: '진로 탐험가 나래', guideName: '나래', guideRole: 'CAREER EXPLORER',
+    placesKo: { gate: '가능성 탐험소', map: '관심사 지도', photo: '촬영실', scope: '전망대', badge: '첫 도전의 문' }, tone: '#1946cd', toneLight: '#ffd9a8',
+    plan: {
+      base: base('next'), scenes: ['gate', 'map', 'photo', 'scope', 'badge'], idles: 2,
+      moves: {
+        'gate>map': walk('move-gate-map', 2.5, 5.4), 'map>photo': walk('move-map-photo', 3.2, 5.8), 'photo>map': walk('move-photo-map', 2.5, 4.9),
+        'photo>scope': walk('move-photo-scope', 2.5, 5.9), 'scope>badge': walk('move-scope-badge', 2.5, 5.9), 'badge>gate': walk('move-badge-gate', 2.5, 5.3),
+      },
+    },
+    places: { gate: 'EXPLORERS CLUB', map: 'INTEREST MAP', photo: 'PHOTO ROOM', scope: 'LOOKOUT', badge: 'FIRST STEP' },
+    first: 'gate',
+    steps: {
+      gate: { scene: 'gate', line: '반가워요! 어떤 내일이 어울릴지 같이 찾아볼까요?', choices: [{ label: '시작하기', go: 'map', main: true }] },
+      map: { scene: 'map', line: '지도에서 마음이 가는 곳을 골라 봐요.', note: '실제 화면에서는 질문 일곱 개를 물어봐요', choices: [{ label: '다음', go: 'photo', main: true }] },
+      photo: { scene: 'photo', line: '여기 보고 웃어 볼까요? 하나, 둘, 셋!', note: '미리보기라 카메라는 켜지 않아요', choices: [{ label: '촬영하기', go: 'scope', main: true }] },
+      scope: { scene: 'scope', line: '멀리 보이는 길을 살펴보고 있어요…', wait: { ms: 6000, go: 'badge' } },
+      badge: { scene: 'badge', line: '이 문부터 열어 보면 어때요?', choices: [{ label: '다음 손님', go: 'gate', main: true }] },
+    },
+    art: () => '/assets/kiosk-experiences/career-hero.webp',
+  },
+  tarot: {
+    id: 'tarot', tag: 'TAROT!', name: 'AI 타로', guide: '타로 리더 루나', guideName: '루나', guideRole: 'TAROT READER',
+    placesKo: { gate: '등나무 찻집', table: '달빛 테이블', spread: '카드 펼치기', moon: '달빛 아래', reveal: '카드의 이야기' }, tone: '#59436e', toneLight: '#e3cdf5',
+    plan: {
+      base: base('tarot'), scenes: ['gate', 'table', 'spread', 'moon', 'reveal'], idles: 2,
+      moves: {
+        'gate>table': walk('move-gate-table', 3, 5), 'table>spread': walk('move-table-spread', 3, 4.9), 'spread>table': walk('move-spread-table', 3, 4.9),
+        'spread>moon': walk('move-spread-moon', 3, 4.6), 'moon>reveal': walk('move-moon-reveal', 2.9, 5.1), 'reveal>gate': walk('move-reveal-gate', 3, 5.4),
+      },
+    },
+    places: { gate: 'WISTERIA HOUSE', table: 'MOONLIT TABLE', spread: 'THE SPREAD', moon: 'UNDER THE MOON', reveal: 'THE READING' },
+    first: 'gate',
+    steps: {
+      gate: { scene: 'gate', line: '어서 와요. 오늘은 어떤 이야기가 궁금해요?', choices: [{ label: '시작하기', go: 'table', main: true }] },
+      table: { scene: 'table', line: '카드에게 물어볼 주제를 골라 주세요.', cols: 2, choices: [{ label: '오늘의 흐름', go: 'spread' }, { label: '연애', go: 'spread' }] },
+      spread: { scene: 'spread', line: '마음이 가는 카드 세 장을 골라 주세요.', choices: [{ label: '카드 펼치기', go: 'moon', main: true }] },
+      moon: { scene: 'moon', line: '세 장의 흐름을 읽고 있어요…', wait: { ms: 6000, go: 'reveal' } },
+      reveal: { scene: 'reveal', line: '카드가 이렇게 말하고 있어요.', choices: [{ label: '다음 손님', go: 'gate', main: true }] },
+    },
+    art: () => '/assets/kiosk-programs/tarot-major/m18.webp',
   },
 }

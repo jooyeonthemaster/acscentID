@@ -17,13 +17,15 @@ const W = 512
 const M = 30
 const SERIF = "'nh-serif', 'Cormorant Garamond', 'Times New Roman', serif"
 
-export type VideoReceiptProgram = 'color' | 'draw' | 'makeup'
+export type VideoReceiptProgram = 'color' | 'draw' | 'makeup' | 'next' | 'tarot'
 
 /** 프로그램마다 — 머리 줄(누구의 어디), 사인, 맺음 이름 */
 const GUIDE: Record<VideoReceiptProgram, { tag: string; house: string; sign: string; role: string; ko: string; en: string }> = {
   color: { tag: 'COLOR!', house: "SEOHA'S ATELIER", sign: 'sign-seoha', role: 'Colorist', ko: '서하', en: 'Seoha' },
   draw: { tag: 'DRAW!', house: "MORU'S HILLTOP STUDIO", sign: 'sign-moru', role: 'Street Painter', ko: '모루', en: 'Moru' },
   makeup: { tag: 'MAKEUP!', house: "IAN'S BACKSTAGE", sign: 'sign-ian', role: 'Makeup Artist', ko: '이안', en: 'Ian' },
+  next: { tag: 'NEXT!', house: "NARAE'S EXPLORERS CLUB", sign: 'sign-narae', role: 'Career Explorer', ko: '나래', en: 'Narae' },
+  tarot: { tag: 'TAROT!', house: "LUNA'S WISTERIA HOUSE", sign: 'sign-luna', role: 'Tarot Reader', ko: '루나', en: 'Luna' },
 }
 
 /** 다섯 언어 — 도장 밑 한 줄(DRAW! 는 화풍 표기를 쓴다), 맺음 인사, 사진 안내 */
@@ -48,6 +50,20 @@ const COPY: Record<VideoReceiptProgram, Record<KioskLang, { caption: string; tha
     ja: { caption: 'バックステージで、今日のわたし', thanks: '今日のルックを一緒に完成させました', privacy: '撮影した写真はスタンプ作りにだけ使い、保存しません' },
     'zh-Hans': { caption: '在后台，今天的我', thanks: '一起完成了今天的妆容', privacy: '拍摄的照片仅用于制作印章图，不会保存' },
     'zh-Hant': { caption: '在後台，今天的我', thanks: '一起完成了今天的妝容', privacy: '拍攝的照片僅用於製作印章圖，不會保存' },
+  },
+  next: {
+    ko: { caption: '가능성 탐험소에서, 나의 다음 길', thanks: '오늘 나래와 함께 다음 길을 찾아봤어요', privacy: '재미로 보는 탐색이에요 · 적성 검사가 아니에요' },
+    en: { caption: 'My next path, from the Explorers Club', thanks: 'We looked for your next path together today', privacy: 'Just for fun · not an aptitude test' },
+    ja: { caption: '可能性探検所で、わたしの次の道', thanks: '今日はナレと一緒に次の道を探しました', privacy: '楽しむための探索です · 適性検査ではありません' },
+    'zh-Hans': { caption: '在可能性探险所，我的下一条路', thanks: '今天和娜莱一起寻找了下一条路', privacy: '仅供娱乐 · 并非能力测试' },
+    'zh-Hant': { caption: '在可能性探險所，我的下一條路', thanks: '今天和娜萊一起尋找了下一條路', privacy: '僅供娛樂 · 並非性向測驗' },
+  },
+  tarot: {
+    ko: { caption: '등나무 찻집에서, 오늘의 카드 세 장', thanks: '오늘 루나와 함께 카드를 펼쳤어요', privacy: '타로는 재미로 보는 참고용 풀이예요' },
+    en: { caption: "Today's three cards, at the wisteria tearoom", thanks: 'We turned the cards together today', privacy: 'Tarot is a reading for fun and reflection' },
+    ja: { caption: '藤の茶屋で、今日の三枚', thanks: '今日はルナと一緒にカードを開きました', privacy: 'タロットは楽しみのための参考です' },
+    'zh-Hans': { caption: '紫藤茶屋里，今天的三张牌', thanks: '今天和露娜一起翻开了牌', privacy: '塔罗解读仅供娱乐参考' },
+    'zh-Hant': { caption: '紫藤茶屋裡，今天的三張牌', thanks: '今天和露娜一起翻開了牌', privacy: '塔羅解讀僅供娛樂參考' },
   },
 }
 
@@ -97,7 +113,9 @@ async function renderVideoReceipt({ program, lang, stamp, caption, sections }: V
   const guide = GUIDE[program], copy = COPY[program][lang]
   const family = kxFontFamily()
   await fontsReady(`900 30px ${family}`, `700 22px ${family}`, `500 20px ${family}`, `500 40px ${SERIF}`, `italic 300 22px ${SERIF}`)
-  const fallback = program === 'draw' ? null : `${ART}/stamp-default-${program}.png`
+  /** 색 그림(캐리커처 · 타로 카드)을 선화 도장으로 찍는 프로그램 — AI 도장 · 기본 도장이 없다. NEXT! 는 성향마다 미리 그린 도장(stamp-next-*.png) */
+  const drawn = program === 'draw' || program === 'tarot'
+  const fallback = drawn || program === 'next' ? null : `${ART}/stamp-default-${program}.png`
   const [stampImg, sign] = await Promise.all([
     (stamp ? loadImage(stamp) : Promise.reject(new Error('no stamp'))).catch(() => (fallback ? loadImage(fallback) : null)).catch(() => null),
     loadImage(`${ART}/${guide.sign}.png`).catch(() => null),
@@ -126,10 +144,10 @@ async function renderVideoReceipt({ program, lang, stamp, caption, sections }: V
 
   // 1. 도장 — 손으로 찍은 듯 살짝 기울여
   if (stampImg) {
-    const st = program === 'draw' ? artStamp(stampImg, 440) : inkStamp(stampImg, 420)
+    const st = drawn ? artStamp(stampImg, 440) : inkStamp(stampImg, 420)
     ctx.save()
     ctx.translate(W / 2, y + st.height / 2 + 6)
-    ctx.rotate(program === 'draw' ? 0.018 : -0.022)
+    ctx.rotate(drawn ? 0.018 : -0.022)
     ctx.drawImage(st, -st.width / 2, -st.height / 2)
     ctx.restore()
     y += st.height + 14

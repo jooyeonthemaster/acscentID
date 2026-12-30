@@ -108,10 +108,12 @@ export function VideoTalk({ who, role, line, note, leave = false, wait = false, 
 const PRESS: Record<KioskLang, string> = { ko: '터치하여 시작', en: 'Touch to start', ja: 'タッチしてスタート', 'zh-Hans': '触摸开始', 'zh-Hant': '觸摸開始' }
 
 /** 시작 화면 한 줄 소개 — 프로그램마다 */
-export const TITLE_TAG: Record<'color' | 'draw' | 'makeup', Record<KioskLang, string>> = {
+export const TITLE_TAG: Record<'color' | 'draw' | 'makeup' | 'next' | 'tarot', Record<KioskLang, string>> = {
   color: { ko: '색의 아틀리에에서, 나의 색 찾기', en: 'Find your colors at the atelier', ja: 'アトリエで、わたしの色さがし', 'zh-Hans': '在色彩工作室，找到你的颜色', 'zh-Hant': '在色彩工作室，找到你的顏色' },
   draw: { ko: '언덕 위 화실의 캐리커처', en: 'A caricature from the hilltop studio', ja: '丘の上のアトリエのカリカチュア', 'zh-Hans': '山丘画室的漫画肖像', 'zh-Hant': '山丘畫室的漫畫肖像' },
   makeup: { ko: '백스테이지에서, 오늘의 룩', en: "Today's look, backstage", ja: 'バックステージで、今日のルック', 'zh-Hans': '在后台，完成今天的妆容', 'zh-Hant': '在後台，完成今天的妝容' },
+  next: { ko: '탐험가 나래와, 나의 다음 가능성 찾기', en: 'Explore your next possibility with Narae', ja: '探検家ナレと、次の可能性さがし', 'zh-Hans': '和探险家娜莱一起，寻找下一种可能', 'zh-Hant': '和探險家娜萊一起，尋找下一種可能' },
+  tarot: { ko: '등나무 찻집에서, 카드 세 장의 이야기', en: 'Three cards at the wisteria tearoom', ja: '藤の茶屋で、三枚のカードの物語', 'zh-Hans': '紫藤茶屋里，三张牌的故事', 'zh-Hant': '紫藤茶屋裡，三張牌的故事' },
 }
 
 /** 화면 어디를 눌러도 시작. corner: 왼쪽 위(언어 고르기) — 버튼 안에 버튼을 둘 수 없어 따로 띄운다 */

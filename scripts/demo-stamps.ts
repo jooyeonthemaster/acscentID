@@ -59,7 +59,8 @@ const CODE: Record<string, string[]> = {
   'ai-perfumer': ['src/app/kiosk/perfumer/'],
   'ai-perfumer-harin': ['src/app/kiosk/perfumer/date/', 'public/assets/kiosk-programs/perfumer/date/'],
   'kwave-2026': ['src/app/kiosk/Saju', 'src/app/kiosk/saju-'],
-  'ai-tarot': ['src/app/kiosk/Tarot', 'src/app/kiosk/tarot-', 'src/app/kiosk/moonlit-tarot'],
+  'studio-career': ['src/app/kiosk/experience/career/CareerMode', 'src/app/kiosk/experience/career/CareerVideo'],
+  'ai-tarot': ['src/app/kiosk/video/tarot-', 'src/app/kiosk/video/TarotVideo', 'src/app/kiosk/Tarot', 'src/app/kiosk/tarot-', 'src/app/kiosk/moonlit-tarot'],
   'ai-color': ['src/app/kiosk/ColorReport', 'src/app/kiosk/color-archive'],
 }
 /** 영상판만의 코드 */

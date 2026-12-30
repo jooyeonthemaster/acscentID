@@ -21,6 +21,8 @@ const Experience = dynamic(() => import('./experience/ExperienceApp').then(m => 
 const Perfumer = dynamic(() => import('./perfumer/PerfumerKiosk').then(m => m.PerfumerKiosk), { ssr: false })
 // COLOR! 영상판(ai-color + 주소 &lab=video, 2026-11-18) — 컬러리스트 서하의 영상 위에서 같은 진단(src/app/kiosk/video/ColorVideo.tsx). 주소에 lab=video 가 없으면 기본 화면 그대로
 const ColorVideo = dynamic(() => import('./video/ColorVideo'), { ssr: false })
+// TAROT! 영상판(ai-tarot + &lab=video, 2026-12-31) — 타로 리더 루나의 찻집 영상 위에서 같은 풀이(src/app/kiosk/video/TarotVideo.tsx)
+const TarotVideo = dynamic(() => import('./video/TarotVideo'), { ssr: false })
 const videoLab = () => new URLSearchParams(window.location.search).get('lab') === 'video'
 
 export function KioskScreen() {
@@ -42,6 +44,7 @@ export function KioskScreen() {
           const id = kioskExperience(current)
           if (id) return <Experience id={id} />
           if (kioskBaseModeId(current) === 'ai-color' && videoLab()) return <ColorVideo />
+          if (kioskBaseModeId(current) === 'ai-tarot' && videoLab()) return <TarotVideo />
           return kioskModeDesign(current) === 'perfumer' ? <Perfumer /> : null
         }}
       />

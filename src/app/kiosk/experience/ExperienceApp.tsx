@@ -39,6 +39,7 @@ const ExpansionMode = dynamic(() => import('./expansion/ExpansionMode'), { ssr:f
 const VIDEO_MODES: Partial<Record<ExperienceId, ComponentType>> = {
   draw: dynamic(() => import('./draw/DrawVideo'), { ssr: false }),
   makeup: dynamic(() => import('./makeup/MakeupVideo'), { ssr: false }),
+  career: dynamic(() => import('./career/CareerVideo'), { ssr: false }),
 }
 const videoLab = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('lab') === 'video'
 

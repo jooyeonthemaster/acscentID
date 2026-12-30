@@ -42,7 +42,7 @@ const ICONS: Record<string, IconType> = {
   palette: Palette, puzzle: Puzzle, chat: MessagesSquare, search: Search, team: Users, present: Presentation, poster: ImageIcon, plan: CalendarDays,
   megaphone: Megaphone, ear: Ear, bulb: Lightbulb, gift: Gift, hammer: Hammer, heart: HeartHandshake, spark: Sparkles, flask: FlaskConical, cap: GraduationCap,
 }
-const axisArt = (axis: CareerAxis) => `/assets/kiosk-experiences/career-${axis}.webp`
+export const axisArt = (axis: CareerAxis) => `/assets/kiosk-experiences/career-${axis}.webp`
 /** 펀그라운드 데모 — 얼굴을 못 찾았을 때 방금 찍은 사진으로 관상 단서 없이 넘어가는 단추(2026-12-07 사용자 지시) */
 const FG_NO_FACE_CONTINUE = '관상 없이 계속'
 const FG_FACE_FAIL: [string, string] = ['얼굴을 찾지 못했어요.', `정면을 보고 다시 찍거나 「${FG_NO_FACE_CONTINUE}」을 눌러 주세요.`]
@@ -53,7 +53,7 @@ const FG_READING_LABEL = '재미로 보는 풀이'
  * 저장용 탐색 가이드 한 장 — AI 풀이가 있으면 직업 셋 위에 함께 싣는다(휴대폰으로 받는 결과가 화면 결과와 같게).
  * photo: 관상에 쓴 손님 사진 — 노트북 화면에서만 넘긴다(머리 오른쪽, 2026-10-29 사용자 지시). 매장 키오스크는 사진 없이.
  */
-async function drawGuideCard(t: CareerText, result: CareerResult, clues: string[], analysis: CareerAiAnalysis | null, photo: string | null): Promise<Blob> {
+export async function drawGuideCard(t: CareerText, result: CareerResult, clues: string[], analysis: CareerAiAnalysis | null, photo: string | null): Promise<Blob> {
   const family = kxFontFamily()
   await fontsReady(`800 40px ${family}`, `500 30px ${family}`)
   const picture = photo ? await loadImage(photo).catch(() => null) : null
@@ -209,10 +209,10 @@ async function drawGuideCard(t: CareerText, result: CareerResult, clues: string[
 const faceVideo = () => document.querySelector<HTMLVideoElement>('[data-page="career-face"] .kx-cam video')
 
 /** 관상 계산용 사진의 긴 변 — readFace 의 점 좌표가 이 크기 기준이라 FaceScan 도 같은 크기로 그린다 */
-const FACE_EDGE = 960
+export const FACE_EDGE = 960
 
 /** 관상을 읽는 동안 — 사진 위에 얼굴 윤곽과 특징점을 찍어 보인다 */
-function FaceScan({ photo, reading }: { photo: string; reading: FaceReading | null }) {
+export function FaceScan({ photo, reading }: { photo: string; reading: FaceReading | null }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = ref.current
