@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { KioskDemoLanding } from '../KioskDemoLanding'
+import { DemoCatalog } from '@/components/demo/DemoCatalog'
 import { DEMO_CLEAN_KEY_PARAM } from '@/lib/demo-clean'
 import { readCleanDemoKey } from '@/lib/demo-clean-server'
 
@@ -8,13 +8,13 @@ import { readCleanDemoKey } from '@/lib/demo-clean-server'
 // 주소를 받은 사람만 본다(검색 노출 금지). 워터마크 있는 기본판은 /kiosk-demo.
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = {
-  title: 'NEANDER 키오스크 데모',
-  description: '세로형 터치 키오스크의 체험 프로그램 32가지를 직접 눌러 보는 데모입니다.',
+  title: 'NEANDER AI 체험 데모',
+  description: '포토부스 · 키오스크 AI 체험 프로그램을 직접 눌러 보는 데모입니다.',
   robots: { index: false, follow: false },
 }
 
 export default async function KioskDemoPageClean({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const key = (await searchParams)[DEMO_CLEAN_KEY_PARAM]
   const valid = typeof key === 'string' && readCleanDemoKey(key) !== null
-  return <KioskDemoLanding cleanKey={valid ? key : undefined} cleanRejected={!valid} />
+  return <DemoCatalog cleanKey={valid ? key : undefined} cleanRejected={!valid} />
 }

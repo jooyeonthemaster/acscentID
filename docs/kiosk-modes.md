@@ -43,6 +43,7 @@
 ## 영상판 데모 (2026-11-18)
 
 길잡이 인물 영상 위에서 같은 프로그램을 하는 영상판 — 데모 랜딩 **`/kiosk-demo`** 에서 기본판 카드 바로 옆에 나란히(2026-11-25 사용자 지시로 따로 있던 `/kiosk-demo/video` 탭을 합침 — 그 주소는 `/kiosk-demo` 로 넘긴다. 카드 목록 `src/lib/kiosk/demo.ts` 의 `variantOf`, 포토부스 FACE! · SAJU! 영상판도 `/booth-demo` 에서 같은 방식). COLOR! 서하 · DRAW! 모루 · MAKEUP! 이안 · SCENT! 하린 · SIP! 해나. 주소에 `&lab=video` 가 있을 때만 뜨고 기본 화면은 그대로다. 영상판이 아직 없는 카드에는 상상한 첫 장면 그림으로 「준비 중」 영상판 카드를 붙인다(누를 수 없음, `src/lib/demo-video-soon.ts` · 그림 `public/assets/demo-video-soon` · 원본 저장소 밖 `design-review/video-thumbs`, 2026-11-25). 재생기 · 계획 `src/app/kiosk/video/`(stage.tsx · plans.ts · ui.tsx), 영상 · 수치 `public/assets/kiosk-video/README.md`, 만드는 방법 `.claude/skills/kiosk-video-flow`. 흐름만 보는 미리보기(카메라 · AI 없이) `/kiosk/video/<color|draw|makeup>`.
+- **2026-12-30 다시 분류**: 데모 랜딩 둘은 같은 한 벌(`src/components/demo/DemoCatalog.tsx`)로 합쳤고 「준비 중」 카드는 뺐다. 아래 · 위의 카드 배치와 `demo-tabs.css` · `DemoHead` · `DemoSet` 은 그 전 이야기 — 지금 구조는 docs/photobooth-demo.md.
 - **겉모습(2026-11-25)**: 데모 랜딩 둘(/kiosk-demo · /booth-demo)은 네안데르 사이트(neander 저장소 services 상세, theme-redesign.css)와 같은 어두운 겉모습 — 토큰 · Syne 영어 큰 제목 · 번호 라벨 · 묶음 판은 `src/components/demo/demo-tabs.css` · `DemoHead.tsx` · `DemoSet.tsx`, 글꼴 `public/fonts/syne`(OFL). 카드는 예전처럼 기기 그림(키오스크 · 포토부스) 안에 화면 견본을 넣는다(사용자 지시).
 
 ## 키오스크 API 하루 상한 (2026-11-11)
