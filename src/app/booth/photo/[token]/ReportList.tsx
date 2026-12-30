@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Check, Download, Loader2 } from 'lucide-react'
+import './salon.css'
 
 interface Item { src: string; download: string; fileName: string; label: string; anchor?: string }
 
@@ -42,14 +43,14 @@ function Saveable({ item, tall, salon = false, quiet = false, film = false }: { 
   if (missing) return null
   const button = (
     <button type="button" onClick={save} disabled={!loaded || state === 'saving'}
-      className={`${film ? 'mb-3' : 'mt-3'} flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-lg font-bold disabled:opacity-50 ${salon ? (quiet ? 'border-2 border-[#bd9b6a] text-[#992b2f]' : 'bg-[#992b2f] text-[#f8efe4]') : 'bg-white text-neutral-950'}`}>
+      className={`${film ? 'mb-3' : 'mt-3'} flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-lg font-bold disabled:opacity-50 ${salon ? `!rounded-none font-[lcs-pre] tracking-[0.12em] ${quiet ? 'border border-[#d2b07a] text-[#e3cb9c]' : 'bg-[#992b2f] text-[#f8efe4]'}` : 'bg-white text-neutral-950'}`}>
       {state === 'saving' ? <Loader2 className="w-5 h-5 animate-spin" /> : state === 'saved' ? <Check className="w-5 h-5" /> : <Download className="w-5 h-5" />}
       {state === 'saved' ? '저장했어요' : state === 'failed' ? '다시 눌러 저장' : '이 장 저장하기'}
     </button>
   )
   return (
     <section id={item.anchor} className="w-full max-w-md scroll-mt-6">
-      {item.label && <h2 className={`mb-3 text-left text-lg font-bold break-keep ${salon ? 'text-[#992b2f]' : 'text-[#efc163]'}`}>{item.label}</h2>}
+      {item.label && <h2 className={`mb-3 text-left text-lg font-bold break-keep ${salon ? 'font-[lcs-pre] text-sm tracking-[0.3em] text-[#d2b07a]' : 'text-[#efc163]'}`}>{item.label}</h2>}
       {film && button}
       <div className="relative w-full">
         {!loaded && <div className={`${tall ? 'aspect-[1/3]' : 'aspect-[2/3]'} w-full rounded-2xl bg-white/5 flex items-center justify-center`}><Loader2 className="w-8 h-8 animate-spin text-white/40" /></div>}
@@ -58,7 +59,7 @@ function Saveable({ item, tall, salon = false, quiet = false, film = false }: { 
           ref={(node) => { if (node?.complete) { if (node.naturalWidth) setLoaded(true); else setMissing(true) } }}
           src={item.src} alt={item.label}
           onLoad={() => setLoaded(true)} onError={() => setMissing(true)}
-          className={`w-full h-auto rounded-2xl shadow-2xl ${loaded ? '' : 'absolute inset-0 opacity-0'}`}
+          className={`w-full h-auto ${salon ? 'border border-[#d2b07a]/30' : 'rounded-2xl shadow-2xl'} ${loaded ? '' : 'absolute inset-0 opacity-0'}`}
         />
       </div>
       {/* 운세 줄(원판 오른쪽 반, 눕혀 그렸다)을 바로 세워 — 휴대폰을 돌리지 않고 읽게 */}
@@ -153,42 +154,38 @@ function WaitPhoto({ item, until, fallback }: { item: Item; until: number; fallb
 /** detail — 롯데 「자세한 결과지」(LotteDetail, 2026-12-30): 있으면 보고서를 먼저, 그 아래 「인화한 결과지」 저장 두 장 */
 export default function ReportList({ title, items, photo, photoWait, sub, jumps, faces, look, kicker, photoFirst = false, detail }: { title: string; items: Item[]; photo: Item; photoWait?: { until: number; fallback: Item }; sub?: string; jumps?: { id: string; label: string }[]; faces?: { src: string; anchor: string }[]; look?: 'salon'; kicker?: string; photoFirst?: boolean; detail?: React.ReactNode }) {
   if (look === 'salon') {
-    // 2026-12-29 밤 — 결과지 두 장이 모두 세운 가로 줄(1800×600)이라 돌려 보여 줄 것 없이 그대로(film 판은 안 씀)
+    // 2026-12-30 3판 — C안 「상영관」(어두운 극장 · 커튼 · 금줄, salon.css). detail(LotteDetail)이 있으면 무대(맨 위)도 그쪽이 그린다
     const card = <Saveable item={photo} tall={false} salon />
     return (
-      <div lang="ko" className="min-h-svh bg-[#f8efe4] text-[#3b2622] flex flex-col items-center gap-10 pb-12 text-center">
-        <header className="w-full px-3 pt-7 pb-8 bg-[#81292b] text-[#f8efe4] shadow-[inset_0_-3px_0_#bd9b6a,inset_0_-8px_0_#81292b,inset_0_-9px_0_rgba(189,155,106,0.6)]"
-          style={{ backgroundImage: "linear-gradient(rgba(79,18,22,0.55), rgba(129,41,43,0.75)), url('/assets/booth-programs/lotte-cine/satin.jpg')", backgroundSize: 'cover', backgroundPosition: 'center' }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/booth-programs/lotte-cine/logo-cream.png" alt="cine SALON" width={180} height={39} className="mx-auto h-auto w-[180px]" />
-          {kicker && <p className="mt-3 text-sm italic tracking-[0.08em] text-[#e3cb9c]" style={{ fontFamily: "'Times New Roman', serif" }}>{kicker}</p>}
-          <h1 className="mt-2 text-3xl font-black break-keep">{title}</h1>
-          {sub && <p className="mt-2 text-base text-[#f8efe4]/85 break-keep">{sub}</p>}
-          {jumps && jumps.length > 1 && (
-            <nav className="mt-5 flex justify-center gap-2" aria-label="바로 가기">
-              {jumps.map((j) => <a key={j.id} href={`#${j.id}`} className="rounded-full border border-[#bd9b6a] px-5 py-2.5 text-base font-bold text-[#f8efe4]">{j.label}</a>)}
-            </nav>
-          )}
-        </header>
-        <div className="flex w-full flex-col items-center gap-10 px-3">
-          {detail}
-          {detail && (
-            <div id="save" className="w-full max-w-md scroll-mt-6 text-left">
-              <p className="text-xs font-bold tracking-[0.3em] text-[#bd9b6a]">PRINT</p>
-              <h2 className="mt-1 text-2xl font-black text-[#992b2f] break-keep">인화한 결과지 저장</h2>
-              <div className="mt-2 h-px w-16 bg-[#bd9b6a]" />
-              <p className="mt-3 text-base text-[#6b4f44] break-keep">부스에서 받은 두 장을 휴대폰에 그대로 저장할 수 있어요.</p>
-            </div>
-          )}
-          {photoFirst && card}
-          {items.length ? items.map((item, i) => <Saveable key={item.src} item={item} tall={false} salon quiet={photoFirst || i > 0} />) : (
-            <p className="max-w-sm text-[#6b4f44] break-keep">풀이를 아직 올리는 중이에요. 잠시 뒤 이 페이지를 새로고침해 주세요.</p>
-          )}
-          {!photoFirst && card}
-          <footer className="flex flex-col items-center gap-2 pt-2">
+      <div lang="ko" className="lcs">
+        {detail ?? (
+          <header className="lcs-stage">
+            <div className="lcs-valance" aria-hidden="true" />
+            <div className="lcs-curtain l" aria-hidden="true" /><div className="lcs-curtain r" aria-hidden="true" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/assets/booth-programs/lotte-cine/logo-lotte-dark.png" alt="LOTTE CINEMA" width={168} height={28} className="h-auto w-[168px] opacity-80" />
-            <p className="text-xs tracking-[0.2em] text-[#bd9b6a]">WORLD TOWER · cine SALON</p>
+            <img className="lcs-logo" src="/assets/booth-programs/lotte-cine/logo-gold.png" alt="cine SALON" width={124} height={27} />
+            <p className="lcs-now">{kicker ?? 'NOW SHOWING'}</p>
+            <h1 className="lcs-title">{title}</h1>
+            {sub && <p className="lcs-sub">{sub}</p>}
+            <div className="lcs-bulbs" aria-hidden="true">{Array.from({ length: 11 }, (_, i) => <i key={i} />)}</div>
+            {jumps && jumps.length > 1 && <nav className="lcs-jumps" aria-label="바로 가기">{jumps.map((j) => <a key={j.id} href={`#${j.id}`}>{j.label}</a>)}</nav>}
+          </header>
+        )}
+        <div className="lcs-col">
+          <div id="save" className="lcs-sec">
+            <p className="lcs-reel">TAKE HOME</p>
+            <h2 className="lcs-h2">인화한 결과지</h2>
+            <p className="lcs-lead">부스에서 받은 {1 + items.length}장을 휴대폰에 그대로 저장할 수 있어요.</p>
+          </div>
+          <div className="flex flex-col items-center gap-9 px-7 pt-6">
+            {photoFirst && card}
+            {items.map((item, i) => <Saveable key={item.src} item={item} tall={false} salon quiet={photoFirst || i > 0} />)}
+            {!photoFirst && card}
+          </div>
+          {detail && <p className="lcs-fine">사주 · 손금 풀이는 전통 명리 · 수상학의 일반적인 해석을 쉬운 말로 옮긴 것이에요. 새해를 즐겁게 시작하는 재미로 봐 주세요.</p>}
+          <footer className="lcs-fin">— The End —
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/assets/booth-programs/lotte-cine/logo-lotte-cream.png" alt="LOTTE CINEMA" width={124} height={21} />
           </footer>
         </div>
       </div>

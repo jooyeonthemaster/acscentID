@@ -1,0 +1,108 @@
+/* 롯데시네마 cine SALON 휴대폰 결과지 — C안 「상영관」(2026-12-30 사용자가 목업 넷 가운데 고름)
+   어두운 극장 · 붉은 벨벳 커튼 · 금줄 · 스크린에 내 얼굴. 글꼴은 public/fonts 의 것만(새로 받지 않음).
+   이 파일의 클래스는 모두 lcs- 로 시작한다(다른 결과 페이지와 섞이지 않게). */
+@font-face { font-family: 'lcs-classic'; src: url('/fonts/cafe24-classic/Cafe24ClassicType-Regular.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'lcs-song'; src: url('/fonts/brush/song-myung.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'lcs-gowun'; src: url('/fonts/card/gowun-batang-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'lcs-gowun'; src: url('/fonts/card/gowun-batang-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'lcs-corm'; src: url('/fonts/cormorant-garamond/CormorantGaramond-latin.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: 'lcs-corm'; src: url('/fonts/cormorant-garamond/CormorantGaramond-italic-latin.woff2') format('woff2'); font-weight: 300 700; font-style: italic; font-display: swap; }
+@font-face { font-family: 'lcs-pre'; src: url('/fonts/pretendard/PretendardVariable.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+
+.lcs {
+  --red: #992b2f; --gold: #d2b07a; --hi: #e3cb9c; --bg: #140708; --soft: #b49a86; --hot: #e0524d; --text: #efe2cf;
+  min-height: 100svh; background: var(--bg); color: var(--text); font-family: 'lcs-gowun', serif; word-break: keep-all; overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+.lcs-col { width: 100%; max-width: 448px; margin: 0 auto; }
+
+/* ── 무대(맨 위) */
+.lcs-stage { position: relative; padding: 48px 0 30px; text-align: center; background: radial-gradient(ellipse at 50% 30%, #3a1013 0%, #140708 72%); }
+.lcs-valance { position: absolute; left: 0; right: 0; top: 0; height: 30px; z-index: 1;
+  background: repeating-linear-gradient(90deg, #6b171c 0 10px, #81292b 10px 20px); border-bottom: 1px solid var(--gold);
+  clip-path: polygon(0 0,100% 0,100% 70%,95% 100%,90% 70%,85% 100%,80% 70%,75% 100%,70% 70%,65% 100%,60% 70%,55% 100%,50% 70%,45% 100%,40% 70%,35% 100%,30% 70%,25% 100%,20% 70%,15% 100%,10% 70%,5% 100%,0 70%); }
+.lcs-curtain { position: absolute; top: 0; bottom: 0; width: 40px;
+  background: repeating-linear-gradient(90deg, #5e1418 0 7px, #7d1d22 7px 12px, #4a0f12 12px 16px); box-shadow: inset -8px 0 14px rgba(0,0,0,.5); }
+.lcs-curtain.l { left: 0 } .lcs-curtain.r { right: 0; transform: scaleX(-1) }
+.lcs-logo { width: 124px; height: auto; margin: 4px auto 0; display: block; }
+.lcs-now { font-family: 'lcs-pre', sans-serif; font-size: 11px; letter-spacing: .5em; color: var(--gold); margin-top: 20px; padding-left: .5em; }
+.lcs-screen { margin: 14px 58px 0; border: 1px solid var(--gold); padding: 6px; box-shadow: 0 0 60px rgba(227,203,156,.18); }
+.lcs-screen > div { aspect-ratio: 360 / 435; background-color: #2a1c18; background-repeat: no-repeat; }
+.lcs-title { font-family: 'lcs-classic', serif; font-size: 36px; line-height: 1.2; color: var(--hi); margin: 24px 56px 0; text-shadow: 0 0 18px rgba(227,203,156,.35); }
+.lcs-sub { font-family: 'lcs-gowun', serif; font-size: 15px; color: var(--soft); margin-top: 6px; }
+.lcs-sub i { font-family: 'lcs-corm', serif; font-size: 17px; }
+.lcs-bulbs { display: flex; justify-content: center; gap: 10px; margin-top: 20px; }
+.lcs-bulbs i { width: 6px; height: 6px; border-radius: 50%; background: #f5d9a0; box-shadow: 0 0 8px #f5d9a0; }
+.lcs-jumps { display: flex; justify-content: center; gap: 8px; margin: 22px 50px 0; }
+.lcs-jumps a { flex: 1; max-width: 96px; padding: 10px 0; border: 1px solid rgba(210,176,122,.7); color: var(--hi); font-family: 'lcs-pre', sans-serif; font-size: 14px; font-weight: 700; letter-spacing: .15em; text-decoration: none; }
+.lcs-note { font-family: 'lcs-pre', sans-serif; font-size: 12px; color: var(--soft); margin-top: 12px; }
+
+/* ── 릴(섹션) */
+.lcs-sec { padding: 46px 28px 0; scroll-margin-top: 12px; }
+.lcs-reel { display: flex; align-items: center; gap: 12px; font-family: 'lcs-pre', sans-serif; font-size: 11px; letter-spacing: .35em; color: var(--gold); }
+.lcs-reel::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--gold), transparent); }
+.lcs-h2 { font-family: 'lcs-classic', serif; font-weight: 400; font-size: 28px; line-height: 1.25; color: var(--hi); margin-top: 12px; }
+.lcs-lead { font-size: 15.5px; line-height: 1.75; color: var(--soft); margin-top: 10px; }
+.lcs-lead em { font-style: normal; color: var(--text); }
+
+.lcs-marq { display: flex; gap: 10px; margin-top: 26px; }
+.lcs-marq > div { flex: 1; border: 1px solid var(--gold); padding: 14px 0 12px; text-align: center; position: relative; }
+.lcs-marq > div.me { background: linear-gradient(#2b0d10, #1a0809); box-shadow: 0 0 22px rgba(153,43,47,.6) inset; border-color: var(--hi); }
+.lcs-marq small { font-family: 'lcs-pre', sans-serif; font-size: 10px; letter-spacing: .2em; color: var(--soft); }
+.lcs-marq strong { display: block; font-family: 'lcs-song', serif; font-weight: 400; font-size: 34px; line-height: 1.25; color: var(--hi); margin-top: 6px; }
+.lcs-marq em { font-style: normal; font-family: 'lcs-pre', sans-serif; font-size: 10px; color: var(--gold); }
+.lcs-marq .tag { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: var(--red); color: #fff; font-family: 'lcs-pre', sans-serif; font-size: 10px; padding: 1px 8px; white-space: nowrap; }
+
+.lcs-els { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 24px; text-align: center; }
+.lcs-els > div { font-family: 'lcs-song', serif; font-size: 20px; color: var(--gold); }
+.lcs-els i { display: block; height: 4px; margin: 8px auto 6px; width: 80%; background: rgba(210,176,122,.18); position: relative; }
+.lcs-els i b { position: absolute; left: 0; top: 0; bottom: 0; background: var(--gold); }
+.lcs-els .on { color: #f07c74; } .lcs-els .on i b { background: #d9534f; box-shadow: 0 0 8px #d9534f; }
+.lcs-els small { display: block; font-family: 'lcs-pre', sans-serif; font-size: 10px; color: var(--soft); }
+
+.lcs-line { font-family: 'lcs-classic', serif; font-size: 21px; line-height: 1.55; color: #f3e2c4; margin-top: 28px; text-align: center; }
+.lcs-line::before, .lcs-line::after { content: ''; display: block; width: 30px; height: 1px; background: var(--gold); margin: 14px auto; }
+.lcs-big { font-family: 'lcs-classic', serif; font-size: 30px; line-height: 1.25; color: var(--hi); text-align: center; margin-top: 18px; }
+.lcs-cap { font-family: 'lcs-pre', sans-serif; font-size: 12px; color: var(--soft); text-align: center; margin-top: 6px; letter-spacing: .03em; }
+.lcs-cap b { color: #f07c74; font-weight: 700; }
+
+.lcs-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: rgba(210,176,122,.4); margin-top: 20px; border: 1px solid rgba(210,176,122,.4); }
+.lcs-duo > div { background: var(--bg); padding: 14px; font-size: 14.5px; line-height: 1.6; }
+.lcs-duo b { display: block; font-family: 'lcs-pre', sans-serif; font-size: 10px; letter-spacing: .3em; color: var(--gold); margin-bottom: 6px; }
+.lcs-duo span { color: var(--soft); font-size: 12.5px; }
+.lcs-panel { margin-top: 22px; border: 1px solid rgba(210,176,122,.4); padding: 18px 0; background: radial-gradient(circle at 50% 40%, #2a0c0e, transparent 70%); }
+.lcs-panel svg { display: block; margin: 0 auto; }
+
+.lcs-rows { margin-top: 20px; }
+.lcs-row { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid rgba(210,176,122,.25); }
+.lcs-row:last-child { border-bottom: 1px solid rgba(210,176,122,.25); }
+.lcs-row > b { font-family: 'lcs-song', serif; font-weight: 400; font-size: 15px; color: var(--gold); width: 62px; flex: none; }
+.lcs-row.hero > b { color: #f07c74; }
+.lcs-row p { font-size: 15px; line-height: 1.6; }
+.lcs-row p em { display: block; font-style: normal; font-family: 'lcs-pre', sans-serif; font-size: 11px; color: var(--soft); margin-bottom: 2px; }
+
+.lcs-fingers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; text-align: center; }
+.lcs-fingers > div { border: 1px solid rgba(210,176,122,.4); padding: 12px 4px; }
+.lcs-fingers b { display: block; font-family: 'lcs-pre', sans-serif; font-size: 10px; letter-spacing: .2em; color: var(--gold); }
+.lcs-fingers span { display: block; font-size: 14px; line-height: 1.35; margin-top: 6px; color: var(--text); }
+
+/* 접기 */
+.lcs-more { margin-top: 18px; }
+.lcs-more summary { list-style: none; cursor: pointer; text-align: center; font-family: 'lcs-pre', sans-serif; font-size: 12px; letter-spacing: .3em; color: var(--hi); padding: 6px 0; }
+.lcs-more summary::-webkit-details-marker { display: none; }
+.lcs-more summary .c { display: none; }
+.lcs-more[open] summary .o { display: none; } .lcs-more[open] summary .c { display: inline; }
+.lcs-more .body { margin-top: 10px; border-top: 1px solid rgba(210,176,122,.3); padding-top: 4px; }
+.lcs-more .item { padding: 12px 0; border-bottom: 1px solid rgba(210,176,122,.18); font-size: 14.5px; line-height: 1.7; }
+.lcs-more .item > b { display: block; font-family: 'lcs-pre', sans-serif; font-size: 10px; letter-spacing: .3em; color: var(--gold); margin-bottom: 4px; }
+.lcs-more .item .soft { color: var(--soft); }
+.lcs-more ul { margin: 0; padding-left: 18px; list-style: disc; }
+.lcs-q { margin-top: 8px; padding-left: 12px; border-left: 1px solid var(--gold); }
+.lcs-q blockquote { margin: 0; font-family: 'lcs-song', serif; font-size: 15px; letter-spacing: .04em; color: var(--hi); }
+.lcs-q figcaption { font-family: 'lcs-pre', sans-serif; font-size: 11px; color: var(--soft); margin-top: 2px; }
+
+/* 인화 결과지 저장 · 끝 */
+.lcs-save-h { padding: 46px 28px 0; }
+.lcs-fin { text-align: center; padding: 46px 28px 40px; font-family: 'lcs-corm', serif; font-style: italic; font-size: 16px; color: var(--soft); }
+.lcs-fin img { width: 124px; height: auto; display: block; margin: 14px auto 0; opacity: .75; }
+.lcs-fine { font-family: 'lcs-pre', sans-serif; font-size: 12px; line-height: 1.7; color: #8a7566; padding: 30px 28px 0; text-align: left; }
