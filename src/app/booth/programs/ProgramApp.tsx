@@ -43,6 +43,7 @@ import { StripFlow } from './StripFlow'
 import { ReadingFlow } from './ReadingFlow'
 import { SajuPalmFlow } from './SajuPalmFlow'
 import { LotteAttract, LotteSample } from './LotteAttract'
+import { CineConsent } from './CineConsent'
 import { PolicyFlow } from './PolicyFlow'
 import { FamilyFlow } from './FamilyFlow'
 import { TojeongFlow } from './TojeongFlow'
@@ -211,6 +212,8 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
   const [confirmExit, setConfirmExit] = useState(false)
   const [idlePrompt, setIdlePrompt] = useState(false)
   const [help, setHelp] = useState(false)
+  /** 시작 전 개인정보 동의 창(롯데시네마, CineConsent.tsx) */
+  const [consent, setConsent] = useState(false)
   /** 이 기기 「자동 촬영」(관리자 창 · 기기 설정) — 스티커 프로그램 도움말 첫 줄을 이것으로(2026-12-23 어사이드 점검 B16) */
   const autoShot = useFgSettings().autoShot
   const [admin, setAdmin] = useState(false)
@@ -258,7 +261,7 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
     if (leaveRef.current) { leaveRef.current(); return }
     if (beatScreen.current !== 'pick') noteAct('end', true, `처음으로 돌아옴 · ${Math.max(1, Math.round((Date.now() - beatSince.current) / 1000))}초 머묾`, { program: id })
     setScreen('start'); setSession((n) => n + 1); setStep(1); setFlowView({ step: '', overlay: null })
-    setBusy(false); setDirty(false); setConfirmExit(false); setIdlePrompt(false); setHelp(false)
+    setBusy(false); setDirty(false); setConfirmExit(false); setIdlePrompt(false); setHelp(false); setConsent(false)
     ticketRef.current = null; shotRef.current = null
     if (touchStart) setStandby(true)
     // 펀그라운드 시작 화면(주소 from=start, iframe)에서 연 DREAM! · CHEESE! — 처음으로 · 무입력이면 시작 화면으로(2026-12-07)
@@ -377,12 +380,14 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
   // 로봇 기기 카메라 — 프로그램이 떠 있는 동안 늘 켜 두고, 첫 화면 · 대기화면에서 다가온 사람을 본다(robot-passerby.ts, 2026-12-09)
   const passer = usePasserby({ on: standbyOn && !touchStart && !admin, look: (standby || screen === 'start') && !help && !confirmExit, demo })
 
-  const start = () => {
+  const begin = (how: string) => {
     if (!demo) countBoothStat('start')
-    if (!picked) noteAct('start', true, '시작 화면에서 시작', { program: id })
+    if (!picked) noteAct('start', true, how, { program: id })
     if (passRequired) setScreen('pass')
     else setScreen('flow')
   }
+  // 롯데시네마 사주 + 손금은 개인정보 동의 창부터(2026-12-30 사용자 「무조건 동의를 눌러야지 다음으로」) — 시작 단추 · 화면 누르기 모두 여기를 지난다
+  const start = () => { if (program.reading?.combo) setConsent(true); else begin('시작 화면에서 시작') }
 
   return (
     <div className={`pg ${FONT_VARS}${program.kind === 'strip' && !later ? ' asv' : ''}`} data-program={program.id} data-kind={program.kind} data-quiet={program.quiet ? '' : undefined} data-site={fge ? 'funground' : undefined} data-fgv={fgVideo ? '' : undefined} data-video={(plan && !later && !cheese && !tone && !skin && !idolVideo) || robotOn ? '' : undefined} data-robot={robotOn ? '' : undefined} data-later={later ? '' : undefined} data-cheese={cheese ? '' : undefined} data-tone={tone ? '' : undefined} data-skin={skin ? '' : undefined} data-idol={idolVideo ? '' : undefined} data-sticker={sticker ? '' : undefined} data-scene={(cheese || tone || skin || idolVideo || (plan && program.reading?.combo)) && scene ? scene : undefined} data-arrived={(plan && scene && arrived === scene) || robotOn ? '' : undefined} data-hold={plan && hold && hold === arrived ? '' : undefined}>
@@ -443,6 +448,12 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
         {idlePrompt && !fgSite && <IdlePrompt seconds={robotOn ? 20 : IDLE_PROMPT_S} word={sticker ? '체험' : '이용'} onStay={() => { lastInput.current = Date.now(); setIdlePrompt(false) }} onHome={home} onTimeout={idleTimeout} />}
         {standby && <RobotStandby program={program} kind={ROBOT_KIND[program.id]} seen={passer.seen} onWake={wakeUp} onLeave={touchStart ? start : undefined} />}
         {passerbyParam() === 'debug' && createPortal(<p className="rb-passer-debug">{passer.status}</p>, document.body)}
+        {consent && screen === 'start' && (
+          <CineConsent
+            onClose={() => setConsent(false)}
+            onAgree={(by) => { setConsent(false); begin(by === 'guardian' ? '보호자가 동의하고 시작(만 14세 미만)' : '동의하고 시작(만 14세 이상)') }}
+          />
+        )}
         {help && (
           <Modal label="도움말" onClose={() => setHelp(false)}>
             <h3>도움말</h3>
