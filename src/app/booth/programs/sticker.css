@@ -317,7 +317,7 @@
 .pg[data-sticker][data-idol][data-program='future-family'] .pg-capture-step--panel:not(.pg-capture-step--done) .pg-capture > .pg-cam:not(.pg-cam--live) { display: none; }
 .pg[data-sticker][data-idol][data-program='future-family'] .pg-capture-step--panel:not(.pg-capture-step--done) .pg-capture > .pg-cam:not(.pg-cam--live):has(> img) { display: block; z-index: 2; align-self: start; justify-self: end; width: 92px; height: 116px; min-height: 0; margin: 12px; }
 .pg[data-sticker][data-idol][data-program='future-family'] .pg-capture-step--panel:not(.pg-capture-step--done) .pg-capture > .pg-cam:not(.pg-cam--live) figcaption { display: none; }
-.pg[data-sticker][data-idol] .pg-cam-turn { border: 2.5px solid #000; background: var(--st-hi); color: #000; font-weight: 800; }
-.pg[data-sticker][data-idol] .pg-consent { color: #000; }
+.pg[data-sticker][data-idol][data-program='future-family'] .pg-cam-turn { border: 2.5px solid #000; background: var(--st-hi); color: #000; font-weight: 800; }
+.pg[data-sticker][data-idol]:is([data-program='fashion-time'], [data-program='future-family']) .pg-consent { color: #000; }
 /* 다정의 얼굴이 결과 사진에 가리지 않게 — 사진을 조금 작게, 오른쪽으로 붙인다 */
 .pg[data-sticker][data-idol][data-program='future-family'] .pg-photo-frame { scale: 0.88; transform-origin: 100% 60%; }

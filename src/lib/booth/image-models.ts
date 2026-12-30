@@ -30,7 +30,7 @@ export interface ImageModel {
 
 export const IMAGE_MODELS = {
   'seedream-5-flash': { id: 'bytedance-seed/seedream-5-0-flash', api: 'images', usdPerImage: 0.018 },
-  'gemini-3-pro-image': { id: 'google/gemini-3-pro-image-preview', api: 'chat', usdPerImage: 0.139 },
+  'gemini-3-pro-image': { id: 'google/gemini-3-pro-image', api: 'chat', usdPerImage: 0.139 },
   // 2026-11-14 가상 어린이 5건 비교(타임캡슐 지시문): 얼굴 유사도 0.61~0.81(Gemini 3 Pro 0.55~0.75) · 나이 반영도 더 크다 · 1024×1536 · 23~41초
   'gpt-image-2.6-sunburst': { id: 'openai/gpt-image-2.6-sunburst', api: 'images', usdPerImage: 0.045 },
   'gemini-2.5-flash-image': { id: 'google/gemini-2.5-flash-image', api: 'chat', usdPerImage: 0.039 },
