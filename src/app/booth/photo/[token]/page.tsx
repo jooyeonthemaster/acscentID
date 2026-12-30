@@ -129,7 +129,7 @@ export default async function BoothPhotoPage({
         title="나의 2027 신년운세"
         sub={report ? `자세한 결과지 · ${formatResultKeep(ttlHours)} 동안 볼 수 있어요` : `결과지 ${1 + palm.length}장 · ${formatResultKeep(ttlHours)} 동안 볼 수 있어요`}
         jumps={report ? [{ id: 'saju', label: '사주' }, { id: 'palm', label: '손금' }, { id: 'save', label: '저장' }] : palm.length ? [{ id: 'saju', label: '사주' }, { id: 'palm', label: '손금' }] : undefined}
-        detail={report ? <LotteDetail report={report} /> : undefined}
+        detail={report ? <LotteDetail report={report} photos={{ saju: resultPhotoImagePath(token), palm: parts.includes('p1') ? resultPhotoImagePath(token, false, 'p1') : null }} /> : undefined}
         items={palm}
         photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `lotte-saju-${stamp}.jpg`, label: report ? '사주 결과지' : '사주', anchor: at('saju') }}
       />
