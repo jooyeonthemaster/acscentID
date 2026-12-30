@@ -23,6 +23,10 @@ export interface KioskDemo {
   mode: string
   /** 같은 모드의 다른 화면(주소 &lab=…) — SIP! 영상판 */
   lab?: string
+  /** 주소에 더 붙일 칸(예: 'skin=sangtong') — 같은 모드의 다른 겉모습 */
+  query?: string
+  /** 묶음 안 카드 맨 위 표 — 없으면 기본판 · 영상판 */
+  version?: { small: string; label: string }
   /** 카드 견본 — 없으면 /assets/kiosk-demo/screen-<mode>.webp */
   screen?: string
   /** 첫 화면의 큰 글자 */
@@ -70,6 +74,8 @@ const KIOSK_BASE: KioskDemo[] = [
   { id: 'studio-draw-video', variantOf: 'studio-draw', mode: 'studio-draw', lab: 'video', tag: 'DRAW! · 영상판', name: '캐리커처 — 거리 화가 모루', desc: '언덕 위 화실의 거리 화가 모루가 손가락 프레임으로 구도를 잡고, 이젤 옆에서 그린 캐리커처를 캔버스째 돌려 보여 줍니다.', needs: ['camera', 'ai'], group: 'studio', color: '#b34734', screen: '/assets/kiosk-video/draw/steps.webp' },
   { id: 'studio-makeup-video', variantOf: 'studio-makeup', mode: 'studio-makeup', lab: 'video', tag: 'MAKEUP! · 영상판', name: '버추얼 메이크업 — 아티스트 이안', desc: '백스테이지 메이크업 아티스트 이안의 전구 거울이 카메라이자 화장 화면이 되고, 런웨이 입구에서 완성 사진을 들어 보입니다.', needs: ['camera', 'ai'], group: 'studio', color: '#754f70', screen: '/assets/kiosk-video/makeup/curtain.webp' },
   { id: 'ai-perfumer-video', variantOf: 'ai-perfumer', mode: 'ai-perfumer', lab: 'video', tag: 'SCENT! · 영상판', name: 'AI 조향사 — 하린의 향수 하우스', desc: '실사 조향사 하린을 따라 골목 입구 → 살롱 → 온실 → 증류실 → 향료 오르간 → 사진 스튜디오 → 블렌딩 랩 → 부티크를 걸으며 취향을 고르고 사진을 찍으면, AI가 나만의 향 레시피를 만들어 줍니다.', needs: ['camera', 'analysis'], group: 'preferences', color: '#244eea', screen: '/assets/kiosk-programs/perfumer/video/lane.webp' },
+  // LUCKY! 전통 산통 겉모습(2026-12-30) — 같은 뽑기를 관리자에서 고르는 두 스킨(retro · sangtong)
+  { id: 'studio-fortune-sangtong', variantOf: 'studio-fortune', mode: 'studio-fortune', query: 'skin=sangtong', version: { small: 'SKIN', label: '산통판' }, tag: 'LUCKY! · 산통판', name: '운세 뽑기 — 전통 산통', desc: '전통 산통을 흔들어 산가지를 뽑는 겉모습이에요. 뽑기 · 막대 잡기 · 운세지는 기본판과 같아요.', needs: ['touch', 'analysis'], group: 'reading', color: '#9c2323', screen: '/assets/kiosk-demo/screen-studio-fortune-sangtong.webp' },
   // ROOM! 영상판(2026-12-09) — 같은 문항 · AI · 레시피를 조향사 하린이 새 집 열 곳을 돌며(src/app/kiosk/experience/expansion/room-video)
   { id: 'studio-housing-scent-video', variantOf: 'studio-housing-scent', mode: 'studio-housing-scent', lab: 'video', tag: 'ROOM! · 영상판', name: '우리 집 향 처방 — 조향사 하린', desc: '조향사 하린이 단지 입구에서 맞아 현관 · 거실 · 창가 · 주방 · 침실 · 베란다를 돌며 질문하고, 블렌딩 테이블에서 우리 집에 맞는 룸스프레이 레시피를 짜 줍니다. 사진은 찍지 않아요.', needs: ['touch', 'analysis'], group: 'housing', color: '#48654f', screen: '/assets/kiosk-video/room/gate.webp' },
   // SCENT! 스핀오프 미연시(2026-11-19, 모드 ai-perfumer-harin, src/app/kiosk/perfumer/date) — 대본 docs/scent-harin-route.md
@@ -92,8 +98,8 @@ export const KIOSK_DEMOS: KioskDemo[] = [
 ]
 
 /** 카드가 여는 주소 — 다른 화면(lab)이면 그 칸을 붙인다 */
-export const kioskDemoCardHref = (demo: Pick<KioskDemo, 'mode' | 'lab'>, cleanKey?: string) =>
-  `${kioskDemoHref(demo.mode, cleanKey)}${demo.lab ? `&lab=${encodeURIComponent(demo.lab)}` : ''}`
+export const kioskDemoCardHref = (demo: Pick<KioskDemo, 'mode' | 'lab' | 'query'>, cleanKey?: string) =>
+  `${kioskDemoHref(demo.mode, cleanKey)}${demo.lab ? `&lab=${encodeURIComponent(demo.lab)}` : ''}${demo.query ? `&${demo.query}` : ''}`
 
 /** 데모로 여는 주소 — 미리보기 주소에 데모 표시를 붙인다 */
 export const kioskDemoHref = (mode: string, cleanKey?: string) =>

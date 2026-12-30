@@ -16,7 +16,7 @@ export function DemoSet({ className, no, tag, name, tone, count, soon, children 
   children: ReactNode
 }) {
   return (
-    <li className={`${className} demo-set`} style={{ '--n': count, '--set-tone': tone } as CSSProperties} aria-label={`${name} — 기본판과 영상판`}>
+    <li className={`${className} demo-set`} style={{ '--n': count, '--set-tone': tone } as CSSProperties} aria-label={`${name} — ${count}가지 판`}>
       <div className="demo-set-head">
         <span className="demo-set-no">{no}</span>
         <b>{tag}</b>
@@ -29,7 +29,9 @@ export function DemoSet({ className, no, tag, name, tone, count, soon, children 
 }
 
 /** 카드 맨 위 버전 표 — 묶음 안 카드에만 */
-export function DemoVersion({ video }: { video: boolean }) {
+export function DemoVersion({ video, version }: { video: boolean; version?: { small: string; label: string } }) {
+  // 로봇판 · 터치 화면처럼 이름이 따로 있는 판
+  if (version) return <span className="demo-ver demo-ver--video"><small>{version.small}</small>{version.label}</span>
   return video
     ? <span className="demo-ver demo-ver--video"><small>VIDEO</small>영상판</span>
     : <span className="demo-ver"><small>BASIC</small>기본판</span>

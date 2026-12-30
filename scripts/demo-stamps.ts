@@ -12,7 +12,8 @@
 
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { BOOTH_DEMOS, boothDemoCardHref, type BoothDemo } from '../src/lib/booth/demo'
+import { LANDING_DEMOS } from '../src/app/booth-demo/landing-demos'
+import { boothDemoCardHref, type BoothDemo } from '../src/lib/booth/demo'
 import { KIOSK_DEMOS, type KioskDemo } from '../src/lib/kiosk/demo'
 
 const OUT = 'src/lib/demo-stamps.json'
@@ -48,6 +49,13 @@ const CODE: Record<string, string[]> = {
   'funground-start': ['src/app/booth-demo/funground/start/', 'src/components/funground/'],
   'funground-theme': ['src/app/booth-demo/funground/theme/', 'public/assets/booth-programs/funground-theme'],
   'funground-later': ['src/app/booth-demo/funground/later/', 'public/assets/booth-programs/funground-later'],
+  'lotte-cine-saju-palm': ['src/app/booth/programs/lotte-', 'src/app/booth/programs/Lotte', 'src/app/booth/programs/SajuPalmFlow', 'src/app/booth/programs/saju-palm-print', 'src/app/booth/programs/cine-', 'src/app/booth/programs/Cine', 'src/lib/booth/lotte-cine/', 'public/assets/booth-programs/lotte-cine/', 'public/assets/booth-programs/lotte-cine-video/'],
+  'jimff-cinema': ['src/app/booth/jimff/', 'src/lib/booth/jimff/', 'public/assets/booth-programs/jimff/'],
+  'robot-show': ['src/app/booth/robot-show/', 'src/lib/booth/robot-show/', 'public/assets/booth-programs/robot-show/'],
+  'pick-beauty': ['src/app/booth/programs/PickApp', 'src/app/booth/programs/pick.css'],
+  'nh-saju-robot': ['src/app/booth/programs/robot', 'public/assets/booth-programs/robot/'],
+  'nh-face-robot': ['src/app/booth/programs/robot', 'public/assets/booth-programs/robot/'],
+  'nh-palm-robot': ['src/app/booth/programs/robot', 'public/assets/booth-programs/robot/'],
   'ai-perfumer': ['src/app/kiosk/perfumer/'],
   'ai-perfumer-harin': ['src/app/kiosk/perfumer/date/', 'public/assets/kiosk-programs/perfumer/date/'],
   'kwave-2026': ['src/app/kiosk/Saju', 'src/app/kiosk/saju-'],
@@ -195,7 +203,7 @@ function stampsFrom(commits: Commit[], cards: Card[]): Map<string, string> {
 
 function main() {
   const cards = [
-    ...BOOTH_DEMOS.filter((d) => !d.soon).map(boothCard),
+    ...LANDING_DEMOS.filter((d) => !d.soon).map(boothCard),
     ...KIOSK_DEMOS.filter((d) => !d.soon).map(kioskCard),
   ]
   const prev: Record<string, string> = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : {}

@@ -75,7 +75,7 @@ const demoKey = (demo: KioskDemo) => demo.id ?? demo.mode
 function KioskCard({ demo, cleanKey, paired = false, no }: { demo: KioskDemo; cleanKey?: string; paired?: boolean; no?: string }) {
   const body = (
     <>
-      {paired && <DemoVersion video={Boolean(demo.variantOf)} />}
+      {paired && <DemoVersion video={Boolean(demo.variantOf)} version={demo.version} />}
       <Kiosk>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={demo.screen ?? screenShot(demo.mode)} alt={`${demo.name} 첫 화면`} width={600} height={1067} loading="lazy" decoding="async" />
