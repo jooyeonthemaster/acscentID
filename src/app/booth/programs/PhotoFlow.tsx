@@ -344,7 +344,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
   const done = active === -1
   // 펀그라운드 데모(노트북 확인)는 웹캠만 — DSLR 브리지를 찾지 않는다(src/lib/funground/demo.ts fungroundWebcamOnly)
   const [allowDslr] = useState(() => !fungroundWebcamOnly())
-  const camera = useCamera({ enabled: !done, allowDslr })
+  // 롯데(panel)만 라이브뷰 초점을 몇 초마다 다시 잡는다 — 다른 프로그램은 예전 그대로(2026-12-30)
+  const camera = useCamera({ enabled: !done, allowDslr, liveAf: Boolean(panel) })
   const [delay, setDelay] = useState<3 | 5>(3)
   /** 부스 영상판(&lab=video — ctx.report 가 있다): 타이머는 3초 고정, 휴대폰 사진 · 촬영하기를 한 줄에(2026-11-18 사용자 지시).
    *  카메라도 오른쪽 패널 안에 — 사주는 영상 속 구리거울, 손금은 둥근 자수틀 안에 카메라가 뜨므로 그대로 둔다 */

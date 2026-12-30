@@ -4,7 +4,7 @@
 // 영상 녹화(뮤직비디오)는 웹캠+마이크만 쓴다(DSLR 라이브뷰는 프레임이 띄엄띄엄이라).
 // 화면을 떠나면 카메라·마이크·라이브뷰 반복을 모두 끈다.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { captureDslrStill, fetchDslrFrame, probeDslrBridge } from '@/lib/photobooth/dslr-bridge'
+import { autofocusDslr, captureDslrStill, fetchDslrFrame, probeDslrBridge } from '@/lib/photobooth/dslr-bridge'
 import { getBoothShell } from '@/lib/photobooth/booth-shell'
 import { cameraVideoConstraint } from '@/lib/booth/device-prefs'
 
@@ -30,6 +30,10 @@ export const CANON_EDGE = 3600
 /** 캐논 화면이 이만큼 새로 안 오면 끊긴 것으로 — 브리지가 5초마다 스스로 다시 붙이고, 라이브뷰는 켜지는 데 1~2초 걸린다 */
 const DSLR_LOST_MS = 8000
 
+/** 라이브뷰 초점 다시 잡기 간격 — 캐논 라이브뷰는 셔터를 눌러야만 초점을 잡아, 촬영 화면에서는 흐리다가 찍힌 사진만 또렷했다(2026-12-30 롯데 사용자).
+ *  첫 화면이 오면 한 번, 그 뒤 이 간격마다 브리지 POST /af(약 1.2초). liveAf 를 켠 화면만(롯데 cine SALON) */
+const LIVE_AF_MS = 5000
+
 const errorText = (error: unknown, audio = false) => {
   const name = error instanceof DOMException ? error.name : ''
   // 마이크도 쓰는 화면(뮤직비디오)은 마이크 권한까지 말한다
@@ -39,8 +43,12 @@ const errorText = (error: unknown, audio = false) => {
   return '카메라를 켜지 못했어요.'
 }
 
-export function useCamera({ enabled, audio = false, allowDslr = true }: { enabled: boolean; audio?: boolean; allowDslr?: boolean }): CameraHandle {
+export function useCamera({ enabled, audio = false, allowDslr = true, liveAf = false }: { enabled: boolean; audio?: boolean; allowDslr?: boolean; liveAf?: boolean }): CameraHandle {
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  /** 라이브뷰 초점을 잡는 중(POST /af) — 셔터는 이게 끝난 뒤에 누른다(초점 중에 누르면 카메라가 바쁘다고 거절할 수 있다) */
+  const afBusy = useRef<Promise<unknown> | null>(null)
+  /** 셔터를 누른 채 사진을 받는 중 — 그동안은 초점을 부르지 않는다 */
+  const shooting = useRef(false)
   const liveRef = useRef<HTMLCanvasElement | null>(null)
   const [state, setState] = useState<CameraState>('starting')
   const [error, setError] = useState<string | null>(null)
@@ -54,6 +62,7 @@ export function useCamera({ enabled, audio = false, allowDslr = true }: { enable
     let media: MediaStream | null = null
     let raf = 0
     let watch = 0
+    let afTimer = 0
     const video = videoRef.current
     ;(async () => {
       await Promise.resolve()
@@ -71,11 +80,18 @@ export function useCamera({ enabled, audio = false, allowDslr = true }: { enable
             lost = true
             setError('카메라 연결이 끊겼어요.'); setState('error')
           }, 1000)
+          const focus = () => {
+            if (!alive || afBusy.current || shooting.current) return
+            const run: Promise<unknown> = autofocusDslr().catch(() => false).finally(() => { if (afBusy.current === run) afBusy.current = null })
+            afBusy.current = run
+          }
+          let firstFrame = true
           const loop = async () => {
             if (!alive) return
             const frame = await fetchDslrFrame().catch(() => null)
             if (frame && alive) {
               seenAt = Date.now()
+              if (liveAf && firstFrame) { firstFrame = false; focus(); afTimer = window.setInterval(focus, LIVE_AF_MS) }
               if (lost) { lost = false; setError(null); setState('ready') }
             }
             const canvas = liveRef.current
@@ -120,11 +136,12 @@ export function useCamera({ enabled, audio = false, allowDslr = true }: { enable
       alive = false
       window.clearTimeout(raf)
       window.clearInterval(watch)
+      window.clearInterval(afTimer)
       media?.getTracks().forEach((t) => t.stop())
       setStream(null)
       if (video) video.srcObject = null
     }
-  }, [enabled, audio, allowDslr, attempt])
+  }, [enabled, audio, allowDslr, attempt, liveAf])
 
   // 미리보기 video 가 바뀌어도(두 사람 차례 촬영 등) 같은 카메라를 붙인다 — 매 렌더 확인
   useEffect(() => {
@@ -149,7 +166,12 @@ export function useCamera({ enabled, audio = false, allowDslr = true }: { enable
   const still = useCallback(async (edge = 2400) => {
     const canvas = document.createElement('canvas')
     if (source === 'dslr') {
-      const bitmap = await captureDslrStill(edge)
+      shooting.current = true
+      let bitmap: ImageBitmap
+      try {
+        if (afBusy.current) await afBusy.current
+        bitmap = await captureDslrStill(edge)
+      } finally { shooting.current = false }
       canvas.width = bitmap.width; canvas.height = bitmap.height
       // 찍힌 사진도 라이브뷰와 같은 거울 방향 — 매장 기본 화면(BoothClient mirroredJpeg)과 같다
       const ctx = canvas.getContext('2d')!

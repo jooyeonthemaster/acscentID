@@ -395,8 +395,12 @@ function endCell(ctx: Ctx, input: SajuPalmPrintInput, cols: Pillar[], foot: stri
   // QR — 흰 둥근 판(조용한 여백 포함). 없으면(휴대폰 사진 · 인화지 QR 끔) 인장
   const q = 176, pad = 16
   if (input.qr) {
-    roundRect(ctx, rcx - q / 2 - pad, midY - q / 2 - pad, q + pad * 2, q + pad * 2, 10); ctx.fillStyle = '#ffffff'; ctx.fill()
-    ctx.drawImage(input.qr, rcx - q / 2, midY - q / 2, q, q)
+    // 아래에 「자세히 보기」 한 줄(2026-12-30 사용자 — 휴대폰에서 사주 · 손금 자세한 결과지) — 그 자리만큼 QR 을 조금 올린다
+    const cy = midY - 12
+    roundRect(ctx, rcx - q / 2 - pad, cy - q / 2 - pad, q + pad * 2, q + pad * 2, 10); ctx.fillStyle = '#ffffff'; ctx.fill()
+    ctx.drawImage(input.qr, rcx - q / 2, cy - q / 2, q, q)
+    ctx.fillStyle = '#e8c480'; ctx.font = `600 19px ${SANS}`
+    spaced(ctx, '자세히 보기 ›', rcx, cy + q / 2 + pad + 30, 2, 'center')
   } else if (art.seal) {
     const sz = 140; ctx.globalAlpha = 0.85; ctx.drawImage(art.seal, rcx - sz / 2, midY - sz / 2, sz, sz); ctx.globalAlpha = 1
   }

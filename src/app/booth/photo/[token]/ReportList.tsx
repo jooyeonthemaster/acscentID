@@ -150,7 +150,8 @@ function WaitPhoto({ item, until, fallback }: { item: Item; until: number; fallb
 
 /** sub: 제목 아래 한 줄(없으면 「n명의 풀이가 차례로」) · jumps: 바로가기(사주 · 관상 · 사진 — 결과지가 길어서) */
 /** look 'salon' — 롯데시네마 cine SALON 「살롱 데스티니」 AI 신년운세(?v=l, 2026-12-25): 크림 엽서 바탕 · 붉은 새틴 띠 · 금줄, 인화 엽서를 맨 위에(photoFirst), kicker 는 맨 위 작은 줄 */
-export default function ReportList({ title, items, photo, photoWait, sub, jumps, faces, look, kicker, photoFirst = false }: { title: string; items: Item[]; photo: Item; photoWait?: { until: number; fallback: Item }; sub?: string; jumps?: { id: string; label: string }[]; faces?: { src: string; anchor: string }[]; look?: 'salon'; kicker?: string; photoFirst?: boolean }) {
+/** detail — 롯데 「자세한 결과지」(LotteDetail, 2026-12-30): 있으면 보고서를 먼저, 그 아래 「인화한 결과지」 저장 두 장 */
+export default function ReportList({ title, items, photo, photoWait, sub, jumps, faces, look, kicker, photoFirst = false, detail }: { title: string; items: Item[]; photo: Item; photoWait?: { until: number; fallback: Item }; sub?: string; jumps?: { id: string; label: string }[]; faces?: { src: string; anchor: string }[]; look?: 'salon'; kicker?: string; photoFirst?: boolean; detail?: React.ReactNode }) {
   if (look === 'salon') {
     // 2026-12-29 밤 — 결과지 두 장이 모두 세운 가로 줄(1800×600)이라 돌려 보여 줄 것 없이 그대로(film 판은 안 씀)
     const card = <Saveable item={photo} tall={false} salon />
@@ -170,6 +171,15 @@ export default function ReportList({ title, items, photo, photoWait, sub, jumps,
           )}
         </header>
         <div className="flex w-full flex-col items-center gap-10 px-3">
+          {detail}
+          {detail && (
+            <div id="save" className="w-full max-w-md scroll-mt-6 text-left">
+              <p className="text-xs font-bold tracking-[0.3em] text-[#bd9b6a]">PRINT</p>
+              <h2 className="mt-1 text-2xl font-black text-[#992b2f] break-keep">인화한 결과지 저장</h2>
+              <div className="mt-2 h-px w-16 bg-[#bd9b6a]" />
+              <p className="mt-3 text-base text-[#6b4f44] break-keep">부스에서 받은 두 장을 휴대폰에 그대로 저장할 수 있어요.</p>
+            </div>
+          )}
           {photoFirst && card}
           {items.length ? items.map((item, i) => <Saveable key={item.src} item={item} tall={false} salon quiet={photoFirst || i > 0} />) : (
             <p className="max-w-sm text-[#6b4f44] break-keep">풀이를 아직 올리는 중이에요. 잠시 뒤 이 페이지를 새로고침해 주세요.</p>

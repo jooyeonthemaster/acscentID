@@ -83,6 +83,7 @@ const koffi = loadKoffi()
 const EDS_ERR_OK = 0x00000000
 const EDS_ERR_DEVICE_BUSY = 0x00000081
 const PropID_SaveTo = 0x0000000b
+const PropID_DateTime = 0x00000006
 const PropID_Evf_OutputDevice = 0x00000500
 const PropID_Evf_Mode = 0x00000501
 const CameraCommand_ExtendShutDownTimer = 0x00000001
@@ -172,6 +173,16 @@ function loadEds() {
     EdsSetPropertyData: lib.func(
       'uint32 EdsSetPropertyData(void* inRef, uint32 inPropertyID, int32 inParam, int32 inPropertySize, void* inPropertyData)'
     ),
+    // 카메라 시계 읽기(옛 사진 거르기, 2026-12-30) — 없거나 실패하면 거르지 않고 예전처럼 받는다
+    EdsGetPropertyData: (() => {
+      try {
+        return lib.func(
+          'uint32 EdsGetPropertyData(void* inRef, uint32 inPropertyID, int32 inParam, int32 inPropertySize, void* outPropertyData)'
+        )
+      } catch {
+        return null
+      }
+    })(),
     EdsSetCapacity: lib.func('uint32 EdsSetCapacity(void* inCameraRef, EdsCapacity inCapacity)'),
     EdsSendCommand: lib.func(
       'uint32 EdsSendCommand(void* inCameraRef, uint32 inCommand, int32 inParam)'
@@ -555,6 +566,49 @@ function downloadEvf() {
   }
 }
 
+// ── 옛 사진 거르기 (2026-12-30 롯데 「방금 찍은 사진이 아니라 옛날 사진이 들어갔어」)
+// 셔터 뒤 처음 넘어온 파일을 그대로 손님 사진으로 썼다 — 카메라에 남아 있던 앞 사진(시간 초과 · 취소 · 다시 연결)이 넘어오면
+// 다른 손님 얼굴이 들어갈 수 있다. 셔터 누르기 직전의 카메라 시계와 사진 EXIF 촬영 시각(같은 카메라 시계)을 견주어
+// 셔터보다 앞서 찍힌 사진은 버리고 다음 파일을 기다린다. 시계를 못 읽거나 EXIF 가 없으면 예전처럼 받는다.
+const STALE_SLACK_MS = 3000
+let clockFailLogged = false
+
+/** 카메라 시계(EdsTime 7 × uint32) — 시간대 없이 같은 눈금으로만 쓰려고 UTC 로 센다 */
+function cameraNow() {
+  try {
+    if (!state.eds.EdsGetPropertyData || !state.camera) return null
+    const buf = Buffer.alloc(28)
+    const err = state.eds.EdsGetPropertyData(state.camera, PropID_DateTime, 0, 28, buf)
+    if (err !== EDS_ERR_OK) {
+      if (!clockFailLogged) log('[bridge] 카메라 시계를 못 읽음 — 옛 사진 거르기 없이 촬영:', errName(err))
+      clockFailLogged = true
+      return null
+    }
+    const [y, mo, d, h, mi, sec] = [0, 1, 2, 3, 4, 5].map((i) => buf.readUInt32LE(i * 4))
+    if (y < 2000 || y > 2100 || !mo || !d) return null
+    return Date.UTC(y, mo - 1, d, h, mi, sec)
+  } catch {
+    return null
+  }
+}
+
+/** JPEG 앞부분 EXIF 의 날짜(「2026:12:30 13:00:21」) 중 가장 늦은 것 — DateTime · DateTimeOriginal 이 모두 촬영 시각 */
+function exifShotAt(jpeg) {
+  try {
+    const head = jpeg.subarray(0, Math.min(jpeg.length, 131072)).toString('latin1')
+    let best = null
+    for (const m of head.matchAll(/(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/g)) {
+      const t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6])
+      if (Number.isFinite(t) && (best === null || t > best)) best = t
+    }
+    return best
+  } catch {
+    return null
+  }
+}
+
+const fmtCam = (t) => (t === null ? '?' : new Date(t).toISOString().slice(0, 19).replace('T', ' '))
+
 // ── 촬영
 function capture() {
   return new Promise((resolve, reject) => {
@@ -569,8 +623,20 @@ function capture() {
       log('[bridge] 촬영 시간 초과 — 셔터 후 사진이 넘어오지 않았습니다')
       reject(new Error('촬영 시간 초과 — 초점을 못 잡았거나 셔터가 눌리지 않았습니다'))
     }, CAPTURE_TIMEOUT_MS)
-    state.capture = { resolve, reject, timeout }
+    const job = { resolve, reject, timeout, camAt: null, dropped: 0 }
+    state.capture = job
+    // 라이브뷰 초점(POST /af)을 잡는 중이면 끝난 뒤에 누른다 — 초점 중 셔터는 카메라가 바쁘다고 거절할 수 있다
+    const wait = Math.max(0, Math.min(1500, (state.afUntil || 0) - Date.now()))
+    if (wait > 0) setTimeout(() => shoot(job), wait + 150)
+    else shoot(job)
+  })
+}
 
+function shoot(job) {
+  if (state.capture !== job) return
+  const { reject, timeout } = job
+  try {
+    job.camAt = cameraNow()
     const press = (mode) => {
       const result = state.eds.EdsSendCommand(state.camera, CameraCommand_PressShutterButton, mode)
       state.eds.EdsSendCommand(state.camera, CameraCommand_PressShutterButton, ShutterButton_OFF)
@@ -589,7 +655,21 @@ function capture() {
       log('[bridge] 셔터 실패:', errName(err))
       reject(new Error(`셔터 실패: ${errName(err)}`))
     }
-  })
+  } catch (e) {
+    // 초점을 기다린 뒤(setTimeout) 누를 때 카메라가 사라졌으면 — 브리지가 죽지 않게 이 촬영만 실패
+    clearTimeout(timeout)
+    if (state.capture === job) state.capture = null
+    reject(e instanceof Error ? e : new Error(String(e)))
+  }
+}
+
+/** 셔터보다 앞서 찍힌 사진인가 — 차이가 몇 시간에 딱 맞으면(±2분) 카메라 시계 · EXIF 의 시간대 차이로 보고 받는다(모든 사진을 버리지 않게) */
+function isStale(shotAt, camAt) {
+  if (camAt === null || shotAt === null) return false
+  const gap = camAt - shotAt
+  if (gap <= STALE_SLACK_MS) return false
+  for (let h = 1; h <= 14; h++) if (Math.abs(gap - h * 3600_000) <= 120_000) return false
+  return true
 }
 
 function handleDownload(dirItem) {
@@ -604,14 +684,20 @@ function handleDownload(dirItem) {
     }
     return
   }
-  const { resolve, reject, timeout } = state.capture
-  state.capture = null
-  clearTimeout(timeout)
+  const job = state.capture
+  const { resolve, reject, timeout } = job
   let stream = null
+  let name = ''
   try {
     const info = {}
     let err = eds.EdsGetDirectoryItemInfo(dirItem, info)
     if (err !== EDS_ERR_OK) throw new Error(`파일 정보: ${errName(err)}`)
+    try {
+      const n = info.szFileName
+      name = (typeof n === 'string' ? n : String.fromCharCode(...n)).replace(/\0.*$/, '')
+    } catch {
+      name = ''
+    }
     const size = BigInt(info.Size)
     const sOut = [null]
     err = eds.EdsCreateMemoryStream(size, sOut)
@@ -622,9 +708,20 @@ function handleDownload(dirItem) {
     eds.EdsDownloadComplete(dirItem)
     const jpeg = readStream(stream)
     if (!jpeg) throw new Error('빈 파일')
-    log(`[bridge] 촬영 완료 ${jpeg.length} bytes`)
+    const shotAt = exifShotAt(jpeg)
+    if (isStale(shotAt, job.camAt)) {
+      // 셔터보다 앞서 찍힌 사진 — 손님에게 주지 않고 다음 파일을 기다린다(시간 초과는 그대로 흐른다)
+      job.dropped++
+      log(`[bridge] 옛 사진을 버림 ${name} — 찍힌 때 ${fmtCam(shotAt)} · 셔터 ${fmtCam(job.camAt)} (${job.dropped}번째)`)
+      return
+    }
+    if (state.capture === job) state.capture = null
+    clearTimeout(timeout)
+    log(`[bridge] 촬영 완료 ${name} ${jpeg.length} bytes · 찍힌 때 ${fmtCam(shotAt)} · 셔터 ${fmtCam(job.camAt)}`)
     resolve(jpeg)
   } catch (e) {
+    if (state.capture === job) state.capture = null
+    clearTimeout(timeout)
     reject(e)
   } finally {
     if (stream) eds.EdsRelease(stream)

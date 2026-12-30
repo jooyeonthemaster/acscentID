@@ -86,6 +86,28 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '잠시 후 다시 시도해 주세요' }, { status: 429 })
     }
 
+    // 롯데시네마 자세한 결과지(2026-12-30 사용자 「QR 로 들어가면 사주 · 손금 자세한 결과지」) — 그림이 아니라 풀이 데이터(JSON) 한 칸 r1.
+    //   사진 토큰-r1.jpg 이름으로 둬서 보관 기간 · 지우기(resultFileOf)를 그대로 따른다. 생년월일 · 사진은 넣지 않는다(부스가 기둥 · 풀이만 보낸다)
+    if (lotte && body?.part === 'r1') {
+      const group = body.group as string
+      const report = body?.report
+      const json = report && typeof report === 'object' && !Array.isArray(report) ? JSON.stringify(report) : ''
+      if (!demo || group.length !== 28 || !isResultToken(group) || Date.now() - resultTokenCreatedAt(group) > PART_MAX_AGE_MS || !json || json.length > 64_000) {
+        return NextResponse.json({ error: '잘못된 요청입니다' }, { status: 400 })
+      }
+      const store = createServiceRoleClient().storage.from(RESULT_PHOTO_BUCKET)
+      // 버킷이 그림 형식만 받는다(application/json 은 415) — 이름표만 image/jpeg 로 두고, 휴대폰 페이지가 서버에서 글로 읽는다(page.tsx readReport)
+      const putJson = () => store.upload(resultPartPath(group, 'r1'), Buffer.from(json, 'utf8'), { contentType: 'image/jpeg', cacheControl: '3600', upsert: false })
+      const exists = (e: { message: string } | null) => Boolean(e && /already exists|duplicate|resource already/i.test(`${e.message} ${(e as { statusCode?: string }).statusCode ?? ''}`))
+      let { error } = await putJson()
+      if (error && !exists(error)) { await new Promise((resolve) => setTimeout(resolve, 600)); ({ error } = await putJson()) }
+      if (error && !exists(error)) {
+        console.error('Photobooth lotte report upload failed:', error)
+        return NextResponse.json({ error: '결과지를 올리지 못했습니다' }, { status: 500 })
+      }
+      return NextResponse.json({ success: true, token: group, path: resultPhotoPagePath(group), part: 'r1' })
+    }
+
     if (!demo && !/^[0-9a-f-]{36}$/i.test(shotId)) {
       return NextResponse.json({ error: '잘못된 요청입니다' }, { status: 400 })
     }

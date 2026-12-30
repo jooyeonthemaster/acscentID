@@ -109,7 +109,7 @@ export function localPalmStory(facts: ReadingFacts): ReadingStory {
 // ───────── 사주 SAJU! — 만세력(펀그라운드와 같은 엔진) + 직장인 · 중장년 새해 문장 ─────────
 
 /** 일간 10 — 자연물 비유(성인 말투) · 타고난 강점 · 약점(2026-12-09 사용자 지시: 좋은 말만 하지 말고 객관적으로 — 명리 일간론의 장단을 생활 말로) */
-const DAY_MASTER: Record<Gan, { image: string; keyword: string; good: string; weak: string }> = {
+export const DAY_MASTER: Record<Gan, { image: string; keyword: string; good: string; weak: string }> = {
   갑: { image: '곧게 뻗은 큰 나무', keyword: '곧은 큰 나무', good: '마음먹은 일은 끝까지 밀고 나가는 뚝심이 있어요.', weak: '고집이 세서 굽힐 줄 모르고, 한번 꺾이면 크게 꺾여요.' },
   을: { image: '어디서든 뿌리내리는 덩굴', keyword: '유연한 덩굴', good: '부드럽게 상황에 맞추며 끈질기게 살아남아요.', weak: '주변에 기대는 마음이 커서, 홀로 결정할 때 흔들리기 쉬워요.' },
   병: { image: '한낮의 해', keyword: '환한 한낮의 해', good: '밝고 솔직해서 있는 곳을 환하게 만들어요.', weak: '뜨겁게 시작했다가 쉽게 식고, 감정이 얼굴에 그대로 드러나요.' },
@@ -360,8 +360,11 @@ export function buildComboReadingPrompt(input: ReadingInput): string {
 }
 
 const COMBO_JARGON = /비견|겁재|식신|상관|편재|정재|편관|정관|편인|정인|일간|오행|용신|십성/
-/** 롯데 사주 줄 한 문장 최대 글자 수(인화지 한 줄, 2026-12-30) */
-const COMBO_LINE_MAX = 26
+/** 롯데 사주 줄 한 문장 최대 글자 수 — 지시는 26자, 받는 것은 34자까지(인화지가 글씨를 36→28px 로 줄여 한 줄에 맞춘다).
+ *  26자에서 바로 버리면 「불(火) 기운이라 …」처럼 1~3자 넘는 답이 세 번 다 걸려 운영에서 늘 미리 쓴 글이 나갔다(2026-12-30 13:00 실측 3명 중 2명 실패) */
+const COMBO_LINE_MAX = 34
+/** wish 는 롯데 인화지에 안 쓴다(그 자리는 행운 줄) — 길면 버리지 않고 기본 한 줄로 */
+const COMBO_WISH = '새해 계획 하나를 적어 두고 시작해 보세요.'
 /** 상한을 넘긴 줄이 두 문장 이상이면 넘치지 않는 앞 문장까지만 — 버리고 다시 받는 것보다 낫다(점검 2차: 실패 5건 중 4건이 줄 길이) */
 function fitLine(line: unknown, max: number): unknown {
   if (typeof line !== 'string' || [...line.trim()].length <= max) return line
@@ -373,12 +376,15 @@ function fitLine(line: unknown, max: number): unknown {
   }
   return out.trim() || line
 }
-export function parseComboStory(value: unknown): ReadingStory {
+/** keywordFallback — 키워드만 길거나(10자 넘음) 사주 용어면 버리지 않고 이 말로(그 해 십성의 표 키워드, LOTTE_YEAR). AI 가 13자 키워드를 거듭 써 세 번 다 걸렸다(2026-12-30) */
+export function parseComboStory(value: unknown, keywordFallback?: string): ReadingStory {
   const v = value && typeof value === 'object' ? { ...(value as Record<string, unknown>) } : value
   if (v && typeof v === 'object' && Array.isArray((v as Record<string, unknown>).lines)) {
     const o = v as Record<string, unknown>
+    if (keywordFallback && (typeof o.keyword !== 'string' || [...o.keyword.trim()].length > STORY_MAX.keyword || [...o.keyword.trim()].length < 2 || COMBO_JARGON.test(o.keyword))) o.keyword = keywordFallback
     o.lines = (o.lines as unknown[]).map((l) => fitLine(l, STORY_MAX.line))
     o.wish = fitLine(o.wish, STORY_MAX.wish)
+    if (typeof o.wish !== 'string' || [...o.wish.trim()].length > STORY_MAX.wish || [...o.wish.trim()].length < 2) o.wish = COMBO_WISH
   }
   const story = parseStory(v, 'nh-saju')
   if (COMBO_JARGON.test(story.keyword) || COMBO_JARGON.test(story.title)) throw new Error('keyword · title 에 사주 용어(정재 · 일간 같은 말)를 쓰지 않는다.')
@@ -386,7 +392,7 @@ export function parseComboStory(value: unknown): ReadingStory {
   const long = story.lines.find((l) => [...l].length > COMBO_LINE_MAX)
   if (long) throw new Error(`lines 는 각각 ${COMBO_LINE_MAX}자 이내 한 문장(지금 「${long}」 ${[...long].length}자).`)
   if (story.lines.some((l) => COMBO_JARGON.test(l))) throw new Error('lines 에 십성 이름 · 「일간」을 쓰지 않는다.')
-  if ([...story.keyword].length > 9) throw new Error('keyword 는 9자 이내.')
+  // keyword 는 parseStory 가 10자까지 본다 — 9자로 한 번 더 막으면 「책임이 커지는 해」 같은 답이 거듭 걸렸다(인화는 키워드 글씨를 64→44px 로 줄여 맞춘다)
   if (/사주|이야기|정미년|2027/.test(story.title)) throw new Error('title 에 「사주」 「이야기」 「2027」 「정미년」을 쓰지 않는다. 2027년 흐름을 한 구절로.')
   return story
 }

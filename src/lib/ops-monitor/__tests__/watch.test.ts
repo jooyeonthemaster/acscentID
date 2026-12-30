@@ -456,3 +456,19 @@ test('롯데 — 키 남은 한도 10% 아래면 알림(금액은 안 씀)', () 
   const ok = run('lotte-cine', emptyMemory(), now, true, (t) => judgeBooth(t, cfg, boothFile(now), noActs, { limit: 1000, remaining: 900 }))
   assert.equal(ok.out.length, 0)
 })
+
+test('롯데 — 앱을 끄고(닫힘 신호) PC 를 꺼도 「앱 종료됨」(알림 없음), 다음 09:15 지나도 안 켜지면 알림', () => {
+  const lcfg = { ...cfg, open: '00:00', close: '00:00' }
+  const quitAt = Date.UTC(2027, 0, 2, 5, 0) // 한국 14:00 — 낮에 끔
+  const file = boothFile(quitAt - 1000, { closing: { at: quitAt, reason: '앱 끔(관리자 종료)' } })
+  const mem = emptyMemory()
+  const later = run('lotte-cine', mem, quitAt + 120 * MIN, true, (t) => judgeBooth(t, lcfg, file, noActs))
+  assert.equal(later.health, 'quit')
+  assert.equal(later.out.length, 0)
+  const next = Date.UTC(2027, 0, 3, 0, 20) // 다음 날 한국 09:20
+  const morning = run('lotte-cine', mem, next, true, (t) => judgeBooth(t, lcfg, file, noActs))
+  assert.equal(morning.out[0]?.kind, 'offline')
+  // 닫힘 신호 없이 끊김(앱이 죽음 · 전원 뽑힘)은 예전처럼 알림
+  const dead = run('lotte-cine', emptyMemory(), quitAt + 30 * MIN, true, (t) => judgeBooth(t, lcfg, boothFile(quitAt), noActs))
+  assert.equal(dead.out[0]?.kind, 'offline')
+})

@@ -31,7 +31,8 @@ import { cutHand, type HandCutout } from './palm-cutout'
 import { randomScan, scanPalm, type PalmScan } from './palm-scan'
 import { PALM_ANALYSIS_MS, PalmChart } from './PalmChart'
 import { loadReadingPrintAssets } from './reading-print'
-import { loadSajuPalmPrintAssets, renderSajuPalmPrint, renderSajuPalmStrip } from './saju-palm-print'
+import { loadSajuPalmPrintAssets, palmKeyword, palmSentences, renderSajuPalmPrint, renderSajuPalmStrip, sajuSentences } from './saju-palm-print'
+import { buildLotteReport, type LotteReport } from '@/lib/booth/programs/lotte-report'
 import { frontBoxOf, frontPeopleSource, readFront, type FrontRead } from './front-people'
 import { makeScreenQr, savePhoto, type SavedLink } from './save'
 import { PanelHead, Split, Stages, useElapsed } from './ui'
@@ -102,6 +103,8 @@ interface Made {
   saju: SajuView
   palm: PalmReport | null
   engine: 'ai' | 'local'
+  /** 휴대폰 「자세한 결과지」 데이터 — 사진 토큰-r1 로 올린다(lotte-report.ts) */
+  report: LotteReport
 }
 
 /** 휴대폰 둘째 장(손금 줄) — 방금 올린 사진 토큰에 덧붙인다(/api/photobooth/result group · part) */
@@ -113,11 +116,23 @@ async function savePart(ticket: string, jpeg: string, group: string, part: strin
   if (!res.ok) throw new Error(`풀이 올리기 실패 (${res.status})`)
 }
 
+/** 휴대폰 「자세한 결과지」 — 풀이 데이터(JSON)를 사진 토큰-r1 에(2026-12-30 사용자 「QR 로 들어가면 자세한 결과지」) */
+async function saveReport(ticket: string, report: LotteReport, group: string): Promise<void> {
+  const res = await fetch('/api/photobooth/result', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(30_000),
+    body: JSON.stringify({ ticket, site: 'lotte', group, part: 'r1', report }),
+  })
+  if (!res.ok) throw new Error(`결과지 올리기 실패 (${res.status})`)
+}
+
 /** 폰 결과 페이지 = 사주 줄(사진) + 손금 줄(p1), ?v=l. 화면 QR 과 인화지 QR 이 같은 주소 */
 async function saveWithParts(ticket: string, made: Made): Promise<SavedLink> {
   const saved = await savePhoto(ticket, made.strips.saju)
-  // 손금 줄은 사진 뒤에(같은 토큰에 덧붙인다). 못 올려도 사주 줄은 받을 수 있다
-  await savePart(ticket, made.strips.palm, saved.token, 'p1').catch((e) => console.warn('[lotte-cine] p1', e instanceof Error ? e.message : e))
+  // 손금 줄 · 자세한 결과지 데이터는 사진 뒤에(같은 토큰에 덧붙인다). 못 올려도 사주 줄은 받을 수 있다
+  await Promise.all([
+    savePart(ticket, made.strips.palm, saved.token, 'p1').catch((e) => console.warn('[lotte-cine] p1', e instanceof Error ? e.message : e)),
+    saveReport(ticket, made.report, saved.token).catch((e) => console.warn('[lotte-cine] r1', e instanceof Error ? e.message : e)),
+  ])
   const url = `${saved.url}&v=l`
   return { ...saved, url, qr: await makeScreenQr(url) }
 }
@@ -363,7 +378,12 @@ function Generate({ ctx, faceUrl, palmShot, palmUrl, saju, palmScan, front, onDo
         // 상황판 「AI 풀이」 — 미리 쓴 글로 대신한 것이 몰리면 키 · 인터넷을 보라고 알린다(ops-monitor watch.ts ai-local)
         noteAct('ai', text.engine === 'ai', text.engine === 'ai' ? 'AI 풀이 받음' : `미리 쓴 글로 대신 — ${text.why ?? '까닭 모름'}`, { program: program.id })
         ;(window as unknown as { __lotteTiming?: unknown }).__lotteTiming = timing
-        doneRef.current({ print, render: (qr) => renderSajuPalmPrint(program, { ...input, qr }), strips, view, story: text.story, saju: text.saju, palm: palmDone?.report ?? null, engine: text.engine })
+        const pk = palmInput ? palmKeyword(palmInput) : null
+        const report = buildLotteReport({
+          saju: text.saju, story: text.story, sajuSaid: sajuSentences(text.story, text.saju), ai: text.engine === 'ai',
+          palm: palmInput && pk ? { report: palmInput.report, fate: Boolean(palmInput.scan.lines.find((l) => l.id === 'fate')?.present), random: Boolean(palmInput.scan.random), keyword: pk.keyword, title: pk.title, said: palmSentences(text.story, palmInput) } : null,
+        })
+        doneRef.current({ print, render: (qr) => renderSajuPalmPrint(program, { ...input, qr }), strips, view, story: text.story, saju: text.saju, palm: palmDone?.report ?? null, engine: text.engine, report })
       } catch (cause) {
         if (stop) return
         console.warn('[lotte-cine] 만들기', cause)

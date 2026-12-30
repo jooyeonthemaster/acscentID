@@ -13,8 +13,10 @@ import {
 const PHOTO_WAIT_MS = 5 * 60 * 1000
 import PhotoSaver from './PhotoSaver'
 import ReportList from './ReportList'
+import LotteDetail from './LotteDetail'
+import { readLotteReport, type LotteReport } from '@/lib/booth/programs/lotte-report'
 import { createServiceRoleClient } from '@/lib/supabase/service'
-import { formatResultKeep, RESULT_PHOTO_BUCKET, RESULT_PHOTO_DIR, RESULT_PHOTO_EVENT_DIR, resultFileOf } from '@/lib/photobooth/result-photo'
+import { formatResultKeep, RESULT_PHOTO_BUCKET, RESULT_PHOTO_DIR, RESULT_PHOTO_EVENT_DIR, resultFileOf, resultPartPath } from '@/lib/photobooth/result-photo'
 import PolicyLinks from './PolicyLinks'
 import { findPolicy, readPolicyIds } from '@/lib/booth/programs/housing-policy'
 import { BOOTH_LANGS, boothText, parseBoothLang } from '@/lib/booth/i18n'
@@ -116,17 +118,20 @@ export default async function BoothPhotoPage({
   // 롯데시네마 cine SALON AI 신년운세(사주 + 손금, ?v=l, 2026-12-25) — 2026-12-29 밤부터 인화한 결과지 두 장(가로)만: 사주(사진) · 손금(p1), 한 장씩 저장.
   //   그 전 토큰(4×6 + 사주 카드 s1 · 손금 감정서 p1 · 掌圖 p2)은 행사 전 시험분이라 따로 가르지 않는다. 7일 토큰
   if (query.v === 'l' && token.length === 28) {
-    const parts = await listParts(token, 'l')
+    const [parts, report] = await Promise.all([listParts(token, 'l'), readReport(token)])
     const stamp = token.slice(-6)
-    const palm = parts.includes('p1') ? [{ src: resultPhotoImagePath(token, false, 'p1'), download: resultPhotoImagePath(token, true, 'p1'), fileName: `lotte-palm-${stamp}.jpg`, label: '손금', anchor: 'palm' }] : []
+    // 자세한 결과지(r1)가 있으면 보고서가 사주 · 손금 자리(#saju · #palm)를 쓰고, 인화 두 장은 아래 「저장」에
+    const at = (a: string) => (report ? undefined : a)
+    const palm = parts.includes('p1') ? [{ src: resultPhotoImagePath(token, false, 'p1'), download: resultPhotoImagePath(token, true, 'p1'), fileName: `lotte-palm-${stamp}.jpg`, label: report ? '손금 결과지' : '손금', anchor: at('palm') }] : []
     return (
       <ReportList
         look="salon" photoFirst
         title="나의 2027 신년운세"
-        sub={`결과지 ${1 + palm.length}장 · ${formatResultKeep(ttlHours)} 동안 볼 수 있어요`}
-        jumps={palm.length ? [{ id: 'saju', label: '사주' }, { id: 'palm', label: '손금' }] : undefined}
+        sub={report ? `자세한 결과지 · ${formatResultKeep(ttlHours)} 동안 볼 수 있어요` : `결과지 ${1 + palm.length}장 · ${formatResultKeep(ttlHours)} 동안 볼 수 있어요`}
+        jumps={report ? [{ id: 'saju', label: '사주' }, { id: 'palm', label: '손금' }, { id: 'save', label: '저장' }] : palm.length ? [{ id: 'saju', label: '사주' }, { id: 'palm', label: '손금' }] : undefined}
+        detail={report ? <LotteDetail report={report} /> : undefined}
         items={palm}
-        photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `lotte-saju-${stamp}.jpg`, label: '사주', anchor: 'saju' }}
+        photo={{ src: resultPhotoImagePath(token), download: resultPhotoImagePath(token, true), fileName: `lotte-saju-${stamp}.jpg`, label: report ? '사주 결과지' : '사주', anchor: at('saju') }}
       />
     )
   }
@@ -159,6 +164,17 @@ export default async function BoothPhotoPage({
       {policyLinks}
     </PhotoSaver>
   )
+}
+
+/** 롯데 자세한 결과지 데이터(사진 토큰-r1, JSON) — 없거나 못 읽으면 null(결과지 두 장만 보인다) */
+async function readReport(token: string): Promise<LotteReport | null> {
+  try {
+    const { data, error } = await createServiceRoleClient().storage.from(RESULT_PHOTO_BUCKET).download(resultPartPath(token, 'r1'))
+    if (error || !data) return null
+    return readLotteReport(JSON.parse(await data.text()))
+  } catch {
+    return null
+  }
 }
 
 /** 이 사진에 덧붙은 사주(s) · 관상(f) 결과지 — 이름 차례(s1 · s2 …), a 는 둘 다. l 은 롯데시네마 사주(s) · 손금(p) — 7일 폴더. 못 읽으면 빈 목록(사진만 보인다) */

@@ -504,6 +504,14 @@ const PAPER_ALERT = 30
 /** 시작 화면이 아닌 한 단계가 이만큼 이어지면 멈춘 것(손님이 없으면 흐름은 스스로 시작 화면으로 돌아온다) */
 const STUCK_MS = 15 * 60_000
 
+/** after 다음에 오는 한국 시각 HH:MM(같은 날 지났으면 다음 날) */
+function nextKstTime(hhmm: string, after: number): number {
+  const day = new Date(after + 9 * 3600_000).toISOString().slice(0, 10)
+  let at = Date.parse(`${day}T${/^\d{2}:\d{2}$/.test(hhmm) ? hhmm : '09:00'}:00+09:00`)
+  if (at <= after) at += 86_400_000
+  return at
+}
+
 export function judgeBooth(t: Tracker, cfg: AlertSettings, file: BoothBeatFile | null, acts: { fresh: DeviceAct[]; recent: DeviceAct[] }, key: { limit: number | null; remaining: number | null } | null = null): Pick<TargetView, 'health' | 'summary' | 'lastSeen'> {
   const { mem, now, live } = t
   for (const a of acts.fresh) t.act(a)
@@ -521,6 +529,20 @@ export function judgeBooth(t: Tracker, cfg: AlertSettings, file: BoothBeatFile |
   const silentMin = Math.floor(silent / 60_000)
   const closed = st.closing && silent > 90_000 ? st.closing : null
   const off = silentMin >= cfg.offlineMin
+  // 일부러 끈 앱 — 앱(1.2.13~)이 끄기 직전 「앱 끔(관리자 종료 · 창 닫힘 …)」「PC 끔」을 보내고, 창을 닫아도 닫힘 신호가 온다(꺼져 버린 것은 신호가 없다).
+  //   까닭 없는 「화면 닫힘」(새로고침 · 옛 앱 · 브라우저)은 예전처럼 알린다. 관리자 창이 열린 채 3분 넘게 끊긴 것은 관리자 창에서 끈 것으로 본다. 그런 꺼짐은 「앱 종료됨」(회색 · 알림 없음) — 2026-12-30 사용자 「앱 종료하고 끄면 종료된 셈으로」.
+  //   단 다음 영업 시작(밤 꺼 둠이 끝나는 때, 없으면 알림 시작 시각)이 지나도 안 켜져 있으면 그때는 알린다(무인 부스를 아침에 아무도 안 켠 것)
+  const quitAt = closed && /^(앱 끔|PC 끔)/.test(closed.reason) && !/다시 켜기/.test(closed.reason) ? closed.at : !st.closing && st.screen === 'admin' && silent > 3 * 60_000 ? seen : null
+  const quit = quitAt !== null && now < nextKstTime(t.def.offOk?.to ?? cfg.open, quitAt) ? { at: quitAt, why: closed ? closed.reason : '관리자 창이 열린 채 끊겨 관리자 창에서 끈 것으로 보여요' } : null
+  if (quit) {
+    if (mem.open.offline && !mem.open.offline.alerted) delete mem.open.offline
+    mem.bad.offline = 0
+    if (mem.closedLogged !== quit.at) { t.log('info', 'off', '앱 종료됨', `${hm(quit.at)} · ${quit.why}`, { at: quit.at }); mem.closedLogged = quit.at }
+    t.detail('지금', `앱 종료됨 — ${hm(quit.at)} · ${quit.why}`)
+    t.detail('마지막 응답', `${hm(seen)} (${ago(seen, now)})`)
+    t.finish()
+    return { health: 'quit', summary: `앱 종료됨 · ${hm(quit.at)}`, lastSeen: seen }
+  }
   // 꺼 두어도 되는 밤(TargetDef.offOk) — 꺼져 있으면 알리지 않고 회색. 그 시간이 끝나도 안 켜져 있으면 그때 알린다
   const nightOff = Boolean(off && t.def.offOk && inKstWindow(t.def.offOk.from, t.def.offOk.to, now))
   if (nightOff) {

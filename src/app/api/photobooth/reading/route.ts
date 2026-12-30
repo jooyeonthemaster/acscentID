@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { findProgram } from '@/lib/booth/programs/catalog'
+import { LOTTE_YEAR } from '@/lib/booth/programs/lotte-saju-lines'
 import { buildComboReadingPrompt, buildReadingPrompt, isFaceTopic, isReadingProgram, localComboStory, localStory, parseComboStory, parseStory, readFacts, sajuViewOf, type ReadingInput, type ReadingStory } from '@/lib/booth/programs/reading'
 import { EAR_PROMPT, faceReportOf, faceStoryOf, isAgeBand, isMood, isPalace, parseEar, readFaceMeasure, type EarTraits } from '@/lib/booth/programs/face-reading'
 import { palmReportOf, palmStoryOf, readPalmMeasure } from '@/lib/booth/programs/palm-reading'
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest) {
     const started = Date.now()
     const ai = generateParsed<ReadingStory>({
       requestId, prompt: combo ? buildComboReadingPrompt(input) : buildReadingPrompt(input), image: photo ?? undefined, temperature: 0.8, lang: 'ko', model: MODEL, ...(combo ? { apiKey: textKey } : {}),
-      parse: (text) => (combo ? parseComboStory(extractJsonObject(text)) : parseStory(extractJsonObject(text), input.program)),
+      parse: (text) => (combo ? parseComboStory(extractJsonObject(text), input.saju ? LOTTE_YEAR[input.saju.sipseong].keyword[Math.floor(Math.random() * 3)] : undefined) : parseStory(extractJsonObject(text), input.program)),
     })
     const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), AI_WAIT_MS))
     const story = await Promise.race([ai.catch((error) => { console.error(`[${requestId}] AI 실패:`, error instanceof Error ? error.message.slice(0, 300) : error); return null }), late])
