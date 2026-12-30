@@ -17,7 +17,8 @@
 .lcs-col { width: 100%; max-width: 448px; margin: 0 auto; }
 
 /* ── 무대(맨 위) */
-.lcs-stage { position: relative; padding: 48px 0 30px; text-align: center; background: radial-gradient(ellipse at 50% 30%, #3a1013 0%, #140708 72%); }
+/* 휴대폰 폭으로 묶는다 — 데스크톱에서 스크린 사진만 화면 가득 커지던 것(2026-12-30 사용자) */
+.lcs-stage { position: relative; max-width: 448px; margin: 0 auto; overflow: hidden; padding: 48px 0 30px; text-align: center; background: radial-gradient(ellipse at 50% 30%, #3a1013 0%, #140708 72%); }
 .lcs-valance { position: absolute; left: 0; right: 0; top: 0; height: 30px; z-index: 1;
   background: repeating-linear-gradient(90deg, #6b171c 0 10px, #81292b 10px 20px); border-bottom: 1px solid var(--gold);
   clip-path: polygon(0 0,100% 0,100% 70%,95% 100%,90% 70%,85% 100%,80% 70%,75% 100%,70% 70%,65% 100%,60% 70%,55% 100%,50% 70%,45% 100%,40% 70%,35% 100%,30% 70%,25% 100%,20% 70%,15% 100%,10% 70%,5% 100%,0 70%); }
