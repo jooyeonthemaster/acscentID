@@ -27,6 +27,16 @@
   --st-panel: #ff7cc0; --st-hi: #d6ff4f;
   --st-spark-hi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 0Q57 43 100 50Q57 57 50 100Q43 57 0 50Q43 43 50 0Z' fill='%23d6ff4f' stroke='%23000' stroke-width='6'/%3E%3C/svg%3E");
 }
+/* ERA! — 호박빛 창 · 하늘 강조(2026-12-31) */
+.pg[data-sticker][data-program='fashion-time'] {
+  --st-panel: #ffb84d; --st-hi: #8fd3ff;
+  --st-spark-hi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 0Q57 43 100 50Q57 57 50 100Q43 57 0 50Q43 43 50 0Z' fill='%238fd3ff' stroke='%23000' stroke-width='6'/%3E%3C/svg%3E");
+}
+/* FAMILY! — 살구빛 창 · 연노랑 강조(2026-12-31) */
+.pg[data-sticker][data-program='future-family'] {
+  --st-panel: #ffb39a; --st-hi: #fff07a;
+  --st-spark-hi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 0Q57 43 100 50Q57 57 50 100Q43 57 0 50Q43 43 50 0Z' fill='%23fff07a' stroke='%23000' stroke-width='6'/%3E%3C/svg%3E");
+}
 
 /* ── 위 막대 — 알약 스티커(영상 장면이 밝든 어둡든 읽히게) ── */
 .pg[data-sticker] .pg-top { --top: #000; --top-sub: #000; color: #000; background: none; }
@@ -292,3 +302,22 @@
 .pg[data-sticker] .sk-phone { font-size: 15px; }
 .pg[data-sticker] .sk-q legend small { font-size: 14.5px; }
 .pg[data-sticker] :is(.tn-poses li b, .tn-chips p, .tn-designs small, .tn-drape-tag) { font-size: 14px; }
+
+/* ══ ERA! · FAMILY! 영상판(2026-12-31) — 화면은 IDOL! 과 같다(data-idol). 기본판의 종이 장식(기울기 · 넓은 아래 테 · 띠지)만 걷는다 ══ */
+.pg[data-sticker][data-idol]:is([data-program='fashion-time'], [data-program='future-family']) :is(.pg-cam, .pg-photo-frame) { border-radius: 20px; border-bottom-width: 4px; transform: none; }
+.pg[data-sticker][data-idol]:is([data-program='fashion-time'], [data-program='future-family']) .pg-wordmark { border-bottom: 0; text-shadow: none; }
+.pg[data-sticker][data-idol][data-program='fashion-time'] .pg-wordmark--xl { padding-bottom: 0; }
+.pg[data-sticker][data-idol][data-program='future-family'] .pg-wordmark--xl::after { color: #000; }
+.pg[data-sticker][data-idol][data-program='future-family'] .pg-start .pg-wordmark--xl { font-size: 84px; }
+/* FAMILY! — 상상으로 만든 그림이라는 안내는 영상판에서도 보인다 */
+.pg[data-sticker][data-idol][data-program='future-family'][data-kind] .pg-body .pg-creative { display: block; margin: 0; padding: 8px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.6); color: #000; font: 600 13px/1.45 'Pretendard', sans-serif; text-align: center; word-break: keep-all; }
+/* 두 사람을 한 명씩 — 패널 안 카메라는 지금 찍는 사람만 크게, 첫 번째 사진은 작은 칸으로. 다 찍으면 나란히 */
+.pg[data-sticker][data-idol][data-program='future-family'] .pg-capture-step--panel:not(.pg-capture-step--done) .pg-capture { grid-template-columns: minmax(0, 1fr); }
+.pg[data-sticker][data-idol][data-program='future-family'] .pg-capture-step--panel:not(.pg-capture-step--done) .pg-capture > .pg-cam { grid-column: 1 !important; }
+.pg[data-sticker][data-idol][data-program='future-family'] .pg-capture-step--panel:not(.pg-capture-step--done) .pg-capture > .pg-cam:not(.pg-cam--live) { display: none; }
+.pg[data-sticker][data-idol][data-program='future-family'] .pg-capture-step--panel:not(.pg-capture-step--done) .pg-capture > .pg-cam:not(.pg-cam--live):has(> img) { display: block; z-index: 2; align-self: start; justify-self: end; width: 92px; height: 116px; min-height: 0; margin: 12px; }
+.pg[data-sticker][data-idol][data-program='future-family'] .pg-capture-step--panel:not(.pg-capture-step--done) .pg-capture > .pg-cam:not(.pg-cam--live) figcaption { display: none; }
+.pg[data-sticker][data-idol] .pg-cam-turn { border: 2.5px solid #000; background: var(--st-hi); color: #000; font-weight: 800; }
+.pg[data-sticker][data-idol] .pg-consent { color: #000; }
+/* 다정의 얼굴이 결과 사진에 가리지 않게 — 사진을 조금 작게, 오른쪽으로 붙인다 */
+.pg[data-sticker][data-idol][data-program='future-family'] .pg-photo-frame { scale: 0.88; transform-origin: 100% 60%; }

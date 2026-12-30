@@ -3,6 +3,7 @@
 // 사진 프로그램 12종 흐름 — 촬영(또는 휴대폰 사진) → 옵션 → AI 생성(/api/photobooth/program) → 결과(인화 디자인 2종) → 저장(QR·인쇄).
 // 생성 실패 때는 찍은 사진·고른 옵션을 그대로 두고 다시 만들기 / 스타일 바꾸기를 준다.
 
+import { GUIDED_PHOTO } from './IdolSay'
 import { AlertTriangle, Camera, CameraOff, Check, Download, ImagePlus, Loader2, Printer, RefreshCw, RotateCcw, Smartphone, Sparkles, Timer, UserRound, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -95,6 +96,8 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
   useEffect(() => { report?.(step, null) }, [report, step])
   /** IDOL! 영상판(2026-12-23 어사이드 점검 A3) — 결과에서 「인화하기」를 누르면 받기 화면에 오자마자 인쇄(TONE! · SKIN! 처럼). 단추 말도 「인화」 · 「다시 찍기」 · 「콘셉트 바꾸기」로 */
   const idolVideo = Boolean(report) && program.id === 'idol-makeup'
+  /** 길잡이 영상판(IDOL! · ERA! · FAMILY!) — 단추 말 · 바로 인화는 같게, 만들기 두 번 제한은 IDOL! 만(표가 그렇다) */
+  const guided = Boolean(report) && GUIDED_PHOTO.has(program.id)
   /** 펀그라운드 브라우저 — 인쇄 · QR 을 같은 창(FgPrintOverlay)으로 */
   const [fgSheet, setFgSheet] = useState<FgSheetMode | null>(null)
   const openFgSheet = (mode: FgSheetMode) => { setFgSheet(mode); ctx.markShot(mode === 'print' ? { printed: true } : { downloaded: true }) }
@@ -166,7 +169,7 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
           <PanelHead title={program.options.title} sub={program.options.sub} />
           <OptionGroups groups={askAge ? [...program.options.groups, minorShot ? MINOR_ONLY : AGE_GROUP] : program.options.groups} choices={choices} onChange={(g, o) => setChoices((c) => ({ ...c, [g]: o }))} />
           {askAge && <p className="id-age">{minorShot ? '이 사진은 배경과 조명만 바꿔요. 나이를 바꾸려면 다시 찍어 주세요.' : '만 19세 미만은 얼굴과 옷을 그대로 두고 배경과 조명만 바꿔요.'}</p>}
-          <Creative text={program.creative} />
+          <Creative text={program.creative} keep={program.id === 'future-family'} />
           <div className="pg-actions">
             <button type="button" className="pg-btn pg-btn--line" onClick={() => setStep('capture')}><RotateCcw size={20} />다시 촬영</button>
             <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" disabled={askAge && !choices.age} onClick={() => setStep('generating')}>{askAge && !choices.age ? '나이를 골라 주세요' : <>{program.options.cta}<span aria-hidden="true">→</span></>}</button>
@@ -224,19 +227,19 @@ export function PhotoFlow({ ctx }: { ctx: FlowCtx }) {
               </button>
             ))}
           </div>
-          <Creative text={program.creative} />
+          <Creative text={program.creative} keep={program.id === 'future-family'} />
           <div className="pg-actions">
             {/* IDOL! — 다시 만들기가 실패하면 돌아올 수 있게 만든 사진은 남겨 둔다 */}
-            {(!idolVideo || canMakeMore) && <button type="button" className="pg-btn pg-btn--line" onClick={() => { if (!idolVideo) setResult(null); shots.forEach((_, i) => setShot(i, null)); setStep('capture') }}><Camera size={20} />{idolVideo ? '다시 찍기' : '다시 촬영'}</button>}
-            {!program.quiet && (!idolVideo || canMakeMore) && <button type="button" className="pg-btn pg-btn--line" onClick={() => setStep('options')}><Sparkles size={20} />{idolVideo ? '콘셉트 바꾸기' : '스타일 변경'}</button>}
+            {(!idolVideo || canMakeMore) && <button type="button" className="pg-btn pg-btn--line" onClick={() => { if (!idolVideo) setResult(null); shots.forEach((_, i) => setShot(i, null)); setStep('capture') }}><Camera size={20} />{guided ? '다시 찍기' : '다시 촬영'}</button>}
+            {!program.quiet && (!idolVideo || canMakeMore) && <button type="button" className="pg-btn pg-btn--line" onClick={() => setStep('options')}><Sparkles size={20} />{idolVideo ? '콘셉트 바꾸기' : guided ? '다시 고르기' : '스타일 변경'}</button>}
             {program.quiet && <button type="button" className="pg-btn pg-btn--accent pg-btn--grow" onClick={() => setStep('save')}>저장하고 인쇄하기<span aria-hidden="true">→</span></button>}
           </div>
-          {!program.quiet && <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setStep('save')}>{idolVideo ? <><Printer size={20} aria-hidden="true" />이 디자인으로 인화하기</> : '저장하고 인쇄하기'}<span aria-hidden="true">→</span></button>}
+          {!program.quiet && <button type="button" className="pg-btn pg-btn--accent pg-btn--wide" onClick={() => setStep('save')}>{guided ? <><Printer size={20} aria-hidden="true" />이 디자인으로 인화하기</> : '저장하고 인쇄하기'}<span aria-hidden="true">→</span></button>}
         </Split>
       )}
       {step === 'save' && result && (program.id === 'housing-movein'
         ? <HousingSave ctx={ctx} image={result.prints[design]} />
-        : <SaveStep ctx={ctx} image={result.prints[design]} printNow={fge ? printNow : idolVideo} printWithQr={printWithQr} />)}
+        : <SaveStep ctx={ctx} image={result.prints[design]} printNow={fge ? printNow : guided} printWithQr={printWithQr} />)}
     </>
   )
 }
@@ -372,7 +375,8 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
   const [consent, setConsent] = useState(program.kind === 'reading' || Boolean(consentRows))
   // 펀그라운드 별내 — 체크 상자 없이 「촬영하기」를 누르면 동의한 것으로 본다(안내 한 줄만, 2026-12-08 사용자 지시 · CHEESE! 와 같은 방식)
   // IDOL! 영상판 — 정면을 보면 저절로 찍으니(아래 useFgAutoShot) 체크 상자 대신 안내 한 줄(2026-12-23 사용자 「전부 자동 촬영 기능도 넣어」)
-  const idolAuto = video && program.id === 'idol-makeup'
+  // ERA! 영상판도 한 사람 · 한 컷이라 같은 방식(2026-12-31). FAMILY! 는 성인 두 사람을 번갈아 찍어 동의 체크 · 단추 그대로
+  const idolAuto = video && (program.id === 'idol-makeup' || program.id === 'fashion-time')
   const consentOk = consent || Boolean(fge) || idolAuto
   const [phone, setPhone] = useState(false)
   const [faceWarning, setFaceWarning] = useState<string | null>(null)
@@ -590,7 +594,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
           {/* 사주 + 손금(롯데)은 카메라 위 알약 대신 카드 안 한 줄(손 촬영과 같은 자리 · 같은 모양, 2026-12-26 어사이드 2차 T6) */}
           {!comboFace && <FgAutoHint state={idolAuto && count === 0 ? 'wait' : fgAuto} />}
           {track === 'face' && camera.state === 'ready' && faceState && count === null && <p className="pg-face-state" data-state={faceState} role="status"><i aria-hidden="true" />{FACE_STATE_TEXT[faceState]}</p>}
-          {need > 1 && <p className="pg-cam-turn">{active === 0 ? '첫 번째 사람' : '두 번째 사람'} · 촬영 중</p>}
+          {need > 1 && <p className="pg-cam-turn" data-turn={active + 1}>{active === 0 ? '첫 번째 사람' : '두 번째 사람'} · 촬영 중</p>}
           {panel?.burst && count !== null && <p className="pg-cam-turn pg-cam-burst">{burstNo ?? 1} / {panel.burst.more + 1}</p>}
           {panel?.burst && burstMsg && <BurstNote cue={burstMsg} no={burstNo ?? 1} total={panel.burst.more + 1} />}
           {count !== null && count > 0 && !burstMsg && <b className="pg-count" aria-live="assertive">{count}</b>}
@@ -659,7 +663,7 @@ export function CaptureStep({ ctx, shots, shotUrls, setShot, onNext, fge, track,
             // 새해 이야기(관상 · 사주 · 손금) — 그림은 만들지 않고 글만 AI 가 쓴다. 사주는 사진을 AI 에 보내지 않는다(카드에만)
             <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 새해 이야기 만들기에 동의한 것으로 봐요. {program.reading?.birth ? '사진은 새해 카드에만 들어가고 AI에 보내지 않아요.' : '찍은 사진은 이야기를 쓰는 데만 쓰고 저장하지 않아요.'} 결과 카드는 QR로 받을 때만 7일 보관해요.</span></p>
           ) : idolAuto ? (
-            <p className="pg-consent pg-consent--note"><span><b>정면을 보고 찍히거나 촬영하기를 누르면</b> 사진 촬영과 AI 메이크업 사진 생성에 동의한 것으로 봐요. {ctx.show === PICK_MODE ? '사진은 OpenRouter(미국) · Google(미국) · ByteDance(중국)로 보내 만들기에만 쓰고,' : '찍은 사진은 생성에만 쓰고,'} 저장을 누른 결과만 {photoKeepLabel()} 보관해요.</span></p>
+            <p className="pg-consent pg-consent--note"><span><b>정면을 보고 찍히거나 촬영하기를 누르면</b> 사진 촬영과 AI {program.id === 'idol-makeup' ? '메이크업 ' : ''}사진 생성에 동의한 것으로 봐요. {ctx.show === PICK_MODE ? '사진은 OpenRouter(미국) · Google(미국) · ByteDance(중국)로 보내 만들기에만 쓰고,' : '찍은 사진은 생성에만 쓰고,'} 저장을 누른 결과만 {photoKeepLabel()} 보관해요.</span></p>
           ) : fge ? (
             <p className="pg-consent pg-consent--note"><span><b>촬영하기를 누르면</b> 사진 촬영과 AI 사진 생성에 동의한 것으로 봐요. 찍은 사진은 생성에만 쓰고, 저장을 누른 결과만 {photoKeepLabel()} 보관해요.</span></p>
           ) : (
@@ -908,7 +912,7 @@ function Generate({ ctx, shots, shotUrls, choices, labels, onDone, onStyle, fge,
       <PanelHead title={program.generating.title} sub={program.generating.sub} eyebrow={fge ? '02 / 만드는 중' : undefined} />
       <Progress caption={`${elapsed}초 지남 · 보통 20~40초 걸려요`} />
       <Stages labels={program.generating.stages} active={stage} />
-      <Creative text={program.creative} />
+      <Creative text={program.creative} keep={program.id === 'future-family'} />
       {/* 펀그라운드는 위 막대 「처음으로」 하나(6종 같게, 2026-12-08 UX 점검 #19) */}
       {!fge && <button type="button" className="pg-btn pg-btn--line pg-btn--wide" onClick={ctx.requestHome}>처음으로</button>}
     </Split>
@@ -934,7 +938,7 @@ export function SaveStep({ ctx, image, printNow = false, link, printWithQr, prev
 }) {
   const plain = usePlain()
   const { program } = ctx
-  const idolPlain = plain && program.id === 'idol-makeup'
+  const idolPlain = plain && GUIDED_PHOTO.has(program.id)
   const make = useCallback(async () => link ? link() : savePhoto(await ctx.getTicket(), image), [ctx, image, link])
   const saved = useSavedLink(make, true)
   const [qrPrint, setQrPrint] = useState<{ of: string; image: string } | null>(null)

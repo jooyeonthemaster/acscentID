@@ -86,7 +86,10 @@ const BOOTH_BASE: BoothDemo[] = [
     href: HOUSING_SHOT[p.id] ? (cleanKey) => `${boothDemoHref({ mode: p.id }, cleanKey)}&camera=webcam` : undefined,
   })),
   // IDOL! 영상판(2026-12-23) — 메이크업 디렉터 수아의 무대 뒤(video-stage.tsx VIDEO_PLANS['idol-makeup']). 기본판 옆에 나란히(&lab=video)
-  idolVideoDemo(),
+  photoVideoDemo('idol-makeup', '메이크업 디렉터 수아', '메이크업 디렉터 수아가 무대 뒤 복도에서 맞이해 조명 거울 앞에서 한 컷 찍고, 콘셉트 보드에서 무대를 고른 뒤 무대 옆에서 메이크업을 올려 무대 위에서 결과를 보여 줘요.', 'idol-video/lobby'),
+  // ERA! · FAMILY! 영상판(2026-12-31) — 같은 PhotoFlow 화면에 레트 · 다정 영상
+  photoVideoDemo('fashion-time', '타임 스타일리스트 레트', '시간 의상실의 레트가 옛 사진기로 한 컷 찍고, 옷걸이에서 시대를 고르면 시간의 문을 지나 추억 갤러리에서 그 시절 사진을 보여 줘요.', 'era-video/lobby'),
+  photoVideoDemo('future-family', '가족 사진관 다정', '가족 사진관 주인 다정이 성인 두 사람을 한 명씩 찍고, 앨범에서 장면을 고르면 암실을 지나 거실에서 상상 속 가족사진을 보여 줘요.', 'family-video/door'),
   // 주거복지대전(2026-12-16) 행사 전용 셋 — 주거복지 데모(/booth-demo/housing)와 같은 주소 · 같은 견본(2026-12-08 사용자 지시: 데모 사이트에 모두).
   // HOME FIT! 는 로봇 부스를 토정비결로 바꾸며 행사 랜딩에서 뺐지만 화면이 살아 있어 함께 싣는다
   { ...eventDemo('housing-tojeong', { screen: shot('housing/tojeong'), print: shot('housing/print-tojeong'), webcam: true }), group: 'housing' },
@@ -142,13 +145,13 @@ export const BOOTH_DEMOS: BoothDemo[] = [
 ]
 
 /** 행사 전용 프로그램 카드(catalog 의 event) — 문구는 프로그램 카드에서 */
-function idolVideoDemo(): BoothDemo {
-  const p = PROGRAMS.find((x) => x.id === 'idol-makeup')!
+function photoVideoDemo(id: string, guide: string, desc: string, pic: string): BoothDemo {
+  const p = PROGRAMS.find((x) => x.id === id)!
   return {
-    id: 'program-idol-makeup-video', variantOf: 'program-idol-makeup', mode: p.id, tag: `${p.card.tag} · 영상판`, name: `${p.name} — 메이크업 디렉터 수아`,
-    desc: '메이크업 디렉터 수아가 무대 뒤 복도에서 맞이해 조명 거울 앞에서 한 컷 찍고, 콘셉트 보드에서 무대를 고른 뒤 무대 옆에서 메이크업을 올려 무대 위에서 결과를 보여 줘요.',
+    id: `program-${id}-video`, variantOf: `program-${id}`, mode: p.id, tag: `${p.card.tag} · 영상판`, name: `${p.name} — ${guide}`,
+    desc,
     needs: ['camera', 'ai', 'print'], badges: p.card.badges, group: 'photo', color: p.card.color,
-    screen: '/assets/booth-programs/idol-video/lobby.webp', href: (cleanKey) => `${boothDemoHref({ mode: p.id }, cleanKey)}&lab=video`,
+    screen: `/assets/booth-programs/${pic}.webp`, href: (cleanKey) => `${boothDemoHref({ mode: p.id }, cleanKey)}&lab=video`,
   }
 }
 

@@ -198,7 +198,7 @@ export const BOOTH_MODES: BoothMode[] = [
 
 /** 기기에서 영상판(길잡이 인물 영상 위에서 도는 화면)으로 도는 모드 — 관리자 목록에 「영상판」 배지.
  *  src/app/booth/programs/video-stage.tsx 의 VIDEO_PLANS 와 같은 목록(그 파일은 화면 전용이라 여기서 싣지 않는다) */
-export const BOOTH_VIDEO_MODE_IDS: readonly string[] = ['nh-face', 'nh-saju', 'nh-palm', 'later', 'cheese', 'tone', 'color', 'skin', 'idol-makeup', PICK_MODE, LOTTE_CINE_ID]
+export const BOOTH_VIDEO_MODE_IDS: readonly string[] = ['nh-face', 'nh-saju', 'nh-palm', 'later', 'cheese', 'tone', 'color', 'skin', 'idol-makeup', 'fashion-time', 'future-family', PICK_MODE, LOTTE_CINE_ID]
 
 export const DEFAULT_BOOTH_MODE = BOOTH_MODES[0]
 

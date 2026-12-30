@@ -10,12 +10,16 @@ import { preloadFgVoice, useFgVoice } from '@/components/funground/fg-sound'
 import TONE_LINES from './voice-lines/tone.json'
 import SKIN_LINES from './voice-lines/skin.json'
 import IDOL_LINES from './voice-lines/idol-makeup.json'
+import ERA_LINES from './voice-lines/fashion-time.json'
+import FAMILY_LINES from './voice-lines/future-family.json'
 
 /** 프로그램 → 녹음 폴더(그 아래 voice/<열쇠>.m4a) · 자막 글. TONE! 은 동결된 tone-video 폴더 대신 tone-sound */
 export const BOOTH_VOICE: Record<string, { dir: string; lines: Record<string, string> }> = {
   tone: { dir: '/assets/booth-programs/tone-sound', lines: TONE_LINES },
   skin: { dir: '/assets/booth-programs/skin-video', lines: SKIN_LINES },
   'idol-makeup': { dir: '/assets/booth-programs/idol-video', lines: IDOL_LINES },
+  'fashion-time': { dir: '/assets/booth-programs/era-video', lines: ERA_LINES },
+  'future-family': { dir: '/assets/booth-programs/family-video', lines: FAMILY_LINES },
 }
 
 /** 이 프로그램의 녹음 파일 주소들 */

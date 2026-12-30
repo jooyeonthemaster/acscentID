@@ -58,9 +58,10 @@ export function PanelHead({ title, sub, eyebrow }: { title: string; sub?: string
   )
 }
 
-export function Creative({ text }: { text?: string }) {
+/** keep: 영상판(짧은 화면)에서도 보일 안내 — FAMILY! 의 「상상으로 만든 그림」 */
+export function Creative({ text, keep }: { text?: string; keep?: boolean }) {
   const plain = usePlain()
-  if (!text || plain) return null
+  if (!text || (plain && !keep)) return null
   return <p className="pg-creative" role="note">{text}</p>
 }
 

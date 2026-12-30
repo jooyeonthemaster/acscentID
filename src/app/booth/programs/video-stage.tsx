@@ -373,7 +373,55 @@ const LOTTE_CINE: VideoPlan = {
   under: LOTTE_MIRROR,
 }
 
-export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'nh-face': FACE, 'nh-saju': SAJU, 'nh-palm': PALM, later: LATER, cheese: CHEESE, tone: TONE, color: COLOR, skin: SKIN, 'idol-makeup': IDOL, 'lotte-cine-saju-palm': LOTTE_CINE }
+/**
+ * ERA! 패션 타임머신 영상판(2026-12-31) — 패션 타임 스타일리스트 「레트」의 시간 의상실. 화면은 PhotoFlow 그대로(IDOL! 과 같은 방식).
+ * 의상실 입구(lobby) → 옛 사진기(camera · 촬영) → 시대 옷걸이(rack · 고르기) → 시간의 문(portal · 만드는 중) → 추억 갤러리(gallery · 결과 · 받기).
+ * 다시 찍기는 옷걸이를 거쳐 사진기로. 원본 design-review/four-video/era(그림 · spec.json · clips)
+ */
+const ERA: VideoPlan = {
+  base: '/assets/booth-programs/era-video',
+  start: 'lobby', firstFlow: 'camera',
+  steps: { capture: 'camera', options: 'rack', generating: 'portal', result: 'gallery', save: 'gallery' },
+  pics: { lobby: 'lobby', camera: 'camera', rack: 'rack', portal: 'portal', gallery: 'gallery' },
+  idles: 2,
+  moves: {
+    'lobby>camera': { src: 'move-lobby-camera', out: 3, in: 5.3, len: 8 },
+    'camera>rack': { src: 'move-camera-rack', out: 2.5, in: 5.3, len: 8 },
+    'rack>camera': { src: 'move-rack-camera', out: 3, in: 5.4, len: 8 },
+    'rack>portal': { src: 'move-rack-portal', out: 2.7, in: 4.9, len: 8 },
+    'portal>rack': { src: 'move-portal-rack', out: 2.5, in: 4.8, len: 8 },
+    'portal>gallery': { src: 'move-portal-gallery', out: 2.9, in: 4.5, len: 8 },
+    'gallery>rack': { src: 'move-gallery-rack', out: 3, in: 4.9, len: 8 },
+    'gallery>lobby': { src: 'move-gallery-lobby', out: 3.4, in: 5, len: 8 },
+  },
+  via: { 'gallery>camera': 'rack' },
+}
+
+/**
+ * FAMILY! 미래 가족 상상 영상판(2026-12-31) — 가족 사진관 주인 「다정」. 성인 두 사람을 한 명씩 찍는 PhotoFlow 그대로(촬영 동의 · 창작 이미지 안내도 그대로).
+ * 사진관 문 앞(door) → 촬영실(studio · 촬영) → 앨범 탁자(album · 장면 고르기) → 암실(darkroom · 만드는 중) → 거실(living · 결과 · 받기).
+ * 원본 design-review/four-video/family(그림 · spec.json · clips)
+ */
+const FAMILY: VideoPlan = {
+  base: '/assets/booth-programs/family-video',
+  start: 'door', firstFlow: 'studio',
+  steps: { capture: 'studio', options: 'album', generating: 'darkroom', result: 'living', save: 'living' },
+  pics: { door: 'door', studio: 'studio', album: 'album', darkroom: 'darkroom', living: 'living' },
+  idles: 2,
+  moves: {
+    'door>studio': { src: 'move-door-studio', out: 2.7, in: 4.9, len: 8 },
+    'studio>album': { src: 'move-studio-album', out: 2.9, in: 4.9, len: 8 },
+    'album>studio': { src: 'move-album-studio', out: 2.9, in: 5.3, len: 8 },
+    'album>darkroom': { src: 'move-album-darkroom', out: 2.9, in: 4.9, len: 8 },
+    'darkroom>album': { src: 'move-darkroom-album', out: 2.5, in: 5.4, len: 8 },
+    'darkroom>living': { src: 'move-darkroom-living', out: 2.9, in: 4.4, len: 8 },
+    'living>album': { src: 'move-living-album', out: 3.3, in: 5.4, len: 8 },
+    'living>door': { src: 'move-living-door', out: 3.3, in: 4.9, len: 8 },
+  },
+  via: { 'living>studio': 'album' },
+}
+
+export const VIDEO_PLANS: Partial<Record<ProgramId, VideoPlan>> = { 'fashion-time': ERA, 'future-family': FAMILY, 'nh-face': FACE, 'nh-saju': SAJU, 'nh-palm': PALM, later: LATER, cheese: CHEESE, tone: TONE, color: COLOR, skin: SKIN, 'idol-makeup': IDOL, 'lotte-cine-saju-palm': LOTTE_CINE }
 
 /**
  * CHEESE! 펀그라운드 별내판(주소 site=funground, 2026-12-05) — 온유 조각은 그대로, 처음 장면만 펀그라운드 건물 복도의 스튜디오 문 앞(hall)으로.

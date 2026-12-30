@@ -280,3 +280,11 @@
 
 사주(`nh-saju`) 대신 「주거 성향 · 주거복지 정책 처방」(발주처 요청 2026-12-01, kind `policy`, id `housing-policy`, 행사 모드 · 데모 랜딩 제외). 질문 4개 → 촬영 → 미래의 내 집 합성 사진 + 규칙이 고른 정책 3개 처방전 4×6 · QR(정책별 공식 안내). 자세한 내용 [housing-policy-booth.md](housing-policy-booth.md).
 - 2026-12-02: 주거복지대전 「미래가족 상상」(`housing-family`, kind `family`)을 새로 — 10년 뒤 우리 집 가족사진. MOVE IN! · 2046! 은 `quiet` · 「동의하고 촬영」. 행사 데모 사이트 `/booth-demo/housing`. [housing-policy-booth.md](housing-policy-booth.md)
+
+## ERA! · FAMILY! 영상판 (2026-12-31)
+
+- IDOL! 영상판과 같은 방식 — 화면은 `PhotoFlow` 그대로, 영상은 `VIDEO_PLANS`, 창 색은 `sticker.css` 맨 끝, 길잡이 말은 `voice-lines/{fashion-time,future-family}.json`(`IdolSay` · `booth-voice`). 기본판은 `&lab=basic`.
+- 기기는 두 모드를 고르면 저절로 영상판으로 돈다(`BOOTH_VIDEO_MODE_IDS`).
+- ERA!(레트): 한 사람 자동 촬영, 동의는 안내 한 줄(IDOL! 과 같음). 만들기 두 번 제한은 IDOL! 만.
+- FAMILY!(다정): 성인 두 사람을 한 명씩 단추로 촬영, 동의 체크 상자와 「AI가 만든 창작 이미지」 안내를 그대로 보인다.
+- 점검: 가짜 카메라로 끝까지 `design-review/four-video/tools/walk-booth.cjs`(AI · 저장은 가로챔).

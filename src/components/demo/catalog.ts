@@ -73,7 +73,7 @@ const single = (group: DemoGroup, ref: string, name?: string): DemoProgram => {
   return { id: ref, group, name: name ?? c.name, desc: c.desc, opens: [{ ...c, label: '열기' }] }
 }
 
-/** 대표 — 영상판까지 완성된 체험 14가지 */
+/** 대표 — 영상판까지 완성된 체험 16가지 */
 export const FEATURED: DemoProgram[] = [
   program('saju', 'fortune', '사주', '생년월일과 사진 한 컷으로 새해 사주를 풀어 사주 카드로 뽑아 줘요.', [['b:event-nh-saju-video', '영상판'], ['b:event-nh-saju', '기본판'], ['b:event-nh-saju-robot', '로봇판'], ['k:kwave-2026', '사주 향 처방']]),
   program('face', 'fortune', '관상', '얼굴을 부위별로 재고, 옛 관상 법칙으로 하나씩 풀어 줘요.', [['b:event-nh-face-video', '영상판'], ['b:event-nh-face', '기본판'], ['b:event-nh-face-robot', '로봇판'], ['k:studio-face', '기본판']]),
@@ -83,6 +83,8 @@ export const FEATURED: DemoProgram[] = [
   program('skin', 'beauty', '피부 분석', '얼굴 한 장으로 피부 상태를 살펴 결과지와 관리 방법을 줘요.', [['b:program-skin', '영상판'], ['k:studio-skin', '기본판']]),
   program('makeup', 'beauty', '메이크업', '거울처럼 비추는 화면에서 립 · 아이 · 헤어 색을 바로 올려 봐요.', [['k:studio-makeup-video', '영상판'], ['k:studio-makeup', '기본판']]),
   program('idol', 'photo', 'AI 아이돌', '내 얼굴 그대로 무대 메이크업과 의상을 입은 아이돌 사진을 만들어요.', [['b:program-idol-makeup-video', '영상판'], ['b:program-idol-makeup', '기본판'], ['b:idol-ending-fairy', '엔딩요정'], ['b:idol-album-jacket', '앨범 재킷'], ['b:idol-stage-fancam', '무대 직캠'], ['b:idol-mv-still', '뮤비 스틸']]),
+  program('era', 'photo', '패션 타임머신', '내 얼굴 그대로 다른 시대의 옷을 입은 사진을 만들어요.', [['b:program-fashion-time-video', '영상판'], ['b:program-fashion-time', '기본판']]),
+  program('family', 'photo', '미래 가족', '성인 두 사람을 찍으면 상상 속 미래 가족사진을 만들어요.', [['b:program-future-family-video', '영상판'], ['b:program-future-family', '기본판']]),
   program('later', 'photo', '타임캡슐', '한 컷을 찍으면 10년 · 20년 · 30년 뒤의 내 모습을 보여 줘요.', [['b:program-later', '영상판'], ['b:program-timecapsule', '기본판']]),
   program('draw', 'photo', '캐리커처', '사진을 거리 화가가 그린 듯한 캐리커처로 바꿔 줘요.', [['k:studio-draw-video', '영상판'], ['k:studio-draw', '기본판'], ['b:program-caricature', '기본판']]),
   program('scent', 'taste', 'AI 조향사', '사진과 답변으로 어울리는 향을 찾아 향수 레시피를 뽑아 줘요.', [['k:ai-perfumer-video', '영상판'], ['k:ai-perfumer', '기본판'], ['k:ai-perfumer-harin', '이야기판']]),
@@ -99,12 +101,10 @@ export const MORE: DemoProgram[] = [
   single('beauty', 'k:studio-coord'),
   single('beauty', 'k:studio-lookalike'),
   single('beauty', 'k:studio-aura'),
-  single('photo', 'b:program-future-family'),
   single('photo', 'b:program-hanbok'),
   single('photo', 'b:program-wedding'),
   single('photo', 'b:program-graduation'),
   single('photo', 'b:program-runway'),
-  single('photo', 'b:program-fashion-time'),
   single('photo', 'b:program-history'),
   single('photo', 'b:program-traditional'),
   single('photo', 'b:program-brand-avatar'),

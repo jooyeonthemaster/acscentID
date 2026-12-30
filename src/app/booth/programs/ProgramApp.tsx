@@ -59,7 +59,7 @@ import { passerbyParam, usePasserby } from './robot-passerby'
 import { CheeseFlow, CheeseStart } from './CheeseFlow'
 import { ToneFlow, ToneStart } from './ToneFlow'
 import { SkinFlow, SkinStart } from './SkinFlow'
-import { IdolSay } from './IdolSay'
+import { GUIDED_PHOTO, IdolSay } from './IdolSay'
 import { useBoothVoice } from './booth-voice'
 import './programs.css'
 import './housing-fonts.css'
@@ -159,7 +159,8 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
   const robotOn = Boolean(ROBOT_KIND[program.id]) && (robot || lab === 'robot')
   const plan = robotOn ? undefined : later || cheese || tone || skin || leave || lab === 'video' || (!demo && lab !== 'basic') ? (cheese && fgSite ? CHEESE_FG : VIDEO_PLANS[program.id]) : undefined
   // IDOL! 영상판(2026-12-23) — 화면은 PhotoFlow 그대로, 모양만 idol.css(data-idol: 자줏빛 유리 패널 · 수아 자막). 관상 · 사주의 옛 책 패널(data-video)은 쓰지 않는다
-  const idolVideo = program.id === 'idol-makeup' && Boolean(plan)
+  // ERA! 레트 · FAMILY! 다정(2026-12-31)도 같은 방식 — 창 색만 sticker.css, 말은 IdolSay 의 voice-lines
+  const idolVideo = GUIDED_PHOTO.has(program.id) && Boolean(plan)
   /** 스티커 말투 · 길잡이 목소리를 쓰는 셋(TONE! · SKIN! · IDOL! 영상판, 2026-12-23) — COLOR!(행사)는 아니다 */
   const sticker = (program.kind === 'tone' && program.id === 'tone') || program.kind === 'skin' || idolVideo
   const [flowView, setFlowView] = useState<{ step: string; overlay: StageArt | null }>({ step: '', overlay: null })
@@ -418,7 +419,7 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
                   : <MovieFlow key={session} ctx={ctx} />
           )}
         </QuietText.Provider></PlainText.Provider></main>
-        {idolVideo && (screen === 'start' || screen === 'flow') && <IdolSay step={screen === 'flow' ? flowView.step || 'capture' : 'start'} />}
+        {idolVideo && (screen === 'start' || screen === 'flow') && <IdolSay program={program.id} step={screen === 'flow' ? flowView.step || 'capture' : 'start'} />}
 
         {confirmExit && (
           robotOn ? (
@@ -468,7 +469,7 @@ export function ProgramApp({ id, demo, robot = false, modeId, leave }: {
               {/* 롯데시네마 사주 + 손금 — 손바닥부터 · 자동 촬영(2026-12-26 어사이드 검토 E1). 휴대폰 사진은 카메라가 안 될 때만 나오니 줄을 뺀다 */}
               <li><Camera size={22} />{program.reading?.combo
                 ? '손바닥, 얼굴 순서로 화면 앞에 서면 자동으로 찍혀요.'
-                : sticker && autoShot
+                : sticker && autoShot && program.capture.shots === 1
                 ? `화면을 똑바로 보면 자동으로 찍혀요(촬영하기 단추를 눌러도 돼요).${tone || skin ? ' 한 명씩 찍을 때 가장 정확해요.' : ''}`
                 : '화면의 가이드 안에 얼굴이 들어오게 서 주세요. 타이머가 끝나면 찍혀요.'}</li>
               {!program.reading?.combo && <li><ImageIcon size={22} />카메라가 안 되면 휴대폰 사진으로도 할 수 있어요.</li>}
