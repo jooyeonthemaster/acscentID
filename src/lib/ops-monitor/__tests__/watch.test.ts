@@ -421,14 +421,17 @@ test('상황판에 보이기 — 옛 설정(shown 없음)은 켜짐, 끈 것만 
 
 // ───────────── 롯데시네마 cine SALON(무인 · 밤에 끌 수 있음, 2026-12-30)
 
-test('롯데 — 밤(21:30~09:15)에 꺼지면 알리지 않고, 09:15 지나도 안 켜지면 알림', () => {
+test('롯데 — 마감(22:00~) · 밤 · 영업 준비(~10:30)에 꺼져 있으면 알리지 않고, 10:30 지나도 안 켜지면 알림', () => {
   const lcfg = { ...cfg, open: '00:00', close: '00:00' }
   const off = Date.UTC(2026, 11, 31, 13, 0) // 한국 22:00
   const mem = emptyMemory()
   const night = run('lotte-cine', mem, off + 60 * MIN, true, (t) => judgeBooth(t, lcfg, boothFile(off), noActs))
   assert.equal(night.health, 'off')
   assert.equal(night.out.length, 0)
-  const morning = Date.UTC(2027, 0, 1, 0, 20) // 한국 09:20
+  const prep = run('lotte-cine', mem, Date.UTC(2027, 0, 1, 0, 50), true, (t) => judgeBooth(t, lcfg, boothFile(off), noActs)) // 한국 09:50
+  assert.equal(prep.out.length, 0)
+  assert.match(prep.summary, /영업 준비 중/)
+  const morning = Date.UTC(2027, 0, 1, 1, 35) // 한국 10:35
   const late = run('lotte-cine', mem, morning, true, (t) => judgeBooth(t, lcfg, boothFile(off), noActs))
   assert.equal(late.out.length, 1)
   assert.equal(late.out[0].kind, 'offline')
@@ -457,7 +460,7 @@ test('롯데 — 키 남은 한도 10% 아래면 알림(금액은 안 씀)', () 
   assert.equal(ok.out.length, 0)
 })
 
-test('롯데 — 앱을 끄고(닫힘 신호) PC 를 꺼도 「앱 종료됨」(알림 없음), 다음 09:15 지나도 안 켜지면 알림', () => {
+test('롯데 — 앱을 끄고(닫힘 신호) PC 를 꺼도 「앱 종료됨」(알림 없음), 다음 10:30 지나도 안 켜지면 알림', () => {
   const lcfg = { ...cfg, open: '00:00', close: '00:00' }
   const quitAt = Date.UTC(2027, 0, 2, 5, 0) // 한국 14:00 — 낮에 끔
   const file = boothFile(quitAt - 1000, { closing: { at: quitAt, reason: '앱 끔(관리자 종료)' } })
@@ -465,10 +468,46 @@ test('롯데 — 앱을 끄고(닫힘 신호) PC 를 꺼도 「앱 종료됨」(
   const later = run('lotte-cine', mem, quitAt + 120 * MIN, true, (t) => judgeBooth(t, lcfg, file, noActs))
   assert.equal(later.health, 'quit')
   assert.equal(later.out.length, 0)
-  const next = Date.UTC(2027, 0, 3, 0, 20) // 다음 날 한국 09:20
+  const next = Date.UTC(2027, 0, 3, 1, 35) // 다음 날 한국 10:35
   const morning = run('lotte-cine', mem, next, true, (t) => judgeBooth(t, lcfg, file, noActs))
   assert.equal(morning.out[0]?.kind, 'offline')
   // 닫힘 신호 없이 끊김(앱이 죽음 · 전원 뽑힘)은 예전처럼 알림
   const dead = run('lotte-cine', emptyMemory(), quitAt + 30 * MIN, true, (t) => judgeBooth(t, lcfg, boothFile(quitAt), noActs))
   assert.equal(dead.out[0]?.kind, 'offline')
+})
+
+test('롯데 — 영업 준비(09:30~10:30) · 마감(22:00~23:00)에는 카메라 · 프린터 끊김 · 관리자 창 · 다시 켜기를 알리지 않고, 영업 중에는 알림', () => {
+  const lcfg = { ...cfg, open: '00:00', close: '00:00' }
+  const camOff = { camera: { seen: true, reachable: true, connected: false, model: null, error: '' } } as Partial<BoothBeatStatus>
+  // 09:40 ~ 09:50 — 켜고 카메라 연결 중(여러 번 봐도 알림 없음) · 관리자 창도 노랑 아님
+  const mem = emptyMemory()
+  for (let i = 0; i < 5; i++) {
+    const at = Date.UTC(2027, 0, 2, 0, 40 + i * 2)
+    const r = run('lotte-cine', mem, at, true, (t) => judgeBooth(t, lcfg, boothFile(at, { ...camOff, screen: 'admin' }), noActs))
+    assert.equal(r.out.length, 0)
+    assert.notEqual(r.health, 'warn')
+    assert.match(r.summary, /영업 준비 중/)
+  }
+  // 10:30 지나서도 카메라가 안 붙어 있으면 그때부터 세어 알림
+  let opened = 0
+  for (let i = 0; i < 3; i++) {
+    const at = Date.UTC(2027, 0, 2, 1, 31 + i)
+    opened += run('lotte-cine', mem, at, true, (t) => judgeBooth(t, lcfg, boothFile(at, camOff), noActs)).out.length
+  }
+  assert.equal(opened, 1)
+  // 22:20 마감 — 화면을 새로고침 · 닫아도(닫힘 신호) · 꺼져도 알리지 않음
+  const close = Date.UTC(2027, 0, 2, 13, 20)
+  const m2 = emptyMemory()
+  const shut = run('lotte-cine', m2, close + 20 * MIN, true, (t) => judgeBooth(t, lcfg, boothFile(close, { closing: { at: close + 10_000, reason: '화면 닫힘(새로고침)' } }), noActs))
+  assert.equal(shut.out.length, 0)
+  assert.match(shut.summary, /마감/)
+  // 마감 시간 시험 인화 실패가 몰려도 알리지 않음
+  const pf = [0, 1].map((k) => ({ at: close + k * MIN, src: 'booth', kind: 'print', ok: false, detail: '시험 인화' })) as DeviceAct[]
+  const printTest = run('lotte-cine', emptyMemory(), close + 3 * MIN, true, (t) => judgeBooth(t, lcfg, boothFile(close + 3 * MIN), { fresh: pf, recent: pf }))
+  assert.equal(printTest.out.length, 0)
+  // 영업 중(14:00) 인화 실패 두 번은 알림
+  const day = Date.UTC(2027, 0, 2, 5, 0)
+  const pf2 = [0, 1].map((k) => ({ at: day + k * MIN, src: 'booth', kind: 'print', ok: false, detail: '용지 없음' })) as DeviceAct[]
+  const printDay = run('lotte-cine', emptyMemory(), day + 3 * MIN, true, (t) => judgeBooth(t, lcfg, boothFile(day + 3 * MIN), { fresh: pf2, recent: pf2 }))
+  assert.equal(printDay.out[0]?.kind, 'print-fail')
 })

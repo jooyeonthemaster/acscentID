@@ -24,7 +24,7 @@ import {
   type InboxItem, type TargetMemory,
 } from './store'
 import {
-  actLine, boothBeatPath, COST_SOURCES, hoursLabel, mediaThumbFile, MONITOR_TARGETS, PHASE_LABEL, problemAckKey, screenThumbFile, THUMB_DIR, TOUCH_VIEW,
+  actLine, boothBeatPath, businessPhase, COST_SOURCES, hoursLabel, mediaThumbFile, MONITOR_TARGETS, PHASE_LABEL, problemAckKey, screenThumbFile, THUMB_DIR, TOUCH_VIEW,
   type BoothBeatFile, type BoothBeatStatus, type MonitorDismissal, type DeviceAct, type ThumbRef, type Health, type MonitorConfig, type MonitorDetail, type MonitorKind, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type TargetDef, type TargetView,
 } from './shared'
 
@@ -532,6 +532,8 @@ export function judgeBooth(t: Tracker, cfg: AlertSettings, file: BoothBeatFile |
   // 일부러 끈 앱 — 앱(1.2.13~)이 끄기 직전 「앱 끔(관리자 종료 · 창 닫힘 …)」「PC 끔」을 보내고, 창을 닫아도 닫힘 신호가 온다(꺼져 버린 것은 신호가 없다).
   //   까닭 없는 「화면 닫힘」(새로고침 · 옛 앱 · 브라우저)은 예전처럼 알린다. 관리자 창이 열린 채 3분 넘게 끊긴 것은 관리자 창에서 끈 것으로 본다. 그런 꺼짐은 「앱 종료됨」(회색 · 알림 없음) — 2026-12-30 사용자 「앱 종료하고 끄면 종료된 셈으로」.
   //   단 다음 영업 시작(밤 꺼 둠이 끝나는 때, 없으면 알림 시작 시각)이 지나도 안 켜져 있으면 그때는 알린다(무인 부스를 아침에 아무도 안 켠 것)
+  // 영업 준비 · 마감 시간(TargetDef.business) — 그동안 켜고 끄기 · 다시 켜기 · 관리자 창 · 카메라 · 프린터 연결 · 시험 인화는 영업 개시 · 마감 행동으로 보고 알리지 않는다
+  const prep = businessPhase(t.def, now)
   const quitAt = closed && /^(앱 끔|PC 끔)/.test(closed.reason) && !/다시 켜기/.test(closed.reason) ? closed.at : !st.closing && st.screen === 'admin' && silent > 3 * 60_000 ? seen : null
   const quit = quitAt !== null && now < nextKstTime(t.def.offOk?.to ?? cfg.open, quitAt) ? { at: quitAt, why: closed ? closed.reason : '관리자 창이 열린 채 끊겨 관리자 창에서 끈 것으로 보여요' } : null
   if (quit) {
@@ -549,40 +551,42 @@ export function judgeBooth(t: Tracker, cfg: AlertSettings, file: BoothBeatFile |
     // 아직 안 알린 꺼짐은 조용히 지운다(밤에 끈 것). 이미 알린 것은 다시 켜질 때 「복구」로 닫히게 둔다
     if (mem.open.offline && !mem.open.offline.alerted) delete mem.open.offline
     mem.bad.offline = 0
-    if (closed && mem.closedLogged !== closed.at) { t.log('event', 'off', '부스 화면 닫힘(밤)', `${hm(closed.at)} · ${closed.reason}`, { at: closed.at }); mem.closedLogged = closed.at }
-    t.detail('지금', `꺼짐 — 밤(${t.def.offOk!.from}~${t.def.offOk!.to})이라 알리지 않아요`)
+    const why = prep ? prep.label : `밤(${t.def.offOk!.from}~${t.def.offOk!.to})`
+    if (closed && mem.closedLogged !== closed.at) { t.log('event', 'off', `부스 화면 닫힘(${prep ? (prep.phase === 'open' ? '영업 준비' : '마감') : '밤'})`, `${hm(closed.at)} · ${closed.reason}`, { at: closed.at }); mem.closedLogged = closed.at }
+    t.detail('지금', `꺼짐 — ${why}이라 알리지 않아요`)
     t.detail('마지막 응답', `${hm(seen)} (${ago(seen, now)})`)
     t.finish()
-    return { health: 'off', summary: `밤이라 꺼 둠 · 마지막 응답 ${hm(seen)}`, lastSeen: seen }
+    return { health: 'off', summary: `${prep ? (prep.phase === 'open' ? '영업 준비 중' : '마감') : '밤이라 꺼 둠'} · 마지막 응답 ${hm(seen)}`, lastSeen: seen }
   }
-  t.check('offline', 'offline', off, closed ? '부스 화면 닫힘' : '부스 응답 없음',
+  t.check('offline', 'offline', off && !prep, closed ? '부스 화면 닫힘' : '부스 응답 없음',
     closed ? `${hm(closed.at)}에 부스 화면이 닫혔어요(${closed.reason}). 일부러 끈 게 아니면 현장에 부스 앱을 다시 켜 달라고 해 주세요.`
       : `${silentMin}분째 응답이 없어요(마지막 응답 ${hm(seen)}). 현장에 부스 PC 전원 · 앱 · 인터넷을 확인해 달라고 해 주세요.`, 1)
-  if (closed && mem.closedLogged !== closed.at) { t.log('event', 'off', '부스 화면 닫힘', `${hm(closed.at)} · ${closed.reason}`, { at: closed.at }); mem.closedLogged = closed.at }
+  if (closed && mem.closedLogged !== closed.at) { t.log('event', 'off', prep ? `부스 화면 닫힘(${prep.phase === 'open' ? '영업 준비' : '마감'})` : '부스 화면 닫힘', `${hm(closed.at)} · ${closed.reason}`, { at: closed.at }); mem.closedLogged = closed.at }
+  if (prep) t.detail('영업', `${prep.label} — 켜고 끄기 · 다시 켜기 · 연결 끊김은 알리지 않아요`)
 
   let warn = false
   const fresh = silent < BOOTH_FRESH_MS
   const cam = st.camera
   if (fresh && cam?.seen) {
-    const bad = !cam.reachable || !cam.connected
+    const bad = !prep && (!cam.reachable || !cam.connected)
     t.check('camera', 'camera', bad, '카메라 장애',
       !cam.reachable ? '캐논 카메라 연결 프로그램이 3분 넘게 응답하지 않아 손님이 촬영할 수 없어요. 현장에 부스 앱을 다시 켜 달라고 해 주세요.'
         : `캐논 카메라가 3분 넘게 연결되지 않아요${cam.error ? `(${cam.error.slice(0, 80)})` : ''}. 카메라 전원, USB 선, 렌즈 캡을 확인해 주세요.`)
   }
   if (fresh && st.printerState) {
-    t.check('printer', 'printer', st.printerState !== 'ok', '프린터 장애',
+    t.check('printer', 'printer', !prep && st.printerState !== 'ok', '프린터 장애',
       `사진 프린터가 3분 넘게 ${PRINTER_LABEL[st.printerState]} 상태예요${st.printerDetail ? `(${st.printerDetail.slice(0, 80)})` : ''}. 전원, USB 선, 용지 · 리본을 확인해 주세요. 그동안 손님은 QR 로만 받아요.`)
   }
   // 남은 인화지(앱이 프린터에 직접 물은 것) — 100장 아래 노랑 · 30장 아래 노션 알림(2026-12-30 롯데 원격 대비)
   const paper = fresh && st.paper && typeof st.paper.left === 'number' ? st.paper : null
   if (paper) {
     const left = paper.left!
-    t.check('paper', 'printer', left <= PAPER_ALERT, `인화지 ${left}장 남음`,
+    t.check('paper', 'printer', !prep && left <= PAPER_ALERT, `인화지 ${left}장 남음`,
       `사진 프린터 인화지가 ${left}장 남았어요${paper.roll ? `(${paper.roll})` : ''}. 현장에 새 롤과 리본을 갈아 달라고 해 주세요. 다 떨어지면 손님은 QR 로만 받아요.`, 1)
     if (left <= PAPER_WARN) warn = true
   }
   // 한 단계에 오래 머묾 — 손님이 없으면 흐름은 스스로 시작 화면으로 돌아오니, 15분 넘게 같은 단계면 화면이 멈춘 것
-  const stuck = fresh && !closed && st.screen !== 'pick' && st.screen !== 'admin' && typeof st.screenSince === 'number' && st.screenSince > 0 && now - st.screenSince > STUCK_MS
+  const stuck = !prep && fresh && !closed && st.screen !== 'pick' && st.screen !== 'admin' && typeof st.screenSince === 'number' && st.screenSince > 0 && now - st.screenSince > STUCK_MS
   t.check('stuck', 'screen', stuck, '화면 멈춤', `부스 화면이 ${st.screenSince ? hm(st.screenSince) : ''}부터 ${boothProgram(st.screen)} 한 단계에 머물러 있어요(손님이 없으면 저절로 시작 화면으로 돌아와야 해요). 상황판에서 「화면 다시 불러오기」를 누르거나 현장에 확인해 달라고 해 주세요.`, 1)
   // 손님이 오래 없음 — 영업 중 한가운데(idleAlert)에만. 터치가 안 되거나 화면이 꺼진 것을 잡는다
   const idle = t.def.idleAlert
@@ -595,7 +599,7 @@ export function judgeBooth(t: Tracker, cfg: AlertSettings, file: BoothBeatFile |
   }
   // AI 글 — 미리 쓴 글로 대신한 것이 15분에 세 번이면 키 · 인터넷 확인(롯데)
   const aiLocal = acts.recent.filter((a) => a.kind === 'ai' && !a.ok)
-  if (aiLocal.length >= 3) t.burst('ai-local', 'api-fail', `AI 글 대신 미리 쓴 글 ${aiLocal.length}번`, `최근 15분 동안 AI 풀이를 못 받아 미리 써 둔 글로 ${aiLocal.length}번 대신했어요(마지막: ${aiLocal[aiLocal.length - 1].detail.slice(0, 120)}). 손님은 그대로 결과를 받지만, ${boothKeyLine(t.def.id)} 한도와 현장 인터넷을 확인해 주세요.`, COOLDOWN_MS)
+  if (!prep && aiLocal.length >= 3) t.burst('ai-local', 'api-fail', `AI 글 대신 미리 쓴 글 ${aiLocal.length}번`, `최근 15분 동안 AI 풀이를 못 받아 미리 써 둔 글로 ${aiLocal.length}번 대신했어요(마지막: ${aiLocal[aiLocal.length - 1].detail.slice(0, 120)}). 손님은 그대로 결과를 받지만, ${boothKeyLine(t.def.id)} 한도와 현장 인터넷을 확인해 주세요.`, COOLDOWN_MS)
   else t.expire('ai-local', COOLDOWN_MS)
   // 행사 키 한도 — 거의 다 쓰면 AI 풀이 · 결과 저장이 막힌다
   if (key && typeof key.remaining === 'number' && typeof key.limit === 'number' && key.limit > 0) {
@@ -604,17 +608,17 @@ export function judgeBooth(t: Tracker, cfg: AlertSettings, file: BoothBeatFile |
   }
   // 실패가 몰림 — 인화 15분에 두 번 · AI · 저장 요청 15분에 세 번
   const printFails = acts.recent.filter((a) => a.kind === 'print' && !a.ok)
-  if (printFails.length >= 2) t.burst('print-fail', 'print-fail', `인화 실패 ${printFails.length}번`, `최근 15분 동안 인화가 ${printFails.length}번 실패했어요(마지막: ${printFails[printFails.length - 1].detail.slice(0, 120)}). 프린터 용지 · 리본 · 전원을 확인해 주세요.`, COOLDOWN_MS)
+  if (!prep && printFails.length >= 2) t.burst('print-fail', 'print-fail', `인화 실패 ${printFails.length}번`, `최근 15분 동안 인화가 ${printFails.length}번 실패했어요(마지막: ${printFails[printFails.length - 1].detail.slice(0, 120)}). 프린터 용지 · 리본 · 전원을 확인해 주세요.`, COOLDOWN_MS)
   else t.expire('print-fail', COOLDOWN_MS)
   const apiFails = acts.recent.filter((a) => a.kind === 'api' && !a.ok && BOOTH_AI_API.test(a.detail))
-  if (apiFails.length >= 3) t.burst('api-fail', 'api-fail', `AI · 저장 실패 ${apiFails.length}번`, `최근 15분 동안 AI · 결과 저장 요청이 ${apiFails.length}번 실패했어요(마지막: ${apiFails[apiFails.length - 1].detail.slice(0, 120)}). ${boothKeyLine(t.def.id)} 한도와 현장 인터넷을 확인해 주세요.`, COOLDOWN_MS)
+  if (!prep && apiFails.length >= 3) t.burst('api-fail', 'api-fail', `AI · 저장 실패 ${apiFails.length}번`, `최근 15분 동안 AI · 결과 저장 요청이 ${apiFails.length}번 실패했어요(마지막: ${apiFails[apiFails.length - 1].detail.slice(0, 120)}). ${boothKeyLine(t.def.id)} 한도와 현장 인터넷을 확인해 주세요.`, COOLDOWN_MS)
   else t.expire('api-fail', COOLDOWN_MS)
 
   const today: BoothBeatStatus['today'] = st.today.day === KST_DAY(now) ? st.today : { day: KST_DAY(now), starts: {}, prints: 0, printFails: 0 }
   const guests = Object.values(today.starts).reduce((a, b) => a + b, 0)
   const per = Object.entries(today.starts).filter(([, n]) => n > 0).map(([id, n]) => `${boothProgram(id)} ${n}`).join(' · ')
   const nowLabel = closed ? '화면 닫힘' : st.screen === 'pick' ? `대기 중(${boothIdle(t.def.id)})` : st.screen === 'admin' ? '관리자 창' : `${boothProgram(st.screen)} 체험 중`
-  t.detail('지금', nowLabel, closed ? 'warn' : st.screen === 'admin' ? 'warn' : undefined)
+  t.detail('지금', nowLabel, closed && !prep ? 'warn' : st.screen === 'admin' && !prep ? 'warn' : undefined)
   t.detail('오늘', `손님 ${guests}명${per ? `(${per})` : ''} · 인화 ${today.prints}장${today.printFails ? ` · 인화 실패 ${today.printFails}번` : ''}`, today.printFails ? 'warn' : undefined)
   t.detail('마지막 손님', lastGuestLine(st.lastGuestAt && KST_DAY(st.lastGuestAt) === KST_DAY(now) ? st.lastGuestAt : null, now))
   if (cam) t.detail('카메라', !cam.seen ? '웹캠(캐논 연결 프로그램 없음)' : cam.connected ? cam.model ?? '캐논 연결됨' : !cam.reachable ? '연결 프로그램 응답 없음' : '캐논 연결 끊김', !cam.seen ? undefined : cam.connected ? 'ok' : 'bad')
@@ -623,7 +627,7 @@ export function judgeBooth(t: Tracker, cfg: AlertSettings, file: BoothBeatFile |
     typeof st.paper.left !== 'number' ? 'warn' : st.paper.left <= PAPER_ALERT ? 'bad' : st.paper.left <= PAPER_WARN ? 'warn' : 'ok')
   if (today.ai) t.detail('AI 풀이', `오늘 ${today.ai}번${today.aiLocal ? ` · 미리 쓴 글로 대신 ${today.aiLocal}번` : ''}`, today.aiLocal && today.aiLocal * 3 > today.ai ? 'warn' : undefined)
   if (!off && silent > 3 * 60_000) { t.detail('응답', `${silentMin}분째 없음`, 'warn'); warn = true }
-  if (st.screen === 'admin') warn = true
+  if (st.screen === 'admin' && !prep) warn = true
   // 전용 앱(주소 only — 시네살롱 앱)이면 그 이름, 아니면 일반 포토부스 앱. 화면 버전(배포 번호)도 같이
   const appKind = st.locked ? `${st.appName || '전용 앱'}(전용)` : '일반 포토부스 앱'
   t.detail('앱', st.inApp ? `${appKind} ${st.app ?? ''}`.trim() : '브라우저로 열림', st.inApp ? undefined : 'warn')
@@ -633,7 +637,7 @@ export function judgeBooth(t: Tracker, cfg: AlertSettings, file: BoothBeatFile |
   const others = units.filter((u) => u !== pick && now - u.receivedAt < 5 * 60_000 && u.receivedAt > st.bootAt)
   if (others.length) { t.detail('같은 모드 화면', `${others.length + 1}곳에서 실행 중`, 'warn'); warn = true }
   const problems = t.finish()
-  const summary = problems.length ? problems[0].title : closed ? `화면 닫힘 · ${hm(closed.at)}` : warn && silent > 3 * 60_000 ? `${silentMin}분째 응답 없음` : `${st.screen === 'pick' ? '대기 중' : nowLabel} · 오늘 ${guests}명`
+  const summary = problems.length ? problems[0].title : prep ? `${prep.phase === 'open' ? '영업 준비 중' : '마감 중'} · ${closed ? '화면 닫힘' : st.screen === 'pick' ? '대기 중' : nowLabel} · 오늘 ${guests}명` : closed ? `화면 닫힘 · ${hm(closed.at)}` : warn && silent > 3 * 60_000 ? `${silentMin}분째 응답 없음` : `${st.screen === 'pick' ? '대기 중' : nowLabel} · 오늘 ${guests}명`
   return { health: healthOf(problems, live, warn, off), summary, lastSeen: seen }
 }
 

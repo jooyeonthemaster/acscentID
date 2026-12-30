@@ -31,6 +31,9 @@ export interface TargetDef {
   offOk?: { from: string; to: string }
   /** 손님이 이만큼(분) 없으면 알린다 — 이 시간(한국 시간) 안에서만. 화면이 멈췄거나 터치가 안 되는 것을 잡는다 */
   idleAlert?: { minutes: number; from: string; to: string }
+  /** 영업 시간(한국 시간) — 그 앞 · 뒤 prepMin 분은 「영업 준비」 · 「마감」으로 본다: 켜고 끄기 · 다시 켜기 · 관리자 창 · 카메라 · 프린터 연결 ·
+   *  시험 인화 · 롤 갈기는 알리지 않는다(2026-12-31 사용자 「롯데 운영시간 10:30~22:00, 그 전후 1시간은 영업 개시 · 마감 행동으로」) */
+  business?: { open: string; close: string; prepMin: number }
   /** 행사 끝(이 날짜부터, 한국 날짜) — 감시 · 알림을 저절로 멈춘다 */
   until?: string
 }
@@ -44,10 +47,27 @@ export const MONITOR_TARGETS: TargetDef[] = [
   { id: 'jimff-signage', type: 'signage', group: 'JIMFFLEX 사이니지', label: '사이니지 PC · 화면 2대', place: '제천 JIMFFLEX 홍보부스', link: 'https://jimfflex.vercel.app/signage/', linkLabel: '사이니지 원격' },
   { id: 'jeiu-pick', type: 'booth', group: '재능대 상상플랫폼 팝업', label: '뷰티 포토부스', place: '인천 재능대 · TONE! SKIN! IDOL! 고르기 · 12/25~27', link: 'https://www.acscent.co.kr/booth?mode=pick-beauty&demo=1', linkLabel: '고르기 화면 데모' },
   { id: 'lotte-cine', type: 'booth', group: '롯데시네마 cine SALON', label: '사주+손금 포토부스', place: '롯데월드몰 롯데시네마 월드타워 · 살롱 데스티니 · 12/31~1/10', link: 'https://www.acscent.co.kr/booth?mode=lotte-cine-saju-palm&demo=1&lab=video', linkLabel: '부스 화면 데모',
-    // 2026-12-30 사용자: 알림은 24시간 · 밤에는 전원을 끌 수도 있다 → 밤(21:30~09:15)에 꺼져 있는 것은 알리지 않는다(9:15 에도 안 켜져 있으면 알림)
-    hours: { open: '00:00', close: '00:00' }, offOk: { from: '21:30', to: '09:15' }, idleAlert: { minutes: 150, from: '10:30', to: '21:00' }, until: '2027-01-11' },
+    // 2026-12-30 사용자: 알림은 24시간 · 밤에는 전원을 끌 수도 있다 → 꺼져 있는 것은 영업 시작까지 알리지 않는다(영업 시작에도 안 켜져 있으면 알림)
+    // 2026-12-31 사용자: 영업 10:30~22:00 · 09:30~10:30 은 영업 준비, 22:00~23:00 은 마감(그동안 켜고 끄기 · 다시 켜기 · 관리자 창 · 연결 끊김은 알리지 않음)
+    hours: { open: '00:00', close: '00:00' }, business: { open: '10:30', close: '22:00', prepMin: 60 }, offOk: { from: '22:00', to: '10:30' }, idleAlert: { minutes: 150, from: '10:30', to: '22:00' }, until: '2027-01-11' },
 ]
 export const targetDef = (id: string) => MONITOR_TARGETS.find((t) => t.id === id) ?? null
+
+const hmMin = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m }
+const minHm = (n: number) => { const v = ((n % 1440) + 1440) % 1440; return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}` }
+/** 지금이 영업 준비(open) · 마감(close) 시간인지 — 영업 시작 앞 prepMin 분 · 영업 끝 뒤 prepMin 분. 아니면 null */
+export function businessPhase(def: Pick<TargetDef, 'business'>, now: number): { phase: 'open' | 'close'; label: string } | null {
+  const b = def.business
+  if (!b) return null
+  const at = Math.floor((now + 9 * 3600_000) / 60_000) % 1440
+  const o = hmMin(b.open), c = hmMin(b.close)
+  const within = (from: number, to: number) => (from <= to ? at >= from && at < to : at >= from || at < to)
+  if (within(((o - b.prepMin) % 1440 + 1440) % 1440, o)) return { phase: 'open', label: `영업 준비 시간(${minHm(o - b.prepMin)}~${b.open})` }
+  if (within(c, (c + b.prepMin) % 1440)) return { phase: 'close', label: `마감 시간(${b.close}~${minHm(c + b.prepMin)})` }
+  return null
+}
+/** 카드 아래 영업 시간 글 */
+export const businessLabel = (def: Pick<TargetDef, 'business'>) => def.business ? `영업 ${def.business.open}~${def.business.close} · 앞뒤 ${def.business.prepMin}분 준비 · 마감` : null
 
 /** 일반 포토부스 — 운영 모드 → 상황판 기기(이 모드로 도는 부스 화면만 신호를 보낸다). 행사가 끝나면 상황판에서 그 현장을 「끄기」(설정 · 묶음 제목 옆) */
 export const BOOTH_TARGET_OF_MODE: Record<string, string> = { 'pick-beauty': 'jeiu-pick', 'lotte-cine-saju-palm': 'lotte-cine' }

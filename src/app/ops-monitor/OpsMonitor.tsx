@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ago, DEFAULT_ALERTS, type AlertSettings } from '@/lib/device-remote/shared'
 import {
-  BOOTH_CMD_LABEL, DAY_NAMES, DISMISS_MEMO_MAX, DISMISS_PRESETS, HEALTH_LABEL, problemAckKey, THUMB_STALE_MS,
+  BOOTH_CMD_LABEL, businessLabel, DAY_NAMES, DISMISS_MEMO_MAX, DISMISS_PRESETS, HEALTH_LABEL, problemAckKey, THUMB_STALE_MS,
   type BoothCmd, type CostView, type Health, type ThumbRef, type MonitorLogEntry, type MonitorProblem, type MonitorSnapshot, type MonitorTargetConfig, type TargetDef, type TargetView,
 } from '@/lib/ops-monitor/shared'
 import './ops-monitor.css'
@@ -451,6 +451,7 @@ function Card({ def, view, now, acked, onZoom, onResults, onDismiss, onUndismiss
       <footer>
         <span>{view?.lastSeen ? `마지막 응답 ${ago(view.lastSeen, now)}` : '응답 기록 없음'}</span>
         <span>알림 시간 {view?.hours ?? '—'}</span>
+        {businessLabel(def) && <span>{businessLabel(def)}</span>}
         {onResults && <button type="button" className="om-card-results" onClick={onResults}>결과물 보기</button>}
         <a href={def.link} target="_blank" rel="noreferrer">{def.linkLabel} ↗</a>
       </footer>
