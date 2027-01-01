@@ -73,10 +73,11 @@ const single = (group: DemoGroup, ref: string, name?: string): DemoProgram => {
   return { id: ref, group, name: name ?? c.name, desc: c.desc, opens: [{ ...c, label: '열기' }] }
 }
 
-/** 대표 — 영상판까지 완성된 체험 16가지 */
+/** 대표 — 영상판까지 완성된 체험 17가지 */
 export const FEATURED: DemoProgram[] = [
   program('saju', 'fortune', '사주', '생년월일과 사진 한 컷으로 새해 사주를 풀어 사주 카드로 뽑아 줘요.', [['b:event-nh-saju-video', '영상판'], ['b:event-nh-saju', '기본판'], ['b:event-nh-saju-robot', '로봇판'], ['k:kwave-2026', '사주 향 처방']]),
   program('face', 'fortune', '관상', '얼굴을 부위별로 재고, 옛 관상 법칙으로 하나씩 풀어 줘요.', [['b:event-nh-face-video', '영상판'], ['b:event-nh-face', '기본판'], ['b:event-nh-face-robot', '로봇판'], ['k:studio-face', '기본판']]),
+  program('face-value', 'fortune', '얼굴값', '할머니 · 팀장님 · 절친 중 한 사람이 관상을 봐 주고, 1미터 결과지를 뽑아 줘요.', [['k:studio-face-value', '효과판']]),
   program('palm', 'fortune', '손금', '손바닥을 찍으면 손금을 따라 그리고, 선마다 뜻을 들려줘요.', [['b:event-nh-palm-video', '영상판'], ['b:event-nh-palm', '기본판'], ['b:event-nh-palm-robot', '로봇판'], ['k:studio-palm', '기본판']]),
   program('tarot', 'fortune', '타로', '직접 고른 카드 세 장으로 과거 · 현재 · 미래를 이어 읽어 줘요.', [['k:ai-tarot-video', '영상판'], ['k:ai-tarot', '기본판']]),
   program('color', 'beauty', '퍼스널 컬러', '사진 한 장으로 피부색과 머리색을 재서 어울리는 색을 찾아 줘요.', [['b:program-tone', '영상판'], ['k:ai-color-video', '영상판'], ['k:ai-color', '기본판']]),
