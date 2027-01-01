@@ -14,6 +14,7 @@ import type { KioskBridge } from '@/lib/kiosk/kiosk-bridge'
 import { PrintTestRow } from './PrintTest'
 import { PayRow } from './PayLedger'
 import { FaceDesignRow } from './FaceDesignRow'
+import { FacePlayRow } from './FacePlayRow'
 import { AdminTile } from '@/components/device-admin/AdminFrame'
 import '@/app/booth/admin/admin.css'
 import './kiosk-admin-shell.css'
@@ -124,6 +125,7 @@ export function KioskAdminHome({ ctx }: { ctx: KioskAdminCtx }) {
         </section>
       )}
       {current === 'studio-face-value' && <FaceDesignRow />}
+      {current === 'studio-face-play' && <FacePlayRow />}
       {ctx.kiosk?.pay && <PayRow pay={ctx.kiosk.pay} />}
       <PrintTestRow kiosk={ctx.kiosk} />
       {!ctx.offline && <UpdateRow fallbackVersion={ctx.deviceLabel} />}

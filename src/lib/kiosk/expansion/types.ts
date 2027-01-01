@@ -1,5 +1,5 @@
 import type { ScentRecipe } from './recipe'
-export const EXPANSION_IDS = ["sommelier","cocktail","barista","taste-dna","style-profiler","coord","lookalike","science","palm","aura","product","team","vision-wall","heritage","travel","face","couple","housing-scent","housing-home","housing-mate","sommelier-nh","fortune","face-value"] as const
+export const EXPANSION_IDS = ["sommelier","cocktail","barista","taste-dna","style-profiler","coord","lookalike","science","palm","aura","product","team","vision-wall","heritage","travel","face","couple","housing-scent","housing-home","housing-mate","sommelier-nh","fortune","face-value","face-play"] as const
 export type ExpansionId = (typeof EXPANSION_IDS)[number]
 export const isExpansionId = (id: string): id is ExpansionId => (EXPANSION_IDS as readonly string[]).includes(id)
 export const EXPANSION_META = {
@@ -191,6 +191,15 @@ export const EXPANSION_META = {
     "note": "할머니 · 팀장님 · 절친 중 한 사람이 관상을 읽어 주고, 이마에서 턱까지 풀어 쓴 1m 결과지가 나와요",
     "category": "운세",
     "hero": "/assets/kiosk-expansion/face-value.webp"
+  },
+  // 얼굴 놀이 다섯(2027-01-01 데모) — 그림에 끼운 내 얼굴로 노는 게임. 규칙 · 대사 face-play/, 화면 app/kiosk/experience/expansion/face-play, docs/kiosk-face-play.md
+  "face-play": {
+    "name": "얼굴 놀이",
+    "tag": "PLAY!",
+    "color": "#E8432A",
+    "note": "발연기 · 둘이 얼마 · 염라 · 웃으면 짐 · 취조실. 그림 속에 들어간 내 얼굴로 노는 다섯 가지 게임이에요",
+    "category": "놀이",
+    "hero": "/assets/kiosk-expansion/face-play.webp"
   }} as const
 export type PreferenceId = 'sommelier' | 'cocktail' | 'barista' | 'taste-dna' | 'style-profiler' | 'coord' | 'aura' | 'travel'
 export type Answers = Record<string, string | string[] | number>
