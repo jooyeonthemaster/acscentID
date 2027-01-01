@@ -17,7 +17,11 @@ const now = () => ctx?.currentTime ?? 0
 export const unlock = () => { void open()?.resume().catch(() => {}) }
 function get(path: string) {
   const c = open(); if (!c) return Promise.resolve(null)
-  if (!clips.has(path)) clips.set(path, fetch(`${BASE}/${path}`).then(async (r) => { if (!r.ok) throw new Error(String(r.status)); return c.decodeAudioData(await r.arrayBuffer()) }).catch((e) => { console.error('[face-play] 소리를 받지 못했습니다:', path, e); clips.delete(path); return null }))
+  if (!clips.has(path)) clips.set(path, (async () => {
+    // 끊겼으면 세 번까지 다시 받는다
+    for (let n = 0; ; n++) try { const r = await fetch(`${BASE}/${path}`, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(String(r.status)); return await c.decodeAudioData(await r.arrayBuffer()) }
+    catch (e) { if (n < 3) { await new Promise((r) => setTimeout(r, 700 * 2 ** n)); continue } console.error('[face-play] 소리를 받지 못했습니다:', path, e); clips.delete(path); return null }
+  })())
   return clips.get(path)!
 }
 export const loadVoices = (id: FacePlayId, lines: string[]) => { for (const l of lines) void get(`voice/${id}-${l}.mp3`) }

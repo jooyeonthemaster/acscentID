@@ -160,7 +160,8 @@ export class Board {
     this.geo.attributes.position.needsUpdate = true; this.geo.attributes.uv.needsUpdate = true; this.geo.attributes.normal.needsUpdate = true
   }
   step(t: number, H: number) {
-    const on = this.alpha > 0.003; this.group.visible = on; if (!on) return
+    // 그림이 아직 없으면 얼굴만 떠 보이지 않게 통째로 감춘다
+    const on = this.alpha > 0.003 && !!this.artMat.uniforms.uArt.value?.image; this.group.visible = on; if (!on) return
     if (this.cut && (this.fresh || Object.values(this.warp).some(Boolean))) { this.shape(t); this.fresh = false }
     let x = this.x, y = this.y, s = this.w
     if (this.cover) {
@@ -209,11 +210,20 @@ export class Stage {
     this.resize(); this.raf = requestAnimationFrame(this.loop)
     if (process.env.NODE_ENV !== 'production') (window as unknown as { __fp?: Stage }).__fp = this
   }
+  /** 그림 — 못 받으면 받을 때까지 다시 받는다(인터넷이 잠깐 끊긴 사이 배경이 비지 않게) */
   texture(id: ArtId) {
-    let t = TEX.get(id)
-    if (!t) { t = new THREE.TextureLoader().load(`/assets/kiosk-expansion/face-play/art/${id}.webp`, undefined, undefined, () => console.error('[face-play] 그림을 받지 못했습니다:', id)); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.premultiplyAlpha = false; TEX.set(id, t) }
-    return t
+    const kept = TEX.get(id); if (kept) return kept
+    const t = new THREE.Texture(); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.premultiplyAlpha = false; TEX.set(id, t)
+    const pull = (n: number) => {
+      const img = new Image(); let over = false
+      const fail = () => { if (over) return; over = true; window.clearTimeout(slow); img.onload = img.onerror = null; img.src = ''; if (TEX.get(id) !== t) return; console.warn('[face-play] 그림을 다시 받습니다:', id, n + 1); window.setTimeout(() => { if (TEX.get(id) === t) pull(n + 1) }, Math.min(5000, 500 * 2 ** n)) }
+      const slow = window.setTimeout(fail, 20000)
+      img.onerror = fail; img.onload = () => { if (over) return; over = true; window.clearTimeout(slow); t.image = img; t.needsUpdate = true }; img.src = `/assets/kiosk-expansion/face-play/art/${id}.webp`
+    }
+    pull(0); return t
   }
+  /** 부른 그림이 다 왔나 — 오래 걸리면 max 만큼만 기다린다 */
+  async ready(max: number) { const end = performance.now() + max; while ([...TEX.values()].some((t) => !t.image) && performance.now() < end) await new Promise((r) => setTimeout(r, 60)) }
   /** 그림을 미리 받는다 — 장면이 바뀔 때 빈 판이 안 보이게 */
   warm(ids: ArtId[]) { ids.forEach((id) => this.texture(id)) }
   board(id: ArtId, style: Style, order = 1, glass = false) { const b = new Board(this, id, style, order, glass); this.boards.push(b); return b }
@@ -261,7 +271,7 @@ export class Stage {
   }
   /** 그림에 얼굴을 끼워 따로 한 장 뽑는다(결과지 · 결과 화면). box 는 그림 안의 네모 [x, y, 폭, 높이] 0~1 */
   async compose(id: ArtId, style: Style, cut: FaceCut, width: number, box: readonly [number, number, number, number] = [0, 0, 1, 1], more: { warp?: Warp; lamp?: [number, number, number] } = {}): Promise<HTMLCanvasElement> {
-    const tex = this.texture(id); for (let i = 0; i < 60 && !tex.image; i++) await new Promise((r) => setTimeout(r, 50))
+    const tex = this.texture(id); for (let i = 0; i < 240 && !tex.image; i++) await new Promise((r) => setTimeout(r, 50))
     const keep = this.scene, side = new THREE.Scene(); this.scene = side
     const b = new Board(this, id, style, 1); this.scene = keep; b.cover = false; b.warp = more.warp ?? {}; if (more.lamp) b.lamp.set(...more.lamp); b.put(cut); const sx = this.shakeX, sy = this.shakeY; this.shakeX = this.shakeY = 0; b.step(this.time.value, 1); this.shakeX = sx; this.shakeY = sy
     const w = Math.round(width), h = Math.round((width * box[3] * b.ratio) / box[2]), rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 }), cam = new THREE.OrthographicCamera(box[0] - 0.5, box[0] + box[2] - 0.5, (0.5 - box[1]) * b.ratio, (0.5 - box[1] - box[3]) * b.ratio, -10, 10), was = this.pix.value.clone()

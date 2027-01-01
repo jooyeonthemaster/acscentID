@@ -30,12 +30,14 @@ export class Script {
   async of<T>(p: Promise<T>) { const v = await p; this.check(); return v }
 }
 
+/** 끊기면 네 번까지 다시 받는다 */
+async function pull(src: string) { for (let n = 0; ; n++) try { return await loadImage(src) } catch (e) { if (n >= 4) throw e; await new Promise((r) => setTimeout(r, 500 * 2 ** n)) } }
 let samples: Promise<(FaceCut | null)[]> | null = null
 /** 손님이 없을 때 그림에 끼워 둘 얼굴 — AI 로 만든 가상 얼굴 둘 */
-export const loadSamples = () => (samples ??= Promise.all(['a', 'b'].map(async (n) => cutImage(await loadImage(`/assets/kiosk-expansion/face-play/art/sample-${n}.webp`)))).catch((e) => { console.error('[face-play] 견본 얼굴', e); samples = null; return [null, null] }))
+export const loadSamples = () => (samples ??= Promise.all(['a', 'b'].map(async (n) => cutImage(await pull(`/assets/kiosk-expansion/face-play/art/sample-${n}.webp`)))).catch((e) => { console.error('[face-play] 견본 얼굴', e); samples = null; return [null, null] }))
 
 /** 가상 짝의 표정 — 웃음 · 상대 쪽으로 돌아봄 · 눈 감음 */
-export const loadActing = (slot: 0 | 1) => Promise.all(['smile', slot ? 'left' : 'right', 'shut'].map(async (n) => cutImage(await loadImage(`/assets/kiosk-expansion/face-play/art/sample-${'ab'[slot]}-${n}.webp`)).catch(() => null)))
+export const loadActing = (slot: 0 | 1) => Promise.all(['smile', slot ? 'left' : 'right', 'shut'].map(async (n) => cutImage(await pull(`/assets/kiosk-expansion/face-play/art/sample-${'ab'[slot]}-${n}.webp`)).catch(() => null)))
 
 export interface Strip { url: string; w: number; h: number; qr: string | null; printed: boolean | null }
 
@@ -75,7 +77,7 @@ export function usePlay(id: FacePlayId, { people, bg, fit, volume = 0.5, dress }
     if (script.current) script.current.dead = true
     unlock(); sfx.tap(); void play(id, volume, 1)
     const s = new Script(id); script.current = s
-    void fn(s).catch((e) => { if (e instanceof Stop) return; console.error('[face-play] 진행이 멈췄습니다:', e); home() })
+    void (async () => { await s.of(stage.current?.ready(6000) ?? Promise.resolve()); await fn(s) })().catch((e) => { if (e instanceof Stop) return; console.error('[face-play] 진행이 멈췄습니다:', e); home() })
   }, [id, volume, home])
   useEffect(() => () => { if (script.current) script.current.dead = true; hush() }, [])
 
