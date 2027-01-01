@@ -1,0 +1,8 @@
+.payl-list { max-height: 48vh; margin: 16px 0 0; padding: 0; overflow-y: auto; list-style: none; text-align: left; }
+.payl-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 4px; border-top: 1px solid #e3e6ee; }
+.payl-list div { display: grid; gap: 2px; }
+.payl-list b { font-size: 19px; }
+.payl-list span { font-size: 14px; color: #53565e; }
+.payl-list em { font-size: 14px; font-style: normal; font-weight: 700; color: #53565e; }
+.payl-list li[data-missed] em { color: #b91c1c; }
+.payl-list .qcf-btn { flex: none; min-height: 46px; padding: 0 18px; font-size: 16px; }

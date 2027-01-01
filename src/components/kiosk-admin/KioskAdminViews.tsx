@@ -12,6 +12,8 @@ import {
 import { UpdateRow } from '@/components/screen/UpdateCheck'
 import type { KioskBridge } from '@/lib/kiosk/kiosk-bridge'
 import { PrintTestRow } from './PrintTest'
+import { PayRow } from './PayLedger'
+import { FaceDesignRow } from './FaceDesignRow'
 import { AdminTile } from '@/components/device-admin/AdminFrame'
 import '@/app/booth/admin/admin.css'
 import './kiosk-admin-shell.css'
@@ -121,6 +123,8 @@ export function KioskAdminHome({ ctx }: { ctx: KioskAdminCtx }) {
           </div>
         </section>
       )}
+      {current === 'studio-face-value' && <FaceDesignRow />}
+      {ctx.kiosk?.pay && <PayRow pay={ctx.kiosk.pay} />}
       <PrintTestRow kiosk={ctx.kiosk} />
       {!ctx.offline && <UpdateRow fallbackVersion={ctx.deviceLabel} />}
       {ctx.switchError && <p className="bad-error" role="alert">{ctx.switchError}</p>}

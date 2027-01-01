@@ -1,0 +1,4 @@
+.fdr { flex-wrap: wrap; }
+.upd-row .fdr-list { display: grid; grid-template-columns: repeat(5, minmax(72px, 1fr)); gap: 6px; flex: 1 1 380px; max-width: 520px; }
+.fdr-list .rt-btn { justify-content: center; }
+.fdr-list .rt-btn[aria-pressed='true'] { background: #16161a; color: #fff; }

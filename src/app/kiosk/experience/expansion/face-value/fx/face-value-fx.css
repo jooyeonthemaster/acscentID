@@ -1,0 +1,112 @@
+/* 얼굴값 효과판 — 잉크판(face-value.css)을 뒤집는다: 검은 무대 위에 흰 글자 · 분홍 · 노랑 형광 */
+.kx-root[data-expansion='face-value']:has(.fx) { --kx-bg: #0c0b0e; }
+.fx { --bg: #0c0b0e; --paper: var(--bg); --white: #f6f6f2; --hot: #ff4fa3; --yel: #efff47; --on: #111114; --sheet: #fff; --soft: 12 11 14; background: var(--bg); color: var(--white); }
+.fx-gl, .fx-hud { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fx-hud { pointer-events: none; }
+
+/* 첫 화면 */
+.kx-root .fx .fv-mark { padding-top: 28px; }
+.fx .fv-mark span { position: relative; display: inline-block; animation: fx-letter .5s steps(5) calc(var(--n) * 90ms) both; }
+.fx .fv-mark span::before, .fx .fv-mark span::after { content: attr(data-c); position: absolute; left: 0; top: 0; mix-blend-mode: screen; opacity: 0; }
+.fx .fv-mark span::before { color: var(--hot); animation: fx-ghost 5s steps(1) calc(var(--n) * .3s) infinite; }
+.fx .fv-mark span::after { color: var(--yel); animation: fx-ghost2 5s steps(1) calc(var(--n) * .3s) infinite; }
+@keyframes fx-letter { from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(-36px); } to { clip-path: inset(-10%); } }
+@keyframes fx-ghost { 0%, 90%, 100% { opacity: 0; } 91% { opacity: 1; transform: translate(-14px, 4px); clip-path: inset(18% 0 52% 0); } 93% { opacity: 1; transform: translate(12px, 0); clip-path: inset(62% 0 8% 0); } 95% { opacity: 1; transform: translate(-6px, -4px); clip-path: inset(0); } 97% { opacity: 0; } }
+@keyframes fx-ghost2 { 0%, 90%, 100% { opacity: 0; } 91% { opacity: 1; transform: translate(12px, -3px); clip-path: inset(48% 0 24% 0); } 94% { opacity: 1; transform: translate(-10px, 5px); clip-path: inset(8% 0 70% 0); } 96% { opacity: 0; } }
+.fx .fv-ask { padding-top: 20px; background: linear-gradient(rgb(var(--soft) / 0), rgb(var(--soft) / .9) 34px, var(--bg) 90px); border-top: 0; }
+.fx .fv-ask li { animation: fv-in .3s steps(4) calc(.35s + var(--n) * 80ms) both; }
+.kx-root .fx .fv-ask button { border-bottom-color: #f6f6f255; background-image: linear-gradient(var(--hot), var(--hot)); }
+.fx .fv-ask button i { background-image: radial-gradient(circle, #f6f6f2aa 1.6px, transparent 2px); }
+.fx .fv-offer b { color: var(--yel); }
+.kx-root .fx .fv-what { text-shadow: 0 2px 14px var(--bg); }
+
+.fx[data-look='neon'] .fv-start { background: linear-gradient(#0c0b0e 250px, #0c0b0e00 300px); }
+
+/* 말 — 한 글자씩 */
+.kx-root .fx .fv-say { position: relative; padding-top: 34px; min-height: 0; animation: none; text-shadow: 0 0 22px var(--bg), 0 2px 10px rgb(var(--soft) / .8); }
+.fx .fv-say span { display: inline-block; white-space: pre; }
+.fx .fv-say i { display: inline-block; font-style: normal; animation: fx-char .34s cubic-bezier(.2, .9, .2, 1) calc(var(--n) * 26ms) both; }
+@keyframes fx-char { from { opacity: 0; color: var(--hot); transform: translateY(26px) scaleY(1.7); } 60% { color: var(--yel); } }
+.fx .fv-count { top: 33%; font-size: 260px; color: var(--yel); -webkit-text-stroke: 0; text-shadow: 12px 0 0 #ff4fa3aa; animation: fx-count .8s cubic-bezier(.1, .9, .2, 1) both; }
+@keyframes fx-count { from { opacity: 0; transform: translate(-50%, -50%) scale(2.6); } 25% { opacity: 1; } 75% { opacity: 1; transform: translate(-50%, -50%) scale(1); } to { opacity: 0; transform: translate(-50%, -50%) scale(.86); } }
+.fx .fv-tip { text-shadow: 0 1px 8px var(--bg); }
+
+/* 말이 놓이는 위쪽은 늘 바탕을 깐다 — 꽃잎 · 머리카락 · 조각이 글 뒤로 지나가도 읽힌다 */
+.fx :is(.fv-aim, .fx-scan)::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 168px; background: linear-gradient(var(--bg) 58%, rgb(var(--soft) / 0)); }
+.fx .fv-aim:not(.fv-turn)::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 130px; background: linear-gradient(rgb(var(--soft) / 0), var(--bg) 52%); }
+.fx :is(.fv-say, .fv-tip) { z-index: 1; }
+
+/* 맛보기 — 얼굴 아래로 종이가 뽑혀 나온다 */
+.fx .fv-taste, .fx .fv-print, .fx .fv-done { background: none; }
+.fx .fv-paper { --ink: #111114; background: var(--sheet); top: 150px; color: var(--ink); padding-top: 22px; box-shadow: 0 -14px 60px #ff4fa355; animation: fx-feed 1.1s steps(26) .25s both; }
+@keyframes fx-feed { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(-80px -80px 0 -80px); } }
+.kx-root .fx .fv-paper h2 { font-size: 38px; }
+.fx .fv-open { margin-top: 12px; }
+.fx .fv-open header b { font-size: 40px; }
+.fx .fv-open img { max-height: 92px; }
+.fx .fv-more { background: var(--yel); }
+.kx-root .fx .fv-open > p { font-size: 25px; }
+.fx .fv-open > p, .fx .fv-paper li i { transform-origin: 0 50%; animation: fx-wipe .5s steps(12) 1.2s both; }
+.fx .fv-paper li:nth-child(n) i { animation-delay: calc(1.35s + var(--k, 0) * 90ms); }
+.fx .fv-paper li:nth-child(2) { --k: 1; } .fx .fv-paper li:nth-child(3) { --k: 2; } .fx .fv-paper li:nth-child(4) { --k: 3; }
+@keyframes fx-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.fx .fv-cta { background: var(--bg); color: var(--white); }
+.kx-root .fx .fv-cta button:not(.fv-quit) { position: relative; overflow: hidden; background: var(--hot); color: var(--on); }
+.fx .fv-cta button:not(.fv-quit)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 38%, var(--yel) 50%, transparent 62%); mix-blend-mode: soft-light; animation: fx-shine 2.4s linear infinite; }
+@keyframes fx-shine { from { transform: translateX(-100%); } 60%, to { transform: translateX(100%); } }
+.fx .fv-pay b { color: var(--yel); }
+
+/* 결제 — 1m 결과지와 자 */
+.fx-long { position: absolute; top: 40px; left: 0; right: 0; bottom: 300px; }
+.fx-roll { position: absolute; left: 50%; top: 0; width: 82px; height: 100%; margin-left: -41px; padding: 12px 9px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; background: var(--sheet); color: #111114; box-shadow: 0 0 60px #ff4fa366; animation: fx-feed 1.4s steps(60) both; }
+.fx-roll span { display: grid; gap: 7px; }
+.fx-roll b { font: 700 19px/1 var(--pix); }
+.fx-roll i { height: 7px; background: #111114; } .fx-roll i:nth-of-type(2) { width: 82%; } .fx-roll i:nth-of-type(3) { width: 60%; }
+.fx-long ol { position: absolute; left: 50%; top: 0; bottom: 0; margin-left: -56px; }
+.fx-long li { position: absolute; right: 0; top: calc(var(--n) * 100% / 12); display: flex; align-items: center; justify-content: flex-end; gap: 10px; height: 0; font: 700 26px/1 var(--pix); white-space: nowrap; animation: fv-in .2s steps(3) calc(var(--n) * 110ms) both; }
+.fx-long li::after { content: ''; width: 14px; height: 3px; background: #f6f6f299; } .fx-long li[data-big]::after { width: 30px; background: var(--yel); }
+.fx .fv-arrow { right: 34px; top: 42%; }
+.fx .fv-arrow[data-side='left'] { left: 34px; right: auto; }
+.fx .fv-arrow i { background: var(--hot); animation-name: fx-go; }
+/* 단말기가 왼쪽이면 자는 오른쪽에 */
+.fx-long:has([data-side='left']) ol { margin-left: 56px; }
+.fx-long:has([data-side='left']) li { right: auto; left: 0; flex-direction: row-reverse; }
+@keyframes fx-go { 0%, 100% { opacity: .15; } 35% { opacity: 1; background: var(--yel); } }
+
+/* 마무리 — 여덟 부위의 이름이 하나씩 박힌다 */
+.fx-final { background: linear-gradient(#0c0b0e00 50%, #0c0b0e 66%); }
+.fx-final p { position: absolute; left: 20px; right: 20px; bottom: 216px; text-align: center; opacity: 0; animation: fx-slam var(--hold) cubic-bezier(.1, .9, .2, 1) var(--at) both; }
+.fx-final span { display: block; margin-bottom: 14px; font: 700 34px/1 var(--pix); color: var(--yel); }
+.fx-final b { display: block; font: 700 72px/1.1 var(--pix); letter-spacing: -.02em; text-shadow: 5px 0 0 #ff4fa3cc, -5px 0 0 #efff4755; }
+@keyframes fx-slam { from { opacity: 0; transform: scale(1.9); } 22% { opacity: 1; transform: scale(1); } 92% { opacity: 1; transform: scale(.985); } to { opacity: 0; transform: scale(.97); } }
+
+/* 지나간 이름 — 아래에 쌓인다 */
+.fx-tags { position: absolute; z-index: 2; left: 26px; right: 26px; bottom: 24px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(4, 38px); column-gap: 20px; margin: 0; padding: 0; list-style: none; }
+.fx-tags li { display: flex; align-items: center; gap: 10px; opacity: 0; font-size: 22px; white-space: nowrap; }
+.fx-tags li[data-on] { opacity: 1; transition: opacity .15s; }
+.fx-tags b { flex: none; width: 50px; font-weight: 900; color: var(--yel); } .fx-tags span { font-weight: 700; letter-spacing: -.03em; }
+
+/* 결과지 */
+.fx .fv-roll { width: 1px; height: 1px; top: 0; opacity: 0; animation: none; }
+.fx .fv-slot { background: var(--bg); }
+.fx .fv-slot em { color: var(--yel); }
+.fx .fv-slot::before { background: #000; box-shadow: 0 0 26px 4px #ff4fa3; }
+/* 마지막 — 말린 결과지가 가운데에서 돈다 */
+.fx .fv-done { flex-direction: column !important; justify-content: space-between; gap: 0; padding: 26px 30px 30px; }
+.fx .fv-done header { display: flex; align-items: flex-end; gap: 22px; }
+.fx .fv-length { flex: none; }
+.fx .fv-length b { font-size: 118px; line-height: .86; color: var(--yel); }
+.kx-root .fx .fv-length-note { margin: 0 0 4px; font-size: 32px; word-break: keep-all; }
+.fx-spin { position: absolute; left: 0; right: 0; top: 190px; bottom: 290px; touch-action: none; cursor: grab; }
+.fx .fv-qr { flex: none; flex-direction: row; align-items: center; gap: 22px; margin-top: 0; }
+.fx .fv-qr img { flex: none; width: 150px; height: 150px; background: #fff; }
+.kx-root .fx .fv-qr .fv-take { margin-bottom: 8px; font-size: 34px; }
+.kx-root .fx .fv-qr .fv-bye { margin-top: 4px; }
+.fx .fv-done footer { position: relative; display: flex; flex-direction: column; align-items: stretch; }
+.fx .fv-done footer .fv-fail { margin: 0 0 16px; }
+.fx .fv-fail { background: #26222b; }
+.kx-root .fx .fv-done button { background: var(--hot); color: var(--on); }
+.kx-root .fx .fv-skip { bottom: 196px; background: var(--white); color: var(--bg); }
+.kx-root .fx .fv-broken h2 { color: var(--yel); }
+.kx-root .fx .fv-broken footer:not([data-staff]) button:not(.fv-quit) { background: var(--hot); color: var(--on); }
+.fx .fv-unknown b { color: var(--yel); }

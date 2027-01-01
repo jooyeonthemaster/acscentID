@@ -65,6 +65,8 @@ export const PHOTO_PLANS: Record<ExpansionId, PhotoPlan> = {
   'housing-mate': face([], '사진을 쓰지 않아요.', false),
   // 운세 뽑기 — 사진을 찍지 않는다(웹캠 손 흔들기를 켜도 손의 움직임만 보고 사진을 남기지 않는다)
   fortune: face([], '사진을 쓰지 않아요.', false),
+  // 얼굴값은 제 카메라 화면(face-value/)을 쓴다 — 이 계획은 부르지 않고 목록만 채운다
+  'face-value': { ...face(['얼굴 비율'], '눈썹 · 눈 · 코 · 입의 비율을 재서 관상 풀이에 써요.', false), optional: false },
 }
 
 // ───────────────────────── 색 ─────────────────────────

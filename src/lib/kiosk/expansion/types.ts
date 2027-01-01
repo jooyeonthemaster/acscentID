@@ -1,5 +1,5 @@
 import type { ScentRecipe } from './recipe'
-export const EXPANSION_IDS = ["sommelier","cocktail","barista","taste-dna","style-profiler","coord","lookalike","science","palm","aura","product","team","vision-wall","heritage","travel","face","couple","housing-scent","housing-home","housing-mate","sommelier-nh","fortune"] as const
+export const EXPANSION_IDS = ["sommelier","cocktail","barista","taste-dna","style-profiler","coord","lookalike","science","palm","aura","product","team","vision-wall","heritage","travel","face","couple","housing-scent","housing-home","housing-mate","sommelier-nh","fortune","face-value"] as const
 export type ExpansionId = (typeof EXPANSION_IDS)[number]
 export const isExpansionId = (id: string): id is ExpansionId => (EXPANSION_IDS as readonly string[]).includes(id)
 export const EXPANSION_META = {
@@ -182,6 +182,15 @@ export const EXPANSION_META = {
     "note": "통을 흔들어 번호 막대를 뽑으면 길쭉한 운세지가 영수증으로 나와요 · 30초 체험",
     "category": "운세",
     "hero": "/assets/kiosk-expansion/fortune.webp"
+  },
+  // 얼굴값(2026-12-31 초안) — 선 채로 얼굴을 재고, 이마에서 턱까지 풀어 쓴 1m 결과지를 받는다. 규칙 face-value.ts · 문장 face-value-lines.ts, 화면 app/kiosk/experience/expansion/face-value, docs/kiosk-face-value.md
+  "face-value": {
+    "name": "얼굴값",
+    "tag": "얼굴값",
+    "color": "#FF5CB0",
+    "note": "할머니 · 팀장님 · 절친 중 한 사람이 관상을 읽어 주고, 이마에서 턱까지 풀어 쓴 1m 결과지가 나와요",
+    "category": "운세",
+    "hero": "/assets/kiosk-expansion/face-value.webp"
   }} as const
 export type PreferenceId = 'sommelier' | 'cocktail' | 'barista' | 'taste-dna' | 'style-profiler' | 'coord' | 'aura' | 'travel'
 export type Answers = Record<string, string | string[] | number>

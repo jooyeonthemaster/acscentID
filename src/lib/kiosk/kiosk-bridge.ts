@@ -16,6 +16,30 @@ export interface KioskSaveResult {
   error?: string
 }
 
+export interface KioskPayResult {
+  ok: boolean
+  id?: string
+  /** unknown = 승인됐는지 모른다 — 다시 결제시키지 않고 직원을 부른다 */
+  reason?: 'canceled' | 'timeout' | 'declined' | 'offline' | 'busy' | 'unknown' | 'error'
+  error?: string
+}
+export interface KioskPayItem { id: string; at: number; amount: number; state: 'asked' | 'paid' | 'refunded'; served: boolean; approval: string }
+export interface KioskPayList { connected: boolean; problem: string; count: number; total: number; items: KioskPayItem[] }
+
+/** 카드 결제 — 키오스크 옆 단말기(tools/booth-app/app/pay.js). 금액은 기기 설정(config.json)이 정한다 */
+export interface KioskPay {
+  price: number
+  /** 단말기가 화면의 어느 쪽에 있나(config.json pay.side) — 화살표가 가리킨다. 없으면 오른쪽 */
+  side?: 'left' | 'right'
+  status(): Promise<{ ready: boolean; error?: string }>
+  request(): Promise<KioskPayResult>
+  cancel(): Promise<{ ok: boolean }>
+  /** 결과지가 나갔다 — 이것이 없는 결제는 관리자 창에 「결과지 못 받음」으로 남는다 */
+  served(id: string): Promise<{ ok: boolean }>
+  refund(id: string): Promise<{ ok: boolean; error?: string }>
+  list(): Promise<KioskPayList>
+}
+
 export interface KioskBridge {
   /** 네이티브 셸(Electron)인지 — 로컬 인쇄 브리지로 붙은 경우 false */
   isElectron: boolean
@@ -26,7 +50,8 @@ export interface KioskBridge {
   receiptDetail: 'full' | 'compact'
   version: string
   /** data.receiptImageBase64(순수 base64 PNG)가 있으면 프린터는 그 이미지만 찍는다.
-   *  data.ticket(4자리 이상 숫자)이 있으면 재인쇄로 간주해 번호를 유지한다. */
+   *  data.ticket(4자리 이상 숫자)이 있으면 재인쇄로 간주해 번호를 유지한다.
+   *  data.waitResult 면 7초가 넘어도 pending 으로 먼저 대답하지 않고 끝까지 기다린다. */
   printReceipt(data: Record<string, unknown>): Promise<KioskPrintResult>
   /** 선채번 — 인쇄 전에 티켓 번호를 미리 받아 영수증 캔버스에 그려 넣는다.
    *  (JIMFF 셸에는 없던 확장: 없으면 첫 장은 번호 없이 인쇄되고 응답 번호로 재인쇄분만 갱신된다) */
@@ -42,6 +67,8 @@ export interface KioskBridge {
   receiptDelivery?: 'qr'
   /** 기기 앱이 정한 기본 운영 모드 — 관리자 창에서 이 기기 모드를 따로 고르지 않았을 때(device-mode.ts) */
   defaultMode?: string
+  /** 카드 결제 단말기가 설정된 기기에만 있다 */
+  pay?: KioskPay
 }
 
 /** 안드로이드 키오스크 앱(tools/kiosk-android)이 웹뷰에 거는 객체 — 동기 호출이고 값은 문자열 · 불리언만 오간다 */

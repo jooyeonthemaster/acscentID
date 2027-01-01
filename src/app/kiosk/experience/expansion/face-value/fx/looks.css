@@ -1,0 +1,168 @@
+/* 얼굴값 — 부적 · 탈 · 목판. 형광(face-value-fx.css)의 뼈대 위에 색 · 글꼴 · 첫 화면 · 마무리만 갈아입는다. 폭 560px 기준 */
+@font-face { font-family: 'fv-han'; src: url('/fonts/black-han-sans/BlackHanSans-Regular.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'fv-myung'; src: url('/fonts/kimjungchul/KimjungchulMyungjo-Bold.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'fv-hanja'; src: url('/fonts/noto-serif-kr/NotoSerifKR-Bold-face-value.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+
+.fx[data-look='bujeok'] { --bg: #ffc61c; --soft: 255 198 28; --white: #170d08; --hot: #170d08; --on: #ffc61c; --yel: #e22210; --red: #e22210; --deep: #b81405; --sheet: #ffc61c; --pix: 'fv-han', sans-serif; }
+.fx[data-look='mokpan'] { --bg: #efe6d2; --soft: 239 230 210; --white: #15110e; --hot: #15110e; --on: #efe6d2; --yel: #ff3f8e; --red: #ff3f8e; --sheet: #f7efdc; --pix: 'fv-myung', serif; }
+.fx[data-look='tal'] { --yel: #ffe13a; --hot: #ff4fa3; }
+.kx-root[data-expansion='face-value']:has(.fx[data-look='bujeok']) { --kx-bg: #ffc61c; }
+.kx-root[data-expansion='face-value']:has(.fx[data-look='mokpan']) { --kx-bg: #efe6d2; }
+.kx-root[data-expansion='face-value']:has(.fx[data-look='bujeok']:is([data-page='taste'], [data-page='pay'], [data-page='final'], [data-page='print'])) { --kx-bg: #e22210; }
+.kx-root[data-expansion='face-value']:has(.fx[data-look='mokpan']:is([data-page='taste'], [data-page='pay'], [data-page='final'], [data-page='print'])) { --kx-bg: #ff3f8e; }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) :is(b, h1, h2, button, .fv-wait, .fv-length, .fv-length-note, .fv-say) { font-synthesis: none; }
+
+/* 밝은 바탕 — 네온 그림자 · 색 흐름을 뺀다 */
+.kx-root .fx:is([data-look='bujeok'], [data-look='mokpan']) :is(.fv-say, .fv-tip) { text-shadow: none; }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-cta button::after { display: none; }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) :is(.fv-paper, .fx-roll) { box-shadow: none; }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) :is(.fv-paper, .fv-open, .fx-roll) { --ink: #170d08; }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-paper img { mix-blend-mode: multiply; }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-paper .fv-open > p { color: var(--sheet); }
+.kx-root .fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-say { font: 400 40px/1.2 var(--pix); letter-spacing: -.01em; padding: 46px 44px 0; }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) :is(.fv-aim, .fx-scan)::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 190px; background: linear-gradient(var(--bg) 62%, rgb(var(--soft) / 0)); }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-aim::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 130px; background: linear-gradient(rgb(var(--soft) / 0), var(--bg) 52%); }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) :is(.fv-say, .fv-tip) { z-index: 1; }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-count { color: var(--red); text-shadow: none; font-size: 290px; }
+@keyframes lk-char { from { opacity: 0; transform: translateY(18px) scale(1.25); } }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-say i { animation-name: lk-char; }
+
+/* 첫 화면 — 공통 */
+.lk-start .fv-ask { background: none; }
+.lk-start .fv-ask li { animation: none; }
+.kx-root .lk-start .fv-ask button { display: block; min-height: 0; padding: 0; border: 0; background: none; color: inherit; transition: transform .12s; }
+.kx-root .lk-start .fv-ask button:active { transform: scale(.96); }
+.lk-start .fv-ask button b { font-weight: 400; }
+
+/* ───── 부적 ───── */
+.fx[data-look='bujeok']::before, .fx[data-look='bujeok']::after { content: ''; position: absolute; z-index: 3; pointer-events: none; }
+.fx[data-look='bujeok']::before { inset: 16px; border: 7px solid var(--red); }
+.fx[data-look='bujeok']::after { inset: 28px; border: 2px solid var(--red); }
+.fx[data-look='bujeok']:is([data-page='taste'], [data-page='pay'], [data-page='final'], [data-page='print'])::before, .fx[data-look='bujeok']:is([data-page='taste'], [data-page='pay'], [data-page='final'], [data-page='print'])::after { display: none; }
+.kx-root .bj-title { position: relative; z-index: 2; padding: 46px 42px 0; }
+.bj-title svg { display: block; width: 100%; fill: none; stroke: var(--red); stroke-width: 1.32; overflow: visible; }
+.bj-title path { stroke-dasharray: 1; animation: bj-write 1s cubic-bezier(.5, 0, .2, 1) calc(var(--n) * 220ms) both; }
+@keyframes bj-write { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.fx[data-look='bujeok'] .lk-start::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 350px; background: linear-gradient(var(--bg) 84%, rgb(var(--soft) / 0)); }
+.fx[data-look='bujeok'] .lk-start .fv-ask { padding: 22px 44px 44px; background: linear-gradient(rgb(var(--soft) / 0), var(--bg) 26px); }
+.fx[data-look='bujeok'] .fv-offer b { font-weight: 400; font-size: 56px; color: var(--deep); }
+.kx-root .fx[data-look='bujeok'] .lk-start .fv-ask ul { display: flex; gap: 14px; margin-top: 16px; }
+.fx[data-look='bujeok'] .lk-start li { flex: 1; }
+.kx-root .fx[data-look='bujeok'] .lk-start li button { display: flex; align-items: center; justify-content: center; height: 228px; background: var(--white); color: var(--bg); }
+.fx[data-look='bujeok'] .lk-who { display: grid; justify-items: center; gap: 12px; }
+.fx[data-look='bujeok'] .lk-start button b { writing-mode: vertical-rl; white-space: nowrap; }
+.fx[data-look='bujeok'] .lk-start button b { font-size: 50px; line-height: 1; }
+.fx[data-look='bujeok'] .lk-who span { padding: 0 8px; font-size: 18px; font-weight: 700; line-height: 1.25; text-align: center; word-break: keep-all; }
+.kx-root .fx[data-look='bujeok'] .lk-start li button:active { background: var(--red); }
+
+/* ───── 탈 ───── */
+.kx-root .tl-title { position: relative; z-index: 2; letter-spacing: -.03em; }
+.fx[data-look='tal'] .lk-start { background: linear-gradient(#0c0b0e 262px, #0c0b0e00 312px); }
+.fx[data-look='tal'] .lk-start .fv-ask { position: static; padding: 0; }
+.fx[data-look='tal'] .lk-start .fv-ask::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 430px; background: linear-gradient(#0c0b0e00, #0c0b0e 24%); }
+.kx-root .fx[data-look='tal'] .lk-start .fv-ask :is(h2, .fv-offer, .fv-rest, h2 + p) { position: absolute; left: 0; right: 0; z-index: 2; margin: 0; text-align: center; }
+.kx-root .fx[data-look='tal'] .lk-start .fv-ask .fv-offer { bottom: 232px; }
+.kx-root .fx[data-look='tal'] .lk-start .fv-ask > .fv-rest { bottom: 96px; padding: 0; }
+.kx-root .fx[data-look='tal'] .lk-start .fv-ask ul { position: absolute; inset: 0; margin: 0; }
+.kx-root .fx[data-look='tal'] .lk-start li button { position: absolute; bottom: 0; width: 180px; height: 700px; }
+.fx[data-look='tal'] .lk-start li:nth-child(1) button { left: 10px; } .fx[data-look='tal'] .lk-start li:nth-child(2) button { left: 190px; z-index: 1; } .fx[data-look='tal'] .lk-start li:nth-child(3) button { left: 370px; }
+.fx[data-look='tal'] .lk-start li img { position: absolute; left: 50%; bottom: 352px; width: var(--w); max-width: none; margin-left: calc(var(--w) / -2); pointer-events: none; transform-origin: 50% 90%; transform: translate(var(--x, 0), var(--y, 0)) rotate(var(--r, 0deg)); transition: transform .7s cubic-bezier(.3, 1.2, .4, 1), filter .4s; animation: tl-nod 5s ease-in-out infinite; }
+.fx[data-look='tal'] .lk-start li[data-who='granny'] { --w: 226px; --r: -8deg; --x: 12px; --y: 0px; }
+.fx[data-look='tal'] .lk-start li[data-who='boss'] { --w: 246px; --y: 10px; }
+.fx[data-look='tal'] .lk-start li[data-who='pal'] { --w: 228px; --r: 8deg; --x: -12px; --y: 0px; }
+.fx[data-look='tal'] .lk-start li[data-who='boss'] img { animation-delay: -1.7s; filter: drop-shadow(0 18px 30px #000); } .fx[data-look='tal'] .lk-start li[data-who='pal'] img { animation-delay: -3.3s; }
+@keyframes tl-nod { 0%, 100% { rotate: -1.6deg; } 50% { rotate: 1.6deg; translate: 0 -6px; } }
+/* 사람이 다가오면 탈이 아래로 물러나고, 거울 속 얼굴에 나무 탈이 씌워진다 */
+.fx[data-look='tal'][data-near] .lk-start li img { transform: translate(0, 0) rotate(0deg) scale(.36); transform-origin: 50% 100%; }
+.fx[data-look='tal'] .lk-who { position: absolute; left: 6px; right: 6px; bottom: 26px; height: 186px; display: grid; align-content: center; gap: 14px; background: var(--card); color: #0c0b0e; text-align: center; }
+.fx[data-look='tal'] .lk-who b { font-size: 44px; font-weight: 700; }
+.fx[data-look='tal'] .lk-who span { padding: 0 14px; font-size: 21px; font-weight: 800; line-height: 1.3; word-break: keep-all; }
+.fx[data-look='tal'] li[data-who='granny'] { --card: #f8d548; } .fx[data-look='tal'] li[data-who='boss'] { --card: #8296f8; } .fx[data-look='tal'] li[data-who='pal'] { --card: #ec6a9c; }
+.fx[data-look='tal'] .lk-start ul[data-one] li button { left: 190px; }
+.fx[data-look='tal'] .lk-start ul[data-one] li { --x: 0px; --r: 0deg; --w: 270px; }
+.fx[data-look='tal'] .fx-final b { text-shadow: 5px 0 0 #ff3a20, -5px 0 0 #2b4bff; }
+.fx[data-look='tal'] .fx-final p { bottom: 206px; }
+
+/* ───── 목판 ───── */
+.kx-root .mk-title { position: relative; z-index: 2; padding: 32px 30px 0; }
+.mk-title svg { display: block; width: 100%; fill: none; stroke: var(--white); stroke-width: 1.95; overflow: visible; }
+.mk-title .dot { fill: var(--white); stroke: none; }
+.mk-title g { animation: mk-press .42s cubic-bezier(.2, 1.3, .4, 1) calc(var(--n) * 150ms) both; }
+@keyframes mk-press { from { opacity: 0; scale: 1.3; transform-box: fill-box; transform-origin: center; } }
+.fx[data-look='mokpan'] .lk-start::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 340px; background: linear-gradient(var(--bg) 84%, rgb(var(--soft) / 0)); }
+.mk-tiger { position: absolute; z-index: 3; left: 22px; bottom: 262px; width: 226px; pointer-events: none; transition: scale .5s cubic-bezier(.3, 1.2, .4, 1), translate .5s; aspect-ratio: 556 / 788; background: url('/assets/kiosk-expansion/face-value/look/tiger.webp') 0 0 / 100% 100%; transform-origin: 50% 100%; animation: mk-sway 3.4s steps(6) infinite alternate; }
+/* 사람이 다가오면 얼굴을 가리지 않게 옆으로 비켜 앉는다 */
+.fx[data-look='mokpan'][data-near] .lk-start .mk-tiger { scale: .78; translate: -14px 10px; }
+@keyframes mk-sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.8deg) scaleY(1.018); } }
+.fx[data-look='mokpan'] .lk-start .fv-ask { padding: 30px 34px 30px; background: linear-gradient(rgb(var(--soft) / 0), var(--bg) 30px); }
+.kx-root .fx[data-look='mokpan'] .lk-start .fv-offer { margin-left: 270px; }
+.fx[data-look='mokpan'] .fv-offer b { width: 3.2em; font-weight: 400; font-size: 70px; line-height: 1.06; color: var(--white); word-break: keep-all; }
+.kx-root .fx[data-look='mokpan'] .fv-offer p { font-size: 23px; word-break: keep-all; }
+.kx-root .fx[data-look='mokpan'] .lk-start .fv-ask ul { margin-top: 20px; border-top: 4px solid var(--white); }
+.fx[data-look='mokpan'] .lk-start li + li { border-top: 2px solid var(--white); }
+.kx-root .fx[data-look='mokpan'] .lk-start li button { display: flex; align-items: center; justify-content: space-between; height: 70px; }
+.fx[data-look='mokpan'] .lk-who { display: flex; flex: 1; align-items: center; justify-content: space-between; }
+.fx[data-look='mokpan'] .lk-who b { font-size: 40px; }
+.fx[data-look='mokpan'] .lk-who span { font-size: 23px; font-weight: 700; }
+.kx-root .fx[data-look='mokpan'] .lk-start li button:active { transform: none; background: var(--red); }
+
+/* ───── 맛보기 · 결제 · 인쇄 · 끝 ───── */
+.fx[data-look='bujeok'] .fv-cta, .fx[data-look='mokpan'] .fv-cta { background: var(--white); color: var(--bg); }
+.kx-root .fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-cta button:not(.fv-quit) { background: var(--deep, var(--red)); color: var(--btn, #ffc61c); }
+.fx[data-look='mokpan'] { --btn: #15110e; }
+.kx-root .fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-cta .fv-quit { color: var(--bg); }
+.fx[data-look='bujeok'] .fv-pay b { color: var(--bg); } .fx[data-look='mokpan'] .fv-pay b { color: #ff6ba8; }
+.fx[data-look='bujeok'] .fx-long { color: #ffc61c; } .fx[data-look='bujeok'] .fx-long li::after { background: #ffc61c; } .fx[data-look='bujeok'] .fx-long li[data-big]::after { background: #ffc61c; }
+.fx[data-look='mokpan'] .fx-long li::after, .fx[data-look='mokpan'] .fx-long li[data-big]::after { background: #15110e; }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) .fx-long .fv-arrow i { background: #15110e; }
+@keyframes lk-go { 0%, 100% { opacity: .15; } 35% { opacity: 1; } }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) .fx-long .fv-arrow i { animation-name: lk-go; }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-slot { background: var(--white); color: var(--bg); }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-slot::before { background: #000; box-shadow: none; }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-slot b { font: 400 32px/1.25 var(--pix); }
+.fx[data-look='bujeok'] .fv-slot em { color: var(--bg); }
+.fx[data-look='tal'] .fv-slot::before { box-shadow: 0 0 26px 4px #ff3a20; }
+.fx[data-look='bujeok'] .fv-done { padding: 46px 46px 46px; }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-length b { font-weight: 400; }
+.fx[data-look='mokpan'] .fv-length b { color: var(--white); letter-spacing: -.06em; }
+.fx[data-look='mokpan'] .fv-done header { display: block; }
+.kx-root .fx[data-look='mokpan'] .fv-length-note { margin-top: 16px; max-width: 250px; }
+.fx[data-look='tal'] .fv-done header { display: block; }
+.kx-root .fx[data-look='tal'] .fv-length-note { margin-top: 14px; max-width: 290px; }
+.fx[data-look='tal'] .fx-spin { top: 260px; }
+.fx[data-look='mokpan'] .fv-done .mk-tiger { left: 356px; top: 34px; bottom: auto; width: 168px; z-index: 0; }
+.kx-root .fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-qr .fv-take { font: 400 36px/1.2 var(--pix); }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-fail { background: var(--white); color: var(--bg); }
+.kx-root .fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-broken { background: var(--bg); padding: 62px 46px 46px; }
+.fx[data-look='bujeok'] .fv-broken { --yel: var(--deep); } .fx[data-look='mokpan'] .fv-broken { --yel: var(--white); }
+.fx[data-look='bujeok'] .fv-unknown { --yel: #ffc61c; }
+
+/* ───── 마무리(부적 · 목판) ───── */
+.fx[data-look='bujeok'] .fx-tags { color: #fff; } .fx:is([data-look='bujeok'], [data-look='mokpan']) .fx-tags b { color: #170d08; }
+.kx-root .lk-final header { display: flex; justify-content: space-between; padding: 22px 30px 0; }
+.kx-root .lk-final header b { flex: 1; text-align: center; font: 400 60px/1 var(--pix); letter-spacing: -.04em; white-space: nowrap; }
+.fx[data-look='bujeok'] .lk-final { color: #ffc61c; }
+.fx[data-look='bujeok'] .lk-final svg { position: absolute; left: 120px; top: 366px; width: 320px; height: 420px; fill: none; stroke: #ffc61c; stroke-width: 1.5; animation: lk-stamp .3s cubic-bezier(.1, .9, .2, 1) both; }
+.fx[data-look='bujeok'] .lk-final rect { stroke-width: 1.9; }
+@keyframes lk-stamp { from { transform: scale(1.28) rotate(-4deg); } }
+.kx-root .lk-final p { position: absolute; left: 30px; right: 30px; top: 372px; display: flex; flex-direction: row-reverse; justify-content: center; align-items: flex-start; gap: .22em; line-height: 1; animation: lk-stamp .3s cubic-bezier(.1, .9, .2, 1) both; }
+.kx-root .lk-final p b { font: 400 1em/1.04 var(--pix); writing-mode: vertical-rl; letter-spacing: -.03em; white-space: nowrap; }
+.kx-root .lk-final p i { align-self: flex-end; font: 700 .5em/1.06 'fv-hanja', serif; writing-mode: vertical-rl; }
+
+.kx-root .fx[data-look] :is(.fv-length-note, .fv-paper h2, .fx-final b, .fv-bye, .fv-offer p, li button span) { text-wrap: balance; }
+.kx-root .fx[data-look='mokpan'] .fv-say { padding: 46px 28px 0 34px; font-size: 38px; letter-spacing: -.035em; }
+.fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-turn::after { display: none; }
+
+/* 한 사람으로 고정한 기기 — 고를 것이 없으니 이름을 크게 */
+.kx-root .fx[data-look] .lk-start[data-fixed] .fv-offer { margin-bottom: 26px; }
+.kx-root .fx[data-look] .lk-start[data-fixed] .fv-ask h2 { font-size: 104px; line-height: 1; white-space: nowrap; }
+.kx-root .fx[data-look] .lk-start[data-fixed] .fv-ask h2 + p { font-size: 32px; font-weight: 800; }
+.kx-root .fx[data-look='bujeok'] .lk-start[data-fixed] .fv-ask { padding-bottom: 64px; }
+.kx-root .fx[data-look='bujeok'] .lk-start[data-fixed] .fv-ask h2 + p { margin-top: 22px; }
+.kx-root .fx[data-look='tal'] .lk-start[data-fixed] .fv-ask h2 { bottom: 106px; font-size: 88px; }
+.kx-root .fx[data-look='tal'] .lk-start[data-fixed] .fv-ask h2 + p { bottom: 50px; }
+/* 다가오면 작은 탈이 이름 왼쪽으로 내려앉는다 — 거울 속 얼굴을 가리지 않는다 */
+.fx[data-look='tal'][data-near] .lk-start[data-fixed] li img { transform: translate(-206px, 312px) scale(.34); }
+.fx[data-look='mokpan'] .lk-start[data-fixed] .fv-ask { padding-bottom: 54px; }
+.kx-root .fx[data-look='mokpan'] .lk-start[data-fixed] .fv-ask :is(h2, p) { margin-left: 0; }
+.fx[data-look='mokpan'] .lk-start[data-fixed] .mk-tiger { bottom: 300px; }
