@@ -129,7 +129,12 @@ export const MORE: DemoProgram[] = [
 
 /** 개발중 — 기존 프로그램과 섞지 않고 따로 보인다. 최근 것부터 */
 export const DEV: DemoProgram[] = [
-  program('face-value', 'fortune', '얼굴값', '할머니 · 팀장님 · 절친 중 한 사람이 관상을 봐 주고, 1미터 결과지를 뽑아 줘요. 디자인은 다섯 가지예요.', [['k:studio-face-value', '탈'], ['k:studio-face-value-ink', '흑백'], ['k:studio-face-value-neon', '형광'], ['k:studio-face-value-bujeok', '부적'], ['k:studio-face-value-mokpan', '목판']]),
+  // 얼굴값은 디자인마다 카드 하나(2027-01-02 사용자 지시) — 관상 풀이 · 결과지는 다섯 모두 같다
+  program('face-value', 'fortune', '얼굴값 · 탈', '나무 탈 셋 가운데 봐 줄 사람을 고르면, 내 얼굴도 나무 탈로 깎여요.', [['k:studio-face-value', '열기']]),
+  program('face-value-ink', 'fortune', '얼굴값 · 흑백', '흑백 점으로 찍은 얼굴에 분홍 표시. 목소리 없이 글로만 봐요.', [['k:studio-face-value-ink', '열기']]),
+  program('face-value-neon', 'fortune', '얼굴값 · 형광', '어두운 무대에서 분홍 · 노랑 형광으로 얼굴을 재요.', [['k:studio-face-value-neon', '열기']]),
+  program('face-value-bujeok', 'fortune', '얼굴값 · 부적', '노란 부적 종이에 붉은 글씨와 먹선으로 얼굴을 그려요.', [['k:studio-face-value-bujeok', '열기']]),
+  program('face-value-mokpan', 'fortune', '얼굴값 · 목판', '한지에 찍은 목판화. 호랑이가 옆에서 같이 봐요.', [['k:studio-face-value-mokpan', '열기']]),
   program('face-play-act', 'play', '발연기', '장면 세 개를 3초씩 연기하면 심사평을 듣고 배역을 받아요.', [['k:studio-face-play', '열기']]),
   single('play', 'k:studio-face-play-duo'),
   single('play', 'k:studio-face-play-yeom'),
