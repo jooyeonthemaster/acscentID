@@ -3,6 +3,7 @@
 // 규칙
 //   · 카드는 「손님이 하는 체험」 하나당 한 장. 기본판 · 영상판 · 로봇판 · 포토부스/키오스크는 그 카드 안의 단추(OPEN).
 //   · 대표(FEATURED) = 영상판까지 완성된 체험. 나머지는 MORE 에 작게. 「영상판 준비 중」 카드는 싣지 않는다.
+//   · 아직 만드는 중인 것은 DEV(개발중 탭)에만. 대표 · MORE 와 섞지 않는다(2027-01-02 사용자 지시). 완성되면 그때 옮긴다.
 //   · 행사 하나를 위해 만든 것은 CASES(행사 사례)에 행사별로. 새 행사는 새 프로그램이 아니라 여기에 더한다.
 //   · 데모 주소 · 견본 그림은 원래 목록(landing-demos.ts · lib/kiosk/demo.ts) 그대로 — 여기서는 카드 이름(b:… · k:…)으로 고르기만 한다.
 //   · 원래 목록의 카드가 여기에 한 번도 없거나 두 번 있으면 빌드가 멈춘다(맨 아래) — 새로 만든 데모를 빠뜨리지 않게.
@@ -73,12 +74,10 @@ const single = (group: DemoGroup, ref: string, name?: string): DemoProgram => {
   return { id: ref, group, name: name ?? c.name, desc: c.desc, opens: [{ ...c, label: '열기' }] }
 }
 
-/** 대표 — 영상판까지 완성된 체험 17가지 */
+/** 대표 — 영상판까지 완성된 체험 */
 export const FEATURED: DemoProgram[] = [
   program('saju', 'fortune', '사주', '생년월일과 사진 한 컷으로 새해 사주를 풀어 사주 카드로 뽑아 줘요.', [['b:event-nh-saju-video', '영상판'], ['b:event-nh-saju', '기본판'], ['b:event-nh-saju-robot', '로봇판'], ['k:kwave-2026', '사주 향 처방']]),
   program('face', 'fortune', '관상', '얼굴을 부위별로 재고, 옛 관상 법칙으로 하나씩 풀어 줘요.', [['b:event-nh-face-video', '영상판'], ['b:event-nh-face', '기본판'], ['b:event-nh-face-robot', '로봇판'], ['k:studio-face', '기본판']]),
-  program('face-value', 'fortune', '얼굴값', '할머니 · 팀장님 · 절친 중 한 사람이 관상을 봐 주고, 1미터 결과지를 뽑아 줘요.', [['k:studio-face-value', '효과판']]),
-  program('face-play', 'play', '얼굴 놀이', '그림 속에 들어간 내 얼굴로 노는 다섯 가지 게임. 연기 · 궁합 · 업보 심사 · 웃음 참기 · 취조.', [['k:studio-face-play', '발연기'], ['k:studio-face-play-duo', '둘이 얼마'], ['k:studio-face-play-yeom', '염라'], ['k:studio-face-play-smile', '웃으면 짐'], ['k:studio-face-play-lie', '취조실']]),
   program('palm', 'fortune', '손금', '손바닥을 찍으면 손금을 따라 그리고, 선마다 뜻을 들려줘요.', [['b:event-nh-palm-video', '영상판'], ['b:event-nh-palm', '기본판'], ['b:event-nh-palm-robot', '로봇판'], ['k:studio-palm', '기본판']]),
   program('tarot', 'fortune', '타로', '직접 고른 카드 세 장으로 과거 · 현재 · 미래를 이어 읽어 줘요.', [['k:ai-tarot-video', '영상판'], ['k:ai-tarot', '기본판']]),
   program('color', 'beauty', '퍼스널 컬러', '사진 한 장으로 피부색과 머리색을 재서 어울리는 색을 찾아 줘요.', [['b:program-tone', '영상판'], ['k:ai-color-video', '영상판'], ['k:ai-color', '기본판']]),
@@ -126,6 +125,16 @@ export const MORE: DemoProgram[] = [
   single('play', 'k:studio-heritage'),
   single('play', 'k:studio-product'),
   single('play', 'k:studio-vision-wall'),
+]
+
+/** 개발중 — 기존 프로그램과 섞지 않고 따로 보인다. 최근 것부터 */
+export const DEV: DemoProgram[] = [
+  program('face-value', 'fortune', '얼굴값', '할머니 · 팀장님 · 절친 중 한 사람이 관상을 봐 주고, 1미터 결과지를 뽑아 줘요. 디자인은 다섯 가지예요.', [['k:studio-face-value', '탈'], ['k:studio-face-value-ink', '흑백'], ['k:studio-face-value-neon', '형광'], ['k:studio-face-value-bujeok', '부적'], ['k:studio-face-value-mokpan', '목판']]),
+  program('face-play-act', 'play', '발연기', '장면 세 개를 3초씩 연기하면 심사평을 듣고 배역을 받아요.', [['k:studio-face-play', '열기']]),
+  single('play', 'k:studio-face-play-duo'),
+  single('play', 'k:studio-face-play-yeom'),
+  single('play', 'k:studio-face-play-smile'),
+  single('play', 'k:studio-face-play-lie'),
 ]
 
 export interface DemoCase {

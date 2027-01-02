@@ -75,8 +75,6 @@
 .dc-panel[data-group='fortune'] [data-g]:not([data-g='fortune']), .dc-panel[data-group='beauty'] [data-g]:not([data-g='beauty']),
 .dc-panel[data-group='photo'] [data-g]:not([data-g='photo']), .dc-panel[data-group='taste'] [data-g]:not([data-g='taste']),
 .dc-panel[data-group='cut'] [data-g]:not([data-g='cut']), .dc-panel[data-group='play'] [data-g]:not([data-g='play']) { display: none; }
-/* 대표가 없는 분류(진로 · 기업 · 전시)는 대표 구역을 접는다 */
-.dc-panel[data-group='play'] > section:first-child { display: none; }
 
 /* 행사 사례 */
 .dc-cases { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px 28px; }

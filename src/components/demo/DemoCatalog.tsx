@@ -4,7 +4,7 @@ import { Booth } from '@/app/booth-demo/BoothDemoLanding'
 import { Kiosk } from '@/app/kiosk-demo/KioskDemoLanding'
 import '@/app/booth-demo/booth-demo.css'
 import '@/app/kiosk-demo/kiosk-demo.css'
-import { CASES, DEMO_GROUPS, FEATURED, MORE, updatedOn, type DemoCard, type DemoCase, type DemoOpen, type DemoProgram } from './catalog'
+import { CASES, DEMO_GROUPS, DEV, FEATURED, MORE, updatedOn, type DemoCard, type DemoCase, type DemoOpen, type DemoProgram } from './catalog'
 import { DemoCatalogTabs } from './DemoCatalogTabs'
 import { DemoCleanLinkMaker } from './DemoCleanLinkMaker'
 import './demo-catalog.css'
@@ -31,7 +31,7 @@ function Device({ card }: { card: DemoCard }) {
 
 const openName = (o: DemoOpen) => `${DEVICE[o.device]} ${o.label === '열기' ? '' : o.label}`.trim()
 
-function Featured({ item, cleanKey }: { item: DemoProgram; cleanKey?: string }) {
+function Featured({ item, cleanKey, nameOf = openName }: { item: DemoProgram; cleanKey?: string; nameOf?: (o: DemoOpen) => string }) {
   const [main, ...rest] = item.opens
   return (
     <li className="dc-card" data-g={item.group} style={{ '--dc-tone': main.color } as CSSProperties}>
@@ -41,8 +41,8 @@ function Featured({ item, cleanKey }: { item: DemoProgram; cleanKey?: string }) 
         <span className="dc-desc">{item.desc}</span>
       </a>
       <span className="dc-opens">
-        <a className="dc-open dc-open--main" href={main.href(cleanKey)} target="_blank" rel="noopener">{openName(main)}<ArrowUpRight size={15} strokeWidth={2.2} aria-hidden="true" /></a>
-        {rest.map((o) => <a key={o.ref} className="dc-open" href={o.href(cleanKey)} target="_blank" rel="noopener">{openName(o)}</a>)}
+        <a className="dc-open dc-open--main" href={main.href(cleanKey)} target="_blank" rel="noopener">{nameOf(main)}<ArrowUpRight size={15} strokeWidth={2.2} aria-hidden="true" /></a>
+        {rest.map((o) => <a key={o.ref} className="dc-open" href={o.href(cleanKey)} target="_blank" rel="noopener">{nameOf(o)}</a>)}
       </span>
       <small className="dc-date">업데이트 {updatedOn(item.opens)}</small>
     </li>
@@ -96,7 +96,7 @@ export function DemoCatalog({ cleanKey, cleanRejected = false }: { cleanKey?: st
       <main>
         <DemoCatalogTabs
           filters={[{ id: 'all', label: '전체' }, ...DEMO_GROUPS]}
-          counts={{ programs: FEATURED.length + MORE.length, cases: CASES.length }}
+          counts={{ programs: FEATURED.length + MORE.length, cases: CASES.length, dev: DEV.length }}
           programs={(
             <>
               <section aria-labelledby="dc-featured">
@@ -118,6 +118,12 @@ export function DemoCatalog({ cleanKey, cleanRejected = false }: { cleanKey?: st
             <section aria-labelledby="dc-case-title">
               <div className="dc-head"><h2 id="dc-case-title">행사 사례</h2><p>행사와 브랜드에 맞춰 화면 · 이야기 · 인화물을 바꾼 버전이에요.</p></div>
               <ul className="dc-cases">{CASES.map((item) => <Case key={item.id} item={item} cleanKey={cleanKey} />)}</ul>
+            </section>
+          )}
+          dev={(
+            <section aria-labelledby="dc-dev-title">
+              <div className="dc-head"><h2 id="dc-dev-title">개발중</h2><p>아직 만들고 있는 프로그램이에요. 이름과 화면이 바뀔 수 있어요.</p></div>
+              <ul className="dc-grid">{DEV.map((item) => <Featured key={item.id} item={item} cleanKey={cleanKey} nameOf={(o) => o.label} />)}</ul>
             </section>
           )}
         />

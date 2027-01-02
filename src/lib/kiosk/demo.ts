@@ -57,7 +57,10 @@ const KIOSK_BASE: KioskDemo[] = [
   { mode: 'studio-career', tag: 'NEXT!', name: '미래 직업 탐색', desc: '질문 여덟 개와 관상 사진을 AI가 함께 보고 탐색해 볼 직업과 가이드를 인쇄해 줍니다.', needs: ['touch', 'camera', 'analysis'], group: 'housing', color: '#315ca8' },
   { mode: 'studio-makeup', tag: 'MAKEUP!', name: '버추얼 메이크업', desc: '내 얼굴에 립 · 아이 · 블러셔 · 헤어 색을 올려 보고 머리 모양도 바꿔 봅니다.', needs: ['camera', 'ai'], group: 'studio', color: '#754f70' },
   // 연말 시상식 소믈리에(sommelier-nh)는 기본 카드를 싣지 않고 영상판(해나)만 아래에 — SIP! 소믈리에 옆에 붙는다
-  ...EXPANSION_IDS.filter((id) => id !== 'sommelier-nh').map((id): KioskDemo => ({ mode:`studio-${id}`, tag:EXPANSION_META[id].tag, name:EXPANSION_META[id].name, desc:EXPANSION_META[id].note, color:EXPANSION_META[id].color,
+  ...EXPANSION_IDS.filter((id) => id !== 'sommelier-nh').map((id): KioskDemo => ({ mode:`studio-${id}`,
+    // 기기에 저장해 둔 디자인 · 놀이가 있어도 카드에 적힌 것이 열리게
+    ...(id === 'face-value' ? { query: 'look=tal' } : id === 'face-play' ? { query: 'game=act' } : {}),
+    tag:EXPANSION_META[id].tag, name:EXPANSION_META[id].name, desc:EXPANSION_META[id].note, color:EXPANSION_META[id].color,
     // 체험 18종은 사진 한 장으로 시작하고 AI 가 분석한다. 6종(+ 2036 우리 집의 나)은 사진으로 새 그림까지 만든다(AI 생성)
     // 주거복지 내비게이터·성향 테스트 · 운세 뽑기는 사진 없이(NO_PHOTO_IDS)
     needs: (NO_PHOTO_IDS as readonly string[]).includes(id) ? ['touch', 'analysis'] : ['camera', usesImage(id) ? 'ai' : 'analysis', ...(['product','heritage','vision-wall'].includes(id) ? ['display' as const] : [])],
@@ -76,6 +79,8 @@ const KIOSK_BASE: KioskDemo[] = [
   { id: 'studio-draw-video', variantOf: 'studio-draw', mode: 'studio-draw', lab: 'video', tag: 'DRAW! · 영상판', name: '캐리커처 — 거리 화가 모루', desc: '언덕 위 화실의 거리 화가 모루가 손가락 프레임으로 구도를 잡고, 이젤 옆에서 그린 캐리커처를 캔버스째 돌려 보여 줍니다.', needs: ['camera', 'ai'], group: 'studio', color: '#b34734', screen: '/assets/kiosk-video/draw/steps.webp' },
   { id: 'studio-makeup-video', variantOf: 'studio-makeup', mode: 'studio-makeup', lab: 'video', tag: 'MAKEUP! · 영상판', name: '버추얼 메이크업 — 아티스트 이안', desc: '백스테이지 메이크업 아티스트 이안의 전구 거울이 카메라이자 화장 화면이 되고, 런웨이 입구에서 완성 사진을 들어 보입니다.', needs: ['camera', 'ai'], group: 'studio', color: '#754f70', screen: '/assets/kiosk-video/makeup/curtain.webp' },
   { id: 'ai-perfumer-video', variantOf: 'ai-perfumer', mode: 'ai-perfumer', lab: 'video', tag: 'SCENT! · 영상판', name: 'AI 조향사 — 하린의 향수 하우스', desc: '실사 조향사 하린을 따라 골목 입구 → 살롱 → 온실 → 증류실 → 향료 오르간 → 사진 스튜디오 → 블렌딩 랩 → 부티크를 걸으며 취향을 고르고 사진을 찍으면, AI가 나만의 향 레시피를 만들어 줍니다.', needs: ['camera', 'analysis'], group: 'preferences', color: '#244eea', screen: '/assets/kiosk-programs/perfumer/video/lane.webp' },
+  // 얼굴값 디자인(2027-01-02) — 기본 카드가 「탈」, 나머지 넷은 look= 으로
+  ...([['ink', '흑백'], ['neon', '형광'], ['bujeok', '부적'], ['mokpan', '목판']] as const).map(([look, name]): KioskDemo => ({ id: `studio-face-value-${look}`, variantOf: 'studio-face-value', mode: 'studio-face-value', query: `look=${look}`, version: { small: 'DESIGN', label: name }, tag: `${EXPANSION_META['face-value'].tag} · ${name}`, name: `얼굴값 — ${name}`, desc: EXPANSION_META['face-value'].note, needs: ['camera'], group: 'reading', color: EXPANSION_META['face-value'].color })),
   // 얼굴 놀이 다섯(2027-01-01) — 기본 카드가 「발연기」, 나머지 넷은 game= 으로
   { id: 'studio-face-play-duo', variantOf: 'studio-face-play', mode: 'studio-face-play', query: 'game=duo', screen: '/assets/kiosk-demo/screen-studio-face-play-duo.webp', version: { small: 'GAME', label: '둘이 얼마' }, tag: 'PLAY! · 둘이 얼마', name: '둘이 얼마', desc: '둘이 화투 두 장이 되어 같이 웃고 마주 보고 눈싸움을 해요. 족보로 사이를 매겨요.', needs: ['camera'], group: 'interactive', color: '#E8432A' },
   { id: 'studio-face-play-yeom', variantOf: 'studio-face-play', mode: 'studio-face-play', query: 'game=yeom', screen: '/assets/kiosk-demo/screen-studio-face-play-yeom.webp', version: { small: 'GAME', label: '염라' }, tag: 'PLAY! · 염라', name: '염라', desc: '고개를 끄덕이거나 저어 사소한 업보를 심사받고, 명세서와 면죄부를 받아요.', needs: ['camera'], group: 'interactive', color: '#E8432A' },
