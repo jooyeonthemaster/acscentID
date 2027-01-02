@@ -1,9 +1,9 @@
 'use client'
 
-// 「취조실」 — 흔들리는 전등 아래에서 네 질문. 눈 · 입 · 고개가 평소보다 흔들린 만큼 그래프가 튄다. 진짜 거짓말 탐지가 아니다(화면 · 종이에 적는다).
+// 「취조실」 — 흔들리는 전등 아래에서 네 질문. 먼저 아무 말이나 시켜 「말하는 평소 얼굴」을 재고, 네 질문끼리 견줘 가장 바빴던 질문을 고른다. 진짜 거짓말 탐지가 아니다(화면 · 종이에 적는다).
 
 import { useEffect, useRef, useState } from 'react'
-import { LIE_CASES, lieResult, shaken, shakeOf, whatOf, type LieCase, type LieResult, type LieRow, type LieSample } from '@/lib/kiosk/expansion/face-play/lie'
+import { LIE_CASES, LIE_COUNT, lieDeal, lieResult, partOf, shaken, shakeOf, type LieAsk, type LieCase, type LieResult, type LieRow, type LieSample } from '@/lib/kiosk/expansion/face-play/lie'
 import type { Fit } from '../face-value/fv-fit'
 import { keepCut, type FaceCut, type Seen } from './fp-faces'
 import { PlayFrame, usePlay, useSampleFace, type Script } from './fp-kit'
@@ -11,7 +11,8 @@ import type { Stage } from './fp-stage'
 import { sfx } from './fp-sound'
 import { FONTS, INNER, L, Paper, R, today, type Qr } from './fp-strip'
 
-const ANSWER = 4600, TRACE = ['눈', '입', '고개']
+/** 대답 시간(길어야) · 입을 연 뒤 이만큼 조용하면 다 말한 것으로 보고 넘어간다 */
+const ANSWER = 4600, QUIET = 1200, TRACE = ['눈', '입', '고개']
 const dress = (s: Stage) => { s.board('lie-room', 'noir', 1).set({ zoom: 1, swing: 0 }) }
 type Trace = [number, number, number]
 const traceOf = (f: Seen): Trace => [f.mood.blink * 0.8 + f.mood.gaze * 0.6, f.mood.press + f.mood.frown + f.mood.pucker * 0.6 + f.mood.smile * 0.7 + f.mood.jaw * 0.5, f.turn * 1.2 + (f.nod - 0.5) * 2.4 + f.roll]
@@ -21,7 +22,7 @@ export default function PlayLie({ fit }: { fit: Fit }) {
   const { stage, faces, page, setPage, hooks } = play
   useSampleFace(play)
   const [no, setNo] = useState(0)
-  const [cs, setCs] = useState<LieCase>(LIE_CASES[0])
+  const [ask, setAsk] = useState<LieAsk | null>(null)
   const [answer, setAnswer] = useState(false)
   const [row, setRow] = useState<LieRow | null>(null)
   const [result, setResult] = useState<LieResult | null>(null)
@@ -42,39 +43,40 @@ export default function PlayLie({ fit }: { fit: Fit }) {
   }, [hooks, stage, page, pen])
 
   const start = (c: LieCase) => play.run(async (s: Script) => {
-    const st = stage.current!, room = st.boards[0]; let log: LieSample[] = [], t0 = performance.now(), on = false, mug: FaceCut | null = null, calm = 9; const hot: { v: number; cut: FaceCut | null } = { v: -1, cut: null }
-    setCs(c); setRow(null); pen.rows = []; pen.ready = false
-    hooks.seen = (f) => { const a = f[0]; if (!a) return; pen.now = traceOf(a); if (!pen.ready) { pen.ready = true; pen.mid = [...pen.now]; pen.smooth = [0, 0, 0] } if (!on) return; log.push({ t: (performance.now() - t0) / 1000, mood: a.mood, turn: a.turn, tilt: a.nod * 2 + a.roll }) }
-    const record = async (ms: number) => { log = []; t0 = performance.now(); on = true; await s.wait(ms); on = false; return log }
+    const st = stage.current!, room = st.boards[0]; const asks = lieDeal(c), hot: (FaceCut | null)[] = []; let log: LieSample[] = [], t0 = performance.now(), on = false, mug: FaceCut | null = null, calm = 9, jaw = 0, spoke = 0
+    setRow(null); setAnswer(false); pen.rows = []; pen.ready = false
+    hooks.seen = (f) => { const a = f[0]; if (!a) return; pen.now = traceOf(a); if (!pen.ready) { pen.ready = true; pen.mid = [...pen.now]; pen.smooth = [0, 0, 0] } if (!on) return; if (a.mood.jaw > jaw + 0.07) spoke = performance.now(); log.push({ t: (performance.now() - t0) / 1000, mood: a.mood, turn: a.turn, tilt: a.nod * 2 + a.roll }) }
+    // 다 말했으면 기다리지 않고 넘어간다. 말이 없으면 끝까지 기다린다
+    const record = async (early: boolean) => { log = []; spoke = 0; t0 = performance.now(); on = true; setAnswer(true); await s.until(() => early && spoke > 0 && performance.now() - spoke > QUIET && performance.now() - t0 > 2200, ANSWER); on = false; setAnswer(false); return log }
     setPage('hello'); sfx.boom(); pen.wild = 0.5; void st.to(pen, { wild: 0.14 }, 2600); void st.to(room, { zoom: 1.5, fy: 0.08 }, 2600, 'inOut'); await s.say('hello')
-    setPage('base'); await s.say('base', 0); const base = shakeOf(await record(3000)); for (let i = 0; i < 12; i++) { const a = faces.current[0]; if (a) { const off = Math.abs(a.turn) + a.mood.blink * 2; if (off < calm) { calm = off; mug = keepCut(a) } } await s.wait(50) }
+    setPage('base'); const voice = s.say('base', 0); jaw = 1; for (let i = 0; i < 20; i++) { const a = faces.current[0]; if (a) { jaw = Math.min(jaw, a.mood.jaw); const off = Math.abs(a.turn) + a.mood.blink * 2; if (off < calm) { calm = off; mug = keepCut(a) } } await s.wait(50) } await voice; const base = shakeOf(await record(false))
     const rows: LieRow[] = [], lines: Trace[][] = []
-    for (let i = 0; i < c.asks.length; i++) {
-      const q = c.asks[i]; setNo(i); setRow(null); setAnswer(false); setPage('ask'); void st.to(room, { zoom: 1.5 + (i + 1) * 0.16 }, 1600, 'inOut'); if (i === c.asks.length - 1) await s.say('last', 80)
-      await s.say(q.id, 0); setAnswer(true); sfx.needle(); const trace: Trace[] = []
-      let peak = -1; const seen: ((f: Seen[]) => void) | null = hooks.seen; hooks.seen = (f) => { seen?.(f); const a = f[0]; if (!a) return; trace.push([...pen.smooth] as Trace); const v = Math.abs(pen.smooth[0]) + Math.abs(pen.smooth[1]) + Math.abs(pen.smooth[2]); if (v > peak) { peak = v; if (v > hot.v) { hot.v = v; hot.cut = keepCut(a) } } }
-      const now = shakeOf(await record(ANSWER)); hooks.seen = seen; lines.push(trace); setAnswer(false)
-      const r: LieRow = { ask: q.ask, shake: shaken(now, base), blinks: now.blinks, what: whatOf(now, base) }; rows.push(r); setRow(r)
-      if (r.shake > 42) { sfx.hit(); st.jolt(0.8); pen.wild = 0.55; void st.to(pen, { wild: 0.16 }, 2600); await s.say('shake', 500) } else { sfx.stamp(); await s.say(i % 2 ? 'noted' : 'hm', 800) }
+    for (let i = 0; i < asks.length; i++) {
+      const q = asks[i]; setNo(i); setAsk(q); setRow(null); setPage('ask'); void st.to(room, { zoom: 1.5 + (i + 1) * 0.16 }, 1600, 'inOut'); if (i === asks.length - 1) await s.say('last', 80)
+      await s.say(q.id, 0); sfx.needle(); const trace: Trace[] = []
+      let peak = -1; const seen: ((f: Seen[]) => void) | null = hooks.seen; hooks.seen = (f) => { seen?.(f); const a = f[0]; if (!a) return; trace.push([...pen.smooth] as Trace); const v = Math.abs(pen.smooth[0]) + Math.abs(pen.smooth[1]) + Math.abs(pen.smooth[2]); if (v > peak && a.mood.blink < 0.4) { peak = v; hot[i] = keepCut(a) } }
+      const now = shakeOf(await record(true)); hooks.seen = seen; lines.push(trace)
+      const r: LieRow = { ask: q.ask, shake: shaken(now, base), blinks: now.blinks, ...partOf(now, base) }, before = Math.max(20, ...rows.map((x) => x.shake)); rows.push(r); setRow(r)
+      // 지금까지보다 눈에 띄게 더 움직였을 때만, 움직인 그곳을 짚는다
+      if (r.part && r.shake >= before + 5) { sfx.hit(); st.jolt(0.8); pen.wild = 0.55; void st.to(pen, { wild: 0.16 }, 2600); await s.say(r.part === 'mouth' ? 'shake-mouth' : r.part === 'head' ? 'shake-head' : 'shake', 500) } else { sfx.stamp(); await s.say(i % 2 ? 'noted' : 'hm', 800) }
     }
-    hooks.seen = null; const r = lieResult(rows), face = mug ?? (faces.current[0] ? keepCut(faces.current[0]) : room.cut!); setResult(r); setRow(null); room.live = false; room.put(hot.cut ?? face)
-    setPage('verdict'); void st.to(room, { zoom: 1.25, fy: 0.02 }, 500); await s.wait(500); sfx.stamp(); sfx.boom(); st.jolt(1.6); await s.say(r.stamp === '수상함' ? 'high' : r.stamp === '재조사' ? 'mid' : 'low', 2200)
-    const lamp: [number, number, number] = [0.15, 0.45, 1], pic = await s.of(st.compose('lie-room', 'noir', face, 300, [0.24, 0.45, 0.52, 0.34], { lamp })), peakPic = hot.cut ? await s.of(st.compose('lie-room', 'noir', hot.cut, INNER, [0.16, 0.47, 0.68, 0.26], { lamp })) : null
+    hooks.seen = null; const r = lieResult(rows), face = mug ?? (faces.current[0] ? keepCut(faces.current[0]) : room.cut!); setResult(r); setRow(null); room.live = false; const peakCut = hot[r.top] ?? null; room.put(peakCut ?? face)
+    setPage('verdict'); /* 도장이 얼굴을 덮지 않게 위로 올린다 */ void st.to(room, { zoom: 1.5, fy: 0.3 }, 500); await s.wait(500); sfx.stamp(); sfx.boom(); st.jolt(1.6); await s.say(r.stamp === '무혐의' ? 'low' : r.stamp === '수상함' && ['blink', 'gaze'].includes(rows[r.top].part ?? '') ? 'high' : 'mid', 2200)
+    const lamp: [number, number, number] = [0.15, 0.45, 1], pic = await s.of(st.compose('lie-room', 'noir', face, 300, [0.24, 0.45, 0.52, 0.34], { lamp })), peakPic = peakCut ? await s.of(st.compose('lie-room', 'noir', peakCut, INNER, [0.16, 0.47, 0.68, 0.26], { lamp })) : null
     await play.finish(s, '진술 조서', (qr) => paper(c, r, lines, pic, peakPic, qr))
   })
 
-  const q = cs.asks[no]
   return (
     <PlayFrame play={play} id="lie" fit={fit}>
       {page === 'start' && <section className="fpl-start"><h1>취조실</h1><p>무슨 일로 오셨습니까?</p><nav>{LIE_CASES.map((c) => <button type="button" key={c.id} className="fp-btn" onClick={() => start(c)}>{c.name}</button>)}</nav><small>놀이예요. 진짜 거짓말 탐지가 아니에요</small></section>}
       {(page === 'hello' || page === 'base' || page === 'ask') && <section className="fpl-desk">
         {page === 'hello' && <h2>앉으시죠.<br />몇 가지만 묻겠습니다.</h2>}
-        {page === 'base' && <h2>가만히 정면을<br />보세요.</h2>}
-        {page === 'ask' && <h2 key={no}><small>{no + 1} / 4</small>{q.ask}</h2>}
+        {page === 'base' && <h2>오늘 먹은 것을<br />말해 보세요.</h2>}
+        {page === 'ask' && ask && <h2 key={no}><small>{no + 1} / {LIE_COUNT}</small>{ask.ask}</h2>}
         <div className="fpl-graph"><canvas ref={graph} width={1040} height={340} /><ul>{TRACE.map((t) => <li key={t}>{t}</li>)}</ul></div>
-        <p data-on={answer || undefined}>{answer ? '소리 내어 대답하세요' : row ? `${row.what} · 흔들림 ${row.shake}` : page === 'base' ? '평소 얼굴을 재고 있어요' : '놀이예요. 진짜 거짓말 탐지가 아니에요'}{answer && <i style={{ animationDuration: `${ANSWER}ms` }} />}</p>
+        <p data-on={answer || undefined}>{answer ? (page === 'base' ? '아무 말이나 소리 내어 하세요' : '소리 내어 대답하세요') : row ? `${row.what} · 흔들림 ${row.shake}` : page === 'base' ? '말할 때의 평소 얼굴을 재요' : '놀이예요. 진짜 거짓말 탐지가 아니에요'}{answer && <i style={{ animationDuration: `${ANSWER}ms` }} />}</p>
       </section>}
-      {page === 'verdict' && result && <section className="fpl-end"><b>{result.stamp}</b><h2>{result.title}</h2><p>{result.say}</p></section>}
+      {page === 'verdict' && result && <section className="fpl-end"><b>{result.stamp}</b><h2>{result.title}</h2>{result.stamp !== '무혐의' && <em>“{result.rows[result.top].ask}”</em>}<p>{result.say}</p></section>}
     </PlayFrame>
   )
 }
@@ -89,7 +91,7 @@ async function paper(c: LieCase, r: LieResult, lines: Trace[][], mug: HTMLCanvas
     const h = 74, y = p.y, t = lines[i] ?? []; g.lineWidth = 2; g.strokeRect(L + 1, y, INNER - 2, h); g.beginPath(); g.lineWidth = 3; t.forEach((v, k) => { const s = Math.max(-0.47, Math.min(0.47, (v[0] + v[1] + v[2]) * 0.6)), px = L + 4 + (k / Math.max(1, t.length - 1)) * (INNER - 8), py = y + h / 2 - s * h; if (k) g.lineTo(px, py); else g.moveTo(px, py) }); g.stroke(); p.y += h + 10
     p.row(q.what, `흔들림 ${q.shake}`, 26, { weight: 800, gap: 0 }); p.text(`눈 깜빡임 ${q.blinks}번`, 22, { gap: 10 })
   })
-  if (peak) { p.rule(6, 12); p.text('가장 흔들린 순간', 38, { font: S, weight: 400, gap: 8 }); p.pic(peak, { tone: 150, frame: 5, gap: 12 }); p.text(`“${r.rows[r.top].ask}”`, 25, { lh: 1.4, gap: 0 }); p.text(r.rows[r.top].what, 27, { weight: 800, gap: 14 }) }
+  if (peak) { p.rule(6, 12); p.text(r.stamp === '무혐의' ? '그래도 하나 고르자면' : '얼굴이 가장 바빴던 순간', 38, { font: S, weight: 400, gap: 8 }); p.pic(peak, { tone: 150, frame: 5, gap: 12 }); p.text(`“${r.rows[r.top].ask}”`, 25, { lh: 1.4, gap: 0 }); p.text(r.rows[r.top].what, 27, { weight: 800, gap: 14 }) }
   p.y += 50; p.text('위와 같이 보고합니다', 25, { gap: 4 }); p.stamp(r.stamp, R - 116, p.y - 30, { size: 50, font: S }); p.y += 52
-  p.box('놀이예요. 진짜 거짓말 탐지가 아니에요. 표정이 평소보다 얼마나 움직였는지만 쟀어요', 23, { weight: 700, gap: 14 }); await p.qr(qr, '이 종이로 사람을 의심하지 마세요'); return p.done()
+  p.box('놀이예요. 진짜 거짓말 탐지가 아니에요. 얼굴이 평소보다 얼마나 움직였는지만 쟀어요', 23, { weight: 700, gap: 14 }); await p.qr(qr, '이 종이로 사람을 의심하지 마세요'); return p.done()
 }

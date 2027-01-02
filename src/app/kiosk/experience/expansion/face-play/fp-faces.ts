@@ -4,17 +4,18 @@
 import { LM, type Pt } from '@/lib/booth/programs/face-measure'
 import { moodOf, CALM, type Mood } from '@/lib/kiosk/expansion/face-play/common'
 import { loadVision } from '../../kx-vision'
+import { clearGlare } from './fp-glare'
 
 /** 잘라 낸 얼굴 그림의 한 변 — 거울처럼 뒤집혀 있다 */
 export const CROP = 640
-export interface FaceCut { canvas: HTMLCanvasElement; /** 잘라 낸 그림 안의 자리 0~1 */ marks: Pt[]; /** 볼 · 이마에서 뽑은 살색 0~1 과 밝기 */ skin: [number, number, number]; lum: number; /** 얼굴에 떨어진 빛 — 가로 · 세로 기울기(밝기의 로그)와 얼굴 가운데 */ light: [number, number, number, number] }
+export interface FaceCut { canvas: HTMLCanvasElement; /** 잘라 낸 그림 안의 자리 0~1 */ marks: Pt[]; /** 볼 · 이마에서 뽑은 살색 0~1 과 밝기 */ skin: [number, number, number]; lum: number; /** 얼굴에 떨어진 빛 — 가로 · 세로 기울기(밝기의 로그)와 얼굴 가운데 */ light: [number, number, number, number]; /** 안경 반사가 눈을 다 덮어 되살리지 못한 정도 0~1 */ glare: number }
 export interface Seen extends FaceCut {
   /** 왼쪽 사람 0 · 오른쪽 사람 1 (한 사람이면 0) */
   slot: number
   mood: Mood
   /** 고개 — 화면 오른쪽이 +, 정면 0 */
   turn: number
-  /** 끄덕임 — 코끝이 눈과 턱 사이 어디에 있나(숙이면 커진다) */
+  /** 끄덕임 — 코끝이 이마 위에서 얼마나 내려와 있나(얼굴 폭 = 1, 숙이면 커진다). 턱도 눈도 쓰지 않아 말 · 하품 · 깜빡임에 흔들리지 않는다 */
   nod: number
   roll: number
   /** 거울 화면에서의 가운데(0~1)와 얼굴 폭(화면 높이 = 1) */
@@ -24,8 +25,16 @@ export interface Seen extends FaceCut {
 
 const wide = (m: Pt[]) => Math.hypot(m[LM.cheekL].x - m[LM.cheekR].x, m[LM.cheekL].y - m[LM.cheekR].y)
 export function headOf(m: Pt[]) {
-  const a = Math.min(m[LM.cheekR].x, m[LM.cheekL].x), b = Math.max(m[LM.cheekR].x, m[LM.cheekL].x), eyeY = (m[33].y + m[263].y) / 2, l = m[33].x < m[263].x ? m[33] : m[263], r = l === m[33] ? m[263] : m[33]
-  return { turn: Math.max(-1, Math.min(1, (m[LM.noseTip].x - (a + b) / 2) / Math.max(1e-6, (b - a) / 2))), nod: (m[LM.noseTip].y - eyeY) / Math.max(1e-6, m[LM.chin].y - eyeY), roll: Math.atan2(r.y - l.y, r.x - l.x) }
+  const a = Math.min(m[LM.cheekR].x, m[LM.cheekL].x), b = Math.max(m[LM.cheekR].x, m[LM.cheekL].x), l = m[33].x < m[263].x ? m[33] : m[263], r = l === m[33] ? m[263] : m[33]
+  const roll = Math.atan2(r.y - l.y, r.x - l.x), top = m[10], n = m[LM.noseTip], size = Math.hypot(m[LM.cheekL].x - m[LM.cheekR].x, m[LM.cheekL].y - m[LM.cheekR].y, (m[LM.cheekL].z ?? 0) - (m[LM.cheekR].z ?? 0))
+  return { turn: Math.max(-1, Math.min(1, (n.x - (a + b) / 2) / Math.max(1e-6, (b - a) / 2))), nod: ((n.y - top.y) * Math.cos(roll) - (n.x - top.x) * Math.sin(roll)) / Math.max(1e-6, size), roll }
+}
+
+/** 표정 값 엔진이 잘 못 읽는 둘 — 노려보기(눈썹 안쪽~눈 안쪽)와 울상(입꼬리)은 점 사이 거리로 잰다 */
+function shapeOf(m: Pt[]): Pick<Mood, 'knit' | 'droop'> {
+  const d = (a: number, b: number) => Math.hypot(m[a].x - m[b].x, m[a].y - m[b].y), w = wide(m), { roll } = headOf(m), mx = (m[13].x + m[14].x) / 2, my = (m[13].y + m[14].y) / 2
+  const low = (i: number) => ((m[i].y - my) * Math.cos(roll) - (m[i].x - mx) * Math.sin(roll)) / w
+  return { knit: (0.16 - (d(55, 133) + d(285, 362)) / 2 / w) / 0.06, droop: (low(61) + low(291)) / 2 / 0.06 }
 }
 
 const tiny = typeof document === 'undefined' ? null : document.createElement('canvas')
@@ -49,6 +58,9 @@ function skinOf(canvas: HTMLCanvasElement, m: Pt[]): Pick<FaceCut, 'skin' | 'lum
   return { skin, lum: Math.max(0.05, skin[0] * 0.3 + skin[1] * 0.59 + skin[2] * 0.11), light: [bx / w, by / w, cx, cy] }
 }
 
+/** 살색을 재고, 안경 반사를 걷어 낸다 */
+function litOf(canvas: HTMLCanvasElement, m: Pt[]): Pick<FaceCut, 'skin' | 'lum' | 'light' | 'glare'> { const s = skinOf(canvas, m); return { ...s, glare: clearGlare(canvas, m, s) } }
+
 /** 그림 한 장에서 얼굴 하나(첫 화면의 가상 얼굴 · 찍은 사진) */
 export async function cutImage(img: CanvasImageSource & { width: number; height: number }): Promise<FaceCut | null> {
   const engine = await loadVision('faces'), c = document.createElement('canvas'); c.width = c.height = CROP
@@ -61,13 +73,13 @@ export async function cutImage(img: CanvasImageSource & { width: number; height:
   const og = out.getContext('2d', { willReadFrequently: true })!; og.fillStyle = '#888'; og.fillRect(0, 0, CROP, CROP)
   const px = ((cx - s / 2) * CROP - (CROP - img.width * k) / 2) / k, py = ((cy - s / 2) * CROP - (CROP - img.height * k) / 2) / k; og.drawImage(img, px, py, (s * CROP) / k, (s * CROP) / k, 0, 0, CROP, CROP)
   const marks = engine.detect(out).faceLandmarks[0]
-  return marks ? { canvas: out, marks: marks as Pt[], ...skinOf(out, marks as Pt[]) } : null
+  return marks ? { canvas: out, marks: marks as Pt[], ...litOf(out, marks as Pt[]) } : null
 }
 
 /** 지금 이 순간을 떼어 둔다 */
 export function keepCut(f: FaceCut): FaceCut {
   const c = document.createElement('canvas'); c.width = f.canvas.width; c.height = f.canvas.height; c.getContext('2d', { willReadFrequently: true })!.drawImage(f.canvas, 0, 0)
-  return { canvas: c, marks: f.marks.map((p) => ({ ...p })), skin: f.skin, lum: f.lum, light: f.light }
+  return { canvas: c, marks: f.marks.map((p) => ({ ...p })), skin: f.skin, lum: f.lum, light: f.light, glare: f.glare }
 }
 
 export class FaceWatch {
@@ -95,7 +107,7 @@ export class FaceWatch {
     if (!r.faceLandmarks.length) return null
     const off = (f: { x: number; y: number }[]) => Math.hypot(f[LM.noseTip].x - 0.5, f[LM.noseTip].y - 0.5), i = r.faceLandmarks.reduce((a, f, k) => (off(f) < off(r.faceLandmarks[a]) ? k : a), 0), marks = r.faceLandmarks[i] as Pt[]
     const mx = (marks[LM.cheekL].x + marks[LM.cheekR].x) / 2, my = (marks[10].y + marks[LM.chin].y) / 2
-    return { slot, canvas: pad, marks, mood: moodOf(r.faceBlendshapes?.[i]?.categories ?? []), ...headOf(marks), x: cx + ((mx - 0.5) * s) / vw, y: cy + (my - 0.5) * side, w: wide(marks) * side, at: performance.now(), ...skinOf(pad, marks) }
+    return { slot, canvas: pad, marks, mood: { ...moodOf(r.faceBlendshapes?.[i]?.categories ?? []), ...shapeOf(marks) }, ...headOf(marks), x: cx + ((mx - 0.5) * s) / vw, y: cy + (my - 0.5) * side, w: wide(marks) * side, at: performance.now(), ...litOf(pad, marks) }
   }
 
   private async tick() {

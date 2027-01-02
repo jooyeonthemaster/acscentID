@@ -22,6 +22,10 @@
 .kx-root .fp-btn:active { transform: scale(.97); }
 .kx-root .fp-lost { position: absolute; z-index: 9; left: 40px; right: 40px; top: 44%; padding: 26px 20px; background: #000d; color: #fff; text-align: center; font-size: 32px; font-weight: 800; line-height: 1.3; }
 
+.kx-root .fp-quit { position: absolute; z-index: 8; left: 40px; top: 26px; min-width: 132px; min-height: 60px; padding: 0 18px; border-radius: 0; font-size: 25px; font-weight: 800; color: #fff; background: #000a; border: 3px solid #fff9; cursor: pointer; }
+.kx-root .fp-quit[data-sure] { color: #111; background: #fff; }
+.kx-root .fp-tip { position: absolute; z-index: 9; left: 0; right: 0; top: 0; padding: 12px 16px; background: #000d; color: #fff; text-align: center; font-size: 27px; font-weight: 800; line-height: 1.25; }
+
 /* 결과지 */
 .fp-out { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; background: linear-gradient(#0000 0, var(--out, #0009) 24%, var(--out, #000d)); }
 .fp-roll { position: relative; flex: 1; width: 300px; min-height: 0; margin-top: 40px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px #0003, 0 20px 50px #0008; touch-action: pan-y; }
@@ -48,9 +52,9 @@
 .kx-root .fpa-start p { margin-top: 12px; padding: 8px 20px 6px; font: 400 38px/1.2 'fp-hyeon'; color: #fff; background: #1a0c08cc; }
 .fpa-start .fp-btn { margin-top: auto; }
 .kx-root .fpa-line { position: absolute; left: 40px; right: 40px; bottom: 90px; text-align: center; font: 400 54px/1.2 'fp-hyeon'; color: #fff; -webkit-text-stroke: 10px #1a0c08; paint-order: stroke fill; }
-.fpa-cue { position: absolute; left: 36px; right: 36px; top: 40px; text-align: center; animation: fpa-drop .5s .25s cubic-bezier(.2,1.6,.4,1) both; }
+.fpa-cue { position: absolute; left: 36px; right: 36px; top: 36px; text-align: center; animation: fpa-drop .5s .25s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes fpa-drop { from { transform: translateY(-260px) rotate(-6deg); } }
-.fpa-cue small { display: inline-block; padding: 5px 16px 3px; font: 400 26px/1.2 'fp-hyeon'; background: #ffd23c; color: #1a0c08; }
+.fpa-cue small { display: inline-block; margin-bottom: 8px; padding: 5px 16px 3px; font: 400 26px/1.2 'fp-hyeon'; background: #ffd23c; color: #1a0c08; }
 .kx-root .fpa-cue h2 { margin-top: 10px; font: 400 62px/1.1 'fp-han'; color: #fff; -webkit-text-stroke: 12px #b3140f; paint-order: stroke fill; transition: font-size .3s; }
 .kx-root .fpa-cue[data-small] h2 { font-size: 40px; }
 .kx-root .fpa-do { position: absolute; left: 36px; right: 36px; bottom: 74px; padding: 20px 14px 16px; text-align: center; font: 400 46px/1.2 'fp-hyeon'; color: #1a0c08; background: #ffd23c; }
@@ -66,6 +70,7 @@
 .fpa-cut b[data-ok] { color: #0a7a55; border-color: #0a7a55; }
 @keyframes fpa-stamp { from { transform: rotate(-9deg) scale(2.6); opacity: 0; } }
 .kx-root .fpa-cut p { margin-top: 20px; font: 400 48px/1.2 'fp-hyeon'; -webkit-text-stroke: 11px #1a0c08; paint-order: stroke fill; }
+.kx-root .fpa-cut small { display: inline-block; margin-top: 14px; padding: 9px 22px 6px; font: 400 36px/1.2 'fp-hyeon'; color: #1a0c08; background: #ffd23c; }
 .fpa-judge { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 30px 44px; }
 .kx-root .fpa-judge h2 { font: 400 76px/1 'fp-han'; color: #ffd23c; text-align: center; }
 .fpa-judge article { display: flex; align-items: center; gap: 18px; padding: 20px 20px 20px 24px; background: #fff2c9; color: #1a0c08; animation: fpa-flip .3s cubic-bezier(.2,1.5,.4,1) both; }
@@ -86,14 +91,15 @@
 .fpd-start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 44px 34px 44px; }
 .kx-root .fpd-start h1 { padding: 10px 26px 16px; font: 400 116px/1 'fp-song'; letter-spacing: -.05em; white-space: nowrap; color: #141010; background: #f8efd9; border: 8px solid #141010; box-shadow: 0 10px 0 #141010; }
 .kx-root .fpd-start p { margin-top: auto; margin-bottom: 20px; padding: 8px 22px; font: 400 36px/1.3 'fp-song'; background: #141010; color: #f8efd9; }
+.kx-root .fpd-swap { margin-top: 22px; min-height: 60px; padding: 0 26px; border-radius: 0; font: 400 30px/1 'fp-song'; color: #141010; background: #f0a822; border: 5px solid #141010; cursor: pointer; }
 .fpd-start nav { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; }
 .kx-root .fpd-start .fp-btn { min-height: 92px; }
 .kx-root .fpd-start .fp-btn:nth-child(1), .kx-root .fpd-start .fp-btn:nth-child(4) { background: #f0a822; }
-.fpd-head { position: absolute; left: 34px; right: 34px; top: 48px; padding: 20px 16px 22px; text-align: center; background: #f8efd9; color: #141010; border: 8px solid #141010; box-shadow: 0 10px 0 #141010; animation: fpd-slap .22s cubic-bezier(.2,1.5,.5,1) both; }
+.fpd-head { position: absolute; left: 34px; right: 34px; top: 104px; padding: 20px 16px 22px; text-align: center; background: #f8efd9; color: #141010; border: 8px solid #141010; box-shadow: 0 10px 0 #141010; animation: fpd-slap .22s cubic-bezier(.2,1.5,.5,1) both; }
 @keyframes fpd-slap { from { transform: scale(1.5) rotate(-5deg); opacity: 0; } }
 .fpd-head small { font: 400 28px/1 'fp-song'; color: #c4161c; }
 .kx-root .fpd-head h2 { font: 400 52px/1.2 'fp-song'; letter-spacing: -.03em; }
-.fpd-mark { position: absolute; top: calc(50% + 130px); min-width: 176px; padding: 8px 14px 12px; text-align: center; font: 400 58px/1 'fp-song'; color: #f8efd9; background: #c4161c; border: 6px solid #141010; animation: fpd-slap .2s both; }
+.fpd-mark { position: absolute; top: calc(50% + 142px); min-width: 176px; padding: 8px 14px 12px; text-align: center; font: 400 58px/1 'fp-song'; color: #f8efd9; background: #c4161c; border: 6px solid #141010; animation: fpd-slap .2s both; }
 .fpd-mark[data-side='0'] { left: 54px; } .fpd-mark[data-side='1'] { right: 54px; }
 .kx-root .fpd-note { position: absolute; left: 34px; right: 34px; bottom: 70px; padding: 26px 10px 30px; text-align: center; letter-spacing: -.03em; font: 400 43px/1.2 'fp-song'; background: #141010; color: #f8efd9; }
 .fpd-note i { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: #f0a822; transform-origin: 0; animation: fpa-run linear reverse both; }
@@ -119,6 +125,9 @@
 .kx-root .fpy-two button { min-height: 124px; border-radius: 0; font: 400 46px/1.1 'fp-myung'; color: #fff1cf; background: #c4161c; border: 5px solid #e9b44c; cursor: pointer; filter: brightness(.45); }
 .kx-root .fpy-two button:last-child { background: #2c4a8a; }
 .kx-root .fpy-two[data-on] button { filter: none; }
+/* 고갯짓을 못 읽었을 때 — 단추를 크게 알린다 */
+.fpy-two[data-urge] button { animation: fpy-urge .9s ease-in-out infinite; }
+@keyframes fpy-urge { 50% { transform: scale(1.05); box-shadow: 0 0 0 8px #ffd778; } }
 .fpy-two small { display: block; margin-top: 6px; font: 700 24px/1.2 'fv-body'; }
 .fpy-weigh { position: absolute; left: 50%; top: 27%; width: 400px; padding: 22px 0 30px; text-align: center; transform: translateX(-50%); background: #14060f; border: 7px solid #e9b44c; outline: 5px solid #7c1016; }
 .fpy-weigh small { display: block; font: 400 34px/1.2 'fp-myung'; color: #ffd778; }
@@ -135,13 +144,15 @@
 .kx-root .fps-start p { margin-top: auto; margin-bottom: 22px; padding: 10px 24px; font: 400 38px/1.25 'fp-han'; color: #fff; background: #120a08; }
 .kx-root .fps-shout { position: absolute; left: 0; right: 0; bottom: 120px; text-align: center; font: 400 92px/1 'fp-han'; letter-spacing: -.03em; color: #fff; -webkit-text-stroke: 20px #120a08; paint-order: stroke fill; animation: fps-pop .25s both; }
 @keyframes fps-pop { from { transform: scale(2); opacity: 0; } }
-.fps-hud { position: absolute; left: 24px; right: 24px; top: 26px; display: flex; align-items: center; gap: 16px; padding: 14px 18px; background: #120a08; }
+.fp-smile .fp-quit { left: 24px; }
+.fps-hud { position: absolute; left: 24px; right: 24px; top: 98px; display: flex; align-items: center; gap: 16px; padding: 14px 18px; background: #120a08; }
 .fps-hud div { flex: 1; } .fps-hud div b { display: block; margin-bottom: 6px; font: 400 27px/1 'fp-han'; color: #ffe11a; }
 .fps-hud span { display: block; height: 34px; background: #5a2018; overflow: hidden; }
 .fps-hud span i { display: block; height: 100%; background: #3ddc4b; transform-origin: 0; } .fps-hud span i[data-low='1'] { background: #ff2b1c; }
 .fps-hud em { min-width: 168px; text-align: right; font: 400 34px/1 'fp-han'; font-style: normal; } .fps-hud em b { font-size: 68px; font-weight: 400; margin-right: 4px; font-variant-numeric: tabular-nums; }
 .fps-hud[data-hurt] { background: #c4161c; }
 .kx-root .fps-move { position: absolute; left: 20px; right: 20px; bottom: 76px; padding: 18px 8px 20px; text-align: center; font: 400 72px/1 'fp-han'; letter-spacing: -.04em; white-space: nowrap; color: #120a08; background: #ffe11a; border: 8px solid #120a08; box-shadow: 9px 9px 0 #120a08; transform: rotate(-3deg); animation: fps-in .3s cubic-bezier(.2,1.6,.5,1) both; }
+.kx-root .fps-move[data-foul] { color: #fff; background: #c4161c; }
 @keyframes fps-in { from { transform: translateX(110%) rotate(8deg); } }
 .kx-root .fps-ko { position: absolute; left: 0; right: 0; bottom: 90px; text-align: center; font: 400 142px/1 'fp-han'; letter-spacing: -.05em; color: #ffe11a; -webkit-text-stroke: 24px #120a08; paint-order: stroke fill; transform: rotate(-6deg); animation: fps-pop .2s both; }
 .fps-end { position: absolute; left: 24px; right: 24px; bottom: 48px; padding: 18px 22px 26px; text-align: center; color: #120a08; background: #ffe11a; border: 8px solid #120a08; box-shadow: 9px 9px 0 #120a08; animation: fps-pop .3s .35s both; }
@@ -171,4 +182,5 @@
 .fpl-end { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 32px 56px; text-align: center; background: #0a0a0a; border-top: 5px solid #b3140f; }
 .fpl-end b { display: inline-block; margin-top: -88px; padding: 14px 34px 22px; font: 400 116px/1 'fp-song'; color: #ff3b2f; background: #0a0a0a; border: 11px solid #ff3b2f; transform: rotate(-8deg); animation: fpa-stamp .2s both; }
 .kx-root .fpl-end h2 { margin-top: 22px; font: 400 46px/1.25 'fp-song'; color: #fff; }
+.fpl-end em { display: block; margin-top: 10px; font: 400 32px/1.35 'fp-song'; color: #ff8a80; }
 .kx-root .fpl-end p { margin-top: 10px; font-size: 28px; font-weight: 700; line-height: 1.4; color: #ddd; }

@@ -47,6 +47,9 @@ export function usePlay(id: FacePlayId, { people, bg, fit, volume = 0.5, dress }
   const [page, setPage] = useState<string>('start')
   const [count, setCount] = useState(0)
   const [lost, setLost] = useState(false)
+  const [glare, setGlare] = useState(false)
+  /** 얼굴 재기가 한 번이라도 돌았나 — 그 전에는 「얼굴이 안 보인다」고 하지 않는다 */
+  const awake = useRef(false), [waking, setWaking] = useState(false)
   const [strip, setStrip] = useState<Strip | null>(null)
   const { state: camera, attach, element } = useKxCamera(true, { sharp: true })
   const [hooks] = useState(() => ({ dress, seen: null as ((f: Seen[]) => void) | null, frame: null as ((dt: number, t: number) => void) | null }))
@@ -61,11 +64,11 @@ export function usePlay(id: FacePlayId, { people, bg, fit, volume = 0.5, dress }
 
   useEffect(() => {
     if (camera !== 'ready') return
-    const w = new FaceWatch(element, people); watch.current = w; let was = -1, seenAt = performance.now()
-    w.onSeen = (f) => { faces.current = f; if (process.env.NODE_ENV !== 'production') (window as unknown as { __seen?: Seen[] }).__seen = f; stage.current?.feed(f); if (f.length) seenAt = performance.now(); if (f.length !== was) { was = f.length; setCount(f.length) } hooks.seen?.(f) }
+    const w = new FaceWatch(element, people); watch.current = w; let was = -1, seenAt = performance.now(), dull = 0
+    w.onSeen = (f) => { if (!awake.current) { awake.current = true; seenAt = performance.now() } faces.current = f; if (process.env.NODE_ENV !== 'production') (window as unknown as { __seen?: Seen[] }).__seen = f; stage.current?.feed(f); if (f.length) { seenAt = performance.now(); dull += (Math.max(...f.map((x) => x.glare)) - dull) * 0.06 } if (f.length !== was) { was = f.length; setCount(f.length) } hooks.seen?.(f) }
     w.start()
-    const t = window.setInterval(() => setLost(performance.now() - seenAt > 1600), 400)
-    return () => { w.stop(); window.clearInterval(t); faces.current = []; setCount(0) }
+    const t = window.setInterval(() => { const gone = awake.current && performance.now() - seenAt > 1600; if (gone) dull = 0; setLost(gone); setGlare(dull > 0.5) }, 400)
+    return () => { w.stop(); window.clearInterval(t); awake.current = false; faces.current = []; setCount(0) }
   }, [camera, element, people, hooks])
 
   // 놀던 손님이 자리를 뜨면 처음으로
@@ -77,7 +80,10 @@ export function usePlay(id: FacePlayId, { people, bg, fit, volume = 0.5, dress }
     if (script.current) script.current.dead = true
     unlock(); sfx.tap(); void play(id, volume, 1)
     const s = new Script(id); script.current = s
-    void (async () => { await s.of(stage.current?.ready(6000) ?? Promise.resolve()); await fn(s) })().catch((e) => { if (e instanceof Stop) return; console.error('[face-play] 진행이 멈췄습니다:', e); home() })
+    void (async () => { await s.of(stage.current?.ready(6000) ?? Promise.resolve())
+      // 기기를 막 켰을 때는 얼굴 재기가 늦게 준비된다 — 손님 탓을 하지 않고 기다린다
+      if (!awake.current) { setWaking(true); const ok = await s.until(() => awake.current, 60000); setWaking(false); if (!ok) { home(); return } }
+      await fn(s) })().catch((e) => { if (e instanceof Stop) return; console.error('[face-play] 진행이 멈췄습니다:', e); home() })
   }, [id, volume, home])
   useEffect(() => () => { if (script.current) script.current.dead = true; hush() }, [])
 
@@ -94,23 +100,33 @@ export function usePlay(id: FacePlayId, { people, bg, fit, volume = 0.5, dress }
     setPage('done')
   }, [id, share, volume])
 
-  return { home, canvas, stage, faces, page, setPage, count, lost: busy && lost, strip, camera, attach, run, finish, hooks, script }
+  return { home, canvas, stage, faces, page, setPage, count, lost: busy && lost, busy, glare, waking, strip, camera, attach, run, finish, hooks, script }
 }
 export type Play = ReturnType<typeof usePlay>
 
 /** 화면 틀 — 무대 위에 글을 얹는다 */
 export function PlayFrame({ play, id, fit, children }: { play: Play; id: FacePlayId; fit: Fit; children: ReactNode }) {
-  const { attach, canvas, page, lost, camera, strip, home } = play
+  const { attach, canvas, page, lost, busy, glare, waking, camera, strip, home } = play
   return (
     <div className={`fp fp-${id}`} data-page={page} style={fit.style}>
       <video ref={attach} className="fp-source" playsInline muted />
       <canvas ref={canvas} className="fp-stage" />
       {children}
-      {lost && <p className="fp-lost" role="status">얼굴이 안 보여요. 화면 앞에 서 주세요</p>}
+      {busy && <Quit home={home} />}
+      {page === 'start' && glare && <p className="fp-tip" role="status">안경이 반짝여요. 살짝 내려 쓰면 눈이 보여요</p>}
+      {lost && !(id === 'smile' && page === 'fight') && <p className="fp-lost" role="status">얼굴이 안 보여요. 화면 앞에 서 주세요</p>}
+      {page === 'start' && waking && camera !== 'error' && <p className="fp-lost" role="status">준비하고 있어요. 잠시만요</p>}
       {page === 'start' && camera === 'error' && <p className="fp-lost" role="status">카메라를 찾고 있어요</p>}
       {(page === 'print' || page === 'done') && strip && <StripView strip={strip} done={page === 'done'} home={home} />}
     </div>
   )
+}
+
+/** 도중에 그만두기 — 잘못 눌러 끝나지 않게 두 번 눌러야 나간다 */
+function Quit({ home }: { home: () => void }) {
+  const [sure, setSure] = useState(false)
+  useEffect(() => { if (!sure) return; const t = window.setTimeout(() => setSure(false), 3000); return () => window.clearTimeout(t) }, [sure])
+  return <button type="button" className="fp-quit" data-sure={sure || undefined} onClick={() => { sfx.tap(); if (sure) home(); else setSure(true) }}>{sure ? '한 번 더 누르면 끝나요' : '그만하기'}</button>
 }
 
 /** 결과지 — 아래에서 올라왔다가, 다 나오면 천천히 흐른다. 손가락으로 넘겨 볼 수 있다 */
@@ -133,7 +149,7 @@ function StripView({ strip: s, done, home }: { strip: Strip; done: boolean; home
       <div className="fp-tray">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {s.qr && <img src={s.qr} alt="휴대폰으로 받는 QR" />}
-        <div><b>{s.printed === false ? '종이가 안 나왔어요. 직원을 불러 주세요' : done ? '결과지를 가져가세요' : '결과지가 나와요'}</b><p>{s.qr ? '휴대폰으로도 받아요 (24시간)' : '휴대폰 저장은 지금 안 돼요'}</p></div>
+        <div><b>{s.printed === false ? '종이가 안 나왔어요. 직원을 불러 주세요' : done ? '결과지를 가져가세요' : '결과지가 나와요'}</b><p>{s.qr ? '휴대폰으로 받기 · 24시간' : '휴대폰 저장은 지금 안 돼요'}</p></div>
       </div>
       {done && <button type="button" className="fp-btn fp-end" onClick={() => { sfx.tap(); home() }}>끝내기</button>}
     </section>

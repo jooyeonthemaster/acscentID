@@ -36,7 +36,7 @@ const RATIOS: [number, number, number, number][] = [[33, 263, 234, 454], [61, 29
 export function alike(a: Pt[], b: Pt[]): DuoScore {
   const d = (m: Pt[], i: number, j: number) => Math.hypot(m[i].x - m[j].x, m[i].y - m[j].y)
   const off = mean(RATIOS.map(([i, j, k, l]) => { const x = d(a, i, j) / d(a, k, l), y = d(b, i, j) / d(b, k, l); return Math.abs(x - y) / ((x + y) / 2) }))
-  const score = Math.round(clamp(1 - off / 0.22) * 70 + 30)
+  const score = Math.round(clamp(1 - off / 0.07) * 70 + 30)
   return { id: 'alike', name: '얼굴 닮음', score, note: score > 82 ? '남매냐는 말 들어 봤을 것' : score > 62 ? '분위기가 비슷함' : '하나도 안 닮음. 그래서 재밌음' }
 }
 

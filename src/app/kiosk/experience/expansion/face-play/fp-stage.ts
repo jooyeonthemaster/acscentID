@@ -13,21 +13,23 @@ export const STYLE = { paint: 0, hwatu: 1, hell: 2, comic: 3, noir: 4 } as const
 export type Style = keyof typeof STYLE
 /** 그림마다 몸의 살색 — 손님 얼굴을 여기에 맞춘다 */
 const BODY: Partial<Record<ArtId, [number, number, number]>> = {
-  'act-hero': [0.72, 0.5, 0.38], 'act-wedding': [0.8, 0.53, 0.36], 'act-atm': [0.66, 0.5, 0.38], 'act-lotto': [0.84, 0.58, 0.4], 'act-extra': [0.66, 0.48, 0.35],
-  'duo-a': [0.97, 0.92, 0.81], 'duo-b': [0.97, 0.93, 0.84], 'yeom-court': [0.95, 0.62, 0.36], 'yeom-heaven': [0.95, 0.68, 0.5], 'yeom-wait': [0.94, 0.7, 0.53], 'yeom-hell': [0.96, 0.67, 0.5],
+  'act-hero': [0.72, 0.5, 0.38], 'act-wedding': [0.8, 0.53, 0.36], 'act-atm': [0.66, 0.5, 0.38], 'act-lotto': [0.84, 0.58, 0.4], 'act-extra': [0.66, 0.48, 0.35], 'act-spicy': [0.82, 0.54, 0.38], 'act-pudding': [0.74, 0.54, 0.41], 'act-train': [0.74, 0.5, 0.38],
+  'duo-a': [0.97, 0.92, 0.81], 'duo-b': [0.97, 0.93, 0.84], 'duo-c': [0.96, 0.91, 0.83], 'duo-d': [0.98, 0.95, 0.87], 'yeom-court': [0.95, 0.62, 0.36], 'yeom-heaven': [0.95, 0.68, 0.5], 'yeom-wait': [0.94, 0.7, 0.53], 'yeom-hell': [0.96, 0.67, 0.5],
   'smile-ring': [0.93, 0.5, 0.31], 'smile-win': [0.9, 0.5, 0.3], 'smile-lose': [0.93, 0.54, 0.34], 'lie-room': [0.6, 0.6, 0.6],
 }
 
 const PICTURE = /* glsl */ `
 precision highp float; varying vec3 vDome;
-uniform sampler2D uPic; uniform vec3 uSkin, uBody; uniform int uStyle; uniform float uTime, uAlpha, uDim; uniform vec3 uLamp; uniform vec2 uPix; uniform vec4 uLight;
+uniform sampler2D uPic; uniform vec3 uSkin, uBody; uniform int uStyle; uniform float uTime, uAlpha, uDim; uniform vec3 uLamp; uniform vec2 uPix; uniform vec4 uLight; uniform float uRim;
 float lum(vec3 c){ return dot(c, vec3(.3,.59,.11)); }
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 vec3 raw(vec2 p){ return texture2D(uPic, vec2(p.x, 1.-p.y)).rgb; }
 /* 손님 살색 → 그림 속 몸의 살색 */
 /* 얼굴에 이미 떨어진 옆빛을 고르게 펴고, 안경 반사 · 번들거림은 눌러 하얗게 날아가지 않게 */
 float knee(float r){ return r < 1.06 ? r : 1.06+.14*(1.-exp(-(r-1.06)/.14)); }
-vec3 even(vec2 p){ vec3 c = raw(p)*exp(clamp(-dot(uLight.xy, p-uLight.zw)*.85, -.7, .8)); float r = lum(c)/max(.06,lum(uSkin)); return c*knee(r)/max(.001,r); }
+vec3 even(vec2 p){ vec3 c = raw(p)*exp(clamp(-dot(uLight.xy, p-uLight.zw)*.85, -.7, .8)); float r = lum(c)/max(.06,lum(uSkin)); c *= knee(r)/max(.001,r);
+  /* 그림 머리 아래로 손님 앞머리가 조각조각 비치지 않게, 눈썹 위 이마와 미간의 어두운 곳은 살색으로 덮는다(거울은 머리까지 비추니 그대로) */
+  float brow = vDome.z > 1.5 ? 0. : max(smoothstep(.5,.58, vDome.y + .1*vDome.x*vDome.x), smoothstep(.18,.13,abs(vDome.x))*smoothstep(.34,.42,vDome.y)); return mix(c, uSkin*(.94+.04*min(r,1.)), brow*smoothstep(.97,.82,r)); }
 vec3 pic(vec2 p){ vec3 c = even(p); return clamp(c*mix(vec3(lum(uBody)/max(.06,lum(uSkin))), uBody/max(vec3(.06),uSkin), .8), 0., 1.3); }
 /* 붓으로 뭉갠 색 — 네 쪽 중 가장 고른 쪽의 평균 */
 vec3 brush(vec2 p, float s){
@@ -45,29 +47,35 @@ float chroma(vec3 c){ float a = max(c.r,max(c.g,c.b)); return (a-min(c.r,min(c.g
 /* 이마의 번들거림까지 희게 칠하지 않게 눈 · 입 둘레에서만(거울은 자리를 몰라 전부) */
 float spot(vec2 c, vec2 r){ vec2 d = (vec2(abs(vDome.x), vDome.y)-c)/r; return smoothstep(1.,.75,length(d)); }
 float white(vec2 p){ vec3 c = raw(p); float where = vDome.z > 1.5 ? 1. : max(spot(vec2(.385,.26), vec2(.24,.11)), spot(vec2(0.,-.374), vec2(.38,.2))); return where*smoothstep(.62,.4,chroma(c)/max(.12,chroma(uSkin)))*smoothstep(.42,.62,lum(c)/max(.1,lum(uSkin)))*smoothstep(1.5,1.2,lum(c)/max(.1,lum(uSkin))); }
+/* 볼 · 눈 밑 · 입가의 잔선은 반만 — 나이 든 얼굴의 주름이 먹선으로 굵어지지 않게 */
+float soft(){ return vDome.z > 1.5 ? 1. : 1.-.55*max(spot(vec2(.4,-.02), vec2(.3,.2)), spot(vec2(.36,-.28), vec2(.17,.2))); }
 vec3 sat(vec3 c, float k){ return mix(vec3(lum(c)), c, k); }
 vec3 look(vec2 p, vec3 n, float edge){
-  const float T = 1./640.; vec3 o;
+  const float T = 1./640.; vec3 o; float thin = soft();
   if (uStyle == 0) {
     vec3 c = brush(p, T*2.1); float l = lum(c); float st = floor(l*8.+.5)/8.; c *= mix(1., st/max(.05,l), .55);
     c = mix(c*vec3(.56,.7,1.02), c, smoothstep(.1,.5,l)); c = mix(c, c*vec3(1.16,1.05,.86), smoothstep(.5,.85,l));
-    c *= 1.-.55*line(p, T*3.2)*vec3(.8,.95,1.); c *= .95+.1*hash(floor(vec2(p.x*90.+p.y*30., p.y*420.))); o = sat(c, 1.28);
+    c *= 1.-.55*thin*line(p, T*3.2)*vec3(.8,.95,1.); c *= .95+.1*hash(floor(vec2(p.x*90.+p.y*30., p.y*420.))); o = sat(c, 1.28);
   } else if (uStyle == 1) {
-    float l = lum(brush(p, T*2.4))/max(.3,lum(uBody)), k = max(line(p, T*3.6)*1.5, 1.-smoothstep(.3,.36,l));
-    o = vec3(.975,.935,.83); o = mix(o, vec3(.94,.66,.16), (1.-smoothstep(.66,.69,l))*.9); o = mix(o, vec3(.86,.16,.1), 1.-smoothstep(.47,.5,l)); o = mix(o, vec3(.06,.05,.05), smoothstep(.42,.58,k));
+    float l = lum(brush(p, T*2.4))/max(.3,lum(uBody)), k = max(line(p, T*3.6)*1.5*thin, 1.-smoothstep(.3,.36,l));
+    o = uBody; o = mix(o, vec3(.94,.66,.16), (1.-smoothstep(.66,.69,l))*.9); o = mix(o, vec3(.86,.16,.1), 1.-smoothstep(.47,.5,l)); o = mix(o, vec3(.06,.05,.05), smoothstep(.42,.58,k));
   } else if (uStyle == 2) {
     vec3 c = brush(p, T*2.); float l = lum(c)/max(.3,lum(uBody)); o = mix(vec3(.62,.1,.12), vec3(.93,.42,.2), smoothstep(.3,.62,l)); o = mix(o, uBody*1.02, smoothstep(.55,.9,l)); o = mix(o, vec3(1.,.9,.62), smoothstep(1.02,1.3,l));
-    o = mix(o, vec3(1.,.96,.86), white(p)*.85); o = mix(o, vec3(.09,.05,.12), smoothstep(.25,.7,line(p, T*2.8)*1.35)); o = mix(o, vec3(.07,.04,.1), 1.-smoothstep(.16,.28,l)); o += vec3(.9,.2,.5)*pow(1.-abs(n.z),2.5)*.35;
+    o = mix(o, vec3(1.,.96,.86), white(p)*.85); o = mix(o, vec3(.09,.05,.12), smoothstep(.25,.7,line(p, T*2.8)*1.35*thin)); o = mix(o, vec3(.07,.04,.1), 1.-smoothstep(.16,.28,l)); o += vec3(.9,.2,.5)*pow(1.-abs(n.z),2.5)*.35;
   } else if (uStyle == 3) {
     vec3 c = brush(p, T*1.8); float l = lum(c)/max(.3,lum(uBody)); vec2 g = mat2(.7071,.7071,-.7071,.7071)*(gl_FragCoord.xy/uPix.x*128.), f = fract(g)-.5; float d = length(f);
     o = mix(uBody*vec3(.78,.5,.42), uBody, smoothstep(.55,.72,l)); o = mix(o, vec3(1.,.83,.5), smoothstep(1.1,1.2,l));
-    o = mix(o, vec3(.55,.1,.06), step(d, clamp((.86-l)*.95,0.,.46))*.75); o = mix(o, vec3(1.,.98,.92), white(p)*.95); o = mix(o, vec3(.05,.03,.04), max(smoothstep(.3,.55,line(p, T*3.)*1.4), 1.-smoothstep(.26,.34,l)));
+    o = mix(o, vec3(.55,.1,.06), step(d, clamp((.86-l)*.95,0.,.46))*.75); o = mix(o, vec3(1.,.98,.92), white(p)*.95); o = mix(o, vec3(.05,.03,.04), max(smoothstep(.3,.55,line(p, T*3.)*1.4*thin), 1.-smoothstep(.26,.34,l)));
   } else {
     /* 전등 — 얼굴 굴곡을 그대로 쓰면 눈썹 · 코 밑 · 입가에 검은 띠가 생긴다. 둥근 머리 모양(vDome)에 빛을 얹고 굴곡은 조금만 */
     float l = lum(pic(p))/max(.2,lum(uBody)); vec3 L = normalize(uLamp); float lit = .13+.9*pow(clamp((dot(normalize(mix(vDome, normalize(n), .3)), L)+.15)/1.15,0.,1.),1.9);
-    l = pow(clamp(l,0.,1.3),1.3)*lit; l *= 1.-.15*line(p, T*3.); o = vec3(.95*(1.-exp(-pow(l*2.,1.3)))) + (hash(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.075;
+    l = pow(clamp(l,0.,1.3),1.3)*lit; l *= 1.-.15*thin*line(p, T*3.); o = vec3(.95*(1.-exp(-pow(l*2.,1.3)))) + (hash(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.075;
   }
-  return o*mix(.58,1.,smoothstep(0.,.2,edge));
+  /* 그림 간판은 얼굴 둘레를 몸의 살색으로 이어 붙인다 — 어둡게만 하면 가면 테두리가 된다 */
+  if (uStyle == 0) return mix(mix(uBody*.86, o*.8, .35), o, smoothstep(.02,.24,edge));
+  /* 해와 달 — 둥근 판에 얼굴만 그려진 것처럼, 턱 · 볼 가장자리의 선을 판 색으로 지운다 */
+  if (uRim > .99) return mix(uBody, o, smoothstep(.0,mix(.3,.06,smoothstep(0.,.25,vDome.y)),edge));
+  return o*mix(uRim,1.,smoothstep(0.,.2,edge));
 }`
 const FACE_V = /* glsl */ `attribute float aEdge; attribute vec3 aDome; varying vec3 vDome; varying vec2 vUv; varying vec3 vN; varying float vEdge; void main(){ vUv = uv; vN = normal; vDome = aDome; vEdge = aEdge; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`
 const FACE_F = PICTURE + /* glsl */ `varying vec2 vUv; varying vec3 vN; varying float vEdge; void main(){ gl_FragColor = vec4(look(vUv, vN, vEdge)*uDim, uAlpha); }`
@@ -76,11 +84,13 @@ const GLASS_F = PICTURE + /* glsl */ `varying vec2 vUv; varying vec3 vN; varying
 void main(){ vec2 q = vUv*2.-1.; vec2 p = uWin.xy + q*uWin.zw*.5; p += uHeat*.012*vec2(sin(q.y*9.+uTime*3.), cos(q.x*8.+uTime*2.4)); vec2 e = min(p, 1.-p); float in_ = smoothstep(0.,.06,min(e.x,e.y)); float r = length(q);
   vec3 n = vec3(q*.35, .9); vec3 c = mix(vec3(.16,.03,.1), look(clamp(p,0.,1.), n, 1.), in_); c = mix(c, vec3(.9,.2,.08), smoothstep(.62,1.02,r)*(.55+.25*sin(uTime*5.+q.x*6.))*uHeat); gl_FragColor = vec4(c*uDim*(1.-.35*smoothstep(.7,1.,r)), uAlpha); }`
 const ART_V = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`
-const ART_F = /* glsl */ `precision highp float; uniform sampler2D uArt; uniform float uAlpha, uDim, uTime, uHeat, uGrain, uSwing; uniform vec3 uMul; varying vec2 vUv;
+const ART_F = /* glsl */ `precision highp float; uniform sampler2D uArt; uniform float uAlpha, uDim, uTime, uHeat, uGrain, uSwing; uniform vec3 uMul; uniform vec4 uNear; uniform float uRatio; varying vec2 vUv;
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-void main(){ vec2 p = vUv; float d = uHeat*.0022; p += d*vec2(sin(p.y*46.+uTime*3.1), cos(p.x*38.+uTime*2.3)); vec4 c = texture2D(uArt, p);
+void main(){ vec2 near_ = (abs(vUv-uNear.xy)-uNear.zw)*vec2(1.,uRatio); float rim = max(near_.x, near_.y); if (uNear.z < .499 && rim > 0.) discard; vec2 p = vUv; float d = uHeat*.0022; p += d*vec2(sin(p.y*46.+uTime*3.1), cos(p.x*38.+uTime*2.3)); vec4 c = texture2D(uArt, p);
   float cone = 1.; if (uSwing > -5.) { vec2 q = (p-vec2(.5,.79))*vec2(1.,1.778); float a = atan(q.x, -q.y)-uSwing; cone = .16+1.2*exp(-a*a*3.2)*smoothstep(.1,-.12,q.y) + .5*exp(-dot(q,q)*26.); }
-  gl_FragColor = vec4(c.rgb*uMul*uDim*cone + (hash(gl_FragCoord.xy+fract(uTime)*77.)-.5)*uGrain, c.a*uAlpha); }`
+  gl_FragColor = vec4(c.rgb*uMul*uDim*cone + (hash(gl_FragCoord.xy+fract(uTime)*77.)-.5)*uGrain, c.a*uAlpha);
+  /* 당겨 본 카드의 테두리 — 바깥 먹선, 안쪽 종이색 */
+  if (uNear.z < .499) { float e = -rim/uNear.z; if (e < .09) gl_FragColor = vec4((e < .03 ? vec3(.08,.06,.06) : vec3(.97,.93,.84))*uDim, uAlpha); } }`
 const FILL_F = /* glsl */ `uniform vec3 uBody; uniform float uAlpha, uDim, uBack; void main(){ gl_FragColor = vec4(uBody*uBack*uDim, uAlpha); }`
 const BIT_V = /* glsl */ `attribute vec4 aLook; attribute vec3 aCol; uniform float uPx; varying vec4 vLook; varying vec3 vCol; void main(){ vLook = aLook; vCol = aCol; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_PointSize = aLook.x*uPx; }`
 const BIT_F = /* glsl */ `precision highp float; varying vec4 vLook; varying vec3 vCol;
@@ -95,6 +105,7 @@ void main(){ vec2 q = gl_PointCoord*2.-1.; float c = cos(vLook.y), s = sin(vLook
 const u = <T,>(value: T) => ({ value })
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 const STRETCH = 1.16
+const ROUND: ArtId[] = ['duo-c', 'duo-d']
 const TEX = new Map<ArtId, THREE.Texture>()
 
 /** 평균 얼굴에서 가장자리까지의 거리 — 구멍 둘레에 그늘을 준다 */
@@ -108,6 +119,8 @@ export class Board {
   x = 0; y = 0; w = 1; rot = 0; alpha = 1; dim = 1; flip = 0; heat = 0; swing = -9
   /** 가까이 다가가기(1 = 꽉 채움) — 구멍을 화면의 (fx, fy) 로 */
   zoom = 1; fx = 0; fy = 0
+  /** 화투처럼 틀은 그대로 두고 얼굴 둘레만 당겨 보기(1 = 그림 전체). cover 가 아닐 때만 */
+  near = 1
   cover = true
   slot = 0
   live = true
@@ -131,9 +144,9 @@ export class Board {
   constructor(private stage: Stage, readonly id: ArtId, style: Style, readonly order: number, readonly glass = false) {
     const a = ART[id] as { w: number; h: number; hole?: readonly [number, number, number, number] }; this.ratio = a.h / a.w; this.hole = a.hole ?? null
     const body = new THREE.Vector3(...(BODY[id] ?? [0.9, 0.7, 0.55])), opt = { transparent: true, depthTest: false, depthWrite: false }
-    this.faceMat = new THREE.ShaderMaterial({ vertexShader: FACE_V, fragmentShader: glass ? GLASS_F : FACE_F, transparent: true, side: THREE.DoubleSide, depthTest: !glass, depthWrite: !glass, uniforms: { uPic: u(null), uSkin: u(new THREE.Vector3(0.7, 0.55, 0.45)), uBody: u(body), uStyle: u(STYLE[style]), uTime: stage.time, uAlpha: u(1), uDim: u(1), uLamp: u(this.lamp), uLight: u(new THREE.Vector4(0, 0, 0.5, 0.5)), uPix: stage.pix, uWin: u(new THREE.Vector4(0.5, 0.5, 1, 1)), uHeat: u(0) } })
-    this.artMat = new THREE.ShaderMaterial({ vertexShader: ART_V, fragmentShader: ART_F, ...opt, uniforms: { uArt: u(stage.texture(id)), uAlpha: u(1), uDim: u(1), uTime: stage.time, uHeat: u(0), uGrain: u(style === 'noir' ? 0.07 : 0.02), uSwing: u(-9), uMul: u(new THREE.Vector3(1, 1, 1)) } })
-    this.fillMat = new THREE.ShaderMaterial({ vertexShader: ART_V, fragmentShader: FILL_F, ...opt, uniforms: { uBody: u(body), uAlpha: u(1), uDim: u(1), /* 콩알 얼굴 뒤는 맨살로 보이게 */ uBack: u(style === 'comic' ? 0.97 : 0.62) } })
+    this.faceMat = new THREE.ShaderMaterial({ vertexShader: FACE_V, fragmentShader: glass ? GLASS_F : FACE_F, transparent: true, side: THREE.DoubleSide, depthTest: !glass, depthWrite: !glass, uniforms: { uPic: u(null), uSkin: u(new THREE.Vector3(0.7, 0.55, 0.45)), uBody: u(body), uStyle: u(STYLE[style]), uTime: stage.time, uAlpha: u(1), uDim: u(1), /* 해와 달은 둥근 판 위의 얼굴 — 둘레에 그늘이 지면 구멍처럼 보인다 */ uRim: u(ROUND.includes(id) ? 1 : 0.58), uLamp: u(this.lamp), uLight: u(new THREE.Vector4(0, 0, 0.5, 0.5)), uPix: stage.pix, uWin: u(new THREE.Vector4(0.5, 0.5, 1, 1)), uHeat: u(0) } })
+    this.artMat = new THREE.ShaderMaterial({ vertexShader: ART_V, fragmentShader: ART_F, ...opt, uniforms: { uArt: u(stage.texture(id)), uAlpha: u(1), uDim: u(1), uTime: stage.time, uHeat: u(0), uGrain: u(style === 'noir' ? 0.07 : 0.02), uSwing: u(-9), uMul: u(new THREE.Vector3(1, 1, 1)), uNear: u(new THREE.Vector4(0.5, 0.5, 0.5, 0.5)), uRatio: u(this.ratio) } })
+    this.fillMat = new THREE.ShaderMaterial({ vertexShader: ART_V, fragmentShader: FILL_F, ...opt, uniforms: { uBody: u(body), uAlpha: u(1), uDim: u(1), /* 콩알 얼굴 뒤는 맨살로 보이게 */ uBack: u(ROUND.includes(id) ? 1 : style === 'comic' ? 0.97 : 0.62) } })
     if (glass) { this.geo.dispose(); this.geo = new THREE.PlaneGeometry(1, 1); this.geo.setAttribute('aEdge', new THREE.BufferAttribute(new Float32Array(4).fill(1), 1)); this.geo.setAttribute('aDome', new THREE.BufferAttribute(new Float32Array(12).map((_, i) => (i % 3 === 2 ? 2 : 0)), 3)) }
     else {
       this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('aEdge', new THREE.BufferAttribute(EDGE, 1)); this.geo.setAttribute('aDome', new THREE.BufferAttribute(DOME, 3)); this.geo.setIndex(FACE_TRIS.slice())
@@ -146,7 +159,7 @@ export class Board {
     if (this.hole) { const [hx, hy, hw, hh] = this.hole; this.fill.position.set(hx - 0.5, (0.5 - hy) * this.ratio, 0); this.fill.scale.set(hw * 1.1, hh * 1.1, 1) }
     stage.scene.add(this.group)
   }
-  set(v: Partial<Pick<Board, 'x' | 'y' | 'w' | 'rot' | 'alpha' | 'dim' | 'flip' | 'heat' | 'swing' | 'zoom' | 'fx' | 'fy' | 'cover' | 'slot' | 'live' | 'warp'>>) { Object.assign(this, v); return this }
+  set(v: Partial<Pick<Board, 'x' | 'y' | 'w' | 'rot' | 'alpha' | 'dim' | 'flip' | 'heat' | 'swing' | 'zoom' | 'fx' | 'fy' | 'cover' | 'slot' | 'live' | 'warp' | 'near'>>) { Object.assign(this, v); return this }
   /** 얼굴을 끼운다 */
   put(cut: FaceCut | null) {
     if (!cut || !this.hole) return
@@ -185,6 +198,10 @@ export class Board {
       s = Math.max(1, H / this.ratio) * this.zoom; const hx = this.hole ? this.hole[0] - 0.5 : 0, hy = this.hole ? (0.5 - this.hole[1]) * this.ratio : 0, k = Math.min(1, Math.max(0, (this.zoom - 1) * 3))
       // 다가갈수록 얼굴을 정한 자리로 옮긴다. 화면 밖이 드러나지 않는 만큼만
       const mx = Math.max(0, (s - 1) / 2), my = Math.max(0, (s * this.ratio - H) / 2); x += Math.max(-mx, Math.min(mx, (this.fx - hx * s) * k)); y += Math.max(-my, Math.min(my, (this.fy - hy * s) * k))
+    }
+    if (!this.cover) {
+      const half = 0.5 / this.near, mid = (v: number) => Math.max(half, Math.min(1 - half, v)), u0 = mid(this.hole?.[0] ?? 0.5), v0 = mid(1 - (this.hole?.[1] ?? 0.5)); s *= this.near; this.artMat.uniforms.uNear.value.set(u0, v0, half, half)
+      if (this.near > 1) { const a = (u0 - 0.5) * s, b = (v0 - 0.5) * this.ratio * s, c = Math.cos(this.rot), d = Math.sin(this.rot); x -= a * c - b * d; y -= a * d + b * c }
     }
     this.group.position.set(x + this.stage.shakeX, y + this.stage.shakeY, 0); this.group.rotation.z = this.rot; this.group.scale.set(s * Math.max(0.001, Math.cos(this.flip * Math.PI * 0.5)), s, 1)
     for (const m of [this.faceMat, this.artMat, this.fillMat]) { m.uniforms.uAlpha.value = this.alpha; m.uniforms.uDim.value = this.dim }
