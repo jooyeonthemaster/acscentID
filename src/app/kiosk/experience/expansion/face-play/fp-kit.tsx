@@ -36,12 +36,16 @@ let samples: Promise<(FaceCut | null)[]> | null = null
 /** 손님이 없을 때 그림에 끼워 둘 얼굴 — AI 로 만든 가상 얼굴 둘 */
 export const loadSamples = () => (samples ??= Promise.all(['a', 'b'].map(async (n) => cutImage(await pull(`/assets/kiosk-expansion/face-play/art/sample-${n}.webp`)))).catch((e) => { console.error('[face-play] 견본 얼굴', e); samples = null; return [null, null] }))
 
+let sitter: Promise<(FaceCut | null)[]> | null = null
+/** 취조실 의자에 앉혀 둘 사람 — AI 로 만든 가상 인물, 어깨까지 */
+export const loadSitter = () => (sitter ??= pull('/assets/kiosk-expansion/face-play/art/lie-sitter.webp').then((i) => cutImage(i, true)).then((c) => [c]).catch((e) => { console.error('[face-play] 견본 사람', e); sitter = null; return [null] }))
+
 /** 가상 짝의 표정 — 웃음 · 상대 쪽으로 돌아봄 · 눈 감음 */
 export const loadActing = (slot: 0 | 1) => Promise.all(['smile', slot ? 'left' : 'right', 'shut'].map(async (n) => cutImage(await pull(`/assets/kiosk-expansion/face-play/art/sample-${'ab'[slot]}-${n}.webp`)).catch(() => null)))
 
 export interface Strip { url: string; w: number; h: number; qr: string | null; printed: boolean | null }
 
-export function usePlay(id: FacePlayId, { people, bg, fit, volume = 0.5, dress }: { people: 1 | 2; bg: string; fit: Fit; volume?: number; /** 무대를 차린다(첫 화면의 그림) */ dress: (s: Stage) => void }) {
+export function usePlay(id: FacePlayId, { people, bg, fit, volume = 0.5, dress, whole = false, span = 2 }: { /** 얼굴 폭의 몇 배를 잘라 내나(거울은 머리까지 보여야 한다) */ span?: number; people: 1 | 2; /** 얼굴만이 아니라 머리 · 어깨까지 오린다 */ whole?: boolean; bg: string; fit: Fit; volume?: number; /** 무대를 차린다(첫 화면의 그림) */ dress: (s: Stage) => void }) {
   const { home, share } = useKx()
   const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<Stage | null>(null), watch = useRef<FaceWatch | null>(null), faces = useRef<Seen[]>([]), script = useRef<Script | null>(null)
   const [page, setPage] = useState<string>('start')
@@ -60,16 +64,16 @@ export function usePlay(id: FacePlayId, { people, bg, fit, volume = 0.5, dress }
     return () => { look.disconnect(); s.dispose(); stage.current = null }
   }, [bg, hooks])
   useEffect(() => { stage.current?.setScale(fit.scale) }, [fit.scale])
-  useEffect(() => { void loadFonts(); loadVoices(id, Object.keys(PLAY_VOICE[id].lines)); const stop = preloadVision('faces'); return () => { stop(); stopAll() } }, [id])
+  useEffect(() => { void loadFonts(); loadVoices(id, Object.keys(PLAY_VOICE[id].lines)); const stop = preloadVision('faces'), stop2 = whole ? preloadVision('hair') : null; return () => { stop(); stop2?.(); stopAll() } }, [id, whole])
 
   useEffect(() => {
     if (camera !== 'ready') return
-    const w = new FaceWatch(element, people); watch.current = w; let was = -1, seenAt = performance.now(), dull = 0
+    const w = new FaceWatch(element, people, whole, span); watch.current = w; let was = -1, seenAt = performance.now(), dull = 0
     w.onSeen = (f) => { if (!awake.current) { awake.current = true; seenAt = performance.now() } faces.current = f; if (process.env.NODE_ENV !== 'production') (window as unknown as { __seen?: Seen[] }).__seen = f; stage.current?.feed(f); if (f.length) { seenAt = performance.now(); dull += (Math.max(...f.map((x) => x.glare)) - dull) * 0.06 } if (f.length !== was) { was = f.length; setCount(f.length) } hooks.seen?.(f) }
     w.start()
     const t = window.setInterval(() => { const gone = awake.current && performance.now() - seenAt > 1600; if (gone) dull = 0; setLost(gone); setGlare(dull > 0.5) }, 400)
     return () => { w.stop(); window.clearInterval(t); awake.current = false; faces.current = []; setCount(0) }
-  }, [camera, element, people, hooks])
+  }, [camera, element, people, hooks, whole, span])
 
   // 놀던 손님이 자리를 뜨면 처음으로
   const busy = page !== 'start' && page !== 'print' && page !== 'done'
@@ -157,11 +161,11 @@ function StripView({ strip: s, done, home }: { strip: Strip; done: boolean; home
 }
 
 /** 처음부터 견본 얼굴을 끼워 두고, 손님이 오면 손님 얼굴로 바뀐다 */
-export function useSampleFace(play: Play, slots: number[] = [0]) {
+export function useSampleFace(play: Play, slots: number[] = [0], load = loadSamples) {
   const { stage, page, count } = play
   useEffect(() => {
     let on = true
-    if (page === 'start' && count < slots.length) void loadSamples().then((two) => { if (on) for (const b of stage.current?.boards ?? []) if (b.live && !play.faces.current.some((f) => f.slot === b.slot)) b.put(two[b.slot] ?? two[0]) })
+    if (page === 'start' && count < slots.length) void load().then((two) => { if (on) for (const b of stage.current?.boards ?? []) if (b.live && !play.faces.current.some((f) => f.slot === b.slot)) b.put(two[b.slot] ?? two[0]) })
     return () => { on = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, count, stage])

@@ -4,11 +4,12 @@
 import { LM, type Pt } from '@/lib/booth/programs/face-measure'
 import { moodOf, CALM, type Mood } from '@/lib/kiosk/expansion/face-play/common'
 import { loadVision } from '../../kx-vision'
+import { bodyOf, keepBody, loadCutter, type Body } from './fp-body'
 import { clearGlare } from './fp-glare'
 
 /** 잘라 낸 얼굴 그림의 한 변 — 거울처럼 뒤집혀 있다 */
 export const CROP = 640
-export interface FaceCut { canvas: HTMLCanvasElement; /** 잘라 낸 그림 안의 자리 0~1 */ marks: Pt[]; /** 볼 · 이마에서 뽑은 살색 0~1 과 밝기 */ skin: [number, number, number]; lum: number; /** 얼굴에 떨어진 빛 — 가로 · 세로 기울기(밝기의 로그)와 얼굴 가운데 */ light: [number, number, number, number]; /** 안경 반사가 눈을 다 덮어 되살리지 못한 정도 0~1 */ glare: number }
+export interface FaceCut { canvas: HTMLCanvasElement; /** 잘라 낸 그림 안의 자리 0~1 */ marks: Pt[]; /** 볼 · 이마에서 뽑은 살색 0~1 과 밝기 */ skin: [number, number, number]; lum: number; /** 얼굴에 떨어진 빛 — 가로 · 세로 기울기(밝기의 로그)와 얼굴 가운데 */ light: [number, number, number, number]; /** 안경 반사가 눈을 다 덮어 되살리지 못한 정도 0~1 */ glare: number; /** 머리 · 어깨까지 오린 것(취조실만) */ body?: Body }
 export interface Seen extends FaceCut {
   /** 왼쪽 사람 0 · 오른쪽 사람 1 (한 사람이면 0) */
   slot: number
@@ -20,6 +21,8 @@ export interface Seen extends FaceCut {
   roll: number
   /** 거울 화면에서의 가운데(0~1)와 얼굴 폭(화면 높이 = 1) */
   x: number; y: number; w: number
+  /** 잘라 낸 네모의 가운데(거울 화면 0~1)와 한 변(화면 높이 = 1) */
+  crop: [number, number, number]
   at: number
 }
 
@@ -62,7 +65,7 @@ function skinOf(canvas: HTMLCanvasElement, m: Pt[]): Pick<FaceCut, 'skin' | 'lum
 function litOf(canvas: HTMLCanvasElement, m: Pt[]): Pick<FaceCut, 'skin' | 'lum' | 'light' | 'glare'> { const s = skinOf(canvas, m); return { ...s, glare: clearGlare(canvas, m, s) } }
 
 /** 그림 한 장에서 얼굴 하나(첫 화면의 가상 얼굴 · 찍은 사진) */
-export async function cutImage(img: CanvasImageSource & { width: number; height: number }): Promise<FaceCut | null> {
+export async function cutImage(img: CanvasImageSource & { width: number; height: number }, whole = false): Promise<FaceCut | null> {
   const engine = await loadVision('faces'), c = document.createElement('canvas'); c.width = c.height = CROP
   const g = c.getContext('2d', { willReadFrequently: true })!, k = CROP / Math.max(img.width, img.height)
   g.fillStyle = '#888'; g.fillRect(0, 0, CROP, CROP); g.drawImage(img, (CROP - img.width * k) / 2, (CROP - img.height * k) / 2, img.width * k, img.height * k)
@@ -73,13 +76,17 @@ export async function cutImage(img: CanvasImageSource & { width: number; height:
   const og = out.getContext('2d', { willReadFrequently: true })!; og.fillStyle = '#888'; og.fillRect(0, 0, CROP, CROP)
   const px = ((cx - s / 2) * CROP - (CROP - img.width * k) / 2) / k, py = ((cy - s / 2) * CROP - (CROP - img.height * k) / 2) / k; og.drawImage(img, px, py, (s * CROP) / k, (s * CROP) / k, 0, 0, CROP, CROP)
   const marks = engine.detect(out).faceLandmarks[0]
-  return marks ? { canvas: out, marks: marks as Pt[], ...litOf(out, marks as Pt[]) } : null
+  if (!marks) return null
+  const cut: FaceCut = { canvas: out, marks: marks as Pt[], ...litOf(out, marks as Pt[]) }; if (!whole) return cut
+  const u = (s * CROP) / k / img.height, x0 = px / img.height, y0 = py / img.height, mx = (marks[LM.cheekL].x + marks[LM.cheekR].x) / 2, my = (marks[10].y + marks[LM.chin].y) / 2
+  cut.body = (await bodyOf(img, img.width, img.height, false, { x: x0 + mx * u, y: y0 + my * u, w: wide(marks as Pt[]) * u }, null, null, document.createElement('canvas'))) ?? undefined
+  return cut
 }
 
 /** 지금 이 순간을 떼어 둔다 */
 export function keepCut(f: FaceCut): FaceCut {
   const c = document.createElement('canvas'); c.width = f.canvas.width; c.height = f.canvas.height; c.getContext('2d', { willReadFrequently: true })!.drawImage(f.canvas, 0, 0)
-  return { canvas: c, marks: f.marks.map((p) => ({ ...p })), skin: f.skin, lum: f.lum, light: f.light, glare: f.glare }
+  return { canvas: c, marks: f.marks.map((p) => ({ ...p })), skin: f.skin, lum: f.lum, light: f.light, glare: f.glare, body: f.body && keepBody(f.body) }
 }
 
 export class FaceWatch {
@@ -95,7 +102,10 @@ export class FaceWatch {
   private flip = [0, 0]
   private miss = [0, 0]
   private seenAt = 0
-  constructor(private video: () => HTMLVideoElement | null, public max: 1 | 2) {}
+  /** 몸까지 오린 그림 두 장을 번갈아 쓴다 */
+  private plates = typeof document === 'undefined' ? [] : [0, 1].map(() => document.createElement('canvas'))
+  private plateNo = 0
+  constructor(private video: () => HTMLVideoElement | null, public max: 1 | 2, /** 머리 · 어깨까지 오린다 */ private whole = false, /** 얼굴 폭의 몇 배를 잘라 내나 */ private span = 2) {}
   start() { if (this.alive) return; this.alive = true; void this.tick() }
   stop() { this.alive = false; window.clearTimeout(this.timer); this.faces = [] }
 
@@ -107,7 +117,7 @@ export class FaceWatch {
     if (!r.faceLandmarks.length) return null
     const off = (f: { x: number; y: number }[]) => Math.hypot(f[LM.noseTip].x - 0.5, f[LM.noseTip].y - 0.5), i = r.faceLandmarks.reduce((a, f, k) => (off(f) < off(r.faceLandmarks[a]) ? k : a), 0), marks = r.faceLandmarks[i] as Pt[]
     const mx = (marks[LM.cheekL].x + marks[LM.cheekR].x) / 2, my = (marks[10].y + marks[LM.chin].y) / 2
-    return { slot, canvas: pad, marks, mood: { ...moodOf(r.faceBlendshapes?.[i]?.categories ?? []), ...shapeOf(marks) }, ...headOf(marks), x: cx + ((mx - 0.5) * s) / vw, y: cy + (my - 0.5) * side, w: wide(marks) * side, at: performance.now(), ...litOf(pad, marks) }
+    return { slot, canvas: pad, marks, mood: { ...moodOf(r.faceBlendshapes?.[i]?.categories ?? []), ...shapeOf(marks) }, ...headOf(marks), x: cx + ((mx - 0.5) * s) / vw, y: cy + (my - 0.5) * side, w: wide(marks) * side, crop: [cx, cy, side], at: performance.now(), ...litOf(pad, marks) }
   }
 
   private async tick() {
@@ -119,7 +129,7 @@ export class FaceWatch {
         if (!this.alive) return
         this.seenAt = v.currentTime
         const was = this.faces, next: Seen[] = []
-        for (const f of was) { const n = this.look(v, f.slot, f.x, f.y, Math.min(1.4, f.w * 2), engine); if (n) { this.miss[f.slot] = 0; next.push(n) } else if (++this.miss[f.slot] < 4) next.push(f) }
+        for (const f of was) { const n = this.look(v, f.slot, f.x, f.y, Math.min(1.6, f.w * this.span), engine); if (n) { this.miss[f.slot] = 0; next.push(n) } else if (++this.miss[f.slot] < 4) next.push(f) }
         // 둘이 한 얼굴을 보고 있으면 하나를 버린다
         if (next.length === 2 && Math.abs(next[0].x - next[1].x) * v.videoWidth / v.videoHeight < Math.min(next[0].w, next[1].w) * 0.5) next.pop()
         if (next.length < this.max && (next.length === 0 || this.turnNo++ % 6 === 0)) {
@@ -131,9 +141,16 @@ export class FaceWatch {
             if (next.length >= this.max) break
             // 둘이면 왼쪽이 0, 오른쪽이 1
             const slot = this.max === 1 ? 0 : next.length ? 1 - next[0].slot : all.length > 1 ? (m.x <= all.find((o) => o !== m)!.x ? 0 : 1) : m.x < 0.5 ? 0 : 1
-            const n = this.look(v, slot, m.x, m.y, Math.min(1.4, m.w * 2), engine); if (n) { this.miss[slot] = 0; next.push(n) }
+            const n = this.look(v, slot, m.x, m.y, Math.min(1.6, m.w * this.span), engine); if (n) { this.miss[slot] = 0; next.push(n) }
           }
           if (next.length === 2) { const [l, r] = [...next].sort((a, b) => a.x - b.x); if (l.slot !== 0) { l.slot = 0; r.slot = 1 } }
+        }
+        if (this.whole) {
+          const f = next[0], h = v.videoHeight
+          // 얼굴을 잰 바로 그 장이라야 안경 그림과 맞붙는다 — 영상은 이 사이 바뀌지 않는다(같은 차례 안)
+          if (f && !was.includes(f)) { await loadCutter(); if (!this.alive) return; const wide = v.videoWidth / h; f.body = (await bodyOf(v, v.videoWidth, h, true, { x: f.x * wide, y: f.y, w: f.w }, { canvas: f.canvas, x: f.crop[0] * wide, y: f.crop[1], side: f.crop[2] }, was[0]?.body ?? null, this.plates[(this.plateNo ^= 1)])) ?? was[0]?.body }
+          else if (!f) await loadCutter()
+          if (!this.alive) return
         }
         this.faces = next; this.onSeen?.(next)
         this.rate += (1000 / Math.max(1, performance.now() - this.last) - this.rate) * 0.1; this.last = performance.now()

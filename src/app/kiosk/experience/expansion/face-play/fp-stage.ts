@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { LM, type Pt } from '@/lib/booth/programs/face-measure'
 import { FACE_TRIS, MEAN_FACE } from '../face-value/fx/fx-face-data'
 import { ART, type ArtId } from './fp-art'
+import { Seat } from './fp-body'
 import type { FaceCut, Seen } from './fp-faces'
 import { warp, type Warp } from './fp-warp'
 
@@ -60,8 +61,10 @@ vec3 look(vec2 p, vec3 n, float edge){
     float l = lum(brush(p, T*2.4))/max(.3,lum(uBody)), k = max(line(p, T*3.6)*1.5*thin, 1.-smoothstep(.3,.36,l));
     o = uBody; o = mix(o, vec3(.94,.66,.16), (1.-smoothstep(.66,.69,l))*.9); o = mix(o, vec3(.86,.16,.1), 1.-smoothstep(.47,.5,l)); o = mix(o, vec3(.06,.05,.05), smoothstep(.42,.58,k));
   } else if (uStyle == 2) {
-    vec3 c = brush(p, T*2.); float l = lum(c)/max(.3,lum(uBody)); o = mix(vec3(.62,.1,.12), vec3(.93,.42,.2), smoothstep(.3,.62,l)); o = mix(o, uBody*1.02, smoothstep(.55,.9,l)); o = mix(o, vec3(1.,.9,.62), smoothstep(1.02,1.3,l));
-    o = mix(o, vec3(1.,.96,.86), white(p)*.85); o = mix(o, vec3(.09,.05,.12), smoothstep(.25,.7,line(p, T*2.8)*1.35*thin)); o = mix(o, vec3(.07,.04,.1), 1.-smoothstep(.16,.28,l)); o += vec3(.9,.2,.5)*pow(1.-abs(n.z),2.5)*.35;
+    /* 색을 몇 칸으로 뭉개면 누구 얼굴인지 모른다(2027-01-02 사용자) — 실제 명암을 그대로 두고 물감 색만 입힌다 */
+    vec3 c = mix(pic(p), brush(p, T*1.3), vDome.z > 1.5 ? .15 : .4); float l = lum(c)/max(.3,lum(uBody)); l = pow(l, 1.3);
+    if (vDome.z > 1.5) { vec3 r = raw(p)*(.62/max(.16,lum(uSkin))); float w = lum(r); o = mix(vec3(w), r, 1.12)*vec3(1.1,.97,.82); o = mix(o*vec3(.9,.62,.66)+vec3(.05,.0,.04), o, smoothstep(.04,.45,w)); o = o/(1.+max(0.,w-.62)*.9); }
+    else { o = c*pow(max(.02,l),.35); o = mix(o*vec3(.92,.62,.62), o, smoothstep(.25,.7,l)); o = mix(o, vec3(.1,.05,.1), .5*smoothstep(.3,.8,line(p, T*2.6)*1.2*thin)); o = sat(o, 1.12); o += vec3(.8,.2,.4)*pow(1.-abs(n.z),3.)*.16; }
   } else if (uStyle == 3) {
     vec3 c = brush(p, T*1.8); float l = lum(c)/max(.3,lum(uBody)); vec2 g = mat2(.7071,.7071,-.7071,.7071)*(gl_FragCoord.xy/uPix.x*128.), f = fract(g)-.5; float d = length(f);
     o = mix(uBody*vec3(.78,.5,.42), uBody, smoothstep(.55,.72,l)); o = mix(o, vec3(1.,.83,.5), smoothstep(1.1,1.2,l));
@@ -81,13 +84,13 @@ const FACE_V = /* glsl */ `attribute float aEdge; attribute vec3 aDome; varying 
 const FACE_F = PICTURE + /* glsl */ `varying vec2 vUv; varying vec3 vN; varying float vEdge; void main(){ gl_FragColor = vec4(look(vUv, vN, vEdge)*uDim, uAlpha); }`
 /** 거울(업경대) — 얼굴 둘레까지 보인다. 불길처럼 일렁인다 */
 const GLASS_F = PICTURE + /* glsl */ `varying vec2 vUv; varying vec3 vN; varying float vEdge; uniform vec4 uWin; uniform float uHeat;
-void main(){ vec2 q = vUv*2.-1.; vec2 p = uWin.xy + q*uWin.zw*.5; p += uHeat*.012*vec2(sin(q.y*9.+uTime*3.), cos(q.x*8.+uTime*2.4)); vec2 e = min(p, 1.-p); float in_ = smoothstep(0.,.06,min(e.x,e.y)); float r = length(q);
+void main(){ vec2 q = vUv*2.-1.; vec2 p = uWin.xy + q*uWin.zw*.5; /* 일렁임은 거울 테두리에서만 — 얼굴이 일그러지면 내 얼굴 같지 않다 */ p += uHeat*mix(.0012,.012,smoothstep(.55,1.,length(q)))*vec2(sin(q.y*9.+uTime*3.), cos(q.x*8.+uTime*2.4)); vec2 e = min(p, 1.-p); float in_ = smoothstep(0.,.06,min(e.x,e.y)); float r = length(q);
   vec3 n = vec3(q*.35, .9); vec3 c = mix(vec3(.16,.03,.1), look(clamp(p,0.,1.), n, 1.), in_); c = mix(c, vec3(.9,.2,.08), smoothstep(.62,1.02,r)*(.55+.25*sin(uTime*5.+q.x*6.))*uHeat); gl_FragColor = vec4(c*uDim*(1.-.35*smoothstep(.7,1.,r)), uAlpha); }`
 const ART_V = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`
 const ART_F = /* glsl */ `precision highp float; uniform sampler2D uArt; uniform float uAlpha, uDim, uTime, uHeat, uGrain, uSwing; uniform vec3 uMul; uniform vec4 uNear; uniform float uRatio; varying vec2 vUv;
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 void main(){ vec2 near_ = (abs(vUv-uNear.xy)-uNear.zw)*vec2(1.,uRatio); float rim = max(near_.x, near_.y); if (uNear.z < .499 && rim > 0.) discard; vec2 p = vUv; float d = uHeat*.0022; p += d*vec2(sin(p.y*46.+uTime*3.1), cos(p.x*38.+uTime*2.3)); vec4 c = texture2D(uArt, p);
-  float cone = 1.; if (uSwing > -5.) { vec2 q = (p-vec2(.5,.79))*vec2(1.,1.778); float a = atan(q.x, -q.y)-uSwing; cone = .16+1.2*exp(-a*a*3.2)*smoothstep(.1,-.12,q.y) + .5*exp(-dot(q,q)*26.); }
+  float cone = 1.; if (uSwing > -5.) { vec2 q = (p-vec2(.5,.79))*vec2(1.,1.778); float a = atan(q.x, -q.y)-uSwing; cone = .3+1.15*exp(-a*a*3.2)*smoothstep(.1,-.12,q.y)*smoothstep(.02,.2,length(q)) + .95*exp(-dot(q,q)*22.); }
   gl_FragColor = vec4(c.rgb*uMul*uDim*cone + (hash(gl_FragCoord.xy+fract(uTime)*77.)-.5)*uGrain, c.a*uAlpha);
   /* 당겨 본 카드의 테두리 — 바깥 먹선, 안쪽 종이색 */
   if (uNear.z < .499) { float e = -rim/uNear.z; if (e < .09) gl_FragColor = vec4((e < .03 ? vec3(.08,.06,.06) : vec3(.97,.93,.84))*uDim, uAlpha); } }`
@@ -106,6 +109,8 @@ const u = <T,>(value: T) => ({ value })
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 const STRETCH = 1.16
 const ROUND: ArtId[] = ['duo-c', 'duo-d']
+/** 사람을 통째로 앉히는 그림 — 책상 끝이 그림의 어디쯤인가(0~1) */
+const TABLE: Partial<Record<ArtId, number>> = { 'lie-room': 0.733 }
 const TEX = new Map<ArtId, THREE.Texture>()
 
 /** 평균 얼굴에서 가장자리까지의 거리 — 구멍 둘레에 그늘을 준다 */
@@ -138,6 +143,7 @@ export class Board {
   private artMat: THREE.ShaderMaterial
   private fillMat: THREE.ShaderMaterial
   private tex: THREE.CanvasTexture | null = null
+  private seat: Seat | null = null
   readonly ratio: number
   readonly hole: readonly [number, number, number, number] | null
 
@@ -156,6 +162,7 @@ export class Board {
     this.faceMesh.onBeforeRender = (r) => { r.state.buffers.depth.setMask(true); r.clearDepth() };
     [this.fill, this.faceMesh, this.art].forEach((m, i) => { m.frustumCulled = false; m.renderOrder = order * 10 + i; this.group.add(m) })
     this.faceMesh.visible = this.fill.visible = false
+    const table = TABLE[id]; if (table && this.hole) { this.seat = new Seat(this.hole, this.ratio, table, stage.time, this.lamp); this.seat.mesh.renderOrder = order * 10 + 3; this.group.add(this.seat.mesh) }
     if (this.hole) { const [hx, hy, hw, hh] = this.hole; this.fill.position.set(hx - 0.5, (0.5 - hy) * this.ratio, 0); this.fill.scale.set(hw * 1.1, hh * 1.1, 1) }
     stage.scene.add(this.group)
   }
@@ -163,7 +170,9 @@ export class Board {
   /** 얼굴을 끼운다 */
   put(cut: FaceCut | null) {
     if (!cut || !this.hole) return
-    const again = this.live && !!this.cut; this.cut = cut
+    const again = this.live && !!this.cut
+    if (this.seat) { if (this.seat.put(cut, again)) this.cut = cut; return }
+    this.cut = cut
     if (!this.tex || this.tex.image !== cut.canvas) { this.tex?.dispose(); this.tex = new THREE.CanvasTexture(cut.canvas); this.tex.colorSpace = THREE.NoColorSpace; this.tex.generateMipmaps = false; this.tex.minFilter = THREE.LinearFilter; this.faceMat.uniforms.uPic.value = this.tex }
     this.tex.needsUpdate = true; 
     // 살색 · 빛은 한 장마다 조금씩 흔들린다 — 이어 볼 때는 부드럽게 따라간다
@@ -175,7 +184,7 @@ export class Board {
     const m = this.cut!.marks, [hx, hy, hw, hh] = this.hole!
     const wide = Math.hypot(m[LM.cheekL].x - m[LM.cheekR].x, m[LM.cheekL].y - m[LM.cheekR].y, (m[LM.cheekL].z ?? 0) - (m[LM.cheekR].z ?? 0)); this.size = this.size && Math.abs(wide / this.size - 1) < 0.35 ? mix(this.size, wide, 0.25) : wide
     const cx = (m[LM.cheekL].x + m[LM.cheekR].x) / 2 * 0.6 + m[LM.noseTip].x * 0.2 + m[168].x * 0.2, top = m[10], chin = m[LM.chin], cy = (top.y + chin.y) / 2
-    if (this.glass) { this.faceMesh.position.set(hx - 0.5, (0.5 - hy) * this.ratio, 0); this.faceMesh.scale.set(hw * 1.03, hh * 1.03, 1); const s = this.size * 1.62; this.faceMat.uniforms.uWin.value.set(cx, cy - this.size * 0.06, s, -s); return }
+    if (this.glass) { this.faceMesh.position.set(hx - 0.5, (0.5 - hy) * this.ratio, 0); this.faceMesh.scale.set(hw * 1.03, hh * 1.03, 1); const s = Math.min(0.98, this.size * 2.25); this.faceMat.uniforms.uWin.value.set(cx, cy - this.size * 0.06, s, -s); return }
     const p = this.pos, l = m[33].x < m[263].x ? m[33] : m[263], r = l === m[33] ? m[263] : m[33], roll = Math.atan2(r.y - l.y, r.x - l.x) * 0.55, c = Math.cos(roll), d = Math.sin(roll), uv = this.geo.attributes.uv.array as Float32Array
     for (let i = 0; i < N; i++) { const x = (m[i].x - cx) / this.size, y = (cy - m[i].y) / this.size; p[i * 3] = x * c - y * d; p[i * 3 + 1] = x * d + y * c; p[i * 3 + 2] = -(m[i].z ?? 0) / this.size; uv[i * 2] = m[i].x; uv[i * 2 + 1] = m[i].y }
     // 법선은 바꾸기 전 얼굴에서 — 조명이 살아 있게
@@ -204,12 +213,13 @@ export class Board {
       if (this.near > 1) { const a = (u0 - 0.5) * s, b = (v0 - 0.5) * this.ratio * s, c = Math.cos(this.rot), d = Math.sin(this.rot); x -= a * c - b * d; y -= a * d + b * c }
     }
     this.group.position.set(x + this.stage.shakeX, y + this.stage.shakeY, 0); this.group.rotation.z = this.rot; this.group.scale.set(s * Math.max(0.001, Math.cos(this.flip * Math.PI * 0.5)), s, 1)
-    for (const m of [this.faceMat, this.artMat, this.fillMat]) { m.uniforms.uAlpha.value = this.alpha; m.uniforms.uDim.value = this.dim }
+    for (const m of [this.faceMat, this.artMat, this.fillMat, ...(this.seat ? [this.seat.mat] : [])]) { m.uniforms.uAlpha.value = this.alpha; m.uniforms.uDim.value = this.dim }
+    if (this.seat) this.seat.mat.uniforms.uSwing.value = Math.max(-1, this.swing < -5 ? 0 : this.swing)
     this.artMat.uniforms.uHeat.value = this.heat; this.artMat.uniforms.uSwing.value = this.swing; if (this.glass) this.faceMat.uniforms.uHeat.value = this.heat
   }
   /** 구멍 가운데가 화면 어디에 있나(0~1, 왼쪽 위에서) — 글 · 표시를 얼굴 옆에 붙일 때 */
   spot(H: number) { const p = new THREE.Vector3(this.hole ? this.hole[0] - 0.5 : 0, this.hole ? (0.5 - this.hole[1]) * this.ratio : 0, 0).multiplyScalar(this.group.scale.y).add(this.group.position); return { x: p.x + 0.5, y: 0.5 - p.y / H, w: (this.hole?.[2] ?? 0.3) * this.group.scale.y } }
-  dispose() { this.stage.scene.remove(this.group); this.tex?.dispose(); this.geo.dispose(); for (const m of [this.faceMat, this.artMat, this.fillMat]) m.dispose(); this.fill.geometry.dispose(); this.art.geometry.dispose() }
+  dispose() { this.stage.scene.remove(this.group); this.tex?.dispose(); this.seat?.dispose(); this.geo.dispose(); for (const m of [this.faceMat, this.artMat, this.fillMat]) m.dispose(); this.fill.geometry.dispose(); this.art.geometry.dispose() }
 }
 
 interface Bit { x: number; y: number; vx: number; vy: number; g: number; spin: number; turn: number; size: number; kind: number; col: [number, number, number]; life: number; sway: number }

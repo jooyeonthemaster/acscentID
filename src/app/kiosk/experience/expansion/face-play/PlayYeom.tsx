@@ -16,7 +16,7 @@ const FIRE = ['#ffb13b', '#ff5a1f', '#ffe08a']
 const dress = (s: Stage) => { s.board('yeom-court', 'hell', 1, true).set({ heat: 0.5 }); s.warm(['yeom-heaven', 'yeom-wait', 'yeom-hell']) }
 
 export default function PlayYeom({ fit }: { fit: Fit }) {
-  const play = usePlay('yeom', { people: 1, bg: '#12060f', fit, volume: 0.5, dress })
+  const play = usePlay('yeom', { people: 1, bg: '#12060f', fit, volume: 0.5, dress, span: 2.7 })
   const { stage, faces, page, setPage, hooks, home } = play
   useSampleFace(play)
   const [ask, setAsk] = useState<YeomAsk | null>(null)
@@ -63,11 +63,11 @@ export default function PlayYeom({ fit }: { fit: Fit }) {
     <PlayFrame play={play} id="yeom" fit={fit}>
       {page === 'start' && <section className="fpy-start"><h1>염라</h1><p>업보 심사</p><button type="button" className="fp-btn" onClick={start}>심사 받기</button></section>}
       {page === 'hello' && <p className="fpy-ask">고개를 들라.</p>}
-      {page === 'how' && <p className="fpy-ask">맞으면 끄덕이고<br />아니면 저어라.</p>}
+      {page === 'how' && <p className="fpy-ask">그런 적 있으면 끄덕이고<br />없으면 저어라.</p>}
       {page === 'ask' && ask && <><p className="fpy-ask" key={ask.id}><small>{no + 1} / {YEOM_COUNT}</small>{urge ? '단추를 눌러라' : ask.ask}</p>
-        {seal && <b className="fpy-seal" data-yes={seal === 'yes' || undefined}>{seal === 'yes' ? '그렇다' : '아니다'}</b>}
-        <nav className="fpy-two" data-on={open || undefined} data-urge={urge || undefined}><button type="button" onClick={() => say(true)}>그렇다<small>끄덕끄덕</small></button><button type="button" onClick={() => say(false)}>아니다<small>절레절레</small></button></nav></>}
-      {page === 'weigh' && <section className="fpy-weigh"><small>오늘의 업보</small><b>{weight}<i>근</i></b></section>}
+        {seal && <b className="fpy-seal" data-yes={seal === 'yes' || undefined}>{seal === 'yes' ? '있다' : '없다'}</b>}
+        <nav className="fpy-two" data-on={open || undefined} data-urge={urge || undefined}><button type="button" onClick={() => say(true)}>있다<small>끄덕끄덕</small></button><button type="button" onClick={() => say(false)}>없다<small>절레절레</small></button></nav></>}
+      {page === 'weigh' && <section className="fpy-weigh"><small>네가 지은 죄의 무게</small><b>{weight}<i>근</i></b></section>}
       {page === 'fate' && result && <section className="fpy-fate"><h2>{result.title}</h2><p>{result.line}</p></section>}
     </PlayFrame>
   )
@@ -77,7 +77,7 @@ async function bill(r: YeomResult, pic: HTMLCanvasElement, qr: Qr | null) {
   const p = new Paper(), M = FONTS.myung
   p.mark('업보 명세서', 100, M, { gap: 14 }); p.rule(8, 12); p.row('심사일', today(), 22); p.row('심사관', '염라', 22, { gap: 12 })
   p.pic(pic, { tone: 160, frame: 6, gap: 16 }); p.box(r.title, 66, { font: M, weight: 400, align: 'center', gap: 14 }); p.text(r.read, 27, { lh: 1.5, gap: 18 })
-  p.rule(4, 12); for (const x of r.rows) { p.row(x.weight ? x.sin : '죄 없음', `${x.weight}근`, 30, { font: M, weight: 400, gap: 0 }); p.text(x.ask, 21, { gap: 0 }); p.text(`${x.yes ? '그렇다' : '아니다'} · ${x.sec < 0.05 ? '다 듣기도 전에 대답' : `${x.sec.toFixed(1)}초 만에 대답`}`, 21, { gap: 12 }) }
+  p.rule(4, 12); for (const x of r.rows) { p.row(x.weight ? x.sin : '죄 없음', `${x.weight}근`, 30, { font: M, weight: 400, gap: 0 }); p.text(x.ask, 21, { gap: 0 }); p.text(`${x.yes ? '있다' : '없다'} · ${x.sec < 0.05 ? '다 듣기도 전에 대답' : `${x.sec.toFixed(1)}초 만에 대답`}`, 21, { gap: 12 }) }
   p.rule(4, 10); p.row('합계', `${r.total}근`, 48, { font: M, weight: 400, gap: 14 })
   const pen = r.rows.filter((x) => x.penalty); if (pen.length) { p.text('벌', 36, { font: M, weight: 400, gap: 6 }); for (const x of pen) { const y = p.y; p.g.lineWidth = 3; p.g.strokeRect(L + 2, y + 6, 24, 24); p.text(x.penalty!, 27, { weight: 800, x: L + 42, width: INNER - 42, gap: 6 }) } p.y += 8 }
   await p.qr(qr, '재미로 하는 놀이예요'); p.snip('오려서 지갑에 넣기', 22)
