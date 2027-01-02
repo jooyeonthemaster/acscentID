@@ -19,7 +19,7 @@ import './face-value.css'
 
 export default function FaceValueMode({ fit }: { fit: Fit }) {
   const flow = useFaceValueFlow()
-  const { home, page, fixed, voice, camera, attach, element, face, live, aim, count, retry, shot, value, step, side, paySide, strip, printFail, sending, rollMs, canSkip, skip, begin } = flow
+  const { home, page, fixed, voice, camera, attach, element, face, live, aim, count, retry, shot, value, step, side, turnSay, paySide, strip, printFail, sending, rollMs, canSkip, skip, begin } = flow
   const cm = strip ? Math.round(strip.h / DOTS_PER_CM) : 0
   const marks = useMemo(() => (face && (page === 'start' || page === 'aim') ? Object.entries(face.parts).map(([key, box]) => ({ key, box })) : []), [face, page])
 
@@ -68,7 +68,7 @@ export default function FaceValueMode({ fit }: { fit: Fit }) {
       {page === 'turn' && (
         <section className="fv-aim fv-turn" data-side={side}>
           <p className="fv-who">{voice.name}</p>
-          <h2 className="fv-say" key={side}>{side === 'right' ? voice.turnRight : side === 'left' ? voice.turnLeft : voice.turnOk}</h2>
+          <h2 className="fv-say" key={turnSay}>{turnSay}</h2>
           <InkCamera element={element} live={live} />
           {canSkip && <button type="button" className="fv-skip" onClick={skip}>건너뛰기</button>}
           <TurnGauge turn={face?.turn ?? 0} side={side} />

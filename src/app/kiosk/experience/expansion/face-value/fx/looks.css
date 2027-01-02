@@ -66,7 +66,7 @@
 .kx-root .fx[data-look='tal'] .lk-start .fv-ask ul { position: absolute; inset: 0; margin: 0; }
 .kx-root .fx[data-look='tal'] .lk-start li button { position: absolute; bottom: 0; width: 180px; height: 700px; }
 .fx[data-look='tal'] .lk-start li:nth-child(1) button { left: 10px; } .fx[data-look='tal'] .lk-start li:nth-child(2) button { left: 190px; z-index: 1; } .fx[data-look='tal'] .lk-start li:nth-child(3) button { left: 370px; }
-.fx[data-look='tal'] .lk-start li img { position: absolute; left: 50%; bottom: 352px; width: var(--w); max-width: none; margin-left: calc(var(--w) / -2); pointer-events: none; transform-origin: 50% 90%; transform: translate(var(--x, 0), var(--y, 0)) rotate(var(--r, 0deg)); transition: transform .7s cubic-bezier(.3, 1.2, .4, 1), filter .4s; animation: tl-nod 5s ease-in-out infinite; }
+.fx[data-look='tal'] .lk-start li img { position: absolute; left: 50%; bottom: 352px; width: var(--w); max-width: none; margin-left: calc(var(--w) / -2); pointer-events: none; transform-origin: 50% 90%; transform: translate(var(--x, 0), var(--y, 0)) rotate(var(--r, 0deg)); transition: transform .7s cubic-bezier(.3, 1.2, .4, 1), filter .4s, opacity .35s; animation: tl-nod 5s ease-in-out infinite; }
 .fx[data-look='tal'] .lk-start li[data-who='granny'] { --w: 226px; --r: -8deg; --x: 12px; --y: 0px; }
 .fx[data-look='tal'] .lk-start li[data-who='boss'] { --w: 246px; --y: 10px; }
 .fx[data-look='tal'] .lk-start li[data-who='pal'] { --w: 228px; --r: 8deg; --x: -12px; --y: 0px; }
@@ -74,6 +74,8 @@
 @keyframes tl-nod { 0%, 100% { rotate: -1.6deg; } 50% { rotate: 1.6deg; translate: 0 -6px; } }
 /* 사람이 다가오면 탈이 아래로 물러나고, 거울 속 얼굴에 나무 탈이 씌워진다 */
 .fx[data-look='tal'][data-near] .lk-start li img { transform: translate(0, 0) rotate(0deg) scale(.36); transform-origin: 50% 100%; }
+/* 가운데 탈은 손님 입을 가린다 — 손님 얼굴로 옮겨 간 듯 커지며 사라진다 */
+.fx[data-look='tal'][data-near] .lk-start:not([data-fixed]) li[data-who='boss'] img { transform: translateY(-40px) scale(1.15); opacity: 0; }
 .fx[data-look='tal'] .lk-who { position: absolute; left: 6px; right: 6px; bottom: 26px; height: 186px; display: grid; align-content: center; gap: 14px; background: var(--card); color: #0c0b0e; text-align: center; }
 .fx[data-look='tal'] .lk-who b { font-size: 44px; font-weight: 700; }
 .fx[data-look='tal'] .lk-who span { padding: 0 14px; font-size: 21px; font-weight: 800; line-height: 1.3; word-break: keep-all; }
@@ -124,6 +126,7 @@
 .fx[data-look='tal'] .fv-slot::before { box-shadow: 0 0 26px 4px #ff3a20; }
 .fx[data-look='bujeok'] .fv-done { padding: 46px 46px 46px; }
 .fx:is([data-look='bujeok'], [data-look='mokpan']) .fv-length b { font-weight: 400; }
+.fx[data-look='bujeok'] .fv-length b { color: var(--deep); }
 .fx[data-look='mokpan'] .fv-length b { color: var(--white); letter-spacing: -.06em; }
 .fx[data-look='mokpan'] .fv-done header { display: block; }
 .kx-root .fx[data-look='mokpan'] .fv-length-note { margin-top: 16px; max-width: 250px; }

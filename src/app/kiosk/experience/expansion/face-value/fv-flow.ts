@@ -7,8 +7,7 @@ import { getKioskBridge, type KioskPayResult } from '@/lib/kiosk/kiosk-bridge'
 import { preloadFaceScan, warmFaceScan } from '@/app/booth/programs/face-scan'
 import { canvasBlob } from '../../kx-canvas'
 import { useKx, useKxCamera, useKxScreen } from '../../kx'
-import type { Pt } from '@/lib/booth/programs/face-measure'
-import { cutOut, grabFrame, readShot, SLICES, useLiveFace, type FaceShot, type LiveFace } from './fv-face'
+import { cutOut, grabFrame, readShot, SLICES, useLiveFace, type FaceShot, type LiveFace, type OnMarks } from './fv-face'
 import { drawStrip, loadStripFonts } from './fv-strip'
 import { fvSound, hush, loadVoices, speak, talkLeft, unlockSound, type VoiceLine } from './fv-sound'
 
@@ -50,10 +49,12 @@ function nextNumber(): number {
   } catch { return 1 }
 }
 
-export type AimState = 'none' | 'far' | 'turn' | 'smile' | 'hold'
-function aimOf(f: LiveFace | null): AimState {
+export type AimState = 'none' | 'far' | 'side' | 'turn' | 'smile' | 'hold'
+/** counting — 셋을 세는 중에는 가운데를 조금 벗어나도 봐준다(경계에서 세다 말다 하지 않게) */
+function aimOf(f: LiveFace | null, counting: boolean): AimState {
   if (!f) return 'none'
   if (f.box.x1 - f.box.x0 < 0.3) return 'far'
+  if (Math.abs((f.box.x0 + f.box.x1) / 2 - 0.5) > (counting ? 0.25 : 0.2)) return 'side'
   if (Math.abs(f.turn) > 0.13) return 'turn'
   if (f.smile > 0.45 || f.jaw > 0.2) return 'smile'
   return 'hold'
@@ -78,8 +79,8 @@ export interface FlowTiming {
 export const INK_TIMING: FlowTiming = { scanIntro: 700, scanEach: 1033, scanTail: 700, turnHold: 380, finale: 0, every: 150, doneIdle: 45 }
 
 export interface FlowHooks {
-  /** 얼굴을 찾을 때마다 478점(거울 좌표 0~1)과 그 그림을 본 때(performance.now). 없으면 null */
-  onMarks?: (marks: Pt[] | null, at: number) => void
+  /** 얼굴을 찾을 때마다 478점(거울 좌표 0~1)과 그 점을 잰 그림 */
+  onMarks?: OnMarks
   /** 셔터를 누른 순간의 사진 — front 는 정면, 나머지는 옆모습 */
   onShutter?: (kind: 'front' | 'right' | 'left', raw: HTMLCanvasElement) => void
 }
@@ -88,7 +89,7 @@ export interface FlowHooks {
 export function useFaceValueFlow(timing: FlowTiming = INK_TIMING, hooks: FlowHooks = {}) {
   const hook = useRef(hooks)
   useEffect(() => { hook.current = hooks })
-  const onMarks = useCallback((marks: Pt[] | null, at: number) => hook.current.onMarks?.(marks, at), [])
+  const onMarks = useCallback<OnMarks>((marks, picture) => hook.current.onMarks?.(marks, picture), [])
   const { home, share } = useKx()
   const [fixed] = useState<FaceVoiceId | null>(() => { const v = params().get('voice'); return isFaceVoice(v) ? v : null })
   const [pay] = useState(() => {
@@ -184,7 +185,7 @@ export function useFaceValueFlow(timing: FlowTiming = INK_TIMING, hooks: FlowHoo
 
   const shutAt = useRef(0)
   // ───── 자리 맞추기 → 셋 세고 찍기
-  const aim = aimOf(face)
+  const aim = aimOf(face, count !== null)
   const [lenient, setLenient] = useState(false)
   useEffect(() => { if (page !== 'aim' || greet) return; const t = window.setTimeout(() => setLenient(true), 9000); return () => { window.clearTimeout(t); setLenient(false) } }, [page, greet])
   // 웃음을 못 참는 손님은 9초 뒤 그대로 찍는다(입은 「웃는 입」으로 읽는다)
@@ -213,7 +214,7 @@ export function useFaceValueFlow(timing: FlowTiming = INK_TIMING, hooks: FlowHoo
     if (page !== 'aim' || greet) return
     if (ready) { if (!said.current.hold) { said.current.hold = true; sayLine('hold') } return }
     if (aim === 'hold' || (retry && aim === 'none')) return
-    const tell = () => { if (said.current.guides < 4) { said.current.guides++; sayLine(aim) } }
+    const tell = () => { if (said.current.guides < 4) { said.current.guides++; if (aim !== 'side') sayLine(aim) } }
     const first = window.setTimeout(tell, 900), again = window.setInterval(tell, 7000)
     return () => { window.clearTimeout(first); window.clearInterval(again) }
   }, [page, greet, ready, aim, retry, sayLine])
@@ -271,6 +272,16 @@ export function useFaceValueFlow(timing: FlowTiming = INK_TIMING, hooks: FlowHoo
   const toTurn = useCallback(() => { unlockSound(); sides.current = []; setSide('right'); setPage('turn') }, [])
   const turned = page === 'turn' && !!face && (side === 'right' ? face.turn > TURN_AT : side === 'left' ? face.turn < -TURN_AT : false)
   const nextSide = useCallback(() => setSide((s) => (s === 'right' ? 'left' : 'ok')), [])
+  // 고개를 너무 돌렸거나 자리를 떴다 — 잠깐 놓친 것은 넘긴다
+  const lastTurn = useRef(0)
+  useEffect(() => { if (face) lastTurn.current = face.turn }, [face])
+  const [lost, setLost] = useState<'much' | 'gone' | null>(null)
+  useEffect(() => {
+    if (page !== 'turn' || side === 'ok' || face) return
+    const t = window.setTimeout(() => setLost(Math.abs(lastTurn.current) > 0.15 ? 'much' : 'gone'), 900)
+    return () => { window.clearTimeout(t); setLost(null) }
+  }, [page, side, face])
+  const turnSay = lost === 'much' ? '조금만 덜 돌려 주세요' : lost === 'gone' ? voice.aim.none : side === 'right' ? voice.turnRight : side === 'left' ? voice.turnLeft : voice.turnOk
   const [canSkip, setCanSkip] = useState(false)
   useEffect(() => {
     if (page !== 'turn' || side === 'ok') return
@@ -358,7 +369,7 @@ export function useFaceValueFlow(timing: FlowTiming = INK_TIMING, hooks: FlowHoo
 
   return {
     home, page, fixed, price, paper, paySide: pay.side, payDevice: pay.device, payReady, payState, voiceId, voice, camera, attach, element, face, live,
-    aim: (ready ? 'hold' : aim) as AimState, ready, greet, count, retry, shot, value, step, side, turned, strip, slip, fails, printFail, sending, rollMs, near, canSkip, skip: nextSide, payFailed: page === 'pay' && typeof payState === 'object',
+    aim: (ready ? 'hold' : aim) as AimState, ready, greet, count, retry, shot, value, step, side, turned, turnSay, strip, slip, fails, printFail, sending, rollMs, near, canSkip, skip: nextSide, payFailed: page === 'pay' && typeof payState === 'object',
     begin, startPay, quitPay, toTurn, reprint: () => { if (strip) void printStrip(strip.url) },
   }
 }

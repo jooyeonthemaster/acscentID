@@ -5,7 +5,6 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { FACE_VOICE_IDS, FACE_VOICES } from '@/lib/kiosk/expansion/face-value-lines'
-import type { Pt } from '@/lib/booth/programs/face-measure'
 import { Cta, DoneNote, Offer, PayArrow, PrintFail, PrintSlot, Resting, START_LINE, Taste } from '../fv-parts'
 import { SLICES } from '../fv-face'
 import { useFaceValueFlow, type FlowTiming, type Page } from '../fv-flow'
@@ -20,7 +19,7 @@ import '../face-value.css'
 import './face-value-fx.css'
 import './looks.css'
 
-const TIMING: FlowTiming = { scanIntro: 2600, scanEach: 1250, scanTail: 800, turnHold: 620, finale: LOOKS.neon.finale, every: 55, talk: true, doneIdle: 45 }
+const TIMING: FlowTiming = { scanIntro: 2600, scanEach: 1250, scanTail: 800, turnHold: 620, finale: LOOKS.neon.finale, every: 33, talk: true, doneIdle: 45 }
 /** 마무리에서 유형 이름이 하나씩 박히기 시작하는 때(하나가 머무는 시간은 디자인마다 — looks.ts) */
 const SLAM_FROM = 300
 
@@ -52,10 +51,10 @@ export default function FaceValueFx({ look: lookId, fit }: { look: LookId; /** �
   const [slam, setSlam] = useState(-1)
   const grip = useRef<number | null>(null)
   const flow = useFaceValueFlow(timing, {
-    onMarks: (m: Pt[] | null, at) => stage.current?.setLive(m, at),
+    onMarks: (m, picture) => stage.current?.setLive(m, picture),
     onShutter: (kind, raw) => { if (kind === 'front') { sides.current = {}; stage.current?.shoot(raw); fvSound.boom(); fvSound.fall() } else sides.current[kind] = raw },
   })
-  const { home, page, fixed, paySide, voice, camera, attach, element, face, live, aim, ready, greet, near, count, retry, shot, value, step, side, turned, strip, printFail, sending, rollMs, canSkip, skip, begin } = flow
+  const { home, page, fixed, paySide, voice, camera, attach, element, face, live, aim, ready, greet, near, count, retry, shot, value, step, side, turned, turnSay, strip, printFail, sending, rollMs, canSkip, skip, begin } = flow
   const state = useRef<HudState>({ face: live, readyAt: 0, turnedAt: 0, turnHold: TIMING.turnHold, parts: [...SLICES], sides: {}, each: TIMING.scanEach / 1000 })
 
   useEffect(() => {
@@ -155,7 +154,7 @@ export default function FaceValueFx({ look: lookId, fit }: { look: LookId; /** �
         </section>
       )}
 
-      {page === 'turn' && <section className="fv-aim fv-turn" data-side={side}><Say text={side === 'right' ? voice.turnRight : side === 'left' ? voice.turnLeft : voice.turnOk} key={side} />{canSkip && <button type="button" className="fv-skip" onClick={skip}>건너뛰기</button>}</section>}
+      {page === 'turn' && <section className="fv-aim fv-turn" data-side={side}><Say text={turnSay} key={turnSay} />{canSkip && <button type="button" className="fv-skip" onClick={skip}>건너뛰기</button>}</section>}
 
       {page === 'final' && value?.items[slam] && (lookId === 'bujeok' || lookId === 'mokpan') && <LookFinal look={lookId} item={value.items[slam]} key={slam} />}
       {page === 'final' && value && (lookId === 'neon' || lookId === 'tal') && (

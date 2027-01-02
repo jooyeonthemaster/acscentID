@@ -6,7 +6,7 @@ import { LM, type Pt } from '@/lib/booth/programs/face-measure'
 import { KX_PHOTO_RATIO } from '../../../kx'
 import { loadVision } from '../../../kx-vision'
 import type { Crop, FaceShot } from '../fv-face'
-import { bandCrop, frameAt } from '../fv-face'
+import { bandCrop } from '../fv-face'
 import { FACE_EDGES, FACE_FEATURES, FACE_TRIS, MEAN_FACE } from './fx-face-data'
 import { BLUR_F, DOTS_F, DOTS_V, FULL_V, HALO_F, HALO_V, LINE_F, LINE_V, MIX_F, PAPER_F, PAPER_V, PLATE_F, PLATE_V, QUAD_F, QUAD_V, ROLL_F, ROLL_V, SKIN_F, SKIN_V } from './fx-shaders'
 import { FACE_BANDS, type FaceBand } from '@/lib/kiosk/expansion/face-value'
@@ -29,30 +29,20 @@ class Marks {
   c = new THREE.Vector3()
   w = 0.4
   rate = 14
-  /** 얼굴이 움직이는 빠르기(화면 폭/초)와 마지막으로 본 때(초) — 찾는 데 걸린 만큼 앞서 그려 선이 얼굴에 붙어 있게 한다 */
-  private vel = [0, 0]
-  private seen = 0
   constructor() {
     this.tex = new THREE.DataTexture(this.data, N, 2, THREE.RGBAFormat, THREE.FloatType)
     this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter
     this.mean(); this.step(1, true)
   }
-  /** 움직이는 얼굴 — at(초)에 본 자리. 빠르기를 같이 적는다 */
-  follow(f: Pt[], at: number) {
-    const g = this.goal, mid = () => [1, 33, 263, 152].reduce((s, i) => [s[0] + g[i * 3] / 4, s[1] + g[i * 3 + 1] / 4], [0, 0]), was = mid(), dt = at - this.seen
-    this.aim(f); const now = mid(), fresh = dt > 0.005 && dt < 0.3
-    this.vel = this.vel.map((v, i) => (fresh ? v + (clamp((now[i] - was[i]) / dt, -2, 2) - v) * 0.65 : 0)); this.seen = at
-  }
-  still() { this.vel = [0, 0] }
   /** 거울 좌표(0~1) → 화면 폭 = 1 좌표 */
   aim(f: Pt[]) { for (let i = 0; i < N; i++) { this.goal[i * 3] = f[i].x - 0.5; this.goal[i * 3 + 1] = (0.5 - f[i].y) / KX_PHOTO_RATIO; this.goal[i * 3 + 2] = -(f[i].z ?? 0) } }
   mean() { for (let i = 0; i < N; i++) { this.goal[i * 3] = MEAN_FACE[i * 3] * 0.00046; this.goal[i * 3 + 1] = -MEAN_FACE[i * 3 + 1] * 0.00046 + 0.04; this.goal[i * 3 + 2] = -MEAN_FACE[i * 3 + 2] * 0.00046 } }
-  /** frame — 지금 화면에 보이는 카메라 그림의 때(초) */
-  step(dt: number, snap = false, frame = 0) {
-    // 가만히 있으면 떨림을 누르고, 움직이면 바로 따라간다
-    const speed = Math.hypot(this.vel[0], this.vel[1]), go = clamp((speed - 0.03) / 0.08), ahead = frame ? clamp(frame - this.seen, 0, 0.12) * go : 0
-    const k = snap ? 1 : 1 - Math.exp(-dt * mix(this.rate, 160, go)), d = this.data, off = N * 4, lead = [this.vel[0] * ahead, this.vel[1] * ahead, 0]
-    for (let i = 0; i < N; i++) for (let j = 0; j < 3; j++) d[i * 4 + j] += (this.goal[i * 3 + j] + lead[j] - d[i * 4 + j]) * k
+  /** 카메라를 따라가는 중인가 — 화면의 그림과 점이 같은 순간의 것이라, 떨림만 누르고 움직이면 바로 붙인다 */
+  live = false
+  step(dt: number, snap = false) {
+    const d = this.data, g = this.goal, off = N * 4, gap = this.live ? [1, 33, 263, 152].reduce((s, i) => s + Math.hypot(g[i * 3] - d[i * 4], g[i * 3 + 1] - d[i * 4 + 1]) / 4, 0) / this.w : 0
+    const k = snap ? 1 : mix(1 - Math.exp(-dt * this.rate), 1, clamp((gap - 0.004) / 0.008))
+    for (let i = 0; i < N; i++) for (let j = 0; j < 3; j++) d[i * 4 + j] += (g[i * 3 + j] - d[i * 4 + j]) * k
     d.fill(0, off)
     for (let t = 0; t < FACE_TRIS.length; t += 3) {
       const a = FACE_TRIS[t] * 4, b = FACE_TRIS[t + 1] * 4, c = FACE_TRIS[t + 2] * 4
@@ -103,8 +93,8 @@ export interface PanelBox { x: number; y: number; w: number; h: number; on: numb
 interface Panel { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; box: PanelBox }
 
 export const PARTS = ['forehead', 'brow', 'eye', 'nose', 'mouth', 'chin'] as const
-/** 부위마다 이끄는 선이 시작하는 점 */
-export const PART_AT = [LM.foreheadTop, 105, LM.eyeTopL, LM.noseTip, LM.mouthL, LM.chin] as const
+/** 부위마다 이끄는 선이 시작하는 점 — 칸이 놓인 쪽(왼 · 오 번갈아)의 눈썹 · 눈 · 입꼬리 */
+export const PART_AT = [LM.foreheadTop, 334, LM.eyeTopR, LM.noseTip, LM.mouthR, LM.chin] as const
 const LOOK = [[-0.42, 0.3], [0.5, 0.12], [-0.3, 0.02], [0.78, -0.02], [-0.55, -0.12], [0.36, -0.3]] as const
 
 /** 말린 결과지 — 읽는 빠르기(화면 폭/초. 한 바퀴 약 100초) · 빠른 감기가 잦아드는 정도 */
@@ -293,17 +283,38 @@ export class FxStage {
     this.videoTex = new THREE.VideoTexture(el); this.videoTex.colorSpace = THREE.NoColorSpace; this.videoTex.generateMipmaps = false
     this.useVideo()
   }
-  private useVideo() { if (this.videoTex) { this.pic.uPic.value = this.videoTex; this.pic.uMask.value = this.blank } }
-  setLive(f: Pt[] | null, at = 0) {
-    this.live = f
-    if (!f) this.main.still()
-    if (this.page === 'start' || this.page === 'aim' || this.page === 'turn') { if (f) this.main.follow(f, at / 1000); else if (this.page === 'start') this.main.mean() }
+  /** 카메라를 그대로 비춘다(얼굴이 없을 때) */
+  private useVideo() { if (this.videoTex && !this.frozen) { this.pic.uPic.value = this.videoTex; this.pic.uMask.value = this.blank; this.cropVideo() } }
+  private cropVideo() {
+    const v = this.video; if (!v?.videoWidth) return
+    const vw = v.videoWidth, vh = v.videoHeight, cw = Math.min(vw, vh * KX_PHOTO_RATIO), ch = cw / KX_PHOTO_RATIO
+    // 거울이라 오른쪽 끝에서 거꾸로 읽는다
+    this.pic.uCrop.value.set(((vw + cw) / 2) / vw, (vh - ch) / 2 / vh, -cw / vw, ch / vh)
+  }
+  /** 얼굴을 잰 바로 그 그림을 비춘다 — 선과 얼굴이 어긋날 수 없다 */
+  private mirror: THREE.CanvasTexture | null = null
+  private usePicture(c: HTMLCanvasElement) {
+    const old = this.mirror?.image as HTMLCanvasElement | undefined
+    // 카메라가 바뀌어 크기가 달라지면 새로 만든다
+    if (!this.mirror || old?.width !== c.width || old.height !== c.height) { this.mirror?.dispose(); this.mirror = new THREE.CanvasTexture(c); this.mirror.colorSpace = THREE.NoColorSpace; this.mirror.generateMipmaps = false; this.mirror.minFilter = THREE.LinearFilter }
+    this.mirror.image = c; this.mirror.needsUpdate = true
+    this.pic.uPic.value = this.mirror; this.pic.uMask.value = this.blank; this.pic.uCrop.value.set(0, 0, 1, 1)
+  }
+  /** 셔터를 누른 뒤 — 찍은 사진을 카메라가 덮지 않게 */
+  private frozen = false
+  setLive(f: Pt[] | null | undefined, picture: HTMLCanvasElement | null) {
+    const was = this.live
+    if (f !== undefined) this.live = f
+    if (this.frozen || (this.page !== 'start' && this.page !== 'aim' && this.page !== 'turn')) return
+    if (picture && this.live) this.usePicture(picture); else this.useVideo()
+    this.main.live = !!this.live
+    if (f) { this.main.aim(f); if (!was && this.page !== 'start') this.main.step(1, true) } else if (!this.live && this.page === 'start') this.main.mean()
   }
   /** 셔터 — 화면이 그 순간에 멈춘다 */
   shoot(raw: HTMLCanvasElement) {
     const tex = this.keep(new THREE.CanvasTexture(raw)); tex.colorSpace = THREE.NoColorSpace
     this.pic.uPic.value = tex; this.pic.uCrop.value.set(0, 0, 1, 1); this.pic.uMask.value = this.blank
-    this.main.still(); this.shotTex = tex; this.shot = null; this.flash(1)
+    this.frozen = true; this.main.live = false; this.shotTex = tex; this.shot = null; this.flash(1)
     void loadVision('faces').then((engine) => {
       const c = document.createElement('canvas'); c.width = 540; c.height = 720; c.getContext('2d', { willReadFrequently: true })!.drawImage(raw, 0, 0, 540, 720)
       const all = engine.detect(c).faceLandmarks; if (!all.length || this.ended) return
@@ -352,12 +363,12 @@ export class FxStage {
   }
   setPage(page: Page) {
     if (page === this.page) return
-    const was = this.page; this.main.still()
+    const was = this.page
     this.page = page; this.at = this.now; this.main.rate = 14; this.slam = null
-    if (page === 'start' || page === 'aim' || page === 'turn') { if (was !== 'start' && was !== 'aim') this.useVideo(); if (page === 'start' && !this.live) this.main.mean() }
+    if (page === 'start' || page === 'aim' || page === 'turn') { this.frozen = false; if (was !== 'start' && was !== 'aim') this.useVideo(); if (page === 'start' && !this.live) this.main.mean() }
     if (page === 'aim') this.kick(0.6)
     if (page === 'turn') { this.v.vid = 0; this.kick(1); this.sideAt = this.now }
-    if (page === 'final') { if (this.shotTex) { this.pic.uPic.value = this.shotTex; this.pic.uCrop.value.set(0, 0, 1, 1); this.pic.uMask.value = this.shotMask ?? this.blank } this.main.goal.set(this.ghost.goal); this.main.step(1, true); this.v.burst = 1; this.v.dock = 1; this.v.yaw = -1.2; this.flash(0.7) }
+    if (page === 'final') { if (this.shotTex) { this.pic.uPic.value = this.shotTex; this.pic.uCrop.value.set(0, 0, 1, 1); this.pic.uMask.value = this.shotMask ?? this.blank } this.main.live = false; this.main.goal.set(this.ghost.goal); this.main.step(1, true); this.v.burst = 1; this.v.dock = 1; this.v.yaw = -1.2; this.flash(0.7) }
     if (page === 'print' || page === 'done') { this.v.burst = 0; this.v.skin = 0; this.goal.burst = 0 }
     if (page === 'print') this.flash(0.9)
     // 빠르게 감기다가 첫머리에서 느려진다
@@ -450,6 +461,8 @@ export class FxStage {
       }
     }
     if (this.look.n) this.restyle(t)
+    // 얼굴이 없으면 선도 없다 — 놓친 자리에 남겨 두지 않는다
+    if ((this.page === 'aim' || this.page === 'turn') && !this.live) this.to({ feat: 0, wire: 0 }, 11)
     this.to({ split: 0, shake: 0 }, 9); this.to({ flash: 0 }, this.page === 'scan' ? 5 : 7)
   }
 
@@ -508,7 +521,7 @@ export class FxStage {
     this.direct()
     const v = this.v
     for (const k in v) { const key = k as Key; v[key] += (this.goal[key] - v[key]) * (1 - Math.exp(-dt * (this.rate[key] ?? 5))) }
-    this.main.step(dt, false, this.video ? frameAt(this.video) / 1000 : 0); this.levels()
+    this.main.step(dt); this.levels()
     if (this.page === 'done' && !this.held) { this.spin += (ROLL_SPEED - this.spin) * (1 - Math.exp(-dt * ROLL_EASE)); this.off += this.spin * dt }
     this.apply()
     const r = this.renderer, { bg, ground } = this.look
@@ -529,16 +542,13 @@ export class FxStage {
   private levels() {
     if (this.now - this.levelAt < 0.4) return
     this.levelAt = this.now
-    const src = this.pic.uPic.value === this.videoTex ? this.video : (this.shotTex?.image as HTMLCanvasElement | undefined)
+    const on = this.pic.uPic.value
+    // 얼굴 없이 벽만 비칠 때는 맞추지 않는다 — 민무늬 벽은 전체가 「가장 어두운 곳」이 되어 새까매진다
+    if (on === this.videoTex) { this.cropVideo(); return }
+    const src = (on === this.mirror ? this.mirror?.image : this.shotTex?.image) as HTMLCanvasElement | undefined
     if (!src) return
-    const g = this.probe.getContext('2d', { willReadFrequently: true })!, video = src instanceof HTMLVideoElement
-    if (video) {
-      const vw = src.videoWidth, vh = src.videoHeight; if (!vw) return
-      const cw = Math.min(vw, vh * KX_PHOTO_RATIO), ch = cw / KX_PHOTO_RATIO, x = (vw - cw) / 2, y = (vh - ch) / 2
-      // 거울이라 오른쪽 끝에서 거꾸로 읽는다
-      this.pic.uCrop.value.set((x + cw) / vw, y / vh, -cw / vw, ch / vh)
-      g.drawImage(src, x, y, cw, ch, 0, 0, 48, 64)
-    } else g.drawImage(src, 0, 0, 48, 64)
+    const g = this.probe.getContext('2d', { willReadFrequently: true })!
+    g.drawImage(src, 0, 0, 48, 64)
     const d = g.getImageData(0, 0, 48, 64).data, l: number[] = []
     for (let y = 12; y < 48; y++) for (let x = 10; x < 38; x++) { const i = (y * 48 + x) * 4; l.push((0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255) }
     l.sort((a, b) => a - b)
@@ -654,7 +664,7 @@ export class FxStage {
   dispose() {
     this.ended = true
     this.scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose() })
-    this.owned.forEach((o) => o.dispose()); this.videoTex?.dispose(); this.blank.dispose(); this.main.tex.dispose(); this.ghost.tex.dispose()
+    this.owned.forEach((o) => o.dispose()); this.videoTex?.dispose(); this.mirror?.dispose(); this.blank.dispose(); this.main.tex.dispose(); this.ghost.tex.dispose()
     this.rt.dispose(); this.blurA.dispose(); this.blurB.dispose(); this.blur.dispose(); this.out.dispose(); this.quad.geometry.dispose(); this.renderer.dispose()
   }
 }

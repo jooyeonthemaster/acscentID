@@ -40,7 +40,7 @@ export function Taste({ shot, value }: { shot: FaceShot; value: FaceValue }) {
   }, [shot, value])
   return (
     <div className="fv-paper">
-      <h2>{value.title}</h2>
+      <h2 style={{ '--len': value.title.length } as CSSProperties}>{value.title}</h2>
       <div className="fv-open">
         <header><b>{hero.name}</b><span>{hero.type}</span></header>
         {/* eslint-disable-next-line @next/next/no-img-element */}

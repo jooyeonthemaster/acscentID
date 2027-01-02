@@ -65,20 +65,11 @@ function liveOf(f: Pt[], shapes: { categoryName: string; score: number }[], crow
   }
 }
 
-/** 지금 화면에 보이는 카메라 그림이 나온 때(performance.now 시계). 같은 그림을 두 번 재지 않고, 선이 그림보다 얼마나 늦었는지 안다 */
-const shown = new WeakMap<HTMLVideoElement, number>()
-export function frameAt(video: HTMLVideoElement): number {
-  if (!('requestVideoFrameCallback' in video)) return performance.now()
-  if (!shown.has(video)) {
-    shown.set(video, 0)
-    const mark = (_: number, meta: { presentationTime: number }) => { shown.set(video, meta.presentationTime); video.requestVideoFrameCallback(mark) }
-    video.requestVideoFrameCallback(mark)
-  }
-  return shown.get(video) || performance.now()
-}
+/** 얼굴을 찾을 때마다 — marks 는 478점(없으면 null, 잠깐 놓쳤으면 undefined), picture 는 바로 그 점을 잰 거울 그림(3:4). 화면이 이 그림을 그리면 선이 얼굴에서 떨어지지 않는다 */
+export type OnMarks = (marks: Pt[] | null | undefined, picture: HTMLCanvasElement | null) => void
 
 /** 지금 앞에 선 사람(가장 큰 얼굴) — 못 찾으면 null */
-export function useLiveFace(element: () => HTMLVideoElement | null, active: boolean, ref: React.RefObject<LiveFace | null>, every = 150, onMarks?: (marks: Pt[] | null, at: number) => void): LiveFace | null {
+export function useLiveFace(element: () => HTMLVideoElement | null, active: boolean, ref: React.RefObject<LiveFace | null>, every = 150, onMarks?: OnMarks): LiveFace | null {
   const [face, setFace] = useState<LiveFace | null>(null)
   useEffect(() => {
     if (!active) return
@@ -89,17 +80,24 @@ export function useLiveFace(element: () => HTMLVideoElement | null, active: bool
     // 보던 얼굴은 그 둘레만 크게 잘라 다시 본다 — 전체를 줄여 볼 때보다 윤곽이 2.5배 정확하고 걸리는 시간은 같다(lines-check.cjs)
     const near = document.createElement('canvas'); near.width = near.height = 512
     const ng = near.getContext('2d', { willReadFrequently: true })!
-    const closeUp = (video: HTMLVideoElement, b: Box, find: (c: HTMLCanvasElement) => FaceLandmarkerResult) => {
-      const vw = video.videoWidth, vh = video.videoHeight, cw = Math.min(vw, vh * KX_PHOTO_RATIO), ch = cw / KX_PHOTO_RATIO, ox = (vw - cw) / 2, oy = (vh - ch) / 2
+    // 재는 그림 — 화면도 이 그림을 그린다. 그리는 중인 것을 덮지 않게 두 장을 번갈아 쓴다
+    const pads = [0, 1].map(() => document.createElement('canvas')); let flip = 0
+    const hold = (video: HTMLVideoElement) => {
+      const pad = pads[(flip ^= 1)], h = Math.round(Math.min(1440, video.videoHeight, video.videoWidth / KX_PHOTO_RATIO)), w = Math.round(h * KX_PHOTO_RATIO)
+      if (pad.width !== w || pad.height !== h) { pad.width = w; pad.height = h }
+      drawMirror(pad.getContext('2d')!, video, w, h)
+      return pad
+    }
+    const closeUp = (pad: HTMLCanvasElement, b: Box, find: (c: HTMLCanvasElement) => FaceLandmarkerResult) => {
+      const cw = pad.width, ch = pad.height
       const s = Math.max((b.x1 - b.x0) * cw, (b.y1 - b.y0) * ch) * 1.6, x = ((b.x0 + b.x1) / 2) * cw - s / 2, y = ((b.y0 + b.y1) / 2) * ch - s / 2
       ng.fillStyle = '#888'; ng.fillRect(0, 0, 512, 512)
-      // 거울 좌표의 x → 카메라 그림에서는 오른쪽 끝에서 거꾸로
-      ng.save(); ng.translate(512, 0); ng.scale(-1, 1); ng.drawImage(video, ox + cw - x - s, oy + y, s, s, 0, 0, 512, 512); ng.restore()
+      ng.drawImage(pad, x, y, s, s, 0, 0, 512, 512)
       const r = find(near); if (!r.faceLandmarks.length) return null
       const off = (f: Pt[]) => Math.hypot(f[LM.noseTip].x - 0.5, f[LM.noseTip].y - 0.5), i = r.faceLandmarks.reduce((a, f, k) => (off(f) < off(r.faceLandmarks[a]) ? k : a), 0)
       return { marks: r.faceLandmarks[i].map((p) => ({ x: (p.x * s + x) / cw, y: (p.y * s + y) / ch, z: ((p.z ?? 0) * s) / cw })) as Pt[], shapes: r.faceBlendshapes?.[i]?.categories ?? [] }
     }
-    let missed = 0, turnNo = 0, crowd = false, seenAt = 0
+    let missed = 0, turnNo = 0, crowd = false, seenAt = -1
     const tick = async () => {
       const began = performance.now()
       try {
@@ -108,15 +106,15 @@ export function useLiveFace(element: () => HTMLVideoElement | null, active: bool
           const engine = await loadVision('faces')
           if (!alive) return
           // 여럿인지 · 누가 큰지는 다섯 번에 한 번 전체를 보고, 그 사이에는 보던 얼굴만 따라간다
-          const at = frameAt(video)
-          if (at === seenAt) return
-          seenAt = at
+          if (video.currentTime === seenAt) return
+          seenAt = video.currentTime
+          const pad = hold(video)
           const last = ref.current?.box
           if (last && turnNo++ % 5) {
-            const seen = closeUp(video, last, (x) => engine.detect(x))
-            if (seen) { missed = 0; ref.current = liveOf(seen.marks, seen.shapes, crowd); setFace(ref.current); onMarks?.(seen.marks, at); return }
+            const seen = closeUp(pad, last, (x) => engine.detect(x))
+            if (seen) { missed = 0; ref.current = liveOf(seen.marks, seen.shapes, crowd); setFace(ref.current); onMarks?.(seen.marks, pad); return }
           }
-          drawMirror(g, video, c.width, c.height)
+          g.drawImage(pad, 0, 0, c.width, c.height)
           const r = engine.detect(c)
           const areas = r.faceLandmarks.map((f) => { const b = boxOf(f, [LM.cheekR, LM.cheekL, LM.chin, LM.foreheadTop]); return (b.x1 - b.x0) * (b.y1 - b.y0) })
           // 보던 사람을 이어 본다 — 옆 사람이 1.2배는 커야 바꾼다(둘이 나란히 서면 왔다 갔다 하지 않게)
@@ -125,18 +123,20 @@ export function useLiveFace(element: () => HTMLVideoElement | null, active: bool
           const pick = kept >= 0 && areas[big] < areas[kept] * 1.2 ? kept : big
           if (pick >= 0) {
             missed = 0; crowd = areas.some((a, i) => i !== pick && a > areas[pick] * 0.45)
-            const wide = r.faceLandmarks[pick], sharp = closeUp(video, liveOf(wide, [], crowd).box, (x) => engine.detect(x))
+            const wide = r.faceLandmarks[pick], sharp = closeUp(pad, liveOf(wide, [], crowd).box, (x) => engine.detect(x))
             const marks = sharp?.marks ?? wide
-            ref.current = liveOf(marks, sharp?.shapes ?? r.faceBlendshapes?.[pick]?.categories ?? [], crowd); setFace(ref.current); onMarks?.(marks, at)
+            ref.current = liveOf(marks, sharp?.shapes ?? r.faceBlendshapes?.[pick]?.categories ?? [], crowd); setFace(ref.current); onMarks?.(marks, pad)
           }
           // 한두 번 놓친 것은 넘어간다(깜빡임)
-          else if (++missed >= 3) { ref.current = null; setFace(null); onMarks?.(null, at) }
+          else if (++missed >= 3) { ref.current = null; setFace(null); onMarks?.(null, null) }
+          else onMarks?.(undefined, pad)
         }
       } catch (error) { console.warn('[face-value] 얼굴 찾기', error instanceof Error ? error.message : error) }
-      finally { if (alive) timer = window.setTimeout(tick, Math.max(every < 100 ? 8 : 40, every - (performance.now() - began))) }
+      finally { // 느린 기기에서도 그릴 틈을 남긴다 — 재는 데 걸린 시간의 절반은 쉰다
+        const took = performance.now() - began; if (alive) timer = window.setTimeout(tick, Math.max(every < 100 ? 8 : 40, took / 2, every - took)) }
     }
     void tick()
-    return () => { alive = false; window.clearTimeout(timer); ref.current = null; setFace(null); onMarks?.(null, performance.now()) }
+    return () => { alive = false; window.clearTimeout(timer); ref.current = null; setFace(null); onMarks?.(null, null) }
   }, [active, element, ref, every, onMarks])
   return face
 }

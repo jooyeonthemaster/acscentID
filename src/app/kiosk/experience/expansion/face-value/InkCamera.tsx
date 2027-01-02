@@ -47,8 +47,9 @@ export function InkCamera({ element, live, marks = [], children }: {
       for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > lum.length * 0.04) { a = v; break } }
       acc = 0
       for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > lum.length * 0.12) { b = v; break } }
-      lo += (a - lo) * 0.12; hi += (Math.max(a + 40, b) - hi) * 0.12
       const f = live.current
+      // 밝기는 얼굴이 있을 때만 맞춘다 — 민무늬 벽만 비칠 때 맞추면 벽 전체가 새까매진다
+      if (f) { lo += (a - lo) * 0.12; hi += (Math.max(a + 40, b) - hi) * 0.12 }
       if (f) { const k = 0.25; oval.x += ((f.box.x0 + f.box.x1) / 2 - oval.x) * k; oval.y += ((f.box.y0 + f.box.y1) / 2 - oval.y) * k; oval.w += (f.box.x1 - f.box.x0 - oval.w) * k }
       oval.on += ((f ? 1 : 0) - oval.on) * 0.12
       const cx = oval.x * W, cy = oval.y * H, rx = oval.w * W

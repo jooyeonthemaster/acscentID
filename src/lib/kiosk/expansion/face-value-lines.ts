@@ -12,7 +12,7 @@ export interface FaceVoice {
   pitch: string
   hello: string
   /** 자리 맞추기 — 얼굴 없음 · 멀다 · 옆을 봄 · 웃음 · 좋음 */
-  aim: { none: string; far: string; turn: string; smile: string; hold: string }
+  aim: { none: string; far: string; /** 화면 끝에 걸렸다(목소리 없음) */ side: string; turn: string; smile: string; hold: string }
   /** 재는 동안(차례로) */
   scan: string[]
   /** 맛보기 → 전체 권하기. {n} = 가려 둔 칸 수 */
@@ -29,7 +29,7 @@ export interface FaceVoice {
 export const FACE_VOICES: Record<FaceVoiceId, FaceVoice> = {
   granny: {
     name: '할머니', pitch: '좋은 말부터 해 주마', hello: '어디 보자, 우리 강아지 얼굴',
-    aim: { none: '얼굴을 보여 줘야 봐 주지', far: '눈이 침침혀, 가까이 와 봐', turn: '할미 눈을 똑바로 봐야지', smile: '웃는 건 이따 하고, 입은 잠깐 다물어 봐', hold: '옳지, 그대로 있어' },
+    aim: { none: '얼굴을 보여 줘야 봐 주지', far: '눈이 침침혀, 가까이 와 봐', side: '화면 가운데로 와 봐', turn: '할미 눈을 똑바로 봐야지', smile: '웃는 건 이따 하고, 입은 잠깐 다물어 봐', hold: '옳지, 그대로 있어' },
     scan: ['이마부터 찬찬히 볼거여', '눈썹도 보고, 눈도 보고', '콧대가 어디로 가나 보자', '턱까지 다 봤다'],
     offer: '할미가 할 말이 아직 한참 남았어',
     turnRight: '고개를 오른쪽으로 돌려 봐', turnLeft: '이제 왼쪽도 보자', turnOk: '옳지, 됐다. 이제 여기 봐라',
@@ -37,7 +37,7 @@ export const FACE_VOICES: Record<FaceVoiceId, FaceVoice> = {
   },
   boss: {
     name: '팀장님', pitch: '사실만 말씀드립니다', hello: '얼굴값 면담, 시작하겠습니다',
-    aim: { none: '앞으로 와 주세요. 얼굴이 안 보입니다', far: '한 걸음 앞으로 오시죠', turn: '정면을 봐 주시기 바랍니다', smile: '표정은 중립으로 부탁드립니다', hold: '좋습니다. 유지해 주세요' },
+    aim: { none: '앞으로 와 주세요. 얼굴이 안 보입니다', far: '한 걸음 앞으로 오시죠', side: '화면 가운데로 와 주세요', turn: '정면을 봐 주시기 바랍니다', smile: '표정은 중립으로 부탁드립니다', hold: '좋습니다. 유지해 주세요' },
     scan: ['이마부터 검토하겠습니다', '눈썹과 눈, 수치 확인 중입니다', '코 항목 넘어가겠습니다', '턱까지 검토 마쳤습니다'],
     offer: '세부 항목이 {n}건 더 있습니다',
     turnRight: '고개를 오른쪽으로 돌려 주세요', turnLeft: '왼쪽 측면도 부탁드립니다', turnOk: '확인했습니다. 이제 화면을 보셔도 됩니다',
@@ -45,7 +45,7 @@ export const FACE_VOICES: Record<FaceVoiceId, FaceVoice> = {
   },
   pal: {
     name: '절친', pitch: '울지 마라, 다 사실이다', hello: '야, 너 얼굴값 하는지 보자',
-    aim: { none: '야 어디 갔어, 얼굴 대', far: '왜 그렇게 멀어, 더 와', turn: '딴 데 보지 말고 나 봐', smile: '웃지 마, 나도 웃겨. 입만 잠깐 다물어', hold: '어 좋아, 그대로 멈춰' },
+    aim: { none: '야 어디 갔어, 얼굴 대', far: '왜 그렇게 멀어, 더 와', side: '옆으로 샜어, 가운데로 와', turn: '딴 데 보지 말고 나 봐', smile: '웃지 마, 나도 웃겨. 입만 잠깐 다물어', hold: '어 좋아, 그대로 멈춰' },
     scan: ['이마부터 까 볼게', '눈썹, 눈… 아 이거 할 말 많다', '코에서 딱 걸렸다', '턱까지 다 봤어. 각오해'],
     offer: '이거 말고도 할 말 {n}개 더 있어',
     turnRight: '고개 오른쪽으로 돌려 봐', turnLeft: '이제 왼쪽', turnOk: '오케이, 됐어. 이제 여기 봐',

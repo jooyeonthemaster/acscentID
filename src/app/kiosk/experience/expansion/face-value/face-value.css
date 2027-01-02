@@ -79,14 +79,18 @@
 
 /* 맛보기 */
 .fv-taste, .fv-print, .fv-done { background: var(--pen); }
-.fv-paper { position: absolute; top: 0; left: 40px; right: 40px; bottom: 0; padding: 30px 24px 0; overflow: hidden; background: #fff; animation: fv-drop .7s steps(14) both; }
+.fv-paper { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0 40px; padding: 30px 24px 14px; overflow: hidden; background: #fff; animation: fv-drop .7s steps(14) both; }
 @keyframes fv-drop { from { transform: translateY(-100%); } }
 .kx-root .fv-paper h2 { font: 700 42px/1.16 var(--pix); letter-spacing: -.02em; }
+/* 글이 길면 확대 사진만 줄어든다 — 아래 칸이 잘리지 않게 */
+.fv-paper > * { flex: none; }
+.fv-paper .fv-open { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+.fv-open > * { flex: none; }
 .fv-open { margin-top: 16px; padding-top: 12px; border-top: 5px solid var(--ink); }
 .fv-open header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 10px; }
 .fv-open header b { font: 700 46px/1 var(--pix); }
 .fv-open header span { font-size: 22px; font-weight: 800; }
-.fv-open img { display: block; width: 100%; max-height: 150px; object-fit: cover; image-rendering: pixelated; }
+.fv-open img { display: block; flex: 0 1 auto; width: 100%; min-height: 40px; max-height: 150px; object-fit: cover; image-rendering: pixelated; }
 .kx-root .fv-open > p { margin-top: 12px; padding: 12px 18px 14px; background: var(--ink); color: #fff; font-size: 26px; font-weight: 800; line-height: 1.38; }
 .kx-root .fv-paper ul { margin-top: 14px; border-top: 5px solid var(--ink); }
 .kx-root .fv-paper ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 10px; padding-top: 12px; }
@@ -96,7 +100,7 @@
 .fv-paper .fv-more { align-content: center; justify-items: center; gap: 4px; background: var(--pen); }
 .fv-paper li img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
 .fv-paper li i { width: var(--w); height: 9px; background: var(--ink); }
-.fv-cta { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 16px 40px 24px; text-align: center; background: var(--ink); color: #fff; }
+.fv-cta { position: relative; flex: none; margin-top: auto; z-index: 2; padding: 16px 40px 24px; text-align: center; background: var(--ink); color: #fff; }
 .kx-root .fv-cta p { font-size: 25px; font-weight: 800; line-height: 1.3; }
 .kx-root .fv-cta .fv-nudge { margin-bottom: 4px; font-size: 20px; font-weight: 600; }
 .kx-root .fv-cta button { width: 100%; min-height: 92px; margin-top: 12px; background: var(--pen); color: var(--ink); font: 700 38px/1 var(--pix); }

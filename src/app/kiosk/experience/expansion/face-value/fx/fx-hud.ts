@@ -28,6 +28,10 @@ export class Hud {
   private g: CanvasRenderingContext2D
   private box = { x: 280, y: 420, w: 300, h: 400, tilt: 0, on: 0 }
   private turn = 0
+  private dt = 1 / 60
+  private was = 0
+  /** 초당 rate 만큼 다가간다 — 느린 기기에서도 같은 시간에 따라온다 */
+  private near(rate: number) { return 1 - Math.exp(-this.dt * rate) }
   private c: FxStage['look']['hud']
   constructor(private canvas: HTMLCanvasElement, private look: FxStage['look']) { this.g = canvas.getContext('2d')!; this.c = look.hud }
   private pix(px: number, bold = true) { return `${bold ? 700 : 400} ${px}px ${this.c.font}` }
@@ -48,7 +52,7 @@ export class Hud {
     const dpr = Math.min(2, (window.devicePixelRatio || 1) * st.scale), W = st.w, H = st.h, g = this.g
     if (this.canvas.width !== Math.round(W * dpr) || this.canvas.height !== Math.round(H * dpr)) { this.canvas.width = Math.round(W * dpr); this.canvas.height = Math.round(H * dpr) }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.globalAlpha = 1; g.lineCap = 'butt'; g.textBaseline = 'alphabetic'
-    const t = st.now - st.at
+    const t = st.now - st.at; this.dt = clamp(st.now - this.was, 0.001, 0.1); this.was = st.now
     if (st.page === 'aim') this.target(st, s, ms)
     if (this.look.n && (st.page === 'start' || st.page === 'aim' || st.page === 'scan' || st.page === 'final')) { if (st.page === 'aim') this.ring(st, s, ms); else if (st.page === 'scan') this.carve(st, s, t) }
     else if (st.page === 'start') this.follow(st, s, st.near ? 1 : 0, false, ms)
@@ -64,9 +68,9 @@ export class Hud {
     if (s.face.current) {
       const top = st.project(LM.foreheadTop), chin = st.project(LM.chin), l = st.project(LM.cheekR), r = st.project(LM.cheekL)
       const w = Math.abs(r.x - l.x), pad = aim && s.readyAt ? 0.12 : 0.24, x = (l.x + r.x) / 2, h = chin.y - top.y
-      const k = 0.3; b.x += (x - b.x) * k; b.y += ((top.y + chin.y) / 2 - h * 0.04 - b.y) * k; b.w += (w * (1 + pad * 2) - b.w) * k; b.h += (h * (1.12 + pad * 1.4) - b.h) * k
+      const k = this.near(34); b.x += (x - b.x) * k; b.y += ((top.y + chin.y) / 2 - h * 0.04 - b.y) * k; b.w += (w * (1 + pad * 2) - b.w) * k; b.h += (h * (1.12 + pad * 1.4) - b.h) * k
     }
-    b.on += (on - b.on) * 0.14
+    b.on += (on - b.on) * this.near(9)
     if (b.on < 0.02) return
     g.globalAlpha = b.on
     const x0 = b.x - b.w / 2, y0 = b.y - b.h / 2, color = aim && s.readyAt ? this.c.hit : this.c.text, bottom = aim ? H : 620
@@ -97,7 +101,7 @@ export class Hud {
   /** 얼굴이 없거나 멀 때 — 얼굴을 채울 자리 */
   private target(st: FxStage, s: HudState, ms: number) {
     const f = s.face.current, far = !f || f.box.x1 - f.box.x0 < 0.3, g = this.g, W = st.w
-    this.want += ((far ? 1 : 0) - this.want) * 0.12
+    this.want += ((far ? 1 : 0) - this.want) * this.near(8)
     if (this.want < 0.02) return
     const pulse = 1 + 0.02 * Math.sin(ms / 260)
     g.globalAlpha = this.want; g.strokeStyle = this.c.hit; g.lineWidth = 7; g.setLineDash([26, 16]); g.lineDashOffset = -ms / 40
@@ -144,10 +148,10 @@ export class Hud {
   /** 자리 맞추기 — 얼굴 둘레. 부적은 붉은 먹 한 바퀴, 목판은 겹줄에 분홍, 탈은 단청 꽃잎이 하나씩 핀다 */
   private ring(st: FxStage, s: HudState, ms: number) {
     const b = this.box, g = this.g, W = st.w, live = s.face.current
-    if (live) { const top = st.project(LM.foreheadTop), chin = st.project(LM.chin), l = st.project(LM.cheekR), r = st.project(LM.cheekL), k = 0.3, h = Math.hypot(chin.x - top.x, chin.y - top.y), lx = l.x < r.x ? l : r, rx = l.x < r.x ? r : l; const tilt = Math.atan2(rx.y - lx.y, rx.x - lx.x)
+    if (live) { const top = st.project(LM.foreheadTop), chin = st.project(LM.chin), l = st.project(LM.cheekR), r = st.project(LM.cheekL), k = this.near(34), h = Math.hypot(chin.x - top.x, chin.y - top.y), lx = l.x < r.x ? l : r, rx = l.x < r.x ? r : l; const tilt = Math.atan2(rx.y - lx.y, rx.x - lx.x)
       // 점은 이마 위까지만 있다 — 머리카락까지 들어오게 위로 올려 잡는다
       b.x += ((l.x + r.x) / 2 + Math.sin(tilt) * h * 0.13 - b.x) * k; b.y += ((top.y + chin.y) / 2 - h * 0.13 - b.y) * k; b.w += (Math.abs(r.x - l.x) - b.w) * k; b.h += (h - b.h) * k; b.tilt += (tilt - b.tilt) * k }
-    b.on += ((live ? 1 : 0) - b.on) * 0.14
+    b.on += ((live ? 1 : 0) - b.on) * this.near(9)
     if (b.on < 0.02) return
     const p = s.readyAt ? clamp((ms - s.readyAt) / 1000) : 0, R = Math.max(b.w * 1.1, b.h) * 0.84, { n } = this.look, q = Math.PI * 2
     g.globalAlpha = b.on
@@ -225,7 +229,7 @@ export class Hud {
     if (!st.shot || !st.step) return
     // 아래 — 큰 숫자와 진행
     const num = String(Math.floor(pct)), big = (n === 2 ? 112 : 138) * k, x0 = (n === 1 ? 44 : 28) * k, y0 = H - (n === 2 ? 56 : n === 1 ? 48 : 44) * k
-    g.textAlign = 'left'; g.font = this.pix(big); g.fillStyle = n === 1 ? c.pen : c.text; g.fillText(num, x0, y0); const w = g.measureText(num).width
+    g.textAlign = 'left'; g.font = this.pix(big); g.fillStyle = n === 1 ? '#b81405' : c.text; g.fillText(num, x0, y0); const w = g.measureText(num).width
     g.font = this.pix(big * 0.42); g.fillStyle = n === 2 ? c.pen : g.fillStyle; g.fillText('%', x0 + w + 6 * k, y0)
     if (n === 2) {
       g.textAlign = 'right'; g.font = this.pix(54 * k); g.fillStyle = c.hit; g.fillText(s.parts[st.step - 1] ?? '', W - 28 * k, y0)
@@ -239,37 +243,34 @@ export class Hud {
 
   private turning(st: FxStage, s: HudState, ms: number) {
     const g = this.g, W = st.w, H = st.h, live = s.face.current?.turn ?? 0
-    this.turn += (live - this.turn) * 0.25
-    const c = st.project(LM.chin), cx = clamp(st.project(LM.cheekR).x / 2 + st.project(LM.cheekL).x / 2, W * 0.45, W * 0.55), cy = clamp(c.y - 10, 380, H - 356)
-    const R = 196, sq = 0.3, at = (a: number, r = R) => ({ x: cx + Math.sin(a) * r, y: cy + Math.cos(a) * r * sq })
+    this.turn += (live - this.turn) * this.near(17)
+    // 자 · 시범 · 찍힌 옆얼굴은 화면 아래에 한 판으로 모은다 — 얼굴을 따라다니면 입과 턱 위에 줄이 그어진다
+    const cx = W / 2, top = H - 234, high = 130, cy = top - 83, R = 196, sq = 0.3, at = (a: number, r = R) => ({ x: cx + Math.sin(a) * r, y: cy + Math.cos(a) * r * sq })
+    const floor = g.createLinearGradient(0, cy - 74, 0, cy + 26); floor.addColorStop(0, `${this.c.plate}00`); floor.addColorStop(1, `${this.c.plate}e6`); g.fillStyle = floor; g.fillRect(0, cy - 74, W, H - cy + 74)
     const goal = st.side === 'left' ? -1 : 1, max = 1.15, A = clamp(this.turn / 0.5, -1, 1) * max, need = (TURN_AT / 0.5) * max
-    // 목걸이처럼 두른 각도 자
     for (let i = -46; i <= 46; i++) {
       const a = (i / 46) * max * 1.12, big = i % 6 === 0, p = at(a), q = at(a, R + (big ? 26 : 13)), inGoal = st.side !== 'ok' && a * goal >= need
       const lit = this.turn * goal > 0 && a * goal > 0 && Math.abs(a) <= Math.abs(A)
       this.line(p.x, p.y, q.x, q.y, lit ? this.c.hit : inGoal ? this.c.pen : this.c.faint, big || inGoal ? 4 : 2)
     }
     const n0 = at(A, R - 34), n1 = at(A, R + 40); this.line(n0.x, n0.y, n1.x, n1.y, this.c.hit, 7)
+    // 가운데 — 이렇게 돌리라는 시범. 밝은 종이에서는 먹색으로 그려 손님 얼굴의 선과 가른다
     if (st.side !== 'ok') {
-      // 돌릴 쪽으로 흐르는 꺾쇠
-      for (let i = 0; i < 4; i++) { const k = (ms / 1000 + i / 4) % 1, x = cx + goal * (120 + k * 130), y = cy + 118; g.globalAlpha = Math.sin(k * Math.PI); g.strokeStyle = this.c.pen; g.lineWidth = 9; g.beginPath(); g.moveTo(x - goal * 10, y - 20); g.lineTo(x + goal * 10, y); g.lineTo(x - goal * 10, y + 20); g.stroke() }
-      g.globalAlpha = 1
-      if (s.turnedAt) { const p = clamp((ms - s.turnedAt) / s.turnHold); g.strokeStyle = this.c.hit; g.lineWidth = 10; g.beginPath(); g.ellipse(cx, cy, R + 44, (R + 44) * sq, 0, Math.PI / 2, Math.PI / 2 - goal * Math.PI * 2 * p, goal > 0); g.stroke() }
-    }
-    // 아래 가운데 — 이렇게 돌리라는 시범. 손님 얼굴에 겹치면 잘못 찾은 윤곽처럼 보여서 따로 둔다
-    if (st.side !== 'ok') {
-      const w = 168, h = 170, x = (W - w) / 2, y = H - 194, a = clamp(st.v.ghost), size = 118
-      g.fillStyle = this.c.plate; g.fillRect(x, y, w, h)
-      g.globalAlpha = a; g.lineWidth = 2.4; g.lineJoin = 'round'; g.strokeStyle = this.c.pen
-      for (const l of st.guide()) { g.beginPath(); l.forEach((p, i) => { const px = W / 2 + p.x * size, py = y + h / 2 + p.y * size; if (!i) { g.moveTo(px, py); return } const q = l[i - 1], mx = W / 2 + ((p.x + q.x) / 2) * size, my = y + h / 2 + ((p.y + q.y) / 2) * size; g.quadraticCurveTo(W / 2 + q.x * size, y + h / 2 + q.y * size, mx, my); if (i === l.length - 1) g.lineTo(px, py) }); g.stroke() }
+      const a = clamp(st.v.ghost), size = 92
+      g.globalAlpha = a; g.lineWidth = 2.4; g.lineJoin = 'round'; g.strokeStyle = this.look.light ? this.c.text : this.c.pen
+      for (const l of st.guide()) { g.beginPath(); l.forEach((p, i) => { const px = cx + p.x * size, py = top + high / 2 + p.y * size; if (!i) { g.moveTo(px, py); return } const q = l[i - 1], mx = cx + ((p.x + q.x) / 2) * size, my = top + high / 2 + ((p.y + q.y) / 2) * size; g.quadraticCurveTo(cx + q.x * size, top + high / 2 + q.y * size, mx, my); if (i === l.length - 1) g.lineTo(px, py) }); g.stroke() }
       g.globalAlpha = 1
     }
-    // 찍힌 옆얼굴
-    for (const [k, x] of [['left', 24], ['right', W - 24 - 128]] as const) {
-      const img = s.sides[k]; const y = H - 194, w = 128, h = 170
-      if (!img) { g.fillStyle = this.c.plate; g.globalAlpha = 0.75; g.fillRect(x, y, w, h); g.globalAlpha = 1 }
-      if (img) { g.save(); g.filter = 'grayscale(1) contrast(1.25)'; g.drawImage(img, img.width * 0.14, img.height * 0.08, img.width * 0.72, img.width * 0.72 * (h / w), x, y, w, h); g.restore(); g.globalCompositeOperation = 'multiply'; g.fillStyle = this.c.side; g.fillRect(x, y, w, h); g.globalCompositeOperation = 'source-over' }
-      this.corners(x - 4, y - 4, w + 8, h + 8, 16, img ? this.c.hit : this.c.faint, 3)
+    // 양옆 — 찍힌 옆얼굴이 놓일 자리. 돌릴 쪽 칸으로 꺾쇠가 흐르고, 맞게 돌리면 칸의 테두리가 차오른다
+    const w = 100, edge = this.look.n === 1 ? 46 : 28
+    for (const [k, x] of [['left', edge], ['right', W - edge - w]] as const) {
+      const img = s.sides[k], now = st.side === k
+      if (img) { const ih = img.width * 0.72 * (high / w); g.save(); g.filter = 'grayscale(1) contrast(1.25)'; g.drawImage(img, img.width * 0.14, img.height * 0.08, img.width * 0.72, ih, x, top, w, high); g.restore(); g.globalCompositeOperation = 'multiply'; g.fillStyle = this.c.side; g.fillRect(x, top, w, high); g.globalCompositeOperation = 'source-over' }
+      this.corners(x - 4, top - 4, w + 8, high + 8, 16, img ? this.c.hit : now ? this.c.pen : this.c.faint, now ? 4 : 3)
+      if (!now || img) continue
+      for (let i = 0; i < 3; i++) { const q = (ms / 1000 + i / 3) % 1, px = x + w / 2 + goal * (q * 100 - 64), py = top + high / 2; g.globalAlpha = Math.sin(q * Math.PI); g.strokeStyle = this.c.pen; g.lineWidth = 9; g.beginPath(); g.moveTo(px - goal * 10, py - 20); g.lineTo(px + goal * 10, py); g.lineTo(px - goal * 10, py + 20); g.stroke() }
+      g.globalAlpha = 1
+      if (s.turnedAt) { const all = (w + high + 16) * 2; g.strokeStyle = this.c.hit; g.lineWidth = 9; g.setLineDash([all * clamp((ms - s.turnedAt) / s.turnHold), all]); g.strokeRect(x - 4, top - 4, w + 8, high + 8); g.setLineDash([]) }
     }
   }
 
