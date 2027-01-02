@@ -19,13 +19,16 @@ const BODY: Partial<Record<ArtId, [number, number, number]>> = {
 }
 
 const PICTURE = /* glsl */ `
-precision highp float;
-uniform sampler2D uPic; uniform vec3 uSkin, uBody; uniform int uStyle; uniform float uTime, uAlpha, uDim; uniform vec3 uLamp; uniform vec2 uPix;
+precision highp float; varying vec3 vDome;
+uniform sampler2D uPic; uniform vec3 uSkin, uBody; uniform int uStyle; uniform float uTime, uAlpha, uDim; uniform vec3 uLamp; uniform vec2 uPix; uniform vec4 uLight;
 float lum(vec3 c){ return dot(c, vec3(.3,.59,.11)); }
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 vec3 raw(vec2 p){ return texture2D(uPic, vec2(p.x, 1.-p.y)).rgb; }
 /* 손님 살색 → 그림 속 몸의 살색 */
-vec3 pic(vec2 p){ vec3 c = raw(p); return clamp(c*mix(vec3(lum(uBody)/max(.06,lum(uSkin))), uBody/max(vec3(.06),uSkin), .8), 0., 1.3); }
+/* 얼굴에 이미 떨어진 옆빛을 고르게 펴고, 안경 반사 · 번들거림은 눌러 하얗게 날아가지 않게 */
+float knee(float r){ return r < 1.06 ? r : 1.06+.14*(1.-exp(-(r-1.06)/.14)); }
+vec3 even(vec2 p){ vec3 c = raw(p)*exp(clamp(-dot(uLight.xy, p-uLight.zw)*.85, -.7, .8)); float r = lum(c)/max(.06,lum(uSkin)); return c*knee(r)/max(.001,r); }
+vec3 pic(vec2 p){ vec3 c = even(p); return clamp(c*mix(vec3(lum(uBody)/max(.06,lum(uSkin))), uBody/max(vec3(.06),uSkin), .8), 0., 1.3); }
 /* 붓으로 뭉갠 색 — 네 쪽 중 가장 고른 쪽의 평균 */
 vec3 brush(vec2 p, float s){
   vec3 best = vec3(0.); float low = 9.;
@@ -39,7 +42,9 @@ float line(vec2 p, float s){ float c = lum(pic(p))*.4+(lum(pic(p+vec2(s*.4,0.)))
   float w = 0.; for (int i=0;i<8;i++){ float a = float(i)*.7854; w += lum(pic(p+vec2(cos(a),sin(a))*s*2.6)); } return clamp((w/8.-c-.035)*7.,0.,1.); }
 /* 눈 흰자 · 이 — 살색보다 훨씬 색이 옅고 밝은 곳 */
 float chroma(vec3 c){ float a = max(c.r,max(c.g,c.b)); return (a-min(c.r,min(c.g,c.b)))/max(.05,a); }
-float white(vec2 p){ vec3 c = raw(p); return smoothstep(.62,.4,chroma(c)/max(.12,chroma(uSkin)))*smoothstep(.42,.62,lum(c)/max(.1,lum(uSkin))); }
+/* 이마의 번들거림까지 희게 칠하지 않게 눈 · 입 둘레에서만(거울은 자리를 몰라 전부) */
+float spot(vec2 c, vec2 r){ vec2 d = (vec2(abs(vDome.x), vDome.y)-c)/r; return smoothstep(1.,.75,length(d)); }
+float white(vec2 p){ vec3 c = raw(p); float where = vDome.z > 1.5 ? 1. : max(spot(vec2(.385,.26), vec2(.24,.11)), spot(vec2(0.,-.374), vec2(.38,.2))); return where*smoothstep(.62,.4,chroma(c)/max(.12,chroma(uSkin)))*smoothstep(.42,.62,lum(c)/max(.1,lum(uSkin)))*smoothstep(1.5,1.2,lum(c)/max(.1,lum(uSkin))); }
 vec3 sat(vec3 c, float k){ return mix(vec3(lum(c)), c, k); }
 vec3 look(vec2 p, vec3 n, float edge){
   const float T = 1./640.; vec3 o;
@@ -55,15 +60,16 @@ vec3 look(vec2 p, vec3 n, float edge){
     o = mix(o, vec3(1.,.96,.86), white(p)*.85); o = mix(o, vec3(.09,.05,.12), smoothstep(.25,.7,line(p, T*2.8)*1.35)); o = mix(o, vec3(.07,.04,.1), 1.-smoothstep(.16,.28,l)); o += vec3(.9,.2,.5)*pow(1.-abs(n.z),2.5)*.35;
   } else if (uStyle == 3) {
     vec3 c = brush(p, T*1.8); float l = lum(c)/max(.3,lum(uBody)); vec2 g = mat2(.7071,.7071,-.7071,.7071)*(gl_FragCoord.xy/uPix.x*128.), f = fract(g)-.5; float d = length(f);
-    o = mix(uBody*vec3(.78,.5,.42), uBody, smoothstep(.55,.72,l)); o = mix(o, vec3(1.,.83,.5), smoothstep(1.0,1.18,l));
+    o = mix(uBody*vec3(.78,.5,.42), uBody, smoothstep(.55,.72,l)); o = mix(o, vec3(1.,.83,.5), smoothstep(1.1,1.2,l));
     o = mix(o, vec3(.55,.1,.06), step(d, clamp((.86-l)*.95,0.,.46))*.75); o = mix(o, vec3(1.,.98,.92), white(p)*.95); o = mix(o, vec3(.05,.03,.04), max(smoothstep(.3,.55,line(p, T*3.)*1.4), 1.-smoothstep(.26,.34,l)));
   } else {
-    float l = lum(pic(p))/max(.2,lum(uBody)), lit = .16+1.05*max(0.,dot(normalize(n), normalize(uLamp))); l = pow(clamp(l*.82,0.,1.2),1.25)*lit;
-    l = l*1.05 + pow(max(0.,dot(reflect(-normalize(uLamp),normalize(n)),vec3(0.,0.,1.))),24.)*.16; l *= 1.-.35*line(p, T*3.); o = vec3(smoothstep(.0,1.02,l)) + (hash(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.1;
+    /* 전등 — 얼굴 굴곡을 그대로 쓰면 눈썹 · 코 밑 · 입가에 검은 띠가 생긴다. 둥근 머리 모양(vDome)에 빛을 얹고 굴곡은 조금만 */
+    float l = lum(pic(p))/max(.2,lum(uBody)); vec3 L = normalize(uLamp); float lit = .13+.9*pow(clamp((dot(normalize(mix(vDome, normalize(n), .3)), L)+.15)/1.15,0.,1.),1.9);
+    l = pow(clamp(l,0.,1.3),1.3)*lit; l *= 1.-.15*line(p, T*3.); o = vec3(.95*(1.-exp(-pow(l*2.,1.3)))) + (hash(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.075;
   }
   return o*mix(.58,1.,smoothstep(0.,.2,edge));
 }`
-const FACE_V = /* glsl */ `attribute float aEdge; varying vec2 vUv; varying vec3 vN; varying float vEdge; void main(){ vUv = uv; vN = normal; vEdge = aEdge; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`
+const FACE_V = /* glsl */ `attribute float aEdge; attribute vec3 aDome; varying vec3 vDome; varying vec2 vUv; varying vec3 vN; varying float vEdge; void main(){ vUv = uv; vN = normal; vDome = aDome; vEdge = aEdge; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`
 const FACE_F = PICTURE + /* glsl */ `varying vec2 vUv; varying vec3 vN; varying float vEdge; void main(){ gl_FragColor = vec4(look(vUv, vN, vEdge)*uDim, uAlpha); }`
 /** 거울(업경대) — 얼굴 둘레까지 보인다. 불길처럼 일렁인다 */
 const GLASS_F = PICTURE + /* glsl */ `varying vec2 vUv; varying vec3 vN; varying float vEdge; uniform vec4 uWin; uniform float uHeat;
@@ -88,10 +94,14 @@ void main(){ vec2 q = gl_PointCoord*2.-1.; float c = cos(vLook.y), s = sin(vLook
 
 const u = <T,>(value: T) => ({ value })
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
+const STRETCH = 1.16
 const TEX = new Map<ArtId, THREE.Texture>()
 
 /** 평균 얼굴에서 가장자리까지의 거리 — 구멍 둘레에 그늘을 준다 */
 const EDGE = (() => { const e = new Float32Array(N); for (let i = 0; i < N; i++) e[i] = Math.max(0, 1 - Math.hypot(MEAN_FACE[i * 3] / 500, (MEAN_FACE[i * 3 + 1] + 20) / 640)); return e })()
+
+/** 이목구비가 없는 매끈한 머리 모양의 법선 */
+const DOME = (() => { const d = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const x = MEAN_FACE[i * 3] / 560, y = -MEAN_FACE[i * 3 + 1] / 800 /* 평균 얼굴은 아래가 + */; d.set([x, y, Math.sqrt(Math.max(0.05, 1 - x * x - y * y))], i * 3) } return d })()
 
 export class Board {
   group = new THREE.Group()
@@ -107,6 +117,7 @@ export class Board {
   private pos = new Float32Array(N * 3)
   private geo = new THREE.BufferGeometry()
   private size = 0
+  private tallness = 0
   private faceMesh: THREE.Mesh
   private fill: THREE.Mesh
   private art: THREE.Mesh
@@ -120,12 +131,12 @@ export class Board {
   constructor(private stage: Stage, readonly id: ArtId, style: Style, readonly order: number, readonly glass = false) {
     const a = ART[id] as { w: number; h: number; hole?: readonly [number, number, number, number] }; this.ratio = a.h / a.w; this.hole = a.hole ?? null
     const body = new THREE.Vector3(...(BODY[id] ?? [0.9, 0.7, 0.55])), opt = { transparent: true, depthTest: false, depthWrite: false }
-    this.faceMat = new THREE.ShaderMaterial({ vertexShader: FACE_V, fragmentShader: glass ? GLASS_F : FACE_F, transparent: true, side: THREE.DoubleSide, depthTest: !glass, depthWrite: !glass, uniforms: { uPic: u(null), uSkin: u(new THREE.Vector3(0.7, 0.55, 0.45)), uBody: u(body), uStyle: u(STYLE[style]), uTime: stage.time, uAlpha: u(1), uDim: u(1), uLamp: u(this.lamp), uPix: stage.pix, uWin: u(new THREE.Vector4(0.5, 0.5, 1, 1)), uHeat: u(0) } })
+    this.faceMat = new THREE.ShaderMaterial({ vertexShader: FACE_V, fragmentShader: glass ? GLASS_F : FACE_F, transparent: true, side: THREE.DoubleSide, depthTest: !glass, depthWrite: !glass, uniforms: { uPic: u(null), uSkin: u(new THREE.Vector3(0.7, 0.55, 0.45)), uBody: u(body), uStyle: u(STYLE[style]), uTime: stage.time, uAlpha: u(1), uDim: u(1), uLamp: u(this.lamp), uLight: u(new THREE.Vector4(0, 0, 0.5, 0.5)), uPix: stage.pix, uWin: u(new THREE.Vector4(0.5, 0.5, 1, 1)), uHeat: u(0) } })
     this.artMat = new THREE.ShaderMaterial({ vertexShader: ART_V, fragmentShader: ART_F, ...opt, uniforms: { uArt: u(stage.texture(id)), uAlpha: u(1), uDim: u(1), uTime: stage.time, uHeat: u(0), uGrain: u(style === 'noir' ? 0.07 : 0.02), uSwing: u(-9), uMul: u(new THREE.Vector3(1, 1, 1)) } })
     this.fillMat = new THREE.ShaderMaterial({ vertexShader: ART_V, fragmentShader: FILL_F, ...opt, uniforms: { uBody: u(body), uAlpha: u(1), uDim: u(1), /* 콩알 얼굴 뒤는 맨살로 보이게 */ uBack: u(style === 'comic' ? 0.97 : 0.62) } })
-    if (glass) { this.geo.dispose(); this.geo = new THREE.PlaneGeometry(1, 1); this.geo.setAttribute('aEdge', new THREE.BufferAttribute(new Float32Array(4).fill(1), 1)) }
+    if (glass) { this.geo.dispose(); this.geo = new THREE.PlaneGeometry(1, 1); this.geo.setAttribute('aEdge', new THREE.BufferAttribute(new Float32Array(4).fill(1), 1)); this.geo.setAttribute('aDome', new THREE.BufferAttribute(new Float32Array(12).map((_, i) => (i % 3 === 2 ? 2 : 0)), 3)) }
     else {
-      this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('aEdge', new THREE.BufferAttribute(EDGE, 1)); this.geo.setIndex(FACE_TRIS.slice())
+      this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('aEdge', new THREE.BufferAttribute(EDGE, 1)); this.geo.setAttribute('aDome', new THREE.BufferAttribute(DOME, 3)); this.geo.setIndex(FACE_TRIS.slice())
     }
     this.faceMesh = new THREE.Mesh(this.geo, this.faceMat); this.fill = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.fillMat); this.art = new THREE.Mesh(new THREE.PlaneGeometry(1, this.ratio), this.artMat)
     // 깊이 쓰기가 꺼진 채로는 지워지지 않는다 — 켜고 지운다
@@ -139,9 +150,12 @@ export class Board {
   /** 얼굴을 끼운다 */
   put(cut: FaceCut | null) {
     if (!cut || !this.hole) return
-    this.cut = cut
+    const again = this.live && !!this.cut; this.cut = cut
     if (!this.tex || this.tex.image !== cut.canvas) { this.tex?.dispose(); this.tex = new THREE.CanvasTexture(cut.canvas); this.tex.colorSpace = THREE.NoColorSpace; this.tex.generateMipmaps = false; this.tex.minFilter = THREE.LinearFilter; this.faceMat.uniforms.uPic.value = this.tex }
-    this.tex.needsUpdate = true; this.faceMat.uniforms.uSkin.value.set(...cut.skin); this.faceMesh.visible = true; this.fill.visible = !this.glass; this.fresh = true
+    this.tex.needsUpdate = true; 
+    // 살색 · 빛은 한 장마다 조금씩 흔들린다 — 이어 볼 때는 부드럽게 따라간다
+    const k = again ? 0.25 : 1, { uSkin, uLight } = this.faceMat.uniforms, [bx, by, cx, cy] = cut.light; uSkin.value.lerp(new THREE.Vector3(...cut.skin), k); uLight.value.set(mix(uLight.value.x, bx, k), mix(uLight.value.y, by, k), cx, cy)
+    this.faceMesh.visible = true; this.fill.visible = !this.glass; this.fresh = true
   }
   private fresh = false
   private shape(t: number) {
@@ -155,8 +169,11 @@ export class Board {
     if (this.fresh) { this.geo.computeVertexNormals(); const q = this.geo.attributes.normal.array as Float32Array; for (let i = 0; i < N; i++) if (q[i * 3 + 2] < 0) { q[i * 3] *= -1; q[i * 3 + 1] *= -1; q[i * 3 + 2] *= -1 } }
     const tall = Math.hypot(p[30] - p[LM.chin * 3], p[31] - p[LM.chin * 3 + 1]), at = (i: number): [number, number] => [p[i * 3], p[i * 3 + 1]], mid = (a: number, b: number): [number, number] => [(p[a * 3] + p[b * 3]) / 2, (p[a * 3 + 1] + p[b * 3 + 1]) / 2]
     warp(p, N, this.warp, { eyeL: mid(33, 133), eyeR: mid(263, 362), nose: at(LM.noseTip), mouth: mid(13, 14) }, t)
-    const k = Math.max(hw * 1.1, (hh * 1.07) / tall), ox = hx - 0.5, oy = (0.5 - hy) * this.ratio
-    for (let i = 0; i < N; i++) { p[i * 3] = p[i * 3] * k + ox; p[i * 3 + 1] = p[i * 3 + 1] * k + oy; p[i * 3 + 2] = p[i * 3 + 2] * k * 0.5 }
+    
+    // 카메라가 낮거나 높으면 얼굴이 짧게 잡힌다 — 통째로 키우면 넓적해지니 가로 · 세로를 따로(차이는 STRETCH 까지만) 맞춘다
+    this.tallness = this.tallness && Math.abs(tall / this.tallness - 1) < 0.35 ? mix(this.tallness, tall, 0.25) : tall
+    const fitX = hw * 1.1, fitY = (hh * 1.07) / this.tallness, kx = Math.max(fitX, fitY / STRETCH), ky = Math.max(fitY, fitX / STRETCH), ox = hx - 0.5, oy = (0.5 - hy) * this.ratio
+    for (let i = 0; i < N; i++) { p[i * 3] = p[i * 3] * kx + ox; p[i * 3 + 1] = p[i * 3 + 1] * ky + oy; p[i * 3 + 2] = p[i * 3 + 2] * kx * 0.5 }
     this.geo.attributes.position.needsUpdate = true; this.geo.attributes.uv.needsUpdate = true; this.geo.attributes.normal.needsUpdate = true
   }
   step(t: number, H: number) {

@@ -7,7 +7,7 @@ import { loadVision } from '../../kx-vision'
 
 /** 잘라 낸 얼굴 그림의 한 변 — 거울처럼 뒤집혀 있다 */
 export const CROP = 640
-export interface FaceCut { canvas: HTMLCanvasElement; /** 잘라 낸 그림 안의 자리 0~1 */ marks: Pt[]; /** 볼 · 이마에서 뽑은 살색 0~1 과 밝기 */ skin: [number, number, number]; lum: number }
+export interface FaceCut { canvas: HTMLCanvasElement; /** 잘라 낸 그림 안의 자리 0~1 */ marks: Pt[]; /** 볼 · 이마에서 뽑은 살색 0~1 과 밝기 */ skin: [number, number, number]; lum: number; /** 얼굴에 떨어진 빛 — 가로 · 세로 기울기(밝기의 로그)와 얼굴 가운데 */ light: [number, number, number, number] }
 export interface Seen extends FaceCut {
   /** 왼쪽 사람 0 · 오른쪽 사람 1 (한 사람이면 0) */
   slot: number
@@ -29,13 +29,24 @@ export function headOf(m: Pt[]) {
 }
 
 const tiny = typeof document === 'undefined' ? null : document.createElement('canvas')
-/** 볼 둘 · 이마의 색 */
-function skinOf(canvas: HTMLCanvasElement, m: Pt[]): { skin: [number, number, number]; lum: number } {
-  const g = tiny!.getContext('2d', { willReadFrequently: true })!; tiny!.width = 3; tiny!.height = 1
-  const s = wide(m) * canvas.width * 0.12;
-  [50, 280, 151].forEach((i, k) => g.drawImage(canvas, m[i].x * canvas.width - s / 2, m[i].y * canvas.height - s / 2, s, s, k, 0, 1, 1))
-  const d = g.getImageData(0, 0, 3, 1).data, c = [0, 1, 2].map((j) => (d[j] + d[4 + j] + d[8 + j]) / 765) as [number, number, number]
-  return { skin: c, lum: Math.max(0.05, c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) }
+/** 살이 보이는 자리 — 이마 · 볼 · 코 · 턱 */
+const BARE = [151, 108, 337, 69, 299, 50, 280, 205, 425, 187, 411, 195, 5, 200]
+/** 살색과 얼굴에 이미 떨어진 빛의 기울기(옆 창문 · 모니터). 앞머리 · 안경 반사처럼 혼자 튀는 자리는 빼고 잰다 */
+function skinOf(canvas: HTMLCanvasElement, m: Pt[]): Pick<FaceCut, 'skin' | 'lum' | 'light'> {
+  const n = BARE.length, g = tiny!.getContext('2d', { willReadFrequently: true })!; if (tiny!.width !== n) { tiny!.width = n; tiny!.height = 1 }
+  const w = wide(m), s = w * canvas.width * 0.08, cx = (m[LM.cheekL].x + m[LM.cheekR].x) / 2, cy = (m[10].y + m[LM.chin].y) / 2
+  BARE.forEach((i, k) => g.drawImage(canvas, m[i].x * canvas.width - s / 2, m[i].y * canvas.height - s / 2, s, s, k, 0, 1, 1))
+  const d = g.getImageData(0, 0, n, 1).data, at = BARE.map((i, k) => ({ x: (m[i].x - cx) / w, y: (m[i].y - cy) / w, c: [d[k * 4] / 255, d[k * 4 + 1] / 255, d[k * 4 + 2] / 255], l: 0, k: 1 }))
+  for (const p of at) p.l = Math.log(Math.max(0.03, p.c[0] * 0.3 + p.c[1] * 0.59 + p.c[2] * 0.11))
+  const middle = at.map((p) => p.l).sort((a, b) => a - b)[n >> 1]; let a = middle, bx = 0, by = 0
+  for (let turn = 0; turn < 5; turn++) {
+    for (const p of at) { const r = (p.l - a - bx * p.x - by * p.y) / 0.16; p.k = 1 / (1 + r * r) }
+    // 세 값(밝기 · 가로 기울기 · 세로 기울기)을 번갈아 맞춘다. 기울기는 조금 눌러 얼굴 입체까지 지우지 않게
+    for (let i = 0; i < 6; i++) { let sk = 0, sa = 0, xx = 0.12, sx = 0, yy = 0.25, sy = 0; for (const p of at) { sk += p.k; sa += p.k * (p.l - bx * p.x - by * p.y) } a = sa / sk; for (const p of at) { const r = p.l - a; xx += p.k * p.x * p.x; sx += p.k * p.x * (r - by * p.y) } bx = sx / xx; for (const p of at) { const r = p.l - a; yy += p.k * p.y * p.y; sy += p.k * p.y * (r - bx * p.x) } by = sy / yy }
+  }
+  const c = [0, 0, 0]; let sum = 0; for (const p of at) { const even = Math.exp(-bx * p.x - by * p.y); sum += p.k; for (let j = 0; j < 3; j++) c[j] += p.c[j] * even * p.k }
+  const skin = c.map((v) => v / sum) as [number, number, number]
+  return { skin, lum: Math.max(0.05, skin[0] * 0.3 + skin[1] * 0.59 + skin[2] * 0.11), light: [bx / w, by / w, cx, cy] }
 }
 
 /** 그림 한 장에서 얼굴 하나(첫 화면의 가상 얼굴 · 찍은 사진) */
@@ -56,7 +67,7 @@ export async function cutImage(img: CanvasImageSource & { width: number; height:
 /** 지금 이 순간을 떼어 둔다 */
 export function keepCut(f: FaceCut): FaceCut {
   const c = document.createElement('canvas'); c.width = f.canvas.width; c.height = f.canvas.height; c.getContext('2d', { willReadFrequently: true })!.drawImage(f.canvas, 0, 0)
-  return { canvas: c, marks: f.marks.map((p) => ({ ...p })), skin: f.skin, lum: f.lum }
+  return { canvas: c, marks: f.marks.map((p) => ({ ...p })), skin: f.skin, lum: f.lum, light: f.light }
 }
 
 export class FaceWatch {
